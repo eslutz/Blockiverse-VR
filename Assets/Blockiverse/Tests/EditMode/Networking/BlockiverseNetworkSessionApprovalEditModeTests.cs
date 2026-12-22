@@ -204,6 +204,7 @@ namespace Blockiverse.Tests.Networking.EditMode
 
         [TestCase("3")] // No stack contents.
         [TestCase("4")] // No spaced-vegetation preset.
+        [TestCase("9")] // No automatic pickup command with a protected empty hand.
         public void IncompatibleInventoryAndTerrainProtocolsAreRejectedBeforeJoining(string version)
         {
             BlockiverseNetworkSession session = CreateSession();

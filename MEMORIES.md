@@ -1,6 +1,23 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-21 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-22 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+
+## Quest interaction after Alpha 53
+
+The signed release at `412df78c` predates the wrist redesign. A Touch playtest
+found the permanent HUD, single-hand input and blocked conversation choices.
+The revised [interaction contract](docs/rulesets/voxel_survival_menus.md)
+and [ADR 0010](docs/adr/0010-ui-toolkit-runtime-ui.md) cover the replacement.
+Review the candidate before any further Alpha. Verify seated reach, on-device
+contrast, comfort, motion and sustained 72 FPS after release. At spawn the
+Alpha 53 sample averaged 58.19 FPS. It does not identify the cause.
+
+Use Trigger to interact or place and Grip to take, mine or break. The same
+guide and dot show each controller's resolved hit on objects and panels.
+Only active control surfaces may capture rays. Raise either wrist or click
+the turn stick for the Belt, status, pin and destinations. Menu saves solo
+and host worlds. Pack, Journal and in-person visits keep time running.
+Leave closes a visit. A relationship change needs a separate confirmation.
 
 ## Streamed worlds (2026-12-21)
 
@@ -22,7 +39,7 @@ and sends private journal progress. Darkness enables encounters. Bright light fo
 Clara and Della are partners. Kate is a warrior with no rank. See the [guide](docs/living-settlements/README.md)
 and [validation notes](docs/testing/living-settlements.md). Physical Quest checks remain open.
 
-Protocol 9 sends a private 64-bit discovery mask, 16-bit story masks and host-owned
+Protocol 10 sends a private 64-bit discovery mask, 16-bit story masks and host-owned
 social state. Use catalog families, profile indices and personal story ownership.
 Ten residents have 45 permanent bonds. Each perspective uses a reviewed local
 recording shared by Connections and the optional relay. Romance requires current entitled adult solo
@@ -32,9 +49,9 @@ Keep the in-game data, both printable guides and the review site in step.
 
 The [workday](docs/testing/resident-workday.md) begins at Wickkeeper Lodge.
 Use a fresh Survival world, seed 6401 (every new world now has the 384-block core). Clients and servers need matching versions
-and protocol 9. Residents use host voxel routing only; the Behavior graph and NavMesh trial were removed on 2026-12-20.
+and protocol 10. Use host voxel routing for residents.
 
-Ordinary Alpha uses authored Talk and Ask. No microphone, learned notes or
+Ordinary Alpha uses recorded conversations. No microphone, learned notes or
 enrollment. The [recording workflow](scripts/npc_dialogue/README.md) tracks
 reviewed audio, matching timings and package verification for all ten residents.
 Preserve the separate [legacy pilot](docs/testing/private-voice-pilot.md),
@@ -59,8 +76,8 @@ to identify the signed revision and the separate Meta upload result.
 
 Small settlements use two or three workers with reserved shifts and distinct looks.
 Wild spawns respect nearby groups and observer direction. Physical actor bodies
-are pooled with the models. Survival hides the world beam by default. Use
-**Comfort → Arrange HUD** to adjust six head-relative panels.
+are pooled with the models. The personal Journal is for reading. Keep
+trades, care, quests and conversations on the nearby target.
 
 All 53 actor types use [offline-authored rigs](scripts/art/living/README.md). There are
 112 appearances and three detail levels each. Clara, Della and Kate rotate four hairstyles.
@@ -86,11 +103,12 @@ Test `Creature-photos.html` and `Creatures.html` as single files. Previewers may
 Preserve the approved human designs. For all 33 creatures, repeat the [four-world survey](docs/testing/living-settlements.md#creature-survey)
 and check the captured model against its host encounter before rebuilding the offline archive.
 
-## Survival controls (2026-12-13)
+## Survival controls (2026-12-22)
 
-Swing defaults to tracked controller contact with blocks and plants. Eric chose dynamic
-strength (16/8/4 light/regular/strong Branchwood punches). Grip collects loose drops.
-Comfort retains Trigger mining. See [mining rules](docs/rulesets/voxel_survival_ruleset.md#61-mining-formula).
+Physical Swing starts enabled alongside timed Grip mining. Use controlled
+contact with the working edge or either free fist. Keep variable strike
+strength (16/8/4 light/regular/strong Branchwood punches). Preserve held
+items during automatic pickup. See [mining rules](docs/rulesets/voxel_survival_ruleset.md#61-mining-formula).
 
 ## Where to start
 
@@ -98,7 +116,7 @@ Comfort retains Trigger mining. See [mining rules](docs/rulesets/voxel_survival_
 - The upstream is [eslutz/Blockiverse-VR](https://github.com/eslutz/Blockiverse-VR). Check the live branch and worktree. Fetch before branching. Earlier stale local branches missed the merged UI Toolkit migration. Avoid restoring generated assets from a different revision.
 - [PR #358](https://github.com/eslutz/Blockiverse-VR/pull/358) covers the December audit on `feature/quest-inventory-and-runtime`. The subsequent Grove pass is local. Eric requested closure of #337, #316, #320 and #340. All four are closed. No merge or release was authorized. [Quest modernization](docs/testing/quest-modernization.md) maps the local changes to #291, #316, #317, #320, #337, #338 and #340. [Environment checks](docs/testing/environment-effects.md) covers the desktop replays.
 - The initial worktree included local simulator tooling in the manifest, lockfile and Standalone OpenXR API layer, repository instructions, ignore rules, testing notes and a Core 205 bridge fix. Keep local tooling separate when preparing a patch. Preserve the original design study under `docs/quest-ui/` as an external reference. Never stage generated evidence, credentials, signing material, Unity caches, test saves or local operator binaries.
-- Eric approved the compact Light and Dark Field Journal variants. Keep the two themes independent of day/night. All ten belt slots remain. Health and stamina sit together to their left. After Alpha 48, the clock sits lower and slightly farther right. Vitals sit immediately left of the belt. Preserve custom HUD poses. Keep one passive pin. Slot labels follow pointers or navigation focus and clear on exit. Selection survives.
+- Preserve both compact Field Journal themes independently of daylight. Keep all ten Belt slots and one recipe pin on the wrist. Ignore legacy HUD positions without deleting saved data. Slot labels follow pointers or focus and clear on exit. Selection survives.
 
 ## Toolchain and build boundaries · 2026-12-13
 
@@ -113,10 +131,10 @@ Comfort retains Trigger mining. See [mining rules](docs/rulesets/voxel_survival_
 ## Gameplay and persistence · 2026-12-13
 
 - [Boot](Assets/Blockiverse/Scenes/Boot.unity) is the normal in-game entry point. Keep changes to generated scenes, the rig, materials and Android configuration reproducible through `BlockiverseProjectBootstrapper`. Re-run the generator after source changes. Check the whole diff, including package-managed defines. Old App UI and Sentis symbols belong to packages removed in August.
-- Menus and HUD use world-space UI Toolkit with the XRI input bridge, native panel coordinates, localized strings and common styles. [ADR 0010](docs/adr/0010-ui-toolkit-runtime-ui.md) and [ADR 0011](docs/adr/0011-unity-localization-adoption.md) cover those decisions. Optional per-screen USS loads by **document name**. Splitting UXML without moving its selectors can leave an unstyled but functioning panel. Test rays, navigation, close and reopen, and both scale extremes.
-- Two-controller handedness and one-controller play are separate settings. One-hand bindings share buttons with deliberate grip modifiers. Keep entry and release edges neutral when the role changes. Wrist shortcuts require a tracked support hand in two-controller mode. A hand change must reattach them to the same player's rig. Preserve intentional locomotion only. Only the opt-in bob style offsets the camera. Audio uses the shared gait and the live supporting block. Use circular support at a submerged ledge. A shallow supported eye dip can change sight and sound while gravity stays on.
+- Menus and contextual displays use world-space UI Toolkit with the XRI input bridge, native panel coordinates, localized strings and common styles. [ADR 0010](docs/adr/0010-ui-toolkit-runtime-ui.md) and [ADR 0011](docs/adr/0011-unity-localization-adoption.md) cover those decisions. Optional per-screen USS loads by **document name**. Splitting UXML without moving its selectors can leave an unstyled but functioning panel. Test rays, navigation, close and reopen, and both scale extremes.
+- Keep both controllers equivalent for Use and Take. Swap sticks moves the face buttons too. One-controller mode uses the chosen stick for movement and turning. Gate changes on release and recentering. Audio uses the shared gait and live supporting block. Keep circular support at submerged ledges. A shallow supported eye dip can change sight and sound while gravity stays on.
 - The 141 inventory icons, 49 model prefabs and current environment textures are source art. Rebuild the equipped bundles, including their Addressables catalog, during packaging. Local and remote tools map model +Y to the converted OpenXR grip +Z. Keep aiming independent. See the [grip comparison](docs/testing/quest-modernization.md#checking-grip-alignment). Held tools retain individual durability. Grip pickup and a new use press are separate operations. Paletin Bar has its own silver and mint ingot icon and matching equipped mesh.
-- The host owns ground stacks, inventory transfers, stations, world edits and the population. Use protocol **8** on both ends. The initial snapshot carries the host’s game mode. Keep Swing progress host-side and separate from Trigger timing. The client waits for the host's world and inventory snapshots from the current connection before opening the HUD. Wait for network shutdown before recreating the title world. Keep an active save if a write fails. Server avatars require tracking anchors even without a graphics device. Test authority, capacity, position, input limits, rollback and reconnect. Use the versioned [save schema](docs/rulesets/voxel_save_versioning_schema.md). Check canonical IDs and state data independently from render definitions.
+- The host owns ground stacks, inventory transfers, stations, world edits and the population. Use protocol **10** on both ends. The initial snapshot carries the host’s game mode. Keep Swing progress host-side and separate from timed Grip mining. The client waits for the host's world and inventory snapshots from the current connection before entering play. Wait for network shutdown before recreating the title world. Keep an active save if a write fails. Server avatars require tracking anchors even without a graphics device. Test authority, capacity, position, input limits, rollback and reconnect. Use the versioned [save schema](docs/rulesets/voxel_save_versioning_schema.md). Check canonical IDs and state data independently from render definitions.
 - [Server security](docs/server/security-posture.md) distinguishes admission, Meta identity, encryption and access control. The join secret uses a post-connect nonce challenge. Do not send it with the approval payload. Hold snapshots and gameplay data until authorization. Validate DTLS against the embedded roots. By default a local bookmark can hold the accepted room password in plain text. The LAN preference can remove saved passwords and disable future storage while preserving trust settings. Treat those files as private. Keep server credentials in restricted files. Keep external party chat and ordinary LAN play independent of Meta availability. Signed-in profile use requires current entitlement, identity and an eligible age result. Unknown, late or failed responses must preserve the fallback. Native invitations use the [gated LAN flow](docs/plans/quest-social-sessions.md) and remain disabled.
 - A Mirror Pane displays a bounded local third-person view. The Horizon avatar path depends on an eligible platform session and working tracking providers. A remote peer and the mirror share the tracked block character. Wait for a fresh pose to show remote visuals. Legs remain outside the first-person Meta view.
 

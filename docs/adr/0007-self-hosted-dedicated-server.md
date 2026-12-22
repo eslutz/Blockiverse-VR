@@ -121,7 +121,7 @@ silently defaulting.
 
 ### Server-side security posture is honest but not complete
 
-The approval payload checks protocol v9, game version, world-save schema and registry
+The approval payload checks protocol v10, game version, world-save schema and registry
 hashes. The compiled-in key provides a compatibility check only. Clients and servers must
 update together. Gameplay messages carry inventory actions, held item state,
 ground items, station and container visits, population snapshots, the recipient's

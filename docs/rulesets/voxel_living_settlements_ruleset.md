@@ -124,13 +124,24 @@ The three midday transfers require the pair to meet within speaking range and si
 
 ### Conversations
 
-Place the choice panel low and close to the player so the speaker's face remains visible. During an in-person visit, the interaction rays target the UI layer so a resident stepping in front of the panel cannot intercept selections. Restore world targeting when the visit ends.
+Use either Trigger on the person, animal or task target. Place the visit low
+enough to keep the speaker in view. The shared panel input policy keeps both
+controller rays on the active panel, including when the resident steps in
+front of it. Back returns to the previous set of choices. Leave closes the
+visit. Walking away and taking damage never issue a relationship command.
+Confirm a deliberate decision to end a relationship separately.
 
-**Talk** uses the resident's authored interaction in ordinary builds. **Ask**
-shows questions after an introduction. A resident who is hostile or taking space
-can decline. Recheck the speaker, range, sight and current journal when the
-player selects a question. A follow-up belongs to this visit and the preceding
-answer. Leaving closes the turn. Questions never issue a gameplay command.
+The first page offers relevant tasks, exchanges and services with costs.
+Talk opens Chat and up to three questions per page. More opens eligible
+groups including Kindness, Help and gifts, Mend things, Feelings and Plans.
+Care choices follow the selected animal. Expose the matching destination
+for a supply or task action at a work site. Keep these actions off the
+Journal's People, Wildlife, Tasks and Guide pages. Reading does not pause time.
+
+A hostile resident or someone taking space can decline. Recheck the speaker,
+range, line of sight, current Journal, offer and cost when the player acts.
+Bind a follow-up to the current visit and previous answer. Close the pending
+turn when leaving. Questions alone never issue gameplay commands.
 
 [Resident stories](../../Assets/Blockiverse/UI/Resources/People/stories.json)
 distinguish shared facts, individual perspectives and rumors. The
@@ -172,24 +183,36 @@ Caretakers, artisans, salvagers, lamptenders, porters, bakers, pondkeepers, netm
 
 ### Spoken dialogue and captions
 
-Each of the 45 permanent connections has a first-person account from each resident. **People → Connections** reveals the connection after both introductions. **Ask about** requires a non-hostile speaker within three blocks and a clear line of sight. These stories never change a friendship, quest, reward or memory. Private voice questions about a named relationship use the same recording and checks.
+Each of the 45 permanent connections has a first-person account from each resident.
+Journal → People reveals a connection after both introductions. Talk → Ask about
+requires a non-hostile speaker within three blocks and a clear line of sight.
+These stories never change a friendship, quest, reward or memory. Private voice
+questions about a named relationship use the same recording and checks.
 
-All ten residents have distinct local synthetic recordings. The game resolves the resident and exact spoken text to a bundled clip. A reply keeps its spoken line and its journal-only detail (an objective, a price or a received item) in separate fields, and the Journal shows the detail beneath the line. Eye contact, a gesture, an expression and the speech envelope accompany positional playback. **NPC Caption Bubbles** defaults on and **NPC Dialogue Volume** is independent. Each listener hears only their own conversation.
+All ten residents have distinct local synthetic recordings. Match the resident
+and spoken text to the bundled clip. Keep objectives, prices and received items
+on the card. Face the listener and animate eyes, mouth, expression and gesture
+with positional playback. Name the speaker in the shared rolling caption.
+Keep two lines at most and use the caption size chosen in Settings → Sound.
+Dialogue volume and caption visibility are independent.
 
 Use the [offline recording and review tools](../../scripts/npc_dialogue/README.md) to regenerate the line manifest, review alternatives and check each WAV. For a private conversation, the PC can synthesize the approved sentence with the same local cast and independently transcribe it before releasing the buffer. The optional provider voice route is a separate casting test.
 
 ### Private conversation pilot
 
-The [legacy private pilot](../testing/private-voice-pilot.md) runs separately.
-Inform the tester of the route, generated voices, sharing, text review and
-retention during opt-in. Verify the nearby speaker, line of sight, current Meta
-entitlement and adult age in solo Survival. Request OS permission after consent.
-During Talk, keep the resident in view without progress panels. Listen for a
-500 ms pause or twelve-second cap. Use platform echo cancellation and the
-playback reference for interruptions. Cancel stale replies and withhold unheard
-speech from context. Use turn-by-turn capture when continuous input is unavailable.
-Stop on leaving, extended inactivity, revocation, loss of focus, range or
-eligibility. The following legacy routes and budget apply to this pilot only.
+The [private pilot](../testing/private-voice-pilot.md) runs separately.
+Disclose the route, generated voices, sharing, text review and retention.
+Verify the nearby speaker, line of sight, ownership and adult status in solo
+Survival. Ask for microphone access only after consent. Keep recorded Talk
+available to anyone who declines.
+
+Speak opens the voice controls. Begin a turn with a fresh Trigger press on
+Speak. The pressing controller owns that turn. Release over the control to
+submit. At twelve seconds stop recording and wait for release. Cancel on
+pointer departure, loss of tracking, mute, focus or permission loss, departure
+from the visit or loss of eligibility. The other controller cannot send it.
+Check the recognised words and require a decision for consequential intent.
+Discard stale replies. The routes and budget below apply to this pilot only.
 
 The operator chooses PC recognition and local cast, cloud recognition and local cast, or cloud recognition and cloud speech. All routes use validated structured dialogue and an atomic reservation against the same PC ledger. All routes share a $5 ceiling per credit period and a daily safeguard of 20 turns per invitation. A headset cannot select a different processing route or supply the biography, voice, provider credentials or budget. Keep microphone data, relay credentials and memory notes out of multiplayer state.
 
@@ -278,7 +301,7 @@ Each striker costs two matching materials and one fiber cord. A guard costs four
 
 - `Blockiverse.Npc` is engine-free. Solo, LAN host and headless Linux all advance the same state through `MultiplayerSurvivalSync`. Use four world ticks between decisions, nominally five updates per second. Process urgent threats first, throttle distant routines and never relocate a working person into a player's view for schedule catch-up.
 - `NpcNavigation` searches the current walkable voxel surface. Four-way movement can climb or descend one block with head clearance. A* uses Manhattan distance and elevation cost. Light escape uses a bounded Dijkstra search with exposure penalties. Check both cells at a ray corner. Replan from the actual next cell as the world changes.
-- The host caps the entire population at 64. Protocol 9 uses one sequenced datagram per recipient for actors within 48 blocks. The fixed fields take 37 bytes, including the recipient’s room key, each resident takes five bytes and each nearby actor takes 17 including one furniture byte. The ten-resident header is 87 bytes and the largest sample is 1,175 bytes. Each actor packs the host’s 0–15 light sample and facing into one byte. This lets every viewer see carried lights affect creatures through the same occlusion checks used by the simulation. The next complete sample repairs a lost sample. The host sends the recipient their own bounded social fields, 64-bit discoveries, 16-bit quest masks and relative ownership. Romantic details and editable notes stay out of the wire format. Reliable requests and replies use sender, seed, sequence and rate checks. No client provides a reward, damage amount or actor position.
+- The host caps the entire population at 64. Protocol 10 uses one sequenced datagram per recipient for actors within 48 blocks. The fixed fields take 37 bytes, including the recipient’s room key, each resident takes five bytes and each nearby actor takes 17 including one furniture byte. The ten-resident header is 87 bytes and the largest sample is 1,175 bytes. Each actor packs the host’s 0–15 light sample and facing into one byte. This lets every viewer see carried lights affect creatures through the same occlusion checks used by the simulation. The next complete sample repairs a lost sample. The host sends the recipient their own bounded social fields, 64-bit discoveries, 16-bit quest masks and relative ownership. Romantic details and editable notes stay out of the wire format. Reliable requests and replies use sender, seed, sequence and rate checks. No client provides a reward, damage amount or actor position.
 - Save the population marker and an independent copy of actor state and up to 128 personal records in the existing world snapshot. Persist homes, care, timers, trust and story progress. Never replay an unfinished attack on load. Reject missing markers and invalid active snapshots. Do not migrate earlier worlds.
 - Protect every admitted player's record while connected, including during lost tracking and travel into unloaded terrain. An empty visibility update cannot create a record. At capacity only an offline record may be evicted.
 - `NpcWorldPresenter` pools rigs and caches original meshes by kind, appearance and detail level. Use close models through eight blocks, medium through 20 and distant through 42. Pose the last two at roughly 24 and 10 Hz. One shared ground-contact mesh serves close and medium actors. Spatial effects and NPC speech have separate volume controls. The server has no dependency on the presentation assembly.

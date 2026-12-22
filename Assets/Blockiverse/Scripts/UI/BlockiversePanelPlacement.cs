@@ -113,6 +113,17 @@ namespace Blockiverse.UI
             return Vector3.Distance(idealFlat, panelPositionFlat) > distanceThresholdMeters;
         }
 
+        public static bool ShouldDismiss(Vector3 headPosition, Vector3 forward, Vector3 centre,
+            float deltaSeconds, ref float outsideViewSeconds)
+        {
+            Vector3 offset = centre - headPosition;
+            if (offset.sqrMagnitude > 4f) return true;
+            // Compare against cos(60°). Brief glances away do not accumulate.
+            outsideViewSeconds = Vector3.Dot(forward.normalized, offset) < .5f * offset.magnitude
+                ? outsideViewSeconds + Mathf.Max(0, deltaSeconds) : 0f;
+            return outsideViewSeconds >= 1f;
+        }
+
         public static Pose SmoothToward(Pose current, Pose target, float smoothingSeconds, float deltaTime)
         {
             if (smoothingSeconds <= 0.0f || deltaTime <= 0.0f)

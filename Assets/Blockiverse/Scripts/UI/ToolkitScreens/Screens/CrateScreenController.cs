@@ -12,20 +12,16 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // A whole stack moves only after the host verifies its exact source slot.
     [UiToolkitScreen(MenuActions.StationCrateScreen, "Assets/Blockiverse/UI/Documents/CrateScreen.uxml",
-        968, 728, UiToolkitPlacementProfile.Menu)]
-    public sealed class CrateScreenController : UiToolkitScreenController
+        1000, 1000, UiToolkitPlacementProfile.Menu)]
+    public sealed class CrateScreenController : PackScreenController
     {
-        public const int CrateSlotElementCount = MultiplayerSurvivalSync.SharedCrateSlotCount;
-
         static class Keys
         {
             public const string Storage = "ui.generated.crate.storage";
             public const string Stored = "ui.status.crate.stored";
             public const string Shared = "ui.status.crate.shared";
             public const string Offline = "ui.status.crate.offline";
-            public const string NothingHeld = "ui.status.crate.nothing_held";
             public const string Deposited = "ui.status.transfer.stored";
             public const string EmptySlot = "ui.status.crate.empty_slot";
             public const string Withdrew = "ui.status.transfer.taken";
@@ -33,7 +29,6 @@ namespace Blockiverse.UI
             public const string TransferRejected = "ui.status.crate.transfer_rejected";
 
             public const string Title = "ui.generated.crate.title";
-            public const string Deposit = "ui.generated.crate.deposit";
         }
 
         enum StatusSignal
@@ -46,37 +41,30 @@ namespace Blockiverse.UI
 
         static readonly ItemRegistry DefaultItemRegistry = ItemRegistry.Default;
 
-        readonly JournalTransferSlots slots = new(CrateSlotElementCount);
+        readonly JournalTransferSlots slots = new(Inventory.SharedCrateSlotCount);
         BlockiverseItemIconLibrary iconLibrary;
         Inventory container;
         BlockPosition containerPosition;
-        int page;
-        VisualElement pager;
-        Label pageLabel;
-        Button previousButton;
-        Button nextButton;
+        ScrollView storage;
+        Label take, store, belt;
+        protected override bool ShowTabs => container == null;
         Inventory Current => container ?? (survivalSync != null ? survivalSync.SharedCrateInventory : null);
         string IdleKey => container == null ? Keys.Shared :
             survivalSync != null && survivalSync.ViewingToolRack ? "ui.status.crate.tools" : Keys.Stored;
-        int PageStart => page * CrateSlotElementCount;
-        int PageCount => Current == null ? 1 : (Current.SlotCount + CrateSlotElementCount - 1) / CrateSlotElementCount;
 
         uint pending;
         SurvivalCommandKind pendingKind;
         float clearReceiptAt;
         Label titleLabel;
-        Button depositButton;
         Label statusLabel;
         Button closeButton;
 
-        EventCallback<ClickEvent> depositCallback;
         EventCallback<ClickEvent> closeCallback;
 
         MultiplayerSurvivalSync survivalSync;
         ItemRegistry itemRegistry;
 
-        // Raised after an accepted deposit/withdraw so sibling screens can refresh — the
-        // uGUI HUD's CrateChanged consumer semantics, never raised for pending or rejected.
+        // Only confirmed transfers notify other views.
         public event Action CrateChanged;
 
         public override string ScreenId => MenuActions.StationCrateScreen;
@@ -90,6 +78,7 @@ namespace Blockiverse.UI
             {
                 survivalSync.SharedCrateChanged += Refresh;
                 survivalSync.LocalInventoryChanged += OnInventoryChanged;
+                survivalSync.LocalHotbarSelectionChanged += OnInventoryChanged;
                 survivalSync.ContainerChanged += Refresh;
                 survivalSync.CommandFeedback += OnHostReply;
             }
@@ -97,14 +86,13 @@ namespace Blockiverse.UI
             Refresh();
         }
 
-        // Deposits the player's currently selected hotbar item (whole stack) into the shared crate.
         public bool IsOpenAt(BlockPosition position) => container != null && containerPosition.Equals(position);
 
         public void OpenContainer(MultiplayerSurvivalSync sync, BlockPosition position, Inventory items)
         {
             containerPosition = position;
             container = items;
-            page = 0;
+            if (storage != null) storage.scrollOffset = Vector2.zero;
             SlotNames.Clear();
             Bind(sync);
             ApplyStaticText();
@@ -112,32 +100,19 @@ namespace Blockiverse.UI
 
         protected override void OnHidden()
         {
-            PlayFeedback(BlockiverseAudioCue.ContainerClose);
+            if (MenuController == null || MenuController.Router.AllowWorldInput)
+                PlayFeedback(BlockiverseAudioCue.ContainerClose);
             if (container == null)
                 return;
             if (survivalSync != null)
                 survivalSync.CloseContainer(containerPosition);
             container = null;
-            page = 0;
             pending = 0;
             ApplyStaticText();
             Refresh();
         }
 
-        void PreviousPage(ClickEvent _) => ChangePage(page - 1);
-        void NextPage(ClickEvent _) => ChangePage(page + 1);
-
-        void ChangePage(int target)
-        {
-            if (pending != 0 || target < 0 || target >= PageCount)
-                return;
-            SlotNames.Clear();
-            page = target;
-            PlayFeedback(BlockiverseAudioCue.UiPage);
-            Refresh();
-        }
-
-        public SurvivalCommandResult DepositHeld()
+        public SurvivalCommandResult DepositSlot(int slot)
         {
             if (pending != 0)
                 return SurvivalCommandResult.RequestSent(pendingKind, pending);
@@ -147,15 +122,15 @@ namespace Blockiverse.UI
                 return SurvivalCommandResult.Reject(SurvivalCommandKind.SharedCrateDeposit, SurvivalCommandFailureReason.InvalidTransfer);
             }
 
-            ItemStack held = survivalSync.EquippedItem;
+            var inventory = survivalSync.LocalInventory;
+            ItemStack held = slot >= 0 && slot < inventory.SlotCount ? inventory.GetSlot(slot) : ItemStack.Empty;
             if (held.IsEmpty)
             {
-                SetStatus(UiText.Get(Keys.NothingHeld), StatusSignal.Refused);
+                SetStatus(UiText.Get("ui.pack.empty"), StatusSignal.Refused);
                 PlayFeedback(BlockiverseAudioCue.ToolWrong);
                 return SurvivalCommandResult.Reject(SurvivalCommandKind.SharedCrateDeposit, SurvivalCommandFailureReason.InvalidTransfer);
             }
 
-            int slot = survivalSync.SelectedHotbarSlotIndex;
             bool sentToHost;
             SurvivalCommandResult result = container == null
                 ? survivalSync.TrySubmitCrateDeposit(slot, held, out sentToHost)
@@ -204,39 +179,27 @@ namespace Blockiverse.UI
         public void Refresh()
         {
             Inventory crate = Current;
-            if (pager != null && nextButton != null && previousButton != null && pageLabel != null)
+            slots.EnsureStorage(crate?.SlotCount ?? 0);
+            for (int slot = 0; slot < slots.StorageCount; slot++)
             {
-                pager.style.display = PageCount > 1 ? DisplayStyle.Flex : DisplayStyle.None;
-                previousButton.SetEnabled(pending == 0 && page > 0);
-                nextButton.SetEnabled(pending == 0 && page + 1 < PageCount);
-                pageLabel.text = UiText.Format("ui.common.page", page + 1, PageCount);
+                bool visible = slot < (crate?.SlotCount ?? Inventory.SharedCrateSlotCount);
+                ItemStack stack = visible && crate != null ? crate.GetSlot(slot) : ItemStack.Empty;
+                slots.DrawStorage(slot, stack, iconLibrary, pending == 0, visible);
             }
-            for (int i = 0; i < CrateSlotElementCount; i++)
-            {
-                int slot = PageStart + i;
-                bool visible = crate == null || slot < crate.SlotCount;
-                ItemStack stack = crate != null && visible ? crate.GetSlot(slot) : ItemStack.Empty;
-                slots.DrawStorage(i, stack, iconLibrary, pending == 0, visible, keepSpace: true);
-            }
-            depositButton?.SetEnabled(pending == 0);
-            RefreshHotbar();
+            RefreshPack();
         }
 
-        void RefreshHotbar()
+        void RefreshPack()
         {
-            slots.DrawHotbar(survivalSync, itemRegistry, iconLibrary, pending == 0);
+            int held = survivalSync != null ? survivalSync.SelectedHotbarSlotIndex : -1;
+            slots.DrawPack(survivalSync != null ? survivalSync.LocalInventory : null, itemRegistry,
+                iconLibrary, pending == 0, held);
+            if (belt != null) belt.text = held < 0 ? string.Empty : UiText.Get("ui.pack.belt", ("slot", held + 1),
+                ("maximum", Inventory.DefaultHotbarSlotCount));
             SlotNames.Refresh();
         }
 
-        void SelectSlot(int index)
-        {
-            if (survivalSync == null || pending != 0 || index >= survivalSync.LocalInventory.HotbarSlotCount)
-                return;
-            survivalSync.SetSelectedHotbarSlot(index);
-            PlayFeedback(BlockiverseAudioCue.UiSlot);
-            SetStatus(UiText.Get(IdleKey), StatusSignal.None);
-            RefreshHotbar();
-        }
+        static string DepositHint(int _, ItemStack __) => UiText.Get("ui.pack.store");
 
         public void SimulateClose() => OnClosePressed();
 
@@ -245,12 +208,11 @@ namespace Blockiverse.UI
             bool allFound = true;
 
             titleLabel = Require<Label>(root, "bv-title", ref allFound);
-            pager = Require<VisualElement>(root, "bv-page-row", ref allFound);
-            pageLabel = Require<Label>(root, "bv-page-label", ref allFound);
-            previousButton = Require<Button>(root, "bv-page-previous", ref allFound);
-            nextButton = Require<Button>(root, "bv-page-next", ref allFound);
+            take = Require<Label>(root, "bv-take", ref allFound);
+            store = Require<Label>(root, "bv-store", ref allFound);
+            belt = Require<Label>(root, "bv-belt-index", ref allFound);
+            storage = Require<ScrollView>(root, "bv-storage-list", ref allFound);
             allFound &= slots.Attach(root, index => "bv-crate-slot-" + (index + 1));
-            depositButton = Require<Button>(root, "bv-deposit", ref allFound);
             statusLabel = Require<Label>(root, "bv-status", ref allFound);
             closeButton = Require<Button>(root, "bv-close", ref allFound);
 
@@ -262,32 +224,21 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
-            previousButton?.RegisterCallback<ClickEvent>(PreviousPage);
-            nextButton?.RegisterCallback<ClickEvent>(NextPage);
-            slots.Register(SlotNames, SelectSlot, index => WithdrawSlot(PageStart + index));
-            depositCallback = _ => DepositHeld();
+            base.OnRegisterCallbacks();
+            slots.Register(SlotNames, index => DepositSlot(index), index => WithdrawSlot(index), DepositHint);
             closeCallback = _ => OnClosePressed();
-            depositButton?.RegisterCallback(depositCallback);
             closeButton?.RegisterCallback(closeCallback);
 
-            // The title and deposit labels are UiText-rendered stand-ins for static bindings
-            // (their keys are pending central addition), so they must track locale changes
-            // the way a native binding would.
             if (LocalizationSettings.HasSettings)
                 LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
         {
+            base.OnUnregisterCallbacks();
             slots.Unregister();
-            if (previousButton != null) previousButton.UnregisterCallback<ClickEvent>(PreviousPage);
-            if (nextButton != null) nextButton.UnregisterCallback<ClickEvent>(NextPage);
-
-            if (depositCallback != null)
-                depositButton?.UnregisterCallback(depositCallback);
             if (closeCallback != null)
                 closeButton?.UnregisterCallback(closeCallback);
-            depositCallback = null;
             closeCallback = null;
 
             if (LocalizationSettings.HasSettings)
@@ -298,18 +249,19 @@ namespace Blockiverse.UI
         {
             titleLabel = null;
             slots.Detach();
-            pager = null;
-            pageLabel = null;
-            previousButton = nextButton = null;
-            depositButton = null;
+            storage = null;
+            take = store = belt = null;
             statusLabel = null;
             closeButton = null;
         }
 
         protected override void OnShown()
         {
+            RefreshTabs();
+            if (storage != null) storage.scrollOffset = Vector2.zero;
             PlayFeedback(BlockiverseAudioCue.ContainerOpen);
             if (iconLibrary == null)
+            ApplyStaticText();
                 iconLibrary = FindRigComponent<BlockiverseItemIconLibrary>();
 
             if (survivalSync == null)
@@ -346,6 +298,7 @@ namespace Blockiverse.UI
                 return;
             survivalSync.SharedCrateChanged -= Refresh;
             survivalSync.LocalInventoryChanged -= OnInventoryChanged;
+            survivalSync.LocalHotbarSelectionChanged -= OnInventoryChanged;
             survivalSync.ContainerChanged -= Refresh;
             survivalSync.CommandFeedback -= OnHostReply;
         }
@@ -362,11 +315,12 @@ namespace Blockiverse.UI
         void OnInventoryChanged()
         {
             if (IsVisible)
-                RefreshHotbar();
+                RefreshPack();
         }
 
         void OnSelectedLocaleChanged(Locale locale)
         {
+            slots.Invalidate();
             ApplyStaticText();
             Refresh();
         }
@@ -378,10 +332,12 @@ namespace Blockiverse.UI
 
         void ApplyStaticText()
         {
-            if (titleLabel != null)
-                titleLabel.text = UiText.Get(container == null ? Keys.Title : Keys.Storage);
-            if (depositButton != null)
-                depositButton.text = UiText.Get(Keys.Deposit);
+            string title = container == null ? UiText.Get(Keys.Title)
+                : survivalSync != null && survivalSync.OpenContainerBlock is { } block
+                    ? BlockRegistry.Default.Get(block).Name : UiText.Get(Keys.Storage);
+            if (titleLabel != null) titleLabel.text = title;
+            if (take != null) take.text = UiText.Get("ui.pack.take_here");
+            if (store != null) store.text = UiText.Get("ui.pack.store_here", ("name", title));
         }
 
         void ReportTransfer(SurvivalCommandResult result, bool sentToHost, string successText)

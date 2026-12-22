@@ -3,7 +3,9 @@
 ## Status
 
 Accepted 2026-08-22. Supersedes the framework half of [ADR 0006](0006-quest-openxr-rendering-and-asset-policy.md)'s
-2026-08-13 menu amendment; that amendment's *placement* findings survive intact and are restated below.
+2026-08-13 menu amendment. The [December 22 decision](#amendment-2026-12-22-one-pointer-per-controller)
+supersedes the earlier HUD, single-hand and placement sections below. Those
+sections record how the migration reached Alpha 53.
 
 **Amended 2026-08-23 — Phases 2–5 implemented.** All 25 screen documents, their controllers,
 and the host/coordinator seam shipped in one branch at Eric's direction (single batch gate
@@ -463,11 +465,8 @@ XR controls. Light is the default. The player's saved Comfort choice sets the
 `--hs-*` properties to both palettes. Keeping the property names allows individual
 screens and modals to use the same colours without duplicating the style sheets.
 
-The clock, health panel and single recipe pin use noninteractive HUD placements.
-After the Alpha 48 review, the default clock centre is 0.378 m left and
-0.374 m above eye level. The vitals panel sits 40 mm higher to align its bottom rows with the belt, with a 22 mm gap
-between the panel bounds at unit scale. These offsets scale with the existing
-UI preference. The pin and ten interactive hotbar positions are unchanged.
+The Alpha 48 readouts were retired in the December 22 redesign.
+
 `JournalSlotNames` handles transient pointer and focus labels independently from slot
 selection. `IWorldStorageFrontend` binds the active placed inventory or station before
 the router opens its screen. Hiding a view releases its visit and clears focus text.
@@ -475,15 +474,72 @@ the router opens its screen. Hiding a view releases its visit and clears focus t
 [Validation and device checks](../testing/quest-modernization.md) cover native menu
 interaction, the two palettes, placement, station and storage updates, and input modes.
 
+## Amendment 2026-12-22. One pointer per controller
+
+The signed Alpha 53 playtest exposed two related failures. World colliders
+could receive a ray meant for a visit, and a visible document could cover the
+cursor. Changing the active hand in Settings also did not meet the goal of
+two equivalent Trigger and Grip controls.
+
+### Input and rendering
+
+Each tracked controller uses one XRI interaction ray and one passive reticle.
+Use the cached physics contact for panel picking. Resolve virtual world targets
+along that same path, respecting blocking surfaces. The selected point drives
+the reticle, tool feedback and gameplay. Neither the target name nor the current
+screen chooses a cursor implementation. Keep the reticle free of colliders.
+The separate teleport arc handles landing selection only.
+
+Give each interactive world-space document a trigger collider on Unity UI
+layer 5. The rig's two interaction rays include this layer plus the world
+layers. Panel input accepts only layer 5. Narrow the runtime rays to panel
+input when the router reserves input for a panel. In play enable the panel
+layer only for a hand eligible to select the nearby wrist menu. Keep the
+world behind passive information reachable. The editor validator inspects
+the intersection of both rays and the panel input configuration. A single
+misconfigured hand must fail validation.
+
+Route the main-camera transparent interaction pass over layers 5 and 10
+after water. Exclude both from the earlier transparent pass. Render the
+stereo reticle last with a dark rim and bright centre. It follows the resolved
+hit, scales by distance and disappears on a miss. Never attach a graphic to the
+UI document to simulate the pointer. The 18 cm line indicates aim direction.
+Its drawn length does not cap the six-metre ray.
+
+### Visible surfaces
+
+- **Wrist** receives a stationary pose from either raised wrist or the turn-stick
+  click. One document combines the clock, vitals, pin, Belt or recent blocks and
+  three destinations. Mark the interactive groups with `bv-input-surface`.
+  The shared controller fits the input plane to their visible bounds and
+  enables it only after deliberate entry. The status band stays passive.
+- **Menu** handles anchored screens, ordinary dialogs and visits. Place the
+  player's reading panel once. Use a separate comfortable reading pose for a
+  small visit without changing hit processing. Keep title screens fixed and
+  allow the pause stack to follow outside its comfort zone.
+- **Target** labels and **Caption** messages receive no collider. Keep them
+  transient. **Overlay** handles loading. **Hud** is reserved for optional
+  development diagnostics. Ignore saved legacy HUD offsets without deleting them.
+- Retain controls that still represent the same command across refresh. A
+  re-bound control ignores a release from its previous command. Keep the
+  press state independent per pointer. Route changes require release before
+  the same physical button can act again.
+
+The [interaction rules](../rulesets/voxel_survival_menus.md) define gestures,
+layout, authority and dismissal. Regenerate Boot, the rig, localized entries,
+actions and renderer through `RebuildControlsAndScreens`. Check both rays in
+`UiToolkitBootstrapEditModeTests`. Exercise hits, misses, occlusion, refresh,
+dual control and rendered dot placement in `NpcVisitCardRayClickPlayModeTests`.
+
 ## Open
 
 - Validate the updated menus on Quest 3 and Quest 3S. Simulator and desktop runs cover
   navigation and layout. Eye comfort, tracking, readability in motion and frame time
   still need physical-device checks on each model.
-- **No UI performance baseline exists.** `docs/testing/performance/` still holds no
-  committed capture, so "no sustained regression" has nothing to compare against yet.
-  Capturing that baseline is Phase 0 work and is tracked in
-  [the baseline document](../testing/ui-toolkit-migration-baseline.md).
+- Record a matched device baseline and candidate capture with the same world
+  seed, route, device, refresh rate and thermal conditions. The Alpha 53 spawn
+  sample fell below 72 FPS. It cannot isolate the cost of UI.
+  See [the baseline document](../testing/ui-toolkit-migration-baseline.md).
 - **Dynamic atlas sizing is a guess.** The XRI sample ships `m_MaxAtlasSize: 4096`;
   this project starts at 2048 on memory-constrained Quest hardware. That number is
   reasoned from Unity's mobile guidance, not measured against this project's icon

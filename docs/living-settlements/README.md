@@ -4,8 +4,8 @@
 
 ## Take your first walk
 
-1. Start a **new Survival world**. For a repeatable walk, use seed `6401` and a 192 × 128 × 192 world. The camp is near the landing. Earlier saves cannot be opened in this build.
-2. Look for a saffron scarf, round glasses and a lantern. Point at Nell from within three blocks and squeeze the trigger. You can also browse **Screens → People & Wildlife**. The in-game journal fills in as you meet people and see wildlife.
+1. Start a **new Survival world**. Use seed `6401` for a repeatable route. The world streams beyond the initial large region. Keep older, incompatible worlds separate.
+2. Look for a saffron scarf, round glasses and a lantern. Face Nell from within three blocks and press either Trigger. Her visit opens below her face. To browse the people and wildlife you have met, turn either wrist toward you or click the turn stick and choose **Journal**.
 3. Choose **Accept task** for **Before the Sun Goes Down**. Exchange a resin knot with Nell for three glowwicks. In **Tasks**, check the coordinates and follow the gold diamonds. Place a light at each one, revisit the path at dusk, then return to Nell and choose **Turn in**.
 4. Follow the paths to Mossroot Village, Glassway Market and the kiln survey camp. The people working between the homes, stalls and brick piers are busy. Look for the named neighbors below for conversation, services and stories.
 
@@ -42,20 +42,26 @@ Watch Clara work at a Clay Kiln and Bram at his Mend Bench. They bring their own
 
 ## Returning for a visit
 
-Once you’ve met two people, open **People → Connections** beside one of them. Choose **Ask about** to hear a story. Visit the other resident to hear how they remember it. If someone refuses to talk, try making amends through **Disagreements** first.
+After meeting two residents, open **Journal → People** and check their connections.
+Visit either person, choose **Talk** and look for **Ask about**. Compare what
+the two people remember. Choose **Chat** for an ordinary exchange, or ask
+**Your past**, then **Tell me more**. **More topics** cycles through the other
+available questions. A question never spends items or turns in a task.
 
-Open **Friendship** to bring a gift, make a promise or ask for a story. Keep the promises you make. If someone asks for space, wait until morning. **Disagreements** lets you apologize and help make amends. Visit the [friendship guide](../field-guide/relationships.md) for more about gifts, boundaries and shared experiences.
+Open **More** on a visit to see the available choices. **Kindness**,
+**Help and gifts** and **Mend things** depend on your history together.
+Keep promises and respect requests for space. See the [friendship guide](../field-guide/relationships.md)
+for gifts and boundaries. Friendship gives access to every quest and reward.
 
-Friendship gives you every quest and reward. Solo players with a current adult and ownership result from Meta can also explore **Feelings**. An outing has a meeting spot, shown by a flower. Close the journal so everyone can get there. Reopen the host’s page at the meeting spot to take part.
+Solo players with a current adult and ownership result from Meta can also
+explore **Feelings**. Look for a flower at the meeting spot for an outing.
+Meet your host there and choose **Join**. **Leave** closes a conversation.
+Ending a relationship is a separate choice that requires confirmation.
 
-After an introduction, choose **Ask** while standing near a resident. Try
-**Your past** followed by **Tell me more**. Use **More topics** to ask about
-work, a shared task or the weather. A resident may refer you to someone else.
-Questions never spend items or turn in a task. **Back** returns to your visit.
-
-**Settings → Audio** lets you adjust NPC Dialogue Volume and NPC Caption Bubbles.
-Recordings play offline. Captions start on. During development, questions
-awaiting recordings show the written reply in the visit panel.
+Under **Settings → Sound** adjust Dialogue and Captions. Recordings play
+offline. Speech appears in a short caption with the speaker's name. Objectives,
+prices and received items stay on the card. **Back** returns to the visit.
+The world keeps moving while you talk or read.
 
 ## Travel with light
 
@@ -63,7 +69,11 @@ When a creature stops to signal an attack, move or bring a light close. Brightne
 
 A submerged glowwick goes out. Raise it above the water to relight it or bring a lumen lamp for wet passages. A solid wall can cut off either light. Listen for a chimehorn’s call and check the direction it faces. **Audio → Creatures** adjusts calls and warnings.
 
-For encounters, craft Reedwood gear at a Build Table. Craft Bronze and Deepsteel at a Bellows Forge. In **Gear** choose a guard from your pack. Keep it in that slot. A striker uses a hotbar slot. Point and press the trigger or use a short tracked swing in Swing mode. You can finish the stories by relying on light and movement.
+Craft Reedwood gear at a Build Table. Craft Bronze and Deepsteel at a Bellows Forge.
+Open **Pack**, select a guard and wear it. Moving the guard keeps it equipped.
+Select a striker on the Belt and press Trigger at an enemy or make a short
+tracked strike with swing mining enabled. Light and movement can also keep
+you safe throughout the stories.
 
 ## Care for animals
 

@@ -361,7 +361,7 @@ namespace Blockiverse.Gameplay
 
             bool cave = exposure.IsCave;
             bool audible = audioCuePlayer.FeedbackSettings != null &&
-                audioCuePlayer.FeedbackSettings.AmbienceVolume > 0f && !exposure.IsSubmerged;
+                audioCuePlayer.FeedbackSettings.WorldVolume > 0f && !exposure.IsSubmerged;
             BlockiverseAudioCue cue = cave ? BlockiverseAudioCue.CaveAmbienceLoop :
                 IsDay ? BlockiverseAudioCue.DayAmbienceLoop : BlockiverseAudioCue.NightAmbienceLoop;
             float level = cave ? .80f : exposure.OutdoorVolume * (1f - .68f * local.PrecipitationIntensity);

@@ -67,8 +67,8 @@ EXTRAS = (
     ("Dry spell", "ExtraStillPond", "20-Clear"),
     ("Low health", "Low", "102-LowHealth"),
     ("Respawn", "Respawn", "107-Respawn"),
-    ("Material-aware edits", "ExtraModern", "05-Modern"),
-    ("Classic block sounds", "ExtraClassic", "04-Classic"),
+    ("Material-aware edits", "ExtraRestoredEdits", "05-RestoredEdits"),
+    ("World volume off", "ExtraMutedEdits", "04-MutedEdits"),
 )
 
 MOON = ("NewMoon", "WaxingCrescent", "FirstQuarter", "WaxingGibbous",
@@ -209,8 +209,8 @@ def gait_panel(datasets, out, contacts, alignment):
     columns = []
     for label, suffix, description in (("60-Walk", "", "Trail · pace changes"),
                                        ("15-Gravel", "Dunes", "Sand, glass, ore, logs and leaves"),
-                                       ("62-Smooth", "", "Smooth movement · bob off"),
-                                       ("63-Bob", "", "Bob enabled in motion")):
+                                       ("62-Slow", "", "Slow walking pace"),
+                                       ("63-Fast", "", "Fast walking pace")):
         items = []
         for version, run in datasets:
             stage = stage_at(run.get(suffix), label)
@@ -293,7 +293,7 @@ footer {margin:42px 0 64px}
 def pace_panel(stages, out, contacts, alignment):
     cards = []
     labels = ("Long slow walk", "Varying stick pressure", "Two sprints",
-              "Walking", "Smooth", "Bob restored", "Smooth again")
+              "Walking", "Slow", "Fast", "Slow again")
     for title, stage in zip(labels, stages[2:9]):
         steps, gait = contacts(stage)
         groups = [key for key, _ in groupby(steps, lambda s: s.material)]
@@ -302,14 +302,14 @@ def pace_panel(stages, out, contacts, alignment):
         summary = (f"{sum(s.correct for s in steps)}/{len(steps)} matching steps · "
                    f"{len(groups) - 1} surface changes · {starts} movement segments")
         height = max(abs(y) for _, _, y, _ in gait) * 1000
-        stats = f"{height:.1f} mm peak bob"
+        stats = f"{height:.1f} mm peak vertical offset"
         if timing:
             stats += f" · {len(timing)} pairs · {median(timing):.0f} ms median · {max(timing):.0f} ms max"
         clip = audio_tag(stage, out, "Pace" + stage.label, "switch", title)
         cards.append(f'<figure><figcaption>{title}</figcaption>{summary}<br>{stats}{clip}</figure>')
     return ('<h2 id="pace">Pace changes on two-block strips</h2><p>The first three runs return to the start '
             'between trials. The last four cards follow a single stick hold with three changes to the '
-            'motion setting. The measured peak includes the frame of each switch.</p><div class="banks">'
+            'walking speed. The measured peak includes the frame of each switch.</p><div class="banks">'
             + "".join(cards) + '</div>')
 
 
@@ -401,8 +401,8 @@ def export(out, first, dunes, creative, mix, pace, storm, read_stages, contacts,
 <h1>Weather, water &amp; footsteps</h1>
 <p>Six runs through New World · {passed} checks passed. Open a frame for the full view.
 Audio comes directly from the game listener, mixed to mono with no loudness adjustment.
-The first sky and heat comparisons isolate the picture with music and ambience muted.
-Listen to those layers separately in the music and ambience examples.</p>
+The first sky and heat comparisons use the World mix with music muted.
+The music and ambience examples compare those layers at different volumes.</p>
 </div></header><main>
 <nav><a href="#gait">Footfalls</a><a href="#pace">Pace changes</a><a href="#surfaces">Listen by surface</a><a href="#music">Music and distance</a><a href="#weather">Storms</a><a href="#biomes">Sky and shelter</a>
 <a href="#fire">Fire and water</a><a href="#survival">Survival</a><a href="#details">Other effects</a><a href="#phase">Moon phases</a></nav>
@@ -413,8 +413,8 @@ The waveform comparison scored {typical:.3f} at the median and {lowest:.3f} at t
 A score of 1 is a perfect match after adjusting for volume.</p>
 <p>Lines mark footstep events with the measured sound delay. Green indicates a surface match and rust a mismatch.
 The height trace shows the actual vertical offset over the entire route. Each audio excerpt covers a few seconds.</p>
-<p class="muted">Timing compares the game mix with the nearest moving low point. Parentheses give the number of paired strides.
-Smooth movement has no vertical motion to pair. These measurements exclude speaker latency.</p>"""]
+<p class="muted">Timing compares audible attacks with the nearest gait cycle boundary. Parentheses give the number of paired strides.
+The camera stays level as pace changes. These measurements exclude speaker latency.</p>"""]
     blocks.append(gait_panel(datasets, out, contacts, alignment))
     blocks.append(pace_panel(pace, out, contacts, alignment))
     blocks.append(material_samples(datasets, out, contacts))

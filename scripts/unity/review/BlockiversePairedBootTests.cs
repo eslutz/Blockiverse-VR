@@ -56,8 +56,7 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(ushort.TryParse(Environment.GetEnvironmentVariable("BLOCKIVERSE_PEER_PORT"),
                 NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port >= 1024, Is.True);
             address = Loopback + ":" + port.ToString(CultureInfo.InvariantCulture);
-            BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ControllerMappingPopupSeenPrefKey, 1);
-            BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 1);
+            BlockiversePlayerStorage.SetInt(BlockiverseMenuController.MovementChosenPrefKey, 1);
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             yield return null;
             menu = Object.FindAnyObjectByType<BlockiverseMenuController>();

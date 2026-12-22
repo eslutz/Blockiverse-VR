@@ -1,3 +1,4 @@
+using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -11,6 +12,52 @@ namespace Blockiverse.VR
         public const float PointerLineWidthMeters = 0.01f;
         public const float PointerMinimumLineLengthMeters = 0.75f;
         public const int DefaultXriInteractionLayerMask = 1;
+
+        public readonly struct PointerHit
+        {
+            public readonly RaycastHit Contact;
+            public bool Found => Contact.collider != null;
+            public bool OnPanel => Found && Contact.collider.gameObject.layer == BlockiverseProject.PanelLayerIndex;
+            internal PointerHit(RaycastHit hit) => Contact = hit;
+        }
+
+        // XRI owns the physical cast. All consumers read the same cached contact.
+        public static PointerHit ReadHit(XRRayInteractor ray) =>
+            ray != null && ray.isActiveAndEnabled && ray.TryGetCurrent3DRaycastHit(out var hit)
+                ? new PointerHit(hit) : default;
+
+        // XRI owns physical contact. Other target volumes (e.g. an item
+        // with no collider) may only shorten that same straight ray.
+        public struct PointerTrace
+        {
+            public readonly Ray Path;
+            public float Range { get; private set; }
+            public Vector3? Point { get; private set; }
+
+            public PointerTrace(Ray ray, float reach, in PointerHit first)
+            {
+                Path = ray;
+                Range = first.Found ? first.Contact.distance : reach;
+                Point = first.Found ? first.Contact.point : null;
+            }
+
+            public void FollowSurface(RaycastHit contact)
+            {
+                Range = contact.distance;
+                Point = contact.point;
+            }
+
+            public bool Consider(Vector3 position, float radius = .001f)
+            {
+                float depth = Vector3.Dot(position - Path.origin, Path.direction);
+                if (!(depth > 0 && depth <= Range)) return false;
+                Vector3 projected = Path.GetPoint(depth);
+                if ((projected - position).sqrMagnitude > radius * radius) return false;
+                Range = depth;
+                Point = projected;
+                return true;
+            }
+        }
 
         public static void ConfigureInteractionRay(
             XRRayInteractor ray,

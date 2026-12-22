@@ -601,6 +601,19 @@ MonoBehaviour:
       m_VignetteColor: {r: 0, g: 0, b: 0, a: 1}
       m_VignetteColorBlend: {r: 0, g: 0, b: 0, a: 1}
       m_ApertureVerticalPosition: 0
+  - m_LocomotionProvider: {fileID: 6995791393052605887}
+    m_Enabled: 1
+    m_OverrideDefaultParameters: 0
+    m_OverrideParameters:
+      m_ApertureSize: 0.7
+      m_FeatheringEffect: 0.2
+      m_EaseInTime: 0.3
+      m_EaseOutTime: 0.3
+      m_EaseInTimeLock: 0
+      m_EaseOutDelayTime: 0
+      m_VignetteColor: {r: 0, g: 0, b: 0, a: 1}
+      m_VignetteColorBlend: {r: 0, g: 0, b: 0, a: 1}
+      m_ApertureVerticalPosition: 0
 --- !u!210 &3417150214037280015
 SortingGroup:
   m_ObjectHideFlags: 0
@@ -1432,105 +1445,6 @@ LineRenderer:
   m_UseWorldSpace: 0
   m_Loop: 1
   m_ApplyActiveColorSpace: 1
---- !u!1 &4545788208647746086
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 4818136224476778181}
-  - component: {fileID: 5437797831285502363}
-  - component: {fileID: 4032833303922993112}
-  - component: {fileID: 1925701326395242562}
-  m_Layer: 0
-  m_Name: Multiplayer Toast
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &4818136224476778181
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4545788208647746086}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.104528464, y: 0, z: 0, w: 0.9945219}
-  m_LocalPosition: {x: 0, y: 0, z: 1.25}
-  m_LocalScale: {x: 0.0013, y: 0.0013, z: 0.0013}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 8973070611249708183}
-  m_Father: {fileID: 6200346131006441375}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 1.06}
-  m_SizeDelta: {x: 760, y: 96}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!223 &5437797831285502363
-Canvas:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4545788208647746086}
-  m_Enabled: 1
-  serializedVersion: 3
-  m_RenderMode: 2
-  m_Camera: {fileID: 2498534017811587301}
-  m_PlaneDistance: 100
-  m_PixelPerfect: 0
-  m_ReceivesEvents: 1
-  m_OverrideSorting: 0
-  m_OverridePixelPerfect: 0
-  m_SortingBucketNormalizedSize: 0
-  m_VertexColorAlwaysGammaSpace: 0
-  m_UseReflectionProbes: 0
-  m_AdditionalShaderChannelsFlag: 0
-  m_UpdateRectTransformForStandalone: 0
-  m_SortingLayerID: 0
-  m_SortingOrder: 35
-  m_TargetDisplay: 0
---- !u!114 &4032833303922993112
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4545788208647746086}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
-  m_UiScaleMode: 0
-  m_ReferencePixelsPerUnit: 100
-  m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 800, y: 600}
-  m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0
-  m_PhysicalUnit: 3
-  m_FallbackScreenDPI: 96
-  m_DefaultSpriteDPI: 96
-  m_DynamicPixelsPerUnit: 10
-  m_PresetInfoIsWorld: 0
---- !u!225 &1925701326395242562
-CanvasGroup:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4545788208647746086}
-  m_Enabled: 1
-  m_Alpha: 1
-  m_Interactable: 0
-  m_BlocksRaycasts: 0
-  m_IgnoreParentGroups: 0
 --- !u!1 &4575306878913821552
 GameObject:
   m_ObjectHideFlags: 0
@@ -1565,7 +1479,6 @@ Transform:
   - {fileID: 6989568263850087154}
   - {fileID: 5282975311847451478}
   - {fileID: 7343541312360383394}
-  - {fileID: 4818136224476778181}
   m_Father: {fileID: 4474765016073847360}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4727232166728498998
@@ -1760,7 +1673,7 @@ MonoBehaviour:
   m_LiveConeCastDebugVisuals: 0
   m_RaycastMask:
     serializedVersion: 2
-    m_Bits: 41984
+    m_Bits: 42016
   m_RaycastTriggerInteraction: 1
   m_RaycastSnapVolumeInteraction: 0
   m_RaycastUIDocumentTriggerInteraction: 1
@@ -1821,7 +1734,7 @@ MonoBehaviour:
     m_ManualQueueValue: 0
     m_ManualQueueTargetFrame: 0
   m_UIScrollInput:
-    m_InputSourceMode: 2
+    m_InputSourceMode: 0
     m_InputAction:
       m_Name: UI Scroll
       m_Type: 0
@@ -1832,7 +1745,7 @@ MonoBehaviour:
       m_SingletonActionBindings: []
       m_Flags: 0
       m_Priority: 0
-    m_InputActionReference: {fileID: 11400000, guid: 2eb8f5a703de4419a962bbfabe645425, type: 2}
+    m_InputActionReference: {fileID: 0}
     m_ObjectReferenceObject: {fileID: 0}
     m_ManualValue: {x: 0, y: 0}
   m_TranslateManipulationInput:
@@ -2324,145 +2237,6 @@ Transform:
   - {fileID: 3715837671572140080}
   m_Father: {fileID: 1079058127809833986}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &4949784221231581935
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8973070611249708183}
-  - component: {fileID: 3828583096512424115}
-  - component: {fileID: 7997570094947465068}
-  m_Layer: 10
-  m_Name: Message
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!224 &8973070611249708183
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4949784221231581935}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4818136224476778181}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &3828583096512424115
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4949784221231581935}
-  m_CullTransparentMesh: 1
---- !u!114 &7997570094947465068
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4949784221231581935}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
-  m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 0
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_text: 
-  m_TextDirection: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_fontSharedMaterials: []
-  m_fontMaterial: {fileID: 0}
-  m_fontMaterials: []
-  m_fontColor32:
-    serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 0.95, g: 0.97, b: 1, a: 1}
-  m_enableVertexGradient: 0
-  m_colorMode: 3
-  m_fontColorGradient:
-    topLeft: {r: 1, g: 1, b: 1, a: 1}
-    topRight: {r: 1, g: 1, b: 1, a: 1}
-    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
-    bottomRight: {r: 1, g: 1, b: 1, a: 1}
-  m_fontColorGradientPreset: {fileID: 0}
-  m_spriteAsset: {fileID: 0}
-  m_tintAllSprites: 0
-  m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
-  m_overrideHtmlColors: 0
-  m_faceColor:
-    serializedVersion: 2
-    rgba: 4294967295
-  m_fontSize: 30
-  m_fontSizeBase: 36
-  m_fontWeight: 400
-  m_enableAutoSizing: 1
-  m_fontSizeMin: 18
-  m_fontSizeMax: 30
-  m_fontStyle: 0
-  m_HorizontalAlignment: 2
-  m_VerticalAlignment: 4096
-  m_textAlignment: 65535
-  m_characterSpacing: 0
-  m_characterHorizontalScale: 1
-  m_wordSpacing: 0
-  m_lineSpacing: 0
-  m_lineSpacingMax: 0
-  m_paragraphSpacing: 0
-  m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 1
-  m_wordWrappingRatios: 0.4
-  m_overflowMode: 1
-  m_linkedTextComponent: {fileID: 0}
-  parentLinkedComponent: {fileID: 0}
-  m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656bu
-  m_enableExtraPadding: 0
-  checkPaddingRequired: 0
-  m_isRichText: 1
-  m_EmojiFallbackSupport: 1
-  m_EnableAdvancedText: 0
-  m_parseCtrlCharacters: 1
-  m_isOrthographic: 1
-  m_isCullingEnabled: 0
-  m_horizontalMapping: 0
-  m_verticalMapping: 0
-  m_uvLineOffset: 0
-  m_geometrySortingOrder: 0
-  m_IsTextObjectScaleStatic: 0
-  m_VertexBufferAutoSizeReduction: 0
-  m_useMaxVisibleDescender: 1
-  m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
-  m_isUsingLegacyAnimationComponent: 0
-  m_isVolumetricText: 0
-  m_hasFontAssetChanged: 0
-  m_baseMaterial: {fileID: 0}
-  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &4954033574472103119
 GameObject:
   m_ObjectHideFlags: 0
@@ -3301,12 +3075,10 @@ GameObject:
   - component: {fileID: 9221765804289404239}
   - component: {fileID: 4366250426398750708}
   - component: {fileID: 931052944227954367}
-  - component: {fileID: 4278475610284816617}
   - component: {fileID: 6995791393052605887}
   - component: {fileID: 9154700309049800205}
   - component: {fileID: 8468549090187487882}
   - component: {fileID: 1413307024714837992}
-  - component: {fileID: 4244124723345566980}
   - component: {fileID: 7830425733673505590}
   - component: {fileID: 2157709069665111210}
   - component: {fileID: 1933166028837104305}
@@ -3402,25 +3174,10 @@ MonoBehaviour:
   menuPressed:
     m_PersistentCalls:
       m_Calls: []
-  screensPressed:
-    m_PersistentCalls:
-      m_Calls: []
   hotbarNextPressed:
     m_PersistentCalls:
       m_Calls: []
   hotbarPreviousPressed:
-    m_PersistentCalls:
-      m_Calls: []
-  breakPressed:
-    m_PersistentCalls:
-      m_Calls: []
-  breakReleased:
-    m_PersistentCalls:
-      m_Calls: []
-  placePressed:
-    m_PersistentCalls:
-      m_Calls: []
-  blockEditingTogglePressed:
     m_PersistentCalls:
       m_Calls: []
 --- !u!114 &5789210142833391915
@@ -3437,7 +3194,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseHeightReset
   origin: {fileID: 741549122611035828}
   settings: {fileID: 7830425733673505590}
-  bobController: {fileID: 4244124723345566980}
 --- !u!114 &3695208377462190846
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3454,8 +3210,6 @@ MonoBehaviour:
   interactionRay: {fileID: 8050299502613259568}
   leftInteractionRay: {fileID: 4470226320184012231}
   rightInteractionRay: {fileID: 8050299502613259568}
-  interactionLineRenderer: {fileID: 3605429301129005748}
-  interactionLineVisual: {fileID: 8666391332451197661}
   interactionController: {fileID: 0}
   survivalSync: {fileID: 0}
   comfortSettings: {fileID: 7830425733673505590}
@@ -3552,6 +3306,11 @@ MonoBehaviour:
   uiSwapClip: {fileID: 8300000, guid: d2bb929820a7796f31c20d91cbdd01e4, type: 3}
   uiPinClip: {fileID: 8300000, guid: 1a7dd7d311f03296ea55c8e34e72e2a8, type: 3}
   uiUnpinClip: {fileID: 8300000, guid: 04d86d512b2fe16a92375c18db85e617, type: 3}
+  wristOpenClip: {fileID: 8300000, guid: d17c61ae021f3cf109c73994ea46f580, type: 3}
+  vitalHalfClip: {fileID: 8300000, guid: b0423f2d55ea1fb679fe1c0a411203ee, type: 3}
+  vitalQuarterClip: {fileID: 8300000, guid: 231c49afec4b122d1065c798b1f2f3a6, type: 3}
+  listenStartClip: {fileID: 8300000, guid: 7ea87cba76b93a9be12a98d21eb12cbe, type: 3}
+  listenStopClip: {fileID: 8300000, guid: e0d52e95442fd01d7f89a8731d3af3b6, type: 3}
   footstepClips:
   - {fileID: 8300000, guid: 114121f168f9c2ccca2b6733ffb1a819, type: 3}
   - {fileID: 8300000, guid: c9600d0492fe0e9207fbc2e0e51eeb99, type: 3}
@@ -3602,8 +3361,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 1df2c0c3cc13e458505cf6045c06bc42, type: 3}
   quenchClip: {fileID: 8300000, guid: 61605026018711132046ddcf1552890a, type: 3}
   landingClip: {fileID: 8300000, guid: 967018d5b51bf8ee87c536f8448f8bce, type: 3}
-  classicBlockBreakClip: {fileID: 8300000, guid: 5398deca1a17dae801cb8a014a8badee, type: 3}
-  classicBlockPlaceClip: {fileID: 8300000, guid: edc4ce9894a113727019b50f625a97f2, type: 3}
   materialBanks:
   - Family: 0
     BreakClip: {fileID: 8300000, guid: 969a4abf0143b7671e3704b9acfe34dc, type: 3}
@@ -3841,7 +3598,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6788423518949538828}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 626a4d6723d6ad24b9aebb811ad5a3dd, type: 3}
   m_Name: 
@@ -3899,17 +3656,17 @@ MonoBehaviour:
   m_Mediator: {fileID: 8723554337888115654}
   m_TransformationPriority: 0
   m_TurnAmount: 45
-  m_DebounceTime: 0.5
+  m_DebounceTime: 0
   m_EnableTurnLeftRight: 1
   m_EnableTurnAround: 1
   m_DelayTime: 0
   m_LeftHandTurnInput:
     m_InputSourceMode: 0
     m_InputAction:
-      m_Name: Left Hand Snap Turn
+      m_Name: Inactive controller
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 4dcac7e0-4d61-41e3-b76a-d03d365fd364
+      m_Id: 4eb43709-870b-426e-a630-961bb756acf0
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3921,10 +3678,10 @@ MonoBehaviour:
   m_RightHandTurnInput:
     m_InputSourceMode: 2
     m_InputAction:
-      m_Name: Right Hand Snap Turn
+      m_Name: Turn
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 86fb0c87-de47-4e3b-8202-79c29e04f95b
+      m_Id: 435c6d67-257e-4796-b0d1-50215d93346d
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3953,10 +3710,10 @@ MonoBehaviour:
   m_LeftHandTurnInput:
     m_InputSourceMode: 0
     m_InputAction:
-      m_Name: Left Hand Smooth Turn
+      m_Name: Inactive controller
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 97ee4f9b-1740-43ce-8703-bb4c0721b592
+      m_Id: 4eb43709-870b-426e-a630-961bb756acf0
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3968,10 +3725,10 @@ MonoBehaviour:
   m_RightHandTurnInput:
     m_InputSourceMode: 2
     m_InputAction:
-      m_Name: Right Hand Smooth Turn
+      m_Name: Turn
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 07a02b4d-16d0-4209-9de4-20b9ab64b84e
+      m_Id: 435c6d67-257e-4796-b0d1-50215d93346d
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3998,13 +3755,13 @@ CharacterController:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Height: 1.6
+  m_Height: 1.8
   m_Radius: 0.3
   m_SlopeLimit: 45
   m_StepOffset: 0.3
   m_SkinWidth: 0.02
   m_MinMoveDistance: 0
-  m_Center: {x: 0, y: 0.8, z: 0}
+  m_Center: {x: 0, y: 0.9, z: 0}
 --- !u!114 &348202850338572616
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4062,20 +3819,20 @@ MonoBehaviour:
   m_JumpInput:
     m_InputSourceMode: 2
     m_InputActionPerformed:
-      m_Name: Jump
+      m_Name: Up
       m_Type: 1
       m_ExpectedControlType: 
-      m_Id: 3a6e356c-1f00-4736-b5b5-957d09d24feb
+      m_Id: 81095816-34e5-41d3-9bf1-60101a293a85
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
       m_Flags: 0
       m_Priority: 0
     m_InputActionValue:
-      m_Name: Jump Value
+      m_Name: Up Value
       m_Type: 0
       m_ExpectedControlType: Axis
-      m_Id: c921c988-a6b0-4c54-82de-d4126de90f81
+      m_Id: 9afc68ad-86d9-4684-abe3-0be85c1645de
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -4120,20 +3877,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseFeedbackSettings
   masterVolume: 1
-  effectsVolume: 1
-  uiVolume: 1
-  weatherVolume: 1
-  creatureVolume: 0.8
-  ambienceVolume: 0.3
+  worldVolume: 1
   musicVolume: 0.2
-  muteAll: 0
   npcDialogueVolume: 1
-  npcCaptionBubbles: 1
-  hapticsEnabled: 1
   hapticIntensity: 1
-  reducedFlash: 0
-  reducedParticles: 0
-  classicBlockSounds: 0
+  reduceEffects: 0
+  captionPercent: 100
 --- !u!114 &8778310208660232100
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4962,7 +4711,6 @@ MonoBehaviour:
   vitalsRuntime: {fileID: 0}
   audioCuePlayer: {fileID: 8273465101139274317}
   vfxCuePlayer: {fileID: 9184814749599219660}
-  toastPanel: {fileID: 4278475610284816617}
   session: {fileID: 0}
 --- !u!114 &7533016200922520371
 MonoBehaviour:
@@ -5115,20 +4863,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d522c3425c04181abed9e3b8ef7368b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.BlockiverseTmpFontFallbackBootstrapper
---- !u!114 &4278475610284816617
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6788423518949538828}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 50d52fdfe7204ddfadd96f9983de12bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseSubtitleToastPanel
-  messageLabel: {fileID: 7997570094947465068}
-  visibleSeconds: 2.5
 --- !u!114 &6995791393052605887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5147,7 +4881,6 @@ MonoBehaviour:
   worldManager: {fileID: 0}
   survivalSync: {fileID: 0}
   flightEnabledDefault: 0
-  dominantHandAimSource: {fileID: 0}
 --- !u!114 &9154700309049800205
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5198,24 +4931,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseDominantHandResolver
   comfortSettings: {fileID: 7830425733673505590}
---- !u!114 &4244124723345566980
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6788423518949538828}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ddde2950a310b4618b3834b1671b6a33, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseGlideBobController
-  inputRig: {fileID: 6464803785323197589}
-  comfortSettings: {fileID: 7830425733673505590}
-  xrOrigin: {fileID: 741549122611035828}
-  gaitCycle: {fileID: 2157709069665111210}
-  amplitude: 0.015
-  speedFollowRate: 6
 --- !u!114 &7830425733673505590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5228,31 +4943,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39fa2133adb714f15b15c1627e971763, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Core::Blockiverse.Core.BlockiverseComfortSettings
-  locomotionMode: 0
-  glideStyle: 0
-  continuousMoveSpeed: 1.8
+  locomotionMode: 1
+  pace: 1
+  snapAmount: 1
+  smoothAmount: 1
+  shading: 1
   smoothTurnEnabled: 0
-  continuousTurnSpeed: 60
-  snapTurnDegrees: 45
-  snapTurnAroundEnabled: 1
   uiScale: 1
   darkJournal: 0
-  vignetteEnabled: 1
-  viewAnchorEnabled: 0
-  debugOverlayEnabled: 0
-  vignetteStrength: 0.3
-  dominantHand: 1
+  swapSticks: 0
   singleControllerEnabled: 0
   singleControllerHand: 1
-  toggleToMineEnabled: 0
+  swingEnabled: 1
   realPlayerHeightEnabled: 0
-  swimPassiveSinkEnabled: 1
-  swimSpeedFactor: 0.55
-  swimVignetteBoost: 1
-  swimClimbOutEnabled: 1
-  sprintToggleEnabled: 0
-  placeModifierToggleEnabled: 0
-  crouchToggleEnabled: 0
+  debugOverlayEnabled: 0
 --- !u!114 &2157709069665111210
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5387,7 +5091,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &6486011657351551995
 Transform:
   m_ObjectHideFlags: 0
@@ -5561,7 +5265,7 @@ MonoBehaviour:
   m_LiveConeCastDebugVisuals: 0
   m_RaycastMask:
     serializedVersion: 2
-    m_Bits: 41984
+    m_Bits: 42016
   m_RaycastTriggerInteraction: 1
   m_RaycastSnapVolumeInteraction: 0
   m_RaycastUIDocumentTriggerInteraction: 1
@@ -5622,7 +5326,7 @@ MonoBehaviour:
     m_ManualQueueValue: 0
     m_ManualQueueTargetFrame: 0
   m_UIScrollInput:
-    m_InputSourceMode: 2
+    m_InputSourceMode: 0
     m_InputAction:
       m_Name: UI Scroll
       m_Type: 0
@@ -5633,7 +5337,7 @@ MonoBehaviour:
       m_SingletonActionBindings: []
       m_Flags: 0
       m_Priority: 0
-    m_InputActionReference: {fileID: 11400000, guid: 0f50480617bbb4a61b1e8e4a358b1198, type: 2}
+    m_InputActionReference: {fileID: 0}
     m_ObjectReferenceObject: {fileID: 0}
     m_ManualValue: {x: 0, y: 0}
   m_TranslateManipulationInput:

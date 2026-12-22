@@ -4,7 +4,7 @@ using Blockiverse.WorldGen;
 
 namespace Blockiverse.Npc
 {
-    // Protocol 9 and fresh development saves. IDs on the wire index the catalog.
+    // IDs on the wire index this catalog. Keep host and clients on the same protocol.
     public enum NpcFamily : byte { Resident, Worker, Land, Water, Air, Enemy }
 
     public enum NpcKind : byte

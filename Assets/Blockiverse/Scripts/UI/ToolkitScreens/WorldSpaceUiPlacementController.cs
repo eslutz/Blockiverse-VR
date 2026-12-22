@@ -42,24 +42,67 @@ namespace Blockiverse.UI
         bool followGliding;
         float appliedUiScale = 1.0f;
         Vector3? hudPosition;
-        Quaternion hudRotation;
-        int layoutRevision = -1;
+        float outsideViewSeconds;
+        UiToolkitScreenController screen;
 
-        internal HudPanel Panel { get; private set; }
-        internal Vector2 PanelSize { get; private set; }
-        internal Pose DefaultPose => new(
-            new Vector3(hudPosition.Value.x * appliedUiScale, hudPosition.Value.y * appliedUiScale, hudPosition.Value.z),
-            hudRotation);
+        void Awake() => screen = GetComponent<UiToolkitScreenController>();
 
-        internal void BindPanel(HudPanel panel, Vector2 size)
+        bool targetLabel;
+
+        public void ConfigureTarget(Transform head)
         {
-            Panel = panel;
-            PanelSize = size;
-            hudRotation = transform.localRotation;
-            ApplyScale();
+            headset = head;
+            targetLabel = true;
+            SetPlacementMode(BlockiversePanelPlacementMode.WorldFixed);
         }
 
-        internal void RestoreHudPose() => ApplyScale();
+        // A 420 px-wide document spans 14 degrees at normal type size. Its transparent
+        // centre is the hit point. The text sits above or below it, clear of the dot.
+        internal bool PlaceTarget(Vector3 point)
+        {
+            var head = ResolveHeadset();
+            if (head == null) return false;
+            var toHit = point - head.position;
+            if (Vector3.Dot(head.forward, toHit) <= 0f) return false;
+            var distance = Mathf.Max(.5f, toHit.magnitude - .05f);
+            var forward = toHit.normalized;
+            var up = Mathf.Abs(Vector3.Dot(forward, Vector3.up)) > .98f ? head.up : Vector3.up;
+            transform.SetPositionAndRotation(head.position + forward * distance, Quaternion.LookRotation(forward, up));
+            var scale = comfortSettings != null ? comfortSettings.UiScale : 1f;
+            transform.localScale = Vector3.one * (2f * Mathf.Tan(7f * Mathf.Deg2Rad) * distance * scale / 4.2f);
+            return true;
+        }
+
+        internal void ConfigureCaption(Transform head)
+        {
+            abovePanel = false;
+            Configure(head, 1f, 0f, -.285f, 16f);
+            followYawThresholdDegrees = 12f;
+            followDistanceThresholdMeters = .24f;
+            followSmoothingSeconds = .14f;
+            SetPlacementMode(BlockiversePanelPlacementMode.LazyFollow);
+        }
+
+        bool abovePanel;
+
+        // Put passive text above the controls while a panel occupies the lower view.
+        // Both poses follow the headset with the same angular and distance thresholds.
+        internal void PlaceCaptions(bool above)
+        {
+            if (abovePanel == above) return;
+            abovePanel = above;
+            verticalOffsetMeters = above ? .245f : -.285f;
+            pitchDegrees = above ? -14f : 16f;
+            Recenter();
+        }
+
+        internal bool ShouldDismiss(float deltaTime)
+        {
+            Transform head = ResolveHeadset();
+            if (head == null) return false;
+            return BlockiversePanelPlacement.ShouldDismiss(head.position, head.forward,
+                transform.position, deltaTime, ref outsideViewSeconds);
+        }
 
         // In-world books rest below the horizon. Title fixtures retain their own pose.
         internal void SetReadingDistance(bool inWorld)
@@ -125,6 +168,7 @@ namespace Blockiverse.UI
         // panel (matrix §4 item 11).
         public void OnShown(bool recenter)
         {
+            outsideViewSeconds = 0;
             ApplyScale();
 
             if (placementMode == BlockiversePanelPlacementMode.WorldFixed)
@@ -164,6 +208,7 @@ namespace Blockiverse.UI
 
         public void Recenter()
         {
+            outsideViewSeconds = 0;
             Transform head = ResolveHeadset();
             if (head == null)
                 return;
@@ -188,10 +233,9 @@ namespace Blockiverse.UI
 
         void LateUpdate()
         {
-            float uiScale = comfortSettings != null ? comfortSettings.UiScale : 1.0f;
-            if (!Mathf.Approximately(uiScale, appliedUiScale) ||
-                Panel != HudPanel.None && comfortSettings != null &&
-                layoutRevision != comfortSettings.HudLayout.Revision)
+            if (targetLabel || screen != null && !screen.IsVisible) return;
+            float uiScale = comfortSettings != null ? comfortSettings.UiScale : 1f;
+            if (!Mathf.Approximately(uiScale, appliedUiScale))
                 ApplyScale();
 
             if (placementMode != BlockiversePanelPlacementMode.LazyFollow)
@@ -267,14 +311,7 @@ namespace Blockiverse.UI
         {
             appliedUiScale = comfortSettings != null ? comfortSettings.UiScale : 1.0f;
             transform.localScale = Vector3.one * (BasePanelScale * appliedUiScale);
-            if (Panel != HudPanel.None && comfortSettings != null)
-            {
-                HudLayout layout = comfortSettings.HudLayout;
-                layoutRevision = layout.Revision;
-                Pose pose = layout[Panel] ?? DefaultPose;
-                transform.SetLocalPositionAndRotation(pose.position, pose.rotation);
-            }
-            else if (hudPosition is Vector3 offset)
+            if (hudPosition is Vector3 offset)
                 transform.localPosition = new Vector3(offset.x * appliedUiScale, offset.y * appliedUiScale, offset.z);
         }
 

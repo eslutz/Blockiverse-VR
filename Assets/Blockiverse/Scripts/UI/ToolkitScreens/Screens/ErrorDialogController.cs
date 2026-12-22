@@ -27,13 +27,12 @@ namespace Blockiverse.UI
         string pendingMessage;
         IReadOnlyList<MenuAction> pendingActions;
 
-        readonly List<string> renderedActionIds = new();
-        readonly List<(Button button, EventCallback<ClickEvent> callback)> renderedButtons = new();
+        readonly UiActionButtons buttons = new();
 
         public override string ScreenId => MenuActions.ErrorModal;
 
         // Ordered ids of the rendered buttons (mirrors BlockiverseActionMenu.ActionIds).
-        public IReadOnlyList<string> RenderedActionIds => renderedActionIds;
+        public IReadOnlyList<string> RenderedActionIds => buttons.Ids;
 
         public void SetActionMenu(string title, IReadOnlyList<MenuAction> actions)
         {
@@ -58,10 +57,10 @@ namespace Blockiverse.UI
         // directly (mirrors driving BlockiverseActionMenu via onClick.Invoke()).
         public void InvokeRenderedAction(int index)
         {
-            if (index < 0 || index >= renderedActionIds.Count)
+            if (index < 0 || index >= buttons.Ids.Count)
                 return;
 
-            string actionId = renderedActionIds[index];
+            string actionId = buttons.Ids[index];
             if (string.IsNullOrEmpty(actionId))
                 return;
 
@@ -78,36 +77,23 @@ namespace Blockiverse.UI
             messageLabel = Require<Label>(root, "bv-error-message", ref allFound);
             actionsContainer = Require<VisualElement>(root, "bv-error-actions", ref allFound);
 
-            if (pendingActions != null)
-                RenderMenu();
             if (messageLabel != null && pendingMessage != null)
                 messageLabel.text = pendingMessage;
 
             return allFound;
         }
 
-        protected override void OnRegisterCallbacks()
-        {
-            // Buttons are dynamic: RenderMenu wires each ClickEvent callback as it builds the
-            // button, and OnUnregisterCallbacks releases them, so nothing static registers here.
-        }
+        protected override void OnRegisterCallbacks() => RenderMenu();
 
-        protected override void OnUnregisterCallbacks()
-        {
-            ReleaseRenderedButtons();
-        }
+        protected override void OnUnregisterCallbacks() => buttons.Clear();
 
         protected override void OnDetach()
         {
             titleLabel = null;
             messageLabel = null;
             actionsContainer = null;
-            renderedActionIds.Clear();
         }
 
-        // Full rebuild on every push, mirroring BlockiverseActionMenu.SetMenu. The error list
-        // is close-only today, but the rebuild keeps this screen correct if the pushed list
-        // ever changes shape.
         void RenderMenu()
         {
             if (pendingActions == null)
@@ -119,35 +105,7 @@ namespace Blockiverse.UI
             if (actionsContainer == null)
                 return;
 
-            ReleaseRenderedButtons();
-            actionsContainer.Clear();
-            renderedActionIds.Clear();
-
-            for (int i = 0; i < pendingActions.Count; i++)
-            {
-                MenuAction action = pendingActions[i];
-
-                Button button = new Button();
-                button.name = $"bv-error-action-{i}";
-                button.text = action.Label;
-                button.AddToClassList("hs-button");
-
-                int index = i;
-                EventCallback<ClickEvent> callback = _ => InvokeRenderedAction(index);
-                button.RegisterCallback(callback);
-
-                actionsContainer.Add(button);
-                renderedButtons.Add((button, callback));
-                renderedActionIds.Add(action.ActionId);
-            }
-        }
-
-        void ReleaseRenderedButtons()
-        {
-            foreach ((Button button, EventCallback<ClickEvent> callback) in renderedButtons)
-                button.UnregisterCallback(callback);
-
-            renderedButtons.Clear();
+            buttons.Render(actionsContainer, pendingTitle, pendingActions, "bv-error-action-", InvokeRenderedAction);
         }
     }
 }

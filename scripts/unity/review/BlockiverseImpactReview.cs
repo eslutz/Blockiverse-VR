@@ -47,7 +47,7 @@ namespace Blockiverse.Tests.PlayMode
             sound.enabled = true;
             sound.CuePlayed += (cue, clip) => log?.AppendLine($"{takeFrame} {cue} {clip.name}");
             File.WriteAllText(Path.Combine(folder, "mix.txt"),
-                $"Stereo f32le {AudioSettings.outputSampleRate} Hz / {Rate} fps. Master {mix.MasterVolume} weather {mix.WeatherVolume} effects {mix.EffectsVolume}.");
+                $"Stereo f32le {AudioSettings.outputSampleRate} Hz / {Rate} fps. Master {mix.MasterVolume} world {mix.WorldVolume} music {mix.MusicVolume}.");
             try
             {
                 foreach (var name in new[] { "torch", "campfire", "carry", "freshwater", "emberflow", "brine", "curtain", "crossing" })

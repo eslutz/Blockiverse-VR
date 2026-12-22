@@ -107,6 +107,20 @@ namespace Blockiverse.Survival
             return HasPin;
         }
 
+        /// <summary>Both the Guide and Craft use the recipe's station to select its pin source.</summary>
+        public bool TryToggleRecipe(ItemId output)
+        {
+            if (output.IsNone || !recipeBook.TryGetByOutput(output, out var recipe)) return false;
+            Toggle(output, recipe.RequiredStation switch
+            {
+                CraftingStation.Campfire => RecipePinSource.Campfire,
+                CraftingStation.PrepBoard => RecipePinSource.PrepBoard,
+                CraftingStation.ClayKiln or CraftingStation.BellowsForge => RecipePinSource.SmeltingStation,
+                _ => RecipePinSource.Crafting,
+            });
+            return true;
+        }
+
         public void Clear()
         {
             if (!HasPin)

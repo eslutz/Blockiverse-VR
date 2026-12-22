@@ -51,9 +51,6 @@ namespace Blockiverse.Editor
 {
     public static partial class BlockiverseProjectBootstrapper
     {
-        // Sizes and names for the multiplayer join/leave toast; see EnsureXrRigSubtitleToast.
-        const string SubtitleToastName = "Multiplayer Toast";
-        static readonly Vector2 SubtitleToastSize = new(760.0f, 96.0f);
 
         // The Block Menu. Its uGUI catalog browser is gone — the UI Toolkit catalog screen owns
         // block picking now, reachable from the wrist menu and the support grip's screens hub —
@@ -166,19 +163,6 @@ namespace Blockiverse.Editor
             // generated before the cut.
             EnsureDecorativeCanvasDoesNotReceiveUi(menuObject);
 
-            if (inputRig != null)
-            {
-                RemovePersistentListeners(
-                    inputRig.ScreensPressed,
-                    menu,
-                    nameof(CreativeHotbar.ToggleVisible));
-                RemovePersistentListeners(
-                    inputRig.ScreensPressed,
-                    presenter,
-                    nameof(BlockiverseWorldSpacePanelPresenter.ToggleVisible));
-                EditorUtility.SetDirty(inputRig);
-            }
-
             EditorUtility.SetDirty(menuObject);
             EditorUtility.SetDirty(menu);
             EditorUtility.SetDirty(presenter);
@@ -282,69 +266,6 @@ namespace Blockiverse.Editor
             EditorUtility.SetDirty(presenter);
             EditorUtility.SetDirty(startupOverlay);
             EditorUtility.SetDirty(overlayObject);
-        }
-
-        // The multiplayer join/leave toast (shipped in 94bec837). Not a menu, and not ported: the
-        // Toolkit StatusToastController covers only FINAL harvest rejections and early-returns on
-        // anything else, so it is not a replacement. The label this panel writes into used to be
-        // the uGUI survival HUD's status line, which means deleting that HUD without re-homing the
-        // toast here would have turned SurvivalFeedbackBridge.ShowToast into a silent no-op —
-        // no compile error, no failing test, just "Player joined." never appearing on device.
-        //
-        // It keeps a small uGUI canvas for the same reason the startup splash does: it is a
-        // passive label with no controls and no UI Toolkit owner. The dark HUD panel that used to
-        // sit behind the text is gone with the HUD; the label stands on its own.
-        static void EnsureXrRigSubtitleToast(GameObject rig)
-        {
-            Transform cameraOffset = rig.transform.Find("Camera Offset");
-            Transform head = cameraOffset != null ? cameraOffset.Find("Main Camera") : null;
-
-            if (cameraOffset == null)
-                return;
-
-            GameObject toastObject = EnsureRectChild(cameraOffset, SubtitleToastName);
-            toastObject.transform.localPosition = new Vector3(0.0f, 1.06f, 1.25f);
-            toastObject.transform.localRotation = Quaternion.Euler(12.0f, 0.0f, 0.0f);
-            toastObject.transform.localScale = Vector3.one * 0.0013f;
-
-            RectTransform toastRect = toastObject.GetComponent<RectTransform>();
-            toastRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, SubtitleToastSize.x);
-            toastRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, SubtitleToastSize.y);
-
-            Canvas canvas = EnsureComponent<Canvas>(toastObject);
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 35;
-            ConfigureCanvasWorldCamera(canvas, head);
-
-            CanvasScaler scaler = EnsureComponent<CanvasScaler>(toastObject);
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            scaler.dynamicPixelsPerUnit = 10.0f;
-
-            // The canvas stays enabled and the panel shows and hides the label's own GameObject,
-            // so nothing renders between toasts. Anything else on this canvas would be permanently
-            // visible, which is why there is only the one child.
-            TMP_Text messageLabel = EnsureLabel(
-                toastObject.transform,
-                "Message",
-                string.Empty,
-                30,
-                TextAnchor.MiddleCenter,
-                Vector2.zero,
-                Vector2.one,
-                new Vector2(0.5f, 0.5f),
-                Vector2.zero,
-                Vector2.zero);
-
-            EnsureDecorativeCanvasDoesNotReceiveUi(toastObject);
-
-            BlockiverseSubtitleToastPanel toastPanel = EnsureComponent<BlockiverseSubtitleToastPanel>(rig);
-            toastPanel.Configure(messageLabel);
-            SurvivalFeedbackBridge feedbackBridge = EnsureComponent<SurvivalFeedbackBridge>(rig);
-            feedbackBridge.ConfigureToastPanel(toastPanel);
-
-            EditorUtility.SetDirty(toastObject);
-            EditorUtility.SetDirty(toastPanel);
-            EditorUtility.SetDirty(feedbackBridge);
         }
 
         // Populates the rig's item icon library from the committed sprites for registered items.

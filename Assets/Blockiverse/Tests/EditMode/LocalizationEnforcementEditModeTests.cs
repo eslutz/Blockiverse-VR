@@ -68,7 +68,11 @@ namespace Blockiverse.Tests.EditMode
                 ["slot"] = 4, ["mode"] = "Survival", ["hunger"] = 80, ["thirst"] = 70,
                 ["day"] = 2, ["time"] = "08:10", ["biome"] = "Meadow",
                 ["have"] = 2, ["need"] = 3, ["station"] = "Campfire", ["seconds"] = 2.5f,
-                ["current"] = 37, ["maximum"] = 90,
+                ["current"] = 37, ["maximum"] = 90, ["health"] = 50, ["food"] = 7, ["water"] = 55,
+                ["names"] = "Health", ["items"] = "Oak", ["action"] = "Use", ["button"] = "Trigger",
+                ["side"] = "left", ["up"] = "A", ["down"] = "B", ["previous"] = "X", ["next"] = "Y",
+                ["amount"] = 75, ["detail"] = "Ready", ["tool"] = "Knife", ["material"] = "Steel",
+                ["original"] = "Stone", ["replacement"] = "Sand",
             };
 
             foreach (StringTableEntry entry in table.Values.Where(e => e.IsSmart))

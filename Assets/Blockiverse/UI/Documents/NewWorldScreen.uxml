@@ -1,15 +1,4 @@
 <engine:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:engine="UnityEngine.UIElements" xmlns:editor="UnityEditor.UIElements" editor-extension-mode="False">
-    <!--
-        New World config screen (voxel_survival_menus §6.3), UI Toolkit port of
-        BlockiverseNewWorldPanel. Selector rows mirror the uGUI panel's fixed row order:
-        Game Mode, Difficulty, World Size, World Preset, Texture Set —
-        NewWorldScreenController indexes its cycle actions by that order, so the rows here
-        must not be reordered without changing the controller's selector tables with them.
-
-        Selector value labels carry no static text: the controller renders the canonical
-        option ids through UiText (ui.value.canonical.*) at runtime. The back/next glyphs
-        are non-lexical and need no localization binding.
-    -->
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
         <engine:VisualElement name="bv-header" class="hs-screen__header" picking-mode="Ignore">
             <engine:Label name="bv-title" text="New World" picking-mode="Ignore" class="hs-screen__title">
@@ -20,24 +9,12 @@
         </engine:VisualElement>
 
         <engine:ScrollView name="bv-content" class="hs-screen__content" mode="Vertical">
-            <engine:VisualElement class="journal-columns" picking-mode="Ignore">
-                <engine:VisualElement class="journal-column journal-column--first" picking-mode="Ignore">
-                    <engine:Label name="bv-name-label" text="World Name" picking-mode="Ignore" class="hs-heading">
-                        <Bindings>
-                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.name" />
-                        </Bindings>
-                    </engine:Label>
-                    <engine:TextField name="bv-name-field" class="hs-field" />
-                </engine:VisualElement>
-                <engine:VisualElement class="journal-column" picking-mode="Ignore">
-                    <engine:Label name="bv-seed-label" text="Seed" picking-mode="Ignore" class="hs-heading">
-                        <Bindings>
-                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.seed" />
-                        </Bindings>
-                    </engine:Label>
-                    <engine:TextField name="bv-seed-field" class="hs-field hs-figures" />
-                </engine:VisualElement>
-            </engine:VisualElement>
+            <engine:Label name="bv-name-label" text="World Name" picking-mode="Ignore" class="hs-heading">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.name" />
+                </Bindings>
+            </engine:Label>
+            <engine:TextField name="bv-name-field" class="hs-field" />
             <engine:VisualElement name="bv-row-game-mode" class="nw-row" picking-mode="Ignore">
                 <engine:Label name="bv-game-mode-label" text="Game Mode" picking-mode="Ignore" class="hs-body nw-row__name">
                     <Bindings>
@@ -48,38 +25,51 @@
                 <engine:Label name="bv-game-mode-value" picking-mode="Ignore" class="hs-body nw-row__value" />
                 <engine:Button name="bv-game-mode-next" text="&gt;" class="hs-button nw-row__cycle" />
             </engine:VisualElement>
-
-            <engine:VisualElement name="bv-row-difficulty" class="nw-row" picking-mode="Ignore">
-                <engine:Label name="bv-difficulty-label" text="Difficulty" picking-mode="Ignore" class="hs-body nw-row__name">
+            <engine:Button name="bv-more" class="hs-button" />
+            <engine:VisualElement name="bv-options" picking-mode="Ignore" style="display: none;">
+                <engine:Label name="bv-seed-label" text="Seed" picking-mode="Ignore" class="hs-heading">
                     <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.difficulty" />
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.seed" />
                     </Bindings>
                 </engine:Label>
-                <engine:Button name="bv-difficulty-back" text="&lt;" class="hs-button nw-row__cycle" />
-                <engine:Label name="bv-difficulty-value" picking-mode="Ignore" class="hs-body nw-row__value" />
-                <engine:Button name="bv-difficulty-next" text="&gt;" class="hs-button nw-row__cycle" />
-            </engine:VisualElement>
+                <engine:TextField name="bv-seed-field" class="hs-field hs-figures" />
+                <engine:VisualElement name="bv-row-difficulty" class="nw-row" picking-mode="Ignore">
+                    <engine:Label name="bv-difficulty-label" text="Difficulty" picking-mode="Ignore" class="hs-body nw-row__name">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.difficulty" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Button name="bv-difficulty-back" text="&lt;" class="hs-button nw-row__cycle" />
+                    <engine:Label name="bv-difficulty-value" picking-mode="Ignore" class="hs-body nw-row__value" />
+                    <engine:Button name="bv-difficulty-next" text="&gt;" class="hs-button nw-row__cycle" />
+                </engine:VisualElement>
 
-            <engine:VisualElement name="bv-row-world-preset" class="nw-row" picking-mode="Ignore">
-                <engine:Label name="bv-world-preset-label" text="World Preset" picking-mode="Ignore" class="hs-body nw-row__name">
+                <engine:VisualElement name="bv-row-world-preset" class="nw-row" picking-mode="Ignore">
+                    <engine:Label name="bv-world-preset-label" text="World Preset" picking-mode="Ignore" class="hs-body nw-row__name">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.preset" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Button name="bv-world-preset-back" text="&lt;" class="hs-button nw-row__cycle" />
+                    <engine:Label name="bv-world-preset-value" picking-mode="Ignore" class="hs-body nw-row__value" />
+                    <engine:Button name="bv-world-preset-next" text="&gt;" class="hs-button nw-row__cycle" />
+                </engine:VisualElement>
+
+                <engine:VisualElement name="bv-row-texture-set" class="nw-row" picking-mode="Ignore">
+                    <engine:Label name="bv-texture-set-label" text="Texture Set" picking-mode="Ignore" class="hs-body nw-row__name">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.texture_set" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Button name="bv-texture-set-back" text="&lt;" class="hs-button nw-row__cycle" />
+                    <engine:Label name="bv-texture-set-value" picking-mode="Ignore" class="hs-body nw-row__value" />
+                    <engine:Button name="bv-texture-set-next" text="&gt;" class="hs-button nw-row__cycle" />
+                </engine:VisualElement>
+                <engine:Label name="bv-size" text="Large · streamed terrain" picking-mode="Ignore" class="hs-caption">
                     <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.preset" />
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.world.size" />
                     </Bindings>
                 </engine:Label>
-                <engine:Button name="bv-world-preset-back" text="&lt;" class="hs-button nw-row__cycle" />
-                <engine:Label name="bv-world-preset-value" picking-mode="Ignore" class="hs-body nw-row__value" />
-                <engine:Button name="bv-world-preset-next" text="&gt;" class="hs-button nw-row__cycle" />
-            </engine:VisualElement>
-
-            <engine:VisualElement name="bv-row-texture-set" class="nw-row" picking-mode="Ignore">
-                <engine:Label name="bv-texture-set-label" text="Texture Set" picking-mode="Ignore" class="hs-body nw-row__name">
-                    <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.texture_set" />
-                    </Bindings>
-                </engine:Label>
-                <engine:Button name="bv-texture-set-back" text="&lt;" class="hs-button nw-row__cycle" />
-                <engine:Label name="bv-texture-set-value" picking-mode="Ignore" class="hs-body nw-row__value" />
-                <engine:Button name="bv-texture-set-next" text="&gt;" class="hs-button nw-row__cycle" />
             </engine:VisualElement>
         </engine:ScrollView>
 

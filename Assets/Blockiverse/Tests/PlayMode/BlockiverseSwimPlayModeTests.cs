@@ -62,10 +62,11 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ASubmergedPlayerSinksSlowlyInsteadOfFallingUnderGravity()
+        public IEnumerator ASubmergedPlayerHoldsDepthWithoutInputOrIdleVignette()
         {
             BlockiverseSwimProvider swim = CreateSubmergedRig(out XROrigin origin, out GravityProvider gravity);
 
+            AttachVignetteController();
             yield return WaitFrames(SettleFrames);
 
             Assert.That(swim.IsSwimming, Is.True,
@@ -77,63 +78,13 @@ namespace Blockiverse.Tests.PlayMode
 
             yield return WaitFrames(60);
 
-            float travelled = startY - origin.transform.position.y;
-
-            Assert.That(travelled, Is.GreaterThan(0.0f),
-                "Negative buoyancy is the default: with no input the player must descend.");
-            // One second of frames at the pinned step. Gravity over the same second would cover
-            // several metres, so this bound is what separates swimming from falling.
-            Assert.That(travelled, Is.LessThan(BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond * 2.0f),
-                "The descent must be the passive sink drift, not a fall.");
-        }
-
-        [UnityTest]
-        public IEnumerator PassiveDescentEngagesTheComfortVignetteAndTurningTheBoostOffStopsIt()
-        {
-            // Passive descent is motion the player did not ask for. The vignette is a large part of
-            // why defaulting to negative buoyancy is defensible at all, so a setting that persists
-            // and does nothing would be worse than not shipping it.
-            BlockiverseSwimProvider swim = CreateSubmergedRig(out XROrigin origin, out GravityProvider gravity);
-            TunnelingVignetteController vignette = AttachVignetteController();
-            BlockiverseInputRig inputRig = rigObject.GetComponent<BlockiverseInputRig>();
-
-            yield return WaitFrames(SettleFrames);
-
-            Assert.That(swim.IsSwimming, Is.True);
-            Assert.That(swim.VignetteEngaged, Is.True,
-                "Sinking with no input must engage the tunneling vignette.");
-
-            inputRig.ComfortSettings.SwimVignetteBoost = false;
-
-            yield return WaitFrames(5);
-
-            Assert.That(swim.VignetteEngaged, Is.False,
-                "Turning the boost off must actually release the vignette, not just stop persisting a flag.");
-
-            // The provider's own decision is what is asserted above; this proves the decision is
-            // wired to the real XRI controller rather than to a field nobody reads.
-            Assert.That(vignette, Is.Not.Null);
-        }
-
-        [UnityTest]
-        public IEnumerator TurningOffPassiveSinkHoldsDepthExactly()
-        {
-            // The comfort accommodation, and it has to be exact rather than merely slow: with no
-            // input the app must move the player vertically by zero.
-            BlockiverseSwimProvider swim = CreateSubmergedRig(out XROrigin origin, out GravityProvider gravity);
-            BlockiverseInputRig inputRig = rigObject.GetComponent<BlockiverseInputRig>();
-            inputRig.ComfortSettings.SwimPassiveSinkEnabled = false;
-
-            yield return WaitFrames(SettleFrames);
-
-            Assert.That(swim.IsSwimming, Is.True);
-
-            float startY = origin.transform.position.y;
+            Assert.That(swim.VignetteEngaged, Is.False);
+            Assert.That(origin.transform.position.y, Is.EqualTo(startY).Within(.02f));
 
             yield return WaitFrames(120);
 
             Assert.That(origin.transform.position.y, Is.EqualTo(startY).Within(0.02f),
-                "With passive sink off, two seconds of standing still must not move the player at all.");
+                "A swimmer should stay level until a deliberate movement.");
         }
 
         [UnityTest]
@@ -244,7 +195,6 @@ namespace Blockiverse.Tests.PlayMode
 
             // Depth held exactly, so any state change is the water line being re-crossed rather
             // than the player actually moving through it.
-            inputRig.ComfortSettings.SwimPassiveSinkEnabled = false;
 
             yield return WaitFrames(SettleFrames);
 
@@ -288,7 +238,6 @@ namespace Blockiverse.Tests.PlayMode
         public IEnumerator LeaningOutOfTheSideOfAColumnClearsHeadImmersionWithoutLeavingTheWater()
         {
             var swim = CreateSubmergedRig(out var origin, out _);
-            rigObject.GetComponent<BlockiverseInputRig>().ComfortSettings.SwimPassiveSinkEnabled = false;
             origin.transform.position = new Vector3(5.8f, 4f, 4.5f);
             Physics.SyncTransforms();
             yield return WaitFrames(SettleFrames);
@@ -464,9 +413,6 @@ namespace Blockiverse.Tests.PlayMode
             Release(gamepad.buttonSouth);
 
             yield return WaitFrames(5);
-
-            // Descend. Held crouch has to beat the passive drift, or the input reads as doing
-            // nothing at all.
             float beforeSink = origin.transform.position.y;
             Press(gamepad.buttonEast);
 
@@ -474,8 +420,7 @@ namespace Blockiverse.Tests.PlayMode
 
             float sunk = beforeSink - origin.transform.position.y;
 
-            Assert.That(sunk, Is.GreaterThan(BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond),
-                "One second of held crouch must descend further than one second of passive drift.");
+            Assert.That(sunk, Is.GreaterThan(.35f), "Held Down should descend deliberately.");
 
             Release(gamepad.buttonEast);
         }

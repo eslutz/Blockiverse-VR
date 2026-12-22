@@ -1,4 +1,6 @@
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
+using Blockiverse.Npc;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
@@ -8,21 +10,11 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of the uGUI Survival HUD's status label (matrix row 23): timed
-    // harvest-rejection toasts with SurvivalHudController's SetStatusText semantics — the
-    // line hides entirely whenever the text is empty, and timed messages expire on UNSCALED
-    // time so a paused clock cannot pin a toast on screen.
-    //
-    // Split-panel divergence, recorded rather than silent: in uGUI the mining "Mining {0}%"
-    // text shared this label (which is why ShowTimedStatus and OnMiningProgressCleared
-    // arbitrated over it); the percent line now renders on the MiningProgress panel, so the
-    // showingMiningProgress arbitration has no counterpart here. The command-feedback filter
-    // is unchanged: only FINAL harvest rejections (not accepted, not pending, not duplicate)
-    // produce a toast.
+    // Short notices, resident speech and coaching share one passive surface.
+    // All timeouts use real time, including during temporary session pauses.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/StatusToast.uxml",
-        420, 138, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Notice,
-        HudLocalX = .04f, HudLocalY = 0.449f, HudPitchDegrees = -21f, HudYawDegrees = 0f, NonInteractive = true)]
-    public sealed class StatusToastController : UiToolkitScreenController
+        1200, 320, UiToolkitPlacementProfile.Caption, NonInteractive = true)]
+    public sealed partial class StatusToastController : UiToolkitScreenController
     {
         // uGUI serialized default (statusMessageSeconds).
         public const float StatusMessageSeconds = 2.5f;
@@ -40,10 +32,6 @@ namespace Blockiverse.UI
         // rejected-this-will-not-work. Base.uss already defines a stripe for each, so the styling
         // costs no new rules.
         //
-        // Nothing is actually contended today: OnCommandFeedback is the only producer. This exists
-        // because the report asks for prioritised messaging, and because the moment a second
-        // producer appears — pickups, craft results, connection loss — last-write-wins starts
-        // silently erasing whichever message mattered.
         public enum StatusSeverity
         {
             Info = 0,
@@ -76,8 +64,13 @@ namespace Blockiverse.UI
         }
 
         Label toastLabel;
+        IInteractionAim pointer;
         MultiplayerSurvivalSync subscribedSync;
+        SurvivalFeedbackBridge feedback;
+        SurvivalVitalsRuntime vitals;
         string pendingText = string.Empty;
+        string instruction = string.Empty;
+        Lesson? coaching;
         float statusVisibleUntil;
 
         public override string ScreenId => MenuActions.GameplayHudScreen;
@@ -88,13 +81,7 @@ namespace Blockiverse.UI
         // it at show time.
         public void OnCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
-            if (result.CommandKind != SurvivalCommandKind.HarvestResource ||
-                result.Accepted ||
-                result.PendingHostValidation ||
-                result.IsDuplicate)
-            {
-                return;
-            }
+            if (result.Accepted || result.PendingHostValidation || result.IsDuplicate) return;
 
             string message = result.HarvestFailureReason switch
             {
@@ -102,7 +89,8 @@ namespace Blockiverse.UI
                 BlockHarvestFailureReason.InsufficientTool => UiText.Get(Keys.ToolTooWeak),
                 _ when result.FailureReason == SurvivalCommandFailureReason.InventoryFull =>
                     UiText.Get(Keys.InventoryFull),
-                _ => UiText.Get(Keys.HarvestRejected)
+                _ when result.FailureReason == SurvivalCommandFailureReason.HarvestRejected => UiText.Get(Keys.HarvestRejected),
+                _ => AimText.Refused(result.FailureReason)
             };
 
             ShowTimedStatus(message);
@@ -153,7 +141,14 @@ namespace Blockiverse.UI
         {
             bool allFound = true;
             toastLabel = Require<Label>(root, "bv-toast-label", ref allFound);
-
+            words = Require<Label>(root, "bv-words", ref allFound);
+            microphone = Require<JournalSymbol>(root, "bv-microphone", ref allFound);
+            speechBox = Require<VisualElement>(root, "bv-caption", ref allFound);
+            if (!allFound) return false;
+            words.enableRichText = toastLabel.enableRichText = false;
+            captionSize = -1;
+            SetRecording(false);
+            ShowWords("", 0);
             ApplyDisplay();
             return allFound;
         }
@@ -168,18 +163,24 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
-            toastLabel = null;
+            toastLabel = words = null;
+            microphone = null;
+            speechBox = null;
         }
 
         protected override void OnShown()
         {
             SubscribeSync();
+            BindCaptions();
         }
 
         protected override void OnHidden()
         {
+            ClearCaptions();
             UnsubscribeSync();
-            // Toasts are transient; a stale rejection must not greet the player on return.
+            coaching = null;
+            instruction = string.Empty;
+
             statusVisibleUntil = 0f;
             activeSeverity = StatusSeverity.Info;
             SetStatusText(string.Empty);
@@ -188,6 +189,20 @@ namespace Blockiverse.UI
         void OnDestroy()
         {
             UnsubscribeSync();
+        }
+
+        void LateUpdate()
+        {
+            if (!IsVisible) return;
+            UpdateCaptions();
+            var coach = MenuController?.Controls?.Coach;
+            Lesson? next = coach == null || coach.Target.HasValue ? null : coach.Showing;
+            if (coaching != next)
+            {
+                coaching = next;
+                instruction = CoachingText.For(next, FindRigComponent<BlockiverseComfortSettings>());
+                ApplyDisplay();
+            }
         }
 
         void Update()
@@ -209,9 +224,8 @@ namespace Blockiverse.UI
             if (toastLabel == null)
                 return;
 
-            toastLabel.text = pendingText;
-
-            bool empty = string.IsNullOrEmpty(pendingText);
+            toastLabel.text = string.IsNullOrEmpty(pendingText) ? instruction : pendingText;
+            bool empty = string.IsNullOrEmpty(toastLabel.text);
 
             toastLabel.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
 
@@ -238,6 +252,12 @@ namespace Blockiverse.UI
         {
             UnsubscribeSync();
 
+            pointer = Host?.PointerSource;
+            if (pointer != null) pointer.AimFeedback += OnAimFeedback;
+            feedback = FindRigComponent<SurvivalFeedbackBridge>();
+            if (feedback != null) feedback.ToastRequested += ShowRest;
+            vitals = FindNetworkComponent<SurvivalVitalsRuntime>();
+            if (vitals != null) vitals.VitalWarningRaised += Warn;
             subscribedSync = FindNetworkComponent<MultiplayerSurvivalSync>();
             if (subscribedSync != null)
             {
@@ -246,10 +266,55 @@ namespace Blockiverse.UI
             }
         }
 
+        void OnAimFeedback(InteractionAim aim)
+        {
+            if (!string.IsNullOrEmpty(aim.Response))
+                ShowTimedStatus(aim.Response, aim.Refused ? StatusSeverity.Refused : StatusSeverity.Confirmed);
+            else if (aim.Decision.Trigger == UseVerb.Identify && aim.Context.Actor is { } animal)
+            {
+                var name = NpcCatalog.Get(animal.Kind).Name;
+                bool recorded = subscribedSync != null && subscribedSync.Journal?.Knows(animal.Kind) == true;
+                ShowTimedStatus(recorded ? UiText.Get("ui.aim.recorded", ("name", name)) : name, StatusSeverity.Info);
+            }
+            else ShowTimedStatus(AimText.Reason(aim), StatusSeverity.Refused);
+        }
+
         void ShowRest(string message) => ShowTimedStatus(message, StatusSeverity.Info);
+
+        void Warn(VitalWarning warning)
+        {
+            string message = FormatWarning(warning.Quarter, "ui.warning.quarter");
+            string half = FormatWarning(warning.Half, "ui.warning.half");
+            if (message.Length == 0) message = half;
+            else if (half.Length > 0) message += "\n" + half;
+            ShowTimedStatus(message, warning.Critical ? StatusSeverity.Critical : StatusSeverity.Refused);
+        }
+
+        static string FormatWarning(Vital flags, string key)
+        {
+            if (flags == Vital.None) return string.Empty;
+            string names = string.Empty;
+            void Add(Vital bit, string id)
+            {
+                if ((flags & bit) == 0) return;
+                if (names.Length > 0) names += " · ";
+                names += UiText.Get(id);
+            }
+            Add(Vital.Health, "ui.warning.health");
+            Add(Vital.Food, "ui.warning.food");
+            Add(Vital.Water, "ui.warning.water");
+            Add(Vital.Stamina, "ui.warning.stamina");
+            return UiText.Get(key, ("names", names));
+        }
 
         void UnsubscribeSync()
         {
+            if (pointer != null) pointer.AimFeedback -= OnAimFeedback;
+            pointer = null;
+            if (feedback != null) feedback.ToastRequested -= ShowRest;
+            feedback = null;
+            if (vitals != null) vitals.VitalWarningRaised -= Warn;
+            vitals = null;
             if (subscribedSync == null)
                 return;
 

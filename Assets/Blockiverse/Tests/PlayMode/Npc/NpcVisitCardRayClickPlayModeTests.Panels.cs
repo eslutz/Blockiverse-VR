@@ -1,0 +1,548 @@
+using System.Collections;
+using System.Linq;
+using Blockiverse.Npc;
+using Blockiverse.Networking;
+using Blockiverse.Core;
+using Blockiverse.UI;
+using Blockiverse.Gameplay;
+using Blockiverse.Voxel;
+using Blockiverse.VR;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using Role = Blockiverse.Core.BlockiverseControllerRole;
+
+namespace Blockiverse.Tests.PlayMode
+{
+    public sealed partial class NpcVisitCardRayClickPlayModeTests
+    {
+        [UnityTest, Timeout(300000)]
+        public IEnumerator LeftPointerFromRightWristAcrossThePackAndBack() =>
+            WithTrackedHands(false, Role.Left, true, FollowPointer);
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator RightPointerFromLeftWristAcrossThePackAndBack() =>
+            WithTrackedHands(false, Role.Right, true, FollowPointer);
+
+        IEnumerator FollowPointer(CardVisit player, XRController other)
+        {
+            var head = player.Head;
+            var rig = player.Rig;
+            var wrist = Find<HotbarStripController>();
+            var inventory = Find<InventoryScreenController>();
+            var craft = Find<CraftingScreenController>();
+            var opposite = player.PressingHand == Role.Left ? rig.RightInteractionRay : rig.LeftInteractionRay;
+            var space = opposite.GetComponentInParent<BlockiverseControllerAnchor>().transform.parent;
+            var originalHand = rig.ActingHand;
+            var originalSlot = player.Sync.SelectedHotbarSlotIndex;
+            int slot = (originalSlot + 4) % 10;
+            var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
+            var idle = head.position + forward * new Vector3(0f, -.38f, .19f);
+            yield return Aim(player, idle, -head.up);
+            Assert.That(wrist.IsWristMenuOpen, Is.False);
+            Assert.That(wrist.GetComponent<Collider>().enabled, Is.False, "The hidden wrist cannot catch a world ray.");
+
+            // Glance at the other wrist, then put it down. The surface must stay put.
+            float side = player.PressingHand == Role.Left ? 1 : -1;
+            var glance = head.position + forward * new Vector3(.05f * side, -.08f, .51f);
+            var rotation = Quaternion.LookRotation(glance - head.position) * Quaternion.Euler(-50, 0, 0);
+            InputState.Change(other.devicePosition, space.InverseTransformPoint(glance));
+            InputState.Change(other.deviceRotation, Quaternion.Inverse(space.rotation) * rotation);
+            yield return Until(() => wrist.IsWristMenuOpen, () => "the other wrist to open on a deliberate glance");
+            var still = wrist.transform.position;
+            InputState.Change(other.devicePosition, space.InverseTransformPoint(idle));
+            InputState.Change(other.deviceRotation, Quaternion.Euler(0, 180, 0));
+            yield return null;
+            yield return null;
+            Assert.That(wrist.transform.position, Is.EqualTo(still));
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
+            Assert.That(opposite.raycastMask.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
+            Assert.That(player.Ray.raycastMask.value & BlockiverseProject.PanelLayerMask, Is.Not.Zero);
+            // The ray passes through the status band to the world, even though
+            // the same controller can select the controls directly below it.
+            var status = wrist.Root.Q("bv-status-band");
+            var wristBox = wrist.GetComponent<BoxCollider>();
+            var from = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
+            yield return Aim(player, from, (CentreInWorld(wrist, status) - from).normalized);
+            Assert.That(player.Ray.TryGetCurrent3DRaycastHit(out var top) && top.collider == wristBox, Is.False);
+            Assert.That(wristBox.size.y, Is.EqualTo(2.7f).Within(.02f));
+            Assert.That(wristBox.center.y, Is.EqualTo(-.7f).Within(.02f));
+            yield return PointAndClick(player, wrist, wrist.Root.Q("bv-hotbar-slot-" + slot), true);
+            Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(slot));
+            Assert.That(wrist.IsWristMenuOpen, Is.True);
+            yield return PointAndClick(player, wrist, wrist.Root.Q("bv-tile-0"));
+            yield return Until(() => inventory.AcceptsInput, () => "Pack after Trigger on the first tile");
+            Assert.That(wrist.IsWristMenuOpen, Is.False);
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.False);
+            Assert.That(player.Ray.raycastMask.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
+            Assert.That(opposite.raycastMask.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
+            yield return PointAndClick(player, inventory, inventory.Root.Q("bv-tab-craft"));
+            yield return Until(() => craft.AcceptsInput, () => "Craft after Trigger on its tab");
+            yield return PointAndClick(player, craft, craft.Root.Q("bv-ready-only"));
+            var list = craft.Root.Q<ListView>("bv-recipes");
+            yield return Until(() => list.itemsSource.Count > 10 && list.Q<ScrollView>().verticalScroller.highValue > 0f,
+                () => "the full list of recipes to lay out");
+            var recipe = craft.VisibleRecipes[0].Output.ItemId;
+            yield return PointAndClick(player, craft, list.Q<Button>("bv-pin-" + recipe.Value));
+            Assert.That(player.Sync.RecipePin.PinnedOutputId, Is.EqualTo(recipe));
+            Assert.That(craft.VisibleRecipes[0].Output.ItemId, Is.EqualTo(recipe));
+
+            var turn = rig.ActiveTurnHand == player.PressingHand ? player.Device : other;
+            var axis = turn.GetChildControl<StickControl>("thumbstick");
+            var scroll = list.Q<ScrollView>();
+            InputState.Change(axis, Vector2.down);
+            yield return Until(() => scroll.scrollOffset.y > 30f, () => "the turn stick to scroll the list under either ray");
+            InputState.Change(axis, Vector2.zero);
+            Assert.That(rig.ScrollOwnsStick, Is.True);
+            yield return PointAndClick(player, craft, craft.Root.Q("bv-tab-items"));
+            yield return Until(() => inventory.AcceptsInput, () => "Items after Trigger on its tab");
+            yield return PointAndClick(player, inventory, inventory.Root.Q("bv-close"));
+            yield return Until(() => BlockiverseRuntimeState.AllowWorldInput, () => "world input after Close");
+            Assert.That(rig.ActingHand, Is.EqualTo(originalHand), "Panel clicks must not transfer the held tool.");
+            Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(slot));
+            Assert.That(player.Ray.raycastMask.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
+
+            // The pose-free shortcut uses the same panel, collider, actions and dot.
+            yield return Aim(player, idle, Vector3.back);
+            var stick = turn.GetChildControl<ButtonControl>("thumbstickClicked");
+            Press(stick);
+            yield return null;
+            yield return null;
+            Release(stick);
+            yield return Until(() => wrist.IsWristMenuOpen, () => "the wrist menu from a turn-stick click");
+            Assert.That(Vector3.Distance(head.position, wrist.transform.position), Is.EqualTo(1f).Within(.01f));
+            yield return PointAndClick(player, wrist, wrist.Root.Q("bv-hotbar-slot-" + originalSlot));
+            Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(originalSlot));
+            Press(stick);
+            yield return null;
+            Release(stick);
+            yield return null;
+            yield return null;
+            Assert.That(wrist.IsWristMenuOpen, Is.False);
+            Assert.That(wrist.GetComponent<Collider>().enabled, Is.False);
+
+            // Return to a long Guide page through the wrist, then scroll its text with the turn stick.
+            var journal = player.Journal;
+            const string key = "Blockiverse.Journal.LastPage";
+            bool hadBookmark = BlockiversePlayerStorage.HasKey(key);
+            string saved = BlockiversePlayerStorage.GetString(key);
+            try
+            {
+                BlockiversePlayerStorage.SetString(key, "Guide/crafting/stout_pole");
+                Press(stick);
+                yield return null;
+                Release(stick);
+                yield return Until(() => wrist.IsWristMenuOpen, () => "the launcher for the Journal");
+                yield return PointAndClick(player, wrist, wrist.Root.Q("bv-tile-1"));
+                yield return Until(() => journal.AcceptsInput, () => "the Journal after Trigger on its tile");
+                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Stout Pole"));
+                var notes = journal.Root.Q<ScrollView>("bv-npc-notes");
+                yield return PointAt(player, journal, notes.contentViewport);
+                InputState.Change(axis, Vector2.down);
+                yield return Until(() => notes.scrollOffset.y > 30f, () => "the bookmarked page to scroll");
+                InputState.Change(axis, Vector2.up);
+                yield return Until(() => notes.scrollOffset.y < 2f, () => "return to the start of the page");
+                InputState.Change(axis, Vector2.zero);
+                yield return PointAndClick(player, journal, journal.Root.Q("bv-close"));
+                yield return Until(() => BlockiverseRuntimeState.AllowWorldInput, () => "world input after Journal");
+            }
+            finally
+            {
+                InputState.Change(axis, Vector2.zero);
+                if (hadBookmark) BlockiversePlayerStorage.SetString(key, saved);
+                else BlockiversePlayerStorage.DeleteKey(key);
+            }
+        }
+
+        static CardVisit OtherHand(CardVisit player, XRController other)
+        {
+            var role = player.PressingHand == Role.Left ? Role.Right : Role.Left;
+            var ray = role == Role.Left ? player.Rig.LeftInteractionRay : player.Rig.RightInteractionRay;
+            return new CardVisit
+            {
+                PressingHand = role, Device = other, Head = player.Head,
+                Hand = ray.GetComponentInParent<BlockiverseControllerAnchor>().transform,
+                Trigger = other.GetChildControl<ButtonControl>("triggerPressed"),
+                Ray = ray, Rig = player.Rig, Sync = player.Sync, PanelInput = player.PanelInput,
+                Journal = player.Journal, Card = player.Card, Menu = player.Menu
+            };
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwoPointersCanMeetTalkAndDismissBothKindsOfDialog() =>
+            WithTrackedHands(false, Role.Left, true, VisitWithDialogs);
+
+        IEnumerator VisitWithDialogs(CardVisit left, XRController other)
+        {
+            var right = OtherHand(left, other);
+            var bridge = Find<BlockiverseCreativeInputBridge>();
+            var menu = left.Menu;
+            var journal = left.Journal;
+            var sync = left.Sync;
+            var confirm = Find<ConfirmDialogController>();
+            var error = Find<ErrorDialogController>();
+            var head = left.Head;
+            var origin = left.Rig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+            yield return Until(() => sync.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell), () => "Nell at camp");
+            var nell = sync.VisibleNpcs.First(n => n.Kind == NpcKind.Nell);
+            left.Resident = right.Resident = nell;
+            var at = nell.InteractionCell;
+            var location = new Vector3(at.X + .5f, at.Y + .96f, at.Z + .5f);
+            var from = head.position - Vector3.up * .34f;
+            yield return Aim(left, from, (location - from).normalized);
+            var aim = bridge.ReadAim(Role.Left);
+            Assert.That(aim.Decision.Trigger, Is.EqualTo(UseVerb.Visit), $"Target {aim.Context.Actor?.Kind} {aim.Decision.Hint}");
+            Assert.That(aim.Context.Actor?.Id, Is.EqualTo(nell.Id));
+            left.Cursor = GameObject.Find("Left pointer hit");
+            Assert.That(aim.HitPoint.HasValue, Is.True);
+            PointerRendering.AssertVisible(head, left.Cursor, aim.HitPoint.Value, "World-Visit");
+            Press(left.Trigger);
+            yield return Until(() => journal.IsVisible, () => "card after left Trigger on Nell");
+            Assert.That(journal.AcceptsInput, Is.False, "The opening press cannot press a card button.");
+            Release(left.Trigger);
+            yield return Until(() => journal.AcceptsInput, () => "a fresh click after release");
+            Assert.That(left.Rig.ActingHand, Is.EqualTo(Role.Left));
+            Assert.That(sync.Journal.Feelings(NpcKind.Nell).met, Is.True);
+            var talk = journal.Root.Q<Button>("bv-section-Talk");
+            // Swap targets without pressing. Both pointers must follow their own
+            // ray even while the controllers pass over the same UI element.
+            yield return PointAt(left, journal, talk);
+            yield return PointAt(right, journal, FindTarget(journal));
+            Assert.That(left.Ray.TryGetCurrent3DRaycastHit(out var talkHit), Is.True);
+            Assert.That(right.Ray.TryGetCurrent3DRaycastHit(out var leaveHit), Is.True);
+            Assert.That(Vector3.Distance(talkHit.point, leaveHit.point), Is.GreaterThan(.01f));
+            PointerRendering.AssertVisible(head, left.Cursor, talkHit.point, "Dual-Talk");
+            PointerRendering.AssertVisible(head, right.Cursor, leaveHit.point, "Dual-Leave");
+            yield return PointAt(right, journal, talk);
+            Assert.That(Vector3.Distance(left.Cursor.transform.position, right.Cursor.transform.position),
+                Is.LessThan(.01f), "The same button must accept two simultaneous pointers.");
+            var rightPoint = right.Cursor.transform.position;
+            yield return PointAt(left, journal, FindTarget(journal));
+            Assert.That(left.Cursor, Is.Not.SameAs(right.Cursor));
+            Assert.That(Vector3.Distance(left.Cursor.transform.position, rightPoint), Is.GreaterThan(.01f));
+            Assert.That(right.Cursor.activeInHierarchy, Is.True);
+            Assert.That(Vector3.Distance(right.Cursor.transform.position, rightPoint), Is.LessThan(.003f));
+            // A miss clears only the departing pointer. The other hand can still click.
+            yield return Aim(left, from, -head.forward);
+            Assert.That(left.Ray.TryGetCurrent3DRaycastHit(out _), Is.False);
+            Assert.That(left.Cursor.activeInHierarchy, Is.False);
+            PointerRendering.AssertVisible(head, right.Cursor, rightPoint);
+            // A host snapshot can land between aiming and pressing. Unchanged actions keep their target.
+            sync.RestoreLocalInventory(sync.LocalInventory, sync.SelectedHotbarSlotIndex);
+            yield return null;
+            yield return null;
+            Assert.That(journal.Root.Q<Button>("bv-section-Talk"), Is.SameAs(talk));
+            yield return PointAndClick(right, journal, talk);
+            yield return PointAndClick(left, journal, "bv-offer-Talk");
+            yield return PointAndClick(right, journal, "bv-section-Offers");
+            yield return PointAndClick(left, journal, "bv-section-More");
+            yield return PointAndClick(right, journal, "bv-section-Mend");
+            var feelings = sync.Journal.Feelings(NpcKind.Nell);
+            int affection = feelings.affection;
+            yield return PointAndClick(left, journal, "bv-offer-Insult");
+            Assert.That(confirm.AcceptsInput, Is.True);
+            Assert.That(left.Card.enabled, Is.False);
+            Assert.That(feelings.affection, Is.EqualTo(affection));
+            var cancel = confirm.Root.Query<Button>().ToList().Single(x => x.text == "Cancel");
+            yield return PointAt(left, confirm, cancel);
+            yield return PointAndClick(right, confirm, cancel);
+            Assert.That(feelings.affection, Is.EqualTo(affection));
+            Assert.That(journal.AcceptsInput, Is.True);
+            menu.ShowError("Visit dialog");
+            yield return Until(() => error.AcceptsInput, () => "error over card");
+            Assert.That(left.Card.enabled, Is.False);
+            yield return PointAt(right, error, error.Root.Q<Button>());
+            yield return PointAndClick(left, error, error.Root.Q<Button>());
+            Assert.That(journal.AcceptsInput, Is.True);
+            Assert.That(bridge.ReadAim(Role.Right).Decision.Trigger, Is.Not.EqualTo(UseVerb.Visit));
+            Assert.That(sync.Journal.Feelings(NpcKind.Nell).friendsOnly, Is.False);
+
+            // Distance and damage dismiss the owner and all of its modal input, atomically.
+            bool accepted = false;
+            menu.RequestConfirm("Still here?", "Yes", "Cancel", ok => accepted = ok);
+            var start = head.position;
+            origin.MoveCameraToWorldLocation(start + Vector3.right * 8);
+            yield return Until(() => menu.Router.AllowWorldInput, () => "walking away from the visit");
+            Assert.That(accepted, Is.False);
+            Assert.That(confirm.IsVisible, Is.False);
+            origin.MoveCameraToWorldLocation(start);
+            yield return null;
+            yield return OpenVisit(right);
+            Assert.That(right.OpenFailure, Is.Null);
+            menu.RequestConfirm("Still here?", "Yes", "Cancel", ok => accepted = ok);
+            Find<SurvivalVitalsRuntime>().Vitals.ApplyDamage(1);
+            yield return Until(() => menu.Router.AllowWorldInput, () => "visit dismissed by damage");
+            Assert.That(accepted, Is.False);
+            Assert.That(confirm.IsVisible, Is.False);
+            Assert.That(sync.Journal.Feelings(NpcKind.Nell).friendsOnly, Is.False);
+            Assert.That(Find<NpcWorldPresenter>().Speech.Text, Is.Null);
+
+            // A momentary glance must not close the visit. Looking away for a full second must.
+            yield return OpenVisit(left);
+            Assert.That(left.OpenFailure, Is.Null);
+            origin.RotateAroundCameraUsingOriginUp(100f);
+            yield return null;
+            Assert.That(journal.IsVisible, Is.True);
+            origin.RotateAroundCameraUsingOriginUp(-100f);
+            yield return null;
+            Assert.That(journal.AcceptsInput, Is.True);
+            origin.RotateAroundCameraUsingOriginUp(-115f);
+            yield return Until(() => menu.Router.AllowWorldInput, () => "a visit dismissed when looking away");
+            Assert.That(journal.IsVisible, Is.False);
+            Assert.That(sync.Journal.Feelings(NpcKind.Nell).friendsOnly, Is.False);
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator APressCannotTransferToAnotherBlockOrAnotherSave() =>
+            WithTrackedHands(false, Role.Right, true, SwitchRows, creative: true);
+
+        IEnumerator SwitchRows(CardVisit right, XRController other)
+        {
+            var left = OtherHand(right, other);
+            var menu = right.Menu;
+            var catalog = Find<CatalogScreenController>();
+            var belt = Find<CreativeHotbar>();
+            // Establish a distinct starting item regardless of what the
+            // preceding test selected on the saved Creative Belt.
+            belt.LoadRecent(string.Empty);
+            menu.OpenCatalogScreen();
+            yield return Until(() => catalog.AcceptsInput, () => "Creative catalog");
+            var first = catalog.Root.Q<Button>("bv-entry-1");
+            var before = belt.SelectedBlockId;
+            yield return PointAt(left, catalog, first);
+            string original = first.text;
+            Press(left.Trigger);
+            yield return null;
+            yield return null;
+            yield return PointAndClick(right, catalog, "bv-category-next");
+            Assert.That(first.text, Is.Not.EqualTo(original));
+            Assert.That(first, Is.SameAs(catalog.Root.Q<Button>("bv-entry-1")));
+            Release(left.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(belt.SelectedBlockId, Is.EqualTo(before), "A held trigger selected a new category's block.");
+            Assert.That(first.ClassListContains("hs-button--selected"), Is.False);
+            yield return PointAndClick(left, catalog, first);
+            Assert.That(first.ClassListContains("hs-button--selected"), Is.True);
+            Assert.That(belt.SelectedBlockId, Is.Not.EqualTo(before));
+            yield return PointAndClick(right, catalog, "bv-close");
+
+            var saved = Find<LoadWorldScreenController>();
+            menu.DispatchAction(MenuActions.TitleLoadWorld);
+            yield return Until(() => saved.AcceptsInput, () => "Saved worlds");
+            var now = new System.DateTime(2026, 1, 1);
+            var saves = new[]
+            {
+                new WorldSaveSummary("Bay", "16", "creative", "normal", 3, now, now, "a"),
+                new WorldSaveSummary("Land", "17", "creative", "normal", 2, now.AddHours(-1), now, "b")
+            };
+            menu.SetSaveList(saves);
+            Assert.That(menu.PendingLoadSave?.Name, Is.EqualTo("Bay"));
+            var second = saved.Root.Q<Button>("bv-save-2");
+            menu.SetSaveList(saves);
+            Assert.That(saved.Root.Q<Button>("bv-save-2"), Is.SameAs(second));
+            yield return PointAt(right, saved, saved.Root.Q<Button>("bv-delete"));
+            Press(right.Trigger);
+            yield return null;
+            yield return null;
+            yield return PointAndClick(left, saved, second);
+            Assert.That(menu.PendingLoadSave?.Name, Is.EqualTo("Land"));
+            Release(right.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(menu.Router.HasModal, Is.False, "A press on Bay cannot request deletion of Land.");
+            yield return PointAndClick(right, saved, "bv-delete");
+            Assert.That(menu.Router.HasModal, Is.True);
+            menu.DispatchAction(MenuActions.ConfirmCancel);
+            menu.DispatchAction(MenuActions.LoadWorldCancel);
+            Assert.That(menu.Router.HasModal, Is.False);
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator CreativeToolsUseBothLiveRaysAndCancelWithoutEditing() =>
+            WithTrackedHands(false, Role.Right, true, CreativeTools, creative: true);
+
+        IEnumerator CreativeTools(CardVisit right, XRController other)
+        {
+            var rig = right.Rig;
+            var menu = right.Menu;
+            var tools = Find<CreativeToolsScreenController>();
+            var manager = Find<CreativeWorldManager>();
+            var blocks = manager.World;
+            var interaction = Find<CreativeInteractionController>();
+            var bridge = Find<BlockiverseCreativeInputBridge>();
+            var head = right.Head;
+            var left = OtherHand(right, other);
+            // Two material samples in front of the player. Rebuild the actual chunk collider.
+            var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
+            var centre = head.position + forward * new Vector3(0, -.24f, 2.8f);
+            var first = CreativeInteractionController.ToBlockPosition(centre - forward * Vector3.right * .75f);
+            var last = CreativeInteractionController.ToBlockPosition(centre + forward * Vector3.right * .75f);
+            blocks.SetBlock(first, BlockRegistry.Graystone);
+            blocks.SetBlock(last, BlockRegistry.WorkPlank);
+            manager.Presentation.RebuildSpawnRegion(first);
+            yield return null;
+            Physics.SyncTransforms();
+            menu.OnMenuPressed();
+            menu.DispatchAction(MenuActions.PauseCreativeTools);
+            yield return Until(() => tools.AcceptsInput, () => "Creative Tools");
+            Assert.That(BlockiverseRuntimeState.IsGamePaused, Is.False);
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.False);
+            bool flying = rig.CreativeFlightLocomotionActive;
+            yield return PointAndClick(left, tools, tools.Root.Q("bv-fly"));
+            Assert.That(rig.CreativeFlightLocomotionActive, Is.EqualTo(!flying));
+            yield return PointAndClick(right, tools, tools.Root.Q("bv-fly"));
+            Assert.That(rig.CreativeFlightLocomotionActive, Is.EqualTo(flying));
+
+            yield return PointAndClick(right, tools, tools.Root.Q("bv-select-region"));
+            Assert.That(interaction.ArmedTool, Is.EqualTo(CreativeTool.FirstCorner));
+            yield return Choose(left, first, CreativeTool.FirstCorner);
+            Assert.That(interaction.FirstCorner, Is.EqualTo(first));
+            Assert.That(rig.ActingHand, Is.EqualTo(Role.Left));
+            yield return Choose(right, last, CreativeTool.SecondCorner);
+            Assert.That(rig.ActingHand, Is.EqualTo(Role.Right));
+            yield return Until(() => tools.AcceptsInput, () => "Tools reopening after the second corner");
+            Assert.That(tools.Root.Q<Button>("bv-copy").enabledSelf, Is.True);
+            Assert.That(GameObject.Find("Region bounds"), Is.Not.Null);
+            yield return PointAndClick(right, tools, tools.Root.Q("bv-copy"));
+            Assert.That(tools.HasWorldEditClipboard, Is.True);
+
+            yield return PointAndClick(left, tools, tools.Root.Q("bv-paste"));
+            Assert.That(interaction.ArmedTool, Is.EqualTo(CreativeTool.Paste));
+            menu.OnMenuPressed();
+            yield return null;
+            Assert.That(interaction.ToolArmed, Is.False);
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
+            Assert.That(blocks.GetBlock(first), Is.EqualTo(BlockRegistry.Graystone));
+            Assert.That(blocks.GetBlock(last), Is.EqualTo(BlockRegistry.WorkPlank));
+            Assert.That(tools.WorldEditUndoCount, Is.Zero);
+
+            menu.DispatchAction(MenuActions.PauseCreativeTools);
+            yield return Until(() => tools.AcceptsInput, () => "Tools for Pick");
+            yield return PointAndClick(right, tools, tools.Root.Q("bv-pick"));
+            yield return Choose(left, last, CreativeTool.Pick);
+            Assert.That(Find<CreativeHotbar>().SelectedBlockId, Is.EqualTo(BlockRegistry.WorkPlank));
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
+
+            IEnumerator Choose(CardVisit player, BlockPosition cell, CreativeTool tool)
+            {
+                var from = head.position + forward * new Vector3(0, -.2f, .12f);
+                var target = new Vector3(cell.X + .5f, cell.Y + .5f, cell.Z + .5f);
+                yield return Aim(player, from, (target - from).normalized);
+                var aim = bridge.ReadAim(player.PressingHand);
+                Assert.That(aim.Tool, Is.EqualTo(tool));
+                Assert.That(aim.Outline, Is.EqualTo(cell));
+                Assert.That(aim.HitPoint.HasValue, Is.True);
+                PointerRendering.AssertVisible(head, player.Cursor, aim.HitPoint.Value, "World-" + tool);
+                Press(player.Trigger);
+                yield return null;
+                yield return null;
+                Release(player.Trigger);
+                yield return null;
+                yield return null;
+            }
+        }
+
+        IEnumerator PointAndClick(CardVisit player, UiToolkitScreenController panel, string name)
+        {
+            var target = panel.Root.Q<Button>(name);
+            Assert.That(target, Is.Not.Null, $"{name} on {panel.name} ({panel.AcceptsInput}) among " +
+                string.Join(", ", panel.Root.Query<Button>().ToList().Select(x => x.name + " " + x.text)));
+            yield return PointAndClick(player, panel, target);
+        }
+
+        IEnumerator PointAt(CardVisit player, Component panel, VisualElement target)
+        {
+            var head = player.Head;
+            var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
+            float side = player.PressingHand == Role.Left ? 1 : -1;
+            Assert.That(target, Is.Not.Null);
+            yield return null;
+            yield return null;
+            yield return Until(() => target.panel != null && target.layout.width > 0f && target.layout.height > 0f,
+                () => target.name + " to have a layout");
+            Physics.SyncTransforms();
+            Vector3 point = CentreInWorld(panel, target);
+            var origin = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
+            var before = head.position;
+            yield return Aim(player, origin, (point - origin).normalized);
+            var pivot = player.Ray.rayOriginTransform != null ? player.Ray.rayOriginTransform : player.Ray.transform;
+            var box = panel.GetComponent<Collider>();
+            string context = $"{target.name} ({player.PressingHand}) aimed at {point:F4}, " +
+                $"head {head.position:F4}, drift {head.position - before:F4}, " +
+                $"button drift {CentreInWorld(panel, target) - point:F4}, " +
+                $"expected ray {origin:F4} → {(point - origin).normalized:F4}, " +
+                $"actual {pivot.position:F4} → {pivot.forward:F4}, " +
+                $"panel {box.bounds}, mask {player.Ray.raycastMask.value}, " +
+                $"flying {player.Rig.CreativeFlightLocomotionActive}, grounded {player.Rig.CharacterController.isGrounded}";
+            Assert.That(player.Ray.TryGetCurrent3DRaycastHit(out var hit), Is.True, context);
+            Assert.That(hit.collider, Is.SameAs(box), context);
+            Assert.That(Vector3.Distance(hit.point, point), Is.LessThan(.01f), $"{context}, hit {hit.point:F4}.");
+            var dot = GameObject.Find(player.PressingHand + " pointer hit");
+            if (player.Cursor != null) Assert.That(dot, Is.SameAs(player.Cursor));
+            player.Cursor = dot;
+            PointerRendering.AssertVisible(head, dot, hit.point, panel.GetType().Name + "-" + target.name);
+            Assert.That(player.PanelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
+        }
+
+        IEnumerator PointAndClick(CardVisit player, Component panel, VisualElement target, bool checkGrip = false)
+        {
+            var originalSlot = player.Sync.SelectedHotbarSlotIndex;
+            yield return PointAt(player, panel, target);
+            string context = $"{target.name} on {panel.name} with {player.PressingHand}";
+            if (checkGrip)
+            {
+                var grip = player.Device.GetChildControl<ButtonControl>("gripPressed");
+                Press(grip);
+                yield return null;
+                yield return null;
+                Release(grip);
+                yield return null;
+                Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(originalSlot), "Grip must not click UI.");
+            }
+            var visualTree = target.panel?.visualTree;
+            Assert.That(visualTree, Is.Not.Null, target.name + " was replaced while aiming");
+            int clicks = 0;
+            string path = "";
+            int activations = 0;
+            void Activated()
+            {
+                ++activations;
+                path += " activated";
+            }
+            var button = target as Button;
+            if (button != null) button.clicked += Activated;
+            void Down(PointerDownEvent evt) => path += " down " + Describe(evt.target as VisualElement);
+            void Up(PointerUpEvent evt) => path += " up " + Describe(evt.target as VisualElement);
+            void Click(ClickEvent evt)
+            {
+                var clicked = evt.target as VisualElement;
+                path += " click " + Describe(clicked);
+                if (target == clicked || clicked != null && target.Contains(clicked)) clicks++;
+            }
+            visualTree.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+            visualTree.RegisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+            visualTree.RegisterCallback<ClickEvent>(Click, TrickleDown.TrickleDown);
+            Press(player.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(player.Ray.uiPressInput.ReadIsPerformed(), Is.True, target.name);
+            Release(player.Trigger);
+            yield return null;
+            yield return null;
+            yield return null;
+            visualTree.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+            visualTree.UnregisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+            visualTree.UnregisterCallback<ClickEvent>(Click, TrickleDown.TrickleDown);
+            if (button != null) button.clicked -= Activated;
+            if (button != null)
+                Assert.That(activations, Is.EqualTo(1), $"{context}, expected a single button activation. Saw{path}.");
+            Assert.That(clicks, Is.EqualTo(1), $"{context}, expected one click on {target.name}. " +
+                $"Saw{path}. Attached {target.panel != null}, enabled {target.enabledInHierarchy}, active {panel.gameObject.activeInHierarchy}.");
+        }
+    }
+}

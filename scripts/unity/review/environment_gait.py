@@ -166,23 +166,11 @@ def contacts(stage):
     return result, motion
 
 
-def visual_minima(gait):
-    """Observed local lows on the actual camera offset, excluding stationary holds."""
-    return [mid[0] for a, mid, b in zip(gait, gait[1:], gait[2:])
-            if a[3] and mid[3] and b[3] and mid[2] < -.0005 and a[2] > mid[2] <= b[2]]
-
-
 def mixer_alignment(steps, gait):
-    """Relative offsets for completed strides. Do not infer camera motion from phase."""
-    lows = visual_minima(gait)
+    """Measure real audio attacks against gait phase. The camera stays level at every pace."""
     for step in steps:
-        if step.onset_ms is None or not lows:
-            continue
-        minimum = min(lows, key=lambda t: abs(t - step.time))
-        delay = (minimum - step.time) * 1000
-        # Starting/stopping may leave an incomplete half cycle without a camera low.
-        if abs(delay) < 220:
-            yield step, delay, abs(delay - step.onset_ms)
+        if step.onset_ms is not None and step.lead_ms is not None and abs(step.lead_ms) < 220:
+            yield step, step.lead_ms, abs(step.lead_ms - step.onset_ms)
 
 
 SURFACES = {
@@ -216,18 +204,14 @@ def check_step_trace(stage, check, *, settled):
                      if kind == "gait" and data.endswith(" True")}
     check(set(frames["step"]) <= moving_frames, f"{stage.label} no stationary footfalls")
     height = max((abs(y) for _, _, y, _ in gait), default=0.)
-    check(height <= .0181, f"{stage.label} height cap")
-    for moving, frames in itertools.groupby(gait, key=lambda row: row[3]):
-        segment = list(frames)
-        if not moving and segment[-1][0] - segment[0][0] > .28:
-            check(abs(segment[-1][2]) < .0001, f"{stage.label} no residual bob after a stop")
+    check(height <= .0001, f"{stage.label} no camera bob at any speed")
     return steps, gait, height
 
 
 def check_routes(wet, dry, check):
     all_banks = set()
-    for stage in (wet("Walk"), dry("Gravel"), wet("Wade"), wet("Walk", 2), wet("Smooth"), wet("Bob")):
-        settled = stage is not wet("Walk", 2) and stage is not wet("Smooth")
+    for stage in (wet("Walk"), dry("Gravel"), wet("Wade"), wet("Walk", 2), wet("Slow"), wet("Fast")):
+        settled = stage is not wet("Walk", 2) and stage is not wet("Slow")
         steps, gait, height = check_step_trace(stage, check, settled=settled)
         all_banks.update(BANK.get(step.material) for step in steps)
         if stage.name in SURFACES and stage is not wet("Walk", 2):
@@ -235,38 +219,35 @@ def check_routes(wet, dry, check):
             check(actual == SURFACES[stage.name], f"{stage.label} route changed: {actual}")
         if stage.name == "Wade":
             continue
-        if stage is wet("Walk", 2) or stage is wet("Bob"):
+        if stage is wet("Walk", 2) or stage.name in ("Slow", "Fast"):
             measured = list(mixer_alignment(steps, gait))
-            check(height > .005 and len(measured) >= len(steps) - 1
-                  and all(error < 100 for _, _, error in measured), f"{stage.label} active bob follows steps")
+            check(len(measured) >= len(steps) - 1 and all(error < 100 for _, _, error in measured),
+                  f"{stage.label} audio follows strides")
             continue
-        if stage.name in ("Smooth", "Gravel"):
-            # The command is dispatched in LateUpdate, after the first sample.
-            check(all(abs(y) <= .0001 for _, _, y, _ in gait[1:]), "smooth walking never bobs")
         if stage.name == "Walk":
-            check(height > .005 and any(s.speed > 3.2 for s in steps) and any(s.speed < 1 for s in steps), "pace changes with active bob")
-            # Discard incomplete strides stopped mid-cycle from the trough comparison.
+            check(any(s.speed > 3.2 for s in steps) and any(s.speed < 1 for s in steps), "pace changes")
+            # Discard incomplete strides stopped mid-cycle from the phase comparison.
             paired = [s for s in steps if s.lead_ms is not None and abs(s.lead_ms) < 250 and s.onset_ms is not None]
             check(len(paired) >= 25, "enough completed walk contacts")
             if paired:
                 check(max(s.lead_ms for s in paired) < 90, "slow pace does not schedule far ahead")
                 check(median(abs(s.onset_ms - s.lead_ms) for s in paired) < 60, "median mixer onset within 60 ms of phase wrap")
             relative = list(mixer_alignment(steps, gait))
-            check(len(relative) >= len(steps) - 4, "measured camera lows for completed strides")
+            check(len(relative) >= len(steps) - 4, "measured phase wraps for completed strides")
             if relative:
-                check(median(x[2] for x in relative) < 60, "median measured camera/mixer separation")
+                check(median(x[2] for x in relative) < 60, "median measured phase/mixer separation")
                 check(max(x[2] for x in relative) < 100, "no distant contact in a complete stride")
             for speed, moving in [("slow", lambda v: v < 1), ("walk", lambda v: 1.5 <= v < 2.5),
                                   ("sprint", lambda v: v > 3.2)]:
                 group = [delta for step, _, delta in relative if moving(step.speed)]
-                check(group and median(group) < 65, f"measured mixer and camera alignment {speed}")
+                check(group and median(group) < 65, f"measured mixer and phase alignment {speed}")
             starts = sum(int(key) for key, _ in itertools.groupby(gait, key=lambda x: x[3]))
             check(starts >= 3, "stop, restart and resume")
     check(all_banks == set(BANK.values()), f"missing surface banks: {set(BANK.values()) - all_banks}")
 
 
 def check_pace(stages, check):
-    """A faster-changing lane stresses restarts, acceleration and the no-bob preference."""
+    """Stress restarts and changes of walking speed with a level camera."""
     check("private=true title=True" in stages[0].values("started")[0], "private title entry for pace")
     ready = stages[1].values("ready")[0]
     check("seed=101652131 " in ready and "mode=Survival" in ready, "pace lane seed and game mode")
@@ -279,13 +260,10 @@ def check_pace(stages, check):
             actual = tuple(k for k, _ in itertools.groupby(steps, key=lambda step: step.material))
             route = itertools.cycle(SURFACES["Walk"])
             check(len(actual) >= 9 and actual == tuple(itertools.islice(route, len(actual))), f"{label} material changes {actual}")
-        if stage.name == "Smooth":
-            check(all(abs(y) <= .0001 for _, _, y, _ in gait[1:]), f"{label} disabled bob stays off")
-            continue
         starts = sum(int(key) for key, _ in itertools.groupby(gait, key=lambda x: x[3]))
         offsets = [error for _, _, error in mixer_alignment(steps, gait)]
-        check(height > .001 and len(offsets) >= len(steps) - max(starts, 1), f"{label} complete strides")
-        check(offsets and median(offsets) < 60 and max(offsets) < 100, f"{label} audiovisual alignment")
+        check(len(offsets) >= len(steps) - max(starts, 1), f"{label} complete strides")
+        check(offsets and median(offsets) < 60 and max(offsets) < 100, f"{label} stride and audio alignment")
         if index == 0:
             check(starts == 3 and len(offsets) >= 18 and all(step.speed < .65 for step in steps),
                   f"{label} long slow walking sample and two restarts")

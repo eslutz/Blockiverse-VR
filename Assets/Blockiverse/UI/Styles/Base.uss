@@ -57,7 +57,7 @@
     border-right-width: var(--hs-edge-width);
     border-bottom-width: var(--hs-edge-width);
     border-color: var(--hs-line);
-    border-radius: var(--hs-radius);
+    border-radius: var(--hs-control-radius);
     -unity-text-align: middle-center;
 }
 
@@ -90,11 +90,8 @@
     opacity: 1;
 }
 
-/* Button-list screens (title, pause, death, settings hub) centre their actions in
-   whatever space the panel has. A fixed-size panel cannot fit its list exactly: the
-   title menu carries six actions in the editor and five on device, because CanQuit()
-   is editor-only. Top-aligned, that difference pools as dead space under the last
-   button. Centred, it splits evenly and reads as deliberate at any count. */
+/* Available actions vary with saved worlds, mode and platform. Centre short
+   lists while keeping the ScrollView available for longer ones. */
 .hs-action-list .unity-scroll-view__content-container {
     flex-grow: 1;
     justify-content: center;
@@ -534,42 +531,6 @@
     color: var(--hs-panel);
 }
 
-.hs-name-anchor {
-    position: absolute;
-    align-items: center;
-    justify-content: flex-end;
-}
-
-.transfer-bar, .transfer-caption {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.transfer-bar {
-    justify-content: space-between;
-    padding: 10px 0;
-}
-
-.transfer-caption {
-    height: 58px;
-    border-top-width: 2px;
-    border-top-color: var(--hs-line);
-    margin-top: 8px;
-}
-
-.hs-slot.transfer-slot {
-    width: 78px;
-    height: 78px;
-}
-
-.journal-name-cell {
-    flex-grow: 1;
-    flex-basis: 0;
-    align-items: center;
-    justify-content: center;
-}
-
 .hs-slot-name {
     display: none;
     font-size: var(--hs-type-body);
@@ -580,62 +541,6 @@
     -unity-text-align: middle-center;
     -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
 }
-
-
-/* Recipe details share their requirements and status marks with the passive pin. */
-.jr-heading, .jr-ingredient {
-    flex-direction: row;
-    align-items: center;
-}
-
-.jr-heading {
-    padding-bottom: var(--hs-space-2);
-    border-bottom-color: var(--hs-line);
-    border-bottom-width: var(--hs-edge-width);
-}
-.jr-output-art, .jr-ingredient-art {
-    flex-shrink: 0;
-    margin-right: var(--hs-space-2);
-    -unity-background-scale-mode: scale-to-fit;
-}
-.jr-output-art { width: 72px; height: 72px; }
-.jr-ingredient-art { width: 40px; height: 40px; }
-.jr-name, .jr-item {
-    flex-grow: 1;
-    flex-basis: 0;
-    white-space: normal;
-    color: var(--hs-ink);
-}
-.jr-name { font-size: 32px; }
-.jr-item { font-size: 24px; }
-.jr-count {
-    font-size: 24px;
-    color: var(--hs-ink);
-    -unity-text-align: middle-right;
-    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
-    margin-left: var(--hs-space-2);
-    flex-shrink: 0;
-}
-.jr-ingredient { min-height: 50px; }
-.jr-marker {
-    width: 21px;
-    height: 21px;
-    color: var(--hs-moss-text);
-    margin-left: var(--hs-space-1);
-    flex-shrink: 0;
-}
-.jr-ingredient--missing .jr-marker, .jr-ingredient--missing .jr-count {
-    color: var(--hs-oxide-text);
-}
-.jr-station, .jr-materials { margin-top: var(--hs-space-2); }
-.jr-material-list { margin-top: var(--hs-space-1); }
-
-
-.jr-compact .jr-name { font-size: 27px; }
-.jr-compact .jr-item, .jr-compact .jr-count { font-size: 21px; }
-.jr-compact .jr-output-art { width: 46px; height: 46px; }
-.jr-compact .jr-ingredient-art { width: 32px; height: 32px; }
-.jr-compact .jr-ingredient { min-height: 40px; }
 
 .hs-spread { flex-direction: row; align-items: stretch; }
 .hs-cover {
@@ -770,4 +675,90 @@
     border-color: var(--hs-on-accent);
     background-color: var(--hs-accent);
     color: var(--hs-on-accent);
+}
+
+/* The three Pack tabs stay in the same order and do not move the book. */
+.hs-pack-tabs {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+.hs-pack-tabs .hs-pack-tab {
+    margin: 0 6px;
+    min-width: 120px;
+    min-height: 68px;
+    padding: 4px 12px;
+}
+
+/* Inventory slots have one pitch across the three Pack surfaces. Each row is
+   10 x (84 + 12), including a 6 px inset at either edge. */
+.hs-screen.pack-screen {
+    padding: 12px 18px;
+    justify-content: space-between;
+}
+.pack-row {
+    flex-direction: row;
+    flex-shrink: 0;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 6px;
+}
+.pack-heading {
+    height: 80px;
+    border-bottom-width: 2px;
+    border-color: var(--hs-line);
+}
+.pack-title {
+    font-size: var(--hs-type-heading);
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+}
+.pack-close { min-width: 132px; }
+.pack-notes {
+    height: 36px;
+}
+.pack-tag {
+    color: var(--hs-accent);
+    font-size: 23px;
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+}
+.pack-grid {
+    width: 960px;
+    flex-direction: row;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-content: flex-start;
+}
+.pack-grid--bag { height: 384px; }
+.pack-grid--belt {
+    height: 96px;
+    border-radius: 18px;
+    background-color: var(--hs-shadow);
+}
+.hs-slot.pack-slot {
+    width: 84px;
+    height: 84px;
+    margin: 6px;
+}
+.pack-grid--belt .pack-slot {
+    border-radius: 18px;
+}
+.pack-slot.pack-slot--worn {
+    border-bottom-color: var(--hs-moss);
+    border-bottom-width: 7px;
+}
+.pack-slot.pack-slot--destination {
+    border-color: var(--hs-accent);
+    border-width: 4px;
+    background-color: var(--hs-hover);
+}
+.hs-slot-name.pack-tip {
+    padding: 0;
+    font-size: 23px;
+}
+.hs-screen.transfer-screen {
+    border-color: var(--hs-accent);
+    border-bottom-color: var(--hs-shadow);
+}
+.transfer-screen .pack-title {
+    color: var(--hs-accent);
 }

@@ -40,6 +40,11 @@ in-app voice or text chat. Quest party chat is a separate platform feature. Ther
 in-game advertising, advertising ID use, precise location feature or third-party analytics
 integration in gameplay code. Meta and Unity platform services have their own data handling.
 
+The signed game uses authored dialogue, local playback and optional captions.
+It does not request microphone access or connect to a model. Verify the
+release manifest and packaged content on every build. The separately
+installed, opt-in voice development pilot is outside this declaration.
+
 ## SDK and build settings
 
 [Unity 6.7 changed how diagnostics work](https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides/upgrade-guide-unity67).

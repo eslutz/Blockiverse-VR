@@ -110,29 +110,20 @@ namespace Blockiverse.Tests.EditMode
         // ── Invariants the review pass established ──────────────────────────
 
         [Test]
-        public void StrokeFloorSitsBelowPassiveSinkSpeed()
+        public void AnIntentionalStrokeIsPossibleEvenAtTheSlowestWaterSpeed()
         {
-            // The two were once equal at 0.35, and because the stroke test used TOTAL speed a
-            // player sinking with no input at all stroked forever. The floor now applies to
-            // horizontal travel only, and must stay clear of the passive sink rate so that a
-            // future change to either constant cannot silently recreate the collision.
             Assert.That(BlockiverseSwimFeedback.StrokeMinimumSpeed,
-                Is.LessThan(BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond),
-                "a purely sinking player must not register as stroking");
+                Is.LessThan(1.4f * BlockiverseSwimMotion.SwimSpeedFactor * BlockiverseSwimMotion.EmberflowSpeedFactor));
         }
 
         [Test]
         public void SubmergedLoopHasAReleaseWindow()
         {
-            // SwimState samples the head cell with no hysteresis, and stopping a loop destroys its
-            // AudioSource while starting one recreates it from sample zero. Treading water at the
-            // surface therefore flips state every frame; without a release window that is a click
-            // train and per-frame GC rather than an underwater bed.
             Assert.That(BlockiverseSwimFeedback.SubmergedReleaseSeconds, Is.GreaterThan(0.0f));
             Assert.That(BlockiverseSwimFeedback.SubmergedReleaseSeconds,
                 Is.GreaterThan(BlockiverseSwimMotion.SubmersionHysteresisMeters /
-                               BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond * 0.5f),
-                "the window must outlast a passive-sink round trip across the surface band");
+                    BlockiverseSwimMotion.SinkSpeedMetersPerSecond),
+                "The release should outlast moving out of the hysteresis band.");
         }
 
         [Test]

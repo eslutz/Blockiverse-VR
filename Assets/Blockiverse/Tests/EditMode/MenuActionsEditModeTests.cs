@@ -41,31 +41,32 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void PauseMenuFiltersCreativeActionsByPermission()
         {
-            string[] survivalIds = MenuActions.PauseMenu(canToggleMode: false, canOpenCreativeTools: false, canQuit: false)
+            string[] survivalIds = MenuActions.PauseMenu(canOpenCreativeTools: false)
                 .Select(a => a.ActionId)
                 .ToArray();
 
             Assert.That(survivalIds, Does.Contain(MenuActions.PauseResume));
             Assert.That(survivalIds, Does.Not.Contain(MenuActions.TitleMultiplayer));
-            Assert.That(MenuActions.PauseMenu(false, false, showLan: true)
+            Assert.That(MenuActions.PauseMenu(false, showLan: true)
                 .Select(action => action.ActionId), Does.Contain(MenuActions.TitleMultiplayer));
-            Assert.That(survivalIds, Does.Contain(MenuActions.PauseSaveGame));
-            Assert.That(survivalIds, Does.Not.Contain(MenuActions.PauseToggleMode));
+            Assert.That(survivalIds, Does.Not.Contain("pause.save_game"));
+            Assert.That(survivalIds, Does.Contain(MenuActions.MenuPack));
+            Assert.That(survivalIds, Does.Contain(MenuActions.MenuJournal));
             Assert.That(survivalIds, Does.Not.Contain(MenuActions.PauseCreativeTools));
             Assert.That(survivalIds, Does.Not.Contain(MenuActions.PauseQuit));
 
-            var guestIds = MenuActions.PauseMenu(false, false, canQuit: false, canSave: false)
+            var guestIds = MenuActions.PauseMenu(false, hasJournal: false)
                 .Select(a => a.ActionId).ToArray();
-            Assert.That(guestIds, Does.Not.Contain(MenuActions.PauseSaveGame));
+            Assert.That(guestIds, Does.Not.Contain(MenuActions.MenuJournal));
             Assert.That(guestIds, Does.Contain(MenuActions.PauseReturnToTitle));
 
-            string[] creativeIds = MenuActions.PauseMenu(canToggleMode: true, canOpenCreativeTools: true, canQuit: true)
+            string[] creativeIds = MenuActions.PauseMenu(canOpenCreativeTools: true, creative: true)
                 .Select(a => a.ActionId)
                 .ToArray();
 
-            Assert.That(creativeIds, Does.Contain(MenuActions.PauseToggleMode));
             Assert.That(creativeIds, Does.Contain(MenuActions.PauseCreativeTools));
-            Assert.That(creativeIds, Does.Contain(MenuActions.PauseQuit));
+            Assert.That(creativeIds, Does.Not.Contain(MenuActions.MenuJournal));
+            Assert.That(creativeIds, Does.Not.Contain(MenuActions.PauseQuit));
         }
 
         [Test]
@@ -133,19 +134,6 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(error, Has.Count.EqualTo(1));
             Assert.That(error[0].ActionId, Is.EqualTo(MenuActions.ErrorClose));
             Assert.That(error[0].Label, Is.EqualTo(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.ErrorClose)));
-        }
-
-        [Test]
-        public void LanMultiplayerMenuIncludesReconnectOption()
-        {
-            IReadOnlyList<MenuAction> withoutReconnect = MenuActions.LanMultiplayer(canReconnect: false);
-            Assert.That(withoutReconnect.Select(a => a.ActionId), Does.Not.Contain(MenuActions.LanReconnect));
-
-            IReadOnlyList<MenuAction> withReconnect = MenuActions.LanMultiplayer(canReconnect: true);
-            Assert.That(withReconnect.Select(a => a.ActionId), Contains.Item(MenuActions.LanReconnect));
-
-            MenuAction reconnect = withReconnect.First(a => a.ActionId == MenuActions.LanReconnect);
-            Assert.That(reconnect.Label, Is.EqualTo(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.LanReconnect)));
         }
     }
 }

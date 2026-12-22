@@ -364,7 +364,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 9. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 10. Version 10 adds an automatic pickup command carrying the stack ID and the empty Belt slot to protect. Reject version 9 before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
 | `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
@@ -542,7 +542,7 @@ function SubmitMutation(position, newBlock): MutationResult {
 | Requested block ID is not registered | `UnknownBlock` |
 | Expected current block does not match host state | `ExpectedBlockMismatch` |
 | Requested new block equals current block | `NoChange` |
-| Block editing disabled | `BlockEditingDisabled` |
+| Reserved older rejection code | `BlockEditingDisabled` remains in the enum for numbering. No player edit switch. |
 | Client runs host-only validation locally | `HostOnlyAuthorityOperation` |
 | Block is outside the requesting player's reach | `OutOfReach` |
 | Client already has the maximum unanswered requests in flight | `PendingRequestLimitReached` (rejected locally, never sent) |
@@ -669,9 +669,9 @@ waiting for.
 |---|---|---|
 | Place selected block | Validate and commit directly. | Send mutation request to host. |
 | Break block | Validate and commit directly. | Send mutation request with `newBlockId = Air`. |
-| Undo | Host-only unless undo is converted into a normal mutation request. | Disabled or request-based only; must never directly rewrite authoritative state. |
-| Toggle block editing | Local setting; suppresses local edit requests. | Local setting; suppresses local edit requests. |
-| World edit/fill/replace | Host-only by default. | Disabled unless promoted to explicit host-validated batch command. |
+| Undo or redo | Check current block, permissions and occupied cells. | Submit a validated single-block request and advance history only on acceptance. |
+| Panel input | Keep local UI controls from also issuing world requests. | Apply the same local gate. The host still validates any command it receives. |
+| Region editing | Offline operations only. | Unavailable in network play. |
 | Creative catalog selection | Local UI state only. | Local UI state only. |
 
 ### Placement validation
@@ -720,7 +720,7 @@ commands without renumbering existing ones and update both game and server toget
 - Block interactions cover harvest, placement, stripping, tilling, planting and buckets.
 - Inventory actions cover swaps, drops, pickups, consumables, repairs and death drops.
 - Recipes use immediate crafting or timed stations, with separate input, fuel and output actions.
-- Shared storage uses deposit and withdrawal. Placed storage and stations also have open and close actions.
+- Shared storage uses deposit and withdrawal. Deposits address the selected source slot in the entire inventory. Placed storage and stations also have open and close actions.
 
 ### General command rules
 
@@ -742,7 +742,7 @@ The host uses the most recent accepted pose, at most 250 ms old. The owner-to-ho
 pose RPC carries one tracking byte (bit 0 left, bit 1 right). The server never counts
 a missing controller's fallback transform as a hit. The tracking flags stay on the host.
 
-The host checks the slot, block, tool hand, reach, contacted face and voxel clearance.
+The host checks the slot, block, hand making the strike, reach, contacted face and voxel clearance.
 It prices work from the inward component of motion using `MiningFormula.SwingWork`.
 The host accepts one strike per player every 200 ms, with up to 40 ms tolerance
 that cannot accumulate. The two hands share progress and cadence. A new group,
@@ -751,7 +751,7 @@ Replayed IDs cannot earn work. Rejections and partial progress use the private
 `Blockiverse.Survival.SwingProgress` reply with the request ID, earned and required ticks.
 Zero earned and required clears the matching indicator. Only completion runs the
 regular harvest transaction and sends `HarvestResource` feedback, with one drop and
-wear decision. The timed Trigger path keeps its original cost and cooldown.
+wear decision. The timed Grip path keeps its original cost and cooldown.
 
 ### Harvest processing
 
@@ -815,6 +815,14 @@ obstruction, recent ownership and inventory capacity. A new drop is protected fo
 simulation seconds and expires after ten simulation minutes. A world can hold 128 stacks.
 Late joiners receive current ground state. A new session assigns fresh IDs.
 
+Grip requests a deliberate pickup. A separate `CollectItem` request uses the tracked
+head and a 1.5-block radius. The host checks reach, line of sight, owner protection
+and capacity before transferring the entire stack. Reserve an empty selected Belt
+slot during automatic pickup. A dropped stack stays out of its owner's automatic
+pickup until the owner leaves the radius. Deliberate recovery remains available.
+The client sends at most one automatic request at a time, at most ten per second.
+No pickup can grant items twice or overwrite the held stack.
+
 ---
 
 ## 10. Player representation and avatar sync
@@ -837,7 +845,9 @@ restores the block character while head and hand poses are fresh. Stale tracking
 hides the body, shadow and equipped item. Keep the SDK entity running while hidden
 so that it can resume. A dedicated server only needs tracking anchors.
 
-The owning client sends its selected hotbar slot and tracked hand when either changes.
+The owning client sends its selected Belt slot and acting hand when either changes.
+Either controller can act. A successful world action transfers the visible item.
+Pointing, navigating a menu, a rejected request and automatic collection leave it in place.
 The host resolves the visible tool from that player's current inventory and replicates
 the canonical item ID and hand on the avatar. The dedicated server filters spawn
 snapshots and reliable updates per recipient. A peer that finishes its identity
@@ -895,7 +905,7 @@ world rules and the operation itself.
 | Teleport movement | Local locomotion provider; remote players see pose update. |
 | Block ray interaction | Local ray can preview; only host delta commits world state. |
 | UI interaction | Local only; no network sync except resulting gameplay command. |
-| Block editing disabled | Local safety switch; prevents sending edit requests. |
+| Pointer and dot | Per-controller feedback stays local. Replicate the selected item and acting hand through the existing pose and equipment state. |
 
 For cooperative LAN building, players are trusted for their own position because there is no competitive scoring. When combat, hazards, or progression enforcement are added, player position should become server-validated or at least host-audited.
 

@@ -13,16 +13,6 @@ namespace Blockiverse.UI
 {
     // The diagnostic readout: where you are, what the world is doing, and what the frame costs.
     // OFF by default, toggled from the Settings screen.
-    //
-    // ── Why frame time is on here at all ─────────────────────────────────────
-    //
-    // Because it is the one number that cannot be obtained any other way while a headset is on the
-    // player's face. This project's UI has never had a device performance capture — ADR 0010 still
-    // lists "no UI performance baseline exists" as open — and a readout inside the headset turns
-    // that from a deferred task into something checkable during any session. Same for GC per
-    // frame: the HUD's stated target is zero bytes in steady gameplay, and without a readout that
-    // target is unfalsifiable exactly where it matters.
-    //
     // ── The overlay must not be the reason the numbers moved ─────────────────
     //
     // Everything here is built to cost nothing when nothing changed:
@@ -45,18 +35,7 @@ namespace Blockiverse.UI
     //
     // This also keeps the screen off BlockiverseLocalization, which the migrated screens in this
     // assembly deliberately avoid.
-    // ── Placement: right side ────────────────────────────────────────────────
-    //
-    // Moved from the left (X -0.42) when the vitals readout took the lower-left slot the FPV report
-    // reserves for it. This panel is 520x360 — the largest in the HUD family — and both panels on
-    // the left collided by 400 x 70 mm whenever the overlay was switched on.
-    //
-    // X +0.48 rather than +0.42: at +0.42 its left edge reached 0.16 and overlapped the mining bar
-    // (which extends to 0.20) by 40 mm. Y -0.02 keeps it 120 mm clear of the status toast above and
-    // 94 mm clear of the hotbar band below.
-    //
-    // Off by default, but the clearances still have to hold: an off-by-default panel is co-visible
-    // with everything else the moment a player switches it on.
+    // The only head-relative debug surface. It must never capture input.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/GameplayDebug.uxml",
         520, 360, UiToolkitPlacementProfile.Hud,
         HudLocalX = -0.5f, HudLocalY = 0.100f, HudPitchDegrees = 0f, NonInteractive = true)]

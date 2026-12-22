@@ -1,29 +1,17 @@
-/*
- * Load World screen layout. Colour, spacing steps and type all resolve from Tokens/Base;
- * this sheet only arranges the paging and command rows horizontally.
- */
-
-.bv-paging-row {
+#bv-selection, #bv-status, #bv-cancel { flex-shrink: 0; }
+#bv-save-list { flex-basis: 0; flex-grow: 1; min-height: 0; }
+.bv-command-row {
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
 }
-
-.bv-page-label {
-    flex-grow: 1;
-    -unity-text-align: middle-center;
-}
-
-.bv-command-row {
-    flex-direction: row;
-    flex-shrink: 0;
-}
-
 .bv-command-row .hs-button {
     flex-grow: 1;
     margin-right: var(--hs-space-2);
 }
-
+#bv-rename-field { flex-grow: 3; flex-basis: 64%; }
+#bv-metadata { white-space: normal; margin-top: var(--hs-space-2); }
+#bv-save-list .hs-button { flex-shrink: 0; -unity-text-align: middle-left; }
 .worlds-empty {
     flex-grow: 1;
     align-items: center;

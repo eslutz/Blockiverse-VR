@@ -11,7 +11,6 @@ using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Topic = Blockiverse.Npc.NpcMenuTopic;
 
 namespace Blockiverse.UI
 {
@@ -65,7 +64,7 @@ namespace Blockiverse.UI
         1100, 780, UiToolkitPlacementProfile.Menu)]
     public sealed partial class NpcJournalController : UiToolkitScreenController
     {
-        enum Page { People, Wildlife, Tasks, Gear, Memories, Guide }
+        enum Page { People, Wildlife, Tasks, Memories, Guide }
         Page page;
         int index, focus, nearbyId;
         long observed;
@@ -74,18 +73,19 @@ namespace Blockiverse.UI
         int connectionPage;
         string line;
         // The last reply's journal text and its spoken part. The meeting card shows only what was said.
-        string replyText, replySpoken;
+        string replyText, replyDetail;
         NpcGuide guide;
         MultiplayerSurvivalSync sync;
         CreativeWorldManager world;
-        Button close, up, down;
-        VisualElement tabs, options, pages;
+        Button close;
+        VisualElement tabs, options;
         // Styles attached to the rows built at runtime inside bv-npc-list.
         const string PagerClass = "npc-pager";
         const string SearchResultClass = "npc-search-result";
         ScrollView list, notes;
         Label heading, caption, body, reply;
         Image portrait;
+        readonly UiRowBuilder rows = new();
         readonly List<(Button, EventCallback<ClickEvent>)> events = new();
         readonly NpcProfile unknown = new();
         NpcProfile Record => sync?.Journal ?? unknown;
@@ -97,11 +97,11 @@ namespace Blockiverse.UI
             meetingTitle = Require<Label>(root, "bv-visit-title", ref found);
             meetingText = Require<Label>(root, "bv-visit-text", ref found);
             meetingActions = Require<VisualElement>(root, "bv-visit-actions", ref found);
+            Require<VisualElement>(root, "bv-visit", ref found);
+            meetingRows = Require<ScrollView>(root, "bv-visit-rows", ref found);
+            meetingStatus = Require<Label>(root, "bv-visit-status", ref found);
             if (meetingText != null) meetingText.enableRichText = false;
             close = Require<Button>(root, "bv-close", ref found);
-            pages = Require<VisualElement>(root, "bv-npc-pages", ref found);
-            up = Require<Button>(root, "bv-npc-up", ref found);
-            down = Require<Button>(root, "bv-npc-down", ref found);
             tabs = Require<VisualElement>(root, "bv-npc-tabs", ref found);
             list = Require<ScrollView>(root, "bv-npc-list", ref found);
             notes = Require<ScrollView>(root, "bv-npc-notes", ref found);
@@ -118,7 +118,7 @@ namespace Blockiverse.UI
             {
                 searchBox.textEdition.placeholder = "Search guide";
                 portrait.scaleMode = ScaleMode.ScaleToFit;
-                notes.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+                notes.verticalScrollerVisibility = ScrollerVisibility.Auto;
                 reply.enableRichText = false;
                 guide ??= NpcGuide.Load();
                 WarmMemories();
@@ -129,34 +129,31 @@ namespace Blockiverse.UI
         protected override void OnRegisterCallbacks()
         {
             close?.RegisterCallback<ClickEvent>(Close);
-            up?.RegisterCallback<ClickEvent>(ScrollUp);
-            down?.RegisterCallback<ClickEvent>(ScrollDown);
             searchBox?.RegisterValueChangedCallback(SearchChanged);
-            notes?.parent.RegisterCallback<GeometryChangedEvent>(FitReadingLines);
             if (IsVisible) OnShown();
         }
 
         protected override void OnUnregisterCallbacks()
         {
             searchBox?.UnregisterValueChangedCallback(SearchChanged);
-            notes?.parent.UnregisterCallback<GeometryChangedEvent>(FitReadingLines);
             close?.UnregisterCallback<ClickEvent>(Close);
-            up?.UnregisterCallback<ClickEvent>(ScrollUp);
-            down?.UnregisterCallback<ClickEvent>(ScrollDown);
             Unbind();
             ClearActions();
         }
 
         protected override void OnDetach()
         {
-            close = up = down = null;
-            tabs = options = pages = null;
+            close = null;
+            tabs = options = null;
             list = notes = null;
             heading = caption = body = reply = null;
             portrait = null;
             searchBox = null;
             guideRow = categories = null;
             guideIcons = null;
+            meetingActions = null;
+            meetingStatus = meetingTitle = meetingText = null;
+            meetingRows = null;
         }
 
         void Close(ClickEvent evt)
@@ -166,42 +163,64 @@ namespace Blockiverse.UI
             MenuController?.ClosePeopleScreen();
         }
 
-        void ScrollUp(ClickEvent evt) => Scroll(-1);
-        void ScrollDown(ClickEvent evt) => Scroll(1);
+        const string BookmarkKey = "Blockiverse.Journal.LastPage";
+        bool readingJournal;
 
-        float lineHeight;
-
-        // A changing number of services can leave part of a line under the action row.
-        // Page by whole lines, keeping one familiar line when turning the page.
-        void FitReadingLines(GeometryChangedEvent change)
+        // Only save published identifiers. Visits, private notes and search text never become bookmarks.
+        void SaveBookmark()
         {
-            if (body == null || notes == null || change.newRect.height < 50f) return;
-            float Height(string sample) => body.MeasureTextSize(sample, 0, VisualElement.MeasureMode.Undefined,
-                0, VisualElement.MeasureMode.Undefined).y;
-            float glyphs = Height("Ag");
-            lineHeight = (Height("Ag\nAg\nAg\nAg\nAg") - glyphs) / 4f;
-            var style = body.resolvedStyle;
-            float first = glyphs + style.marginTop + style.marginBottom + style.paddingTop + style.paddingBottom;
-            if (!(lineHeight > 5f)) return;
-            float lines = Mathf.Floor((change.newRect.height - first) / lineHeight);
-            notes.style.height = Mathf.Ceil(first + Mathf.Max(0, lines) * lineHeight);
+            if (!readingJournal) return;
+            readingJournal = false;
+            string bookmark = page switch
+            {
+                Page.Guide when matches != null && (uint)index < matches.Count => "Guide/" + matches[index].slug,
+                Page.Tasks => "Tasks/" + (NpcQuest)index,
+                Page.People when connections => "Connections/" + NpcCatalog.Get((NpcKind)index).Id,
+                Page.People or Page.Wildlife => "Profile/" + NpcCatalog.Get((NpcKind)index).Id,
+                _ => null
+            };
+            if (bookmark == null || bookmark == BlockiversePlayerStorage.GetString(BookmarkKey)) return;
+            BlockiversePlayerStorage.SetString(BookmarkKey, bookmark);
+            BlockiversePlayerStorage.Save();
         }
 
-        void Scroll(int direction)
+        void OpenBookmark()
         {
-            if (!AcceptsInput) return;
-            PlayUiFeedback(BlockiverseAudioCue.UiPage);
-            float step = lineHeight > 5f ? lineHeight : 30f;
-            int count = Mathf.Max(1, Mathf.RoundToInt(notes.contentViewport.layout.height / step) - 1);
-            float row = Mathf.Round(notes.scrollOffset.y / step);
-            notes.scrollOffset = new Vector2(0, (row + count * direction) * step);
+            readingJournal = true;
+            connectionPage = 0;
+            string saved = BlockiversePlayerStorage.GetString(BookmarkKey);
+            if (string.IsNullOrEmpty(saved)) return;
+            if (saved.StartsWith("Guide/", StringComparison.Ordinal))
+            {
+                OpenGuide();
+                string slug = saved.Substring("Guide/".Length);
+                int found = matches?.FindIndex(entry => entry.slug == slug) ?? -1;
+                if (found >= 0) ShowResult(found);
+                return;
+            }
+            for (int i = 0; i < NpcCatalog.QuestCount; ++i)
+                if (saved == "Tasks/" + (NpcQuest)i)
+                {
+                    Select(Page.Tasks, i);
+                    return;
+                }
+            for (int i = 0; i < NpcCatalog.SpeciesCount; ++i)
+            {
+                var kind = (NpcKind)i;
+                string id = NpcCatalog.Get(kind).Id;
+                bool bonds = saved == "Connections/" + id && kind.Named();
+                if (!bonds && saved != "Profile/" + id) continue;
+                if (kind.Named() || kind.Worker()) Select(Page.People, i);
+                else if (kind.Animal() || kind.Hostile()) Select(Page.Wildlife, i);
+                connections = bonds;
+                return;
+            }
         }
 
         protected override void OnShown()
         {
             Unbind();
             // Wildlife and a vanished focus can also open the unpaused People route.
-            if (MenuController?.Router?.ActiveScreen.PauseGame == false) UseVisitLayer();
 #if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (MenuController != null && MenuController.ViewingNpcMemories)
             {
@@ -226,24 +245,33 @@ namespace Blockiverse.UI
             focus = MenuController != null ? MenuController.FocusedNpcId : 0;
             page = Page.People;
             index = (int)NpcCatalog.Residents[0];
-            topic = Topic.Main;
             connections = false;
-            line = null;
-            if (focus != 0 && sync != null)
+            line = replyText = replyDetail = null;
+            if (focus != 0)
             {
-                foreach (var view in sync.VisibleNpcs)
+                // Losing the target during the hand-off must not open a different screen.
+                if (sync != null)
                 {
-                    if (view.Id != focus) continue;
-                    index = (int)view.Kind;
-                    if (view.Kind.Animal()) page = Page.Wildlife;
-                    else if (view.Kind.Named() && Nearby(view.Kind).Id == focus)
+                    foreach (var view in sync.VisibleNpcs)
                     {
+                        if (view.Id != focus || !(view.Kind.Named() || view.Kind.Domestic())) continue;
+                        if (Nearby(view.Kind).Id != focus) break;
+                        index = (int)view.Kind;
+                        if (view.Kind.Domestic()) page = Page.Wildlife;
                         StartMeeting(focus);
-                        Send(focus, NpcRequest.Talk);
+                        // A player can check a promise or the task without breaking a request for space.
+                        if (view.Kind.Named() && !Record.Feelings(view.Kind).givingSpace && CanReach(view))
+                            Send(focus, NpcRequest.Talk);
+                        break;
                     }
-                    break;
+                }
+                if (!inPerson)
+                {
+                    MenuController?.ClosePeopleScreen();
+                    return;
                 }
             }
+            else OpenBookmark();
             Draw();
         }
 
@@ -259,15 +287,19 @@ namespace Blockiverse.UI
         partial void WarmMemories();
         partial void ClearMemoryControls();
         partial void CancelStory();
-        partial void BeginTalk(int actor, ref bool handled);
         partial void VoiceOptions(ref bool drawn);
+        partial void VisitOpened(int id);
+        partial void ConsentChanged();
+        partial void VoiceControlsReleased();
         partial void VoiceUpdate();
 
 
         void Unbind()
         {
+            SaveBookmark();
             CancelStory();
             StopSpeech();
+            awaitingReply = false;
             RestoreJournal();
             if (sync != null)
             {
@@ -288,11 +320,11 @@ namespace Blockiverse.UI
         void Invalidate() => dirty = true;
         void Feedback(NpcResult result)
         {
-            if (result.Actor != 0 && result.Actor != pendingSpeaker) return;
+            if (!inPerson || !awaitingReply || result.Actor != pendingSpeaker) return;
             awaitingReply = false;
             line = replyText = result.Text;
-            replySpoken = result.Spoken;
-            if (result.Actor > 0)
+            replyDetail = result.Detail;
+            if (result.Actor > 0 && ((NpcKind)index).Named())
             {
                 PlayAuthored(result);
                 pendingSpeaker = 0;
@@ -304,6 +336,13 @@ namespace Blockiverse.UI
         {
             if (!IsVisible) return;
             VoiceUpdate();
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
+            if (page == Page.Memories && MenuController?.CanViewNpcMemories() != true)
+            {
+                Leave();
+                return;
+            }
+#endif
             if (sync != null && wasAdultSolo != LiveAdult())
             {
                 wasAdultSolo = LiveAdult();
@@ -311,20 +350,22 @@ namespace Blockiverse.UI
                 {
                     CancelStory();
                     StopSpeech();
-                    line = null;
+                    line = replyText = replyDetail = null;
+                    awaitingReply = false;
+                    if (visitSection is VisitSection.Feelings or VisitSection.Plans) ShowSection(VisitSection.Offers);
                 }
+                ConsentChanged();
                 dirty = true;
             }
-            if (!dirty && sync != null && sync.ActorSample != observed && (page == Page.People || page == Page.Wildlife))
+            if (inPerson)
+            {
+                if (!RefreshMeetingTarget()) return;
+            }
+            else if (!dirty && sync != null && sync.ActorSample != observed && (page == Page.People || page == Page.Wildlife))
             {
                 observed = sync.ActorSample;
                 var near = Nearby((NpcKind)index);
                 dirty = near.Id != nearbyId || near.Flags != nearbyFlags;
-            }
-            if (inPerson && Nearby((NpcKind)index).Id != focus)
-            {
-                MenuController?.ClosePeopleScreen();
-                return;
             }
             if (!dirty && DirectionStale()) dirty = true;
             if (awaitingReply && Time.unscaledTime > replyDeadline)
@@ -334,50 +375,50 @@ namespace Blockiverse.UI
                 dirty = true;
             }
             // Rebuilding the buttons under a held trigger loses the click. Wait for release.
-            if (dirty && MenuController?.IsUiPressHeld != true) Draw();
-            if (inPerson) return;
-            if (notes == null) return;
-            float rest = notes.contentContainer.layout.height - notes.contentViewport.layout.height;
-            var show = rest > 1 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (pages.style.display.value != show || pages.style.display.keyword == StyleKeyword.Null)
-                pages.style.display = show;
-            if (rest > 1)
-            {
-                up.SetEnabled(notes.scrollOffset.y > 1);
-                down.SetEnabled(notes.scrollOffset.y < rest - 1);
-            }
+            bool pressing = MenuController?.IsUiPressHeld == true;
+#if UNITY_EDITOR || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
+            pressing |= hold?.Holding == true;
+#endif
+            if (dirty && !pressing && (!inPerson || AcceptsInput)) Draw();
+        }
+
+        void ReleaseCallbacks()
+        {
+            VoiceControlsReleased();
+            foreach (var (button, callback) in events) button.UnregisterCallback(callback);
+            events.Clear();
+            ClearMemoryControls();
         }
 
         void ClearActions()
         {
-            foreach (var (button, callback) in events) button.UnregisterCallback(callback);
-            events.Clear();
-            ClearMemoryControls();
-            categories?.Clear();
-            tabs?.Clear();
-            list?.Clear();
-            options?.Clear();
-            meetingActions?.Clear();
+            ReleaseCallbacks();
+            rows.Clear();
         }
 
-        void Choice(VisualElement parent, string text, Action choose, bool selected = false)
+        Button Choice(VisualElement parent, string text, Action choose, bool selected = false,
+            BlockiverseAudioCue? cue = null)
         {
-            var b = new Button { text = text, name = "bv-npc-option-" + events.Count };
+            var b = rows.Next<Button>(parent, text);
+            b.text = text;
+            b.name = "bv-npc-option-" + events.Count;
+            b.SetEnabled(true);
             b.AddToClassList("hs-button");
             b.EnableInClassList("hs-button--selected", selected);
-            if (parent == list && !selected) b.AddToClassList("npc-entry");
+            b.EnableInClassList("npc-entry", parent == list && !selected);
+            b.RemoveFromClassList(SearchResultClass);
             EventCallback<ClickEvent> callback = _ =>
             {
                 if (AcceptsInput)
                 {
-                    PlayUiFeedback(parent == options ? BlockiverseAudioCue.UiSelect : BlockiverseAudioCue.UiPage);
+                    PlayUiFeedback(cue ?? (parent == options ? BlockiverseAudioCue.UiSelect : BlockiverseAudioCue.UiPage));
                     choose();
                     dirty = true;
                 }
             };
             events.Add((b, callback));
             b.RegisterCallback(callback);
-            parent.Add(b);
+            return b;
         }
 
         void Select(Page next, int entry)
@@ -387,7 +428,6 @@ namespace Blockiverse.UI
             if (next != page) list.scrollOffset = Vector2.zero;
             page = next;
             index = entry;
-            topic = Topic.Main;
             connections = false;
             focus = 0;
             line = null;
@@ -398,18 +438,12 @@ namespace Blockiverse.UI
         bool awaitingReply;
         float replyDeadline;
 
-        void Send(int actor, NpcRequest request) => Send(actor, request, actor);
-
-        // Guard requests carry an inventory slot in the actor field. Keep it out of
-        // pendingSpeaker, so a resident whose id equals the slot is never matched.
-        void SendGear(int slot) => Send(slot, NpcRequest.EquipGuard, 0);
-
-        void Send(int target, NpcRequest request, int speaker)
+        void Send(int target, NpcRequest request)
         {
-            if (sync == null) return;
+            if (sync == null || !inPerson || target != focus || awaitingReply) return;
             wasAdultSolo = LiveAdult();
             StopSpeech();
-            pendingSpeaker = speaker;
+            pendingSpeaker = target;
             line = "Waiting for a reply…";
             awaitingReply = true;
             replyDeadline = Time.unscaledTime + ReplyTimeout;
@@ -420,15 +454,21 @@ namespace Blockiverse.UI
             }
         }
 
-        void Command(string title, int actor, NpcRequest request) => Choice(options, title, () => Send(actor, request));
-
         void Draw()
         {
             showsDirection = false;
             if (tabs == null || guide == null) return;
             observed = sync?.ActorSample ?? -1;
             dirty = false;
-            ClearActions();
+            ReleaseCallbacks();
+            rows.Begin();
+            try { DrawPage(); }
+            finally { rows.End(); }
+            options?.EnableInClassList("npc-services", options.childCount != 0 && page != Page.Memories);
+        }
+
+        void DrawPage()
+        {
             guideRow.style.display = page == Page.Guide ? DisplayStyle.Flex : DisplayStyle.None;
             if (inPerson)
             {
@@ -440,8 +480,12 @@ namespace Blockiverse.UI
 #if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (page == Page.Memories)
             {
+                if (MenuController == null || !MenuController.CanViewNpcMemories())
+                {
+                    Leave();
+                    return;
+                }
                 reply.style.display = DisplayStyle.Flex;
-                options.RemoveFromClassList("npc-services");
                 DrawMemories();
                 return;
             }
@@ -449,7 +493,6 @@ namespace Blockiverse.UI
             Choice(tabs, "People", () => Select(Page.People, (int)NpcCatalog.Residents[0]), page == Page.People);
             Choice(tabs, "Wildlife", () => Select(Page.Wildlife, (int)NpcKind.Tuftback), page == Page.Wildlife);
             Choice(tabs, "Tasks", () => Select(Page.Tasks, 0), page == Page.Tasks);
-            Choice(tabs, "Gear", () => Select(Page.Gear, 0), page == Page.Gear);
             Choice(tabs, "Guide", OpenGuide, page == Page.Guide);
             portrait.image = null;
             portrait.style.display = DisplayStyle.None;
@@ -459,11 +502,9 @@ namespace Blockiverse.UI
                 case Page.People: People(); break;
                 case Page.Wildlife: Wildlife(); break;
                 case Page.Tasks: Tasks(); break;
-                case Page.Gear: Gear(); break;
                 case Page.Guide: DrawGuide(); break;
             }
             reply.style.display = string.IsNullOrWhiteSpace(reply.text) ? DisplayStyle.None : DisplayStyle.Flex;
-            options.EnableInClassList("npc-services", options.childCount != 0);
         }
 
         NpcView Nearby(NpcKind kind)
@@ -471,9 +512,7 @@ namespace Blockiverse.UI
             if (sync == null || world == null) return default;
             var camera = BlockiverseWorldPresentation.ResolveLocalViewer(world);
             if (camera == null) return default;
-            // Open within reach, stay open a little farther, so the card does not
-            // close on the next frame after a selection at the edge of the ray.
-            float radius = focus != 0 ? NpcCatalog.PresenceRadius : NpcCatalog.Reach + .5f;
+            const float radius = NpcCatalog.Reach + .5f;
             float best = radius * radius;
             NpcView nearest = default;
             foreach (var a in sync.VisibleNpcs)
@@ -481,7 +520,7 @@ namespace Blockiverse.UI
                 if (a.Kind != kind || (focus != 0 && a.Id != focus)) continue;
                 var cell = a.InteractionCell;
                 float d = (new Vector3(cell.X + .5f, cell.Y + 1, cell.Z + .5f) - camera.transform.position).sqrMagnitude;
-                if (d >= best) continue;
+                if (d > best) continue;
                 nearest = a;
                 best = d;
             }
@@ -556,7 +595,7 @@ namespace Blockiverse.UI
             return name + "   •   " + Direction(feet);
         }
 
-        void Connections(NpcKind speaker, int actor)
+        void Connections(NpcKind speaker)
         {
             const int perPage = 3;
             var visible = new List<NpcGuide.Bond>();
@@ -587,15 +626,9 @@ namespace Blockiverse.UI
             {
                 var bond = visible[i];
                 int other = bond.a == slot ? bond.b : bond.a;
-                var subject = NpcCatalog.Residents[other];
                 string name = guide.people[other].name;
                 if (i > start) description.Append("\n\n");
                 description.Append(name).Append("  ·  ").Append(bond.title).Append("\n").Append(bond.text);
-                if (actor == 0 || string.IsNullOrEmpty(guide.Account(Record, speaker, subject))) continue;
-                Choice(options, "Ask about " + name.Split(' ')[0], () =>
-                {
-                    if (!PlayAccount(actor, speaker, subject, out line)) line = "Move closer and try again.";
-                });
             }
             body.text = description.ToString();
         }
@@ -609,14 +642,6 @@ namespace Blockiverse.UI
                 var bio = guide.people[person.ProfileIndex()];
                 Choice(list, Record.Knows(person) ? bio.name : bio.role,
                     () => Select(Page.People, k), k == index);
-                if (focus != 0 && k == index)
-                {
-                    var current = list.contentContainer[list.childCount - 1];
-                    current.schedule.Execute(() =>
-                    {
-                        if (current.panel != null && IsVisible && !inPerson) list.ScrollTo(current);
-                    });
-                }
             }
             for (int i = 0; i < NpcCatalog.SpeciesCount; i++)
             {
@@ -660,16 +685,6 @@ namespace Blockiverse.UI
                 Record.Feelings(kind).Description + "\n" + Where(kind);
             portrait.image = Resources.Load<Texture2D>("People/" + data.id);
             portrait.style.display = DisplayStyle.Flex;
-            if (near.Id != 0 && topic != Topic.Main)
-            {
-                Relationship(kind, near.Id);
-                return;
-            }
-            if (!connections && near.Id != 0)
-            {
-                Choice(options, "Talk", () => StartVoice(near.Id), true);
-                Go("Friendship", Topic.Friendship);
-            }
             Choice(options, connections ? "Biography" : "Connections", () =>
             {
                 CancelStory();
@@ -683,15 +698,12 @@ namespace Blockiverse.UI
             Choice(options, "Story", () => Select(Page.Tasks, (int)story));
             if (connections)
             {
-                Connections(kind, near.Id);
+                Connections(kind);
                 return;
             }
             body.text = data.bio + "\n\n" + data.look + "\n\n" + data.schedule + "\n\n" +
                 data.service + "\n\n" + data.tip + "\n\nGoal   " + data.wish;
-            VisitActions(kind, near.Id);
-            if (near.Id == 0) return;
-            NpcMenu.Services(kind, Record, near.Mine, menu);
-            OfferMenu(kind, near.Id);
+            body.text = RelationshipNotes(kind) + "\n\n" + body.text;
         }
 
         void Wildlife()
@@ -728,14 +740,9 @@ namespace Blockiverse.UI
             if (!kind.Domestic() || near.Id == 0) return;
             if (near.Young) body.text += "\n\nThis one is still growing.";
             if (near.Tamed && !near.Mine) { body.text += "\n\nCared for by another player."; return; }
-            if (!near.Fed) Command(kind == NpcKind.Tuftback ? "Feed grain" : "Feed berries", near.Id, NpcRequest.Feed);
-            else body.text += "\n\nFed today. Visit again after dawn.";
-            if (!near.Tamed) return;
-            Command("Follow", near.Id, NpcRequest.Follow);
-            Command("Stay", near.Id, NpcRequest.Stay);
-            Command("Set home", near.Id, NpcRequest.Home);
-            if (near.Ready) Command("Collect", near.Id, NpcRequest.Collect);
-            if (near.Fed && !near.Young) Command("Pair", near.Id, NpcRequest.Pair);
+            body.text += near.Fed ? "\n\nFed today. Visit again after dawn." :
+                "\n\nFeed with " + ItemName(NpcCatalog.Food(kind)) + " on two different days to earn trust.";
+            if (near.Tamed) body.text += near.Following ? " Following you." : " In your care.";
         }
 
         void Tasks()
@@ -773,8 +780,6 @@ namespace Blockiverse.UI
                 if (Record.Achieved(quest) && !joint)
                 {
                     text = "Return to " + person.name + ".\n" + Where(resident) + "\n\n" + text;
-                    var near = Nearby(resident);
-                    if (near.Id != 0) Command("Turn in", near.Id, NpcRequest.Quest);
                     Choice(options, person.name, () => Select(Page.People, (int)resident));
                 }
                 else if (world.Sites.TryFind(NpcQuestMarkers.Destination(quest), out var center))
@@ -792,42 +797,18 @@ namespace Blockiverse.UI
                     }
                     if (quest == NpcQuest.Beneath && sync != null && sync.SurveyPoint != default)
                         text += "\nSurvey point   " + Direction(sync.SurveyPoint);
-                    if (quest == NpcQuest.EmptyTable) Command("Recover pack", 0, NpcRequest.Table);
+                    if (quest == NpcQuest.EmptyTable) text += "\nPoint at the marked pack and press Trigger to recover it.";
                     if (quest == NpcQuest.Passage && (Record.trailProgress & 2) == 0)
-                        Command("Mark exit", 0, NpcRequest.MarkExit);
+                        text += "\nPoint at the dry exit with a Stout Pole in your Pack and press Trigger.";
                     if (quest == NpcQuest.Forge && !Record.Achieved(quest))
                     {
                         text += "\nHearth   " + NpcNavigation.Offset(center, 0, 0, -2);
-                        Command("Restore hearth", 0, NpcRequest.Restore);
+                        text += "\nBring four fired bricks and press Trigger at the marked hearth.";
                     }
                 }
             }
             body.text = text;
         }
 
-        void Gear()
-        {
-            heading.text = "Field gear";
-            caption.text = "STRIKERS   •   BODY GUARD";
-            body.text = "Craft Reedwood gear at a build table. Bronze and Deepsteel use the bellows forge. Repair worn gear with Bram or at a mend bench.\n\n" +
-                "Select a striker in your hotbar. Point and press the trigger, or make contact in Swing mode. Only hostile creatures can be targeted.\n\n" +
-                "Choose a guard on the left. It stays in your pack and protects you while you carry a light.";
-            if (sync == null) return;
-            var bag = sync.LocalInventory;
-            if (bag == null) return;
-            bool any = false;
-            for (int i = 0; i < bag.SlotCount; i++)
-            {
-                var stack = bag.GetSlot(i);
-                int guard = FieldGear.GuardPercent(stack.ItemId);
-                if (guard == 0) continue;
-                int slot = i;
-                any = true;
-                Choice(list, ItemRegistry.Default.Get(stack.ItemId).Name + "\n" + guard + "%  ·  " + stack.Durability,
-                    () => SendGear(slot), Record.bodySlot == slot);
-            }
-            if (!any) caption.text = "No guard in your pack";
-            if (Record.bodySlot >= 0) Choice(options, "Remove guard", () => SendGear(-1));
-        }
     }
 }

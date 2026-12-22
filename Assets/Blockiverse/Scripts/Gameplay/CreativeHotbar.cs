@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Blockiverse.Core;
 using Blockiverse.Voxel;
 using TMPro;
 using UnityEngine;
@@ -19,6 +20,28 @@ namespace Blockiverse.Gameplay
         [SerializeField] GameObject visibilityRoot;
         [SerializeField] BlockiverseAudioCuePlayer audioCuePlayer;
         int selectedIndex;
+        bool useDeviceBelt;
+        const string RecentKey = "Blockiverse.Creative.Recent.v1";
+        const int BeltSize = 10;
+        readonly List<BlockId> recent = new(BeltSize);
+        static readonly BlockId[] Starter =
+        {
+            BlockRegistry.MeadowTurf, BlockRegistry.LooseLoam, BlockRegistry.Graystone, BlockRegistry.BranchwoodLog,
+            BlockRegistry.WorkPlank, BlockRegistry.FiredBrickBlock, BlockRegistry.ClearpaneGlass,
+            BlockRegistry.Leafmoss, BlockRegistry.Glowwick, BlockRegistry.BuildTable
+        };
+        public IReadOnlyList<BlockId> Recent => recent;
+        public int RecentIndex => recent.IndexOf(SelectedBlockId);
+
+        public void SelectRecent(int index)
+        {
+            if (index >= 0 && index < recent.Count) SelectIndex(blockIds.IndexOf(recent[index]));
+        }
+
+        public void StepRecent(int step)
+        {
+            if (recent.Count > 0) SelectRecent((RecentIndex + recent.Count + step) % recent.Count);
+        }
 
         public BlockId SelectedBlockId => blockIds.Count == 0 ? BlockRegistry.Air : blockIds[selectedIndex];
         public IReadOnlyList<BlockId> BlockIds => blockIds;
@@ -39,9 +62,34 @@ namespace Blockiverse.Gameplay
                     blockIds.Add(definition.Id);
             }
 
-            selectedIndex = 0;
-            RefreshLabel();
+            useDeviceBelt = false;
+            LoadRecent(string.Empty, useStarter: false);
         }
+
+        // A changed catalogue can invalidate an entry. Keep the usable choices, in order,
+        // then fill any gaps from the starter palette or the supplied catalogue.
+        public void LoadRecent(string canonicalIds, bool useStarter = true)
+        {
+            recent.Clear();
+            if (!string.IsNullOrEmpty(canonicalIds))
+                foreach (var id in canonicalIds.Split(','))
+                    if (registry.TryGetByCanonicalId(id, out var block)) Add(block.Id);
+            if (useStarter) foreach (var id in Starter) Add(id);
+            foreach (var id in blockIds)
+            {
+                if (recent.Count == BeltSize) break;
+                Add(id);
+            }
+            selectedIndex = recent.Count == 0 ? 0 : blockIds.IndexOf(recent[0]);
+            RefreshLabel();
+
+            void Add(BlockId id)
+            {
+                if (recent.Count < BeltSize && !recent.Contains(id) && blockIds.Contains(id)) recent.Add(id);
+            }
+        }
+
+        public string SaveRecent() => string.Join(",", recent.Select(id => registry.Get(id).CanonicalId));
 
         public void ConfigureCanvas(Canvas canvas)
         {
@@ -87,6 +135,7 @@ namespace Blockiverse.Gameplay
         public void ConfigureFromDefaultCatalog(TMP_Text selectedLabel)
         {
             ConfigureFromCatalog(CreativeCatalog.CreateDefault(), null, selectedLabel);
+            LoadRecent(string.Empty);
         }
 
         public void SelectIndex(int index)
@@ -100,13 +149,7 @@ namespace Blockiverse.Gameplay
             PlayFeedback(BlockiverseAudioCue.UiSlot);
         }
 
-        public void SelectNext()
-        {
-            if (blockIds.Count == 0)
-                return;
-
-            SelectIndex((selectedIndex + 1) % blockIds.Count);
-        }
+        public void SelectNext() => StepRecent(1);
 
         // Selects a specific block (catalog browser / pick-block). False when the block is not
         // in the selectable list.
@@ -118,6 +161,11 @@ namespace Blockiverse.Gameplay
             {
                 if (blockIds[i] == blockId)
                 {
+                    // Catalogue and Pick move a block to the front. Belt selection never reorders.
+                    recent.Remove(blockId);
+                    recent.Insert(0, blockId);
+                    if (recent.Count > BeltSize) recent.RemoveAt(BeltSize);
+                    if (useDeviceBelt) BlockiversePlayerStorage.SetString(RecentKey, SaveRecent());
                     SelectIndex(i);
                     return true;
                 }
@@ -188,7 +236,11 @@ namespace Blockiverse.Gameplay
                 visibilityRoot = targetCanvas.gameObject;
 
             if (registry == null)
-                ConfigureDefault(selectedBlockLabel);
+            {
+                ConfigureFromDefaultCatalog(selectedBlockLabel);
+                useDeviceBelt = Application.isPlaying;
+                if (useDeviceBelt) LoadRecent(BlockiversePlayerStorage.GetString(RecentKey, string.Empty));
+            }
 
             Hide(playFeedback: false);
         }

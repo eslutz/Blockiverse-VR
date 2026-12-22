@@ -16,9 +16,9 @@ These behaviors are implementation requirements for Creative mode because they a
 | Area | Required behavior |
 |---|---|
 | Movement | Use local XR locomotion that never waits on network round trips: continuous movement, snap or continuous turn, height reset, and target-based teleport where enabled. |
-| Block targeting | Use the active dominant/tool-hand native XR ray interaction for block highlight, placement preview, place, and remove actions. |
-| UI safety | Suppress block placement/removal while whichever hand owns the active interaction ray is interacting with UI. |
-| Edit toggle | Provide a local block-editing toggle so builders can move and use menus without accidental edits. |
+| Block targeting | Use each tracked controller's own interaction ray for the target, highlight, preview and action. Trigger places or uses. Grip breaks. |
+| UI safety | The active panel owns input. A wrist control consumes only the eligible ray. Releasing a press never edits through a control. |
+| Reaching tools | Raise either wrist or click the turn stick. Open Blocks, Tools or Menu. An armed tool owns the next eligible Trigger press. Menu cancels it. |
 | Player collision | Prevent placement inside the local player collision/head space. |
 | Multiplayer | Clients send edit commands to the host; only accepted host deltas apply final world changes. |
 | Feedback | Play final block audio, haptics, and VFX only after an authoritative local edit or accepted host delta. |
@@ -133,36 +133,22 @@ creative.sprintFlightSpeed = 0.22 blocksPerTick;
 creative.verticalFlightSpeed = 0.12 blocksPerTick;
 ```
 
-Recommended controls:
+The [shared input rules](voxel_survival_menus.md#2-global-ui-input-rules) apply to both modes.
+The turn hand's lower face button is Up and its upper button is Down.
+Flight uses the same motion controls as swimming.
 
 | Action | Rule |
 |---|---|
-| Jump while grounded | Normal jump |
-| Double jump | Toggle flight |
-| Sneak while flying | Descend |
-| Jump while flying | Ascend |
-| Sprint while flying | Increase flight speed |
-| Touch ground while sneaking | Optional auto-disable flight |
+| Up from the ground | Jump in Walk or Teleport. |
+| Press Up while airborne | Start flight after 0.15 seconds in air, outside water. A held jump cannot trigger it. |
+| Fly or land | The Tools command also starts or stops flight. |
+| Move stick | Move horizontally, respecting the player's movement settings. |
+| Hold Up or Down | Ascend or descend. Descending onto the ground ends flight. |
+| Sprint | Increases vertical and horizontal speed. |
+| Idle | Hover with collision enabled. |
 
-Collision remains enabled by default. Noclip can exist as a separate admin/debug permission.
-
-**Shipped behaviour matches this, and did not for a long time.** Flight was implemented as a plain
-component writing the rig transform directly, which bypassed the locomotion mediator and the
-character controller — so it had **no collision at all** and passed straight through terrain,
-contrary to the line above. It also moved only along the dominant hand's aim while the ascend button
-was held, and disabled the move provider outright, so the stick did nothing while flying.
-
-Flight is now a locomotion provider and its controls mirror swimming (`voxel_survival_ruleset.md`
-§5.6), because "in the air" and "in water" are the same problem — the player owns horizontal motion
-and a vertical verb in each direction:
-
-| Verb | Input | Notes |
-|---|---|---|
-| Horizontal | move stick | Through the ordinary move provider, so every comfort setting still applies |
-| Ascend | jump / A held | |
-| Descend | crouch / B held | |
-| Faster | sprint | Multiplies both vertical and horizontal |
-| Idle | no input | **Hovers.** The one deliberate difference from swimming, whose resting state is sinking |
+Use the locomotion mediator and the live capsule for both directions.
+Apply the selected comfort shading to vertical motion.
 
 Vertical motion is queued through the same constrained body manipulator as every other locomotion
 provider, which is what restores collision and makes flight respect the live capsule height.
@@ -180,14 +166,10 @@ type CreativeMovementSettings = {
 };
 ```
 
-In **Use One Controller** mode, the selected stick handles horizontal flight.
-Double-tap A (right) or X (left) to toggle flight. Hold the same button to climb,
-hold B or Y to descend, and click the stick to sprint. Hold grip to turn with the
-stick or change slots vertically. Center the stick before switching functions.
-Grip with A or X toggles editing, so a modified press must never count toward a
-flight toggle. Grip with B or Y opens Screens, including the block catalog.
-Grip with a stick click pauses or goes back. See the
-[shared input rules](voxel_survival_menus.md#2-global-ui-input-rules).
+With one controller, drive forward and backward with the selected stick.
+Push sideways to turn and centre before changing functions. Click at centre
+to summon the wrist interface. X and Y perform Up and Down on the left,
+A and B on the right. Grip and Trigger remain available without a modifier.
 
 ### 4.2 Invulnerability
 
@@ -280,7 +262,10 @@ type CreativeCatalogCategory =
 
 ### 5.2 Catalog item granting
 
-Clicking a catalog item grants a stack to the cursor or hotbar.
+On Quest select a catalog block to hold it. The ten most recent unique blocks
+are saved per device. The initial palette gives a new player ten choices.
+Select a recent block from the wrist or step through it with the move hand's
+face buttons. The optional stack-grant model below describes other interfaces.
 
 ```ts
 function grantCreativeItem(player, itemId, countMode) {
@@ -943,29 +928,24 @@ if area.isProtected and !player.canBuildInProtectedAreas:
 
 ## 19. Creative menu changes
 
-Creative mode adds or modifies these menus:
-
-| Menu | Creative Change |
+| Entry | Result |
 |---|---|
-| Inventory | Adds catalog tabs, search, delete slot, and virtual stacks |
-| Crafting | Shows all recipes and allows free crafting depending setting |
-| Pause | Adds mode switch if permission allows |
-| World Settings | Adds Creative world-edit and permission settings |
-| Container | Adds fill/clear/copy controls if permission allows |
-| Map | Adds teleport-to-wayflag action if enabled |
+| Wrist or Menu → Blocks | Select a category or search across categories. A press cannot transfer to a different block when the page changes. |
+| Tools → Pick | Trigger on an eligible block to hold that type. |
+| Tools → Select region | Choose the first and opposite corner with either hand. Show the current corner and the resulting bounds. |
+| Fill and Replace | Use the selected block. Identify both materials before confirming replacement. |
+| Copy and Paste | Keep a local clipboard. Preview destination bounds and reject collisions or unavailable cells. |
+| Spawn | Choose tree or ruin and point to the destination. Validate the complete change before applying it. |
+| Undo and Redo | Use one ordered history of individual blocks and regions. Clear redo on a new edit. |
+| Menu while targeting | Cancel the operation and its previews without editing the world. |
 
-Creative-specific menu actions:
-
-| Action | Result |
-|---|---|
-| Click catalog item | Grants item stack |
-| Search catalog | Filters visible entries |
-| Select category tab | Filters by category |
-| Drop item on delete slot | Deletes item stack |
-| Pick block | Copies targeted block to selected hotbar slot |
-| Open region tools | Shows fill/replace/copy/paste controls |
-| Undo edit | Restores previous edited region |
-| Redo edit | Reapplies undone edit |
+Keep region editing offline. Respect host permissions for network actions.
+Wait for host acceptance before changing shared blocks or advancing replay
+history. Verify the expected original block to avoid overwriting another
+player's change. Protect occupied cells on direct edits, region operations
+and undo. A failed edit leaves the history available for another attempt.
+The wider catalog, builder roles and permission models elsewhere in this
+specification describe additional capabilities and do not add controls to Quest.
 
 ---
 

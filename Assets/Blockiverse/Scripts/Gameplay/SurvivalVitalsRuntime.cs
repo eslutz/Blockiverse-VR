@@ -77,6 +77,11 @@ namespace Blockiverse.Gameplay
 
         // Fired when the local player's health reaches zero; the menu layer shows the death screen.
         public event Action LocalPlayerDied;
+        // Expose a signal to presentation without handing out mutable health objects.
+        public event Action LocalDamageTaken;
+        public event Action<VitalWarning> VitalWarningRaised;
+        VitalWarnings vitalWarnings;
+        public Vital LowVitals => vitalWarnings.Low;
         public event Action<HealthChangeResult> LocalPlayerDamaged;
         public event Action<HealthChangeResult> LocalPlayerLowHealth;
         // Presentation hooks. Vitals is simulation state, so it raises events and lets the
@@ -170,6 +175,14 @@ namespace Blockiverse.Gameplay
             RefreshClock();
             TickHazards();
             TickFallDamage();
+            if (!InSurvivalMode || Vitals.IsDead)
+            {
+                vitalWarnings = default;
+                return;
+            }
+            var alert = vitalWarnings.Sample(Vitals.CurrentHealth, Vitals.MaxHealth, SurvivalVitals.Hunger,
+                SurvivalVitals.Thirst, SurvivalVitals.Stamina, SurvivalVitals.Max);
+            if (alert.Any) VitalWarningRaised?.Invoke(alert);
         }
 
         void ResolveReferences()
@@ -333,6 +346,7 @@ namespace Blockiverse.Gameplay
 
         void ResetContactState()
         {
+            vitalWarnings = default;
             ResetFallTracking();
             nextHazardScanTime = 0f;
             nextWorldDrinkTime = 0f;
@@ -656,6 +670,7 @@ namespace Blockiverse.Gameplay
                 return;
 
             LocalPlayerDamaged?.Invoke(result);
+            LocalDamageTaken?.Invoke();
             if (survivalSync != null) survivalSync.LeaveFurniture();
 
             int lowHealthThreshold = result.MaxHealth / 4;

@@ -34,7 +34,9 @@ namespace Blockiverse.UI
         internal bool SameWorld(WorldSaveSummary other) =>
             Name == other.Name && Seed == other.Seed && CreatedUtc.Ticks == other.CreatedUtc.Ticks;
 
-        internal bool SameSlot(WorldSaveSummary other) => SlotId == other.SlotId && SameWorld(other);
+        internal (string slot, string name, string seed, long created) Identity => (SlotId, Name, Seed, CreatedUtc.Ticks);
+
+        internal bool SameSlot(WorldSaveSummary other) => Identity == other.Identity;
     }
 
     public enum SaveSortMode

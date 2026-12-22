@@ -14,12 +14,15 @@ namespace Blockiverse.Gameplay
         NothingToRedo,
         NothingToReplace,
         IncompleteFixture,
+        Pending,
+        Unavailable,
+        Conflict,
+        Occupied,
     }
 
     public sealed class WorldEditService
     {
-        readonly List<BlockChange[]> undoHistory = new();
-        readonly List<BlockChange[]> redoHistory = new();
+        public CreativeEditHistory History { get; } = new();
 
         BlockId[] clipboard;
         int clipboardWidth;
@@ -27,13 +30,12 @@ namespace Blockiverse.Gameplay
         int clipboardDepth;
 
         public bool HasClipboard => clipboard != null;
-        public int UndoCount => undoHistory.Count;
-        public int RedoCount => redoHistory.Count;
+        public int UndoCount => History.UndoCount;
+        public int RedoCount => History.RedoCount;
 
         public void Reset()
         {
-            undoHistory.Clear();
-            redoHistory.Clear();
+            History.Clear();
             clipboard = null;
             clipboardWidth = 0;
             clipboardHeight = 0;
@@ -162,53 +164,57 @@ namespace Blockiverse.Gameplay
             return ApplyRegion(world, changes);
         }
 
-        public WorldEditResult Undo(VoxelWorld world)
+        // Generate a single structure in an empty chunk first. The same generators used
+        // by the terrain supply its cells. Check the entire footprint before committing
+        // anything, so a clipped spawn or a split fixture cannot leave a partial edit.
+        public WorldEditResult Spawn(VoxelWorld world, BlockPosition origin, bool tree)
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
+            var stamp = new VoxelWorld(new WorldBounds(16, 16, 16), 16, world.Seed);
+            var anchor = new BlockPosition(8, 0, 8);
+            if (tree)
+                new Blockiverse.WorldGen.VegetationService().PlaceCrownbranchTree(stamp, anchor, trackChange: true);
+            else
+                Blockiverse.WorldGen.StructureService.PlaceStructureAt(stamp, anchor.X, anchor.Y, anchor.Z,
+                    world.Seed, trackChange: true);
 
-            if (undoHistory.Count == 0)
-                return WorldEditResult.NothingToUndo;
-
-            BlockChange[] changes = undoHistory[undoHistory.Count - 1];
-            if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
-            if (!PreservesPairs(world, changes, undo: true)) return WorldEditResult.IncompleteFixture;
-            undoHistory.RemoveAt(undoHistory.Count - 1);
-
-            for (int i = changes.Length - 1; i >= 0; i--)
-                world.SetBlock(changes[i].Position, changes[i].PreviousBlock);
-
-            redoHistory.Add(changes);
-            return WorldEditResult.Success;
+            var changes = new List<BlockChange>();
+            foreach (var cell in stamp.GetChangedBlocks())
+            {
+                var pos = origin + new BlockPosition(cell.Position.X - anchor.X, cell.Position.Y,
+                    cell.Position.Z - anchor.Z);
+                if (!world.Contains(pos)) return WorldEditResult.OutOfBounds;
+                BlockId before = world.GetBlock(pos);
+                if (tree && before != BlockRegistry.Air)
+                {
+                    if (cell.NewBlock == BlockRegistry.Leafmoss) continue;
+                    return WorldEditResult.Occupied;
+                }
+                if (before != cell.NewBlock) changes.Add(new BlockChange(pos, before, cell.NewBlock));
+            }
+            return ApplyRegion(world, changes);
         }
 
-        public WorldEditResult Redo(VoxelWorld world)
+        public WorldEditResult Undo(VoxelWorld world) => History.Replay(world, true, null, true);
+        public WorldEditResult Redo(VoxelWorld world) => History.Replay(world, false, null, true);
+
+        internal static WorldEditResult ReplayRegion(VoxelWorld world, BlockChange[] changes, bool undo,
+            Func<BlockPosition, bool> occupied)
         {
-            if (world == null) throw new ArgumentNullException(nameof(world));
-
-            if (redoHistory.Count == 0)
-                return WorldEditResult.NothingToRedo;
-
-            BlockChange[] changes = redoHistory[redoHistory.Count - 1];
             if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
-            if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
-            redoHistory.RemoveAt(redoHistory.Count - 1);
+            if (!PreservesPairs(world, changes, undo)) return WorldEditResult.IncompleteFixture;
+            // Check every cell first, so a conflict cannot leave a half-applied selection.
+            if (WouldEnclosePlayer(changes, undo, occupied)) return WorldEditResult.Occupied;
 
-            for (int i = 0; i < changes.Length; i++)
-                world.SetBlock(changes[i].Position, changes[i].NewBlock);
-
-            if (undoHistory.Count >= GameModeConstants.CreativeUndoHistoryLimit)
-                undoHistory.RemoveAt(0);
-            undoHistory.Add(changes);
+            foreach (var change in changes)
+                if (world.GetBlock(change.Position) != (undo ? change.NewBlock : change.PreviousBlock))
+                    return WorldEditResult.Conflict;
+            for (int i = 0; i < changes.Length; ++i)
+            {
+                var edit = changes[undo ? changes.Length - 1 - i : i];
+                world.SetBlock(edit.Position, undo ? edit.PreviousBlock : edit.NewBlock);
+            }
             return WorldEditResult.Success;
-        }
-
-        void PushUndo(List<BlockChange> changes)
-        {
-            if (undoHistory.Count >= GameModeConstants.CreativeUndoHistoryLimit)
-                undoHistory.RemoveAt(0);
-
-            undoHistory.Add(changes.ToArray());
-            redoHistory.Clear();
         }
 
         // In offline Creative the region editor writes raw cells. Plan the entire
@@ -222,10 +228,28 @@ namespace Blockiverse.Gameplay
 
         WorldEditResult ApplyRegion(VoxelWorld world, List<BlockChange> changes)
         {
+            if (History.Waiting) return WorldEditResult.Pending;
             if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
+            if (WouldEnclosePlayer(changes, false, History.Occupied)) return WorldEditResult.Occupied;
+            changes.RemoveAll(change => change.PreviousBlock == change.NewBlock);
+            if (changes.Count == 0) return WorldEditResult.Success;
             foreach (var edit in changes) world.SetBlock(edit.Position, edit.NewBlock);
-            PushUndo(changes);
+            History.RecordRegion(changes.ToArray());
             return WorldEditResult.Success;
+        }
+
+        static bool WouldEnclosePlayer(IReadOnlyList<BlockChange> changes, bool undo,
+            Func<BlockPosition, bool> occupied)
+        {
+            if (occupied == null) return false;
+            for (int i = 0; i < changes.Count; ++i)
+            {
+                var cell = changes[i];
+                var next = undo ? cell.PreviousBlock : cell.NewBlock;
+                if (cell.PreviousBlock != cell.NewBlock && next != BlockRegistry.Air &&
+                    !BlockRegistry.Default.Get(next).IsPassable && occupied(cell.Position)) return true;
+            }
+            return false;
         }
 
         // ADR 0013: history can outlive a frontier column. Refuse to replay until every edited
@@ -266,14 +290,19 @@ namespace Blockiverse.Gameplay
 
         static int ComputeVolume(BlockPosition min, BlockPosition max)
         {
-            return (max.X - min.X + 1) * (max.Y - min.Y + 1) * (max.Z - min.Z + 1);
+            // Live selections can span distant streamed columns. Reject a large
+            // volume before multiplying the dimensions as 32-bit integers.
+            long width = (long)max.X - min.X + 1, height = (long)max.Y - min.Y + 1, depth = (long)max.Z - min.Z + 1;
+            if (width <= 0 || height <= 0 || depth <= 0 || width > int.MaxValue / height ||
+                width * height > int.MaxValue / depth) return int.MaxValue;
+            return (int)(width * height * depth);
         }
 
         // ADR 0013: in a streamed world two loaded corners say nothing about the columns between
         // them, so check one cell in every column the region crosses. Columns are 16 blocks wide.
         static bool ContainedInWorld(VoxelWorld world, BlockPosition min, BlockPosition max)
         {
-            if (!world.Contains(min) || !world.Contains(max)) return false;
+            if (ComputeVolume(min, max) == int.MaxValue || !world.Contains(min) || !world.Contains(max)) return false;
             for (int cz = min.Z >> 4; cz <= max.Z >> 4; cz++)
             for (int cx = min.X >> 4; cx <= max.X >> 4; cx++)
             {

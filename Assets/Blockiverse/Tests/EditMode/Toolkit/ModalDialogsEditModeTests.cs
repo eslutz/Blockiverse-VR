@@ -55,6 +55,27 @@ namespace Blockiverse.Tests.EditMode
                 Is.EqualTo(new[] { MenuActions.ConfirmAccept, MenuActions.ConfirmCancel }));
         }
 
+        [Test]
+        public void RefreshKeepsTheSameActionAndRetiresChangedConfirmations()
+        {
+            var dialog = CreateController<ConfirmDialogController>();
+            Attach(dialog, ConfirmDocumentPath);
+            Button Accept() => dialog.Root.Q<Button>("bv-confirm-action-0");
+            dialog.SetActionMenu("First world", MenuActions.Confirm());
+            var original = Accept();
+            Assert.That(original, Is.Not.Null);
+            dialog.SetActionMenu("First world", MenuActions.Confirm());
+            Assert.That(Accept(), Is.SameAs(original));
+
+            dialog.SetActionMenu("Second world", MenuActions.Confirm());
+            var second = Accept();
+            Assert.That(second, Is.Not.SameAs(original));
+            Assert.That(original.parent, Is.Null);
+            dialog.SetActionMenu("Second world", MenuActions.Confirm("Delete", "Keep"));
+            Assert.That(Accept(), Is.Not.SameAs(second));
+            Assert.That(second.parent, Is.Null);
+        }
+
         // RequestConfirm re-pushes the same modal with per-flow keyless labels
         // (MenuActions.Confirm(confirmLabel, cancelLabel)); they must render verbatim and the
         // rebuild must replace the old buttons, never append to them.

@@ -32,8 +32,10 @@ namespace Blockiverse.Core
         public const string SkyMaterialPath = "Assets/Blockiverse/Materials/BlockiverseSky.mat";
         public const string InteractionLayerName = "BlockiverseInteractable";
         public const int InteractionLayerIndex = 10;
-        public const int ConversationLayerIndex = 5; // Unity's built-in UI layer
+        public const int PanelLayerIndex = 5; // Unity UI, shared by every world-space document
+        public const int PanelLayerMask = 1 << PanelLayerIndex;
         public const int InteractionLayerMask = 1 << InteractionLayerIndex;
+        public const int WorldUiRenderMask = InteractionLayerMask | PanelLayerMask;
         public const string CompositionUiLayerName = "BlockiverseCompositionUI";
         public const int CompositionUiLayerIndex = 11;
         public const int CompositionUiLayerMask = 1 << CompositionUiLayerIndex;
@@ -68,17 +70,11 @@ namespace Blockiverse.Core
         // mask that deliberately excludes fluid — widening it reintroduces walking on water. It
         // excludes the passable layer for free, by never naming it.
         public const int VoxelGroundLayerMask = InteractionLayerMask;
-        // Ray targeting for the VR UI/teleport ray: block interaction, drink/bucket fill on water,
-        // and teleport landing. Water is a valid target for all three, so it is included here.
-        //
-        // Passable geometry is deliberately ABSENT: a teleport arc must pass THROUGH grass and
-        // land on the ground beneath it (vegetation ruleset §4a.4), which is the opposite of the
-        // deliberate water behaviour. Do not widen this constant to add vegetation — the
-        // bootstrapper bakes it into the rig prefab's teleport ray as well as the interaction ray.
-        public const int VrUiRaycastLayerMask = InteractionLayerMask | FluidLayerMask;
-        // Ray targeting for block interaction only (mine/place/harvest). Identical to the mask
-        // above plus passable geometry, so a plant can be targeted and harvested even though the
-        // teleport ray ignores it. This split is the whole reason it is a separate constant.
-        public const int VoxelInteractionRaycastLayerMask = VrUiRaycastLayerMask | PassableLayerMask;
+        // Teleport arcs cross passable vegetation and can land on water. The authored
+        // interaction rays cover every surface. At runtime the router narrows each
+        // pointer to world, world plus eligible panels, or panels alone.
+        public const int TeleportRaycastLayerMask = InteractionLayerMask | FluidLayerMask;
+        public const int VoxelInteractionRaycastLayerMask = TeleportRaycastLayerMask | PassableLayerMask;
+        public const int PointerRaycastLayerMask = VoxelInteractionRaycastLayerMask | PanelLayerMask;
     }
 }

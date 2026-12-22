@@ -290,15 +290,6 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Block Editing Toggle",
-                    "type": "Button",
-                    "id": "0832a838-d09a-7638-89b4-fc9c5c1b91ac",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "Teleport Mode",
                     "type": "Button",
                     "id": "76998c04-913d-0734-9650-be09376e63f2",
@@ -498,17 +489,6 @@
                     "processors": "",
                     "groups": "",
                     "action": "Crouch",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "bd966355-d27c-e83a-91fe-a8b661ac3230",
-                    "path": "<XRController>{LeftHand}/thumbstickClicked",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Block Editing Toggle",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -720,15 +700,6 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Block Editing Toggle",
-                    "type": "Button",
-                    "id": "56d6ba0f-067f-0234-8056-ed64437e6d53",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "Teleport Mode",
                     "type": "Button",
                     "id": "5b3136c2-d1d0-c138-99ae-715caec84174",
@@ -928,17 +899,6 @@
                     "processors": "",
                     "groups": "",
                     "action": "Crouch",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "5d6fa857-5df2-0b3f-8b4b-b416d5814e7b",
-                    "path": "<XRController>{RightHand}/thumbstickClicked",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Block Editing Toggle",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

@@ -49,18 +49,20 @@ namespace Blockiverse.Tests.EditMode.Toolkit
     {
         readonly struct Baked
         {
-            public Baked(string name, Vector2 size, bool hasCollider, Vector3 colliderSize)
+            public Baked(string name, Vector2 size, bool hasCollider, Vector3 colliderSize, Vector3 colliderCenter)
             {
                 Name = name;
                 Size = size;
                 HasCollider = hasCollider;
                 ColliderSize = colliderSize;
+                ColliderCenter = colliderCenter;
             }
 
             public string Name { get; }
             public Vector2 Size { get; }
             public bool HasCollider { get; }
             public Vector3 ColliderSize { get; }
+            public Vector3 ColliderCenter { get; }
         }
 
         static Dictionary<Type, Baked> ReadBootScene()
@@ -86,7 +88,8 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                     controller.gameObject.name,
                     document.worldSpaceSize,
                     collider != null,
-                    collider != null ? collider.size : Vector3.zero);
+                    collider != null ? collider.size : Vector3.zero,
+                            collider != null ? collider.center : Vector3.zero);
             }
 
             return baked;
@@ -179,6 +182,11 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                     const float pixelsPerUnit = 100f;
                     float expectedX = attribute.WidthPixels / pixelsPerUnit;
                     float expectedY = attribute.HeightPixels / pixelsPerUnit;
+                    var expectedCenter = Vector3.zero;
+                // Every interactive document starts centred at its declared size.
+                // Actual layout bounds are covered in PlayMode after attachment.
+                    if ((panel.ColliderCenter - expectedCenter).sqrMagnitude > 1e-8f)
+                        drift.Add($"{type.Name}: collider centre {panel.ColliderCenter}, expected {expectedCenter}");
 
                     if (!Mathf.Approximately(panel.ColliderSize.x, expectedX) ||
                         !Mathf.Approximately(panel.ColliderSize.y, expectedY))

@@ -216,6 +216,9 @@ namespace Blockiverse.Networking
         public ChunkAuthorityBoundary CurrentBoundary { get; private set; } = ChunkAuthorityBoundary.ForHost();
         public BlockMutationAuthority MutationAuthority => ResolveMutationAuthority();
         public BlockMutationResult LastMutationResult { get; private set; }
+        // Fired only after a matching request completes, including rejection or timeout.
+        public event Action<uint, bool, BlockChange> LocalMutationCompleted;
+        public event Action LocalMutationsReset;
         public bool IsClientRequestMode => IsActiveClientOnly() && CurrentBoundary.MustRequestMutations;
         public ChunkAuthoritySyncDiagnostics Diagnostics => new(this);
         // Receiving the world and admitting the player do not require distant
@@ -1124,7 +1127,7 @@ namespace Blockiverse.Networking
                 "Host rejected the block mutation request.",
                 requestId);
             ReceivedMutationRejectionCount++;
-            TryCompletePendingMutationRequest(CurrentBoundary.LocalClientId, requestId);
+            bool local = TryCompletePendingMutationRequest(CurrentBoundary.LocalClientId, requestId);
 
             if (hasAuthoritativeBlock)
             {
@@ -1135,6 +1138,7 @@ namespace Blockiverse.Networking
                     position, new BlockId(authoritativeBlock), trackChange: false,
                     blockState: authoritativeBlockState);
             }
+            if (local) LocalMutationCompleted?.Invoke(requestId, false, default);
         }
 
         void SendMutationRequest(uint requestId, BlockMutationRequest request)
@@ -1285,6 +1289,7 @@ namespace Blockiverse.Networking
         void ResetPendingMutationRequests()
         {
             pendingMutationRequests.Clear();
+            LocalMutationsReset?.Invoke();
             nextMutationRequestId = 1;
             LastSentMutationRequestId = 0;
             LastCompletedMutationRequestId = 0;
@@ -1389,6 +1394,7 @@ namespace Blockiverse.Networking
             foreach (uint requestId in expiredMutationRequestScratch)
             {
                 pendingMutationRequests.Remove(requestId);
+                LocalMutationCompleted?.Invoke(requestId, false, default);
                 TimedOutMutationRequestCount++;
             }
 
@@ -1839,7 +1845,10 @@ namespace Blockiverse.Networking
             AppliedRemoteDeltaCount++;
 
             if (completedLocalRequest)
+            {
                 AcceptedMutationResponseCount++;
+                LocalMutationCompleted?.Invoke(message.RequestId, true, message.Delta.Change);
+            }
         }
 
         void ApplyBufferedChunkDeltas()

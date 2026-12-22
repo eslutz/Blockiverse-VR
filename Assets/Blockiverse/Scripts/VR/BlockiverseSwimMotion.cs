@@ -25,18 +25,13 @@ namespace Blockiverse.VR
     // displacement helper and BlockiversePlayerBodyManipulator's capsule resolution.
     public static class BlockiverseSwimMotion
     {
-        // Passive descent with no input: the DEFAULT. About one block every three seconds -- clearly
-        // readable as sinking, slow enough to stay a constant-velocity drift rather than a fall.
-        public const float PassiveSinkSpeedMetersPerSecond = 0.35f;
         public const float SinkSpeedMetersPerSecond = 1.2f;
         public const float RiseSpeedMetersPerSecond = 1.0f;
 
         // Reached in about a tenth of a second, so the transition is smooth without feeling springy.
         public const float VerticalAccelerationMetersPerSecondSquared = 6.0f;
 
-        public const float DefaultSwimSpeedFactor = 0.55f;
-        public const float MinimumSwimSpeedFactor = 0.30f;
-        public const float MaximumSwimSpeedFactor = 1.00f;
+        public const float SwimSpeedFactor = .55f;
 
         // Wading is walking through shallow water; the rulesets give no basis for slowing it.
         public const float WadeSpeedFactor = 1.00f;
@@ -44,7 +39,6 @@ namespace Blockiverse.VR
         // Emberflow flows slowly (ruleset section 5.4), so it is thicker in every direction: it
         // sinks you more slowly than water, but it does sink you. A player who reacts within a
         // second or two can still hold rise and climb out.
-        public const float EmberflowPassiveSinkSpeedMetersPerSecond = 0.20f;
         public const float EmberflowSinkSpeedMetersPerSecond = 0.6f;
         public const float EmberflowRiseSpeedMetersPerSecond = 0.7f;
         public const float EmberflowSpeedFactor = 0.5f;
@@ -119,23 +113,13 @@ namespace Blockiverse.VR
         public static bool OwnsVerticalMotion(SwimState state) =>
             state == SwimState.Swimming || state == SwimState.Surfaced;
 
-        public static float PassiveSinkSpeedFor(FluidFamily family) =>
-            family == FluidFamily.Emberflow
-                ? EmberflowPassiveSinkSpeedMetersPerSecond
-                : PassiveSinkSpeedMetersPerSecond;
-
         public static float SinkSpeedFor(FluidFamily family) =>
             family == FluidFamily.Emberflow ? EmberflowSinkSpeedMetersPerSecond : SinkSpeedMetersPerSecond;
 
         public static float RiseSpeedFor(FluidFamily family) =>
             family == FluidFamily.Emberflow ? EmberflowRiseSpeedMetersPerSecond : RiseSpeedMetersPerSecond;
 
-        public static float ClampSpeedFactor(float speedFactor) =>
-            Mathf.Clamp(speedFactor, MinimumSwimSpeedFactor, MaximumSwimSpeedFactor);
-
-        // The horizontal multiplier applied to the move stick. Wading is unmodified; swimming takes
-        // the comfort factor, and emberflow is thicker still.
-        public static float HorizontalSpeedFactor(SwimState state, FluidFamily family, float comfortSpeedFactor)
+        public static float HorizontalSpeedFactor(SwimState state, FluidFamily family)
         {
             if (state == SwimState.Dry)
                 return 1.0f;
@@ -143,27 +127,14 @@ namespace Blockiverse.VR
             if (state == SwimState.Wading)
                 return WadeSpeedFactor;
 
-            float factor = ClampSpeedFactor(comfortSpeedFactor);
-
-            return family == FluidFamily.Emberflow ? factor * EmberflowSpeedFactor : factor;
+            return family == FluidFamily.Emberflow ? SwimSpeedFactor * EmberflowSpeedFactor : SwimSpeedFactor;
         }
 
-        // The vertical VELOCITY the player is asking for -- never a position and never an
-        // acceleration, so the descent is constant-speed after a short ramp. There is no spring, no
-        // overshoot and no bob, and holding still can never accumulate into a fall.
-        //
-        // With no input at all the answer is a downward drift: negative buoyancy is the default and
-        // the surface is not a resting state. Turning passive sink off in the Comfort menu restores
-        // exact neutral buoyancy -- with no input the app moves the player vertically by zero, so
-        // loading a save submerged, respawning underwater, or water flowing into your cell produce
-        // no unrequested motion at all.
-        //
-        // That default only applies once the player has actually REACHED the surface, though --
-        // see bodySubmerged below.
+        // Carry an unsupported entry into the water. Once immersed, a swimmer
+        // at rest stays at the same depth without corrective button presses.
         public static float ResolveVerticalTarget(
             bool riseHeld,
             bool sinkHeld,
-            bool passiveSinkEnabled,
             bool bodySubmerged,
             FluidFamily family)
         {
@@ -173,24 +144,7 @@ namespace Blockiverse.VR
             if (sinkHeld)
                 return -SinkSpeedFor(family);
 
-            // Eric's report (2026-08-23): walking off solid ground onto deep water flush with the
-            // ground -- no drop, no fall momentum to seed an entry plunge from -- sank him at the
-            // gentle passive rate the instant his feet touched the surface, as if he had already
-            // been treading there. He should fall at THE FALL RATE until just his head clears the
-            // water, and only then does the slow idle drift apply.
-            //
-            // "Only feet wet, body/head still dry" is exactly the state that is true here: the
-            // player has no floor under them (this is the FluidBelowFeet branch of ResolveState,
-            // not the one-block Wading case) but has not yet sunk to a natural floating depth.
-            // bodySubmerged is what tells the two apart from a plain target/passive check --
-            // there is no dedicated fall model in the swim system, so this reuses the SAME rate as
-            // a held sink: unsupported entry is a fall, not a choice, and it should read like one.
-            // NOT gated on passiveSinkEnabled -- that toggle is about the optional idle drift once
-            // genuinely surfaced, not about whether falling into unsupported water happens at all.
-            if (!bodySubmerged)
-                return -NaturalDescentSpeedFor(family);
-
-            return passiveSinkEnabled ? -PassiveSinkSpeedFor(family) : 0.0f;
+            return bodySubmerged ? 0f : -NaturalDescentSpeedFor(family);
         }
 
         /// <summary>

@@ -26,7 +26,6 @@ namespace Blockiverse.Tests.EditMode
             public int NewWorldResetCount;
             public NewWorldConfig NewWorldConfigToReturn = new();
             public WorldSaveSummary? LoadSaveToReturn;
-            public WorldSaveSummary? DetailsSaveToReturn;
             public string RenameTextToReturn = string.Empty;
             public bool StationOpen;
             public int StationCloseCount;
@@ -38,7 +37,7 @@ namespace Blockiverse.Tests.EditMode
 
             public void SetSaveList(IEnumerable<WorldSaveSummary> saves) => SaveLists.Add(saves);
 
-            public void ShowWorldDetails(WorldSaveSummary save) => ShownDetails.Add(save);
+            public void SelectSave(WorldSaveSummary save) => ShownDetails.Add(save);
 
             public void SetTitleMenuPose(Pose pose) => TitlePoses.Add(pose);
 
@@ -53,12 +52,12 @@ namespace Blockiverse.Tests.EditMode
                 HotbarCycleCount++;
             }
 
+            public void ClearNewWorldDraft() { NewWorldConfigToReturn = null; }
             public void ResetNewWorldScreen() => NewWorldResetCount++;
 
             public NewWorldConfig PendingNewWorldConfig => NewWorldConfigToReturn;
             public WorldSaveSummary? PendingLoadSave => LoadSaveToReturn;
-            public WorldSaveSummary? PendingDetailsSave => DetailsSaveToReturn;
-            public string PendingDetailsRenameText => RenameTextToReturn;
+            public string PendingRenameText => RenameTextToReturn;
 
             public bool IsStationOpenAt(BlockPosition position) => StationOpen;
 
@@ -100,8 +99,8 @@ namespace Blockiverse.Tests.EditMode
                 push => push.screenId == MenuActions.TitleScreen));
             Assert.That(frontend.ActionMenus, Has.Some.Matches<(string screenId, string title, IReadOnlyList<MenuAction> actions)>(
                 push => push.screenId == MenuActions.PauseScreen));
-            Assert.That(frontend.ActionMenus, Has.Some.Matches<(string screenId, string title, IReadOnlyList<MenuAction> actions)>(
-                push => push.screenId == MenuActions.SettingsScreen));
+            Assert.That(frontend.ActionMenus, Has.None.Matches<(string screenId, string title, IReadOnlyList<MenuAction> actions)>(
+                push => push.screenId == MenuActions.SettingsScreen), "Settings binds its own Play and Sound pages.");
 
             // The session controller's RefreshSaveList ran and its push was mirrored.
             Assert.That(frontend.SaveLists, Is.Not.Empty);
@@ -166,12 +165,19 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void TitleNewWorldResetsTheFrontendScreen()
+        public void TitleNewWorldKeepsADraftUntilCreationSucceeds()
         {
             (BlockiverseMenuController controller, RecordingFrontend frontend) = CreateRegistered();
 
+            frontend.NewWorldConfigToReturn.SetName("Typed name");
             controller.DispatchAction(MenuActions.TitleNewWorld);
-
+            Assert.That(frontend.NewWorldResetCount, Is.Zero);
+            controller.DispatchAction(MenuActions.NewWorldCancel);
+            controller.DispatchAction(MenuActions.TitleNewWorld);
+            Assert.That(controller.PendingNewWorldConfig.Name, Is.EqualTo("Typed name"));
+            controller.ClearNewWorldDraft();
+            controller.DispatchAction(MenuActions.NewWorldCancel);
+            controller.DispatchAction(MenuActions.TitleNewWorld);
             Assert.That(frontend.NewWorldResetCount, Is.EqualTo(1));
             Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.NewWorldScreen));
         }
@@ -227,12 +233,12 @@ namespace Blockiverse.Tests.EditMode
             frontend.RenameTextToReturn = "Renamed Camp";
 
             Assert.That(controller.PendingNewWorldConfig, Is.SameAs(frontend.NewWorldConfigToReturn));
-            Assert.That(controller.PendingDetailsRenameText, Is.EqualTo("Renamed Camp"));
+            Assert.That(controller.PendingRenameText, Is.EqualTo("Renamed Camp"));
             Assert.That(controller.PendingLoadSave, Is.Null);
         }
 
         [Test]
-        public void LoadWorldDetailsUsesTheFrontendSelectionAndMirrorsTheSummary()
+        public void SelectingARenamedWorldStaysOnTheList()
         {
             (BlockiverseMenuController controller, RecordingFrontend frontend) = CreateRegistered();
             var summary = new WorldSaveSummary(
@@ -241,20 +247,21 @@ namespace Blockiverse.Tests.EditMode
             frontend.LoadSaveToReturn = summary;
 
             controller.DispatchAction(MenuActions.TitleLoadWorld);
-            controller.DispatchAction(MenuActions.LoadWorldDetails);
+            controller.SelectSave(summary);
 
             Assert.That(frontend.ShownDetails, Has.Count.EqualTo(1));
             Assert.That(frontend.ShownDetails[0].Name, Is.EqualTo("Camp"));
-            Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.WorldDetailsScreen));
+            Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.LoadWorldScreen));
         }
 
         [Test]
-        public void LoadWorldDetailsWithoutASelectionDoesNothing()
+        public void DeleteWithoutASelectionDoesNothing()
         {
             (BlockiverseMenuController controller, RecordingFrontend frontend) = CreateRegistered();
 
             controller.DispatchAction(MenuActions.TitleLoadWorld);
-            controller.DispatchAction(MenuActions.LoadWorldDetails);
+            controller.DispatchAction(MenuActions.LoadWorldDeleteRequested);
+            Assert.That(controller.Router.HasModal, Is.False);
 
             Assert.That(frontend.ShownDetails, Is.Empty);
             Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.LoadWorldScreen));
@@ -289,7 +296,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.HasFrontend, Is.False);
             // No uGUI panels are wired in this fixture, so the uGUI path answers null/empty.
             Assert.That(controller.PendingNewWorldConfig, Is.Null);
-            Assert.That(controller.PendingDetailsRenameText, Is.EqualTo(string.Empty));
+            Assert.That(controller.PendingRenameText, Is.EqualTo(string.Empty));
         }
 
         // Control: unregistering a frontend that is not the registered one must not clear the

@@ -51,7 +51,8 @@ namespace Blockiverse.Networking
         public bool CanCreateFreshLanWorld { get; private set; }
         bool subscribed;
         float lastAutoSaveTime;
-        Task autoSaveTask;
+        readonly WorldSaveWriter saveWriter = new();
+        Task<DateTime> autoSaveTask;
         string autoSavePath;
 
         // Mirrors the single-player defaults in BlockiverseWorldSessionController so fresh
@@ -139,6 +140,10 @@ namespace Blockiverse.Networking
 
         bool RestoreSavedWorldBeforeHostStart(out string failureReason)
         {
+            // A previous session may have detached during an asynchronous save.
+            // Never load that slot until the last committed snapshot is available.
+            WaitForAutoSave();
+            lastAutoSaveTime = Time.unscaledTime;
             CanCreateFreshLanWorld = false;
             failureReason = string.Empty;
             LastHostLoadAttempted = false;
@@ -475,10 +480,11 @@ namespace Blockiverse.Networking
             if (!ShouldStartHostAutoSave(session != null, subscribed, Time.unscaledTime, lastAutoSaveTime))
                 return;
 
-            lastAutoSaveTime = Time.unscaledTime;
-
-            if (session.NetworkManager == null || !session.NetworkManager.IsListening)
+            if (session.NetworkManager == null || !session.NetworkManager.IsListening ||
+                session.NetworkManager.ShutdownInProgress || !session.NetworkManager.IsServer)
                 return;
+
+            lastAutoSaveTime = Time.unscaledTime;
 
             if (!ResolveAuthorityBoundary().CanSaveMultiplayerWorld || worldManager == null || worldManager.World == null)
                 return;
@@ -495,16 +501,17 @@ namespace Blockiverse.Networking
             isSubscribed &&
             WorldSaveService.ShouldAutoSave(currentUnscaledTime - lastAutoSaveTime);
 
-        void StartAutoSave(string path)
+        Task<DateTime> StartAutoSave(string path, bool fromMenu = false)
         {
-            if (autoSaveTask != null)
-                return;
+            if (!fromMenu && autoSaveTask != null)
+                return null;
 
             try
             {
                 WorldSaveService.WorldSaveSnapshot snapshot = CaptureCurrentMultiplayerWorldSnapshot(path);
+                var completion = saveWriter.Enqueue(snapshot);
                 autoSavePath = path;
-                autoSaveTask = Task.Run(() => new WorldSaveService().Save(snapshot));
+                return autoSaveTask = completion;
             }
             catch (Exception exception)
             {
@@ -512,10 +519,24 @@ namespace Blockiverse.Networking
                     BlockiverseLogCategory.Persistence,
                     $"Failed to start autosave multiplayer host world file={SanitizeSavePath(path)} exception={exception.GetType().Name}",
                     context: this);
+                return null;
             }
         }
 
-        // The pause menu and admin console share the same authority and save path.
+        // Reuse the normal writer so a menu can never race an autosave or grant a guest authority.
+        public Task<DateTime> RequestMenuSave()
+        {
+            ResolveReferences();
+            if (session == null || !BlockiverseNetworkSession.IsWorldOwningMode(session.CurrentMode) ||
+                session.NetworkManager == null || !session.NetworkManager.IsServer || !session.NetworkManager.IsListening ||
+                session.NetworkManager.ShutdownInProgress || !ResolveAuthorityBoundary().CanSaveMultiplayerWorld ||
+                worldManager == null || worldManager.World == null) return null;
+            CompleteAutoSaveIfReady();
+            lastAutoSaveTime = Time.unscaledTime;
+            return StartAutoSave(ResolveSavePath(), fromMenu: true);
+        }
+
+        // The admin console uses the same authority and save path.
         // A lost world cannot be replaced with newly generated data on a save request.
         public bool SaveCurrentMultiplayerWorld()
         {
@@ -555,6 +576,7 @@ namespace Blockiverse.Networking
             WaitForAutoSave();
 
             new WorldSaveService().Save(CaptureCurrentMultiplayerWorldSnapshot(path));
+            lastAutoSaveTime = Time.unscaledTime;
         }
 
         WorldSaveService.WorldSaveSnapshot CaptureCurrentMultiplayerWorldSnapshot(string path)
@@ -716,12 +738,14 @@ namespace Blockiverse.Networking
 
         void Unsubscribe()
         {
-            if (!subscribed || session == null)
-                return;
-
+            // Both Configure and OnDisable release the current save path. The writer
+            // only touches immutable snapshots, so it can finish without another frame.
+            WaitForAutoSave();
+            if (!subscribed) return;
+            subscribed = false;
+            if (session == null) return;
             session.HostStartPreparing -= RestoreSavedWorldBeforeHostStart;
             session.HostShutdownPreparing -= SaveWorldBeforeHostShutdown;
-            subscribed = false;
         }
 
         static bool TryResolveTrustedSavePath(string candidate, out string fullPath)

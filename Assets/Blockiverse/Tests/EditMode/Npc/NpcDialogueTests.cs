@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Blockiverse.Editor;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
+using Blockiverse.Survival;
 using Blockiverse.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -165,16 +166,26 @@ namespace Blockiverse.Tests.EditMode
             string digest = BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(raw)))
                 .Replace("-", "").ToLowerInvariant();
             Assert.That(book.registry, Is.EqualTo(digest), "Run FieldGuideExport.Export and scripts/field_guide.py.");
-            var recipes = Blockiverse.Survival.CraftingRecipeBook.Default.All;
+            var recipes = CraftingRecipeBook.Default.All;
+            var pin = new RecipePinState(CraftingRecipeBook.Default);
             Assert.That(book.Search("", "Recipes").Count, Is.EqualTo(recipes.Count));
             foreach (var recipe in recipes)
             {
                 var entry = book.Find("crafting/" + recipe.Output.ItemId.Value);
                 Assert.That(entry, Is.Not.Null);
+                Assert.That(entry.RecipeOutput, Is.EqualTo(recipe.Output.ItemId));
+                Assert.That(pin.TryToggleRecipe(entry.RecipeOutput), Is.True, entry.slug);
+                Assert.That(pin.PinnedOutputId, Is.EqualTo(entry.RecipeOutput));
+                Assert.That(pin.RequiredStation, Is.EqualTo(recipe.RequiredStation));
                 Assert.That(entry.subtitle, Is.EqualTo(Blockiverse.Survival.CraftingStationNames.DisplayName(recipe.RequiredStation)));
                 foreach (var cost in recipe.AggregatedIngredients)
                     Assert.That(entry.body, Does.Contain(Blockiverse.Survival.ItemRegistry.Default.Get(cost.ItemId).Name));
             }
+            var last = pin.PinnedOutputId;
+            foreach (var entry in book.entries.Where(x => x.Section != "Recipes"))
+                Assert.That(entry.RecipeOutput.IsNone, Is.True, entry.slug);
+            Assert.That(pin.TryToggleRecipe(new ItemId("no_recipe")), Is.False);
+            Assert.That(pin.PinnedOutputId, Is.EqualTo(last));
             foreach (var entry in book.entries)
                 foreach (string key in entry.related)
                     Assert.That(book.Find(key), Is.Not.Null, key);
@@ -389,6 +400,22 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RecognizedWordsCanOnlyAddAPlainPlayerCaption()
+        {
+            string With(string words) => Turn().Insert(1, "\"heard\":\"" + words + "\",");
+            string words = "What time is it? <b>Clock</b>";
+            Assert.That(NpcTurnReply.TryRead(With(words), NpcKind.Nell, out var reply), Is.True);
+            Assert.That(reply.Heard, Is.EqualTo(words));
+            Assert.That(reply.Line, Is.EqualTo("Keep a lantern handy."));
+            Assert.That(reply.NeedsConfirmation, Is.True);
+            foreach (string bad in new[] { "", " ", "wrong\\nline", "a\\u202eb", new string('x', 521) })
+                Assert.That(NpcTurnReply.TryRead(With(bad), NpcKind.Nell, out _), Is.False);
+            Assert.That(NpcTurnReply.TryRead(With(words).Replace("handy!", "nearby!"), NpcKind.Nell, out _), Is.False);
+            Assert.That(NpcTurnReply.TryRead(With(words).Insert(1, "\"heard\":\"again\","), NpcKind.Nell, out _), Is.False);
+            Assert.That(NpcTurnReply.TryRead(With(words).Insert(1, "\"grant\":\"gold\","), NpcKind.Nell, out _), Is.False);
+        }
+
+        [Test]
         public void BufferedTurnChecksGestureIntentTranscriptAndIdentityBeforeGivingOutSamples()
         {
             string turn = Turn();
@@ -507,15 +534,15 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 var feedback = owner.AddComponent<BlockiverseFeedbackSettings>();
-                float creatures = feedback.CreatureVolume;
-                Assert.That(feedback.NpcCaptionBubbles, Is.True);
+                float creatures = feedback.WorldVolume;
+                Assert.That(feedback.CaptionPercent, Is.EqualTo(100));
                 feedback.NpcDialogueVolume = 0;
-                Assert.That(feedback.CreatureVolume, Is.EqualTo(creatures));
-                Assert.That(feedback.NpcCaptionBubbles, Is.True);
-                feedback.NpcCaptionBubbles = false;
+                Assert.That(feedback.WorldVolume, Is.EqualTo(creatures));
+                Assert.That(feedback.CaptionPercent, Is.EqualTo(100));
+                feedback.CaptionPercent = 0;
                 feedback.NpcDialogueVolume = 2;
                 Assert.That(feedback.NpcDialogueVolume, Is.EqualTo(1));
-                Assert.That(feedback.NpcCaptionBubbles, Is.False);
+                Assert.That(feedback.CaptionPercent, Is.Zero);
             }
             finally { UnityEngine.Object.DestroyImmediate(owner); }
         }

@@ -1,70 +1,33 @@
-<engine:UXML xmlns:engine="UnityEngine.UIElements" xmlns:bv="Blockiverse.UI" editor-extension-mode="False">
-    <engine:VisualElement name="bv-screen-root" class="hs-screen">
-        <engine:VisualElement name="bv-crafting-header" class="hs-screen__header cr-row" picking-mode="Ignore">
-            <engine:Label name="bv-crafting-title" class="hs-screen__title" picking-mode="Ignore" />
-            <engine:Button name="bv-crafting-close" text="Close" class="hs-button">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" />
-                </Bindings>
+<engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
+    <engine:VisualElement name="bv-screen-root" class="hs-screen pack-screen">
+        <engine:VisualElement name="bv-crafting-header" class="pack-row pack-heading" picking-mode="Ignore">
+            <engine:Label name="bv-crafting-title" class="pack-title craft-heading" picking-mode="Ignore" />
+            <engine:VisualElement name="bv-pack-tabs" class="hs-pack-tabs" picking-mode="Ignore" />
+            <engine:Button name="bv-ready-only" class="hs-button craft-filter" />
+            <engine:Button name="bv-crafting-close" class="hs-button pack-close">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" /></Bindings>
             </engine:Button>
         </engine:VisualElement>
-        <engine:VisualElement name="bv-crafting-content" class="hs-screen__content cr-row" picking-mode="Ignore">
-            <engine:VisualElement class="cr-list" picking-mode="Ignore">
-                <engine:Button name="bv-recipe-1" class="hs-button cr-recipe">
-                    <engine:VisualElement name="bv-recipe-icon-1" class="cr-icon" picking-mode="Ignore" />
-                    <engine:Label name="bv-recipe-label-1" class="cr-label" picking-mode="Ignore" />
-                </engine:Button>
-                <engine:Button name="bv-recipe-2" class="hs-button cr-recipe">
-                    <engine:VisualElement name="bv-recipe-icon-2" class="cr-icon" picking-mode="Ignore" />
-                    <engine:Label name="bv-recipe-label-2" class="cr-label" picking-mode="Ignore" />
-                </engine:Button>
-                <engine:Button name="bv-recipe-3" class="hs-button cr-recipe">
-                    <engine:VisualElement name="bv-recipe-icon-3" class="cr-icon" picking-mode="Ignore" />
-                    <engine:Label name="bv-recipe-label-3" class="cr-label" picking-mode="Ignore" />
-                </engine:Button>
-                <engine:Button name="bv-recipe-4" class="hs-button cr-recipe">
-                    <engine:VisualElement name="bv-recipe-icon-4" class="cr-icon" picking-mode="Ignore" />
-                    <engine:Label name="bv-recipe-label-4" class="cr-label" picking-mode="Ignore" />
-                </engine:Button>
-                <engine:Button name="bv-recipe-5" class="hs-button cr-recipe">
-                    <engine:VisualElement name="bv-recipe-icon-5" class="cr-icon" picking-mode="Ignore" />
-                    <engine:Label name="bv-recipe-label-5" class="cr-label" picking-mode="Ignore" />
-                </engine:Button>
-                <engine:VisualElement name="bv-crafting-paging" class="cr-row" picking-mode="Ignore">
-                    <engine:Button name="bv-page-previous" text="&lt;" class="hs-button cr-page" />
-                    <engine:Label name="bv-page-label" class="hs-body hs-figures" picking-mode="Ignore" />
-                    <engine:Button name="bv-page-next" text="&gt;" class="hs-button cr-page" />
-                </engine:VisualElement>
-            </engine:VisualElement>
-            <engine:VisualElement name="bv-recipe-detail" class="hs-detail cr-detail" picking-mode="Ignore">
-                <engine:VisualElement class="jr-heading" picking-mode="Ignore">
-                    <engine:VisualElement name="bv-output-art" class="jr-output-art" picking-mode="Ignore" />
-                    <engine:Label name="bv-output-title" class="hs-display jr-name" picking-mode="Ignore" />
-                    <engine:Label name="bv-output-count" class="jr-count" picking-mode="Ignore" />
-                </engine:VisualElement>
-                <engine:Label name="bv-requires-station" class="hs-caption jr-station" picking-mode="Ignore" />
-                <engine:Label name="bv-materials-title" text="MATERIALS   ·   HAVE / NEED" class="hs-kicker jr-materials" picking-mode="Ignore">
-                    <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.materials" />
-                    </Bindings>
-                </engine:Label>
-                <engine:VisualElement name="bv-materials" class="jr-material-list" picking-mode="Ignore" />
-                <engine:Label name="bv-recipe-state" class="hs-body cr-state" picking-mode="Ignore" />
-                <engine:VisualElement class="cr-row" picking-mode="Ignore">
-                    <engine:Button name="bv-pin-recipe" class="hs-button cr-pin" />
-                    <engine:Button name="bv-craft" class="hs-button hs-button--primary cr-craft" />
-                </engine:VisualElement>
-            </engine:VisualElement>
+        <engine:VisualElement name="bv-categories" class="pack-row craft-categories" picking-mode="Ignore">
+            <engine:Button name="bv-category-0" class="hs-button craft-category" />
+            <engine:Button name="bv-category-1" class="hs-button craft-category" />
+            <engine:Button name="bv-category-2" class="hs-button craft-category" />
+            <engine:Button name="bv-category-3" class="hs-button craft-category" />
+            <engine:Button name="bv-category-4" class="hs-button craft-category" />
+            <engine:Button name="bv-category-5" class="hs-button craft-category" />
+            <engine:Button name="bv-category-6" class="hs-button craft-category" />
         </engine:VisualElement>
-        <engine:VisualElement name="bv-crafting-footer" class="cr-row" picking-mode="Ignore">
-            <engine:Button name="bv-open-inventory" text="Inventory" class="hs-button">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.survival.inventory" />
-                </Bindings>
-            </engine:Button>
-            <engine:Label name="bv-pin-status" class="hs-caption cr-pinned" picking-mode="Ignore" />
-            <engine:Button name="bv-repair" class="hs-button" />
+        <engine:VisualElement name="bv-repair-row" class="pack-row craft-repair" picking-mode="Ignore">
+            <engine:Label name="bv-repair-hint" class="hs-body" picking-mode="Ignore" />
+            <engine:Button name="bv-repair" class="hs-button hs-button--primary" />
         </engine:VisualElement>
-        <engine:Label name="bv-crafting-status" class="hs-status" picking-mode="Ignore" />
+        <engine:ListView name="bv-recipes" class="craft-list" />
+        <engine:Label name="bv-empty-recipes" class="hs-body craft-empty" picking-mode="Ignore" />
+        <engine:VisualElement class="pack-row craft-receipt" picking-mode="Ignore">
+            <engine:Label name="bv-crafting-status" class="hs-body" picking-mode="Ignore" />
+            <engine:Label class="hs-caption" picking-mode="Ignore">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.craft.counts" /></Bindings>
+            </engine:Label>
+        </engine:VisualElement>
     </engine:VisualElement>
 </engine:UXML>

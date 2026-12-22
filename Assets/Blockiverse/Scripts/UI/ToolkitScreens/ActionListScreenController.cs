@@ -23,7 +23,7 @@ namespace Blockiverse.UI
         string pendingTitle;
         readonly List<MenuAction> actions = new();
         string status;
-        readonly List<(Button button, EventCallback<ClickEvent> callback)> buttons = new();
+        readonly UiActionButtons buttons = new();
 
         protected virtual ItemId CoverItem => ItemId.None;
 
@@ -67,14 +67,13 @@ namespace Blockiverse.UI
             if (string.IsNullOrEmpty(actionId))
                 return;
             // The destination plays the opening cue, including when entered through a shortcut.
-            if (actionId is not (MenuActions.ScreensOpenInventory or MenuActions.ScreensOpenCrate or MenuActions.ScreensOpenCatalog))
+            if (actionId != MenuActions.MenuPack)
             {
                 PlayUiFeedback(actionId switch
                 {
-                    MenuActions.TitleContinue or MenuActions.PauseSaveGame or MenuActions.DeathRespawnBedroll
+                    MenuActions.TitleContinue or MenuActions.DeathRespawnBedroll
                         or MenuActions.DeathRespawnWorldSpawn => BlockiverseAudioCue.UiConfirm,
-                    MenuActions.SettingsToggleDebugOverlay or MenuActions.PauseToggleMode => BlockiverseAudioCue.UiSetting,
-                    MenuActions.PauseResume or MenuActions.ScreensClose or MenuActions.SettingsClose => BlockiverseAudioCue.UiCancel,
+                    MenuActions.PauseResume or MenuActions.SettingsClose => BlockiverseAudioCue.UiCancel,
                     _ => BlockiverseAudioCue.UiSelect
                 });
             }
@@ -139,6 +138,21 @@ namespace Blockiverse.UI
                 }
             }
 
+            if (ScreenId == MenuActions.PauseScreen && day > 0)
+            {
+                var manager = FindWorldComponent<CreativeWorldManager>();
+                int minutes = WorldTimeClock.ClockMinutes(manager.WorldTimeClock.NormalizedTime);
+                string stamp = $"{minutes / 60:00}:{minutes % 60:00}";
+                summary.text = UiText.Get("ui.menu.time", ("day", day), ("time", stamp));
+                var vitals = FindNetworkComponent<SurvivalVitalsRuntime>();
+                if (vitals != null && mode == "survival")
+                    summary.text += "\n" + UiText.Get("ui.menu.vitals",
+                        ("health", Mathf.CeilToInt(vitals.HealthView.CurrentHealth)),
+                        ("food", Mathf.CeilToInt(vitals.SurvivalVitalsView.Hunger)),
+                        ("water", Mathf.CeilToInt(vitals.SurvivalVitalsView.Thirst)));
+                summary.style.display = DisplayStyle.Flex;
+                return;
+            }
             summary.style.display = day > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (day <= 0)
                 return;
@@ -150,7 +164,7 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks() => RenderActions();
 
-        protected override void OnUnregisterCallbacks() => UnregisterButtons();
+        protected override void OnUnregisterCallbacks() => buttons.Clear();
 
         protected override void OnDetach()
         {
@@ -159,33 +173,13 @@ namespace Blockiverse.UI
             actionsView = null;
         }
 
-        void UnregisterButtons()
-        {
-            foreach ((Button button, EventCallback<ClickEvent> callback) in buttons)
-                button.UnregisterCallback(callback);
-            buttons.Clear();
-        }
-
         void RenderActions()
         {
             if (actionsView == null || pendingTitle == null)
                 return;
 
-            UnregisterButtons();
-            actionsView.Clear();
-            for (int i = 0; i < actions.Count; i++)
-            {
-                MenuAction action = actions[i];
-                var button = new Button { name = $"bv-action-{i}", text = action.Label };
-                button.AddToClassList("hs-button");
-                if (i == 0 && !CoverItem.IsNone)
-                    button.AddToClassList("hs-button--primary");
-                string actionId = action.ActionId;
-                EventCallback<ClickEvent> callback = _ => PressAction(actionId);
-                button.RegisterCallback(callback);
-                buttons.Add((button, callback));
-                actionsView.Add(button);
-            }
+            buttons.Render(actionsView, pendingTitle, actions, "bv-action-",
+                index => PressAction(buttons.Ids[index]), !CoverItem.IsNone);
         }
     }
 }

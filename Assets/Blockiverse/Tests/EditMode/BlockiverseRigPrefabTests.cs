@@ -110,9 +110,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(Reference(water, "worldManager"), Is.EqualTo(world));
                 Assert.That(Reference(Single<BlockiverseMusicController>(), "worldManager"), Is.EqualTo(world));
                 Assert.That(Reference(Single<BlockiverseLocomotionFeedback>(), "gaitCycle"), Is.EqualTo(gait));
-                Assert.That(Reference(Single<BlockiverseGlideBobController>(), "gaitCycle"), Is.EqualTo(gait));
-                Assert.That(Reference(Single<BlockiverseHeightReset>(), "bobController"),
-                    Is.EqualTo(Single<BlockiverseGlideBobController>()));
+                Assert.That(Single<BlockiverseHeightReset>(), Is.Not.Null);
                 Assert.That(Reference(ui, "menuController"), Is.EqualTo(menu));
                 foreach (var panel in ui.GetComponentsInChildren<UiToolkitScreenController>(true))
                     Assert.That(Reference(panel, "host"), Is.EqualTo(ui), panel.name);
@@ -159,6 +157,11 @@ namespace Blockiverse.Tests.EditMode
         }
 
         const string ControllerRayOriginName = "Ray Origin";
+
+        // Action names the asset must not carry. Nothing reads them, so they have no
+        // BlockiverseInputActionNames constant.
+        const string RetiredJumpAction = "Jump";
+        const string RetiredUndoAction = "Undo";
 
         [Test]
         public void ShortPointerPreservesInteractionReach()
@@ -326,7 +329,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(jumpProvider.mediator, Is.SameAs(mediator));
                 Assert.That(jumpProvider.disableGravityDuringJump, Is.False);
                 Assert.That(jumpProvider.inAirJumpCount, Is.EqualTo(0));
-                AssertJumpProviderUsesDominantPrimary(inputRig, jumpProvider);
+                AssertJumpProviderUsesGatedInput(jumpProvider);
                 Assert.That(poseDriver, Is.Not.Null);
                 Assert.That(poseDriver.enabled, Is.True);
                 Assert.That(poseDriver.updateType, Is.EqualTo(TrackedPoseDriver.UpdateType.UpdateAndBeforeRender));
@@ -366,7 +369,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(settings, Is.Not.Null);
             Assert.That(dominantHandResolver, Is.Not.Null);
             Assert.That(settings.VignetteEnabled, Is.True, "Generated rig should ship the comfort-first motion vignette on; it only renders during locomotion so the static title/menu stays readable.");
-            Assert.That(settings.VignetteStrength, Is.GreaterThan(0f).And.LessThanOrEqualTo(0.35f), "Generated rig should start with a low, comfort-first vignette strength.");
+            Assert.That(settings.Shading, Is.EqualTo(ComfortShading.Light));
             Assert.That(origin.CameraYOffset, Is.EqualTo(BlockiverseComfortSettings.FixedStandingEyeHeight).Within(0.01f));
             Assert.That(inputRig.MenuPressed.GetPersistentEventCount(), Is.EqualTo(0),
                 "Hardware Menu is routed by BlockiverseMenuController at runtime; persistent comfort toggles double-handle pause/back.");
@@ -403,6 +406,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(providerTypes, Contains.Item(typeof(ContinuousMoveProvider)));
             Assert.That(providerTypes, Contains.Item(typeof(ContinuousTurnProvider)));
             Assert.That(providerTypes, Contains.Item(typeof(BlockiverseTeleportationProvider)));
+            Assert.That(providerTypes, Contains.Item(typeof(BlockiverseCreativeFlightController)));
             Assert.That(providerTypes, Has.No.Member(typeof(SnapTurnProvider)));
             Assert.That(providerTypes, Has.No.Member(typeof(GravityProvider)));
             Assert.That(providerTypes, Has.No.Member(typeof(JumpProvider)));
@@ -461,7 +465,6 @@ namespace Blockiverse.Tests.EditMode
                 CreativeInteractionController interactionController = root.AddComponent<CreativeInteractionController>();
                 BlockiverseCreativeInputBridge bridge = root.AddComponent<BlockiverseCreativeInputBridge>();
 
-                interactionController.SetBlockEditingEnabled(false);
                 lineRenderer.enabled = true;
                 lineVisual.enabled = true;
                 lineVisual.overrideInteractorLineLength = false;
@@ -483,7 +486,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void PartialRayRigWaitsForItsToolHandWithoutRescanningEveryUpdate()
+        public void PartialRayRigUsesPresentHandWithoutBorrowingItOrRescanningEveryUpdate()
         {
             var root = new GameObject("Partial Ray Rig");
             root.SetActive(false);
@@ -499,19 +502,19 @@ namespace Blockiverse.Tests.EditMode
                     refresh.Invoke(bridge, null);
 
                 Assert.That(bridge.InteractionRayDiscoveryCount, Is.EqualTo(lookups));
-                Assert.That(rig.ActiveToolHand, Is.EqualTo(BlockiverseControllerRole.Right));
-                Assert.That(bridge.InteractionRay, Is.Null,
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Left), Is.SameAs(offHand.InteractionRay));
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Right), Is.Null,
                     "The right trigger must not act through the other controller's ray.");
 
                 var tool = AddMediator(root, BlockiverseControllerRole.Right);
                 bridge.InvalidateInteractionRayCache();
                 refresh.Invoke(bridge, null);
-                Assert.That(bridge.InteractionRay, Is.SameAs(tool.InteractionRay));
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Right), Is.SameAs(tool.InteractionRay));
                 Assert.That(bridge.InteractionRayDiscoveryCount, Is.EqualTo(lookups + 1));
 
                 Object.DestroyImmediate(tool.gameObject);
                 refresh.Invoke(bridge, null);
-                Assert.That(bridge.InteractionRay, Is.Null);
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Right), Is.Null);
                 Assert.That(offHand.InteractionRay, Is.Not.Null);
             }
             finally
@@ -534,7 +537,7 @@ namespace Blockiverse.Tests.EditMode
                 bridge.Configure(rig, null, null);
                 MethodInfo refresh = RayRefresh();
                 XRRayInteractor original = tool.InteractionRay;
-                Assert.That(bridge.InteractionRay, Is.SameAs(original));
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Right), Is.SameAs(original));
 
                 var replacement = new GameObject("Replacement");
                 replacement.transform.SetParent(tool.transform, false);
@@ -542,12 +545,12 @@ namespace Blockiverse.Tests.EditMode
                 tool.Configure(rig, null, next, null, BlockiverseControllerRole.Right);
                 bridge.InvalidateInteractionRayCache();
                 refresh.Invoke(bridge, null);
-                Assert.That(bridge.InteractionRay, Is.SameAs(next));
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Right), Is.SameAs(next));
 
                 Object.DestroyImmediate(replacement);
                 tool.Configure(rig, null, original, null, BlockiverseControllerRole.Right);
                 refresh.Invoke(bridge, null);
-                Assert.That(bridge.InteractionRay, Is.SameAs(original),
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Right), Is.SameAs(original),
                     "Unity destroyed objects compare equal to null but keep a managed reference.");
             }
             finally
@@ -569,7 +572,7 @@ namespace Blockiverse.Tests.EditMode
         static MethodInfo RayRefresh()
         {
             MethodInfo refresh = typeof(BlockiverseCreativeInputBridge).GetMethod(
-                "RefreshActiveInteractionRay", BindingFlags.Instance | BindingFlags.NonPublic);
+                "DiscoverInteractionRays", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(refresh, Is.Not.Null);
             return refresh;
         }
@@ -597,7 +600,7 @@ namespace Blockiverse.Tests.EditMode
                 BlockiverseCreativeInputBridge bridge = root.AddComponent<BlockiverseCreativeInputBridge>();
 
                 MethodInfo refresh = typeof(BlockiverseCreativeInputBridge).GetMethod(
-                    "RefreshActiveInteractionRay",
+                    "DiscoverInteractionRays",
                     BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.That(refresh, Is.Not.Null, "The bridge should expose its per-frame ray refresh for testing.");
 
@@ -605,7 +608,8 @@ namespace Blockiverse.Tests.EditMode
 
                 int afterFirstResolve = bridge.InteractionRayDiscoveryCount;
                 Assert.That(afterFirstResolve, Is.EqualTo(1), "The first refresh should resolve the interaction rays exactly once.");
-                Assert.That(bridge.InteractionRay, Is.Not.Null, "A usable interaction ray should be cached after the first resolve.");
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Left), Is.SameAs(leftRay));
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Right), Is.SameAs(rightRay));
 
                 for (int i = 0; i < 10; i++)
                     refresh.Invoke(bridge, null);
@@ -646,17 +650,24 @@ namespace Blockiverse.Tests.EditMode
                 "Jump arcs are discrete gameplay movement and should not be a startup/menu vignette trigger.");
         }
 
-        [Test]
-        public void InputRigSuppressesTurnWhileToolHandRayHoversUi()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ScrollingSuppressesBothTurnProviders(bool smooth)
         {
-            string source = File.ReadAllText("Assets/Blockiverse/Scripts/VR/BlockiverseInputRig.cs");
-
-            StringAssert.Contains("UpdateTurnProviderEnabledState()", source);
-            StringAssert.Contains("IsActiveTurnRayOverUi()", source);
-            StringAssert.Contains("GetToolHand()", source);
-            StringAssert.Contains("IsOverUIGameObject()", source);
-            StringAssert.Contains("!smoothTurn && !suppressTurnForUi", source);
-            StringAssert.Contains("smoothTurn && !suppressTurnForUi", source);
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath));
+            try
+            {
+                var rig = instance.GetComponent<BlockiverseInputRig>();
+                rig.ComfortSettings.SmoothTurnEnabled = smooth;
+                rig.ScrollOwnsStick = true;
+                rig.RefreshLocomotionProviderState();
+                Assert.That(rig.SnapTurnProvider.enabled || rig.ContinuousTurnProvider.enabled, Is.False);
+                rig.ScrollOwnsStick = false;
+                rig.RefreshLocomotionProviderState();
+                Assert.That(rig.SnapTurnProvider.enabled, Is.EqualTo(!smooth));
+                Assert.That(rig.ContinuousTurnProvider.enabled, Is.EqualTo(smooth));
+            }
+            finally { Object.DestroyImmediate(instance); }
         }
 
         [Test]
@@ -725,7 +736,7 @@ namespace Blockiverse.Tests.EditMode
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath);
 
             Assert.That(prefab, Is.Not.Null);
-            AssertRayTargetsTerrainAndFluid(prefab.transform, "Interaction Ray", includesPassable: true);
+            AssertRayTargetsTerrainAndFluid(prefab.transform, "Interaction Ray", includesPassable: true, includesPanels: true);
 
             GameObject instance = Object.Instantiate(prefab);
 
@@ -839,15 +850,14 @@ namespace Blockiverse.Tests.EditMode
             InputActionMap gameplayMap = inputRig.InputActions.FindActionMap(BlockiverseInputActionNames.GameplayMap, throwIfNotFound: false);
             Assert.That(gameplayMap, Is.Not.Null);
 
-            Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.Jump, throwIfNotFound: false), Is.Null,
+            Assert.That(gameplayMap.FindAction(RetiredJumpAction, throwIfNotFound: false), Is.Null,
                 "Jump should be resolved from the dominant controller map.");
-            Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.BlockEditingToggle, throwIfNotFound: false), Is.Null,
-                "Block editing toggle should be resolved from the dominant controller map.");
+            Assert.That(gameplayMap.FindAction("Block Editing Toggle", throwIfNotFound: false), Is.Null);
             Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.Sprint, throwIfNotFound: false), Is.Null,
                 "Sprint should be resolved from the support controller map.");
             Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.Crouch, throwIfNotFound: false), Is.Null,
                 "Crouch should be resolved from the dominant controller map.");
-            Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.Undo, throwIfNotFound: false), Is.Null,
+            Assert.That(gameplayMap.FindAction(RetiredUndoAction, throwIfNotFound: false), Is.Null,
                 "Undo must not have a controller button.");
 
             // Teleport Mode on both hands must be thumbstick-based, not a hardware button.
@@ -857,7 +867,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(map, Is.Not.Null, $"{mapName} must exist.");
                 string handUsage = mapName == BlockiverseInputActionNames.LeftHandMap ? "LeftHand" : "RightHand";
                 AssertControllerRoleActions(map, handUsage);
-                Assert.That(map.FindAction(BlockiverseInputActionNames.Jump, throwIfNotFound: false), Is.Null,
+                Assert.That(map.FindAction(RetiredJumpAction, throwIfNotFound: false), Is.Null,
                     $"{mapName}/Jump is stale; JumpProvider should read the dominant controller primary button.");
                 InputAction teleportMode = map.FindAction(BlockiverseInputActionNames.TeleportMode, throwIfNotFound: false);
                 InputAction teleportSelect = map.FindAction(BlockiverseInputActionNames.TeleportSelect, throwIfNotFound: false);
@@ -1000,11 +1010,14 @@ namespace Blockiverse.Tests.EditMode
                 var continuousMove = rigObject.AddComponent<ContinuousMoveProvider>();
                 var gravity = rigObject.AddComponent<GravityProvider>();
                 var jump = rigObject.AddComponent<JumpProvider>();
+                var comfort = rigObject.AddComponent<BlockiverseComfortSettings>();
+                comfort.LocomotionMode = BlockiverseLocomotionMode.Glide;
                 inputRig.ConfigureLocomotion(
                     teleport: null,
                     snapTurn: null,
                     reset: null,
                     continuousMove: continuousMove,
+                    settings: comfort,
                     gravity: gravity,
                     jump: jump);
 
@@ -1026,7 +1039,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(continuousMove.enabled, Is.True);
                 Assert.That(gravity.useGravity, Is.True);
                 Assert.That(jump.enabled, Is.True);
-                Assert.That(inputRig.TurnWithBothHands, Is.False);
 
                 flight.SetFlightActive(true);
 
@@ -1047,16 +1059,6 @@ namespace Blockiverse.Tests.EditMode
                 // useGravity, which GravityProvider re-asserts on every comfort change.
                 Assert.That(flight.GravityLockHeld, Is.True);
                 Assert.That(jump.enabled, Is.False, "Jump/A is the ascend verb while flying.");
-                // INVERTED 2026-08-24 on Eric's report. This used to assert True, and the earlier
-                // reasoning ("both sticks should keep turning available") was wrong in a way that
-                // was easy to miss: each hand's Move and Turn actions are bound to that hand's
-                // SAME physical thumbstick, so wiring the off hand's Turn action in as well as the
-                // dominant hand's meant the off hand's stick fed the move provider AND a turn
-                // provider from one input -- pushing it forward moved him and turned him at once.
-                // Flight keeps the ordinary split: dominant hand turns, the other hand only
-                // translates.
-                Assert.That(inputRig.TurnWithBothHands, Is.False,
-                    "The motion stick must only translate -- see BlockiverseCreativeFlightController.ApplyProviderState.");
 
                 flight.SetFlightActive(false);
 
@@ -1065,7 +1067,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(flight.GravityLockHeld, Is.False,
                     "Leaving flight must release the lock, or the player hangs in mid-air on the ground.");
                 Assert.That(jump.enabled, Is.True);
-                Assert.That(inputRig.TurnWithBothHands, Is.False);
 
                 flight.SetFlightActive(true);
 
@@ -1083,7 +1084,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(flight.GravityLockHeld, Is.False,
                     "Dropping out of creative mode must release the lock like any other exit path.");
                 Assert.That(jump.enabled, Is.True);
-                Assert.That(inputRig.TurnWithBothHands, Is.False);
             }
             finally
             {
@@ -1106,22 +1106,6 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void SprintHoldIsDefaultAndToggleModeIgnoresHold()
-        {
-            // Click-and-hold (the default): active only while held, never latched by a toggle.
-            Assert.That(BlockiverseInputRig.ResolveModifierActive(false, held: true, toggled: false), Is.True);
-            Assert.That(BlockiverseInputRig.ResolveModifierActive(false, held: false, toggled: false), Is.False);
-            Assert.That(
-                BlockiverseInputRig.ResolveModifierActive(false, held: false, toggled: true),
-                Is.False,
-                "A stale toggle must not sprint the player in click-and-hold mode.");
-
-            // Click-to-toggle: the latched state wins and releasing the button changes nothing.
-            Assert.That(BlockiverseInputRig.ResolveModifierActive(true, held: false, toggled: true), Is.True);
-            Assert.That(BlockiverseInputRig.ResolveModifierActive(true, held: true, toggled: false), Is.False);
-        }
-
-        [Test]
         public void SprintRaisesMoveSpeed()
         {
             MethodInfo speedMethod = typeof(BlockiverseInputRig).GetMethod(
@@ -1134,105 +1118,10 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void CreativeFlightMovementUsesAimOnlyWhileJumpHeld()
+        public void CreativeFlightSprintUsesTwiceTheRunSpeed()
         {
-            Vector3 displacement = BlockiverseCreativeFlightController.ComputeFlightDisplacement(
-                new Vector3(0.0f, 0.25f, 1.0f),
-                moveHeld: true,
-                deltaSeconds: 0.5f);
-            Vector3 expectedDirection = new Vector3(0.0f, 0.25f, 1.0f).normalized;
-
-            Assert.That(displacement.normalized.x, Is.EqualTo(expectedDirection.x).Within(0.001f));
-            Assert.That(displacement.normalized.y, Is.EqualTo(expectedDirection.y).Within(0.001f));
-            Assert.That(displacement.normalized.z, Is.EqualTo(expectedDirection.z).Within(0.001f));
-            Assert.That(displacement.magnitude, Is.EqualTo(BlockiverseCreativeFlightController.FlightSpeedBlocksPerSecond * 0.5f).Within(0.001f));
-
-            Vector3 idle = BlockiverseCreativeFlightController.ComputeFlightDisplacement(Vector3.forward, moveHeld: false, deltaSeconds: 1.0f);
-
-            Assert.That(idle, Is.EqualTo(Vector3.zero));
-        }
-
-        [Test]
-        public void CreativeFlightMovementUsesDominantHandAim()
-        {
-            var rigObject = new GameObject("Creative Flight Dominant Rig");
-            var settingsObject = new GameObject("Creative Flight Comfort Settings");
-
-            try
-            {
-                Transform cameraOffset = new GameObject("Camera Offset").transform;
-                cameraOffset.SetParent(rigObject.transform, false);
-
-                // Flight travels along the ray origin (the pointing axis the rays use), not the
-                // grip-posed controller transform. Controllers point elsewhere so a regression
-                // that reads the controller transform fails this test.
-                Transform leftController = new GameObject("Left Controller").transform;
-                leftController.SetParent(cameraOffset, false);
-                leftController.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
-
-                Transform rightController = new GameObject("Right Controller").transform;
-                rightController.SetParent(cameraOffset, false);
-                rightController.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
-
-                Transform leftRayOrigin = new GameObject("Ray Origin").transform;
-                leftRayOrigin.SetParent(leftController, false);
-                leftRayOrigin.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
-
-                Transform rightRayOrigin = new GameObject("Ray Origin").transform;
-                rightRayOrigin.SetParent(rightController, false);
-                rightRayOrigin.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
-
-                var comfortSettings = settingsObject.AddComponent<BlockiverseComfortSettings>();
-                var inputRig = rigObject.AddComponent<BlockiverseInputRig>();
-                inputRig.ConfigureLocomotion(
-                    teleport: null,
-                    snapTurn: null,
-                    reset: null,
-                    settings: comfortSettings);
-
-                var flight = rigObject.AddComponent<BlockiverseCreativeFlightController>();
-                flight.Configure(inputRig);
-
-                MethodInfo resolveForward = typeof(BlockiverseCreativeFlightController).GetMethod(
-                    "ResolveFlightForward",
-                    BindingFlags.Instance | BindingFlags.NonPublic);
-                Assert.That(resolveForward, Is.Not.Null, "Creative flight should resolve travel direction from the current dominant controller.");
-
-                comfortSettings.DominantHand = BlockiverseControllerRole.Left;
-                Vector3 leftForward = (Vector3)resolveForward.Invoke(flight, null);
-
-                comfortSettings.DominantHand = BlockiverseControllerRole.Right;
-                Vector3 rightForward = (Vector3)resolveForward.Invoke(flight, null);
-
-                Assert.That(leftForward.x, Is.EqualTo(-1.0f).Within(0.001f));
-                Assert.That(rightForward.x, Is.EqualTo(1.0f).Within(0.001f));
-            }
-            finally
-            {
-                Object.DestroyImmediate(rigObject);
-                Object.DestroyImmediate(settingsObject);
-            }
-        }
-
-        [Test]
-        public void CreativeFlightSprintUsesCanonicalSprintSpeed()
-        {
-            MethodInfo sprintFlightMethod = typeof(BlockiverseCreativeFlightController).GetMethod(
-                nameof(BlockiverseCreativeFlightController.ComputeFlightDisplacement),
-                new[] { typeof(Vector3), typeof(bool), typeof(bool), typeof(float) });
-
-            Assert.That(sprintFlightMethod, Is.Not.Null, "Creative flight should accept sprint state when computing displacement.");
-
-            Vector3 sprint = (Vector3)sprintFlightMethod.Invoke(null, new object[]
-            {
-                Vector3.forward,
-                true,
-                true,
-                0.5f,
-            });
-
-            Assert.That(sprint.normalized, Is.EqualTo(Vector3.forward));
-            Assert.That(sprint.magnitude, Is.EqualTo(2.2f).Within(0.001f));
+            Assert.That(BlockiverseCreativeFlightController.ResolveVerticalTarget(true, false, true),
+                Is.EqualTo(7.92f).Within(.001f));
         }
 
         [Test]
@@ -1271,19 +1160,17 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(rightInteractionRay.rayOriginTransform, Is.SameAs(rightControllerRayOrigin));
                 Assert.That(rightTeleportRay.rayOriginTransform, Is.SameAs(rightControllerRayOrigin));
 
-                InputActionReference jumpReference = inputRig.JumpProvider.jumpInput.inputActionReferencePerformed;
+                var jump = inputRig.JumpProvider.jumpInput;
                 InputActionReference uiPressReference = rightInteractionRay.uiPressInput.inputActionReferencePerformed;
                 InputActionReference teleportReference = rightTeleportRay.selectInput.inputActionReferencePerformed;
 
-                Assert.That(jumpReference, Is.Not.Null);
+                Assert.That(jump.inputSourceMode, Is.EqualTo(XRInputButtonReader.InputSourceMode.ManualValue));
                 Assert.That(uiPressReference, Is.Not.Null);
                 Assert.That(teleportReference, Is.Not.Null);
 
                 inputRig.RepairRuntimeTracking();
 
-                Assert.That(inputRig.JumpProvider.jumpInput.inputActionReferencePerformed,
-                    Is.SameAs(jumpReference),
-                    "Repeated repair should reuse the Jump InputActionReference instead of allocating a new ScriptableObject.");
+                Assert.That(inputRig.JumpProvider.jumpInput, Is.SameAs(jump));
                 Assert.That(rightInteractionRay.uiPressInput.inputActionReferencePerformed,
                     Is.SameAs(uiPressReference),
                     "Repeated repair should reuse the UI press InputActionReference instead of allocating a new ScriptableObject.");
@@ -1344,8 +1231,8 @@ namespace Blockiverse.Tests.EditMode
                     .SingleOrDefault();
 
                 Assert.That(inputModule, Is.Not.Null);
-                AssertGeneratedReference(inputModule.leftClickAction, "Boot XRUIInputModule left click");
-                AssertGeneratedReference(inputModule.scrollWheelAction, "Boot XRUIInputModule scroll");
+                Assert.That(inputModule.leftClickAction, Is.Null);
+                Assert.That(inputModule.scrollWheelAction, Is.Null);
                 Assert.That(inputModule.navigateAction, Is.Null,
                     "Boot XRUIInputModule must not bind Navigate: the ray owns UI selection.");
                 Assert.That(inputModule.submitAction, Is.Null,
@@ -1469,11 +1356,7 @@ namespace Blockiverse.Tests.EditMode
             // Its open/close cues live on CreativeHotbar itself (BlockiverseAudioCuePlayerEditModeTests).
             Assert.That(blockMenuCanvas.enabled, Is.False);
 
-            BlockiverseInputRig inputRig = prefab.GetComponent<BlockiverseInputRig>();
-            UnityEngine.Events.UnityEvent screensEvent = inputRig.ScreensPressed;
-            Assert.That(screensEvent, Is.Not.Null);
-            Assert.That(screensEvent.GetPersistentEventCount(), Is.EqualTo(0),
-                "Support-grip screens-hub input must be routed by BlockiverseMenuController at runtime so modal/routed UI can own raycasts.");
+            Assert.That(prefab.GetComponent<BlockiverseInputRig>(), Is.InstanceOf<IWristInput>());
         }
 
         [Test]
@@ -1497,7 +1380,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(interactionHaptics, Is.Not.Null);
             Assert.That(inputRig, Is.Not.Null);
             Assert.That(audioCuePlayer.FeedbackSettings, Is.SameAs(feedbackSettings));
-            Assert.That(feedbackSettings.AmbienceVolume, Is.EqualTo(0.3f));
+            Assert.That(feedbackSettings.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.EqualTo(.3f));
             Assert.That(feedbackSettings.MusicVolume, Is.EqualTo(0.2f));
             Assert.That(vfxCuePlayer.FeedbackSettings, Is.SameAs(feedbackSettings));
             Assert.That(vfxCuePlayer.Pool, Is.SameAs(vfxPool));
@@ -1537,12 +1420,6 @@ namespace Blockiverse.Tests.EditMode
                 "swim feedback needs the swim provider to hear state transitions.");
             Assert.That(swimFeedback.AudioCuePlayer, Is.SameAs(audioCuePlayer),
                 "swim feedback should share the rig's audio cue player.");
-
-            // The Classic Block Sounds easter egg needs both original cues present
-            // or the toggle silently does nothing.
-            Assert.That(audioCuePlayer.HasClassicBlockClips, Is.True,
-                "classic block break/place clips should be assigned for the Classic Block Sounds setting.");
-
             // The music bed: a controller on the rig with a generated track per context.
             BlockiverseMusicController musicController = prefab.GetComponent<BlockiverseMusicController>();
             Assert.That(musicController, Is.Not.Null);
@@ -1732,14 +1609,11 @@ namespace Blockiverse.Tests.EditMode
                 binding => binding.effectivePath == expectedPath || binding.path == expectedPath));
         }
 
-        static void AssertJumpProviderUsesDominantPrimary(BlockiverseInputRig inputRig, JumpProvider jumpProvider)
+        static void AssertJumpProviderUsesGatedInput(JumpProvider jumpProvider)
         {
-            InputAction jumpAction = inputRig.ResolveJumpActionForCurrentControls();
-
             Assert.That(jumpProvider.jumpInput.inputSourceMode,
-                Is.EqualTo(XRInputButtonReader.InputSourceMode.InputActionReference));
-            Assert.That(jumpProvider.jumpInput.inputActionReferencePerformed?.action,
-                Is.SameAs(jumpAction));
+                Is.EqualTo(XRInputButtonReader.InputSourceMode.ManualValue));
+            Assert.That(jumpProvider.jumpInput.manualPerformed, Is.False);
         }
 
         static void AssertControllerRoleActions(InputActionMap map, string handUsage)
@@ -1774,11 +1648,7 @@ namespace Blockiverse.Tests.EditMode
                 Has.None.Matches<InputBinding>(b => (b.effectivePath ?? b.path ?? "") == $"{controllerPath}/thumbstickClicked"),
                 $"{map.name}/Crouch must not keep its old stick-click binding.");
 
-            InputAction blockEditingToggle = map.FindAction(BlockiverseInputActionNames.BlockEditingToggle, throwIfNotFound: false);
-            Assert.That(blockEditingToggle, Is.Not.Null, $"{map.name}/Block Editing Toggle should exist.");
-            Assert.That(blockEditingToggle.bindings,
-                Has.Some.Matches<InputBinding>(b => (b.effectivePath ?? b.path ?? "") == $"{controllerPath}/thumbstickClicked"),
-                $"{map.name}/Block Editing Toggle should be bound to {controllerPath}/thumbstickClicked.");
+            Assert.That(map.FindAction("Block Editing Toggle", throwIfNotFound: false), Is.Null);
         }
 
         static void AssertButtonReaderReferencesAction(XRInputButtonReader reader, InputAction action, string message)
@@ -1861,11 +1731,11 @@ namespace Blockiverse.Tests.EditMode
         // meadow lands on top of the grass instead of passing through to the ground
         // (vegetation ruleset §4a.4). Asserting a single mask for both is what previously let the
         // interaction ray silently lose vegetation.
-        static void AssertRayTargetsTerrainAndFluid(Transform rigRoot, string rayName, bool includesPassable)
+        static void AssertRayTargetsTerrainAndFluid(Transform rigRoot, string rayName, bool includesPassable, bool includesPanels = false)
         {
             int expected = includesPassable
-                ? BlockiverseProject.VoxelInteractionRaycastLayerMask
-                : BlockiverseProject.VrUiRaycastLayerMask;
+                ? includesPanels ? BlockiverseProject.PointerRaycastLayerMask : BlockiverseProject.VoxelInteractionRaycastLayerMask
+                : BlockiverseProject.TeleportRaycastLayerMask;
 
             foreach (string hand in new[] { "Left", "Right" })
             {

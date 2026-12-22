@@ -12,7 +12,7 @@ namespace Blockiverse.Tests.EditMode
         {
             var config = new NewWorldConfig("918273645");
 
-            Assert.That(config.Name, Is.EqualTo("New World"));
+            Assert.That(config.Name, Is.EqualTo("World 1"));
             Assert.That(config.GameMode, Is.EqualTo("survival"));
             Assert.That(config.Difficulty, Is.EqualTo("normal"));
             Assert.That(config.WorldSize, Is.EqualTo("large"), "worlds stream past a fixed large core");

@@ -21,84 +21,48 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void DefaultVignetteIsComfortFirstLowStrength()
+        public void NewProfileStartsWithTeleportAndGripAndSwingTogether()
         {
-            BlockiverseComfortSettings settings = CreateSettings();
-
-            // Comfort-first baseline: the motion vignette ships on at a low strength. It only renders
-            // during locomotion, so a static title/menu remains readable while nausea is reduced.
-            Assert.That(settings.VignetteEnabled, Is.True);
-            Assert.That(settings.VignetteStrength, Is.EqualTo(0.3f).Within(0.001f));
-            Assert.That(settings.SnapTurnAroundEnabled, Is.True);
-            Assert.That(settings.VignetteAperture, Is.EqualTo(0.88f).Within(0.001f));
+            var c = CreateSettings();
+            Assert.That(c.LocomotionMode, Is.EqualTo(BlockiverseLocomotionMode.Teleport));
+            Assert.That(c.SwingEnabled && !c.SingleControllerEnabled && !c.SmoothTurnEnabled);
+            Assert.That(c.SnapTurnDegrees, Is.EqualTo(45f));
+            Assert.That(c.RealPlayerHeightEnabled, Is.False);
         }
 
-        [Test]
-        public void SwimmingDefaultsToSinkingAndTheAccommodationIsTheInverseSetting()
+        [TestCase(ComfortShading.Off, 1f)]
+        [TestCase(ComfortShading.Light, .88f)]
+        [TestCase(ComfortShading.Strong, .70f)]
+        public void ShadingHasThreeApertures(ComfortShading shading, float expected)
         {
-            // The one place this game deliberately defaults away from the gentler option: water
-            // should read as something you work against, not a floor you bob on. Turning the
-            // setting off is what restores exact neutral buoyancy, so the default must be ON and
-            // the escape hatch must exist.
-            BlockiverseComfortSettings settings = CreateSettings();
-
-            Assert.That(settings.SwimPassiveSinkEnabled, Is.True,
-                "Negative buoyancy is the ratified default.");
-            Assert.That(settings.SwimVignetteBoost, Is.True,
-                "The unrequested vertical motion gets the same comfort aid as driven motion.");
-
-            settings.SwimPassiveSinkEnabled = false;
-
-            Assert.That(settings.SwimPassiveSinkEnabled, Is.False,
-                "The accommodation has to be reachable, or the default is not defensible.");
+            var c = CreateSettings();
+            c.Shading = shading;
+            Assert.That(c.VignetteEnabled, Is.EqualTo(shading != ComfortShading.Off));
+            Assert.That(c.VignetteAperture, Is.EqualTo(expected).Within(.001f));
         }
 
-        [Test]
-        public void SwimSpeedFactorIsClampedToTheRangeTheMotionHelperExpects()
+        [TestCase(MovePace.Slow, 1.4f, 2.8f)]
+        [TestCase(MovePace.Normal, 1.8f, 3.96f)]
+        [TestCase(MovePace.Fast, 2.4f, 4.8f)]
+        public void MovementKeepsWalkRunAndFlightTogether(MovePace pace, float walk, float run)
         {
-            BlockiverseComfortSettings settings = CreateSettings();
-
-            Assert.That(settings.SwimSpeedFactor,
-                Is.EqualTo(BlockiverseSwimMotion.DefaultSwimSpeedFactor).Within(0.0001f),
-                "The settings default and the motion helper's default must be the same number.");
-
-            settings.SwimSpeedFactor = 99.0f;
-
-            Assert.That(settings.SwimSpeedFactor,
-                Is.EqualTo(BlockiverseSwimMotion.MaximumSwimSpeedFactor).Within(0.0001f));
-
-            settings.SwimSpeedFactor = -5.0f;
-
-            Assert.That(settings.SwimSpeedFactor,
-                Is.EqualTo(BlockiverseSwimMotion.MinimumSwimSpeedFactor).Within(0.0001f),
-                "A zero factor would strand a swimmer motionless with no way to tell why.");
+            var c = CreateSettings();
+            c.Pace = pace;
+            Assert.That(c.ContinuousMoveSpeed, Is.EqualTo(walk));
+            Assert.That(BlockiverseComfortSettings.RunSpeed(c.ContinuousMoveSpeed), Is.EqualTo(run));
+            Assert.That(Blockiverse.VR.BlockiverseInputRig.ResolveHorizontalMoveSpeed(walk, false, true), Is.EqualTo(run));
+            Assert.That(Blockiverse.VR.BlockiverseInputRig.ResolveHorizontalMoveSpeed(walk, true, true), Is.EqualTo(run * 2));
         }
 
-        [Test]
-        public void DefaultGlideStyleIsSmooth()
+        [TestCase(TurnAmount.Small, 30f, 45f)]
+        [TestCase(TurnAmount.Medium, 45f, 60f)]
+        [TestCase(TurnAmount.Large, 90f, 120f)]
+        public void TurnStepsMapToTheCorrectUnits(TurnAmount amount, float snap, float smooth)
         {
-            BlockiverseComfortSettings settings = CreateSettings();
-
-            Assert.That(settings.GlideStyle, Is.EqualTo(GlideStyle.Smooth));
-        }
-
-        [Test]
-        public void VignetteStrengthNarrowsApertureAsSliderIncreases()
-        {
-            BlockiverseComfortSettings settings = CreateSettings();
-            settings.VignetteEnabled = true;
-
-            settings.VignetteStrength = 0.0f;
-            Assert.That(settings.VignetteAperture, Is.EqualTo(1.0f).Within(0.001f));
-
-            settings.VignetteStrength = 0.5f;
-            Assert.That(settings.VignetteAperture, Is.EqualTo(0.8f).Within(0.001f));
-
-            settings.VignetteStrength = 1.0f;
-            Assert.That(settings.VignetteAperture, Is.EqualTo(0.6f).Within(0.001f));
-
-            settings.VignetteEnabled = false;
-            Assert.That(settings.VignetteAperture, Is.EqualTo(1.0f).Within(0.001f));
+            var c = CreateSettings();
+            c.SmoothAmount = c.SnapAmount = amount;
+            Assert.That(c.SnapTurnDegrees, Is.EqualTo(snap));
+            Assert.That(c.ContinuousTurnSpeed, Is.EqualTo(smooth));
         }
 
         [Test]
@@ -114,19 +78,22 @@ namespace Blockiverse.Tests.EditMode
                 "Eye height must not be a user-adjustable comfort setting.");
         }
 
-        [Test]
-        public void SprintAndCrouchDefaultToClickAndHold()
+        [TestCase("SprintToggleEnabled")]
+        [TestCase("CrouchToggleEnabled")]
+        [TestCase("SwimPassiveSinkEnabled")]
+        [TestCase("SwimVignetteBoost")]
+        [TestCase("SwimSpeedFactor")]
+        [TestCase("SwimClimbOutEnabled")]
+        [TestCase("SnapTurnAroundEnabled")]
+        [TestCase("GlideStyle")]
+        [TestCase("DominantHand")]
+        [TestCase("PlaceModifierToggleEnabled")]
+        [TestCase("SurvivalPointerEnabled")]
+        [TestCase("ToggleToMineEnabled")]
+        [TestCase("MiningMethod")]
+        public void RemovedInputModesCannotBeActivatedByAPreference(string name)
         {
-            BlockiverseComfortSettings settings = CreateSettings();
-
-            Assert.That(
-                settings.SprintToggleEnabled,
-                Is.False,
-                "Sprint should default to click-and-hold.");
-            Assert.That(
-                settings.CrouchToggleEnabled,
-                Is.False,
-                "Crouch should default to click-and-hold.");
+            Assert.That(typeof(BlockiverseComfortSettings).GetProperty(name), Is.Null);
         }
 
         // Was WorldSpacePresenterAppliesComfortUiScale, retargeted at the UI Toolkit panel

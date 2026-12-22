@@ -147,7 +147,7 @@ namespace Blockiverse.Editor
                 if (managed && !code.Contains("NpcRelationshipState"))
                     throw new BuildFailedException("Resident simulation missing from APK metadata.");
                 if (!privatePilot && new[] {
-                    "NpcStoryInvite", "NpcMemoryBook", "NpcSpeechGate", "NpcDuplexBuffer",
+                    "NpcStoryInvite", "NpcMemoryBook", "NpcSpeechGate", "NpcDuplexBuffer", "NpcHoldRecording",
                     "dev.blockiverse.pilot.", "dev/blockiverse/pilot/", "story-invite.json",
                     ".npc-alpha.json", "127.0.0.1:874", "api.openai.com", "OpenAI sharing",
                     "BEGIN PRIVATE KEY", "sk-proj-"

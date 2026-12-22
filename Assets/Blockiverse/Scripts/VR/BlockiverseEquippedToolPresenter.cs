@@ -38,7 +38,7 @@ namespace Blockiverse.VR
 
         public BlockiverseControllerAnchor ToolHand => inputRig != null ? inputRig.ToolHandAnchor : null;
         bool LeftGrip => remoteRig != null ? remoteRig.EquippedToolIsLeft
-            : inputRig != null && inputRig.ActiveToolHand == BlockiverseControllerRole.Left;
+            : inputRig != null && inputRig.ActingHand == BlockiverseControllerRole.Left;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void ListenForRemotePlayers()
@@ -85,10 +85,10 @@ namespace Blockiverse.VR
 
             survivalBinding.Resolve(this, ref survival);
 
-            bool left = inputRig.ActiveToolHand == BlockiverseControllerRole.Left;
+            bool left = inputRig.ActingHand == BlockiverseControllerRole.Left;
             BlockiverseControllerAnchor hand = ToolHand;
             bool tracked = BlockiverseRuntimeState.AllowWorldInput && inputRig.isActiveAndEnabled &&
-                           hand != null && inputRig.CanUseToolHand &&
+                           hand != null && inputRig.CanUseHand(inputRig.ActingHand) &&
                            !BlockiverseKeyboardHandVisibilityController.KeyboardVisible;
             string equipped = null;
             if (survival != null)

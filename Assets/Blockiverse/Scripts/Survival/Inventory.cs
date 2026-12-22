@@ -58,7 +58,9 @@ namespace Blockiverse.Survival
             (slots[firstSlotIndex], slots[secondSlotIndex]) = (slots[secondSlotIndex], slots[firstSlotIndex]);
         }
 
-        public ItemStack Add(ItemStack stack)
+        public ItemStack Add(ItemStack stack) => Add(stack, -1);
+
+        ItemStack Add(ItemStack stack, int reserveEmptySlot)
         {
             if (stack.IsEmpty)
                 return ItemStack.Empty;
@@ -83,7 +85,7 @@ namespace Blockiverse.Survival
 
             for (int i = 0; i < slots.Length && remaining > 0; i++)
             {
-                if (!slots[i].IsEmpty)
+                if (i == reserveEmptySlot || !slots[i].IsEmpty)
                     continue;
 
                 int moved = Math.Min(definition.MaxStackSize, remaining);
@@ -94,15 +96,16 @@ namespace Blockiverse.Survival
             return remaining > 0 ? stack.WithCount(remaining) : ItemStack.Empty;
         }
 
-        public bool TryAddAll(ItemStack stack)
+        // Existing stacks may grow. A reserved empty hand must stay empty.
+        public bool TryAddAll(ItemStack stack, int reserveEmptySlot = -1)
         {
             if (stack.IsEmpty)
                 return true;
 
-            if (GetAvailableCapacity(stack) < stack.Count)
+            if (GetAvailableCapacity(stack, reserveEmptySlot) < stack.Count)
                 return false;
 
-            Add(stack);
+            Add(stack, reserveEmptySlot);
             return true;
         }
 
@@ -172,7 +175,9 @@ namespace Blockiverse.Survival
 
         public int GetAvailableCapacity(ItemId itemId) => GetAvailableCapacity(new ItemStack(itemId, 1));
 
-        public int GetAvailableCapacity(ItemStack incoming)
+        public int GetAvailableCapacity(ItemStack incoming) => GetAvailableCapacity(incoming, -1);
+
+        int GetAvailableCapacity(ItemStack incoming, int reserveEmptySlot)
         {
             ItemDefinition definition = ValidateNonEmptyKnownItem(incoming.ItemId);
             int capacity = 0;
@@ -182,7 +187,7 @@ namespace Blockiverse.Survival
                 ItemStack stack = slots[i];
                 if (stack.IsEmpty)
                 {
-                    capacity += definition.MaxStackSize;
+                    if (i != reserveEmptySlot) capacity += definition.MaxStackSize;
                 }
                 else if (stack.CanStackWith(incoming) && stack.Count < definition.MaxStackSize)
                 {

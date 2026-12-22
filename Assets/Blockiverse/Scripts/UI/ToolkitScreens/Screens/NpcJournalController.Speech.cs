@@ -1,6 +1,5 @@
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
-using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.UI
@@ -26,18 +25,11 @@ namespace Blockiverse.UI
         bool PlayAccount(int id, NpcKind speaker, NpcKind subject, out string words)
         {
             words = null;
-            if (id <= 0 || page != Page.People || (NpcKind)index != speaker) return false;
-            var near = Nearby(speaker);
-            if (near.Id != id) return false;
+            if (!inPerson || page != Page.People || (NpcKind)index != speaker || id != focus ||
+                !CanReach(Nearby(speaker))) return false;
             var account = guide.Account(Record, speaker, subject);
             var presenter = GetPresenter();
-            var viewer = BlockiverseWorldPresentation.ResolveLocalViewer(world);
-            if (string.IsNullOrEmpty(account) || presenter == null || viewer == null || world.World == null) return false;
-            var eye = viewer.transform.position;
-            var from = new BlockPosition(Mathf.FloorToInt(eye.x), Mathf.FloorToInt(eye.y), Mathf.FloorToInt(eye.z));
-            var to = NpcNavigation.Offset(near.InteractionCell, 0, 1, 0);
-            if (!NpcReach.Within(NpcReach.FeetFromEye(from), near.InteractionCell) ||
-                !NpcNavigation.Clear(world.World, world.Registry, from, to)) return false;
+            if (string.IsNullOrEmpty(account) || presenter == null) return false;
             StopSpeech();
             if (!presenter.PlayLine(id, speaker, account, Record.Feelings(speaker).mood, "nod")) return false;
             talking = presenter;
@@ -47,15 +39,9 @@ namespace Blockiverse.UI
 
         void PlayAuthored(NpcResult result)
         {
-            // A hand-in on Tasks still belongs to the nearby resident. Never
-            // interpret a quest ID or an equipment slot as an actor kind.
-            NpcKind? speaker = page switch
-            {
-                Page.People => (NpcKind)index,
-                Page.Tasks => NpcCatalog.StoryOwner((NpcQuest)index),
-                _ => null
-            };
-            if (speaker is not NpcKind kind || !kind.Named() || Nearby(kind).Id != result.Actor) return;
+            var kind = (NpcKind)index;
+            if (!inPerson || page != Page.People || !kind.Named() || focus != result.Actor ||
+                !CanReach(Nearby(kind))) return;
             var presenter = GetPresenter();
             if (presenter == null) return;
             NpcMood mood = Record.Feelings(kind).mood;

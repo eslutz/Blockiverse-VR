@@ -6,12 +6,11 @@ and internal checks separate from the player copy.
 
 ## Channel notes
 
-Gather your first log in Survival or take flight in Creative. The Field
-Journal lets you pin a recipe, equip items and choose a Light or Dark theme.
-Survival starts with Swing mining. For a hold-to-mine option, switch to
-Trigger in Comfort settings. Play solo or share a world with one nearby
-guest on the same network. Both players need the same version. The host
-keeps the save.
+Gather your first log in Survival or take flight in Creative. Look at either
+wrist to see your Belt, vitals, time and pinned recipe. Trigger uses what you
+point at. Grip takes a drop or mines a block. Both hands work the same way.
+Play solo or share a world with one nearby guest on the same network. Both
+players need the same version. The host keeps the save.
 
 ## Getting started
 
@@ -19,19 +18,18 @@ Use Quest Touch controllers. Choose **New World** and start in **Survival**
 to gather materials. For an open building space with flight, choose
 **Creative** instead.
 
-1. **Collect a log.** In Survival, use short, controlled strokes against
-   a Branchwood trunk. Draw back between strikes. To mine by pointing and
-   holding the trigger, choose **Settings → Comfort → Controls & view →
-   Survival mining → Trigger**. Use Grip to pick up a loose drop.
-2. **Make six planks.** Open **Crafting**. The Work Plank recipe takes
-   one Branchwood Log and needs no crafting station. Pin the recipe to
-   keep it in view while you gather.
-3. **Equip a stack.** Open **Inventory**. Point at a slot to see its name.
-   Select the planks and choose **Hold** to return to your world with them
-   equipped. The slot stays selected when its label disappears.
-4. **Come back later.** Pause and choose **Save Game** before returning to
-   the title screen. **Continue** reopens your latest world. For movement
-   options, look for Teleport and snap turning in Comfort settings.
+1. **Collect a log.** Point at a Branchwood trunk and hold Grip. If you like
+   to swing, turn on Swing mining in Settings. Step near a loose drop to pick
+   it up or point at it and squeeze Grip.
+2. **Make six planks.** Turn your wrist toward you and look at it briefly, or
+   click the turn stick. Choose **Pack → Craft**. Work Planks take one
+   Branchwood Log and need no bench. Pin the recipe to track it on your wrist.
+3. **Equip a stack.** In **Pack → Items**, select a Belt slot. For a stack
+   in your backpack, press it twice to put it on your Belt. If the Belt is
+   full, it swaps with the item you’re holding.
+4. **Come back later.** Open Menu and check that your save finishes before
+   returning to the title screen. **Continue** reopens your latest world.
+   Find Teleport and snap turning in **Settings → Play**.
 
 ## Playing together
 

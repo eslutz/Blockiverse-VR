@@ -101,14 +101,13 @@ namespace Blockiverse.Editor
             EnsureComponent<BlockiverseComfortTransition>(rig);
             EnsureComponent<BlockiverseTmpFontFallbackBootstrapper>(rig);
             EnsureXrRigInteraction(rig, inputRig);
+            EnsureXrRigCreativeFlight(rig, inputRig);
             EnsureXrRigTunnelingVignette(rig);
             // The boot splash stays uGUI-side deliberately: WorldLoadingScreenController is a
             // routed screen and its header says the splash and its 2.25 s auto-hide timer are a
             // separate object that was not ported.
             EnsureXrRigStartupLoadingOverlay(rig);
-            EnsureXrRigSubtitleToast(rig);
             EnsureXrRigCreativeInputBridge(rig, inputRig);
-            EnsureXrRigCreativeFlight(rig, inputRig);
             EnsureComponent<BlockiverseEquippedToolPresenter>(rig);
             EnsureXrRigFeedback(rig, inputRig);
             EnsureXrRigGameMenus(rig, inputRig);
@@ -146,6 +145,7 @@ namespace Blockiverse.Editor
             if (origin.Camera == null)
                 origin.Camera = cameraOffset.GetComponentInChildren<Camera>(true);
 
+            RemoveStaleChild(cameraOffset, "Multiplayer Toast");
             RemoveStaleChild(cameraOffset, LeftAimPoseName);
             RemoveStaleChild(cameraOffset, RightAimPoseName);
             RemoveStaleChild(cameraOffset, LeftRayOriginName);
@@ -183,14 +183,13 @@ namespace Blockiverse.Editor
             EnsureComponent<BlockiverseComfortTransition>(rig);
             EnsureComponent<BlockiverseTmpFontFallbackBootstrapper>(rig);
             EnsureXrRigInteraction(rig, inputRig);
+            EnsureXrRigCreativeFlight(rig, inputRig);
             EnsureXrRigTunnelingVignette(rig);
             // The boot splash stays uGUI-side deliberately: WorldLoadingScreenController is a
             // routed screen and its header says the splash and its 2.25 s auto-hide timer are a
             // separate object that was not ported.
             EnsureXrRigStartupLoadingOverlay(rig);
-            EnsureXrRigSubtitleToast(rig);
             EnsureXrRigCreativeInputBridge(rig, inputRig);
-            EnsureXrRigCreativeFlight(rig, inputRig);
             EnsureComponent<BlockiverseEquippedToolPresenter>(rig);
             EnsureXrRigFeedback(rig, inputRig);
             EnsureXrRigGameMenus(rig, inputRig);
@@ -243,7 +242,7 @@ namespace Blockiverse.Editor
             // from the culling mask the grass still collides and still raycasts but renders
             // nowhere. Relying on the camera's default mask happening to include the bit is not a
             // guarantee — state it.
-            camera.cullingMask |= BlockiverseProject.InteractionLayerMask |
+            camera.cullingMask |= BlockiverseProject.WorldUiRenderMask |
                                   BlockiverseProject.FluidLayerMask |
                                   BlockiverseProject.PassableLayerMask;
             camera.cullingMask &= ~(BlockiverseProject.CompositionUiLayerMask |
@@ -349,19 +348,16 @@ namespace Blockiverse.Editor
             interactionRayObject.SetActive(true);
 
             XRRayInteractor interactionRay = EnsureComponent<XRRayInteractor>(interactionRayObject);
-            // Terrain + fluid + passable vegetation. The teleport ray below deliberately keeps the
-            // NARROWER mask so its arc passes through grass — see GetVoxelInteractionRaycastLayerMask.
-            BlockiverseRayDefaults.ConfigureInteractionRay(interactionRay, rayOrigin, GetVoxelInteractionRaycastLayerMask());
+            // Author both hands with the same capabilities. The rig applies the active
+            // screen's policy and each hand's entry state once play begins.
+            BlockiverseRayDefaults.ConfigureInteractionRay(interactionRay, rayOrigin, BlockiverseProject.PointerRaycastLayerMask);
             interactionRay.selectInput = MakeUnusedButtonReader(interactionRay.selectInput, "Select");
             interactionRay.activateInput = MakeUnusedButtonReader(interactionRay.activateInput, "Activate");
             interactionRay.uiPressInput = MakeButtonReader(
                 interactionRay.uiPressInput,
                 "UI Press",
                 LoadInputActionReference(mapName, BlockiverseInputActionNames.UiPress));
-            interactionRay.uiScrollInput = MakeVector2Reader(
-                interactionRay.uiScrollInput,
-                "UI Scroll",
-                LoadInputActionReference(mapName, BlockiverseInputActionNames.UiScroll));
+            interactionRay.uiScrollInput = MakeVector2Reader(interactionRay.uiScrollInput, "UI Scroll", null);
             ConfigureLineVisual(interactionRayObject, pointerMaterial);
             EditorUtility.SetDirty(interactionRay);
 
@@ -373,7 +369,7 @@ namespace Blockiverse.Editor
             XRRayInteractor teleportRay = EnsureComponent<XRRayInteractor>(teleportRayObject);
             // Terrain + fluid: the ray stops at the water surface so the player lands treading,
             // instead of the ray dying on an unregistered collider and teleport failing near water.
-            BlockiverseRayDefaults.ConfigureTeleportRay(teleportRay, rayOrigin, GetVrUiRaycastLayerMask());
+            BlockiverseRayDefaults.ConfigureTeleportRay(teleportRay, rayOrigin, BlockiverseProject.TeleportRaycastLayerMask);
             // Teleport on thumb-release: selectInput = thumbstick/y composite, OnSelectExited fires on release.
             teleportRay.selectInput = MakeButtonReader(
                 teleportRay.selectInput,
@@ -602,7 +598,6 @@ namespace Blockiverse.Editor
                 return;
 
             BlockiverseComfortSettings vignetteSettings = rig.GetComponent<BlockiverseComfortSettings>();
-            float aperture = vignetteSettings != null ? vignetteSettings.VignetteAperture : 0.85f;
             MeshRenderer vignetteRenderer = controller.GetComponent<MeshRenderer>();
 
             // Default parameters: startup vignette aperture should be fully open (1.0f) until
@@ -623,11 +618,9 @@ namespace Blockiverse.Editor
             AddVignetteProvider(controller, rig.GetComponent<ContinuousMoveProvider>());
             AddVignetteProvider(controller, rig.GetComponent<ContinuousTurnProvider>());
             AddVignetteProvider(controller, rig.GetComponent<TeleportationProvider>());
+            AddVignetteProvider(controller, rig.GetComponent<BlockiverseCreativeFlightController>());
 
-            // The swim provider drives the vignette itself rather than through a
-            // LocomotionVignetteProvider entry, because it engages only for its own vertical motion
-            // and only while the Vignette While Sinking comfort setting is on -- neither of which a
-            // static list entry can express.
+            // The swimmer reports the start and end of its own vertical motion.
             BlockiverseSwimProvider swimProvider = rig.GetComponent<BlockiverseSwimProvider>();
 
             if (swimProvider != null)
@@ -732,7 +725,6 @@ namespace Blockiverse.Editor
             CreativeInteractionController controller = null)
         {
             BlockiverseFeedbackSettings feedbackSettings = EnsureComponent<BlockiverseFeedbackSettings>(rig);
-            feedbackSettings.AmbienceVolume = BlockiverseFeedbackSettings.DefaultAmbienceVolume;
             feedbackSettings.MusicVolume = BlockiverseFeedbackSettings.DefaultMusicVolume;
 
             BlockiverseAudioCuePlayer audioCuePlayer = EnsureComponent<BlockiverseAudioCuePlayer>(rig);
@@ -889,10 +881,6 @@ namespace Blockiverse.Editor
                     LoadAudioClip("tool_hit_stone_02"),
                     LoadAudioClip("tool_hit_stone_03"),
                 });
-
-            audioCuePlayer.ConfigureClassicBlockClips(
-                LoadAudioClip("classic_block_break"),
-                LoadAudioClip("classic_block_place"));
         }
 
         static AudioClip LoadAudioClip(string assetName)

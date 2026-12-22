@@ -1,7 +1,40 @@
-/* Between the two passive Journal corners. */
-.hs-screen { padding: var(--hs-space-2); }
-
+.hs-screen.st-root {
+    align-items: center;
+    justify-content: center;
+    background-color: transparent;
+    padding: 0;
+    border-width: 0;
+}
 .st-label {
-    flex-grow: 1;
-    -unity-text-align: middle-left;
+    min-width: 220px;
+    max-width: 680px;
+    -unity-text-align: middle-center;
+    background-color: var(--hs-panel);
+    border-radius: 16px;
+    border-left-width: 5px;
+    font-size: 24px;
+    padding: 8px 18px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+.st-caption {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    background-color: rgb(23, 27, 24);
+    border-radius: 16px;
+    padding: 8px 20px;
+    flex-shrink: 0;
+}
+.st-words {
+    color: rgb(255, 250, 230);
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+}
+.st-microphone {
+    width: 36px;
+    height: 36px;
+    margin: 4px 8px;
+    color: rgb(255, 188, 91);
 }

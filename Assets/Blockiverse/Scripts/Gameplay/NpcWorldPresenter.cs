@@ -2,15 +2,11 @@ using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Networking;
 using Blockiverse.Npc;
+using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    public interface INpcPointer
-    {
-        NpcView? PointedNpc { get; }
-    }
-
     [DisallowMultipleComponent]
     public sealed partial class NpcWorldPresenter : MonoBehaviour
     {
@@ -23,6 +19,9 @@ namespace Blockiverse.Gameplay
             public bool audible;
             public float nextPose;
             public long sample;
+            public int attentionFrame = -10;
+            public float attentionStart;
+            public bool hearing, thinking;
         }
 
         readonly Dictionary<int, Actor> actors = new();
@@ -42,6 +41,14 @@ namespace Blockiverse.Gameplay
         float clock;
 
         public int VisibleCount => actors.Count;
+
+        public bool TryAimAtSite(Ray ray, float limit, out UseVerb action, out BlockPosition cell, out Vector3 point)
+        {
+            action = UseVerb.None;
+            cell = default;
+            point = default;
+            return isActiveAndEnabled && marks != null && marks.Aim(ray, limit, out action, out cell, out point);
+        }
 
         public void Bind(CreativeWorldManager context)
         {
@@ -82,18 +89,16 @@ namespace Blockiverse.Gameplay
             return true;
         }
 
-        int attentionActor, attentionFrame = -10;
-        float attentionStart;
-        bool hearing, thinking;
-
         public void Attend(int actor, bool speechDetected, bool waiting)
         {
-            if (actor != attentionActor || hearing != speechDetected || thinking != waiting ||
-                attentionFrame != Time.frameCount - 1) attentionStart = clock;
-            attentionFrame = Time.frameCount;
-            attentionActor = actor;
-            hearing = speechDetected;
-            thinking = waiting;
+            if (!actors.TryGetValue(actor, out var person)) return;
+            int frame = Time.frameCount;
+            if (person.attentionFrame == frame && !speechDetected && !waiting) return;
+            if (person.hearing != speechDetected || person.thinking != waiting || person.attentionFrame < frame - 1)
+                person.attentionStart = clock;
+            person.attentionFrame = frame;
+            person.hearing = speechDetected;
+            person.thinking = waiting;
         }
 
         static readonly Unity.Profiling.ProfilerMarker PoseMarker = new("Blockiverse.Npc.Present");
@@ -123,9 +128,9 @@ namespace Blockiverse.Gameplay
                     if (actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null)
                     {
                         var mood = sync.Journal.Feelings(actor.state.Kind).mood;
-                        if (attentionFrame == Time.frameCount && attentionActor == entry.Key)
-                            actor.rig.Attend(actor.state.Kind, viewer.transform.position, clock, clock - attentionStart,
-                                mood, hearing, thinking, Time.deltaTime);
+                        if (actor.attentionFrame == Time.frameCount)
+                            actor.rig.Attend(actor.state.Kind, viewer.transform.position, clock, clock - actor.attentionStart,
+                                mood, actor.hearing, actor.thinking, Time.deltaTime);
                         else actor.rig.Express(mood);
                     }
                     actor.nextPose = clock + interval;
@@ -265,6 +270,7 @@ namespace Blockiverse.Gameplay
         void Recycle(Actor actor)
         {
             if (actor.audible && audioField != null) audioField.Silence(actor.state.Id);
+            actor.attentionFrame = -10;
             actor.rig.ReturnToPool();
             pool.Push(actor);
         }
@@ -286,7 +292,6 @@ namespace Blockiverse.Gameplay
         void OnDestroy()
         {
             RecycleAll();
-            if (bubble != null) Destroy(bubble.gameObject);
             if (dialogue != null) Destroy(dialogue.gameObject);
             marks?.Dispose();
             gardens?.Dispose();

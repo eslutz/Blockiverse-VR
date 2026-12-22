@@ -4,20 +4,20 @@ Open [index.html](index.html) locally in a desktop browser. No build, server or 
 
 **Eric approved [Field Journal Light](index.html#light) and [Field Journal Dark](index.html#dark) on December 12, 2026.** Use the two `.journal.compact` variants in [study.css](study.css) as the Unity design reference. Light uses parchment and evergreen. Dark uses Hearthstone’s warm brown and amber palette. Both share the same layout across six screens. The moon button changes the meadow lighting independently of the UI.
 
-## Current Quest HUD · December 19, 2026
+## Current Quest interface
 
-The browser study preserves the December 12 layout for comparison. For the current Unity layout, follow [ADR 0010](../adr/0010-ui-toolkit-runtime-ui.md) and the [menu rules](../rulesets/voxel_survival_menus.md). The clock, vitals and recipe pin now have independent horizontal positions.
+The browser study preserves the December 12 design for comparison. Its palette
+and typography carry forward. The always-visible HUD arrangement is historical.
+See the [interaction rules](../rulesets/voxel_survival_menus.md) and
+[ADR 0010](../adr/0010-ui-toolkit-runtime-ui.md) for the Unity implementation.
 
-At 100% UI scale, each panel sits 1.15 m forward. These centre offsets are relative to the headset, with positive X to the right and positive Y up.
-
-| Panel | X (mm) | Y (mm) | What to check |
-| --- | ---: | ---: | --- |
-| Day, time and location | −378 | +374 | Moved 28 mm right and 40 mm down, half a panel height. |
-| Status notices | +40 | +449 | Leave room for the clock when a notice appears. |
-| Health, stamina and conditional vitals | −498 | −480 | Keep a 22 mm gap to the belt. The 40 mm height difference aligns the visible bottom rows with the slots. |
-| Ten-slot inventory belt | 0 | −520 | Keep the belt centred and the recipe pin in its existing position. |
-
-Check the defaults at 85%, 100% and 135% scale. Preserve player-adjusted panel positions. In Unity, a tapered white 18 cm controller ray points to a white dot at the full hit distance. Check that a resident between the controller and the conversation panel cannot intercept a button press.
+Raise and turn either wrist or click the turn stick. The menu holds still after
+opening. Read time, vitals and the recipe pin in the passive band. Select a Belt
+slot and open Pack, Journal or Menu. In Creative use recent blocks, Blocks, Tools
+and Menu. Point from the other hand at a wrist beside the raising hand. Either
+controller can use the one-metre pose. Aim at the world, then at a control. The
+same dot must indicate both hits and disappear on a miss. No panel stays across
+the player's view during normal movement.
 
 ### Original browser study
 
@@ -50,9 +50,13 @@ The compact health and stamina panel sits to the left of the unchanged ten-slot 
 
 ## Quest port and acceptance
 
-Retain the [world-space placement controller](../../Assets/Blockiverse/Scripts/UI/ToolkitScreens/WorldSpaceUiPlacementController.cs), UI Toolkit documents and XRI rays. The current menu is 0.95 m forward, 0.38 m down with 10° pitch. Each HUD panel uses its own offset and tilt. At the default scale 1 UI unit maps to 1 mm. Using twice the arctangent of half-width divided by forward distance, a 64 mm target spans about 3.86° at the menu and 3.19° on the HUD. A 76 mm HUD slot spans about 3.79°. These are centered estimates. Off-axis angles, tilt and scale change the result.
-
-The 1440 × 810 review frame is a composition aid. Do not port it as a single full-width canvas. Anchor the compact groups individually and verify the outermost slot and pin while looking at the ore. Start with the existing 28-unit controls, 26-unit body and 20-unit captions in Unity. Reflow long names and avoid shrinking the ray targets. Keep the selected direction in shared tokens. Use the current splash-only composition layer policy.
+Use the [world-space placement controller](../../Assets/Blockiverse/Scripts/UI/ToolkitScreens/WorldSpaceUiPlacementController.cs),
+UI Toolkit documents and XRI rays. At normal scale a reading panel maps 1,000
+pixels to one metre. The 445 × 410 wrist document scales with distance. Reserve
+its top 140 pixels for status. Keep labels readable at 85%, 100% and 135% UI
+scale and let long names reflow. The browser frame is a composition aid only.
+On device check the outermost Belt slots, the pin, captions and the target labels.
+Keep composition layers exclusive to the splash.
 
 On each device, repeat the tasks seated and standing, with both controller hands, in a bright meadow and a dark cave. Rotate the style order between players. Record time to identify the missing material, wrong-slot selections, unintended mining, head turns, unreadable counts and discomfort. Include minimum and enlarged UI scale, recentering and a full backpack. Reject any layout that obscures the target, requires leaning to read, or sends a click through a panel. Compare performance against the current UI on device before adoption.
 

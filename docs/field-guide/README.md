@@ -1,6 +1,6 @@
 # Blockiverse Field Guide
 
-Use the **Guide** tab in People & Wildlife to search for a name, tool, ingredient or habitat. Open a recipe to follow ingredients back to their sources. World Y is an elevation, measured from the bottom of the world.
+Open **Journal** and use the **Guide** tab to search for a name, tool, ingredient or habitat. Open a recipe to follow ingredients back to their sources. World Y is an elevation, measured from the bottom of the world.
 
 This guide describes the development build. Features can change before release.
 

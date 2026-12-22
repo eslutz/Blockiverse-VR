@@ -10,7 +10,6 @@ using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using Blockiverse.VR;
 using NUnit.Framework;
-using TMPro;
 using UnityEngine;
 
 namespace Blockiverse.Tests.EditMode
@@ -93,13 +92,13 @@ namespace Blockiverse.Tests.EditMode
         {
             BlockiverseAudioCuePlayer audioCuePlayer = CreateCuePlayer();
             SurvivalFeedbackBridge bridge = CreateBridge();
-            BlockiverseSubtitleToastPanel toastPanel = CreateToastPanel(out TMP_Text toastLabel);
+            string toast = null;
             var playedCues = new List<BlockiverseAudioCue>();
 
             audioCuePlayer.ConfigureClip(BlockiverseAudioCue.ToolWrong, CreateClip("tool_wrong"));
             audioCuePlayer.CuePlayed += (cue, _) => playedCues.Add(cue);
             SetPrivateField(bridge, "audioCuePlayer", audioCuePlayer);
-            bridge.ConfigureToastPanel(toastPanel);
+            bridge.ToastRequested += text => toast = text;
 
             SurvivalCommandResult result = SurvivalCommandResult.Reject(
                 SurvivalCommandKind.HarvestResource,
@@ -109,7 +108,7 @@ namespace Blockiverse.Tests.EditMode
             InvokePrivate(bridge, "OnCommandFeedback", result, new BlockPosition(1, 2, 3));
 
             Assert.That(playedCues, Is.EqualTo(new[] { BlockiverseAudioCue.ToolWrong }));
-            Assert.That(toastPanel.IsVisible, Is.True);
+            Assert.That(toast, Is.Not.Null.And.Not.Empty);
 
             // Compared against the TABLE, not a literal. This subtitle was hard-coded English
             // ("Inventory full.") until the bridge was localized on 2026-08-25; it now resolves the
@@ -123,7 +122,7 @@ namespace Blockiverse.Tests.EditMode
             string expected = LocalizedEntry("ui.status.survival.inventory_full");
 
             Assert.That(expected, Is.Not.Null.And.Not.Empty, "table entry missing — positive control failed");
-            Assert.That(toastLabel.text, Is.EqualTo(expected));
+            Assert.That(toast, Is.EqualTo(expected));
         }
 
         [Test]
@@ -758,17 +757,6 @@ namespace Blockiverse.Tests.EditMode
             var gameObject = new GameObject("Survival Feedback Bridge");
             objectsToDestroy.Add(gameObject);
             return gameObject.AddComponent<SurvivalFeedbackBridge>();
-        }
-
-        BlockiverseSubtitleToastPanel CreateToastPanel(out TMP_Text label)
-        {
-            var gameObject = new GameObject("Subtitle Toast Panel");
-            objectsToDestroy.Add(gameObject);
-            label = new GameObject("Toast Label").AddComponent<TextMeshProUGUI>();
-            label.transform.SetParent(gameObject.transform, worldPositionStays: false);
-            var panel = gameObject.AddComponent<BlockiverseSubtitleToastPanel>();
-            panel.Configure(label);
-            return panel;
         }
 
         BlockiverseInteractionHaptics CreateHaptics()

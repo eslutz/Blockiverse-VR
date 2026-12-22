@@ -87,27 +87,26 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 screen.ConfigureSurvivalSync(client);
                 screen.Bind(CraftingRecipeBook.Default, client.LocalInventory);
                 screen.SetVisible(true, true);
-                var craft = screen.Root.Q<Button>("bv-craft");
                 var message = screen.Root.Q<Label>("bv-crafting-status");
                 int confirmed = 0;
                 screen.CraftingChanged += () => confirmed++;
-                Assert.That(craft.enabledSelf, Is.True);
+                Assert.That(screen.CanCraft(ItemId.WorkPlank), Is.True);
                 screen.TryCraftByOutput(ItemId.WorkPlank);
                 uint request = client.LastCommandResult.RequestId;
                 Assert.That(client.IsAwaitingHost(request), Is.True);
                 Assert.That(confirmed, Is.Zero);
                 string waiting = message.text;
                 Assert.That(waiting, Is.Not.Empty);
-                screen.ShowNextRecipePage();
+                screen.Filter(CraftingStation.BuildTable, false);
                 screen.SetVisible(false, false);
                 screen.SetVisible(true, true);
-                screen.ShowPreviousRecipePage();
+                screen.Filter(null, true);
                 Assert.That(message.text, Is.EqualTo(waiting));
-                Assert.That(craft.enabledSelf, Is.False);
+                Assert.That(screen.CanCraft(ItemId.WorkPlank), Is.False);
                 yield return WaitFor(() => confirmed == 1 && client.LocalInventory.CountOf(ItemId.WorkPlank) == 6,
                     "Host result did not resolve the pending craft.");
                 Assert.That(message.ClassListContains("hs-status--confirmed"), Is.True);
-                Assert.That(craft.enabledSelf, Is.True);
+                Assert.That(screen.CanCraft(ItemId.WorkPlank), Is.True);
                 Assert.That(server.Diagnostics.AcceptedCraftCount, Is.EqualTo(1));
                 screen.SetVisible(false, false);
                 guest.StopSession();
@@ -162,7 +161,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     IsClose(at, head.transform.position), "The host never saw the guest approach.");
                 yield return WaitFor(() => guestWorld.World.GetBlock(target) == BlockRegistry.DeepLocker,
                     "The placed locker did not replicate.");
-                var backing = new Inventory(ItemRegistry.Default, Inventory.DefaultSlotCount, 0);
+                var backing = new Inventory(ItemRegistry.Default, ContainerInventoryStore.SlotCountFor(BlockRegistry.DeepLocker), 0);
                 var stack = new ItemStack(ItemId.WorkPlank, 3, ItemId.ClayLump);
                 int last = backing.SlotCount - 1;
                 backing.SetSlot(last, stack);
@@ -175,7 +174,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     mirror = items;
                 };
                 client.ContainerRemoved += _ => closed++;
-                Assert.That(server.TrySubmitUse(target, default, out _).Accepted, Is.True);
+                // The same reach rule now drives the displayed verb and local execution.
+                // Give the two local players tracked heads at the locker, away from the scene origin.
+                server.ConfigureLocalTrackedHead(head.transform);
+                client.ConfigureLocalTrackedHead(head.transform);
+                var localUse = server.TrySubmitUse(target, default, out _);
+                Assert.That(localUse.Accepted, Is.True, localUse.FailureReason.ToString());
                 var open = client.TrySubmitUse(target, default, out bool sent);
                 Assert.That(sent && client.IsAwaitingHost(open.RequestId), Is.True);
                 var repeated = client.TrySubmitUse(target, default, out bool repeatedSent);
@@ -210,10 +214,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
                     client.LocalInventory.GetSlot(0).Equals(stack) && mirror.GetSlot(0).IsEmpty,
                     "The guest could not withdraw a stack with metadata.");
-                client.TrySubmitContainerDeposit(target, 0, stack, out _);
+                client.TrySubmitSwapSlots(0, 43, out _);
                 yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
-                    client.LocalInventory.GetSlot(0).IsEmpty && mirror.GetSlot(0).Equals(stack),
-                    "The guest could not deposit a stack.");
+                    client.LocalInventory.GetSlot(43).Equals(stack), "The guest could not put the stack in the last backpack slot.");
+                client.TrySubmitContainerDeposit(target, 43, stack, out _);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
+                    client.LocalInventory.GetSlot(43).IsEmpty && mirror.GetSlot(0).Equals(stack),
+                    "The guest could not deposit a backpack stack.");
                 Assert.That(server.GetInventory(id).CountOf(stack.ItemId), Is.Zero);
 
                 client.CloseContainer(target);
@@ -324,6 +331,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(() => late.VisibleGroundItems.Count == 1 && late.VisibleGroundItems[0].Id == id,
                     "A late joiner did not see the drop.");
 
+                player.CollectNearbyDrops(source.transform.position, 1);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LastCommandResult.CommandKind == SurvivalCommandKind.CollectItem,
+                    "The host did not acknowledge the collection request.");
+                Assert.That(player.LastCommandResult.Accepted, Is.False, "A player took back their own drop without leaving.");
+                Assert.That(server.GroundItems.Count, Is.EqualTo(1));
+
                 player.TrySubmitPickup(id, out sent);
                 Assert.That(sent, Is.True);
                 player.TrySubmitPickup(id, out _);
@@ -335,6 +349,20 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(player.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(1));
                 Assert.That(player.LocalInventory.CountOf(ItemId.Graystone), Is.Zero);
                 Assert.That(late.LocalInventory.CountOf(ItemId.WorkPlank), Is.Zero);
+
+                player.SetSelectedHotbarSlot(1);
+                Assert.That(player.EquippedItem.IsEmpty, Is.True);
+                Vector3 position = source.transform.position;
+                var nearby = server.GroundItems.Spawn(new ItemStack(ItemId.Graystone, 1),
+                    position.x, position.y, position.z + .4f, 0);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 1 &&
+                    player.VisibleGroundItems[0].Id == nearby.Id, "The new stack was not mirrored.");
+                player.CollectNearbyDrops(position, 2);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.CountOf(ItemId.Graystone) == 1, "Guest collection was not replicated.");
+                Assert.That(inventory.GetSlot(1).IsEmpty && player.EquippedItem.IsEmpty, Is.True);
+                Assert.That(player.SelectedHotbarSlotIndex, Is.EqualTo(1));
+                Assert.That(server.GroundItems.Count, Is.Zero);
             }
             finally { UnityEngine.Object.Destroy(source); }
         }

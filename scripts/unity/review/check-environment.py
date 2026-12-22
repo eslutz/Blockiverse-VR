@@ -266,7 +266,7 @@ def validate(first, dunes, creative=None, mix=None, pace=None, storm=None):
     check(wet("Outside").end["rain"] == "Rain" and wet("Outside").audible("rain_heavy_loop"), "rain resumes outside")
     check(dry("Cave").end["shelter"] == "Underground" and not dry("Cave").audible("rain_heavy_loop"),
           "cave suppresses surface rain")
-    check(dry("Cave").audible("cave_ambience_loop") and dry("QuietAmbient").peak() == 0, "cave ambience and mute")
+    check(dry("Cave").audible("cave_ambience_loop") and dry("QuietWorld").peak() == 0, "cave ambience and mute")
 
     for number in (1, 2):
         strike = wet("Strike", number)
@@ -283,7 +283,7 @@ def validate(first, dunes, creative=None, mix=None, pace=None, storm=None):
         x, y, _ = map(float, stage.values("drift")[-1].split()[2:])
         check(x > 1 and y < -2, f"lateral and falling velocity {stage.name}")
     check(0 < float(wet("Reduced", 2).end["rate"]) < float(blizzard.end["rate"]) * .4, "reduced snow")
-    check(wet("Mute").peak() == 0 and wet("Unmute").peak() > 0, "weather mute and restore")
+    check(wet("Mute").peak() == 0 and wet("Unmute").peak() > 0, "world mute and restore")
     for name in ("Pause", "Menu"):
         for stage in (s for s in first if s.name == name):
             end = stage.end
@@ -339,7 +339,7 @@ def validate(first, dunes, creative=None, mix=None, pace=None, storm=None):
           "day and night wildlife respond independently of music")
     check(wet("QuietMusic").audible("day_ambience_loop") and not wet("QuietMusic").audible("music_day"),
           "ambient after music slider goes to zero")
-    check(wet("QuietAmbient").peak() == 0, "wildlife off")
+    check(wet("QuietWorld").peak() == 0, "world sounds off")
     check(wet("Roof").end["music"] == wet("Glass").end["music"] == "Day", "shed keeps surface context")
     check(dry("Cave").end["music"] == "Cave" and dry("Meadow").end["music"] == "Day", "cave entry and exit")
     check(wet("Menu").end["title"] == "True" and wet("Menu").end["music"] == "Menu", "return to title and menu music")
@@ -481,19 +481,18 @@ def validate(first, dunes, creative=None, mix=None, pace=None, storm=None):
         rings = [int(s["rings"]) for s in find(creative, action).states]
         check(not any(rings[-3:]), f"no stray rings {action}")
     names = ["soil", "stone", "gravelsand", "snow", "wood", "leaf", "glass", "crystal", "oremetal"]
-    for name in ("Materials", "Classic", "Modern"):
+    for name in ("Materials", "MutedEdits", "RestoredEdits"):
         edits = find(creative, name)
         check(len(edits.values("edit")) == 9, f"all material edits {name}")
-        classic = name == "Classic"
+        muted = name == "MutedEdits"
         for row in edits.values("edit"):
-            block, removed, restored, enabled = row.split()
-            check(removed == restored == "True" and enabled == str(classic), f"{name} {block}")
-        expected = [(f"classic_block_{action}" if classic else f"block_{action}_{bank}")
-                    for bank in names for action in ("break", "place")]
+            block, removed, restored, silent = row.split()
+            check(removed == restored == "True" and silent == str(muted), f"{name} {block}")
+        expected = [] if muted else [f"block_{action}_{bank}" for bank in names for action in ("break", "place")]
         clips = [row.split()[1] for row in edits.values("audio")
                  if row.startswith(("BlockBreak ", "BlockPlace "))]
         check(clips == expected, f"{name} break/restore clips: {clips}")
-        check(edits.peak(15) > 0, f"{name} captured game sound")
+        check((edits.peak(15) == 0) == muted, f"{name} game sound and World volume")
     return tested, problems
 
 

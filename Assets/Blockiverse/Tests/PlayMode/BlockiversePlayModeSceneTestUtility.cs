@@ -77,7 +77,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return CleanupTrackedPoseDrivers();
         }
 
-        public static IEnumerator LoadSceneSingle(string sceneName)
+        public static IEnumerator LoadSceneSingle(string sceneName, bool waitForMovementChoice = false)
         {
             yield return PrepareSceneChange();
             AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
@@ -86,6 +86,14 @@ namespace Blockiverse.Tests.PlayMode
 
             while (!operation.isDone)
                 yield return null;
+            // Ordinary gameplay tests have a movement choice. First-launch tests
+            // request the unanswered dialog explicitly and drive both branches.
+            if (sceneName == "Boot" && !waitForMovementChoice)
+            {
+                yield return null;
+                var menu = Object.FindAnyObjectByType<Blockiverse.UI.BlockiverseMenuController>();
+                if (menu != null && menu.ChoosingMovement) menu.DispatchAction(Blockiverse.UI.MenuActions.ChooseWalk);
+            }
         }
 
         // Previous Boot or networking tests can leave a complete world, camera and

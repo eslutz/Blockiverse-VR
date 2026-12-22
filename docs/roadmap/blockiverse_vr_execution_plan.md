@@ -17,6 +17,21 @@
 **Repo model:** Public GitHub repo, trunk-based development, protected `main`, short-lived branches, releases from `main` only
 **Known-good rollback model:** Annotated `kg/...` checkpoint tags after stable implementation states, separate from release `v*` tags
 
+## Quest interaction update after Alpha 53
+
+The [menu rules](../rulesets/voxel_survival_menus.md) replace the old fixed HUD,
+exclusive tool hand, modifier chords and the earlier double-tap flight decision.
+Use one pointer per controller across play and panels. Trigger uses and Grip
+takes or mines. Put Belt, vitals, time and the recipe pin on a wrist menu.
+Use the Journal for reading, visit actions at their targets, and a single
+Settings screen. Only the separate private pilot can request voice input.
+
+Validate the common pointer in both directions through world, wrist, menus,
+visits and dialogs. Test save completion and host authority. Run the
+[paired walkthrough](../testing/paired-quest-walkthrough.md) on each physical
+device after release. Track headset readability and 72 FPS separately from
+desktop results.
+
 ---
 
 ## 1. Source of truth
@@ -346,12 +361,9 @@ earlier aspirational notes about a more granular assembly split.
 
 ### Ratified comfort/input decisions
 
-- **Creative-flight toggle (V3) — ratified as double-tap on the jump button.** Flight is
-  toggled by a double-tap of the dominant-hand Primary (jump) button, with single-press
-  reserved for jump and the jump locomotion provider disabled while flying. This was
-  evaluated against moving the toggle to the Secondary button; the double-tap binding is
-  the accepted design because it keeps the Secondary button free and is unambiguous in
-  practice (single vs. double press within the double-click window).
+- **Creative flight.** Up jumps on the ground. A fresh press in the air after
+  0.15 seconds starts flight outside water. Descend onto the ground to land.
+  Tools also offers an explicit flight control.
 
 ---
 
@@ -433,8 +445,8 @@ Optional smooth turn with comfort setting
 Height reset
 Controller haptics abstraction
 World-space VR menus using XRI UI input
-Suppress block editing while UI is targeted
-Dominant-hand block editing toggle
+Give the active UI control priority over world actions
+Support equivalent Trigger and Grip actions from either controller
 Void safety handling
 ```
 
@@ -453,7 +465,7 @@ Do not preserve temporary debug UI as final menu design unless it is converted t
 EditMode: input actions exist and required bindings load.
 PlayMode: rig spawns safely and menus are reachable.
 PlayMode: UI input and block editing do not conflict.
-PlayMode: teleport, snap turn, height reset, and dominant-hand editing toggle work.
+PlayMode: teleport, snap turn, height reset and both-hand world actions work.
 Manual Quest: launch APK, controllers tracked, menus interactable, movement comfortable.
 ```
 
@@ -1668,10 +1680,10 @@ FEATURE: Controller input and locomotion
   STORY: Validate movement on Quest 3/3S
 
 FEATURE: Native XRI interaction
-  STORY: Use XRUIInputModule and TrackedDeviceGraphicRaycaster
-  STORY: Suppress block editing over UI
-  STORY: Preserve/refine controller ray block targeting
-  STORY: Add dominant-hand editing toggle
+  STORY: Route XRI input to world-space UI Toolkit documents
+  STORY: Suppress world actions for the ray selecting a wrist control and for both rays under a routed panel
+  STORY: Resolve the pointer and dot from the same target on each controller
+  STORY: Use Trigger and Grip symmetrically without modifiers
 ```
 
 ## EPIC-02 — Canonical voxel data and registries
@@ -2242,7 +2254,7 @@ residents in plain C# and validates actions against the live world. Gameplay wor
 Start with [Nell's workday](../testing/resident-workday.md) and use the same
 [three scenarios and scorecard](../testing/resident-benchmark.md) throughout.
 
-1. **Offline Alpha.** Ship protocol 9 for both clients and servers. Keep authored
+1. **Offline Alpha.** Ship protocol 10 for both clients and servers. Keep authored
    interactions available offline. Require all ten residents' new recordings,
    timing, approvals and packaged keys before release. Both Quest workflows
    check this. Eric reviews the change before a merge can trigger distribution.

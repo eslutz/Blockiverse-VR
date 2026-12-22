@@ -34,7 +34,6 @@ namespace Blockiverse.Editor
             ComfortMenuName,
             AudioSettingsPanelName,
             ControlsPanelName,
-            WorldDetailsPanelName,
             LanMultiplayerPanelName,
             CreativeToolsPanelName,
             StationPanelName,

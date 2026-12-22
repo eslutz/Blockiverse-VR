@@ -1935,26 +1935,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224723640334
-  - m_Id: 40828000300240000
-    m_Key: ui.mining.method
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224946998000
-  - m_Id: 40828000300240001
-    m_Key: ui.mining.swing
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224946998001
-  - m_Id: 40828000300240002
-    m_Key: ui.mining.trigger
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224946998002
-  - m_Id: 40828000300240003
-    m_Key: ui.mining.prompt
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224946998003
   - m_Id: 40435047621017600
     m_Key: ui.journal.mine
     m_Metadata:
@@ -2115,71 +2095,1606 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110300775546882
-  - m_Id: 41985195136335872
-    m_Key: ui.comfort.survival_pointer
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215104
-  - m_Id: 41985195190861824
-    m_Key: ui.layout.arrange
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215105
-  - m_Id: 41985195190861825
-    m_Key: ui.layout.belt
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215106
-  - m_Id: 41985195190861826
-    m_Key: ui.layout.cancel
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215107
-  - m_Id: 41985195190861827
-    m_Key: ui.layout.clock
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215108
-  - m_Id: 41985195190861828
-    m_Key: ui.layout.hint
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215109
-  - m_Id: 41985195190861829
-    m_Key: ui.layout.hintline
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215110
-  - m_Id: 41985195190861830
-    m_Key: ui.layout.notice
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215111
-  - m_Id: 41985195190861831
-    m_Key: ui.layout.pin
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215112
-  - m_Id: 41985195190861832
-    m_Key: ui.layout.reset
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215113
-  - m_Id: 41985195190861833
-    m_Key: ui.layout.save
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215114
-  - m_Id: 41985195190861834
-    m_Key: ui.layout.vitals
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215115
   - m_Id: 43499276741722112
     m_Key: ui.status.world.edge_near
     m_Metadata:
       m_Items:
       - rid: 7453110416461266944
+  - m_Id: 43748022008233984
+    m_Key: ui.menu.exit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716864
+  - m_Id: 43748022050177024
+    m_Key: ui.menu.help
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716865
+  - m_Id: 43748022050177025
+    m_Key: ui.menu.host_saves
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716866
+  - m_Id: 43748022050177026
+    m_Key: ui.menu.live
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716867
+  - m_Id: 43748022050177027
+    m_Key: ui.menu.paused
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716868
+  - m_Id: 43748022050177028
+    m_Key: ui.menu.saved
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716869
+  - m_Id: 43748022050177029
+    m_Key: ui.menu.saving
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716870
+  - m_Id: 43748022050177030
+    m_Key: ui.menu.time
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716871
+  - m_Id: 43748022050177031
+    m_Key: ui.menu.vitals
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716872
+  - m_Id: 43748022050177032
+    m_Key: ui.pack.craft
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716873
+  - m_Id: 43748022050177033
+    m_Key: ui.pack.items
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716874
+  - m_Id: 43748022050177034
+    m_Key: ui.pack.shared
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716875
+  - m_Id: 43748022050177035
+    m_Key: ui.warning.food
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716876
+  - m_Id: 43748022050177036
+    m_Key: ui.warning.half
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716877
+  - m_Id: 43748022050177037
+    m_Key: ui.warning.health
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716878
+  - m_Id: 43748022050177038
+    m_Key: ui.warning.quarter
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716879
+  - m_Id: 43748022050177039
+    m_Key: ui.warning.stamina
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716880
+  - m_Id: 43748022050177040
+    m_Key: ui.warning.water
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716881
+  - m_Id: 43748022050177041
+    m_Key: ui.wrist.blocks
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716882
+  - m_Id: 43748022050177042
+    m_Key: ui.wrist.flying
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716883
+  - m_Id: 43748022050177043
+    m_Key: ui.wrist.grounded
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716884
+  - m_Id: 43748022050177044
+    m_Key: ui.wrist.journal
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716885
+  - m_Id: 43748022050177045
+    m_Key: ui.wrist.menu
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716886
+  - m_Id: 43748022050177046
+    m_Key: ui.wrist.needs
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716887
+  - m_Id: 43748022050177047
+    m_Key: ui.wrist.pack
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716888
+  - m_Id: 43748022050177048
+    m_Key: ui.wrist.ready
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716889
+  - m_Id: 43748022050177049
+    m_Key: ui.wrist.tools
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716890
+  - m_Id: 43764212671791104
+    m_Key: ui.aim.bad_target
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854848
+  - m_Id: 43764212709539840
+    m_Key: ui.aim.chop
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854849
+  - m_Id: 43764212709539841
+    m_Key: ui.aim.close
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854850
+  - m_Id: 43764212709539842
+    m_Key: ui.aim.crate
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854851
+  - m_Id: 43764212709539843
+    m_Key: ui.aim.dock
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854852
+  - m_Id: 43764212709539844
+    m_Key: ui.aim.empty
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854853
+  - m_Id: 43764212709539846
+    m_Key: ui.aim.failure
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854855
+  - m_Id: 43764212709539847
+    m_Key: ui.aim.health
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854856
+  - m_Id: 43764212709539848
+    m_Key: ui.aim.kiln
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854857
+  - m_Id: 43764212709539849
+    m_Key: ui.aim.mallet
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854858
+  - m_Id: 43764212709539850
+    m_Key: ui.aim.no_yield
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854859
+  - m_Id: 43764212709539851
+    m_Key: ui.aim.not_hungry
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854860
+  - m_Id: 43764212709539852
+    m_Key: ui.aim.open
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854861
+  - m_Id: 43764212709539853
+    m_Key: ui.aim.pack
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854862
+  - m_Id: 43764212709539854
+    m_Key: ui.aim.pair
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854863
+  - m_Id: 43764212709539855
+    m_Key: ui.aim.percent
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854864
+  - m_Id: 43764212709539856
+    m_Key: ui.aim.pick
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854865
+  - m_Id: 43764212709539857
+    m_Key: ui.aim.pick2
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854866
+  - m_Id: 43764212709539858
+    m_Key: ui.aim.pick3
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854867
+  - m_Id: 43764212709539859
+    m_Key: ui.aim.pick4
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854868
+  - m_Id: 43764212709539860
+    m_Key: ui.aim.place
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854869
+  - m_Id: 43764212709539861
+    m_Key: ui.aim.press_a
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854870
+  - m_Id: 43764212709539862
+    m_Key: ui.aim.recorded
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854871
+  - m_Id: 43764212709539863
+    m_Key: ui.aim.rest
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854872
+  - m_Id: 43764212709539864
+    m_Key: ui.aim.sickle
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854873
+  - m_Id: 43764212709539865
+    m_Key: ui.aim.spade
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854874
+  - m_Id: 43764212709539866
+    m_Key: ui.aim.stand
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854875
+  - m_Id: 43764212709539867
+    m_Key: ui.aim.station
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854876
+  - m_Id: 43764212709539868
+    m_Key: ui.aim.take
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854877
+  - m_Id: 43764212709539869
+    m_Key: ui.aim.trigger
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854878
+  - m_Id: 43764212709539870
+    m_Key: ui.aim.unknown
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854879
+  - m_Id: 43764212709539871
+    m_Key: ui.aim.use
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854880
+  - m_Id: 43764212709539872
+    m_Key: ui.aim.visit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854881
+  - m_Id: 43764212709539873
+    m_Key: ui.aim.water
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854882
+  - m_Id: 43764212709539874
+    m_Key: ui.aim.wound
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854883
+  - m_Id: 43764212709539875
+    m_Key: ui.first.question
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854884
+  - m_Id: 43764212709539876
+    m_Key: ui.first.teleport
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854885
+  - m_Id: 43764212709539877
+    m_Key: ui.first.walk
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854886
+  - m_Id: 43764212717928448
+    m_Key: ui.grip.break
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854887
+  - m_Id: 43764212717928449
+    m_Key: ui.grip.mine
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854888
+  - m_Id: 43764212717928450
+    m_Key: ui.grip.pick_up
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854889
+  - m_Id: 43764212717928451
+    m_Key: ui.grip.stop
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854890
+  - m_Id: 43764212717928452
+    m_Key: ui.guide.action
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854891
+  - m_Id: 43764212717928453
+    m_Key: ui.guide.aim
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854892
+  - m_Id: 43764212717928454
+    m_Key: ui.guide.belt
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854893
+  - m_Id: 43764212717928455
+    m_Key: ui.guide.both
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854894
+  - m_Id: 43764212717928457
+    m_Key: ui.guide.click
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854896
+  - m_Id: 43764212717928458
+    m_Key: ui.guide.down
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854897
+  - m_Id: 43764212717928460
+    m_Key: ui.guide.fly
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854899
+  - m_Id: 43764212717928461
+    m_Key: ui.guide.left
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854900
+  - m_Id: 43764212717928462
+    m_Key: ui.guide.one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854901
+  - m_Id: 43764212717928463
+    m_Key: ui.guide.open
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854902
+  - m_Id: 43764212717928464
+    m_Key: ui.guide.reset
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854903
+  - m_Id: 43764212717928465
+    m_Key: ui.guide.reset_done
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854904
+  - m_Id: 43764212717928466
+    m_Key: ui.guide.right
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854905
+  - m_Id: 43764212717928467
+    m_Key: ui.guide.right_menu
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854906
+  - m_Id: 43764212717928468
+    m_Key: ui.guide.run
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854907
+  - m_Id: 43764212717928469
+    m_Key: ui.guide.single
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854908
+  - m_Id: 43764212717928470
+    m_Key: ui.guide.single_teleport
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854909
+  - m_Id: 43764212717928471
+    m_Key: ui.guide.single_walk
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854910
+  - m_Id: 43764212717928472
+    m_Key: ui.guide.step
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854911
+  - m_Id: 43764212717928473
+    m_Key: ui.guide.stick
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854912
+  - m_Id: 43764212717928474
+    m_Key: ui.guide.take
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854913
+  - m_Id: 43764212717928475
+    m_Key: ui.guide.teleport
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854914
+  - m_Id: 43764212717928476
+    m_Key: ui.guide.title
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854915
+  - m_Id: 43764212717928477
+    m_Key: ui.guide.turn
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854916
+  - m_Id: 43764212717928478
+    m_Key: ui.guide.turn_short
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854917
+  - m_Id: 43764212717928479
+    m_Key: ui.guide.up
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854918
+  - m_Id: 43764212717928480
+    m_Key: ui.guide.use
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854919
+  - m_Id: 43764212717928481
+    m_Key: ui.guide.walk
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854920
+  - m_Id: 43764212717928482
+    m_Key: ui.guide.wrist
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854921
+  - m_Id: 43764212717928483
+    m_Key: ui.hint.already_fed
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854922
+  - m_Id: 43764212717928484
+    m_Key: ui.hint.cannot_place
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854923
+  - m_Id: 43764212717928485
+    m_Key: ui.hint.empty_hand_drinks
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854924
+  - m_Id: 43764212717928486
+    m_Key: ui.hint.growing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854925
+  - m_Id: 43764212717928487
+    m_Key: ui.hint.hostile_near
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854926
+  - m_Id: 43764212717928488
+    m_Key: ui.hint.move_closer
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854927
+  - m_Id: 43764212717928489
+    m_Key: ui.hint.needs_striker
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854928
+  - m_Id: 43764212717928490
+    m_Key: ui.hint.needs_tool
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854929
+  - m_Id: 43764212717928491
+    m_Key: ui.hint.needs_water
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854930
+  - m_Id: 43764212717928492
+    m_Key: ui.hint.no_benefit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854931
+  - m_Id: 43764212717928493
+    m_Key: ui.hint.occupied
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854932
+  - m_Id: 43764212717928494
+    m_Key: ui.hint.panel_open
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854933
+  - m_Id: 43764212717928495
+    m_Key: ui.hint.recovering
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854934
+  - m_Id: 43764212717928496
+    m_Key: ui.hint.restore_water
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854935
+  - m_Id: 43764212717928497
+    m_Key: ui.hint.retreating
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854936
+  - m_Id: 43764212717928498
+    m_Key: ui.hint.stand_first
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854937
+  - m_Id: 43764212717928499
+    m_Key: ui.hint.working
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854938
+  - m_Id: 43764212717928500
+    m_Key: ui.preferences.amount
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854939
+  - m_Id: 43764212717928501
+    m_Key: ui.preferences.both
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854940
+  - m_Id: 43764212717928502
+    m_Key: ui.preferences.captions
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854941
+  - m_Id: 43764212717928503
+    m_Key: ui.preferences.close
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854942
+  - m_Id: 43764212717928504
+    m_Key: ui.preferences.controllers
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854943
+  - m_Id: 43764212717928505
+    m_Key: ui.preferences.dark
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854944
+  - m_Id: 43764212717928506
+    m_Key: ui.preferences.debug
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854945
+  - m_Id: 43764212717928507
+    m_Key: ui.preferences.fast
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854946
+  - m_Id: 43764212717928508
+    m_Key: ui.preferences.format
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854947
+  - m_Id: 43764212717928509
+    m_Key: ui.preferences.height
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854948
+  - m_Id: 43764212717928510
+    m_Key: ui.preferences.large
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854949
+  - m_Id: 43764212717928511
+    m_Key: ui.preferences.left
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854950
+  - m_Id: 43764212717928512
+    m_Key: ui.preferences.light
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854951
+  - m_Id: 43764212717928513
+    m_Key: ui.preferences.master
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854952
+  - m_Id: 43764212717928514
+    m_Key: ui.preferences.medium
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854953
+  - m_Id: 43764212717928515
+    m_Key: ui.preferences.memories
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854954
+  - m_Id: 43764212717928516
+    m_Key: ui.preferences.missing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854955
+  - m_Id: 43764212717928517
+    m_Key: ui.preferences.move
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854956
+  - m_Id: 43764212717928518
+    m_Key: ui.preferences.music
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854957
+  - m_Id: 43764212717928519
+    m_Key: ui.preferences.next
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854958
+  - m_Id: 43764212717928520
+    m_Key: ui.preferences.normal
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854959
+  - m_Id: 43764212717928521
+    m_Key: ui.preferences.off
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854960
+  - m_Id: 43764212717928522
+    m_Key: ui.preferences.on
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854961
+  - m_Id: 43764212717928523
+    m_Key: ui.preferences.pace
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854962
+  - m_Id: 43764212717928524
+    m_Key: ui.preferences.play
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854963
+  - m_Id: 43764212717928525
+    m_Key: ui.preferences.previous
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854964
+  - m_Id: 43764212717928526
+    m_Key: ui.preferences.real
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854965
+  - m_Id: 43764212717928527
+    m_Key: ui.preferences.reduce
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854966
+  - m_Id: 43764212717928528
+    m_Key: ui.preferences.reset
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854967
+  - m_Id: 43764212717928529
+    m_Key: ui.preferences.right
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854968
+  - m_Id: 43764212717928530
+    m_Key: ui.preferences.shade
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854969
+  - m_Id: 43764212717928531
+    m_Key: ui.preferences.shade_help
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854970
+  - m_Id: 43764212717928532
+    m_Key: ui.preferences.size
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854971
+  - m_Id: 43764212717928533
+    m_Key: ui.preferences.slow
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854972
+  - m_Id: 43764212717928534
+    m_Key: ui.preferences.small
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854973
+  - m_Id: 43764212717928535
+    m_Key: ui.preferences.smooth
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854974
+  - m_Id: 43764212717928536
+    m_Key: ui.preferences.smooth_degrees
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854975
+  - m_Id: 43764212717928537
+    m_Key: ui.preferences.snap
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854976
+  - m_Id: 43764212717928538
+    m_Key: ui.preferences.snap_degrees
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854977
+  - m_Id: 43764212717928539
+    m_Key: ui.preferences.sound
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854978
+  - m_Id: 43764212717928540
+    m_Key: ui.preferences.sound_help
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854979
+  - m_Id: 43764212717928541
+    m_Key: ui.preferences.standard
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854980
+  - m_Id: 43764212717928542
+    m_Key: ui.preferences.strong
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854981
+  - m_Id: 43764212717928543
+    m_Key: ui.preferences.swap
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854982
+  - m_Id: 43764212717928544
+    m_Key: ui.preferences.swap_help
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854983
+  - m_Id: 43764212717928545
+    m_Key: ui.preferences.swing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854984
+  - m_Id: 43764212717928546
+    m_Key: ui.preferences.teleport
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854985
+  - m_Id: 43764212717928547
+    m_Key: ui.preferences.textures
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854986
+  - m_Id: 43764212717928548
+    m_Key: ui.preferences.title
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854987
+  - m_Id: 43764212717928549
+    m_Key: ui.preferences.turn
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854988
+  - m_Id: 43764212717928550
+    m_Key: ui.preferences.vibration
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854989
+  - m_Id: 43764212717928551
+    m_Key: ui.preferences.voices
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854990
+  - m_Id: 43764212717928552
+    m_Key: ui.preferences.walk
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854991
+  - m_Id: 43764212717928553
+    m_Key: ui.preferences.world
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854992
+  - m_Id: 43764212717928554
+    m_Key: ui.refused.awaiting_host_world_snapshot
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854993
+  - m_Id: 43764212717928555
+    m_Key: ui.refused.bucket_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854994
+  - m_Id: 43764212717928556
+    m_Key: ui.refused.crafting_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854995
+  - m_Id: 43764212717928557
+    m_Key: ui.refused.death_drop_cooldown
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854996
+  - m_Id: 43764212717928558
+    m_Key: ui.refused.duplicate_request
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854997
+  - m_Id: 43764212717928559
+    m_Key: ui.refused.game_mode_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854998
+  - m_Id: 43764212717928560
+    m_Key: ui.refused.harvest_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019854999
+  - m_Id: 43764212717928561
+    m_Key: ui.refused.host_only_authority_operation
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855000
+  - m_Id: 43764212717928562
+    m_Key: ui.refused.invalid_transfer
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855001
+  - m_Id: 43764212717928563
+    m_Key: ui.refused.inventory_full
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855002
+  - m_Id: 43764212717928564
+    m_Key: ui.refused.missing_recipe
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855003
+  - m_Id: 43764212717928565
+    m_Key: ui.refused.mutation_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855004
+  - m_Id: 43764212717928566
+    m_Key: ui.refused.no_consumable_benefit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855005
+  - m_Id: 43764212717928567
+    m_Key: ui.refused.not_a_station
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855006
+  - m_Id: 43764212717928568
+    m_Key: ui.refused.not_bucket_use
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855007
+  - m_Id: 43764212717928569
+    m_Key: ui.refused.not_consumable
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855008
+  - m_Id: 43764212717928570
+    m_Key: ui.refused.not_placeable
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855009
+  - m_Id: 43764212717928571
+    m_Key: ui.refused.not_plantable
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855010
+  - m_Id: 43764212717928572
+    m_Key: ui.refused.not_strippable
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855011
+  - m_Id: 43764212717928573
+    m_Key: ui.refused.not_tillable
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855012
+  - m_Id: 43764212717928574
+    m_Key: ui.refused.out_of_reach
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855013
+  - m_Id: 43764212717928575
+    m_Key: ui.refused.pending_request_limit_reached
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855014
+  - m_Id: 43764212717928576
+    m_Key: ui.refused.placement_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855015
+  - m_Id: 43764212717928577
+    m_Key: ui.refused.plant_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855016
+  - m_Id: 43764212717928578
+    m_Key: ui.refused.repair_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855017
+  - m_Id: 43764212717928579
+    m_Key: ui.refused.shared_crate_empty
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855018
+  - m_Id: 43764212717928580
+    m_Key: ui.refused.station_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855019
+  - m_Id: 43764212717928581
+    m_Key: ui.refused.strip_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855020
+  - m_Id: 43764212717928582
+    m_Key: ui.refused.till_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855021
+  - m_Id: 43764212717928583
+    m_Key: ui.refused.till_requires_water
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855022
+  - m_Id: 43764212717928584
+    m_Key: ui.tools.changed
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855023
+  - m_Id: 43764212717928585
+    m_Key: ui.tools.wait_host
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855024
+  - m_Id: 43764212717928586
+    m_Key: ui.trigger.apply_tool
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855025
+  - m_Id: 43764212717928587
+    m_Key: ui.trigger.bandage
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855026
+  - m_Id: 43764212717928588
+    m_Key: ui.trigger.care
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855027
+  - m_Id: 43764212717928589
+    m_Key: ui.trigger.change_route
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855028
+  - m_Id: 43764212717928590
+    m_Key: ui.trigger.close_door
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855029
+  - m_Id: 43764212717928591
+    m_Key: ui.trigger.compost
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855030
+  - m_Id: 43764212717928592
+    m_Key: ui.trigger.drink
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855031
+  - m_Id: 43764212717928593
+    m_Key: ui.trigger.drink_water
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855032
+  - m_Id: 43764212717928594
+    m_Key: ui.trigger.eat
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855033
+  - m_Id: 43764212717928595
+    m_Key: ui.trigger.feed
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855034
+  - m_Id: 43764212717928596
+    m_Key: ui.trigger.fill
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855035
+  - m_Id: 43764212717928597
+    m_Key: ui.trigger.gather
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855036
+  - m_Id: 43764212717928598
+    m_Key: ui.trigger.identify
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855037
+  - m_Id: 43764212717928599
+    m_Key: ui.trigger.mark_exit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855038
+  - m_Id: 43764212717928600
+    m_Key: ui.trigger.open_container
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855039
+  - m_Id: 43764212717928601
+    m_Key: ui.trigger.open_door
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855040
+  - m_Id: 43764212717928602
+    m_Key: ui.trigger.open_station
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855041
+  - m_Id: 43764212717928603
+    m_Key: ui.trigger.place
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855042
+  - m_Id: 43764212717928604
+    m_Key: ui.trigger.plant
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855043
+  - m_Id: 43764212717928605
+    m_Key: ui.trigger.plant_garden
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855044
+  - m_Id: 43764212717928606
+    m_Key: ui.trigger.pour
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855045
+  - m_Id: 43764212717928607
+    m_Key: ui.trigger.recover_pack
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855046
+  - m_Id: 43764212717928608
+    m_Key: ui.trigger.restore_hearth
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855047
+  - m_Id: 43764212717928609
+    m_Key: ui.trigger.retrieve
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855048
+  - m_Id: 43764212717928610
+    m_Key: ui.trigger.select
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855049
+  - m_Id: 43764212717928611
+    m_Key: ui.trigger.sit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855050
+  - m_Id: 43764212717928612
+    m_Key: ui.trigger.sleep
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855051
+  - m_Id: 43764212717928613
+    m_Key: ui.trigger.strike
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855052
+  - m_Id: 43764212717928614
+    m_Key: ui.trigger.strip
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855053
+  - m_Id: 43764212717928615
+    m_Key: ui.trigger.tend
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855054
+  - m_Id: 43764212717928616
+    m_Key: ui.trigger.till
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855055
+  - m_Id: 43764212717928617
+    m_Key: ui.trigger.visit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433019855056
+  - m_Id: 43771626477404160
+    m_Key: ui.coach.belt
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063296
+  - m_Id: 43771626527735808
+    m_Key: ui.coach.belt_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063297
+  - m_Id: 43771626527735809
+    m_Key: ui.coach.close
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063298
+  - m_Id: 43771626527735810
+    m_Key: ui.coach.fly
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063299
+  - m_Id: 43771626527735811
+    m_Key: ui.coach.left
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063300
+  - m_Id: 43771626527735812
+    m_Key: ui.coach.menu
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063301
+  - m_Id: 43771626527735813
+    m_Key: ui.coach.pack
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063302
+  - m_Id: 43771626527735814
+    m_Key: ui.coach.right
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063303
+  - m_Id: 43771626527735815
+    m_Key: ui.coach.swim
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063304
+  - m_Id: 43771626527735816
+    m_Key: ui.coach.take
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063305
+  - m_Id: 43771626527735817
+    m_Key: ui.coach.take_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063306
+  - m_Id: 43771626527735818
+    m_Key: ui.coach.teleport
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063307
+  - m_Id: 43771626527735819
+    m_Key: ui.coach.turn
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063308
+  - m_Id: 43771626527735820
+    m_Key: ui.coach.use
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063309
+  - m_Id: 43771626527735821
+    m_Key: ui.coach.use_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063310
+  - m_Id: 43771626527735822
+    m_Key: ui.coach.walk
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063311
+  - m_Id: 43771626527735823
+    m_Key: ui.coach.wrist
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063312
+  - m_Id: 43771626527735824
+    m_Key: ui.coach.wrist_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063313
+  - m_Id: 43771626527735825
+    m_Key: ui.world.fewer
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063314
+  - m_Id: 43771626527735826
+    m_Key: ui.world.more
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063315
+  - m_Id: 43771626527735827
+    m_Key: ui.world.number
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063316
+  - m_Id: 43771626527735828
+    m_Key: ui.world.size
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063317
+  - m_Id: 43771626527735829
+    m_Key: ui.wrist.air
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063318
+  - m_Id: 43778899157270528
+    m_Key: ui.pack.again
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937620992
+  - m_Id: 43778899224379392
+    m_Key: ui.pack.all
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937620993
+  - m_Id: 43778899224379393
+    m_Key: ui.pack.amount
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937620994
+  - m_Id: 43778899224379394
+    m_Key: ui.pack.belt
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937620995
+  - m_Id: 43778899224379395
+    m_Key: ui.pack.cancel_choice
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937620996
+  - m_Id: 43778899224379396
+    m_Key: ui.pack.choose_well
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937620997
+  - m_Id: 43778899224379397
+    m_Key: ui.pack.deposit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937620998
+  - m_Id: 43778899224379398
+    m_Key: ui.pack.drop
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937620999
+  - m_Id: 43778899224379399
+    m_Key: ui.pack.eat
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621000
+  - m_Id: 43778899224379400
+    m_Key: ui.pack.empty
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621001
+  - m_Id: 43778899224379401
+    m_Key: ui.pack.equip
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621002
+  - m_Id: 43778899224379402
+    m_Key: ui.pack.fuel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621003
+  - m_Id: 43778899224379403
+    m_Key: ui.pack.input
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621004
+  - m_Id: 43778899224379404
+    m_Key: ui.pack.inspect
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621005
+  - m_Id: 43778899224379405
+    m_Key: ui.pack.intent
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621006
+  - m_Id: 43778899224379406
+    m_Key: ui.pack.into_fuel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621007
+  - m_Id: 43778899224379407
+    m_Key: ui.pack.into_input
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621008
+  - m_Id: 43778899224379408
+    m_Key: ui.pack.output
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621009
+  - m_Id: 43778899224379409
+    m_Key: ui.pack.protect
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621010
+  - m_Id: 43778899224379410
+    m_Key: ui.pack.put_fuel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621011
+  - m_Id: 43778899224379411
+    m_Key: ui.pack.put_here
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621012
+  - m_Id: 43778899224379412
+    m_Key: ui.pack.put_input
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621013
+  - m_Id: 43778899224379413
+    m_Key: ui.pack.remove
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621014
+  - m_Id: 43778899224379414
+    m_Key: ui.pack.select
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621015
+  - m_Id: 43778899224379415
+    m_Key: ui.pack.store
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621016
+  - m_Id: 43778899224379416
+    m_Key: ui.pack.store_here
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621017
+  - m_Id: 43778899224379417
+    m_Key: ui.pack.take
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621018
+  - m_Id: 43778899224379418
+    m_Key: ui.pack.take_here
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621019
+  - m_Id: 43778899224379419
+    m_Key: ui.pack.to_belt
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621020
+  - m_Id: 43778899224379420
+    m_Key: ui.pack.unusable
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621021
+  - m_Id: 43778899224379421
+    m_Key: ui.pack.wear
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621022
+  - m_Id: 43778899228573696
+    m_Key: ui.value.survival_command_failure.drop_protected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433937621023
+  - m_Id: 43781549496025088
+    m_Key: ui.craft.all
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296000
+  - m_Id: 43781549537968128
+    m_Key: ui.craft.at
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296001
+  - m_Id: 43781549537968129
+    m_Key: ui.craft.counts
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296002
+  - m_Id: 43781549537968130
+    m_Key: ui.craft.every
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296003
+  - m_Id: 43781549537968131
+    m_Key: ui.craft.fire
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296004
+  - m_Id: 43781549537968132
+    m_Key: ui.craft.forge
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296005
+  - m_Id: 43781549537968133
+    m_Key: ui.craft.hand
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296006
+  - m_Id: 43781549537968134
+    m_Key: ui.craft.kiln
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296007
+  - m_Id: 43781549537968135
+    m_Key: ui.craft.mend
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296008
+  - m_Id: 43781549537968136
+    m_Key: ui.craft.none
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296009
+  - m_Id: 43781549537968137
+    m_Key: ui.craft.prep
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296010
+  - m_Id: 43781549537968138
+    m_Key: ui.craft.ready
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296011
+  - m_Id: 43781549537968139
+    m_Key: ui.craft.table
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296012
+  - m_Id: 43784961356808192
+    m_Key: ui.tools.cancel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419072
+  - m_Id: 43784961398751232
+    m_Key: ui.tools.change
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419073
+  - m_Id: 43784961398751233
+    m_Key: ui.tools.first
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419074
+  - m_Id: 43784961398751234
+    m_Key: ui.tools.fly
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419075
+  - m_Id: 43784961398751235
+    m_Key: ui.tools.host
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419076
+  - m_Id: 43784961398751236
+    m_Key: ui.tools.invalid
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419077
+  - m_Id: 43784961398751237
+    m_Key: ui.tools.land
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419078
+  - m_Id: 43784961398751238
+    m_Key: ui.tools.no_space
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419079
+  - m_Id: 43784961398751239
+    m_Key: ui.tools.offline
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419080
+  - m_Id: 43784961398751240
+    m_Key: ui.tools.paste
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419081
+  - m_Id: 43784961398751241
+    m_Key: ui.tools.pick
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419082
+  - m_Id: 43784961398751242
+    m_Key: ui.tools.replacing_with
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419083
+  - m_Id: 43784961398751243
+    m_Key: ui.tools.ruin
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419084
+  - m_Id: 43784961398751244
+    m_Key: ui.tools.second
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419085
+  - m_Id: 43784961398751245
+    m_Key: ui.tools.select
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419086
+  - m_Id: 43784961398751246
+    m_Key: ui.tools.selection
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419087
+  - m_Id: 43784961398751247
+    m_Key: ui.tools.tree
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419088
+  - m_Id: 43784961398751248
+    m_Key: ui.tools.whole
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419089
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -3735,22 +5250,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Minimum pickaxe tier needed to collect this ore.
-    - rid: 7453110224946998000
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining method label.
-    - rid: 7453110224946998001
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining swing label.
-    - rid: 7453110224946998002
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining trigger label.
-    - rid: 7453110224946998003
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining prompt label.
     - rid: 7453110225627774976
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -3871,55 +5370,1283 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Private pilot settings for reviewing and forgetting conversation notes.
-    - rid: 7453110321831215104
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Menus always show the pointer.
-    - rid: 7453110321831215105
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215106
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215107
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215108
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215109
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215110
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215111
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215112
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215113
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215114
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215115
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
     - rid: 7453110416461266944
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Subtitle shown when the player comes within about fifty blocks of the edge of the world, which lies 8,192 blocks from where the world began. Gentle and in the voice of the world rather than a system warning. Full sentence with a period.
+    - rid: 7453110432007716864
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 exit"
+    - rid: 7453110432007716865
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 help"
+    - rid: 7453110432007716866
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 host saves"
+    - rid: 7453110432007716867
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 live"
+    - rid: 7453110432007716868
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 paused"
+    - rid: 7453110432007716869
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 saved"
+    - rid: 7453110432007716870
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 saving"
+    - rid: 7453110432007716871
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 time"
+    - rid: 7453110432007716872
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 vitals"
+    - rid: 7453110432007716873
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 craft"
+    - rid: 7453110432007716874
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 items"
+    - rid: 7453110432007716875
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 shared"
+    - rid: 7453110432007716876
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 food"
+    - rid: 7453110432007716877
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 half"
+    - rid: 7453110432007716878
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 health"
+    - rid: 7453110432007716879
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 quarter"
+    - rid: 7453110432007716880
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 stamina"
+    - rid: 7453110432007716881
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 water"
+    - rid: 7453110432007716882
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 blocks"
+    - rid: 7453110432007716883
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 flying"
+    - rid: 7453110432007716884
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 grounded"
+    - rid: 7453110432007716885
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 journal"
+    - rid: 7453110432007716886
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 menu"
+    - rid: 7453110432007716887
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 needs"
+    - rid: 7453110432007716888
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 pack"
+    - rid: 7453110432007716889
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 ready"
+    - rid: 7453110432007716890
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 tools"
+    - rid: 7453110433019854848
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 bad target"
+    - rid: 7453110433019854849
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 chop"
+    - rid: 7453110433019854850
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 close"
+    - rid: 7453110433019854851
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 crate"
+    - rid: 7453110433019854852
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 dock"
+    - rid: 7453110433019854853
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 empty"
+    - rid: 7453110433019854855
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 failure"
+    - rid: 7453110433019854856
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 health"
+    - rid: 7453110433019854857
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 kiln"
+    - rid: 7453110433019854858
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 mallet"
+    - rid: 7453110433019854859
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 no yield"
+    - rid: 7453110433019854860
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 not hungry"
+    - rid: 7453110433019854861
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 open"
+    - rid: 7453110433019854862
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 pack"
+    - rid: 7453110433019854863
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 pair"
+    - rid: 7453110433019854864
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 percent"
+    - rid: 7453110433019854865
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 pick"
+    - rid: 7453110433019854866
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 pick2"
+    - rid: 7453110433019854867
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 pick3"
+    - rid: 7453110433019854868
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 pick4"
+    - rid: 7453110433019854869
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 place"
+    - rid: 7453110433019854870
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 press a"
+    - rid: 7453110433019854871
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 recorded"
+    - rid: 7453110433019854872
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 rest"
+    - rid: 7453110433019854873
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 sickle"
+    - rid: 7453110433019854874
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 spade"
+    - rid: 7453110433019854875
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 stand"
+    - rid: 7453110433019854876
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 station"
+    - rid: 7453110433019854877
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 take"
+    - rid: 7453110433019854878
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 right"
+    - rid: 7453110433019854879
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 unknown"
+    - rid: 7453110433019854880
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 use"
+    - rid: 7453110433019854881
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 visit"
+    - rid: 7453110433019854882
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 water"
+    - rid: 7453110433019854883
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest aim \xB7 wound"
+    - rid: 7453110433019854884
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest first \xB7 question"
+    - rid: 7453110433019854885
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest first \xB7 teleport"
+    - rid: 7453110433019854886
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest first \xB7 walk"
+    - rid: 7453110433019854887
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest grip \xB7 break"
+    - rid: 7453110433019854888
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest grip \xB7 mine"
+    - rid: 7453110433019854889
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest grip \xB7 pick up"
+    - rid: 7453110433019854890
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest grip \xB7 stop"
+    - rid: 7453110433019854891
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 action"
+    - rid: 7453110433019854892
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 aim"
+    - rid: 7453110433019854893
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 belt"
+    - rid: 7453110433019854894
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 both"
+    - rid: 7453110433019854896
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 click"
+    - rid: 7453110433019854897
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 down"
+    - rid: 7453110433019854899
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 fly"
+    - rid: 7453110433019854900
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 left"
+    - rid: 7453110433019854901
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 one"
+    - rid: 7453110433019854902
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 open"
+    - rid: 7453110433019854903
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 reset"
+    - rid: 7453110433019854904
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 reset done"
+    - rid: 7453110433019854905
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 right"
+    - rid: 7453110433019854906
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 right menu"
+    - rid: 7453110433019854907
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 run"
+    - rid: 7453110433019854908
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 single"
+    - rid: 7453110433019854909
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 single teleport"
+    - rid: 7453110433019854910
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 single walk"
+    - rid: 7453110433019854911
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 step"
+    - rid: 7453110433019854912
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 stick"
+    - rid: 7453110433019854913
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 take"
+    - rid: 7453110433019854914
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 teleport"
+    - rid: 7453110433019854915
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 title"
+    - rid: 7453110433019854916
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 turn"
+    - rid: 7453110433019854917
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 turn short"
+    - rid: 7453110433019854918
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 up"
+    - rid: 7453110433019854919
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 use"
+    - rid: 7453110433019854920
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 walk"
+    - rid: 7453110433019854921
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest guide \xB7 wrist"
+    - rid: 7453110433019854922
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 already fed"
+    - rid: 7453110433019854923
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 cannot place"
+    - rid: 7453110433019854924
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 empty hand drinks"
+    - rid: 7453110433019854925
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 growing"
+    - rid: 7453110433019854926
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 hostile near"
+    - rid: 7453110433019854927
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 move closer"
+    - rid: 7453110433019854928
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 needs striker"
+    - rid: 7453110433019854929
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 needs tool"
+    - rid: 7453110433019854930
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 needs water"
+    - rid: 7453110433019854931
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 no benefit"
+    - rid: 7453110433019854932
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 occupied"
+    - rid: 7453110433019854933
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 panel open"
+    - rid: 7453110433019854934
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 recovering"
+    - rid: 7453110433019854935
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 restore water"
+    - rid: 7453110433019854936
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 retreating"
+    - rid: 7453110433019854937
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 stand first"
+    - rid: 7453110433019854938
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest hint \xB7 working"
+    - rid: 7453110433019854939
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 amount"
+    - rid: 7453110433019854940
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 both"
+    - rid: 7453110433019854941
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 captions"
+    - rid: 7453110433019854942
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 close"
+    - rid: 7453110433019854943
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 controllers"
+    - rid: 7453110433019854944
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 dark"
+    - rid: 7453110433019854945
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 debug"
+    - rid: 7453110433019854946
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 fast"
+    - rid: 7453110433019854947
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 format"
+    - rid: 7453110433019854948
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 height"
+    - rid: 7453110433019854949
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 large"
+    - rid: 7453110433019854950
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 left"
+    - rid: 7453110433019854951
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 light"
+    - rid: 7453110433019854952
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 master"
+    - rid: 7453110433019854953
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 medium"
+    - rid: 7453110433019854954
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 memories"
+    - rid: 7453110433019854955
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 missing"
+    - rid: 7453110433019854956
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 move"
+    - rid: 7453110433019854957
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 music"
+    - rid: 7453110433019854958
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 next"
+    - rid: 7453110433019854959
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 normal"
+    - rid: 7453110433019854960
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 off"
+    - rid: 7453110433019854961
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 on"
+    - rid: 7453110433019854962
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 pace"
+    - rid: 7453110433019854963
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 play"
+    - rid: 7453110433019854964
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 previous"
+    - rid: 7453110433019854965
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 real"
+    - rid: 7453110433019854966
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 reduce"
+    - rid: 7453110433019854967
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 reset"
+    - rid: 7453110433019854968
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 right"
+    - rid: 7453110433019854969
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 shade"
+    - rid: 7453110433019854970
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 shade help"
+    - rid: 7453110433019854971
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 size"
+    - rid: 7453110433019854972
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 slow"
+    - rid: 7453110433019854973
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 small"
+    - rid: 7453110433019854974
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 smooth"
+    - rid: 7453110433019854975
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 smooth degrees"
+    - rid: 7453110433019854976
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 snap"
+    - rid: 7453110433019854977
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 snap degrees"
+    - rid: 7453110433019854978
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 sound"
+    - rid: 7453110433019854979
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 sound help"
+    - rid: 7453110433019854980
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 standard"
+    - rid: 7453110433019854981
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 strong"
+    - rid: 7453110433019854982
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 swap"
+    - rid: 7453110433019854983
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 swap help"
+    - rid: 7453110433019854984
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 swing"
+    - rid: 7453110433019854985
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 teleport"
+    - rid: 7453110433019854986
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 textures"
+    - rid: 7453110433019854987
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 title"
+    - rid: 7453110433019854988
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 turn"
+    - rid: 7453110433019854989
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 vibration"
+    - rid: 7453110433019854990
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 voices"
+    - rid: 7453110433019854991
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 walk"
+    - rid: 7453110433019854992
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest preferences \xB7 world"
+    - rid: 7453110433019854993
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 awaiting host world snapshot"
+    - rid: 7453110433019854994
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 bucket rejected"
+    - rid: 7453110433019854995
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 crafting rejected"
+    - rid: 7453110433019854996
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 death drop cooldown"
+    - rid: 7453110433019854997
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 duplicate request"
+    - rid: 7453110433019854998
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 game mode rejected"
+    - rid: 7453110433019854999
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 harvest rejected"
+    - rid: 7453110433019855000
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 host only authority operation"
+    - rid: 7453110433019855001
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 invalid transfer"
+    - rid: 7453110433019855002
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 inventory full"
+    - rid: 7453110433019855003
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 missing recipe"
+    - rid: 7453110433019855004
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 mutation rejected"
+    - rid: 7453110433019855005
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 no consumable benefit"
+    - rid: 7453110433019855006
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 not a station"
+    - rid: 7453110433019855007
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 not bucket use"
+    - rid: 7453110433019855008
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 not consumable"
+    - rid: 7453110433019855009
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 not placeable"
+    - rid: 7453110433019855010
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 not plantable"
+    - rid: 7453110433019855011
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 not strippable"
+    - rid: 7453110433019855012
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 not tillable"
+    - rid: 7453110433019855013
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 out of reach"
+    - rid: 7453110433019855014
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 pending request limit reached"
+    - rid: 7453110433019855015
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 placement rejected"
+    - rid: 7453110433019855016
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 plant rejected"
+    - rid: 7453110433019855017
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 repair rejected"
+    - rid: 7453110433019855018
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 shared crate empty"
+    - rid: 7453110433019855019
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 station rejected"
+    - rid: 7453110433019855020
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 strip rejected"
+    - rid: 7453110433019855021
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 till rejected"
+    - rid: 7453110433019855022
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest refused \xB7 till requires water"
+    - rid: 7453110433019855023
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 changed"
+    - rid: 7453110433019855024
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 wait host"
+    - rid: 7453110433019855025
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 apply tool"
+    - rid: 7453110433019855026
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 bandage"
+    - rid: 7453110433019855027
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 care"
+    - rid: 7453110433019855028
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 change route"
+    - rid: 7453110433019855029
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 close door"
+    - rid: 7453110433019855030
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 compost"
+    - rid: 7453110433019855031
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 drink"
+    - rid: 7453110433019855032
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 drink water"
+    - rid: 7453110433019855033
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 eat"
+    - rid: 7453110433019855034
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 feed"
+    - rid: 7453110433019855035
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 fill"
+    - rid: 7453110433019855036
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 gather"
+    - rid: 7453110433019855037
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 identify"
+    - rid: 7453110433019855038
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 mark exit"
+    - rid: 7453110433019855039
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 open container"
+    - rid: 7453110433019855040
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 open door"
+    - rid: 7453110433019855041
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 open station"
+    - rid: 7453110433019855042
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 place"
+    - rid: 7453110433019855043
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 plant"
+    - rid: 7453110433019855044
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 plant garden"
+    - rid: 7453110433019855045
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 pour"
+    - rid: 7453110433019855046
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 recover pack"
+    - rid: 7453110433019855047
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 restore hearth"
+    - rid: 7453110433019855048
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 retrieve"
+    - rid: 7453110433019855049
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 select"
+    - rid: 7453110433019855050
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 sit"
+    - rid: 7453110433019855051
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 sleep"
+    - rid: 7453110433019855052
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 strike"
+    - rid: 7453110433019855053
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 strip"
+    - rid: 7453110433019855054
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 tend"
+    - rid: 7453110433019855055
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 till"
+    - rid: 7453110433019855056
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest trigger \xB7 visit"
+    - rid: 7453110433483063296
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 belt"
+    - rid: 7453110433483063297
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 belt one"
+    - rid: 7453110433483063298
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 close"
+    - rid: 7453110433483063299
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 fly"
+    - rid: 7453110433483063300
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 left"
+    - rid: 7453110433483063301
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 menu"
+    - rid: 7453110433483063302
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 pack"
+    - rid: 7453110433483063303
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 right"
+    - rid: 7453110433483063304
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 swim"
+    - rid: 7453110433483063305
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 take"
+    - rid: 7453110433483063306
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 take one"
+    - rid: 7453110433483063307
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 teleport"
+    - rid: 7453110433483063308
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 turn"
+    - rid: 7453110433483063309
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 use"
+    - rid: 7453110433483063310
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 use one"
+    - rid: 7453110433483063311
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 walk"
+    - rid: 7453110433483063312
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 wrist"
+    - rid: 7453110433483063313
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 wrist one"
+    - rid: 7453110433483063314
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest world \xB7 fewer"
+    - rid: 7453110433483063315
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest world \xB7 more"
+    - rid: 7453110433483063316
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: A new world's number. {0} is the first unused positive number.
+    - rid: 7453110433483063317
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest world \xB7 size"
+    - rid: 7453110433483063318
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 air"
+    - rid: 7453110433937620992
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 again"
+    - rid: 7453110433937620993
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 all"
+    - rid: 7453110433937620994
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 amount"
+    - rid: 7453110433937620995
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 belt"
+    - rid: 7453110433937620996
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 cancel choice"
+    - rid: 7453110433937620997
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 choose well"
+    - rid: 7453110433937620998
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 deposit"
+    - rid: 7453110433937620999
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 drop"
+    - rid: 7453110433937621000
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 eat"
+    - rid: 7453110433937621001
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 empty"
+    - rid: 7453110433937621002
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 equip"
+    - rid: 7453110433937621003
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 fuel"
+    - rid: 7453110433937621004
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 input"
+    - rid: 7453110433937621005
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 inspect"
+    - rid: 7453110433937621006
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 intent"
+    - rid: 7453110433937621007
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 into fuel"
+    - rid: 7453110433937621008
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 into input"
+    - rid: 7453110433937621009
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 output"
+    - rid: 7453110433937621010
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 protect"
+    - rid: 7453110433937621011
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 put fuel"
+    - rid: 7453110433937621012
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 put here"
+    - rid: 7453110433937621013
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 put input"
+    - rid: 7453110433937621014
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 remove"
+    - rid: 7453110433937621015
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 select"
+    - rid: 7453110433937621016
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 store"
+    - rid: 7453110433937621017
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 store here"
+    - rid: 7453110433937621018
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 take"
+    - rid: 7453110433937621019
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 take here"
+    - rid: 7453110433937621020
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 to belt"
+    - rid: 7453110433937621021
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 unusable"
+    - rid: 7453110433937621022
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 wear"
+    - rid: 7453110433937621023
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest value \xB7 survival command failure drop protected"
+    - rid: 7453110434103296000
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 all"
+    - rid: 7453110434103296001
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 at"
+    - rid: 7453110434103296002
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 counts"
+    - rid: 7453110434103296003
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 every"
+    - rid: 7453110434103296004
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 fire"
+    - rid: 7453110434103296005
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 forge"
+    - rid: 7453110434103296006
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 hand"
+    - rid: 7453110434103296007
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 kiln"
+    - rid: 7453110434103296008
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 mend"
+    - rid: 7453110434103296009
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 none"
+    - rid: 7453110434103296010
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 prep"
+    - rid: 7453110434103296011
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 ready"
+    - rid: 7453110434103296012
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 table"
+    - rid: 7453110434316419072
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 cancel"
+    - rid: 7453110434316419073
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 change"
+    - rid: 7453110434316419074
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 first"
+    - rid: 7453110434316419075
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 fly"
+    - rid: 7453110434316419076
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 host"
+    - rid: 7453110434316419077
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 invalid"
+    - rid: 7453110434316419078
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 land"
+    - rid: 7453110434316419079
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 no space"
+    - rid: 7453110434316419080
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 offline"
+    - rid: 7453110434316419081
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 paste"
+    - rid: 7453110434316419082
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 pick"
+    - rid: 7453110434316419083
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 replacing with"
+    - rid: 7453110434316419084
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 ruin"
+    - rid: 7453110434316419085
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 second"
+    - rid: 7453110434316419086
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 select"
+    - rid: 7453110434316419087
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 selection"
+    - rid: 7453110434316419088
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 tree"
+    - rid: 7453110434316419089
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 whole"

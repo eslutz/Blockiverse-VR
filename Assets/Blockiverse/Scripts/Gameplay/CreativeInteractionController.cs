@@ -7,16 +7,19 @@ using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    public sealed class CreativeInteractionController : MonoBehaviour
+    public sealed partial class CreativeInteractionController : MonoBehaviour
     {
         // Forwards the canonical value in Core so the host-side authority check in
         // Blockiverse.Networking (which cannot reference Gameplay) enforces the same reach.
         public const float MaxBlockInteractionReachMeters =
             BlockiverseInteractionLimits.MaxBlockInteractionReachMeters;
 
-        readonly List<SetBlockCommand> undoStack = new();
-        // Undone edits eligible for redo (§12.1); cleared whenever a fresh edit lands.
-        readonly List<SetBlockCommand> redoStack = new();
+        public WorldEditService Edits { get; } = new();
+        readonly HashSet<uint> pendingEdits = new();
+        uint pendingReplay;
+        public event Action<uint, bool> LocalEditCompleted;
+        public event Action PendingEditsReset;
+        public BlockId? SelectedBlock => hotbar != null ? hotbar.SelectedBlockId : null;
 
         VoxelWorld world;
         BlockRegistry registry;
@@ -26,17 +29,14 @@ namespace Blockiverse.Gameplay
         BlockMutationAuthority mutationAuthority;
         MultiplayerChunkAuthoritySync chunkAuthoritySync;
         Func<BlockPosition, bool> playerOccupancyPredicate;
-        bool blockEditingEnabled = true;
 
         public BlockMutationAuthority MutationAuthority => mutationAuthority;
         public BlockMutationResult LastMutationResult { get; private set; }
-        public bool BlockEditingEnabled => blockEditingEnabled;
-        public int UndoHistoryCount => undoStack.Count;
-        public int RedoHistoryCount => redoStack.Count;
+        public int UndoHistoryCount => Edits.UndoCount;
+        public int RedoHistoryCount => Edits.RedoCount;
 
         /// <summary>Raised after a block mutation is locally applied so presentation systems (audio, haptics) can react.</summary>
         public event Action<BlockChange> BlockMutationApplied;
-        public event Action<bool> BlockEditingEnabledChanged;
 
         public void Configure(
             VoxelWorld voxelWorld,
@@ -52,10 +52,20 @@ namespace Blockiverse.Gameplay
             world = voxelWorld ?? throw new ArgumentNullException(nameof(voxelWorld));
             registry = blockRegistry ?? throw new ArgumentNullException(nameof(blockRegistry));
             hotbar = creativeHotbar;
+            if (placementPreview != preview) ReleaseHandPreviews();
             placementPreview = preview;
             worldRenderer = renderer;
             mutationAuthority = authority ?? BlockMutationAuthority.CreateHost(world, registry);
-            chunkAuthoritySync = authoritySync;
+            if (chunkAuthoritySync != authoritySync)
+            {
+                StopObserving();
+                chunkAuthoritySync = authoritySync;
+                if (chunkAuthoritySync != null)
+                {
+                    chunkAuthoritySync.LocalMutationCompleted += OnLocalMutation;
+                    chunkAuthoritySync.LocalMutationsReset += CancelRequests;
+                }
+            }
 
             if (worldChanged)
                 ResetEditHistory();
@@ -63,21 +73,21 @@ namespace Blockiverse.Gameplay
 
         public void ConfigurePlayerOccupancy(Func<BlockPosition, bool> occupancyPredicate)
         {
-            playerOccupancyPredicate = occupancyPredicate;
+            playerOccupancyPredicate = Edits.History.Occupied = occupancyPredicate;
         }
 
         public void ReleasePlayerOccupancy(Func<BlockPosition, bool> occupancyPredicate)
         {
             if (playerOccupancyPredicate == occupancyPredicate)
-                playerOccupancyPredicate = null;
+                playerOccupancyPredicate = Edits.History.Occupied = null;
         }
 
         public void ResetEditHistory()
         {
-            undoStack.Clear();
-            redoStack.Clear();
-            CurrentTarget = null;
-            placementPreview?.Hide();
+            CancelRequests();
+            Edits.Reset();
+            CancelTool();
+            HidePreview();
         }
 
         public static BlockPosition ComputePlacementPosition(BlockPosition targetPosition, Vector3 faceNormal)
@@ -129,9 +139,6 @@ namespace Blockiverse.Gameplay
             if (!BlockiverseRuntimeState.AllowWorldInput)
                 return RejectWorldInputBlocked(position);
 
-            if (!blockEditingEnabled)
-                return RejectBlockEditingDisabled(position);
-
             return TryMutate(position, BlockRegistry.Air, pushUndo: true);
         }
 
@@ -166,9 +173,6 @@ namespace Blockiverse.Gameplay
             if (!BlockiverseRuntimeState.AllowWorldInput)
                 return RejectWorldInputBlocked(position);
 
-            if (!blockEditingEnabled)
-                return RejectBlockEditingDisabled(position);
-
             if (hotbar == null || !CanPlaceBlock(position, hotbar.SelectedBlockId))
                 return false;
 
@@ -182,14 +186,11 @@ namespace Blockiverse.Gameplay
 
         public bool CanPlaceBlock(BlockPosition position) => CanPlaceBlock(position, hotbar?.SelectedBlockId ?? BlockRegistry.Air);
 
-        bool CanPlaceBlock(BlockPosition position, BlockId block)
+        public bool CanPlaceBlock(BlockPosition position, BlockId block)
         {
             EnsureConfigured();
 
             if (!BlockiverseRuntimeState.AllowWorldInput)
-                return false;
-
-            if (!blockEditingEnabled)
                 return false;
 
             if (!world.Contains(position))
@@ -220,127 +221,81 @@ namespace Blockiverse.Gameplay
             return targetPosition.Y == feetY || (!crouching && targetPosition.Y == playerHeadPosition.Y);
         }
 
-        public bool UndoLast()
+        public bool UndoLast() => Replay(true) is WorldEditResult.Success or WorldEditResult.Pending;
+        public bool RedoLast() => Replay(false) is WorldEditResult.Success or WorldEditResult.Pending;
+
+        public WorldEditResult Replay(bool undo, bool fromTools = false, bool offline = true)
         {
             EnsureConfigured();
-
-            if (!BlockiverseRuntimeState.AllowWorldInput)
+            if (!fromTools && !BlockiverseRuntimeState.AllowWorldInput)
             {
-                BlockPosition position = undoStack.Count > 0 ? undoStack[undoStack.Count - 1].Position : default;
-                return RejectWorldInputBlocked(position);
+                RejectWorldInputBlocked(default);
+                return WorldEditResult.Unavailable;
             }
-
-            if (!blockEditingEnabled)
-            {
-                BlockPosition position = undoStack.Count > 0 ? undoStack[undoStack.Count - 1].Position : default;
-                return RejectBlockEditingDisabled(position);
-            }
-
-            if (undoStack.Count == 0)
-                return false;
-
-            SetBlockCommand command = undoStack[undoStack.Count - 1];
-
-            ChunkAuthorityBoundary boundary = ResolveEffectiveBoundary();
-
-            if (!boundary.CanCommitMutations)
-            {
-                LastMutationResult = BlockMutationResult.Reject(
-                    BlockMutationRejectionReason.ClientCannotCommitAuthoritativeState,
-                    ChunkCoordinate.FromBlockPosition(command.Position, world.ChunkSize),
-                    "Clients must request host validation instead of undoing authoritative chunk mutations locally.");
-                return false;
-            }
-
-            BlockChange appliedChange = command.AppliedChange;
-            var undoRequest = new BlockMutationRequest(
-                boundary.LocalClientId,
-                appliedChange.Position,
-                appliedChange.PreviousBlock,
-                expectedCurrentBlock: appliedChange.NewBlock);
-
-            BlockMutationResult result = SubmitMutation(undoRequest, out SetBlockCommand undoCommand, out bool requestSentToHost);
-            LastMutationResult = result;
-
-            if (!result.Accepted)
-                return requestSentToHost;
-
-            undoStack.RemoveAt(undoStack.Count - 1);
-
-            // The undone edit becomes redoable until a fresh edit invalidates the branch.
-            if (redoStack.Count >= GameModeConstants.CreativeUndoHistoryLimit)
-                redoStack.RemoveAt(0);
-            redoStack.Add(command);
-
-            RebuildChangedChunks();
-
-            if (undoCommand.HasAppliedChange)
-                BlockMutationApplied?.Invoke(undoCommand.AppliedChange);
-
-            return true;
+            if (pendingEdits.Count > 0 || pendingReplay != 0) return WorldEditResult.Unavailable;
+            return Edits.History.Replay(world, undo, ReplayBlock, offline &&
+                (chunkAuthoritySync == null || !chunkAuthoritySync.IsClientRequestMode));
         }
 
-        // Re-applies the most recently undone edit (§12.1 redo).
-        public bool RedoLast()
+        WorldEditResult ReplayBlock(BlockChange edit)
         {
-            EnsureConfigured();
-
-            if (!BlockiverseRuntimeState.AllowWorldInput)
-            {
-                BlockPosition position = redoStack.Count > 0 ? redoStack[redoStack.Count - 1].Position : default;
-                return RejectWorldInputBlocked(position);
-            }
-
-            if (!blockEditingEnabled)
-            {
-                BlockPosition position = redoStack.Count > 0 ? redoStack[redoStack.Count - 1].Position : default;
-                return RejectBlockEditingDisabled(position);
-            }
-
-            if (redoStack.Count == 0)
-                return false;
-
-            SetBlockCommand command = redoStack[redoStack.Count - 1];
-
-            ChunkAuthorityBoundary boundary = ResolveEffectiveBoundary();
-            if (!boundary.CanCommitMutations)
-            {
-                LastMutationResult = BlockMutationResult.Reject(
-                    BlockMutationRejectionReason.ClientCannotCommitAuthoritativeState,
-                    ChunkCoordinate.FromBlockPosition(command.Position, world.ChunkSize),
-                    "Clients must request host validation instead of redoing authoritative chunk mutations locally.");
-                return false;
-            }
-
-            BlockChange appliedChange = command.AppliedChange;
-            var redoRequest = new BlockMutationRequest(
-                boundary.LocalClientId,
-                appliedChange.Position,
-                appliedChange.NewBlock,
-                expectedCurrentBlock: appliedChange.PreviousBlock);
-
-            BlockMutationResult result = SubmitMutation(redoRequest, out SetBlockCommand redoCommand, out bool requestSentToHost);
+            var request = new BlockMutationRequest(ResolveEffectiveBoundary().LocalClientId,
+                edit.Position, edit.NewBlock, edit.PreviousBlock);
+            var result = SubmitMutation(request, out var command, out var sent);
             LastMutationResult = result;
-
-            if (!result.Accepted)
-                return requestSentToHost;
-
-            redoStack.RemoveAt(redoStack.Count - 1);
-
-            if (undoStack.Count >= GameModeConstants.CreativeUndoHistoryLimit)
-                undoStack.RemoveAt(0);
-            undoStack.Add(command);
-
+            if (sent)
+            {
+                pendingReplay = result.RpcRequestId;
+                return WorldEditResult.Pending;
+            }
+            if (!result.Accepted) return WorldEditResult.Conflict;
             RebuildChangedChunks();
-
-            if (redoCommand.HasAppliedChange)
-                BlockMutationApplied?.Invoke(redoCommand.AppliedChange);
-
-            return true;
+            if (command.HasAppliedChange) BlockMutationApplied?.Invoke(command.AppliedChange);
+            return WorldEditResult.Success;
         }
 
-        // The block the interaction ray currently points at (null when nothing is targeted).
-        // Consumed by the creative tools panel for corner selection / pick-block.
+        void OnLocalMutation(uint id, bool accepted, BlockChange change)
+        {
+            if (id == 0) return;
+            if (id == pendingReplay)
+            {
+                pendingReplay = 0;
+                Edits.History.Acknowledge(accepted);
+            }
+            else if (pendingEdits.Remove(id))
+            {
+                if (accepted) Edits.History.RecordBlock(change);
+            }
+            else return;
+
+            LocalEditCompleted?.Invoke(id, accepted);
+            if (accepted) BlockMutationApplied?.Invoke(change);
+        }
+
+        void CancelRequests()
+        {
+            pendingEdits.Clear();
+            pendingReplay = 0;
+            Edits.History.Acknowledge(false);
+            PendingEditsReset?.Invoke();
+        }
+
+        void StopObserving()
+        {
+            if (chunkAuthoritySync != null)
+            {
+                chunkAuthoritySync.LocalMutationCompleted -= OnLocalMutation;
+                chunkAuthoritySync.LocalMutationsReset -= CancelRequests;
+            }
+            CancelRequests();
+        }
+
+        void OnDestroy()
+        {
+            StopObserving();
+            ReleaseHandPreviews();
+        }
+
         public BlockPosition? CurrentTarget { get; private set; }
 
         public bool TryGetBlock(BlockPosition position, out BlockId block)
@@ -362,7 +317,7 @@ namespace Blockiverse.Gameplay
             if (placementPreview == null)
                 return;
 
-            if (!BlockiverseRuntimeState.AllowWorldInput || !blockEditingEnabled)
+            if (!BlockiverseRuntimeState.AllowWorldInput)
             {
                 placementPreview?.Hide();
                 return;
@@ -398,26 +353,8 @@ namespace Blockiverse.Gameplay
         public void HidePreview(BlockPosition? aimedTarget = null)
         {
             CurrentTarget = aimedTarget;
-            placementPreview?.Hide();
-        }
-
-        public bool ToggleBlockEditingEnabled()
-        {
-            SetBlockEditingEnabled(!blockEditingEnabled);
-            return blockEditingEnabled;
-        }
-
-        public void SetBlockEditingEnabled(bool enabled)
-        {
-            if (blockEditingEnabled == enabled)
-                return;
-
-            blockEditingEnabled = enabled;
-
-            if (!blockEditingEnabled)
-                HidePreview();
-
-            BlockEditingEnabledChanged?.Invoke(blockEditingEnabled);
+            HideHandPreviews();
+            if (placementPreview != null) placementPreview.Hide();
         }
 
         void EnsureConfigured()
@@ -431,24 +368,20 @@ namespace Blockiverse.Gameplay
             if (!BlockiverseRuntimeState.AllowWorldInput)
                 return RejectWorldInputBlocked(position);
 
-            if (!blockEditingEnabled)
-                return RejectBlockEditingDisabled(position);
+            if (Edits.History.Waiting)
+            {
+                LastMutationResult = BlockMutationResult.Reject(BlockMutationRejectionReason.PendingRequestLimitReached,
+                    ChunkCoordinate.FromBlockPosition(position, world.ChunkSize), "Wait for the previous undo or redo.");
+                return false;
+            }
 
             BlockMutationRequest request = CreateMutationRequest(position, newBlock);
             BlockMutationResult result = SubmitMutation(request, out SetBlockCommand command, out bool requestSentToHost);
             LastMutationResult = result;
 
-            if (!result.Accepted)
-                return requestSentToHost;
-
-            if (pushUndo)
-            {
-                if (undoStack.Count >= GameModeConstants.CreativeUndoHistoryLimit)
-                    undoStack.RemoveAt(0);
-                undoStack.Add(command);
-                // A fresh edit invalidates the redo branch (standard undo/redo semantics).
-                redoStack.Clear();
-            }
+            if (requestSentToHost && pushUndo) pendingEdits.Add(result.RpcRequestId);
+            if (!result.Accepted) return requestSentToHost;
+            if (pushUndo && command.HasAppliedChange) Edits.History.RecordBlock(command.AppliedChange);
 
             RebuildChangedChunks();
 
@@ -456,15 +389,6 @@ namespace Blockiverse.Gameplay
                 BlockMutationApplied?.Invoke(command.AppliedChange);
 
             return true;
-        }
-
-        bool RejectBlockEditingDisabled(BlockPosition position)
-        {
-            LastMutationResult = BlockMutationResult.Reject(
-                BlockMutationRejectionReason.BlockEditingDisabled,
-                ChunkCoordinate.FromBlockPosition(position, world.ChunkSize),
-                "Block editing is disabled.");
-            return false;
         }
 
         bool RejectWorldInputBlocked(BlockPosition position)

@@ -34,7 +34,7 @@ namespace Blockiverse.Tests.EditMode
             {
             }
 
-            public void ShowWorldDetails(WorldSaveSummary save)
+            public void SelectSave(WorldSaveSummary save)
             {
             }
 
@@ -50,14 +50,14 @@ namespace Blockiverse.Tests.EditMode
             {
             }
 
+            public void ClearNewWorldDraft() { }
             public void ResetNewWorldScreen()
             {
             }
 
             public NewWorldConfig PendingNewWorldConfig => null;
             public WorldSaveSummary? PendingLoadSave => null;
-            public WorldSaveSummary? PendingDetailsSave => null;
-            public string PendingDetailsRenameText => string.Empty;
+            public string PendingRenameText => string.Empty;
 
             public bool IsStationOpenAt(BlockPosition position) => false;
 
@@ -120,7 +120,7 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(typeof(TitleScreenController), MenuActions.TitleScreen, 900, 576)]
         [TestCase(typeof(PauseScreenController), MenuActions.PauseScreen, 900, 650)]
         [TestCase(typeof(DeathScreenController), MenuActions.DeathScreen, 670, 420)]
-        [TestCase(typeof(SettingsHubScreenController), MenuActions.SettingsScreen, 670, 660)]
+        [TestCase(typeof(ComfortSettingsScreenController), MenuActions.SettingsScreen, 1160, 808)]
         public void ScreenAttributesDeclareTheCanonicalRoutesAndDocuments(
             Type controllerType, string expectedScreenId, int expectedWidth, int expectedHeight)
         {
@@ -170,7 +170,7 @@ namespace Blockiverse.Tests.EditMode
             controller.SetActionMenu(
                 BlockiverseProject.ProductName,
                 MenuActions.Title(hasLatestSave: true, hasAnySave: true, canQuit: true));
-            Assert.That(root.Query<Button>().ToList(), Has.Count.EqualTo(6));
+            Assert.That(root.Query<Button>().ToList(), Has.Count.EqualTo(7));
 
             IReadOnlyList<MenuAction> minimal = MenuActions.Title(hasLatestSave: false, hasAnySave: false, canQuit: false);
             controller.SetActionMenu(BlockiverseProject.ProductName, minimal);
@@ -179,7 +179,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(buttons, Has.Count.EqualTo(minimal.Count));
             // Surplus buttons do not exist at all in the UI Toolkit port (the uGUI menu merely
             // deactivated them).
-            Assert.That(root.Q<Button>("bv-action-3"), Is.Null);
+            Assert.That(root.Q<Button>("bv-action-4"), Is.Null);
             Assert.That(buttons[0].text, Is.EqualTo(minimal[0].Label));
         }
 
@@ -204,24 +204,25 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void PauseScreenPressForwardsTheActionRequestedEvent()
+        public void PauseScreenPressReplacesMenuWithPackAndReturnsDirectlyToTheWorld()
         {
             (BlockiverseMenuController menuController, UiToolkitMenuHost host) = CreateMenuControllerWithHost();
             PauseScreenController controller = CreateScreen<PauseScreenController>();
             AttachFreshTree(controller);
             controller.ConfigureHost(host);
-            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canToggleMode: false, canOpenCreativeTools: false));
+            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canOpenCreativeTools: false));
 
-            var requested = new List<string>();
-            menuController.ActionRequested += requested.Add;
-
-            controller.PressAction(MenuActions.PauseSaveGame);
-            Assert.That(requested, Is.EqualTo(new[] { MenuActions.PauseSaveGame }));
-
-            // Negative control: a null or empty press must not dispatch anything.
+            menuController.EnterGameplay();
+            menuController.OnMenuPressed();
+            Assert.That(menuController.Router.IsGamePaused, Is.True);
+            controller.PressAction(MenuActions.MenuPack);
+            Assert.That(menuController.IsActiveScreen(MenuActions.InventoryScreen), Is.True);
+            Assert.That(menuController.Router.IsGamePaused, Is.False);
+            Assert.That(menuController.Router.ScreenDepth, Is.EqualTo(2));
             controller.PressAction(null);
             controller.PressAction(string.Empty);
-            Assert.That(requested, Has.Count.EqualTo(1));
+            menuController.CloseInventoryScreen();
+            Assert.That(menuController.Router.AllowWorldInput, Is.True);
         }
 
         [Test]
@@ -265,27 +266,19 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void SettingsHubScreenRendersTheHubListAndOpensTheComfortScreen()
+        public void SettingsIsOneRouteWithPlayAndSoundAndOneBackAction()
         {
-            (BlockiverseMenuController menuController, UiToolkitMenuHost host) = CreateMenuControllerWithHost();
-            SettingsHubScreenController controller = CreateScreen<SettingsHubScreenController>();
-            VisualElement root = AttachFreshTree(controller);
-            controller.ConfigureHost(host);
-
-            // Settings became a factory when the debug-overlay row started reporting its own state
-            // in its label; the list is captured once here so the assertions compare against the
-            // same instance the screen was given.
-            IReadOnlyList<MenuAction> actions = MenuActions.Settings(debugOverlayEnabled: false);
-            controller.SetActionMenu("Settings", actions);
-
-            List<Button> buttons = root.Query<Button>().ToList();
-            Assert.That(buttons, Has.Count.EqualTo(actions.Count));
-            for (int i = 0; i < actions.Count; i++)
-                Assert.That(buttons[i].text, Is.EqualTo(actions[i].Label));
-
-            controller.PressAction(MenuActions.SettingsOpenComfort);
-
-            Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.ComfortSettingsScreen));
+            var (menu, host) = CreateMenuControllerWithHost();
+            var settings = CreateScreen<ComfortSettingsScreenController>();
+            settings.ConfigureHost(host);
+            var root = AttachFreshTree(settings);
+            menu.DispatchAction(MenuActions.TitleSettings);
+            Assert.That(menu.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.SettingsScreen));
+            Assert.That(menu.Router.ScreenDepth, Is.EqualTo(2));
+            Assert.That(root.Q<Button>("bv-setting-play"), Is.Not.Null);
+            Assert.That(root.Q<Button>("bv-setting-sound"), Is.Not.Null);
+            settings.RequestClose();
+            Assert.That(menu.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.TitleScreen));
         }
 
         // The blank status row collapses instead of holding an empty 56px band open under
@@ -339,17 +332,11 @@ namespace Blockiverse.Tests.EditMode
         public void MenuPushedBeforeAttachRendersOnAttach()
         {
             PauseScreenController controller = CreateScreen<PauseScreenController>();
-            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canToggleMode: true, canOpenCreativeTools: true));
+            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canOpenCreativeTools: true));
 
             VisualElement root = AttachFreshTree(controller);
 
             Assert.That(root.Q<Label>("bv-title").text, Is.EqualTo("Paused"));
-
-            // 7. A "Screens" row briefly lived here (2026-08-25) as the guaranteed route into
-            // inventory, crafting, the shared crate and the block catalog, but the support grip
-            // (formerly the Creative quick block menu's toggle) opens the same hub directly and
-            // more reliably — reachable without pausing at all — so the pause row was retired
-            // rather than kept as a second, weaker path to the identical destination.
             Assert.That(root.Query<Button>().ToList(), Has.Count.EqualTo(7));
         }
 
@@ -363,7 +350,7 @@ namespace Blockiverse.Tests.EditMode
                 MenuActions.Title(hasLatestSave: true, hasAnySave: true, canQuit: true));
 
             Assert.That(controller.CallbackRegistrationBalance, Is.EqualTo(1));
-            Assert.That(firstRoot.Query<Button>().ToList(), Has.Count.EqualTo(6));
+            Assert.That(firstRoot.Query<Button>().ToList(), Has.Count.EqualTo(7));
 
             VisualElement secondRoot = AttachFreshTree(controller);
 
@@ -371,11 +358,11 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.CallbackRegistrationBalance, Is.EqualTo(1));
             // The cached menu re-renders into the fresh tree without waiting for a new push,
             // and re-attaching the SAME tree again must not duplicate buttons either.
-            Assert.That(secondRoot.Query<Button>().ToList(), Has.Count.EqualTo(6));
+            Assert.That(secondRoot.Query<Button>().ToList(), Has.Count.EqualTo(7));
 
             controller.AttachForTest(secondRoot);
             Assert.That(controller.CallbackRegistrationBalance, Is.EqualTo(1));
-            Assert.That(secondRoot.Query<Button>().ToList(), Has.Count.EqualTo(6));
+            Assert.That(secondRoot.Query<Button>().ToList(), Has.Count.EqualTo(7));
         }
 
         [Test]
@@ -417,7 +404,7 @@ namespace Blockiverse.Tests.EditMode
 
             PauseScreenController controller = CreateScreen<PauseScreenController>();
             VisualElement root = AttachFreshTree(controller);
-            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canToggleMode: false, canOpenCreativeTools: false));
+            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canOpenCreativeTools: false));
 
             Assert.That(root.Query<Button>().ToList()[0].text, Is.EqualTo("Continuar"));
         }

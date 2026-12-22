@@ -80,13 +80,18 @@ namespace Blockiverse.UI
         }
 
         // Pops the top screen. The root screen cannot be popped; returns false when already at root.
-        public bool PopScreen()
+        public bool PopScreen() => PopScreen(closeDialogs: false);
+
+        // Dismissing the owner and its prompts is one navigation change. No
+        // intermediate screen can receive an input or reuse a confirmation.
+        internal bool PopScreen(bool closeDialogs)
         {
             if (screenStack.Count <= 1)
                 return false;
 
             using ProfilerMarker.AutoScope scope = PopScreenMarker.Auto();
 
+            if (closeDialogs) modalStack.Clear();
             screenStack.RemoveAt(screenStack.Count - 1);
             Changed?.Invoke();
             return true;

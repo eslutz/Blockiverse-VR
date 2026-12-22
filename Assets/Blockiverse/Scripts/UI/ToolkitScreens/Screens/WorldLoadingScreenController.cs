@@ -2,13 +2,10 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // Routed world-loading surface (matrix row 7). Deliberately inert: the Overlay placement
-    // profile means the host never enables its input, the router shows it during world
-    // create/load transitions, and EnterGameplay/ShowTitleScreen dismiss it. The startup
-    // splash and its 2.25 s auto-hide timer are a separate uGUI object
-    // (BlockiverseStartupOverlay) and stay uGUI-side this PR — no timer belongs here.
+    // World creation and loading keep this read-only document visible until the router
+    // leaves the transition. The timed startup splash is a separate surface.
     [UiToolkitScreen(MenuActions.WorldLoadingScreen, "Assets/Blockiverse/UI/Documents/WorldLoadingScreen.uxml",
-        900, 500, UiToolkitPlacementProfile.Overlay)]
+        900, 500, UiToolkitPlacementProfile.Overlay, NonInteractive = true)]
     public sealed class WorldLoadingScreenController : UiToolkitScreenController
     {
         Label titleLabel;

@@ -30,6 +30,18 @@ namespace Blockiverse.Editor
         // Targeted generation into the committed Boot scene, without the full Run() (which
         // regenerates the rig prefab and switches the build target). EnsureBootScene also
         // calls EnsureUiToolkitMenus, so a full bootstrap stays equivalent.
+        [MenuItem("Blockiverse/UI Toolkit/Rebuild Controls and Screens")]
+        public static void RebuildControlsAndScreens()
+        {
+            // Regenerate bindings, controller references, colliders and documents together.
+            // Keep unrelated project configuration out of this operation.
+            ConfigureQuestRendererMode();
+            EnsureInputActions();
+            BlockiverseUiToolkitTableBackfill.Apply();
+            EnsureBootScene();
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem("Blockiverse/UI Toolkit/Generate Menu Screens")]
         public static void BootstrapUiToolkitMenus()
         {
@@ -65,10 +77,8 @@ namespace Blockiverse.Editor
             root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             root.transform.localScale = Vector3.one;
 
-            // Scene-wide XRI/UI Toolkit input requirements live under the menus root. The
-            // Phase 1 proof root carries its own copies; the two must not coexist in a
-            // committed scene (the configuration validator flags duplicated managers), which
-            // is one more reason the proof is removed via its menu item before shipping.
+            // Scene-wide XRI/UI Toolkit input requirements live under the menus root, and only
+            // there: the configuration validator flags duplicated managers.
             EnsureUiToolkitInfrastructure(root);
 
             GameObject hostObject = EnsureChild(root.transform, UiToolkitMenuHostName);
@@ -97,8 +107,7 @@ namespace Blockiverse.Editor
 
             foreach (UiToolkitScreenDeclaration declaration in declarations)
             {
-                string documentName = Path.GetFileNameWithoutExtension(declaration.Attribute.DocumentAssetPath);
-                expectedNames.Add(documentName + " Panel");
+                expectedNames.Add(declaration.Attribute.PanelName);
             }
 
             for (int i = hostTransform.childCount - 1; i >= 0; i--)
@@ -156,10 +165,9 @@ namespace Blockiverse.Editor
         {
             UiToolkitScreenAttribute attribute = declaration.Attribute;
             string documentName = Path.GetFileNameWithoutExtension(attribute.DocumentAssetPath);
-            GameObject panelObject = EnsureChild(hostTransform, documentName + " Panel");
+            GameObject panelObject = EnsureChild(hostTransform, attribute.PanelName);
 
-            // BlockiverseInteractable, never Unity layer 5 — the rays raycast VrUiRaycastLayerMask only.
-            panelObject.layer = BlockiverseProject.InteractionLayerIndex;
+            panelObject.layer = BlockiverseProject.PanelLayerIndex;
             panelObject.transform.localPosition = UiToolkitMenuPanelRestPosition;
             panelObject.transform.localRotation = Quaternion.identity;
             panelObject.transform.localScale = Vector3.one * UiToolkitPanelScale;
@@ -190,10 +198,7 @@ namespace Blockiverse.Editor
 
             if (attribute.NonInteractive)
             {
-                // A read-only strip (mining bar, status toast) must never intercept rays: it
-                // shares the routed gameplay screen, so its collider would be enabled the
-                // whole session, floating in front of the player's face on the interaction
-                // layer. No collider at all is the correct shape.
+                // Read-only panels never take a ray. Remove any collider from an older bake.
                 var stale = panelObject.GetComponent<BoxCollider>();
 
                 if (stale != null)
@@ -231,6 +236,9 @@ namespace Blockiverse.Editor
         {
             switch (profile)
             {
+                case UiToolkitPlacementProfile.Target:
+                    placement.ConfigureTarget(null);
+                    break;
                 case UiToolkitPlacementProfile.Hud:
                     placement.Configure(
                         null,

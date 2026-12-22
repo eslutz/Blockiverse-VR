@@ -19,8 +19,10 @@ and liquids.
   on the correct hand. Check light, regular and strong hits against the §6.1 work curve.
 - Check seated reach and single-controller mode on both sides. Resting contact, a
   distant pointer, glide, teleport, UI use and tracking recovery must award no work.
-- Switch to Trigger, try hold and toggle, restart and verify persistence. Check grip
-  pickup, placement, Creative editing and switching methods mid-progress.
+- With Swing enabled and disabled, press either Grip once for one block, again
+  to cancel and hold to tunnel. Check brief aim loss, changing hands, pickup,
+  Trigger use and placement. Check Creative breaking and mixed undo. Restart
+  to confirm the Swing preference.
 - Repeat as a guest after reconnect. Verify matching progress, one drop and one
   durability charge on completion. Check host rejection and interrupted strikes.
 
@@ -410,7 +412,7 @@ because Android rejects only a LOWER code, never an equal one.
 
 Match both the application version and the wire protocol on the host and guest.
 A matching `Application.version` alone is insufficient. This revision uses
-protocol 6. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
+protocol 10. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
 
 The scripted entry point is
 `Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`.
@@ -425,11 +427,32 @@ and launch as separate results. A Quest system controller dialog can prevent
 a successful launch even if installation succeeded. Record any performance
 measurements under `docs/testing/performance/` and keep media local.
 
-For Quest pointer/ray changes, validate the normal development APK in the real game title-menu and New World flow, not a stub diagnostic scene or diagnostic APK. Confirm both Comfort dominant-hand settings:
+For Quest pointer changes use the ordinary game from Title through New World.
+Run [the paired walkthrough](paired-quest-walkthrough.md) with each controller.
 
-- Right-handed mode shows one stable interaction ray from the right controller/tool hand; the support-hand interaction ray remains hidden except while teleport owns a locomotion ray.
-- Left-handed mode shows one stable interaction ray from the left controller/tool hand; the support-hand interaction ray remains hidden except while teleport owns a locomotion ray.
-- Menu hover suppresses block editing for the active ray, missed menu rays use the short menu aim guide, world targeting restores normal line length after the menu is left, routed game menus are direct world-space surfaces with no shared composition Quad, and controller/ray visuals stay on the normal main-camera render path. There is no composition menu cursor to look for: the ray itself is the pointer over a world-space menu.
+- Verify direct world-space menus with no shared composition Quad. Only the
+  startup splash uses a composition layer.
+- Each tracked hand has one guide and at most one dot. A miss has no dot.
+- Keep the same hit through a menu, a wrist control, a visit card in front of
+  a resident, a dialog, a recycled row and a world target. Pass through
+  passive labels and the read-only wrist band. Keep the world behind a
+  routed panel out of reach. Verify one action for one press.
+- Run `UiToolkitBootstrapEditModeTests` and `XrUiToolkitConfigurationEditModeTests`
+  against the generated Boot scene. Exercise real controller events and
+  rendered hits in `NpcVisitCardRayClickPlayModeTests`. A test that directly
+  invokes a menu action cannot establish ray picking or cursor visibility.
+
+For opt-in desktop images, set `BLOCKIVERSE_JOURNAL_PREVIEWS=1` for the
+graphics-enabled PlayMode run. The tracked-input fixture saves 95-degree
+centre-eye frames in `TestResults/Unity/Pointers` and logs the projected
+pixel and depth with `[PointerPreview]`. The Journal fixture uses the
+same camera helper for the player view and orthographic page close-ups
+in `TestResults/Unity/Journal`. The visibility assertions run without
+the export flag. Only the synthetic editor fixtures write these files.
+Manual camera renders can miss Unity’s pre-render event. The tracked
+fixture invokes XRI’s registered line update before sampling each aim.
+It checks the resulting guide start, direction, width and length without
+writing any points or changing controller reach.
 
 Remove any temporary ray diagnostic scenes or build scripts once the issue is reproduced in the real game path. Stub ray worlds are not part of the validation gate.
 

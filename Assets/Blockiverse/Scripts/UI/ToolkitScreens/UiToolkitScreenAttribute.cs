@@ -11,23 +11,20 @@ namespace Blockiverse.UI
         // between anchored menus inherits the visible menu's pose rather than recentering.
         Menu = 0,
 
-        // Gameplay HUD family: rig-relative at a fixed local pose (1.15 m forward,
-        // −0.30 m vertical, 12° pitch), never recentered.
+        // Optional development readout. Player-facing surfaces use the profiles below or Menu.
         Hud = 1,
 
-        // World-loading overlay: placed like Menu but never accepts input.
+        // A temporary display that follows the player independently of a menu's pose.
         Overlay = 2,
 
-        // Wrist-anchored transient panel: parented to the SUPPORT hand (the one that does not
-        // aim), so the dominant hand's ray can reach it. Shown only while the player turns that
-        // wrist toward their face — the "check your watch" gesture — and collapsed the rest of the
-        // time.
-        //
-        // Exists because the FPV report is explicit that inventory-and-crafting entry points
-        // "belong in routed screens", not in permanent chrome, and live validation confirmed the
-        // old always-on action bar read as visual weight nobody looked at. HudLocal* and the
-        // rotation fields below are interpreted relative to the hand anchor rather than the head.
+        // A fixed pose captured by either wrist or by a turn-stick click.
         Wrist = 3,
+
+        // A short-lived line below the central field of view. It never intercepts a ray.
+        Caption = 4,
+
+        // One head-facing, non-pickable readout per world ray.
+        Target = 5,
     }
 
     // Declares a UI Toolkit screen controller to the generation and hosting layers. The
@@ -57,6 +54,8 @@ namespace Blockiverse.UI
 
         // Project-relative UXML path, e.g. "Assets/Blockiverse/UI/Documents/TitleScreen.uxml".
         public string DocumentAssetPath { get; }
+        public string InstanceName { get; set; }
+        public string PanelName => (InstanceName ?? System.IO.Path.GetFileNameWithoutExtension(DocumentAssetPath)) + " Panel";
 
         // Panel size in document pixels. Physical size follows the world-space formula:
         // metres = pixels / PanelSettings.pixelsPerUnit × transform.localScale
@@ -66,28 +65,18 @@ namespace Blockiverse.UI
 
         public UiToolkitPlacementProfile PlacementProfile { get; }
 
-        // Hud- and Wrist-profile panels are parented at this local pose relative to their ANCHOR
-        // (the head for Hud, the support hand for Wrist)
-        // (metres / degrees) instead of being world-placed — the uGUI HUD behaves the same
-        // way: rig-relative, never recentered. Ignored for other profiles. Defaults put a
-        // panel 1.15 m forward at chest-to-eye height with a 12° downward tilt.
+        // The optional development readout uses the legacy head-relative profile.
+        // Runtime wrist, target and caption positions come from their own pose data.
         public Core.HudPanel Panel { get; set; }
         public float HudLocalX { get; set; } = 0f;
         public float HudLocalY { get; set; } = 0f;   // eye level: HudLocal* are HEAD-relative
         public float HudLocalZ { get; set; } = 1.15f;
         public float HudPitchDegrees { get; set; } = 12f;
 
-        // Anchor-local yaw and roll. The HUD family needs neither (a panel that faces the player
-        // head-on wants pitch only), but a wrist panel does: it has to lie along the forearm and
-        // tilt toward the face rather than sit axis-aligned in front of the hand.
         public float HudYawDegrees { get; set; }
         public float HudRollDegrees { get; set; }
 
-        // A panel whose every element is picking-mode Ignore gets NO collider at all: the
-        // HUD-family strips share the routed gameplay screen, and an enabled trigger collider
-        // on the interaction layer would sit in front of the player's face intercepting the
-        // XRI UI ray the whole session (validator: DocumentColliderMissing exempts nothing,
-        // but a read-only strip blocking rays is the worse failure).
+        // Passive documents must have no collider, including while they are visible.
         public bool NonInteractive { get; set; }
     }
 }

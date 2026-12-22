@@ -67,7 +67,8 @@ namespace Blockiverse.UI
         readonly Dictionary<string, string> savePathsBySlot = new(StringComparer.Ordinal);
         float lastSaveTime;
         bool worldTransitionInProgress;
-        Task autoSaveTask;
+        readonly WorldSaveWriter saveWriter = new();
+        Task<DateTime> autoSaveTask;
         string autoSaveWorldName;
 
         internal CreativeWorldManager BoundWorld => worldManager;
@@ -234,24 +235,18 @@ namespace Blockiverse.UI
                 case MenuActions.LoadWorldLoad:
                     LoadSelectedSave();
                     break;
-                case MenuActions.WorldDetailsPlay:
-                    PlayDetailsSave();
+                case MenuActions.LoadWorldRename:
+                    RenameSelectedSave();
                     break;
-                case MenuActions.WorldDetailsRename:
-                    RenameDetailsSave();
+                case MenuActions.LoadWorldDuplicate:
+                    DuplicateSelectedSave();
                     break;
-                case MenuActions.WorldDetailsDuplicate:
-                    DuplicateDetailsSave();
-                    break;
-                case MenuActions.WorldDetailsDeleteRequested:
+                case MenuActions.LoadWorldDeleteRequested:
                     // The menu controller already ran the delete confirmation modal.
-                    DeleteDetailsSave();
+                    DeleteSelectedSave();
                     break;
                 case MenuActions.NewWorldCreate:
                     CreateNewWorld();
-                    break;
-                case MenuActions.PauseSaveGame:
-                    ReportManualSaveStatus(SaveCurrentWorld());
                     break;
             }
         }
@@ -286,7 +281,7 @@ namespace Blockiverse.UI
             // Cleared on the way back to the title, so a creative session cannot leave the
             // permission latched on for whatever world is loaded next.
             if (menuController != null)
-                menuController.ConfigurePauseMenuPermissions(canToggleMode: false, canOpenCreativeTools: false);
+                menuController.ConfigurePauseMenuPermissions(canOpenCreativeTools: false);
 
             SetTransitionLocomotionBlocked(false);
             RefreshSaveList();
@@ -372,10 +367,17 @@ namespace Blockiverse.UI
             }
         }
 
-        void StartAutoSave()
+        public Task<DateTime> RequestMenuSave()
         {
-            if (autoSaveTask != null || worldTransitionInProgress || !OwnsSaveTarget())
-                return;
+            if (worldTransitionInProgress || !OwnsSaveTarget()) return null;
+            CompleteAutoSaveIfReady();
+            return StartAutoSave(fromMenu: true);
+        }
+
+        Task<DateTime> StartAutoSave(bool fromMenu = false)
+        {
+            if ((!fromMenu && autoSaveTask != null) || worldTransitionInProgress || !OwnsSaveTarget())
+                return null;
 
             using ProfilerMarker.AutoScope scope = StartAutoSaveMarker.Auto();
 
@@ -386,16 +388,18 @@ namespace Blockiverse.UI
             try
             {
                 WorldSaveService.WorldSaveSnapshot snapshot = CaptureCurrentWorldSaveSnapshot();
+                var completion = saveWriter.Enqueue(snapshot);
                 autoSaveWorldName = currentWorldName;
-                autoSaveTask = Task.Run(() => new WorldSaveService().Save(snapshot));
+                return autoSaveTask = completion;
             }
             catch (Exception exception)
             {
-                ReportAutoSaveStatus(success: false);
+                ReportAutoSaveStatus(null);
                 BlockiverseLog.Error(
                     BlockiverseLogCategory.Persistence,
                     $"Failed to start autosave world session name={currentWorldName} exception={exception.GetType().Name}",
                     context: this);
+                return null;
             }
         }
 
@@ -408,13 +412,13 @@ namespace Blockiverse.UI
 
             try
             {
-                autoSaveTask.GetAwaiter().GetResult();
+                DateTime written = autoSaveTask.GetAwaiter().GetResult();
                 RefreshSaveList();
-                ReportAutoSaveStatus(success: true);
+                ReportAutoSaveStatus(written);
             }
             catch (Exception exception)
             {
-                ReportAutoSaveStatus(success: false);
+                ReportAutoSaveStatus(null);
                 BlockiverseLog.Error(
                     BlockiverseLogCategory.Persistence,
                     $"Failed to autosave world session name={autoSaveWorldName} exception={exception.GetType().Name}",
@@ -427,20 +431,10 @@ namespace Blockiverse.UI
             }
         }
 
-        void ReportManualSaveStatus(bool success)
+        void ReportAutoSaveStatus(DateTime? written)
         {
             if (menuController != null)
-                menuController.SetPauseStatus(BlockiverseLocalization.Text(success
-                    ? BlockiverseLocalization.Keys.StatusSaveSucceeded
-                    : BlockiverseLocalization.Keys.StatusSaveFailed));
-        }
-
-        void ReportAutoSaveStatus(bool success)
-        {
-            if (menuController != null)
-                menuController.SetPauseStatus(BlockiverseLocalization.Text(success
-                    ? BlockiverseLocalization.Keys.StatusAutosaveSucceeded
-                    : BlockiverseLocalization.Keys.StatusAutosaveFailed));
+                menuController.ReportAutoSave(written);
         }
 
         void WaitForAutoSave()
@@ -744,28 +738,12 @@ namespace Blockiverse.UI
             return path != null;
         }
 
-        // ── World Details management (§6.5): play/rename/duplicate/delete ─────
-
-        void PlayDetailsSave()
+        void RenameSelectedSave()
         {
             if (menuController == null)
                 return;
-            WorldSaveSummary? save = menuController.PendingDetailsSave;
-            if (!save.HasValue)
-                return;
-
-            if (TryResolveSavePath(save.Value, out string path))
-                StartLoadSave(path);
-            else
-                menuController.ShowError(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveNotFound));
-        }
-
-        void RenameDetailsSave()
-        {
-            if (menuController == null)
-                return;
-            WorldSaveSummary? save = menuController.PendingDetailsSave;
-            string newName = menuController.PendingDetailsRenameText?.Trim();
+            WorldSaveSummary? save = menuController.PendingLoadSave;
+            string newName = menuController.PendingRenameText?.Trim();
             if (!save.HasValue || string.IsNullOrEmpty(newName))
             {
                 menuController.ShowError(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusEnterWorldNameFirst));
@@ -799,14 +777,14 @@ namespace Blockiverse.UI
             RefreshSaveList();
             var renamed = WorldSaveService.TryReadSaveInfo(destinationPath);
             if (renamed != null && menuController != null)
-                menuController.ShowWorldDetails(Summarize(renamed));
+                menuController.SelectSave(Summarize(renamed));
         }
 
-        void DuplicateDetailsSave()
+        void DuplicateSelectedSave()
         {
             if (menuController == null)
                 return;
-            WorldSaveSummary? save = menuController.PendingDetailsSave;
+            WorldSaveSummary? save = menuController.PendingLoadSave;
             if (!save.HasValue)
                 return;
 
@@ -827,11 +805,11 @@ namespace Blockiverse.UI
             RefreshSaveList();
         }
 
-        void DeleteDetailsSave()
+        void DeleteSelectedSave()
         {
             if (menuController == null)
                 return;
-            WorldSaveSummary? save = menuController.PendingDetailsSave;
+            WorldSaveSummary? save = menuController.PendingLoadSave;
             if (!save.HasValue)
                 return;
 
@@ -855,8 +833,6 @@ namespace Blockiverse.UI
             }
 
             RefreshSaveList();
-            if (menuController != null)
-                menuController.CloseWorldDetails();
         }
 
         void StartLoadSave(string path)
@@ -962,6 +938,7 @@ namespace Blockiverse.UI
 
             if (menuController != null)
             {
+                if (isNew) menuController.ClearNewWorldDraft();
                 menuController.SetTitleStatus(string.Empty);
                 menuController.EnterGameplay();
             }
@@ -1022,12 +999,6 @@ namespace Blockiverse.UI
             if (menuController.IsActiveScreen(MenuActions.LoadWorldScreen))
             {
                 menuController.SetLoadWorldStatus(message);
-                return;
-            }
-
-            if (isFailure && menuController.IsActiveScreen(MenuActions.WorldDetailsScreen))
-            {
-                menuController.ShowError(message);
                 return;
             }
 
@@ -1154,17 +1125,11 @@ namespace Blockiverse.UI
             survivalSync.SetMode(creative ? PlayerModeState.Creative : PlayerModeState.Survival);
 
             // Without this the pause menu's Creative Tools entry can never appear: the permission
-            // flags default to false and ConfigurePauseMenuPermissions had no caller anywhere in
+            // flag defaults to false and ConfigurePauseMenuPermissions had no caller anywhere in
             // the project, so the whole screen -- weather, time of day, region tools -- shipped
             // unreachable.
-            //
-            // canToggleMode stays false deliberately. MenuActions.PauseToggleMode is not handled
-            // by this controller's HandleAction switch, so enabling it would ship a visible button
-            // that does nothing.
             if (menuController != null)
-                menuController.ConfigurePauseMenuPermissions(
-                    canToggleMode: false,
-                    canOpenCreativeTools: creative);
+                menuController.ConfigurePauseMenuPermissions(canOpenCreativeTools: creative);
         }
 
         /// <summary>

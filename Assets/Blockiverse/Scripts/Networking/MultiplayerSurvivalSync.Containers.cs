@@ -35,8 +35,9 @@ namespace Blockiverse.Networking
         readonly List<ulong> staleObservers = new();
         StorageVisit<Inventory> localContainer;
 
-        public bool ViewingToolRack => localContainer.Model != null &&
-            HasContainerBlock(localContainer.Position) && worldManager.World.GetBlock(localContainer.Position) == BlockRegistry.ToolRack;
+        public BlockId? OpenContainerBlock => localContainer.Model != null && HasContainerBlock(localContainer.Position)
+            ? worldManager.World.GetBlock(localContainer.Position) : null;
+        public bool ViewingToolRack => OpenContainerBlock == BlockRegistry.ToolRack;
 
         public event Action ContainerChanged;
         public event Action<BlockPosition> ContainerRemoved;
@@ -156,6 +157,7 @@ namespace Blockiverse.Networking
                 }
                 return Fail(failure);
             }
+            if (deposit) population?.MoveWornGuard(PopulationKey(client), slot);
             SendInventorySnapshot(client);
             RefreshContainerObservers(current.Model);
             if (ReferenceEquals(localContainer.Model, current.Model))
@@ -171,8 +173,7 @@ namespace Blockiverse.Networking
         {
             Inventory source = deposit ? player : crate;
             Inventory destination = deposit ? crate : player;
-            int limit = deposit ? player.HotbarSlotCount : crate.SlotCount;
-            if (slot < 0 || slot >= limit || expected.IsEmpty || !IsValidTransferItem(expected.ItemId))
+            if (slot < 0 || slot >= source.SlotCount || expected.IsEmpty || !IsValidTransferItem(expected.ItemId))
                 return SurvivalCommandFailureReason.InvalidTransfer;
             ItemStack actual = source.GetSlot(slot);
             if (!actual.Equals(expected))

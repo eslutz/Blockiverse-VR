@@ -25,6 +25,16 @@ namespace Blockiverse.Tests.PlayMode
             menu.DispatchAction(MenuActions.TitleNewWorld);
             yield return null;
             var form = Object.FindAnyObjectByType<NewWorldScreenController>(FindObjectsInactive.Include);
+            // The Seed field lives in More options. Exercise focus transfer
+            // between two visible, keyboard-accessible fields.
+            var more = form.Root.Q<Button>("bv-more");
+            using (var expand = NavigationSubmitEvent.GetPooled())
+            {
+                expand.target = more;
+                more.SendEvent(expand);
+            }
+            yield return null;
+            Assert.That(form.Root.Q("bv-options").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             name = form.Root.Q<TextField>("bv-name-field");
             seed = form.Root.Q<TextField>("bv-seed-field");
             name.Focus();

@@ -10,59 +10,74 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of BlockiverseLoadWorldPanel (voxel_survival_menus §6.4): a fixed
-    // six-row page over SaveListModel. The behaviour is copied from the uGUI panel
-    // deliberately, not redesigned — same paging clamps, same first-save auto-selection on a
-    // page change, same row/page/selection strings through the same localization keys — so
-    // the two backends stay interchangeable during the coexistence window. Like the uGUI
-    // panel, entry clicks select without loading, and Load/Details are inert without a
-    // selection.
     [UiToolkitScreen(
         MenuActions.LoadWorldScreen,
         "Assets/Blockiverse/UI/Documents/LoadWorldScreen.uxml",
-        900,
-        894,
+        1080,
+        940,
         UiToolkitPlacementProfile.Menu)]
     public sealed class LoadWorldScreenController : UiToolkitScreenController, IUiToolkitSaveListScreen, IUiToolkitStatusScreen
     {
-        public const int MaxEntries = 6;
-
         public const string SaveEntryNamePrefix = "bv-save-";
-        public const string PreviousPageButtonName = "bv-previous-page";
-        public const string NextPageButtonName = "bv-next-page";
-        public const string PageLabelName = "bv-page-label";
         public const string LoadButtonName = "bv-load";
-        public const string DetailsButtonName = "bv-details";
         public const string CancelButtonName = "bv-cancel";
         public const string StatusLabelName = "bv-status";
-
         public const string SelectedRowClassName = "hs-button--selected";
 
         readonly SaveListModel model = new();
-        readonly Button[] entryButtons = new Button[MaxEntries];
-        Button previousPageButton;
-        Button nextPageButton;
-        Label pageLabel;
-        Button loadButton;
-        Button detailsButton;
-        Button cancelButton;
-        Button firstWorld;
-        VisualElement emptyState;
+        readonly List<Button> rows = new();
+        readonly UiRowBuilder rowBuilder = new();
+        readonly List<UiBoundAction<WorldSaveSummary?>> selectionActions = new();
+        IReadOnlyList<WorldSaveSummary> visible = Array.Empty<WorldSaveSummary>();
+        Button loadButton, renameButton, duplicateButton, deleteButton, cancelButton, firstWorld;
+        Label metadata, statusLabel;
+        TextField renameField;
         ScrollView saveList;
-        Label statusLabel;
-        int pageIndex;
+        VisualElement emptyState, footer;
 
         public override string ScreenId => MenuActions.LoadWorldScreen;
-
         public WorldSaveSummary? SelectedSave => model.SelectedSave;
-        public int PageIndex => pageIndex;
-        public int PageCount => PageCountFor(model.VisibleSaves.Count);
+        public string PendingRenameText => renameField?.value ?? string.Empty;
+
+        public string NextName
+        {
+            get
+            {
+                var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var save in visible) used.Add(save.Name);
+                for (int i = 1; i <= used.Count + 1; ++i)
+                {
+                    string suggestion = UiText.Get("ui.world.number", ("count", i));
+                    if (!used.Contains(suggestion)) return suggestion;
+                }
+                return NewWorldConfig.DefaultName;
+            }
+        }
 
         public void SetSaves(IEnumerable<WorldSaveSummary> saves)
         {
+            var previous = SelectedSave;
             model.SetSaves(saves);
-            pageIndex = 0;
+            visible = model.VisibleSaves;
+            if (previous.HasValue) SelectSave(previous.Value);
             RefreshList();
+        }
+
+        public void SelectSave(WorldSaveSummary save)
+        {
+            for (int i = 0; i < visible.Count; ++i)
+            {
+                if (!visible[i].SameSlot(save)) continue;
+                SelectEntry(i);
+                return;
+            }
+        }
+
+        public void SelectEntry(int index)
+        {
+            if (index < 0 || index >= visible.Count) return;
+            model.SelectVisible(visible[index]);
+            RefreshSelection();
         }
 
         public void SetStatus(string message)
@@ -74,39 +89,6 @@ namespace Blockiverse.UI
             statusLabel.style.display = string.IsNullOrEmpty(message) ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
-        // Entry click: selects without loading, exactly like the uGUI save rows. Public seam —
-        // EditMode tests cannot raise ClickEvent without a live panel.
-        public void SelectEntry(int slotIndex)
-        {
-            if (slotIndex < 0 || slotIndex >= MaxEntries)
-                return;
-
-            IReadOnlyList<WorldSaveSummary> visible = model.VisibleSaves;
-            int saveIndex = pageIndex * MaxEntries + slotIndex;
-
-            if (saveIndex >= visible.Count)
-                return;
-
-            model.SelectVisible(visible[saveIndex]);
-            RefreshSelection();
-        }
-
-        public void ChangePage(int delta)
-        {
-            IReadOnlyList<WorldSaveSummary> visible = model.VisibleSaves;
-            int pageCount = PageCountFor(visible.Count);
-            int nextPage = Mathf.Clamp(pageIndex + delta, 0, pageCount - 1);
-
-            if (nextPage == pageIndex)
-                return;
-
-            pageIndex = nextPage;
-            SelectFirstOnCurrentPage(visible);
-            RefreshList();
-        }
-
-        // Guarded like the uGUI buttons' interactable gate: Load/Details without a selection
-        // must not dispatch, however the request arrives.
         public void RequestLoad()
         {
             if (!model.SelectedSave.HasValue)
@@ -115,12 +97,14 @@ namespace Blockiverse.UI
             DispatchAction(MenuActions.LoadWorldLoad);
         }
 
-        public void RequestDetails()
+        public void RequestRename() => Request(MenuActions.LoadWorldRename);
+        public void RequestDuplicate() => Request(MenuActions.LoadWorldDuplicate);
+        public void RequestDelete() => Request(MenuActions.LoadWorldDeleteRequested);
+        void Request(string id)
         {
-            if (!model.SelectedSave.HasValue)
-                return;
-
-            DispatchAction(MenuActions.LoadWorldDetails);
+            if (!SelectedSave.HasValue) return;
+            PlayCue(BlockiverseAudioCue.UiSelect);
+            DispatchAction(id);
         }
 
         public void RequestCancel() => DispatchAction(MenuActions.LoadWorldCancel);
@@ -129,14 +113,13 @@ namespace Blockiverse.UI
         {
             bool allFound = true;
 
-            for (int i = 0; i < MaxEntries; i++)
-                entryButtons[i] = Require<Button>(root, SaveEntryNamePrefix + (i + 1), ref allFound);
-
-            previousPageButton = Require<Button>(root, PreviousPageButtonName, ref allFound);
-            nextPageButton = Require<Button>(root, NextPageButtonName, ref allFound);
-            pageLabel = Require<Label>(root, PageLabelName, ref allFound);
+            renameButton = Require<Button>(root, "bv-rename", ref allFound);
+            duplicateButton = Require<Button>(root, "bv-duplicate", ref allFound);
+            deleteButton = Require<Button>(root, "bv-delete", ref allFound);
+            renameField = Require<TextField>(root, "bv-rename-field", ref allFound);
+            footer = Require<VisualElement>(root, "bv-selection", ref allFound);
+            metadata = Require<Label>(root, "bv-metadata", ref allFound);
             loadButton = Require<Button>(root, LoadButtonName, ref allFound);
-            detailsButton = Require<Button>(root, DetailsButtonName, ref allFound);
             cancelButton = Require<Button>(root, CancelButtonName, ref allFound);
             statusLabel = Require<Label>(root, StatusLabelName, ref allFound);
             firstWorld = Require<Button>(root, "bv-first-world", ref allFound);
@@ -147,8 +130,6 @@ namespace Blockiverse.UI
             if (art != null && icons != null &&
                 icons.TryGetIcon(Blockiverse.Survival.ItemId.MeadowTurf, out Sprite sprite))
                 art.style.backgroundImage = new StyleBackground(sprite);
-
-            // The tree is brand new on every attach; render the retained model state into it.
             RefreshList();
 
             return allFound;
@@ -156,13 +137,10 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
-            for (int i = 0; i < MaxEntries; i++)
-                entryButtons[i]?.RegisterCallback<ClickEvent, int>(OnEntryClicked, i);
-
-            previousPageButton?.RegisterCallback<ClickEvent>(OnPreviousPageClicked);
-            nextPageButton?.RegisterCallback<ClickEvent>(OnNextPageClicked);
-            loadButton?.RegisterCallback<ClickEvent>(OnLoadClicked);
-            detailsButton?.RegisterCallback<ClickEvent>(OnDetailsClicked);
+            WireSelection(renameButton, RequestRename);
+            WireSelection(duplicateButton, RequestDuplicate);
+            WireSelection(deleteButton, RequestDelete);
+            WireSelection(loadButton, OnLoadClicked);
             cancelButton?.RegisterCallback<ClickEvent>(OnCancelClicked);
             if (firstWorld != null)
                 firstWorld.clicked += OnFirstWorldClicked;
@@ -171,15 +149,18 @@ namespace Blockiverse.UI
                 LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
         }
 
+        void WireSelection(Button button, Action action)
+        {
+            if (button == null) return;
+            var target = new UiBoundAction<WorldSaveSummary?>(button, action);
+            target.Bind(SelectedSave);
+            selectionActions.Add(target);
+        }
+
         protected override void OnUnregisterCallbacks()
         {
-            for (int i = 0; i < MaxEntries; i++)
-                entryButtons[i]?.UnregisterCallback<ClickEvent, int>(OnEntryClicked);
-
-            previousPageButton?.UnregisterCallback<ClickEvent>(OnPreviousPageClicked);
-            nextPageButton?.UnregisterCallback<ClickEvent>(OnNextPageClicked);
-            loadButton?.UnregisterCallback<ClickEvent>(OnLoadClicked);
-            detailsButton?.UnregisterCallback<ClickEvent>(OnDetailsClicked);
+            foreach (var action in selectionActions) action.Unbind();
+            selectionActions.Clear();
             cancelButton?.UnregisterCallback<ClickEvent>(OnCancelClicked);
             if (firstWorld != null)
                 firstWorld.clicked -= OnFirstWorldClicked;
@@ -190,55 +171,28 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
-            for (int i = 0; i < MaxEntries; i++)
-                entryButtons[i] = null;
-
-            previousPageButton = null;
-            nextPageButton = null;
-            pageLabel = null;
-            loadButton = null;
-            detailsButton = null;
-            cancelButton = firstWorld = null;
+            UnwireRows();
+            rowBuilder.Clear();
+            footer = emptyState = null;
+            metadata = statusLabel = null;
+            renameField = null;
+            loadButton = renameButton = duplicateButton = deleteButton = cancelButton = firstWorld = null;
             saveList = null;
-            emptyState = null;
-            statusLabel = null;
         }
 
         void PlayCue(BlockiverseAudioCue cue) =>
             PlayUiFeedback(cue);
 
-        // Cues live in these ClickEvent-only handlers, not in the Request*/Select* seams the
-        // tests drive directly. Load commits entering a world, so like Create on the New World
-        // screen it earns the confirm cue; Cancel earns the cancel; everything else is the plain
-        // click (Eric's ruling, 2026-08-23).
         void OnEntryClicked(ClickEvent evt, int slotIndex)
         {
             PlayCue(BlockiverseAudioCue.UiSelect);
             SelectEntry(slotIndex);
         }
 
-        void OnPreviousPageClicked(ClickEvent evt)
-        {
-            PlayCue(BlockiverseAudioCue.UiPage);
-            ChangePage(-1);
-        }
-
-        void OnNextPageClicked(ClickEvent evt)
-        {
-            PlayCue(BlockiverseAudioCue.UiPage);
-            ChangePage(1);
-        }
-
-        void OnLoadClicked(ClickEvent evt)
+        void OnLoadClicked()
         {
             PlayCue(BlockiverseAudioCue.UiConfirm);
             RequestLoad();
-        }
-
-        void OnDetailsClicked(ClickEvent evt)
-        {
-            PlayCue(BlockiverseAudioCue.UiSelect);
-            RequestDetails();
         }
 
         void OnFirstWorldClicked()
@@ -256,117 +210,52 @@ namespace Blockiverse.UI
             RequestCancel();
         }
 
-        // Rows, page counter and selection status are dynamic strings cached in element text;
-        // static bindings update natively on locale change but these must be re-rendered.
-        void OnSelectedLocaleChanged(Locale locale) => RefreshList();
+        void OnSelectedLocaleChanged(Locale locale) => RefreshList(preserveRename: true);
 
-        void RefreshList()
+        void UnwireRows()
         {
-            IReadOnlyList<WorldSaveSummary> visible = model.VisibleSaves;
-            int pageCount = PageCountFor(visible.Count);
-            pageIndex = Mathf.Clamp(pageIndex, 0, pageCount - 1);
-            int firstVisibleIndex = pageIndex * MaxEntries;
+            foreach (var row in rows)
+                row.UnregisterCallback<ClickEvent, int>(OnEntryClicked);
+            rows.Clear();
+        }
+
+        void RefreshList(bool preserveRename = false)
+        {
+            if (saveList == null || emptyState == null) return;
+            UnwireRows();
+            rowBuilder.Begin();
             bool empty = visible.Count == 0;
-            if (emptyState != null)
-                emptyState.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
-            if (saveList != null)
-                saveList.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
-            if (loadButton != null && detailsButton != null)
-                loadButton.style.display = detailsButton.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
-
-            for (int i = 0; i < MaxEntries; i++)
+            emptyState.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
+            saveList.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
+            for (int i = 0; i < visible.Count; ++i)
             {
-                Button entry = entryButtons[i];
-
-                if (entry == null)
-                    continue;
-
-                int saveIndex = firstVisibleIndex + i;
-                bool hasEntry = saveIndex < visible.Count;
-
-                entry.style.display = hasEntry ? DisplayStyle.Flex : DisplayStyle.None;
-                entry.text = hasEntry
-                    ? UiText.Format(
-                        BlockiverseLocalization.Keys.LoadWorldEntry,
-                        visible[saveIndex].Name,
-                        visible[saveIndex].DayCount)
-                    : string.Empty;
+                var save = visible[i];
+                var row = rowBuilder.Next<Button>(saveList, save.Identity);
+                row.name = SaveEntryNamePrefix + (i + 1);
+                row.text = UiText.Format(BlockiverseLocalization.Keys.LoadWorldEntry, save.Name, save.DayCount);
+                row.AddToClassList("hs-button");
+                row.AddToClassList("hs-figures");
+                row.RegisterCallback<ClickEvent, int>(OnEntryClicked, i);
+                rows.Add(row);
             }
-
-            RefreshPaging(visible.Count);
-            RefreshSelection();
+            rowBuilder.End();
+            RefreshSelection(preserveRename);
         }
 
-        void SelectFirstOnCurrentPage(IReadOnlyList<WorldSaveSummary> visible)
+        void RefreshSelection(bool preserveRename = false)
         {
-            int firstVisibleIndex = pageIndex * MaxEntries;
-
-            if (firstVisibleIndex < visible.Count)
-                model.SelectVisible(visible[firstVisibleIndex]);
+            if (footer == null) return;
+            var selected = SelectedSave;
+            foreach (var action in selectionActions) action.Bind(selected);
+            footer.style.display = selected.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+            footer.SetEnabled(selected.HasValue);
+            if (!preserveRename)
+                renameField?.SetValueWithoutNotify(selected?.Name ?? string.Empty);
+            if (metadata != null) metadata.text = selected.HasValue ? WorldSaveMetadataText.Build(selected.Value) : string.Empty;
+            SetStatus(string.Empty);
+            for (int i = 0; i < rows.Count; ++i)
+                rows[i].EnableInClassList(SelectedRowClassName,
+                    i < visible.Count && selected.HasValue && visible[i].SameSlot(selected.Value));
         }
-
-        void RefreshPaging(int visibleCount)
-        {
-            int pageCount = PageCountFor(visibleCount);
-            bool hasMultiplePages = visibleCount > MaxEntries;
-            DisplayStyle pagingDisplay = hasMultiplePages ? DisplayStyle.Flex : DisplayStyle.None;
-
-            if (previousPageButton != null)
-            {
-                previousPageButton.style.display = pagingDisplay;
-                previousPageButton.SetEnabled(pageIndex > 0);
-            }
-
-            if (nextPageButton != null)
-            {
-                nextPageButton.style.display = pagingDisplay;
-                nextPageButton.SetEnabled(pageIndex < pageCount - 1);
-            }
-
-            if (pageLabel != null)
-            {
-                pageLabel.style.display = pagingDisplay;
-                pageLabel.text = UiText.Format(
-                    BlockiverseLocalization.Keys.LoadWorldPage,
-                    pageIndex + 1,
-                    pageCount);
-            }
-        }
-
-        void RefreshSelection()
-        {
-            bool hasSave = model.SelectedSave.HasValue;
-            string selectedName = hasSave ? model.SelectedSave.Value.Name : null;
-
-            if (statusLabel != null)
-            {
-                statusLabel.style.display = model.HasSaves ? DisplayStyle.Flex : DisplayStyle.None;
-                statusLabel.text = hasSave
-                    ? selectedName
-                    : UiText.Get(BlockiverseLocalization.Keys.LoadWorldNoSaveSelected);
-            }
-
-            loadButton?.SetEnabled(hasSave);
-            detailsButton?.SetEnabled(hasSave);
-
-            IReadOnlyList<WorldSaveSummary> visible = model.VisibleSaves;
-            int firstVisibleIndex = pageIndex * MaxEntries;
-
-            for (int i = 0; i < MaxEntries; i++)
-            {
-                Button entry = entryButtons[i];
-
-                if (entry == null)
-                    continue;
-
-                int saveIndex = firstVisibleIndex + i;
-                bool isSelected = hasSave && saveIndex < visible.Count &&
-                    visible[saveIndex].SameSlot(model.SelectedSave.Value);
-                entry.EnableInClassList(SelectedRowClassName, isSelected);
-            }
-        }
-
-        static int PageCountFor(int visibleCount) =>
-            Mathf.Max(1, Mathf.CeilToInt(visibleCount / (float)MaxEntries));
     }
 }

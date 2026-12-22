@@ -116,7 +116,7 @@ class AudioAssetTests(unittest.TestCase):
 
     def test_journal_cues_preserve_their_mix_and_stable_identity(self):
         self.assertFalse(set(GENERATED).intersection(self.licensed), "Two builders own the same cue")
-        self.assertEqual(31, len(JOURNAL))
+        self.assertEqual(36, len(JOURNAL))
         hashes = set()
         for name, (variant, _, _) in JOURNAL.items():
             with self.subTest(cue=name):

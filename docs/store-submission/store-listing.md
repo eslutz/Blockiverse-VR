@@ -52,10 +52,12 @@ Use Touch controllers to point, pick up items and build. Choose Glide or Telepor
 | Social features | Yes |
 | In-game languages | English |
 
-Glide, falling, swimming, smooth turning and Creative flight informed the
-conservative comfort rating. Teleport, snap turning and comfort options remain
-available. Reassess the rating against the signed build. Hand tracking alone
-is outside this listing. Match all device declarations to the processed APK.
+Keep the Intense rating. Teleport and snap turning are available, and the
+first run offers a choice of Teleport or Walk. Continuous movement, smooth
+turns, jumping, falling, swimming, assisted bank exits and Creative flight
+can still produce substantial motion. Check the rating against the signed
+build. Specify Touch controllers and match device declarations to the
+processed APK.
 
 ## Review notes
 

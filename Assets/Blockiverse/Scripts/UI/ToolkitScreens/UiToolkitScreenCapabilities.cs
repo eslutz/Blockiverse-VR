@@ -24,19 +24,16 @@ namespace Blockiverse.UI
     {
         void SetSaves(IEnumerable<WorldSaveSummary> saves);
         WorldSaveSummary? SelectedSave { get; }
-    }
-
-    public interface IUiToolkitWorldDetailsScreen
-    {
-        void ShowSave(WorldSaveSummary save);
-        WorldSaveSummary? CurrentSave { get; }
+        void SelectSave(WorldSaveSummary save);
+        string NextName { get; }
         string PendingRenameText { get; }
     }
 
     public interface IUiToolkitNewWorldScreen
     {
         NewWorldConfig Config { get; }
-        void ResetForNewWorld();
+        void ResetForNewWorld(string name = null);
+        void ClearDraft();
     }
 
     public interface IUiToolkitStationScreen

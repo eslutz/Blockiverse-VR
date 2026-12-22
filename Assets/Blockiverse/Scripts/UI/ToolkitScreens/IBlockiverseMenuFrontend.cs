@@ -39,9 +39,7 @@ namespace Blockiverse.UI
 
         void SetSaveList(IEnumerable<WorldSaveSummary> saves);
 
-        // The details screen renders this summary the next time it is routed to (the route
-        // push itself still comes from the router).
-        void ShowWorldDetails(WorldSaveSummary save);
+        void SelectSave(WorldSaveSummary save);
 
         // Spawn-relative pose every title-state menu is fixed at (never head-derived).
         void SetTitleMenuPose(Pose pose);
@@ -51,22 +49,17 @@ namespace Blockiverse.UI
         // (see the call site in BlockiverseMenuController.HandleAction).
         void RefreshCreativeEnvironmentControls();
 
-        // Cycle the held hotbar slot by one, from the support hand's face buttons. Routed through
-        // the frontend rather than letting the input rig reach the strip directly, because
-        // Blockiverse.VR does not reference Blockiverse.UI — this is the same seam MenuPressed and
-        // ScreensPressed already travel along.
+        // Cycle Belt from the movement hand's face buttons.
         void CycleHotbarSlot(int delta);
 
-        // Rides the title "New World" action, so stale input from a previous visit never leaks
-        // into the next create.
         void ResetNewWorldScreen();
+        void ClearNewWorldDraft();
 
         // Pending-state reads the controller forwards to the session layer. The player types
         // into the frontend's own screens, so this is where the values live.
         NewWorldConfig PendingNewWorldConfig { get; }
         WorldSaveSummary? PendingLoadSave { get; }
-        WorldSaveSummary? PendingDetailsSave { get; }
-        string PendingDetailsRenameText { get; }
+        string PendingRenameText { get; }
 
         // Station screen lifecycle: the controller force-closes the station screen when the
         // block backing it disappears.

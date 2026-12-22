@@ -19,6 +19,7 @@ namespace Blockiverse.Networking
         readonly Dictionary<uint, uint> pendingSwingGroups = new();
 
         public event Action<BlockPosition, uint, int, int> SwingProgress;
+        public event Action<BlockPosition, uint> SwingCompleted;
 
         // The group correlates progress with the player's current target. Only the transport
         // request ID identifies a single swing. Alternating bare hands share one work budget.
@@ -157,6 +158,7 @@ namespace Blockiverse.Networking
             var result = CommitHostHarvest(client, id, hit.Position, hit.Equipment, remote, hit.Slot, completedSwing: true);
             if (!remote)
             {
+                if (result.Accepted) SwingCompleted?.Invoke(hit.Position, hit.Group);
                 SwingProgress?.Invoke(hit.Position, hit.Group, 0, 0);
                 CompleteLocalCommand(result, hit.Position);
             }

@@ -1,8 +1,6 @@
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using System;
-using System.Collections.Generic;
-using System.Text;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
@@ -14,8 +12,6 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // The host owns station ticks. A local station or client mirror supplies the view,
-    // including authoritative progress and all input, fuel and output transfers.
     [UiToolkitScreen(MenuActions.StationMenuScreen, "Assets/Blockiverse/UI/Documents/StationScreen.uxml",
         1000, 1018, UiToolkitPlacementProfile.Menu)]
     public sealed class StationScreenController : UiToolkitScreenController, IUiToolkitStationScreen
@@ -24,7 +20,6 @@ namespace Blockiverse.UI
         const string IdleKey = "ui.generated.station.idle";
         const string ActiveKey = "ui.common.active";
         const string SendingKey = "ui.common.sending";
-        const string HoldItemKey = "ui.status.station.hold_item";
         const string FuelAddedKey = "ui.status.station.fuel_added";
         const string InputAddedKey = "ui.status.station.input_added";
         const string CannotDepositKey = "ui.status.station.cannot_deposit";
@@ -32,8 +27,6 @@ namespace Blockiverse.UI
         const string CannotWithdrawKey = "ui.status.station.cannot_withdraw";
         const string CollectedKey = "ui.status.transfer.collected";
         const string CannotCollectKey = "ui.status.station.cannot_collect";
-        const string CraftingStationValueKeyPrefix = "ui.value.crafting_station.";
-        const string SurvivalCommandFailureValueKeyPrefix = "ui.value.survival_command_failure.";
 
         const string StatusConfirmedClassName = "hs-status--confirmed";
         const string StatusRefusedClassName = "hs-status--refused";
@@ -58,19 +51,12 @@ namespace Blockiverse.UI
         int lastSeconds = -1;
         float clearReceiptAt;
         Button closeButton;
-        Button depositInputButton;
-        Button pinButton;
-        Button depositFuelButton;
-        Button collectOutputButton;
-        Button withdrawInputButton;
-        Button withdrawFuelButton;
-
+        Button pinButton, all, ten, one;
+        Label inputHint, fuelHint, outputHint, beltLabel, packLabel;
         EventCallback<ClickEvent> closeClickCallback;
-        EventCallback<ClickEvent> depositInputClickCallback;
-        EventCallback<ClickEvent> depositFuelClickCallback;
-        EventCallback<ClickEvent> collectClickCallback;
-        EventCallback<ClickEvent> withdrawInputClickCallback;
-        EventCallback<ClickEvent> withdrawFuelClickCallback;
+        int amount;
+        int marked = -1;
+        ItemStack markedStack;
 
         MultiplayerSurvivalSync survivalSync;
         ItemRegistry itemRegistry;
@@ -96,12 +82,14 @@ namespace Blockiverse.UI
             {
                 survivalSync.CommandFeedback -= OnHostReply;
                 survivalSync.LocalInventoryChanged -= RefreshHotbar;
+                survivalSync.LocalHotbarSelectionChanged -= RefreshHotbar;
             }
             survivalSync = sync;
             if (survivalSync != null)
             {
                 survivalSync.CommandFeedback += OnHostReply;
                 survivalSync.LocalInventoryChanged += RefreshHotbar;
+                survivalSync.LocalHotbarSelectionChanged += RefreshHotbar;
                 RefreshDisplay();
             }
         }
@@ -120,6 +108,8 @@ namespace Blockiverse.UI
             station = model;
             stationPosition = position;
             customTitle = model != null ? displayTitle : null;
+            marked = -1;
+            SetAmount(0);
             SetPending(0);
             lastContentVersion = -1;
             if (model != null)
@@ -139,6 +129,7 @@ namespace Blockiverse.UI
             if (station != null && survivalSync != null)
                 survivalSync.CloseStation(stationPosition);
             station = null;
+            marked = -1;
             SetPending(0);
         }
 
@@ -171,11 +162,15 @@ namespace Blockiverse.UI
             pinButton = Require<Button>(root, "bv-station-pin", ref allFound);
             if (pinButton != null)
                 pinButton.style.display = DisplayStyle.None;
-            depositInputButton = Require<Button>(root, "bv-station-add-input", ref allFound);
-            depositFuelButton = Require<Button>(root, "bv-station-add-fuel", ref allFound);
-            collectOutputButton = Require<Button>(root, "bv-station-collect", ref allFound);
-            withdrawInputButton = Require<Button>(root, "bv-station-withdraw-input", ref allFound);
-            withdrawFuelButton = Require<Button>(root, "bv-station-withdraw-fuel", ref allFound);
+            all = Require<Button>(root, "bv-amount-all", ref allFound);
+            ten = Require<Button>(root, "bv-amount-ten", ref allFound);
+            one = Require<Button>(root, "bv-amount-one", ref allFound);
+            inputHint = Require<Label>(root, "bv-input-hint", ref allFound);
+            fuelHint = Require<Label>(root, "bv-fuel-hint", ref allFound);
+            outputHint = Require<Label>(root, "bv-output-hint", ref allFound);
+            packLabel = Require<Label>(root, "bv-pack-hint", ref allFound);
+            beltLabel = Require<Label>(root, "bv-belt-index", ref allFound);
+            SetAmount(amount);
 
             RenderTitle();
             ApplyStatusToLabel();
@@ -186,31 +181,20 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
-            slots.Register(SlotNames, SelectSlot, TakeSlot);
+            slots.Register(SlotNames, SelectSlot, TakeSlot, Intent);
+            Root.RegisterCallback<ClickEvent>(DismissChoice, TrickleDown.TrickleDown);
+            if (all != null) all.clicked += All;
+            if (ten != null) ten.clicked += Ten;
+            if (one != null) one.clicked += One;
             closeClickCallback = _ =>
             {
                 PlayUiFeedback(BlockiverseAudioCue.UiCancel);
                 MenuController?.CloseStationCrateScreen();
                 CloseRequested?.Invoke();
             };
-            depositInputClickCallback = _ => SubmitDepositInput();
-            depositFuelClickCallback = _ => SubmitDepositFuel();
-            collectClickCallback = _ => SubmitCollect();
-            withdrawInputClickCallback = _ => SubmitWithdrawInput();
-            withdrawFuelClickCallback = _ => SubmitWithdrawFuel();
-
             if (pinButton != null)
                 pinButton.clicked += PinStationRecipe;
             closeButton?.RegisterCallback(closeClickCallback);
-            depositInputButton?.RegisterCallback(depositInputClickCallback);
-            depositFuelButton?.RegisterCallback(depositFuelClickCallback);
-            collectOutputButton?.RegisterCallback(collectClickCallback);
-            withdrawInputButton?.RegisterCallback(withdrawInputClickCallback);
-            withdrawFuelButton?.RegisterCallback(withdrawFuelClickCallback);
-
-            // The slot labels are ContentVersion-gated dynamic text and the title is a
-            // runtime-resolved display name, so a live language switch must re-render both
-            // (matrix §4) — static bindings cover only the captions and command buttons.
             if (LocalizationSettings.HasSettings)
                 LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
         }
@@ -218,47 +202,26 @@ namespace Blockiverse.UI
         protected override void OnUnregisterCallbacks()
         {
             slots.Unregister();
+            Root.UnregisterCallback<ClickEvent>(DismissChoice, TrickleDown.TrickleDown);
+            if (all != null) all.clicked -= All;
+            if (ten != null) ten.clicked -= Ten;
+            if (one != null) one.clicked -= One;
             if (pinButton != null)
                 pinButton.clicked -= PinStationRecipe;
             if (closeClickCallback != null)
                 closeButton?.UnregisterCallback(closeClickCallback);
-            if (depositInputClickCallback != null)
-                depositInputButton?.UnregisterCallback(depositInputClickCallback);
-            if (depositFuelClickCallback != null)
-                depositFuelButton?.UnregisterCallback(depositFuelClickCallback);
-            if (collectClickCallback != null)
-                collectOutputButton?.UnregisterCallback(collectClickCallback);
-            if (withdrawInputClickCallback != null)
-                withdrawInputButton?.UnregisterCallback(withdrawInputClickCallback);
-            if (withdrawFuelClickCallback != null)
-                withdrawFuelButton?.UnregisterCallback(withdrawFuelClickCallback);
-
             closeClickCallback = null;
-            depositInputClickCallback = null;
-            depositFuelClickCallback = null;
-            collectClickCallback = null;
-            withdrawInputClickCallback = null;
-            withdrawFuelClickCallback = null;
-
             if (LocalizationSettings.HasSettings)
                 LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()
         {
-            Close();
-            titleLabel = null;
             slots.Detach();
-            statusLabel = null;
+            titleLabel = statusLabel = progressCaption = null;
+            inputHint = fuelHint = outputHint = packLabel = beltLabel = null;
             progressFill = null;
-            progressCaption = null;
-            closeButton = null;
-            pinButton = null;
-            depositInputButton = null;
-            depositFuelButton = null;
-            collectOutputButton = null;
-            withdrawInputButton = null;
-            withdrawFuelButton = null;
+            closeButton = pinButton = all = ten = one = null;
         }
 
         void Update()
@@ -282,94 +245,118 @@ namespace Blockiverse.UI
 
         void OnSelectedLocaleChanged(Locale locale)
         {
+            slots.Invalidate();
+            SetAmount(amount);
             RenderTitle();
             RefreshDisplay();
         }
 
-        // Test/click seams for the transfer commands (EditMode cannot deliver a ClickEvent
-        // without a runtime panel).
+        void All() => SetAmount(0);
+        void Ten() => SetAmount(10);
+        void One() => SetAmount(1);
 
-        // Deposits one of the held hotbar item into a station input slot (host-validated).
-        public void SubmitDepositInput() => SubmitHeldItemTransfer(isFuel: false);
-
-        // Deposits one of the held hotbar item as fuel (host-validated; non-fuels are rejected).
-        public void SubmitDepositFuel() => SubmitHeldItemTransfer(isFuel: true);
-
-        public void SubmitWithdrawInput() => SubmitStationWithdrawal(isFuel: false);
-
-        public void SubmitWithdrawFuel() => SubmitStationWithdrawal(isFuel: true);
-
-        public void SubmitCollect()
+        void SetAmount(int value)
         {
-            if (pending != 0 || station == null || !DiscoverSurvivalSync())
-                return;
-
-            SurvivalCommandResult result = survivalSync.TrySubmitStationCollect(stationPosition, out bool sentToHost);
-            Report(result, sentToHost);
+            marked = -1;
+            amount = value;
+            if (all != null)
+            {
+                all.text = UiText.Get("ui.pack.all");
+                all.EnableInClassList("hs-button--selected", amount == 0);
+            }
+            ten?.EnableInClassList("hs-button--selected", amount == 10);
+            one?.EnableInClassList("hs-button--selected", amount == 1);
+            RefreshDisplay();
         }
 
-        void SubmitHeldItemTransfer(bool isFuel)
+        void DismissChoice(ClickEvent e)
         {
-            if (pending != 0 || station == null || !DiscoverSurvivalSync())
-                return;
+            if (marked < 0 || slots.ContainsButton(e.target as VisualElement)) return;
+            marked = -1;
+            RefreshDisplay();
+        }
 
-            ItemStack held = survivalSync.EquippedItem;
-            if (held.IsEmpty)
+        string Intent(int index, ItemStack stack)
+        {
+            if (station == null) return string.Empty;
+            if (marked >= 0) return UiText.Get("ui.pack.cancel_choice");
+            return UiText.Get(StationTransfer.Destinations(station.StationType, stack.ItemId) switch
             {
-                PlayUiFeedback(BlockiverseAudioCue.ToolWrong);
-                SetStatus(UiText.Get(HoldItemKey), StatusTone.Refused);
-                return;
-            }
-
-            bool sentToHost;
-            SurvivalCommandResult result = isFuel
-                ? survivalSync.TrySubmitStationDepositFuel(stationPosition, held.ItemId, 1, out sentToHost)
-                : survivalSync.TrySubmitStationDepositInput(stationPosition, held.ItemId, 1, out sentToHost);
-
-            Report(result, sentToHost);
+                StationWell.Either => "ui.pack.choose_well",
+                StationWell.Input => "ui.pack.into_input",
+                StationWell.Fuel => "ui.pack.into_fuel",
+                _ => "ui.pack.unusable"
+            });
         }
 
         void SelectSlot(int index)
         {
-            if (survivalSync == null || station == null || pending != 0 || index >= survivalSync.LocalInventory.HotbarSlotCount)
+            if (pending != 0 || station == null || !DiscoverSurvivalSync()) return;
+            if (marked >= 0)
+            {
+                marked = -1;
+                RefreshDisplay();
                 return;
-            survivalSync.SetSelectedHotbarSlot(index);
-            SetStatus(UiText.Get(station.IsActive ? ActiveKey : IdleKey), StatusTone.Neutral);
-            RefreshHotbar();
-            PlayUiFeedback(BlockiverseAudioCue.UiSlot);
+            }
+            var stack = survivalSync.LocalInventory.GetSlot(index);
+            switch (StationTransfer.Destinations(station.StationType, stack.ItemId))
+            {
+                case StationWell.Either:
+                    marked = index;
+                    markedStack = stack;
+                    PlayUiFeedback(BlockiverseAudioCue.UiSlot);
+                    RefreshDisplay();
+                    break;
+                case StationWell.Input:
+                    Deposit(index, stack, false);
+                    break;
+                case StationWell.Fuel:
+                    Deposit(index, stack, true);
+                    break;
+                default:
+                    PlayUiFeedback(BlockiverseAudioCue.ToolWrong);
+                    SetStatus(UiText.Get(stack.IsEmpty ? "ui.pack.empty" : "ui.pack.unusable"), StatusTone.Refused);
+                    break;
+            }
+        }
+
+        void Deposit(int index, ItemStack stack, bool fuel)
+        {
+            int count = amount == 0 ? stack.Count : Math.Min(stack.Count, amount);
+            bool sent;
+            var result = fuel
+                ? survivalSync.TrySubmitStationDepositFuel(stationPosition, stack.ItemId, count, out sent, index)
+                : survivalSync.TrySubmitStationDepositInput(stationPosition, stack.ItemId, count, out sent, index);
+            Report(result, sent);
         }
 
         void TakeSlot(int index)
         {
-            if (station == null || pending != 0)
-                return;
-            if (index == OutputSlot)
-                SubmitCollect();
-            else if (index == FuelSlot)
-                SubmitWithdrawFuel();
-            else if (index < station.InputSlotCount)
-                SubmitStationWithdrawal(false, index);
-        }
-
-        void SubmitStationWithdrawal(bool isFuel, int index = -1)
-        {
-            if (pending != 0 || station == null || !DiscoverSurvivalSync())
-                return;
-
-            ItemStack target = isFuel ? station.Fuel : index >= 0 ? station.GetInput(index) : FirstInputStack();
-            if (target.IsEmpty)
+            if (station == null || pending != 0 || !DiscoverSurvivalSync()) return;
+            if (marked >= 0)
             {
-                PlayUiFeedback(BlockiverseAudioCue.ToolWrong);
-                SetStatus(
-                    UiText.Format(
-                        CannotWithdrawKey,
-                        EnumDisplayName(
-                            SurvivalCommandFailureValueKeyPrefix,
-                            SurvivalCommandFailureReason.StationRejected.ToString())),
-                    StatusTone.Refused);
+                int source = marked;
+                marked = -1;
+                if ((index == FuelSlot || index < station.InputSlotCount) &&
+                    survivalSync.LocalInventory.GetSlot(source).Equals(markedStack))
+                    Deposit(source, markedStack, index == FuelSlot);
+                else RefreshDisplay();
                 return;
             }
+            if (index == OutputSlot)
+            {
+                var result = survivalSync.TrySubmitStationCollect(stationPosition, out bool sent);
+                Report(result, sent);
+            }
+            else if (index == FuelSlot || index < station.InputSlotCount)
+                Withdraw(index);
+        }
 
+        void Withdraw(int index)
+        {
+            bool isFuel = index == FuelSlot;
+            ItemStack target = isFuel ? station.Fuel : station.GetInput(index);
+            if (target.IsEmpty) return;
             bool sentToHost;
             SurvivalCommandResult result = isFuel
                 ? survivalSync.TrySubmitStationWithdrawFuel(stationPosition, target.ItemId, target.Count, out sentToHost)
@@ -378,15 +365,7 @@ namespace Blockiverse.UI
             Report(result, sentToHost);
         }
 
-        void SetPending(uint request)
-        {
-            pending = request;
-            depositInputButton?.SetEnabled(pending == 0);
-            depositFuelButton?.SetEnabled(pending == 0);
-            collectOutputButton?.SetEnabled(pending == 0);
-            withdrawInputButton?.SetEnabled(pending == 0);
-            withdrawFuelButton?.SetEnabled(pending == 0);
-        }
+        void SetPending(uint request) => pending = request;
 
         void OnHostReply(SurvivalCommandResult result, BlockPosition position)
         {
@@ -424,8 +403,7 @@ namespace Blockiverse.UI
                 SurvivalCommandKind.StationDepositInput or SurvivalCommandKind.StationDepositFuel => CannotDepositKey,
                 _ => CannotWithdrawKey
             };
-            SetStatus(UiText.Format(key, EnumDisplayName(SurvivalCommandFailureValueKeyPrefix,
-                result.FailureReason.ToString())), StatusTone.Refused);
+            SetStatus(UiText.Format(key, BlockiverseLocalization.DisplayName(result.FailureReason)), StatusTone.Refused);
         }
 
         ItemStack FirstInputStack()
@@ -457,7 +435,7 @@ namespace Blockiverse.UI
                 return;
 
             titleLabel.text = station != null
-                ? customTitle ?? EnumDisplayName(CraftingStationValueKeyPrefix, station.StationType.ToString())
+                ? customTitle ?? BlockiverseLocalization.DisplayName(station.StationType)
                 : UiText.Get(StationTitleKey);
         }
 
@@ -500,22 +478,31 @@ namespace Blockiverse.UI
         {
             RefreshPin();
             lastContentVersion = station.ContentVersion;
-
+            bool choose = marked >= 0;
+            slots.ShowDestinations(choose);
+            if (inputHint != null)
+            {
+                inputHint.text = UiText.Get(choose ? "ui.pack.put_input" : "ui.pack.input");
+                fuelHint.text = UiText.Get(choose ? "ui.pack.put_fuel" : "ui.pack.fuel");
+                outputHint.text = UiText.Get("ui.pack.output");
+                packLabel.text = UiText.Get(choose ? "ui.pack.choose_well" : "ui.pack.deposit");
+            }
             for (int i = 0; i < FuelSlot; i++)
             {
                 bool visible = i < station.InputSlotCount;
-                slots.DrawStorage(i, visible ? station.GetInput(i) : ItemStack.Empty, iconLibrary, pending == 0, visible);
+                var stack = visible ? station.GetInput(i) : ItemStack.Empty;
+                slots.DrawStorage(i, stack, iconLibrary,
+                    pending == 0 && (choose || !station.IsActive && !stack.IsEmpty), visible, choose);
             }
-            slots.DrawStorage(FuelSlot, station.Fuel, iconLibrary, pending == 0);
-            slots.DrawStorage(OutputSlot, station.Output, iconLibrary, pending == 0);
+            slots.DrawStorage(FuelSlot, station.Fuel, iconLibrary, pending == 0 &&
+                (choose || !station.Fuel.IsEmpty), destination: choose);
+            slots.DrawStorage(OutputSlot, station.Output, iconLibrary, pending == 0 &&
+                (choose || !station.Output.IsEmpty));
             RefreshHotbar();
 
             if (pending == 0 && statusTone == StatusTone.Neutral)
                 SetStatus(UiText.Get(station.IsActive ? ActiveKey : IdleKey), StatusTone.Neutral);
 
-            collectOutputButton?.SetEnabled(pending == 0 && !station.Output.IsEmpty);
-            withdrawInputButton?.SetEnabled(pending == 0 && !station.IsActive && !FirstInputStack().IsEmpty);
-            withdrawFuelButton?.SetEnabled(pending == 0 && !station.Fuel.IsEmpty);
             lastProgress = lastSeconds = -1;
         }
 
@@ -543,7 +530,18 @@ namespace Blockiverse.UI
         {
             if (station == null)
                 return;
-            slots.DrawHotbar(survivalSync, itemRegistry, iconLibrary, pending == 0);
+            var inv = survivalSync != null ? survivalSync.LocalInventory : null;
+            if (marked >= 0 && (inv == null || !inv.GetSlot(marked).Equals(markedStack)))
+            {
+                marked = -1;
+                RefreshLabels();
+                return;
+            }
+            int held = survivalSync != null ? survivalSync.SelectedHotbarSlotIndex : -1;
+            if (beltLabel != null)
+                beltLabel.text = held < 0 ? string.Empty : UiText.Get("ui.pack.belt", ("slot", held + 1),
+                    ("maximum", Inventory.DefaultHotbarSlotCount));
+            slots.DrawPack(inv, itemRegistry, iconLibrary, pending == 0, held, marked);
             SlotNames.Refresh();
         }
 
@@ -563,76 +561,6 @@ namespace Blockiverse.UI
             statusLabel.text = statusText;
             statusLabel.EnableInClassList(StatusConfirmedClassName, statusTone == StatusTone.Confirmed);
             statusLabel.EnableInClassList(StatusRefusedClassName, statusTone == StatusTone.Refused);
-        }
-
-        // ui.value.* resolution with the same humanize fallback BlockiverseLocalization uses;
-        // duplicated from CraftingScreenController deliberately — the two screens are the only
-        // consumers and a shared helper file is outside this migration slice's file set.
-        static string EnumDisplayName(string keyPrefix, string enumValueName)
-        {
-            string key = keyPrefix + ToSnakeCase(enumValueName);
-            string resolved = UiText.Get(key);
-            return string.Equals(resolved, key, StringComparison.Ordinal)
-                ? HumanizeEnumName(enumValueName)
-                : resolved;
-        }
-
-        static string ToSnakeCase(string value)
-        {
-            var builder = new StringBuilder(value.Length + 8);
-            char previous = '\0';
-
-            for (int i = 0; i < value.Length; i++)
-            {
-                char character = value[i];
-                bool nextIsLower = i + 1 < value.Length && char.IsLower(value[i + 1]);
-                if (builder.Length > 0 &&
-                    char.IsUpper(character) &&
-                    (char.IsLower(previous) || char.IsDigit(previous) || (char.IsUpper(previous) && nextIsLower)))
-                {
-                    builder.Append('_');
-                }
-
-                builder.Append(char.ToLowerInvariant(character));
-                previous = character;
-            }
-
-            return builder.ToString();
-        }
-
-        static string HumanizeEnumName(string value)
-        {
-            var words = new List<string>();
-            var builder = new StringBuilder(value.Length);
-            char previous = '\0';
-
-            for (int i = 0; i < value.Length; i++)
-            {
-                char character = value[i];
-                bool nextIsLower = i + 1 < value.Length && char.IsLower(value[i + 1]);
-                if (builder.Length > 0 &&
-                    char.IsUpper(character) &&
-                    (char.IsLower(previous) || char.IsDigit(previous) || (char.IsUpper(previous) && nextIsLower)))
-                {
-                    words.Add(builder.ToString());
-                    builder.Clear();
-                }
-
-                builder.Append(character);
-                previous = character;
-            }
-
-            if (builder.Length > 0)
-                words.Add(builder.ToString());
-
-            for (int i = 0; i < words.Count; i++)
-            {
-                string lower = words[i].ToLowerInvariant();
-                bool lowerMinorWord = i > 0 && (lower == "a" || lower == "an" || lower == "the" || lower == "of" || lower == "to");
-                words[i] = lowerMinorWord ? lower : char.ToUpperInvariant(lower[0]) + lower.Substring(1);
-            }
-
-            return string.Join(" ", words);
         }
     }
 }

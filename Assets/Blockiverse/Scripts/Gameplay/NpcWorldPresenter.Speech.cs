@@ -3,9 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Blockiverse.Core;
 using Blockiverse.Npc;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Blockiverse.Gameplay
 {
@@ -18,8 +16,9 @@ namespace Blockiverse.Gameplay
         AudioSource dialogue;
         AudioClip transient;
         NpcSpeechMotion motion;
-        RectTransform bubble;
-        TextMeshProUGUI caption;
+        string speechText;
+        public (NpcKind Kind, string Text, float Progress) Speech =>
+            (speakerKind, speechText, duration > 0f ? Mathf.Clamp01(elapsed / duration) : 0f);
         int speaker;
         NpcKind speakerKind;
         string delivery;
@@ -37,16 +36,6 @@ namespace Blockiverse.Gameplay
             if (!ReplyPlaying(actor) || !dialogue.isPlaying || dialogue.mute || dialogue.volume <= 0 ||
                 dialogue.clip.frequency <= 0) return 0;
             return Mathf.Clamp((int)(1000L * dialogue.timeSamples / dialogue.clip.frequency) - 100, 0, 18000);
-        }
-
-        public float[] SpeechReference(int actor, out int rate)
-        {
-            rate = 0;
-            var clip = actor == speaker && dialogue != null ? dialogue.clip : null;
-            if (clip == null || clip.channels != 1 || clip.samples > 20 * clip.frequency) return null;
-            rate = clip.frequency;
-            var samples = new float[clip.samples];
-            return clip.GetData(samples, 0) ? samples : null;
         }
 
         public static string RecordingPath(NpcKind kind, string words)
@@ -143,70 +132,20 @@ namespace Blockiverse.Gameplay
                 dialogue.clip = clip;
                 dialogue.Play();
             }
-            if (bubble == null) CreateBubble();
-            caption.text = words;
-            bubble.sizeDelta = new Vector2(660, Mathf.Clamp(caption.GetPreferredValues(words, 612, 500).y + 30, 74, 395));
-            if (viewer != null) PlaceBubble(actor.rig.HeadPosition);
+            speechText = words;
             return true;
         }
 
         float SpeechGain => speechSettings != null ? speechSettings.ResolveVolume(BlockiverseAudioCategory.NpcDialogue) : 1;
 
-        void CreateBubble()
-        {
-            var go = new GameObject("Resident caption", typeof(RectTransform), typeof(Canvas), typeof(Image));
-            bubble = go.GetComponent<RectTransform>();
-            bubble.SetParent(transform, false);
-            bubble.pivot = new Vector2(.5f, 0);
-            go.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-            var background = go.GetComponent<Image>();
-            background.raycastTarget = false;
-            background.color = new Color(.04f, .095f, .118f, .94f);
-            var label = new GameObject("Words", typeof(RectTransform), typeof(TextMeshProUGUI));
-            caption = label.GetComponent<TextMeshProUGUI>();
-            var box = caption.rectTransform;
-            box.SetParent(bubble, false);
-            box.anchorMin = Vector2.zero;
-            box.anchorMax = Vector2.one;
-            box.offsetMin = new Vector2(24, 11);
-            box.offsetMax = new Vector2(-24, -11);
-            caption.raycastTarget = false;
-            caption.richText = false;
-            caption.color = new Color(1, .965f, .86f);
-            caption.alignment = TextAlignmentOptions.Center;
-            caption.fontSize = 32;
-            caption.enableAutoSizing = true;
-            caption.fontSizeMin = 23;
-            caption.fontSizeMax = 32;
-            go.SetActive(false);
-        }
-
-        void PlaceBubble(Vector3 head)
-        {
-            bool show = speechSettings == null || speechSettings.NpcCaptionBubbles;
-            if (bubble.gameObject.activeSelf != show) bubble.gameObject.SetActive(show);
-            if (!show) return;
-            Vector3 bottom = head + Vector3.up * .285f;
-            Vector3 forward = bottom - viewer.transform.position;
-            if (forward.sqrMagnitude < .01f) return;
-            bubble.SetPositionAndRotation(bottom, Quaternion.LookRotation(forward, Vector3.up));
-            bubble.localScale = Vector3.one * Mathf.Clamp(.00094f * forward.magnitude, .00085f, .0033f);
-        }
-
         NpcMouthPose Mouth(float delta)
         {
-            if (dialogue == null || dialogue.clip == null) return new NpcMouthPose(-1);
-            if (motion != null) return dialogue.isPlaying ? motion.At(dialogue.timeSamples) : default;
-            float target = 0;
-            if (dialogue.isPlaying)
-            {
-                var clip = dialogue.clip;
-                int offset = Mathf.Clamp(dialogue.timeSamples, 0, Mathf.Max(clip.samples - amplitude.Length, 0));
-                if (clip.loadState == AudioDataLoadState.Loaded && clip.GetData(amplitude, offset))
-                {
-                    target = SpeechLevel(amplitude);
-                }
-            }
+            if (dialogue == null || dialogue.clip == null || !dialogue.isPlaying) return NpcMouthPose.Rest;
+            if (motion != null) return motion.At(dialogue.timeSamples);
+            var clip = dialogue.clip;
+            int offset = Mathf.Clamp(dialogue.timeSamples, 0, Mathf.Max(clip.samples - amplitude.Length, 0));
+            float target = clip.loadState == AudioDataLoadState.Loaded && clip.GetData(amplitude, offset)
+                ? SpeechLevel(amplitude) : 0f;
             envelope = FollowSpeech(envelope, target, delta);
             return new NpcMouthPose(envelope);
         }
@@ -242,7 +181,6 @@ namespace Blockiverse.Gameplay
                 dialogue.transform.position = head;
                 dialogue.volume = SpeechGain;
             }
-            PlaceBubble(head);
         }
 
         public void StopLine()
@@ -255,8 +193,7 @@ namespace Blockiverse.Gameplay
             }
             motion = null;
             speaker = 0;
-            if (bubble != null) bubble.gameObject.SetActive(false);
-            if (caption != null) caption.text = string.Empty;
+            speechText = null;
             if (dialogue != null)
             {
                 var previous = dialogue.clip;

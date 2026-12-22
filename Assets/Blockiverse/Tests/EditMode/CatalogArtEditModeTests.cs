@@ -108,14 +108,14 @@ namespace Blockiverse.Tests.EditMode
                 new GroundItemView(3, "field_bandage", new Vector3(0.3f, 0, 0)),
             };
             long Find(Vector3 hand, float distance, bool direct) =>
-                BlockiverseGroundItemPresenter.FindTarget(items, Vector3.zero, hand, ray, distance, direct);
+                BlockiverseGroundItemPresenter.FindTarget(items, Vector3.zero, hand, ray, distance, direct).Id;
             Assert.That(Find(Vector3.zero, 2.5f, true), Is.Zero);
             Assert.That(Find(Vector3.zero, 0.5f, false), Is.Zero);
             Assert.That(Find(Vector3.zero, 2.5f, false), Is.EqualTo(2));
             Assert.That(Find(new Vector3(0.25f, 0, 0), 2.5f, false), Is.EqualTo(3));
             Assert.That(Find(new Vector3(0.25f, 0, 0), 2.5f, true), Is.EqualTo(3));
             Assert.That(BlockiverseGroundItemPresenter.FindTarget(items, Vector3.back * 4f,
-                Vector3.zero, ray, 10f, false), Is.Zero);
+                Vector3.zero, ray, 10f, false).Id, Is.Zero);
         }
 
         [Test]

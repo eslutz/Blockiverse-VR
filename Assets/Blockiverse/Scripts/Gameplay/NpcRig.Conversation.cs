@@ -63,7 +63,7 @@ namespace Blockiverse.Gameplay
         public void Attend(NpcKind kind, Vector3 viewer, float time, float age, NpcMood mood,
             bool hearing, bool thinking, float delta)
         {
-            Converse(kind, viewer, time, age, mood, "still", 0f, delta);
+            Converse(kind, viewer, time, age, mood, "still", NpcMouthPose.Rest, delta);
             float onset = Mathf.SmoothStep(0, 1, age / .32f);
             float glance = thinking ? onset * (1 - Mathf.SmoothStep(0, 1, (age - .55f) / .65f)) : 0;
             float cycle = Mathf.Repeat(age, 3.7f + ((int)kind % 5) * .23f);
@@ -137,7 +137,7 @@ namespace Blockiverse.Gameplay
         // Apply once per Pose. The review camera also calls this on a neutral rig.
         public void Articulate(NpcMouthPose mouth)
         {
-            // Negative means an unrecorded caption. Preserve the authored idle speech cycle in that case.
+            // Only a recorded performance overrides the rig’s own expression.
             if (mouth.Open >= 0)
             {
                 Shape(4, mouth.Open);

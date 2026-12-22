@@ -27,15 +27,15 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             public void SetActionMenu(string screenId, string title, IReadOnlyList<MenuAction> actions) { }
             public void SetScreenStatus(string screenId, string message) { }
             public void SetSaveList(IEnumerable<WorldSaveSummary> saves) { }
-            public void ShowWorldDetails(WorldSaveSummary save) { }
+            public void SelectSave(WorldSaveSummary save) { }
             public void SetTitleMenuPose(Pose pose) { }
             public void RefreshCreativeEnvironmentControls() { }
             public void CycleHotbarSlot(int delta) { }
+            public void ClearNewWorldDraft() { }
             public void ResetNewWorldScreen() { }
             public NewWorldConfig PendingNewWorldConfig => null;
             public WorldSaveSummary? PendingLoadSave => null;
-            public WorldSaveSummary? PendingDetailsSave => null;
-            public string PendingDetailsRenameText => string.Empty;
+            public string PendingRenameText => string.Empty;
             public bool IsStationOpenAt(Blockiverse.Voxel.BlockPosition position) => false;
             public void CloseStationView() { }
         }
@@ -57,15 +57,15 @@ namespace Blockiverse.Tests.EditMode.Toolkit
 
             public void SetScreenStatus(string screenId, string message) { }
             public void SetSaveList(IEnumerable<WorldSaveSummary> saves) { }
-            public void ShowWorldDetails(WorldSaveSummary save) { }
+            public void SelectSave(WorldSaveSummary save) { }
             public void SetTitleMenuPose(Pose pose) { }
             public void RefreshCreativeEnvironmentControls() { }
             public void CycleHotbarSlot(int delta) { }
+            public void ClearNewWorldDraft() { }
             public void ResetNewWorldScreen() { }
             public NewWorldConfig PendingNewWorldConfig => null;
             public WorldSaveSummary? PendingLoadSave => null;
-            public WorldSaveSummary? PendingDetailsSave => null;
-            public string PendingDetailsRenameText => string.Empty;
+            public string PendingRenameText => string.Empty;
             public bool IsStationOpenAt(Blockiverse.Voxel.BlockPosition position) => false;
             public void CloseStationView() { }
         }
@@ -154,37 +154,13 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         }
 
         [Test]
-        public void ViewAnchorIsHiddenUntilTheSettingIsOn()
-        {
-            ViewAnchorController controller = CreateScreen<ViewAnchorController>();
-            VisualElement dot = CollapsingElementOf(AttachFreshTree(controller), "bv-view-anchor");
-            BlockiverseComfortSettings settings = CreateSettings();
-
-            Assert.That(settings.ViewAnchorEnabled, Is.False, "The setting must default to off.");
-
-            controller.ConfigureComfortSettings(settings);
-            Assert.That(dot.ClassListContains("va-dot--hidden"), Is.True);
-
-            settings.ViewAnchorEnabled = true;
-            controller.ConfigureComfortSettings(settings);
-            Assert.That(dot.ClassListContains("va-dot--hidden"), Is.False);
-        }
-
-        // Absent settings must fail CLOSED. The failure mode of failing open is a permanent
-        // overlay the player never asked for and cannot find a switch for.
-        [Test]
-        public void BothPanelsFailClosedWithoutSettings()
+        public void DebugPanelFailsClosedWithoutSettings()
         {
             GameplayDebugController debug = CreateScreen<GameplayDebugController>();
             VisualElement debugBody = CollapsingElementOf(AttachFreshTree(debug), "bv-debug-body");
             debug.ConfigureComfortSettings(null);
             Assert.That(debugBody.ClassListContains("dbg-body--hidden"), Is.True);
             Assert.That(debug.IsOverlayVisible, Is.False);
-
-            ViewAnchorController anchor = CreateScreen<ViewAnchorController>();
-            VisualElement anchorDot = CollapsingElementOf(AttachFreshTree(anchor), "bv-view-anchor");
-            anchor.ConfigureComfortSettings(null);
-            Assert.That(anchorDot.ClassListContains("va-dot--hidden"), Is.True);
         }
 
         // ── Content ──────────────────────────────────────────────────────────
@@ -260,149 +236,43 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Assert.That(rebuilt.Q<Label>("bv-debug-session").text, Is.Not.Empty);
         }
 
-        // ── Settings row ─────────────────────────────────────────────────────
-
         [Test]
-        public void SettingsListCarriesTheDebugToggle()
+        public void DevelopmentToggleReflectsCurrentValueAcrossRebinds()
         {
-            IReadOnlyList<MenuAction> off = MenuActions.Settings(debugOverlayEnabled: false);
-
-            Assert.That(off.Any(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay), Is.True,
-                "The settings list has no debug-overlay row.");
-
-            // Close stays last: it is the way out, and a row appended after it would put the exit
-            // in the middle of the list.
-            Assert.That(off[^1].ActionId, Is.EqualTo(MenuActions.SettingsClose));
-        }
-
-        // DISPATCHES the action through the menu controller, rather than asserting the pure
-        // MenuActions.Settings(bool) factory in isolation.
-        //
-        // The two tests below check only that the factory produces a row. That row could be wired
-        // to nothing at all — no case in HandleAction, no setting written — and they would both
-        // still pass. This is the test that fails if the toggle is unplugged.
-        [Test]
-        public void DispatchingTheToggleActionFlipsThePersistedSetting()
-        {
-            var rig = new GameObject("Menu Rig");
-            objectsToDestroy.Add(rig);
-            var controller = rig.AddComponent<BlockiverseMenuController>();
-
-            // HandleAction returns immediately while router is null, and the router is created by
-            // RegisterFrontend. Without this the dispatch below is a no-op and the test fails
-            // claiming the row is unwired when it is only unrouted.
-            controller.RegisterFrontend(new InertFrontend());
-
-            BlockiverseComfortSettings settings = CreateSettings();
-            typeof(BlockiverseMenuController)
-                .GetField("comfortSettings", BindingFlags.Instance | BindingFlags.NonPublic)
-                .SetValue(controller, settings);
-
-            Assert.That(settings.DebugOverlayEnabled, Is.False, "must start off");
-
-            MethodInfo handleAction = typeof(BlockiverseMenuController)
-                .GetMethod("HandleAction", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(handleAction, Is.Not.Null,
-                "HandleAction is the dispatch seam this test exists to exercise.");
-
-            handleAction.Invoke(controller, new object[] { MenuActions.SettingsToggleDebugOverlay });
-            Assert.That(settings.DebugOverlayEnabled, Is.True,
-                "dispatching the toggle action did not reach the setting — the row is unwired");
-
-            // Idempotent it is not: the row is a toggle, so a second dispatch must turn it back off.
-            handleAction.Invoke(controller, new object[] { MenuActions.SettingsToggleDebugOverlay });
-            Assert.That(settings.DebugOverlayEnabled, Is.False,
-                "the toggle only worked in one direction");
-        }
-
-        // The label reports the CURRENT state, so it has to differ between the two. Identical
-        // labels would leave the player unable to tell whether the overlay is on without turning
-        // it on.
-        [Test]
-        public void DebugToggleLabelReflectsState()
-        {
-            MenuAction on = MenuActions.Settings(debugOverlayEnabled: true)
-                .First(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay);
-            MenuAction off = MenuActions.Settings(debugOverlayEnabled: false)
-                .First(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay);
-
-            Assert.That(on.Label, Is.Not.EqualTo(off.Label));
-            Assert.That(on.Label, Does.Contain("On"));
-            Assert.That(off.Label, Does.Contain("Off"));
-        }
-
-        // Flagged by review: the Settings row is populated once by RefreshStaticMenus, which runs
-        // from this controller's own Start/RegisterFrontend — but the persisted flag it reads loads
-        // in a DIFFERENT component's Start (BlockiverseSettingsPersistence), whose ordering relative
-        // to this one is not guaranteed. A save loaded AFTER the first push left the row reading
-        // "Off" while the overlay was actually on, and pressing it then turned the overlay off while
-        // the label — now genuinely matching the flipped value — looked unchanged to the player.
-        [Test]
-        public void OpeningSettingsRebuildsTheRowRatherThanTrustingTheEarlierPush()
-        {
-            var rig = new GameObject("Menu Rig");
-            objectsToDestroy.Add(rig);
-            var controller = rig.AddComponent<BlockiverseMenuController>();
-
-            var frontend = new RecordingFrontend();
-            controller.RegisterFrontend(frontend);
-
-            // The comfort settings object does not exist yet at registration time, so the first
-            // push resolves the setting as absent and reads "Off" — this is the race, reproduced.
-            (string title, IReadOnlyList<MenuAction> actions) firstPush = frontend.Pushed[MenuActions.SettingsScreen];
-            MenuAction firstRow = firstPush.actions.First(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay);
-            Assert.That(firstRow.Label, Does.Contain("Off"),
-                "positive control: the race must actually reproduce, or the fix below proves nothing");
-
-            // Now the "other component's Start" runs late and loads a saved on-flag.
-            BlockiverseComfortSettings settings = CreateSettings();
+            var settings = CreateSettings();
+            var controller = CreateScreen<ComfortSettingsScreenController>();
+            controller.ConfigureSettings(settings);
+            var root = AttachFreshTree(controller);
+            controller.SetVisible(true, true);
+            Assert.That(root.Q<Button>("bv-setting-debug").text, Does.Contain("Off"));
             settings.DebugOverlayEnabled = true;
-
-            MethodInfo handleAction = typeof(BlockiverseMenuController)
-                .GetMethod("HandleAction", BindingFlags.Instance | BindingFlags.NonPublic);
-            handleAction.Invoke(controller, new object[] { MenuActions.PauseSettings });
-
-            (string title, IReadOnlyList<MenuAction> actions) secondPush = frontend.Pushed[MenuActions.SettingsScreen];
-            MenuAction secondRow = secondPush.actions.First(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay);
-
-            Assert.That(secondRow.Label, Does.Contain("On"),
-                "opening Settings must rebuild the row from the current setting, not replay the " +
-                "stale push from before the setting finished loading");
+            root = AttachFreshTree(controller);
+            Assert.That(root.Q<Button>("bv-setting-debug").text, Does.Contain("On"));
+            Assert.That(root.Query<Button>("bv-setting-debug").ToList(), Has.Count.EqualTo(1));
         }
 
-        // The support grip's dispatch (formerly the Creative quick block menu's toggle, retired
-        // once the catalog screen covered the same job from the wrist menu / this hub). This is
-        // the ONE call site for OnScreensPressed, so a broken gate here breaks the entire
-        // guaranteed fallback with nothing else to catch it.
         [Test]
-        public void ScreensPressedOpensTheHubOnlyOverThePlainGameplayRoute()
+        public void MenuCancelsTheDialogBeforeClosingTheUnderlyingScreen()
         {
             var rig = new GameObject("Menu Rig");
             objectsToDestroy.Add(rig);
             var controller = rig.AddComponent<BlockiverseMenuController>();
-
-            var frontend = new RecordingFrontend();
-            controller.RegisterFrontend(frontend);
-
-            MethodInfo onScreensPressed = typeof(BlockiverseMenuController)
-                .GetMethod("OnScreensPressed", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(onScreensPressed, Is.Not.Null,
-                "OnScreensPressed is the seam the support grip's input event calls.");
-
-            // Registration leaves the router at the title screen — the grip must be a no-op there,
-            // or every title/menu screen would suddenly answer to a gameplay-only button.
-            onScreensPressed.Invoke(controller, null);
-            Assert.That(frontend.Pushed.ContainsKey(MenuActions.GameplayScreensScreen), Is.False,
-                "positive control: the grip must not open the hub off the gameplay route");
-
-            controller.Router.ClearToRoot(new ScreenRoute(MenuActions.GameplayHudScreen));
-            onScreensPressed.Invoke(controller, null);
-
-            Assert.That(frontend.Pushed.ContainsKey(MenuActions.GameplayScreensScreen), Is.True,
-                "pressing the grip over the plain gameplay HUD must open the screens hub");
-            Assert.That(controller.Router.ActiveScreen.ScreenId,
-                Is.EqualTo(MenuActions.GameplayScreensScreen),
-                "the grip must actually PUSH the route, not just refresh the frontend's label");
+            controller.RegisterFrontend(new RecordingFrontend());
+            controller.EnterGameplay();
+            controller.OnMenuPressed();
+            controller.DispatchAction(MenuActions.PauseSettings);
+            bool accepted = false;
+            controller.RequestConfirm("Exit", "Yes", "No", _ => accepted = true);
+            controller.OnMenuPressed();
+            Assert.That(accepted || controller.Router.HasModal, Is.False);
+            Assert.That(controller.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
+            controller.ShowError("Check");
+            controller.OnMenuPressed();
+            Assert.That(controller.Router.HasModal, Is.False);
+            Assert.That(controller.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
+            controller.OnMenuPressed();
+            Assert.That(controller.Router.AllowWorldInput, Is.True);
+            Assert.That(controller.Router.ScreenDepth, Is.EqualTo(1));
         }
     }
 }

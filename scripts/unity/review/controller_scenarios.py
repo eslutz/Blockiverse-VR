@@ -4,8 +4,8 @@ import time
 from collections import namedtuple
 
 
-Sample = namedtuple("Sample", """frame seconds screen moveHand turnHand toolHand uiHand tracked
-                    x y z yaw move sprint crouch grip editing flying slot drops item art hover covered selected named health""")
+Sample = namedtuple("Sample", """frame seconds screen moveHand turnHand actingHand uiHand tracked
+x y z yaw move sprint crouch grip world flying slot drops item art hover covered selected named health""")
 
 
 def sample(row):
@@ -79,46 +79,51 @@ class Controller:
                              component="Thumbstick" if axis else button, value=value,
                              auto_release=duration > 0, hold_duration=duration or .2, **extra)
 
-    def chord(self, button):
-        self.input("Grip")
-        time.sleep(.16)
-        self.input(button)
-        time.sleep(.15)
-        # Release grip first. Consumed buttons must not leak into base actions.
-        self.input("Grip", 0)
-        time.sleep(.15)
-        self.input(button, 0)
-        return self.read(.63)
+    def choose(self, key, screen):
+        self.point(self.origin, self.position(key))
+        self.read(.62)
+        if not self.last.hover or self.last.screen != screen:
+            raise RuntimeError(f"Pointer missed {key} on {screen}, no press sent")
+        self.input("Trigger", duration=.21)
+        return self.read(.8)
+
+    def launch(self, tile):
+        self.point(self.origin)
+        self.replay.action(tile, 450)
+        self.input("ThumbstickClick", duration=.2)
+        self.read(.68)
+        self.check("centred click opens wrist without crouch or sprint",
+                   self.last.screen == "Wrist" and self.last.covered and not (self.last.crouch or self.last.sprint))
+        self.choose("button", "Wrist")
 
     def begin(self):
         self.point(self.origin)
         self.replay.action(self.label + "Hand", 750)
         self.read()
         state = self.last
-        self.check("selected hand owns all inputs", state.screen == "HUD" and state.tracked and
-                   state.moveHand == state.turnHand == state.toolHand == state.uiHand == self.label)
+        self.check("selected hand owns all inputs", state.screen == "World" and state.tracked and
+                   state.moveHand == state.turnHand == state.actingHand == state.uiHand == self.label)
         self.input("vertical", hand=self.other)
         self.input("ThumbstickClick", hand=self.other, duration=.26)
         time.sleep(.43)
         self.input("vertical", 0, hand=self.other)
         frames = self.read()
         self.check("inactive controller cannot move, sprint or edit",
-                   all(not (s.move or s.sprint) and s.editing == state.editing and
+                   all(not (s.move or s.sprint) and s.world == state.world and
                        distance(s, state) < .04 for s in frames))
 
     def move(self):
         start = self.last
-        self.input("vertical")
+        self.input("vertical", .65)
         self.read(.9)
         walk = self.last
         self.check("walk", walk.move > .8 and distance(walk, start) > .45 and not walk.sprint)
-        self.input("ThumbstickClick")
+        self.input("vertical", 1)
         self.read(1.02)
         sprint = self.last
-        self.check("sprint speeds up", sprint.sprint and sprint.editing == start.editing and
+        self.check("sprint speeds up", sprint.sprint and sprint.world == start.world and
                    distance(sprint, walk) / (sprint.seconds - walk.seconds) >
                    distance(walk, start) / (walk.seconds - start.seconds))
-        self.input("ThumbstickClick", 0)
         self.input("vertical", 0)
         self.read(.7)
         stopped = self.last
@@ -129,52 +134,31 @@ class Controller:
         frames = self.read(1.56)
         self.check("jump lands", max(v.y for v in frames) > stopped.y + .4 and
                    abs(self.last.y - stopped.y) < .08 and not self.last.flying)
-        self.input(self.down, duration=.35)
-        frames = self.read(.88)
-        self.check("crouch and stand", any(s.crouch for s in frames) and not self.last.crouch)
+        self.input(self.down, duration=.2)
+        self.read(.6)
+        self.check("crouch stays on after release", self.last.crouch)
+        self.input(self.down, duration=.2)
+        self.read(.6)
+        self.check("second press stands up", not self.last.crouch)
 
     def modify(self):
         start = self.last
-        self.input("Grip")
-        time.sleep(.2)
         self.input("horizontal")
-        time.sleep(.19)
-        self.input("Grip", 0)
-        frames = self.read(.6)
+        frames = self.read(.64)
         self.input("horizontal", 0)
         frames += self.read()
-        self.check("turn and release cannot become a step", abs(yaw(start, self.last) - 45) < 1 and
+        self.check("horizontal stick turns once without movement", abs(yaw(start, self.last) - 45) < 1 and
                    all(not s.move for s in frames) and distance(start, self.last) < .06)
-        self.input("Grip")
-        time.sleep(.2)
         self.input("horizontal", -1, .18)
         self.read(.75)
         self.check("opposite snap restores heading", abs(yaw(start, self.last)) < 1)
-        if not self.creative:
-            self.input("vertical")
-            self.read(1)
-            self.check("one held gesture advances one slot", self.last.slot == (start.slot + 1) % 10)
-            self.input("vertical", 0)
-            time.sleep(.23)
-            self.input("vertical", -1, .28)
-            self.read(.76)
-            self.check("center and return to original slot", self.last.slot == start.slot and
-                       distance(start, self.last) < .06)
-        self.input("Grip", 0)
-        self.read()
-        for expected in (0, 1):
-            frames = self.chord(self.up)
-            self.check(f"editing {expected} without jumping or flight", self.last.editing == expected and
-                       all(abs(v.y - start.y) < .06 and not v.flying for v in frames))
 
     def flight(self):
-        def double_tap():
-            self.input(self.up, duration=.10)
-            time.sleep(.205)
-            self.input(self.up, duration=.10)
-            self.read(1.21)
-        double_tap()
-        self.check("double tap enables flight", self.last.flying)
+        self.input(self.up, duration=.11)
+        time.sleep(.32)
+        self.input(self.up, duration=.18)
+        self.read(.94)
+        self.check("Up while airborne enables flight", self.last.flying)
         if not self.last.flying:
             return
         start = self.last
@@ -188,8 +172,9 @@ class Controller:
         self.input(self.down, duration=.36)
         self.read(.94)
         self.check("descend", self.last.flying and self.last.y < top.y - .5)
-        double_tap()
-        self.check("double tap disables flight", not self.last.flying)
+        self.input(self.down, duration=2.6)
+        self.read(3.)
+        self.check("touching down ends flight", not self.last.flying and not self.last.crouch)
 
     def position(self, key):
         for row in reversed(self.replay.rows()):
@@ -210,11 +195,7 @@ class Controller:
         else:
             self.point(self.origin, target)
         time.sleep(.48)
-        self.input("Grip")
-        if not direct:
-            self.read()
-            self.check("grip alone cannot pick up at a distance", self.last.drops == 1)
-            self.input("Trigger", duration=.2)
+        self.input("Grip", duration=.2)
         self.read(1)
         self.check("pickup equips the bandage without using it",
                    self.last.drops == 0 and self.last.item == "field_bandage" and self.last.art and
@@ -231,7 +212,6 @@ class Controller:
         self.read(.64)
         self.check("fresh trigger uses exactly one bandage", self.last.drops == 0 and
                    self.last.item == "-" and not self.last.art and self.last.health == 90)
-        self.input("Grip", 0)
         self.read()
 
     def equip(self):
@@ -247,52 +227,38 @@ class Controller:
                    self.last.slot == 2 and self.last.selected)
         if not self.last.selected:
             return
-        self.point(self.origin, self.position("hold"))
+        self.point(self.origin, self.position("close"))
         self.read(.71)
         self.check("leaving the slot clears its name and keeps its selection",
                    self.last.hover and not self.last.named and self.last.selected)
         if not self.last.hover:
             return
-        self.replay.capture(self.label + "Hold")
+        self.replay.capture(self.label + "Close")
         self.input("Trigger", duration=.21)
         self.read(1.15)
-        self.check("Hold returns to the world with the mallet",
-                   self.last.screen == "HUD" and self.last.art and self.last.item == "reedwood_mallet")
-        if self.last.screen == "HUD":
+        self.check("Close returns to the world with the mallet",
+                   self.last.screen == "World" and self.last.art and self.last.item == "reedwood_mallet")
+        if self.last.screen == "World":
             self.point([-.17 if self.hand == "left" else .105, 1.43, .54])
             self.read(.62)
             self.replay.capture(self.label + "Mallet")
 
     def menu(self):
-        for name in ("Pause", "HUD"):
-            frames = self.chord("ThumbstickClick")
-            self.check("pause chord to " + name, self.last.screen == name and
-                       not any(s.sprint for s in frames))
-        frames = self.chord(self.down)
-        self.check("Screens without crouch", self.last.screen == "Screens" and
-                   not any(s.crouch for s in frames))
-        if self.last.screen != "Screens":
-            return
+        self.launch("WristMenu")
+        self.check("Menu pauses the game", self.last.screen == "Pause" and not self.last.world)
+        self.choose("resume", "Pause")
+        self.check("Resume returns to play", self.last.screen == "World")
         dest = "Blocks" if self.creative else "Inventory"
-        self.point(self.origin, self.position("button"))
-        self.read(.8)
-        self.replay.capture(self.label + "Ray")
-        self.check("ray over " + dest, self.last.hover)
-        # Never click another action if the pointer misses the intended row.
-        if self.last.hover:
-            self.input("Trigger", duration=.21)
-            self.read(1.1)
-            self.replay.capture(self.label + dest)
-            self.check("open " + dest, self.last.screen == dest)
-            if self.last.screen == "Inventory":
-                self.equip()
+        self.launch("WristPack")
+        self.replay.capture(self.label + dest)
+        self.check("open " + dest, self.last.screen == dest)
+        if self.last.screen == "Inventory":
+            self.equip()
+        elif self.last.screen == "Blocks":
+            self.choose("close", "Blocks")
         self.point(self.origin)
         self.read()
-        for _ in range(2):
-            if self.last.screen == "HUD":
-                break
-            self.chord("ThumbstickClick")
-        self.check("back to gameplay", self.last.screen == "HUD" and not self.last.sprint)
+        self.check("back to gameplay", self.last.screen == "World" and not self.last.sprint)
 
 
 def play_tools(replay):
@@ -372,8 +338,8 @@ def play_return(replay, wait_until):
     hand.begin()
     hand.bandage()
     hand.menu()
-    if hand.last.screen != "HUD" or hand.last.item != "reedwood_mallet":
-        raise RuntimeError("The mallet has not been equipped through Hold")
+    if hand.last.screen != "World" or hand.last.item != "reedwood_mallet":
+        raise RuntimeError("The mallet has not been equipped through the Pack")
     hand.point([.105, 1.43, .54])
     replay.action("CampRain", 3400)
     hand.read()
@@ -384,9 +350,8 @@ def play_return(replay, wait_until):
                before.get("logs") == "11" and before.get("drops") == "1")
     hand.check("active survival session", before.get("session") == "True" and before.get("live") == "True")
     replay.capture("CampBefore")
-    hand.chord("ThumbstickClick")
+    hand.launch("WristMenu")
     hand.check("rain stops in pause", hand.last.screen == "Pause" and state().get("rain") == "False")
-    press("CampSave", "Pause", "save")
     wait_until(lambda: state().get("saved") == "True", 20, "No successful save message")
     hand.read()
     hand.check("save acknowledged on Pause", hand.last.screen == "Pause")
@@ -413,12 +378,12 @@ def play_return(replay, wait_until):
     elapsed = int(after["ticks"]) - int(before["ticks"])
     expected_minutes = ((elapsed + 1) * 1440) // 24000
     observed = after["time"].split(":")
-    hand.check("journal still reads dusk and follows restored ticks",
+    hand.check("world clock still reads dusk and follows restored ticks",
                before["time"] == "18:00" and len(observed) == 2 and
                abs(int(observed[0]) * 60 + int(observed[1]) - 1080 - expected_minutes) <= 1)
     hand.check("rain resumes", after.get("rain") == "True")
     hand.check("eleven logs plus one drop", after.get("logs") == "11" and after.get("drops") == "1")
-    hand.check("selected mallet is held again", hand.last.screen == "HUD" and hand.last.art and
+    hand.check("selected mallet is held again", hand.last.screen == "World" and hand.last.art and
                hand.last.slot == 2 and hand.last.item == "reedwood_mallet")
     replay.capture("CampAfter")
     replay.action("End", 500)
@@ -439,7 +404,7 @@ def play_hands(replay):
         else:
             controller.bandage()
         controller.menu()
-        if controller.last.screen != "HUD":
+        if controller.last.screen != "World":
             raise RuntimeError("Cannot continue outside gameplay")
     replay.action("End", 550)
     print(f"Controller checks passed {sum(checks)}/{len(checks)}", flush=True)
@@ -578,7 +543,7 @@ def play_focus(replay):
         controller.point(controller.origin, [controller.origin[0], height, 4.2])
         initial, _ = state()
         start = controller.last
-        check("world ready with a held tool", start.screen == "HUD" and start.art and initial.world
+        check("world ready with a held tool", start.screen == "World" and start.art and initial.world
               and initial.pointer and not (initial.paused or initial.hidden or initial.arc), initial)
 
         check("selected hotbar slot shows the held mallet before pause", initial.occupied, initial)
@@ -613,12 +578,12 @@ def play_focus(replay):
               and not ready.hidden and ready.paused and ready.ticks == lost.ticks and
               controller.last.screen == "Pause" and distance(controller.last, start) < .03, ready)
         replay.capture(label + "Ready")
-        controller.chord("ThumbstickClick")
+        controller.choose("resume", "Pause")
         resumed, _ = state()
-        check("deliberate resume restores item and clock", controller.last.screen == "HUD"
+        check("deliberate resume restores item and clock", controller.last.screen == "World"
               and controller.last.art and resumed.world and resumed.ticks > ready.ticks and
               not resumed.paused and resumed.landings == initial.landings, resumed)
-        if controller.last.screen != "HUD":
+        if controller.last.screen != "World":
             raise RuntimeError("Pause did not close. No fresh teleport requested.")
 
         controller.input("vertical")
@@ -631,7 +596,7 @@ def play_focus(replay):
         gap = distance(fresh, controller.last)
         check("release lands once at the indicated spot", fresh.selected and gap < .16
               and landed.landings == initial.landings + 1 and not landed.arc
-              and landed.pointer and controller.last.screen == "HUD", landed)
+              and landed.pointer and controller.last.screen == "World", landed)
         def events(kind, first, last):
             return [r for r in replay.rows() if r["event"] == kind and first < int(r["frame"]) <= last]
 

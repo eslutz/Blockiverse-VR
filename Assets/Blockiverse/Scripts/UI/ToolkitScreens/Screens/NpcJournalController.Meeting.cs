@@ -1,131 +1,196 @@
+using System.Collections.Generic;
 using Blockiverse.Npc;
+using Blockiverse.Survival;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Topic = Blockiverse.Npc.NpcMenuTopic;
+using Group = Blockiverse.Npc.VisitSection;
+using R = Blockiverse.Npc.NpcRequest;
 
 namespace Blockiverse.UI
 {
-    // Keep the NPC, not a full book, in front of the player. Reuse the journal's
-    // single focus owner, authority checks, speech cleanup and interaction callbacks.
     public sealed partial class NpcJournalController
     {
-        Label meetingTitle, meetingText;
+        Label meetingTitle, meetingStatus, meetingText;
         VisualElement meetingActions;
-        bool inPerson, expanded, positioned;
-        BoxCollider visitCollider;
-        Vector3 fullSize;
-        int? journalLayer;
-
-        void UseVisitLayer()
-        {
-            journalLayer ??= gameObject.layer;
-            gameObject.layer = Blockiverse.Core.BlockiverseProject.ConversationLayerIndex;
-        }
+        ScrollView meetingRows;
+        readonly List<NpcMenuItem> menu = new();
+        readonly List<NpcMenuItem> live = new();
+        Group visitSection;
+        bool inPerson, withinReach;
+        ItemId offeredItem;
         WorldSpaceUiPlacementController visitPlacement;
 
         void StartMeeting(int id)
         {
-            if (inPerson) return;
             focus = id;
             inPerson = true;
-            UseVisitLayer();
-            asking = false;
             visitIdentity = System.Guid.NewGuid();
             lastStory = null;
-            topic = Topic.Main;
-            connections = false;
+            ShowSection(Group.Offers);
             visitPlacement = GetComponent<WorldSpaceUiPlacementController>();
-            visitCollider = GetComponent<BoxCollider>();
-            if (visitCollider != null) fullSize = visitCollider.size;
             Root.AddToClassList("npc-meeting");
-            var router = MenuController?.Router;
-            if (router != null && router.ActiveScreen.PauseGame)
-                router.ReplaceScreen(new ScreenRoute(MenuActions.PeopleScreen));
-            Invalidate();
-        }
-
-        void StartVoice(int id)
-        {
-            StartMeeting(id);
-            bool handled = false;
-            BeginTalk(id, ref handled);
-            if (!handled) Send(id, NpcRequest.Talk);
-        }
-
-        void ResizeVisit(bool large)
-        {
-            if (positioned && expanded == large) return;
-            positioned = true;
-            expanded = large;
-            Root.EnableInClassList("npc-reading", large);
-            if (visitCollider != null)
-                visitCollider.size = new Vector3(large ? 7.8f : 6.8f, large ? 4.3f : 1.88f, fullSize.z);
-            if (visitPlacement != null) visitPlacement.PlaceConversation(large);
+            // One reading pose for the entire conversation. Paging never tracks the head.
+            if (visitPlacement != null) visitPlacement.PlaceConversation(true);
+            if (((NpcKind)index).Named()) VisitOpened(id);
         }
 
         void RestoreJournal()
         {
-            if (journalLayer.HasValue) gameObject.layer = journalLayer.Value;
-            journalLayer = null;
             if (!inPerson) return;
-            inPerson = positioned = false;
+            inPerson = false;
             pendingQuestion?.Cancel();
             visitIdentity = System.Guid.Empty;
             Root?.RemoveFromClassList("npc-meeting");
-            Root?.RemoveFromClassList("npc-reading");
             Root?.RemoveFromClassList("npc-listening");
-            Root?.RemoveFromClassList("npc-asking");
-            if (visitCollider != null) visitCollider.size = fullSize;
             if (visitPlacement != null) visitPlacement.SetReadingDistance(true);
         }
 
-        void OpenBook()
+        // Leave closes the local card. NpcRequest.Leave is a different, confirmed action.
+        void Leave() => MenuController?.ClosePeopleScreen();
+
+        bool CanReach(in NpcView near) => near.Id != 0 && near.Id == focus &&
+            sync != null && world != null && sync.TryGetLocalFeet(out var feet) &&
+            NpcReach.CanInteract(world.World, world.Registry, feet, near.InteractionCell);
+
+        bool RefreshMeetingTarget()
         {
-            CancelStory();
-            RestoreJournal();
-            if (visitPlacement != null) visitPlacement.Recenter();
-            var router = MenuController?.Router;
-            if (router != null && !router.ActiveScreen.PauseGame)
-                router.ReplaceScreen(new ScreenRoute(MenuActions.PeopleScreen, pauseGame: true));
-            notes.scrollOffset = Vector2.zero;
+            var near = Nearby((NpcKind)index);
+            if (near.Id != focus)
+            {
+                Leave();
+                return false;
+            }
+            if (near.Kind.Named() && AcceptsInput) GetPresenter()?.Attend(focus, false, false);
+            dirty |= near.Flags != nearbyFlags || withinReach != CanReach(near) ||
+                offeredItem != sync.EquippedItem.ItemId;
+            return true;
+        }
+
+        void BuildRows(in NpcView near, List<NpcMenuItem> rows)
+        {
+            var kind = near.Kind;
+            if (kind.Named())
+                NpcMenu.Resident(kind, Record, LiveAdult(), near.Mine, sync.EquippedItem.ItemId, rows);
+            else
+                NpcMenu.Care(near, sync.LocalInventory?.CountOf(NpcCatalog.Food(kind)) > 0, rows);
+        }
+
+        void ShowSection(Group next)
+        {
+            visitSection = next;
+            pendingQuestion?.Cancel();
+            line = null;
+            storyPage = 0;
+            meetingRows.scrollOffset = Vector2.zero;
             Invalidate();
         }
 
-        void Leave() => MenuController?.ClosePeopleScreen();
+        bool HasRows(Group group)
+        {
+            foreach (var entry in menu)
+                if (entry.Section == group) return true;
+            return false;
+        }
+
+        void Navigate(VisualElement parent, string title, Group group)
+        {
+            var button = Choice(parent, title, () => ShowSection(group));
+            button.name = "bv-section-" + group;
+        }
+
+        void Note(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var note = rows.Next<Label>(meetingRows);
+            note.pickingMode = PickingMode.Ignore;
+            note.enableRichText = false;
+            note.text = text;
+            note.AddToClassList("npc-note");
+        }
 
         void DrawMeeting()
         {
             var kind = (NpcKind)index;
-            var person = guide.people[kind.ProfileIndex()];
             var near = Nearby(kind);
+            if (near.Id != focus) { Leave(); return; }
             nearbyId = near.Id;
             nearbyFlags = near.Flags;
-            meetingTitle.text = person.name + "   ·   " + person.role;
+            offeredItem = sync.EquippedItem.ItemId;
+            withinReach = CanReach(near);
+            BuildRows(near, menu);
+            if (visitSection >= Group.Kindness && !HasRows(visitSection)) visitSection = Group.More;
+            var person = kind.Named() ? guide.people[kind.ProfileIndex()] : null;
+            string title = person == null ? NpcCatalog.Get(kind).Name : person.name + " · " + person.role;
+            meetingTitle.text = visitSection == Group.Offers ? title :
+                (person?.name ?? title) + " · " + SectionName(visitSection);
+            meetingStatus.text = !withinReach ? "Move closer" : VisitStatus(near);
             meetingText.text = "";
-            Root.RemoveFromClassList("npc-listening");
-            Root.EnableInClassList("npc-asking", asking);
-            if (asking)
+            if (line != null)
+                meetingText.text = talking != null && ReferenceEquals(line, replyText) ? replyDetail ?? "" : line;
+            meetingText.style.display = string.IsNullOrEmpty(meetingText.text) ? DisplayStyle.None : DisplayStyle.Flex;
+            bool handled = false;
+            if (person != null) VoiceOptions(ref handled);
+            if (!handled)
             {
-                DrawQuestions(kind, near);
-                return;
-            }
-            bool drawn = false;
-            VoiceOptions(ref drawn);
-            if (drawn) return;
-            ResizeVisit(false);
-            if (talking == null && !string.IsNullOrEmpty(line))
-                meetingText.text = ReferenceEquals(line, replyText) ? replySpoken ?? string.Empty : line;
-            Choice(meetingActions, "Talk", () => StartVoice(focus), true);
-            if (TopicsAvailable(kind))
-                Choice(meetingActions, "Ask", () =>
+                if (visitSection == Group.Talk)
+                    DrawQuestions(kind, near);
+                else
                 {
-                    StopSpeech();
-                    asking = true;
-                    storyPage = 0;
-                    line = null;
-                });
-            Choice(meetingActions, "Journal", OpenBook);
-            Choice(meetingActions, "Leave", Leave);
+                    foreach (var item in menu)
+                        if (item.Section == visitSection) Offer(kind, item);
+                    if (visitSection == Group.More && person != null)
+                    {
+                        foreach (var group in VisitGroups)
+                            if (HasRows(group)) Navigate(meetingRows, SectionName(group), group);
+                    }
+                    if (visitSection >= Group.Kindness) Note(SectionNotes(kind, visitSection));
+                    if (visitSection == Group.Offers && person == null && !HasRows(Group.Offers))
+                        Note(CareNotes(near));
+                }
+                if (visitSection == Group.Offers)
+                {
+                    if (person != null) Navigate(meetingActions, "Talk", Group.Talk);
+                    if (person != null || HasRows(Group.More)) Navigate(meetingActions, "More", Group.More);
+                }
+                else Navigate(meetingActions, "Back", visitSection >= Group.Kindness ? Group.More : Group.Offers);
+            }
+            Choice(meetingActions, "Leave", Leave).name = "bv-visit-leave";
+        }
+
+        void Offer(NpcKind kind, NpcMenuItem row)
+        {
+            string title = ActionTitle(kind, row.Request);
+            var token = visitIdentity;
+            int roster = Record.proposed, consent = Record.consent;
+            void Submit()
+            {
+                if (!inPerson || token != visitIdentity || sync == null || !IsVisible) return;
+                var near = Nearby(kind);
+                if (!CanReach(near)) { line = "Move closer."; Invalidate(); return; }
+                BuildRows(near, live);
+                foreach (var item in live)
+                {
+                    if (item.Section != row.Section || item.Request != row.Request || row.Confirm != item.Confirm) continue;
+                    if (row.Section == Group.Plans && (roster != Record.proposed || consent != Record.consent)) break;
+                    if (ActionTitle(kind, row.Request) != title) break;
+                    Send(focus, row.Request);
+                    Invalidate();
+                    return;
+                }
+                line = "That choice has changed. Take another look.";
+                Invalidate();
+            }
+
+            var button = Choice(meetingRows, withinReach ? title : "Move closer", () =>
+            {
+                if (!withinReach || awaitingReply) return;
+                if (row.Confirm)
+                    MenuController?.RequestConfirm(Confirmation(kind, row.Request, title), title, "Cancel",
+                        accepted => { if (accepted) Submit(); });
+                else Submit();
+            });
+            button.name = "bv-offer-" + row.Request;
+            button.SetEnabled(withinReach && !awaitingReply);
         }
     }
 }

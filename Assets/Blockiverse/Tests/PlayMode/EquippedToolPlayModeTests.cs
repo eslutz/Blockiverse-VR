@@ -47,13 +47,13 @@ namespace Blockiverse.Tests.PlayMode
             // drivers, tracking-state check, tool-hand selection and asset loader still run.
             using InputAction leftTracking = originalLeftTracking.action.Clone();
             using InputAction rightTracking = originalRightTracking.action.Clone();
-            BlockiverseControllerRole originalHand = settings.DominantHand;
+            bool wasSingle = settings.SingleControllerEnabled;
             bool persist = persistence != null && persistence.enabled;
             int originalSlot = sync.SelectedHotbarSlotIndex;
             Inventory inventory = sync.LocalInventory;
             ItemStack[] saved = { inventory.GetSlot(0), inventory.GetSlot(1), inventory.GetSlot(2) };
             string CurrentState() =>
-                $"hand={input.ActiveToolHand}, left tracked={left.GetComponent<BlockiverseControllerAnchor>().IsTracked}, " +
+                $"hand={input.ActingHand}, left tracked={left.GetComponent<BlockiverseControllerAnchor>().IsTracked}, " +
                 $"right tracked={right.GetComponent<BlockiverseControllerAnchor>().IsTracked}, " +
                 $"published tracking={sync.LocalToolHandTracked}, slot={sync.SelectedHotbarSlotIndex}, " +
                 $"tool={sync.LocalEquippedToolId}, keyboard={BlockiverseKeyboardHandVisibilityController.KeyboardVisible}; " +
@@ -74,7 +74,8 @@ namespace Blockiverse.Tests.PlayMode
                 InputSystem.Update();
                 InputState.Change(leftDevice.trackingState, 3);
                 InputState.Change(rightDevice.trackingState, 3);
-                settings.DominantHand = BlockiverseControllerRole.Right;
+                settings.SingleControllerEnabled = false;
+                input.SetPreviewHand(BlockiverseControllerRole.Right);
                 inventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
                 inventory.SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodAxe));
                 inventory.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.FlintSickle));
@@ -85,7 +86,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(Vector3.Dot(pickaxe.up, right.forward), Is.GreaterThan(.999f));
                 Assert.That(pickaxe.localScale, Is.EqualTo(Vector3.one));
 
-                settings.DominantHand = BlockiverseControllerRole.Left;
+                input.SetPreviewHand(BlockiverseControllerRole.Left);
                 yield return Until(() => pickaxe.parent == left, "existing pickaxe moved to left hand", CurrentState);
                 Assert.That(Vector3.Dot(pickaxe.up, left.forward), Is.GreaterThan(.999f));
                 sync.SetSelectedHotbarSlot(1);
@@ -114,7 +115,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(bandage.sharedMesh.bounds.size.z, Is.GreaterThan(0.01f));
                 Assert.That(bandage.transform.localPosition.y, Is.InRange(0.115f, 0.13f));
                 Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Negative);
-                settings.DominantHand = BlockiverseControllerRole.Right;
+                input.SetPreviewHand(BlockiverseControllerRole.Right);
                 yield return Until(() => bandage.transform.parent == right, "bandage moved to right hand", CurrentState);
                 Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Positive);
                 BlockiverseRuntimeState.SetRouterState(true, false);
@@ -128,7 +129,7 @@ namespace Blockiverse.Tests.PlayMode
                 for (int i = 0; i < saved.Length; i++)
                     inventory.SetSlot(i, saved[i]);
                 sync.SetSelectedHotbarSlot(originalSlot);
-                settings.DominantHand = originalHand;
+                settings.SingleControllerEnabled = wasSingle;
                 if (persistence != null)
                     persistence.enabled = persist;
                 InputSystem.RemoveDevice(leftDevice);
@@ -160,7 +161,6 @@ namespace Blockiverse.Tests.PlayMode
             var sync = Object.FindAnyObjectByType<MultiplayerSurvivalSync>();
             var menu = Object.FindAnyObjectByType<BlockiverseMenuController>();
             var manager = Object.FindAnyObjectByType<CreativeWorldManager>();
-            var interaction = Object.FindAnyObjectByType<CreativeInteractionController>();
             var persist = input.GetComponent<BlockiverseSettingsPersistence>();
             var settings = input.GetComponent<BlockiverseComfortSettings>();
             var hand = input.GetComponentsInChildren<BlockiverseControllerAnchor>(true)
@@ -175,13 +175,11 @@ namespace Blockiverse.Tests.PlayMode
             bool wasPersisting = persist != null && persist.enabled;
             bool single = settings.SingleControllerEnabled;
             var role = settings.SingleControllerHand;
-            bool toggle = settings.PlaceModifierToggleEnabled;
             GameObject floor = null;
-            string State() => $"tracked={hand.IsTracked}, modifier={input.PlaceModifierActive}, " +
-                $"allowed={BlockiverseRuntimeState.AllowWorldInput}, editing={interaction.BlockEditingEnabled}, " +
+            string State() => $"tracked={hand.IsTracked}, allowed={BlockiverseRuntimeState.AllowWorldInput}, " +
                 $"slot={sync.SelectedHotbarSlotIndex}, result={sync.LastCommandResult.FailureReason}, " +
-                $"role={input.ActiveToolHand}, grip={grip.isPressed}, trigger={trigger.isPressed}, " +
-                $"ray={input.TryGetActiveInteractionRayPose(out _, out _)}, hand={hand.transform.position}, " +
+                $"role={input.ActingHand}, grip={grip.isPressed}, trigger={trigger.isPressed}, " +
+                $"ray={input.TryGetInteractionRayPose(hand.Role, out _, out _)}, hand={hand.transform.position}, " +
                 $"head={input.HeadPoseDriver.transform.position}, mode={sync.CurrentMode}, " +
                 $"ground={sync.VisibleGroundItems.Count}/{sync.GroundItems.Count}, " +
                 $"rig={input.isActiveAndEnabled}, bridge={input.GetComponent<BlockiverseCreativeInputBridge>()?.isActiveAndEnabled}, " +
@@ -194,10 +192,8 @@ namespace Blockiverse.Tests.PlayMode
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
                 sync.SetMode(PlayerModeState.Survival);
-                interaction.SetBlockEditingEnabled(true);
                 settings.SingleControllerHand = BlockiverseControllerRole.Right;
                 settings.SingleControllerEnabled = true;
-                settings.PlaceModifierToggleEnabled = false;
                 input.Configure(actions);
                 driver.trackingStateInput = new InputActionProperty(tracking);
                 driver.positionInput = new InputActionProperty(position);
@@ -226,7 +222,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1));
                 Assert.That(sync.GroundItems.Items[0].Stack.Count, Is.EqualTo(1));
                 Vector3 point = sync.VisibleGroundItems[0].Position;
-                InputState.Change(device.devicePosition, hand.transform.parent.InverseTransformPoint(point));
+                // The palm can grab a nearby stack while the pointer is looking past it.
+                var palm = point + hand.transform.right * 0.15f;
+                InputState.Change(device.devicePosition, hand.transform.parent.InverseTransformPoint(palm));
                 yield return null;
                 yield return null;
                 Assert.That(Vector3.Distance(hand.transform.position, point), Is.LessThan(0.19f), State());
@@ -273,12 +271,16 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(grip.isPressed && trigger.isPressed, Is.True, State());
                 Assert.That(sync.VisibleGroundItems.Count, Is.Zero, State());
+                var flight = drops.transform.Find("Collected item");
+                Assert.That(flight != null && flight.gameObject.activeSelf, Is.True, State());
+                Assert.That(Vector3.Distance(flight.position, point), Is.LessThan(.001f),
+                    "A direct pickup must start at the stack, even when the pointer is aimed elsewhere.");
                 Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.FieldBandage), State());
                 Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
                 Assert.That(health.CurrentHealth, Is.EqualTo(beforePickup), State());
                 Release(trigger);
                 yield return Until(() => hand.transform.Find("field_bandage") != null, "picked-up item in hand", State);
-                Assert.That(ground.activeSelf, Is.False);
+                yield return Until(() => !ground.activeSelf, "pickup reached the hand", State);
                 Press(trigger);
                 yield return null;
                 Assert.That(sync.EquippedItem.IsEmpty, Is.True, State());
@@ -288,28 +290,37 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Release(grip);
 
-                // A seated player can use the same controls for a reachable item
-                // beyond direct grip range. Its condition survives the transfer.
+                // Grip uses the same pickup verb across direct and pointed reach.
                 yield return null;
                 Assert.That(trigger.isPressed || grip.isPressed, Is.False, State());
-                Assert.That(input.TryGetActiveInteractionRayPose(out var origin, out var direction), Is.True);
-                Vector3 aimed = origin + direction * 0.7f;
+                Assert.That(input.TryGetInteractionRayPose(hand.Role, out var origin, out var direction), Is.True);
+                // Put the next drop beyond automatic collection but in front of the support.
+                var bridge = input.GetComponent<BlockiverseCreativeInputBridge>();
+                var ray = bridge.RayFor(hand.Role);
+                Assert.That(ray.TryGetCurrent3DRaycastHit(out var floorHit), Is.True, State());
+                Assert.That(floorHit.collider, Is.SameAs(support));
+                Vector3 onRay = origin + direction * (floorHit.distance - .15f);
+                Vector3 aimed = onRay + Vector3.Cross(Vector3.up, direction).normalized * .07f;
+                Assert.That(Vector3.Distance(head.position, aimed),
+                    Is.InRange(MultiplayerSurvivalSync.CollectionRadius + .01f, MultiplayerSurvivalSync.PickupRadius));
                 Assert.That(Vector3.Distance(hand.transform.position, aimed), Is.GreaterThan(0.2f));
                 ItemStack tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe);
                 sync.GroundItems.Spawn(tool, aimed.x, aimed.y, aimed.z,
                     manager.WorldTimeClock?.TotalElapsedTicks ?? 0);
                 yield return null;
+                var aim = bridge.ReadAim(hand.Role);
+                Assert.That(aim.Context.Drop, Is.EqualTo(sync.VisibleGroundItems.Single().Id), State());
+                Assert.That(aim.HitPoint.HasValue, Is.True, State());
+                Assert.That(Vector3.Distance(aim.HitPoint.Value, onRay), Is.LessThan(.002f),
+                    "A volume hit must keep the dot on the pointer.");
                 Press(grip);
                 yield return null;
-                Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1), "Grip alone is direct reach only.");
-                Press(trigger);
-                yield return null;
-                input.TryGetActiveInteractionRayPose(out var current, out var forward);
-                Assert.That(sync.VisibleGroundItems.Count, Is.Zero, State() +
-                    $" target={aimed} now={current + forward * 0.7f}, kind={sync.LastCommandResult.CommandKind}");
+                Assert.That(sync.VisibleGroundItems.Count, Is.Zero, State());
+                Assert.That(flight.gameObject.activeSelf, Is.True, State());
+                Assert.That(Vector3.Distance(flight.position, aimed), Is.LessThan(.001f),
+                    "The pickup must start at the stack, even for a glancing hit.");
                 Assert.That(sync.EquippedItem, Is.EqualTo(tool), State());
                 yield return Until(() => hand.transform.Find("flint_axe") != null, "aimed tool in hand", State);
-                Release(trigger);
                 Release(grip);
             }
             finally
@@ -318,7 +329,6 @@ namespace Blockiverse.Tests.PlayMode
                 settings.SingleControllerHand = role;
                 if (floor != null)
                     Object.Destroy(floor);
-                settings.PlaceModifierToggleEnabled = toggle;
                 driver.trackingStateInput = originalTracking;
                 driver.positionInput = originalPosition;
                 input.Configure(originalActions);

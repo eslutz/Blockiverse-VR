@@ -235,12 +235,12 @@ namespace Blockiverse.Networking
             => TrySubmitStationCommand(SurvivalCommandKind.StationOpen, position, ItemId.None, 0, out requestSentToHost);
 
         public SurvivalCommandResult TrySubmitStationDepositInput(
-            BlockPosition position, ItemId itemId, int count, out bool requestSentToHost)
-            => TrySubmitStationCommand(SurvivalCommandKind.StationDepositInput, position, itemId, count, out requestSentToHost);
+            BlockPosition position, ItemId itemId, int count, out bool requestSentToHost, int sourceSlot = -1)
+            => TrySubmitStationCommand(SurvivalCommandKind.StationDepositInput, position, itemId, count, out requestSentToHost, sourceSlot);
 
         public SurvivalCommandResult TrySubmitStationDepositFuel(
-            BlockPosition position, ItemId itemId, int count, out bool requestSentToHost)
-            => TrySubmitStationCommand(SurvivalCommandKind.StationDepositFuel, position, itemId, count, out requestSentToHost);
+            BlockPosition position, ItemId itemId, int count, out bool requestSentToHost, int sourceSlot = -1)
+            => TrySubmitStationCommand(SurvivalCommandKind.StationDepositFuel, position, itemId, count, out requestSentToHost, sourceSlot);
 
         public SurvivalCommandResult TrySubmitStationCollect(BlockPosition position, out bool requestSentToHost)
             => TrySubmitStationCommand(SurvivalCommandKind.StationCollectOutput, position, ItemId.None, 0, out requestSentToHost);
@@ -265,6 +265,16 @@ namespace Blockiverse.Networking
             if (kind is SurvivalCommandKind.StationDepositInput or SurvivalCommandKind.StationDepositFuel)
             {
                 Inventory inventory = LocalInventory;
+                // A Pack press identifies an exact stack. Do not substitute another one
+                // with the same item id, even if the request is no longer satisfiable.
+                if (inputIndex != -1)
+                {
+                    if (inputIndex < 0 || inputIndex >= inventory.SlotCount) return ItemStack.Empty;
+                    var source = inventory.GetSlot(inputIndex);
+                    if (source.ItemId != item || source.Count < count) return ItemStack.Empty;
+                    slot = inputIndex;
+                    return source;
+                }
                 if (EquippedItem.ItemId == item && EquippedItem.Count >= count)
                     slot = SelectedHotbarSlotIndex;
                 else
@@ -434,6 +444,8 @@ namespace Blockiverse.Networking
                     }
 
                     inventory.SplitSlot(slot, count);
+                    if (inventory.GetSlot(slot).IsEmpty)
+                        population?.MoveWornGuard(PopulationKey(clientId), slot);
                     result = SurvivalCommandResult.Accept(commandKind, requestId, stack);
                     break;
                 }

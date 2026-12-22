@@ -1575,8 +1575,7 @@ MonoBehaviour:
   - m_Id: 40431475042893827
     m_Localized: "{0}\xB0"
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 40431475042893828
     m_Localized: Dominant hand
     m_Metadata:
@@ -1617,27 +1616,10 @@ MonoBehaviour:
     m_Localized: Journal
     m_Metadata:
       m_Items: []
-  - m_Id: 40828000300240000
-    m_Localized: Survival mining
-    m_Metadata:
-      m_Items: []
-  - m_Id: 40828000300240001
-    m_Localized: Swing
-    m_Metadata:
-      m_Items: []
-  - m_Id: 40828000300240002
-    m_Localized: Trigger
-    m_Metadata:
-      m_Items: []
-  - m_Id: 40828000300240003
-    m_Localized: "Mine \xB7 Swing to strike"
-    m_Metadata:
-      m_Items: []
   - m_Id: 40435047621017600
     m_Localized: "Mine \xB7 {0} s"
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 40435047658766336
     m_Localized: No drops with this tool
     m_Metadata:
@@ -1645,8 +1627,7 @@ MonoBehaviour:
   - m_Id: 40435047658766337
     m_Localized: Tier {0} pickaxe for drops
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 40445941734260736
     m_Localized: No saved worlds yet
     m_Metadata:
@@ -1682,8 +1663,7 @@ MonoBehaviour:
   - m_Id: 40471012846682112
     m_Localized: "Smelting \xB7 {0} s"
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 40584309998698496
     m_Localized: Ambience Volume
     m_Metadata:
@@ -1752,7 +1732,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 41468270346059776
-    m_Localized: People & Wildlife
+    m_Localized: Journal
     m_Metadata:
       m_Items: []
   - m_Id: 41648307284295680
@@ -1767,56 +1747,1327 @@ MonoBehaviour:
     m_Localized: NPC Memories
     m_Metadata:
       m_Items: []
-  - m_Id: 41985195136335872
-    m_Localized: Show pointer in Survival
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861824
-    m_Localized: Arrange HUD
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861825
-    m_Localized: Inventory
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861826
-    m_Localized: Cancel
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861827
-    m_Localized: Time and place
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861828
-    m_Localized: Action hints
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861829
-    m_Localized: Point at a panel. Hold grip, move or tilt, then release.
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861830
-    m_Localized: Notifications
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861831
-    m_Localized: Pinned recipe
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861832
-    m_Localized: Reset
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861833
-    m_Localized: Save layout
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861834
-    m_Localized: Vitals
-    m_Metadata:
-      m_Items: []
   - m_Id: 43499276741722112
     m_Localized: The land ends a little further on.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022008233984
+    m_Localized: Exit to title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177024
+    m_Localized: How to play
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177025
+    m_Localized: The host saves this world
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177026
+    m_Localized: World is live
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177027
+    m_Localized: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177028
+    m_Localized: Saved {time}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177029
+    m_Localized: "Saving\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177030
+    m_Localized: "Day {day}  \xB7  {time}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177031
+    m_Localized: Health {health}   Food {food}   Water {water}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177032
+    m_Localized: Craft
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177033
+    m_Localized: Items
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177034
+    m_Localized: Shared
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177035
+    m_Localized: Food
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177036
+    m_Localized: '{names} down to 50%'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177037
+    m_Localized: Health
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177038
+    m_Localized: '{names} down to 25%'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177039
+    m_Localized: Stamina
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177040
+    m_Localized: Water
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177041
+    m_Localized: Blocks
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177042
+    m_Localized: "Creative  \xB7  Flying"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177043
+    m_Localized: "Creative  \xB7  On the ground"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177044
+    m_Localized: Journal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177045
+    m_Localized: Menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177046
+    m_Localized: Needs {items}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177047
+    m_Localized: Pack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177048
+    m_Localized: Ready to craft
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177049
+    m_Localized: Tools
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212671791104
+    m_Localized: Cannot mine this
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539840
+    m_Localized: Chop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539841
+    m_Localized: Menu closes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539842
+    m_Localized: Storage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539843
+    m_Localized: Dock
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539844
+    m_Localized: Nothing to take
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539846
+    m_Localized: Could not do that
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539847
+    m_Localized: '{name}   {current}/{maximum}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212709539848
+    m_Localized: Kiln
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539849
+    m_Localized: Needs a mallet
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539850
+    m_Localized: No drop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539851
+    m_Localized: Not hungry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539852
+    m_Localized: '{name} open'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212709539853
+    m_Localized: Abandoned pack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539854
+    m_Localized: "{name} \xB7 {detail}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212709539855
+    m_Localized: '{amount}%'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212709539856
+    m_Localized: Needs a pickaxe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539857
+    m_Localized: Needs a flint pickaxe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539858
+    m_Localized: Needs a bronze pickaxe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539859
+    m_Localized: Needs a stronger pickaxe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539860
+    m_Localized: Place {name}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212709539861
+    m_Localized: A or X to stand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539862
+    m_Localized: "{name} \xB7 in your Journal"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212709539863
+    m_Localized: Resting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539864
+    m_Localized: Needs a sickle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539865
+    m_Localized: Needs a spade
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539866
+    m_Localized: Stand up
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539867
+    m_Localized: Station
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539868
+    m_Localized: Grip
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539869
+    m_Localized: Trigger
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539870
+    m_Localized: Try another target
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539871
+    m_Localized: '{action} {name}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212709539872
+    m_Localized: Visit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539873
+    m_Localized: Already hydrated
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539874
+    m_Localized: Wounds already healed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539875
+    m_Localized: How do you want to move?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539876
+    m_Localized: "Teleport \xB7 Recommended\nPoint and jump from spot to spot.\nEasiest on the stomach."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212709539877
+    m_Localized: 'Walk
+
+      Glide smoothly with the stick.
+
+      Can cause motion discomfort.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928448
+    m_Localized: Break
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928449
+    m_Localized: Mine
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928450
+    m_Localized: Pick up
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928451
+    m_Localized: Stop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928452
+    m_Localized: '{button}   {action}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212717928453
+    m_Localized: Turn a wrist toward you and look at it for your Belt, Pack and Menu.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928454
+    m_Localized: '{previous} / {next}   Previous / next Belt slot'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212717928455
+    m_Localized: Either hand can use what you hold. Grip starts mining. Press again to stop.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928457
+    m_Localized: Click
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928458
+    m_Localized: Crouch or sink
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928460
+    m_Localized: Creative flight starts with {up} while airborne. Hold {down} to land.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212717928461
+    m_Localized: Left hand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928462
+    m_Localized: Push sideways to turn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928463
+    m_Localized: Open or close a panel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928464
+    m_Localized: Show tips again
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928465
+    m_Localized: Tips restored
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928466
+    m_Localized: Right hand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928467
+    m_Localized: Menu is on your wrist
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928468
+    m_Localized: Click while moving to run
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928469
+    m_Localized: Aim and press Trigger to use what you hold. Grip starts mining. Press again to stop.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928470
+    m_Localized: Forward aims a jump. Release to go. Back steps. Sideways turns.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928471
+    m_Localized: Push forward or back to walk. Push fully to run. Sideways turns.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928472
+    m_Localized: Back or sideways to step
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928473
+    m_Localized: Stick
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928474
+    m_Localized: Take or mine
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928475
+    m_Localized: Forward to aim, release to go
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928476
+    m_Localized: How to play
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928477
+    m_Localized: Turn or scroll. Pull back to turn around.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928478
+    m_Localized: Turn or scroll a list
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928479
+    m_Localized: Jump, rise or stand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928480
+    m_Localized: Use or select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928481
+    m_Localized: Walk and strafe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928482
+    m_Localized: Click at centre for your Belt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928483
+    m_Localized: Already fed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928484
+    m_Localized: No room here
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928485
+    m_Localized: Empty hand drinks
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928486
+    m_Localized: Still growing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928487
+    m_Localized: Hostile near
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928488
+    m_Localized: Move closer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928489
+    m_Localized: "Needs a striker \xB7 raise a light"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928490
+    m_Localized: Needs a tool
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928491
+    m_Localized: Needs water nearby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928492
+    m_Localized: No benefit right now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928493
+    m_Localized: Already in use
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928494
+    m_Localized: Menu closes this panel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928495
+    m_Localized: Wait for the next strike
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928496
+    m_Localized: Restore still water
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928497
+    m_Localized: Retreating
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928498
+    m_Localized: Stand with the lower button
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928499
+    m_Localized: Working
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928500
+    m_Localized: Turn amount
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928501
+    m_Localized: Both
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928502
+    m_Localized: Captions
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928503
+    m_Localized: Close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928504
+    m_Localized: Controllers
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928505
+    m_Localized: Dark panels
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928506
+    m_Localized: Performance overlay
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928507
+    m_Localized: Fast
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928508
+    m_Localized: '{amount}%'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212717928509
+    m_Localized: Height
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928510
+    m_Localized: Large
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928511
+    m_Localized: Left only
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928512
+    m_Localized: Light
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928513
+    m_Localized: Master
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928514
+    m_Localized: Medium
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928515
+    m_Localized: Memories
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928516
+    m_Localized: "{name} \xB7 not installed"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212717928517
+    m_Localized: Movement
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928518
+    m_Localized: Music
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928519
+    m_Localized: Next
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928520
+    m_Localized: Normal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928521
+    m_Localized: Off
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928522
+    m_Localized: On
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928523
+    m_Localized: Move speed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928524
+    m_Localized: Play
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928525
+    m_Localized: Previous
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928526
+    m_Localized: My height
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928527
+    m_Localized: Reduce flashes and particles
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928528
+    m_Localized: Reset height
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928529
+    m_Localized: Right only
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928530
+    m_Localized: Comfort shading
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928531
+    m_Localized: Comfort shading darkens the edges while you move to help reduce motion sickness.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928532
+    m_Localized: Text size
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928533
+    m_Localized: Slow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928534
+    m_Localized: Small
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928535
+    m_Localized: Smooth
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928536
+    m_Localized: "{name} \xB7 {amount}\xB0/s"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212717928537
+    m_Localized: Snap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928538
+    m_Localized: "{name} \xB7 {amount}\xB0"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43764212717928539
+    m_Localized: Sound
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928540
+    m_Localized: Set Master to zero to mute the game. Set Vibration to zero to turn it off.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928541
+    m_Localized: Standard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928542
+    m_Localized: Strong
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928543
+    m_Localized: Swap sticks
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928544
+    m_Localized: Swap sticks also switches the face buttons. Either hand can use Trigger and Grip.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928545
+    m_Localized: Swing to mine and strike
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928546
+    m_Localized: Teleport
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928547
+    m_Localized: Texture set
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928548
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928549
+    m_Localized: Turning
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928550
+    m_Localized: Vibration
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928551
+    m_Localized: Voices
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928552
+    m_Localized: Walk
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928553
+    m_Localized: World and effects
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928554
+    m_Localized: Waiting for the world to load
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928555
+    m_Localized: Cannot fill or pour here
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928556
+    m_Localized: Check the recipe and station
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928557
+    m_Localized: Give the owner time to return
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928558
+    m_Localized: Already requested
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928559
+    m_Localized: Unavailable in this mode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928560
+    m_Localized: That block cannot be mined
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928561
+    m_Localized: Only the host can do that
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928562
+    m_Localized: That stack changed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928563
+    m_Localized: Pack full
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928564
+    m_Localized: Recipe unavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928565
+    m_Localized: That block changed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928566
+    m_Localized: No benefit right now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928567
+    m_Localized: No station here
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928568
+    m_Localized: Aim the bucket at water
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928569
+    m_Localized: Cannot use that item here
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928570
+    m_Localized: That item cannot be placed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928571
+    m_Localized: Use seeds on tilled soil
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928572
+    m_Localized: Aim at a log with an axe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928573
+    m_Localized: Aim at soil with a tiller
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928574
+    m_Localized: Move closer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928575
+    m_Localized: Waiting for the host
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928576
+    m_Localized: No room to place it there
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928577
+    m_Localized: Leave space above the soil
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928578
+    m_Localized: Check the tool and Mend Bench
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928579
+    m_Localized: Shared storage is empty
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928580
+    m_Localized: Station unavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928581
+    m_Localized: Could not strip that log
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928582
+    m_Localized: Could not till that soil
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928583
+    m_Localized: Needs water nearby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928584
+    m_Localized: That block changed. Nothing was overwritten.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928585
+    m_Localized: "Waiting for the host\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928586
+    m_Localized: Apply tool
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928587
+    m_Localized: Bandage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928588
+    m_Localized: Care
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928589
+    m_Localized: Set route
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928590
+    m_Localized: Close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928591
+    m_Localized: Compost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928592
+    m_Localized: Drink
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928593
+    m_Localized: Drink
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928594
+    m_Localized: Eat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928595
+    m_Localized: Feed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928596
+    m_Localized: Fill
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928597
+    m_Localized: Gather
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928598
+    m_Localized: Observe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928599
+    m_Localized: Mark exit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928600
+    m_Localized: Open
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928601
+    m_Localized: Open
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928602
+    m_Localized: Open
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928603
+    m_Localized: Place
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928604
+    m_Localized: Plant
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928605
+    m_Localized: Plant
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928606
+    m_Localized: Pour
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928607
+    m_Localized: Recover
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928608
+    m_Localized: Restore
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928609
+    m_Localized: Retrieve
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928610
+    m_Localized: Select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928611
+    m_Localized: Sit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928612
+    m_Localized: Sleep
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928613
+    m_Localized: Strike
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928614
+    m_Localized: Strip
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928615
+    m_Localized: Tend
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928616
+    m_Localized: Till
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43764212717928617
+    m_Localized: Talk
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626477404160
+    m_Localized: '{previous} and {next} change what you hold.'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735808
+    m_Localized: Click the stick to choose a Belt slot.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735809
+    m_Localized: Choose Close to put this away.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735810
+    m_Localized: Press {up} in the air to fly. Hold {down} to land.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735811
+    m_Localized: left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735812
+    m_Localized: Menu closes any panel.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735813
+    m_Localized: Your Pack is on your wrist.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735814
+    m_Localized: right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735815
+    m_Localized: '{up} takes you up. {down} takes you down.'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735816
+    m_Localized: "{button} takes \xB7 either hand"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735817
+    m_Localized: '{button} takes'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735818
+    m_Localized: Push the {side} stick forward. Release to land.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735819
+    m_Localized: Move the {side} stick sideways to turn.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735820
+    m_Localized: "{button} uses \xB7 either hand"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735821
+    m_Localized: '{button} uses what you hold'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735822
+    m_Localized: Push the {side} stick to walk.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735823
+    m_Localized: Turn a wrist toward you and look at it.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735824
+    m_Localized: Click the stick to open your wrist menu.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735825
+    m_Localized: Fewer options
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735826
+    m_Localized: More options
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735827
+    m_Localized: World {count}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735828
+    m_Localized: "World size \xB7 Large with streamed terrain"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735829
+    m_Localized: "Flying \xB7 Hold {down} to land"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899157270528
+    m_Localized: Press again to move to your Belt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379392
+    m_Localized: All
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379393
+    m_Localized: Amount
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379394
+    m_Localized: Belt {slot} / {maximum}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899224379395
+    m_Localized: Cancel selection
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379396
+    m_Localized: Choose Input or Fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379397
+    m_Localized: Trigger to add a stack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379398
+    m_Localized: Drop 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379399
+    m_Localized: Eat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379400
+    m_Localized: Empty slot
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379401
+    m_Localized: Equip
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379402
+    m_Localized: Fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379403
+    m_Localized: Input
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379404
+    m_Localized: Select a stack to see its actions
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379405
+    m_Localized: "{name} \xB7 {action}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899224379406
+    m_Localized: Add to Fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379407
+    m_Localized: Add to Input
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379408
+    m_Localized: Output
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379409
+    m_Localized: "Guard \xB7 {amount}% less damage"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899224379410
+    m_Localized: "Fuel \xB7 Trigger to put here"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379411
+    m_Localized: Trigger to put here
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379412
+    m_Localized: "Input \xB7 Trigger to put here"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379413
+    m_Localized: Remove
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379414
+    m_Localized: Select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379415
+    m_Localized: Store stack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379416
+    m_Localized: Trigger to store in {name}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899224379417
+    m_Localized: Take stack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379418
+    m_Localized: Trigger to take a stack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379419
+    m_Localized: Move to Belt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379420
+    m_Localized: Cannot use here
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379421
+    m_Localized: Wear
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899228573696
+    m_Localized: Reserved for its owner
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549496025088
+    m_Localized: All
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968128
+    m_Localized: At {station}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43781549537968129
+    m_Localized: "Materials  \xB7  Have / Need"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968130
+    m_Localized: All recipes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968131
+    m_Localized: Fire
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968132
+    m_Localized: Forge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968133
+    m_Localized: Hand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968134
+    m_Localized: Kiln
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968135
+    m_Localized: "{tool} \xB7 {material} {count}/1"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43781549537968136
+    m_Localized: Nothing to make here yet. Turn off Can make now to see the materials you need.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968137
+    m_Localized: Prep
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968138
+    m_Localized: Can make now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968139
+    m_Localized: Table
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961356808192
+    m_Localized: Menu cancels
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751232
+    m_Localized: Select a region using two Trigger presses.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751233
+    m_Localized: Corner 1 of 2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751234
+    m_Localized: Fly
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751235
+    m_Localized: Host only
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751236
+    m_Localized: Choose two loaded corners.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751237
+    m_Localized: Stop flying
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751238
+    m_Localized: Move clear and check the space above the block.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751239
+    m_Localized: Offline only
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751240
+    m_Localized: "Paste \xB7 overwrite"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751241
+    m_Localized: Pick block
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751242
+    m_Localized: Replace {original} with {replacement}?
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43784961398751243
+    m_Localized: "Ruin \xB7 overwrite"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751244
+    m_Localized: Corner 2 of 2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751245
+    m_Localized: Select region
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751246
+    m_Localized: "Replace uses the first corner\u2019s material."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751247
+    m_Localized: Plant tree
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751248
+    m_Localized: Include both parts of doors and beds.
     m_Metadata:
       m_Items: []
   references:
@@ -1838,8 +3089,43 @@ MonoBehaviour:
         - id: 40426826512547840
         - id: 40426826537713664
         - id: 40426826537713665
-        - id: 40431475042893827
-        - id: 40435047621017600
-        - id: 40435047658766337
-        - id: 40471012846682112
         - id: 40620996288135168
+        - id: 43748022050177028
+        - id: 43748022050177030
+        - id: 43748022050177031
+        - id: 43748022050177036
+        - id: 43748022050177038
+        - id: 43748022050177046
+        - id: 43764212709539847
+        - id: 43764212709539852
+        - id: 43764212709539854
+        - id: 43764212709539855
+        - id: 43764212709539860
+        - id: 43764212709539862
+        - id: 43764212709539871
+        - id: 43764212717928452
+        - id: 43764212717928454
+        - id: 43764212717928460
+        - id: 43764212717928508
+        - id: 43764212717928516
+        - id: 43764212717928536
+        - id: 43764212717928538
+        - id: 43771626477404160
+        - id: 43771626527735810
+        - id: 43771626527735815
+        - id: 43771626527735816
+        - id: 43771626527735817
+        - id: 43771626527735818
+        - id: 43771626527735819
+        - id: 43771626527735820
+        - id: 43771626527735821
+        - id: 43771626527735822
+        - id: 43771626527735827
+        - id: 43771626527735829
+        - id: 43778899224379394
+        - id: 43778899224379405
+        - id: 43778899224379409
+        - id: 43778899224379416
+        - id: 43781549537968128
+        - id: 43781549537968135
+        - id: 43784961398751242

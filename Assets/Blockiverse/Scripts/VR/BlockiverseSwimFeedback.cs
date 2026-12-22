@@ -14,10 +14,7 @@ namespace Blockiverse.VR
         // swimmer's cadence on purpose: the player is gliding, not racing, and anything quicker
         // turns into the machine-gunning that footsteps were rate-capped to avoid.
         public const float StrokeIntervalSeconds = 1.5f;
-
-        // Horizontal speed only, and deliberately not 0.35: that is exactly
-        // BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond, so a total-speed test at that
-        // threshold strokes forever for a player sinking with no input at all.
+        // Horizontal speed only. Vertical entry momentum alone is not a stroke.
         public const float StrokeMinimumSpeed = 0.30f;
 
         // A splash cannot repeat inside this window. ExitSwimming forces the state to Dry whenever

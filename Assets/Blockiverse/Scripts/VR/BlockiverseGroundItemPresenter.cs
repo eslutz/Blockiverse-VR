@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Survival;
 using UnityEngine;
 
 namespace Blockiverse.VR
@@ -13,17 +14,17 @@ namespace Blockiverse.VR
         const int MaxVisible = 24;
         const float DrawDistance = 10f;
         const float GripRadius = 0.19f;
-        const float AimRadius = 0.115f;
+        internal const float AimRadius = 0.115f;
         readonly List<SpriteRenderer> pool = new();
         readonly int[] indices = new int[MaxVisible];
         readonly float[] distances = new float[MaxVisible];
         BlockiverseItemIconLibrary icons;
         int visibleCount;
 
-        public static long FindTarget(IReadOnlyList<GroundItemView> items, Vector3 head,
+        public static GroundItemView FindTarget(IReadOnlyList<GroundItemView> items, Vector3 head,
             Vector3 hand, Ray ray, float obstruction, bool directOnly)
         {
-            long target = 0;
+            GroundItemView target = default;
             float closest = float.PositiveInfinity;
             for (int i = 0; i < items.Count; i++)
             {
@@ -39,7 +40,7 @@ namespace Blockiverse.VR
                     if (score < closest)
                     {
                         closest = score;
-                        target = item.Id;
+                        target = item;
                     }
                     continue;
                 }
@@ -50,12 +51,12 @@ namespace Blockiverse.VR
                     (ray.GetPoint(depth) - item.Position).sqrMagnitude > AimRadius * AimRadius)
                     continue;
                 closest = depth;
-                target = item.Id;
+                target = item;
             }
             return target;
         }
 
-        public void ShowNearby(IReadOnlyList<GroundItemView> items, Transform head, long target)
+        public void ShowNearby(IReadOnlyList<GroundItemView> items, Transform head, long target, long other = 0)
         {
             if (!isActiveAndEnabled || items == null || items.Count == 0 || head == null ||
                 !BlockiverseRuntimeState.AllowWorldInput || (icons == null && !TryGetComponent(out icons)))
@@ -72,7 +73,7 @@ namespace Blockiverse.VR
                 float d = (eye - items[i].Position).sqrMagnitude;
                 if (d > DrawDistance * DrawDistance)
                     continue;
-                if (items[i].Id == target)
+                if (items[i].Id == target || items[i].Id == other)
                     d = -1f;
                 int insert = count;
                 while (insert > 0 && distances[insert - 1] > d)
@@ -118,10 +119,66 @@ namespace Blockiverse.VR
                 Vector3 direction = item.Position - eye;
                 view.transform.SetPositionAndRotation(item.Position, direction.sqrMagnitude > 0.0001f
                     ? Quaternion.LookRotation(direction, head.up) : head.rotation);
-                float width = item.Id == target ? 0.24f : 0.18f;
+                float width = item.Id == target || item.Id == other ? 0.24f : 0.18f;
                 view.transform.localScale = Vector3.one * (width / sprite.bounds.size.x);
             }
             HideAfter(used);
+        }
+
+        // Two independent short flights, created only on successful pickup.
+        // They have no collider and never control the authoritative inventory.
+        sealed class Flight
+        {
+            public SpriteRenderer Icon;
+            public Vector3 Origin;
+            public BlockiverseControllerAnchor Destination;
+            public float Start;
+        }
+
+        readonly Flight left = new(), right = new();
+
+        internal void Summon(ItemId item, Vector3 from, BlockiverseControllerAnchor hand)
+        {
+            if (!isActiveAndEnabled || item.IsNone || hand == null || !hand.IsTracked ||
+                icons == null && !TryGetComponent(out icons)) return;
+            var art = icons.ResolveArtwork(item.Value);
+            if (art.Sprite == null) return;
+            var flight = hand.Role == BlockiverseControllerRole.Left ? left : right;
+            if (flight.Icon == null)
+            {
+                flight.Icon = new GameObject("Collected item").AddComponent<SpriteRenderer>();
+                flight.Icon.transform.SetParent(transform, false);
+            }
+            flight.Icon.sprite = art.Sprite;
+            flight.Icon.color = art.Tint;
+            flight.Origin = from;
+            flight.Destination = hand;
+            flight.Start = Time.unscaledTime;
+            flight.Icon.gameObject.SetActive(true);
+            Advance(flight);
+        }
+
+        void LateUpdate()
+        {
+            Advance(right);
+            Advance(left);
+        }
+
+        static void Advance(Flight flight)
+        {
+            if (flight.Icon == null || !flight.Icon.gameObject.activeSelf) return;
+            float t = (Time.unscaledTime - flight.Start) / .23f;
+            if (t >= 1 || flight.Destination == null || !flight.Destination.IsTracked ||
+                !BlockiverseRuntimeState.AllowWorldInput)
+            {
+                flight.Icon.gameObject.SetActive(false);
+                return;
+            }
+            var view = flight.Icon.transform;
+            var reach = flight.Destination.transform;
+            view.position = Vector3.Lerp(flight.Origin, reach.position, t * t) + Vector3.up * (.42f * t * (1f - t));
+            if (Camera.main is { } head) view.rotation = head.transform.rotation;
+            view.localScale = Vector3.one * (Mathf.Lerp(.21f, .04f, t) / flight.Icon.sprite.bounds.size.x);
         }
 
         void HideAfter(int used)
@@ -134,7 +191,12 @@ namespace Blockiverse.VR
 
         public void Hide() => HideAfter(0);
 
-        void OnDisable() => Hide();
+        void OnDisable()
+        {
+            Hide();
+            if (left.Icon != null) left.Icon.gameObject.SetActive(false);
+            if (right.Icon != null) right.Icon.gameObject.SetActive(false);
+        }
 
         void OnDestroy()
         {

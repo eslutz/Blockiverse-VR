@@ -903,7 +903,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitForMultiplayerHud(menu);
                 menu.OnMenuPressed();
                 Assert.That(menu.IsActiveScreen(MenuActions.PauseScreen), Is.True);
-                menu.DispatchAction(MenuActions.PauseSaveGame);
+                Assert.That(guestStorage.RequestMenuSave(), Is.Null);
+            yield return WaitFor(() =>
+            {
+                var saved = new WorldSaveService().Load(savePath);
+                return saved.Success && saved.CreateInventory().GetSlot(0).Equals(new ItemStack(ItemId.BranchwoodLog, 2));
+            }, "Opening the Menu did not persist the host's new stack.");
                 var manualSave = new WorldSaveService().Load(savePath);
                 Assert.That(manualSave.Success, Is.True, manualSave.Error);
                 Assert.That(manualSave.CreateInventory().GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 2)));
@@ -999,7 +1004,6 @@ namespace Blockiverse.Tests.Networking.PlayMode
             finally
             {
                 hostSession.HostShutdownPreparing -= CaptureShutdownPreparation;
-                DeleteIfExists(savePath);
             }
         }
 
@@ -1009,7 +1013,6 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return LoadMultiplayerTestScene();
 
             string savePath = CreateTempSavePath();
-            DeleteIfExists(savePath);
             BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
@@ -1027,30 +1030,35 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ushort port = NextPort();
             var testConfig = CreateTestNetworkConfig(port);
 
-            try
-            {
-                hostSession.Configure(testConfig);
+            // Model a lobby that has been open longer than one save interval.
+            var stamp = typeof(MultiplayerWorldPersistence).GetField("lastAutoSaveTime",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(stamp, Is.Not.Null);
+            stamp.SetValue(persistence, Time.unscaledTime - WorldSaveService.AutoSaveIntervalSeconds - 1f);
+            hostSession.Configure(testConfig);
 
-                Assert.That(hostSession.StartHost(), Is.True);
-                yield return WaitFor(
-                    () => hostSession.NetworkManager.IsHost && hostSession.CurrentState == BlockiverseConnectionState.Hosting,
-                    "Host did not start with a missing multiplayer save.");
+            Assert.That(hostSession.StartHost(), Is.True);
+            yield return WaitFor(
+                () => hostSession.NetworkManager.IsHost && hostSession.CurrentState == BlockiverseConnectionState.Hosting,
+                "Host did not start with a missing multiplayer save.");
 
-                Assert.That(persistence.LastHostLoadAttempted, Is.False);
-                Assert.That(persistence.LastFailureReason, Is.Empty);
-                Assert.That(worldManager.World.Bounds.Width, Is.EqualTo(384));
-                Assert.That(worldManager.World.Bounds.Height, Is.EqualTo(WorldGenerationSettings.CreateDefaultSurvivalTerrain().Bounds.Height));
-                Assert.That(worldManager.World.Bounds.Depth, Is.EqualTo(384));
-                Assert.That(worldManager.World.Seed, Is.EqualTo(6401));
-                Assert.That(worldManager.GameMode, Is.EqualTo(WorldGameMode.Survival));
-                Assert.That(survivalSync.LocalInventory.GetSlot(0).IsEmpty, Is.True);
-                Assert.That(survivalSync.SharedCrateInventory.GetSlot(0).IsEmpty, Is.True);
-                Assert.That(survivalSync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
-            }
-            finally
-            {
-                DeleteIfExists(savePath);
-            }
+            Assert.That(persistence.LastHostLoadAttempted, Is.False);
+            Assert.That(persistence.LastFailureReason, Is.Empty);
+            Assert.That(worldManager.World.Bounds.Width, Is.EqualTo(384));
+            Assert.That(worldManager.World.Bounds.Height, Is.EqualTo(WorldGenerationSettings.CreateDefaultSurvivalTerrain().Bounds.Height));
+            Assert.That(worldManager.World.Bounds.Depth, Is.EqualTo(384));
+            Assert.That(worldManager.World.Seed, Is.EqualTo(6401));
+            Assert.That(worldManager.GameMode, Is.EqualTo(WorldGameMode.Survival));
+            Assert.That(survivalSync.LocalInventory.GetSlot(0).IsEmpty, Is.True);
+            Assert.That(survivalSync.SharedCrateInventory.GetSlot(0).IsEmpty, Is.True);
+            Assert.That(survivalSync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
+
+            // Let the host update before leaving. It must not have scheduled a write for
+            // time spent in a different session. Turning it off drains any pending work.
+            yield return null;
+            persistence.enabled = false;
+            Assert.That(Directory.Exists(savePath) || File.Exists(savePath), Is.False,
+                "An earlier session's elapsed time caused an immediate autosave.");
         }
 
         [UnityTest]
@@ -1139,29 +1147,35 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ushort port = NextPort();
             var testConfig = CreateTestNetworkConfig(port);
 
-            try
-            {
-                new WorldSaveService().Save(savePath, "mismatched-save", savedWorld, worldPreset: "flat_builder");
-                hostSession.Configure(testConfig);
+            new WorldSaveService().Save(savePath, "mismatched-save", savedWorld, worldPreset: "flat_builder");
+            hostSession.Configure(testConfig);
 
-                Assert.That(hostSession.StartHost(), Is.True);
-                yield return WaitFor(
-                    () => hostSession.NetworkManager.IsHost && hostSession.CurrentState == BlockiverseConnectionState.Hosting,
-                    "Host did not start after regenerating a saved multiplayer world.");
+            Assert.That(hostSession.StartHost(), Is.True);
+            yield return WaitFor(
+                () => hostSession.NetworkManager.IsHost && hostSession.CurrentState == BlockiverseConnectionState.Hosting,
+                "Host did not start after regenerating a saved multiplayer world.");
 
-                Assert.That(persistence.LastHostLoadAttempted, Is.True);
-                Assert.That(persistence.LastHostLoadSucceeded, Is.True);
-                Assert.That(persistence.LastFailureReason, Is.Empty);
-                Assert.That(worldManager.World.Bounds.Width, Is.EqualTo(16));
-                Assert.That(worldManager.World.Bounds.Height, Is.EqualTo(64));
-                Assert.That(worldManager.World.Bounds.Depth, Is.EqualTo(16));
-                Assert.That(worldManager.World.Seed, Is.EqualTo(2026));
-                Assert.That(worldManager.World.GetBlock(savedBlockPosition), Is.EqualTo(BlockRegistry.LumenQuartzCluster));
-            }
-            finally
-            {
-                DeleteIfExists(savePath);
-            }
+            Assert.That(persistence.LastHostLoadAttempted, Is.True);
+            Assert.That(persistence.LastHostLoadSucceeded, Is.True);
+            Assert.That(persistence.LastFailureReason, Is.Empty);
+            Assert.That(worldManager.World.Bounds.Width, Is.EqualTo(16));
+            Assert.That(worldManager.World.Bounds.Height, Is.EqualTo(64));
+            Assert.That(worldManager.World.Bounds.Depth, Is.EqualTo(16));
+            Assert.That(worldManager.World.Seed, Is.EqualTo(2026));
+            Assert.That(worldManager.World.GetBlock(savedBlockPosition), Is.EqualTo(BlockRegistry.LumenQuartzCluster));
+
+            // A menu save can still be running when a world closes. The slot must be
+            // usable as soon as the persistence component releases it.
+            worldManager.World.SetBlock(savedBlockPosition, BlockRegistry.Graystone);
+            var write = persistence.RequestMenuSave();
+            Assert.That(write, Is.Not.Null);
+            persistence.enabled = false;
+            Assert.That(write.IsCompletedSuccessfully, Is.True, "Host detached with an outstanding writer.");
+            var saved = new WorldSaveService().Load(savePath);
+            Assert.That(saved.Success, Is.True, saved.Error);
+            var reopened = WorldSaveGeneration.Regenerate(saved.Data).World;
+            saved.ApplyTo(reopened, preserveLoadedBlockChanges: true);
+            Assert.That(reopened.GetBlock(savedBlockPosition), Is.EqualTo(BlockRegistry.Graystone));
         }
 
         [UnityTest]
@@ -4267,7 +4281,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             CrateScreenController cratePanel = CreateDetachedScreen<CrateScreenController>("Test Crate Screen");
             cratePanel.Bind(hostSurvivalSync, itemRegistry);
 
-            cratePanel.DepositHeld();
+            cratePanel.DepositSlot(hostSurvivalSync.SelectedHotbarSlotIndex);
             Assert.That(hostSurvivalSync.SharedCrateInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(1),
                 "Crate screen deposit should move the held item into the shared crate.");
             Assert.That(hostSurvivalSync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(0));

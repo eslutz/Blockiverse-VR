@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
@@ -173,6 +172,34 @@ namespace Blockiverse.Tests.EditMode
                 controller.CycleCategory();
 
             Assert.That(root.Q<Label>("bv-category-value").text, Is.EqualTo("Terrain"));
+            controller.PreviousCategory();
+            Assert.That(root.Q<Label>("bv-category-value").text, Is.Not.EqualTo("Terrain"));
+            controller.CycleCategory();
+            Assert.That(root.Q<Label>("bv-category-value").text, Is.EqualTo("Terrain"));
+        }
+
+        [Test]
+        public void BeltKeepsTheTenLatestUniquePicksAndRestoresOnlyAvailableBlocks()
+        {
+            var hotbar = CreateRoot("Creative Hotbar").AddComponent<CreativeHotbar>();
+            hotbar.ConfigureFromDefaultCatalog(null);
+            Assert.That(hotbar.Recent, Has.Count.EqualTo(10));
+            Assert.That(hotbar.Recent, Does.Contain(BlockRegistry.WorkPlank));
+            for (int i = 0; i < 15; i++) Assert.That(hotbar.SelectBlock(hotbar.BlockIds[i]), Is.True);
+            hotbar.SelectBlock(hotbar.BlockIds[8]);
+            var copy = new List<BlockId>(hotbar.Recent);
+            Assert.That(copy.Count, Is.EqualTo(10));
+            CollectionAssert.AllItemsAreUnique(copy);
+            Assert.That(copy[0], Is.EqualTo(hotbar.BlockIds[8]));
+            Assert.That(copy[1], Is.EqualTo(hotbar.BlockIds[14]));
+            string saved = hotbar.SaveRecent();
+            hotbar.LoadRecent("missing,," + saved + "," + saved);
+            Assert.That(hotbar.Recent, Is.EqualTo(copy));
+            hotbar.StepRecent(-1);
+            Assert.That(hotbar.SelectedBlockId, Is.EqualTo(copy[9]));
+            hotbar.StepRecent(1);
+            Assert.That(hotbar.SelectedBlockId, Is.EqualTo(copy[0]));
+            Assert.That(hotbar.SaveRecent(), Is.EqualTo(saved), "Cycling cannot reorder its own ring.");
         }
 
         [Test]
@@ -346,27 +373,90 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseWorldPresentation.Attach(manager, material, layer: -1, controller: controller);
         }
 
-        // The screen tracks the aim in its Unity Update callback exactly like the uGUI panel;
-        // EditMode never ticks it, so the oracle's reflection seam is reused.
-        static void InvokeControllerUpdate(CreativeToolsScreenController controller)
+        static void AimAndSetBothCorners(CreativeToolsScreenController controller,
+            CreativeInteractionController interaction, BlockPosition target)
         {
-            MethodInfo method = typeof(CreativeToolsScreenController).GetMethod(
-                "Update",
-                BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(method, Is.Not.Null,
-                "Creative tools screen should expose the expected Unity update callback.");
-            method.Invoke(controller, null);
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            controller.SelectRegion();
+            Assert.That(interaction.ArmedTool, Is.EqualTo(CreativeTool.FirstCorner));
+            Assert.That(interaction.ApplyTool(target), Is.True);
+            Assert.That(interaction.ArmedTool, Is.EqualTo(CreativeTool.SecondCorner));
+            Assert.That(interaction.FirstCorner, Is.EqualTo(target));
+            Assert.That(interaction.ApplyTool(target), Is.True);
+            Assert.That(interaction.ToolArmed, Is.False);
         }
 
-        static void AimAndSetBothCorners(
-            CreativeToolsScreenController controller,
-            CreativeInteractionController interaction,
-            BlockPosition target)
+        [Test]
+        public void LiveAimCanPickForGuestsButOnlyTheHostCanAdjustTheEnvironment()
         {
-            interaction.UpdatePreview(target, Vector3.up);
-            InvokeControllerUpdate(controller);
-            controller.SetCornerA();
-            controller.SetCornerB();
+            var interaction = CreateRoot("Creative Controller").AddComponent<CreativeInteractionController>();
+            var manager = CreateRoot("World Manager").AddComponent<CreativeWorldManager>();
+            ConfigureWorldManager(manager, interaction);
+            var generated = CreativeWorldManager.CreateDefaultGeneratedWorld(seed: 31);
+            var target = new BlockPosition(1, 1, 1);
+            generated.World.SetBlock(target, BlockRegistry.Graystone);
+            manager.InitializeGeneratedWorld(generated);
+            var belt = CreateRoot("Belt").AddComponent<CreativeHotbar>();
+            belt.ConfigureFromDefaultCatalog(null);
+            var tools = CreateAttachedController(out var root);
+            tools.ConfigureCreativeTools(interaction, manager, belt);
+            bool host = false;
+            tools.ConfigureNetworkSessionActiveProvider(() => true, () => host);
+            Assert.That(root.Q<Button>("bv-pick").enabledSelf, Is.True);
+            Assert.That(root.Q<Button>("bv-select-region").enabledSelf, Is.False);
+            Assert.That(root.Q<Label>("bv-region-access").text, Is.EqualTo("Offline only"));
+            Assert.That(root.Q<Slider>("bv-day-speed").enabledSelf, Is.False);
+            Assert.That(root.Q<Label>("bv-environment-access").text, Is.EqualTo("Host only"));
+            tools.SelectRegion();
+            Assert.That(interaction.ToolArmed, Is.False);
+
+            BlockiverseRuntimeState.SetRouterState(false, false);
+            tools.PickBlock();
+            Assert.That(interaction.ApplyTool(target), Is.False);
+            Assert.That(interaction.ArmedTool, Is.EqualTo(CreativeTool.Pick));
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            Assert.That(interaction.ApplyTool(target), Is.True);
+            Assert.That(belt.Recent[0], Is.EqualTo(BlockRegistry.Graystone));
+            Assert.That(interaction.ApplyTool(target), Is.False, "Pick only takes one Trigger.");
+            host = true;
+            tools.RefreshEnvironmentControls();
+            Assert.That(root.Q<Button>("bv-select-region").enabledSelf, Is.False);
+            Assert.That(root.Q<Slider>("bv-day-speed").enabledSelf, Is.True);
+            Assert.That(root.Q<Label>("bv-environment-access").text, Is.Empty);
+            tools.ApplyTimeScale(2f);
+            Assert.That(manager.WorldTimeClock.TimeScale, Is.EqualTo(2f));
+        }
+
+        [Test]
+        public void ASessionChangeOrCancellationBetweenTheTwoClicksCannotCommitTheRegion()
+        {
+            var interaction = CreateRoot("Creative Controller").AddComponent<CreativeInteractionController>();
+            var manager = CreateRoot("World Manager").AddComponent<CreativeWorldManager>();
+            ConfigureWorldManager(manager, interaction);
+            var generated = CreativeWorldManager.CreateDefaultGeneratedWorld(seed: 42);
+            var start = new BlockPosition(4, 1, 4);
+            var end = new BlockPosition(5, 1, 4);
+            generated.World.SetBlock(start, BlockRegistry.Graystone);
+            generated.World.SetBlock(end, BlockRegistry.WorkPlank);
+            manager.InitializeGeneratedWorld(generated);
+            var tools = CreateAttachedController(out var root);
+            tools.ConfigureCreativeTools(interaction, manager, null);
+            bool online = false;
+            tools.ConfigureNetworkSessionActiveProvider(() => online);
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            tools.SelectRegion();
+            Assert.That(interaction.ApplyTool(start), Is.True);
+            interaction.CancelTool();
+            Assert.That(interaction.ApplyTool(end), Is.False);
+            tools.SelectRegion();
+            Assert.That(interaction.ApplyTool(start), Is.True);
+            online = true;
+            Assert.That(interaction.ApplyTool(end), Is.False);
+            Assert.That(root.Q<Label>("bv-corners").text, Is.EqualTo(UiText.Format(CornersKey, "—", "—")));
+            online = false;
+            tools.DeleteRegion();
+            Assert.That(tools.WorldEditUndoCount, Is.Zero);
+            Assert.That(manager.World.GetBlock(start), Is.EqualTo(BlockRegistry.Graystone));
         }
 
         [Test]
@@ -379,8 +469,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.CallbackRegistrationBalance, Is.EqualTo(1));
 
             Assert.That(root.Q<Label>("bv-status").text,
-                Is.EqualTo("Aim at blocks to select corners."),
-                "Attach seeds the uGUI panel's authored initial status line.");
+                Is.EqualTo("Select a region using two Trigger presses."));
             Assert.That(root.Q<Label>("bv-corners").text,
                 Is.EqualTo(UiText.Format(CornersKey, "—", "—")),
                 "Attach renders the empty corners readout.");
@@ -410,7 +499,8 @@ namespace Blockiverse.Tests.EditMode
             controller.ConfigureCreativeTools(interaction, manager, null);
             controller.ConfigureNetworkSessionActiveProvider(() => false);
 
-            AimAndSetBothCorners(controller, interaction, new BlockPosition(1, 1, 1));
+            controller.SelectRegion();
+            Assert.That(interaction.ToolArmed, Is.False);
             controller.FillRegion();
 
             Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo("No world loaded."));
@@ -435,7 +525,8 @@ namespace Blockiverse.Tests.EditMode
             generated.World.SetBlock(target, BlockRegistry.Graystone);
             manager.InitializeGeneratedWorld(generated);
             manager.SetGameMode(WorldGameMode.Survival);
-            AimAndSetBothCorners(controller, interaction, target);
+            controller.SelectRegion();
+            Assert.That(interaction.ToolArmed, Is.False);
             Label status = root.Q<Label>("bv-status");
 
             controller.FillRegion();
@@ -452,6 +543,7 @@ namespace Blockiverse.Tests.EditMode
 
             // Positive control: the identical calls succeed once every gate opens.
             sessionActive = false;
+            AimAndSetBothCorners(controller, interaction, target);
             controller.CopyRegion();
             Assert.That(status.text, Is.EqualTo("Copy done."));
             Assert.That(controller.HasWorldEditClipboard, Is.True);
@@ -545,7 +637,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(activeClock.NormalizedTime, Is.EqualTo(0.25f).Within(0.0001f),
                 "Refresh must never write control values back into the clock.");
             Assert.That(root.Q<Label>("bv-status").text,
-                Is.EqualTo("Aim at blocks to select corners."),
+                Is.EqualTo("Select a region using two Trigger presses."),
                 "Refresh must not fire the sliders' change handlers (no host-only refusal).");
             Assert.That(root.Q<Label>("bv-weather").text, Does.StartWith("Weather: "));
         }
@@ -646,7 +738,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(status.text, Is.EqualTo("Redo Edit done."));
 
             manager.InitializeGeneratedWorld(CreativeWorldManager.CreateDefaultGeneratedWorld(seed: 22));
-            InvokeControllerUpdate(controller);
+            controller.RefreshEnvironmentControls();
 
             Assert.That(controller.HasWorldEditClipboard, Is.False,
                 "Clipboard never survives a world swap.");
@@ -722,6 +814,10 @@ namespace Blockiverse.Tests.EditMode
             CreativeToolsScreenController controller = CreateAttachedController(out _);
             controller.ConfigureHost(host);
 
+            menu.DispatchAction(MenuActions.PauseCreativeTools);
+            Assert.That(menu.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.TitleScreen),
+                "Tools need an active Creative session.");
+            menu.ConfigurePauseMenuPermissions(true);
             menu.DispatchAction(MenuActions.PauseCreativeTools);
             Assert.That(menu.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.CreativeToolsScreen));
 

@@ -16,6 +16,33 @@ namespace Blockiverse.Tests.EditMode
             service = new WorldEditService();
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void SpawnsAreSingleUndoableEditsWithAtomicBoundaryAndOccupancyChecks(bool tree)
+        {
+            var origin = new BlockPosition(6, 1, 5);
+            var top = new BlockPosition(6, 7, 5);
+            BlockId expected = tree ? BlockRegistry.BranchwoodLog : BlockRegistry.Graystone;
+            Assert.That(service.Spawn(world, top, tree), Is.EqualTo(WorldEditResult.OutOfBounds));
+            Assert.That(world.GetChangedBlocks(), Is.Empty);
+            service.History.Occupied = pos => pos == origin;
+            Assert.That(service.Spawn(world, origin, tree), Is.EqualTo(WorldEditResult.Occupied));
+            Assert.That(world.GetChangedBlocks(), Is.Empty);
+            Assert.That(service.UndoCount, Is.Zero);
+            service.History.Occupied = null;
+            Assert.That(service.Spawn(world, origin, tree), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlock(origin), Is.EqualTo(expected));
+            Assert.That(service.UndoCount, Is.EqualTo(1));
+            Assert.That(service.Undo(world), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlock(origin), Is.EqualTo(BlockRegistry.Air));
+            service.History.Occupied = pos => pos == origin;
+            Assert.That(service.Redo(world), Is.EqualTo(WorldEditResult.Occupied));
+            Assert.That(world.GetBlock(origin), Is.EqualTo(BlockRegistry.Air));
+            service.History.Occupied = null;
+            Assert.That(service.Redo(world), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlock(origin), Is.EqualTo(expected));
+        }
+
         [Test]
         public void RegionEditsRejectSplitFixturesBeforeAnyCellOrHistoryChanges()
         {

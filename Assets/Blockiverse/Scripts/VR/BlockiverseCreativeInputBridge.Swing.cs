@@ -9,6 +9,9 @@ namespace Blockiverse.VR
     {
         readonly MiningSwing leftSwing = new(), rightSwing = new();
         BlockPosition? swingCell;
+        BlockiverseControllerRole swingHand;
+        float swingProgress;
+        Press swingPress;
         BlockId swingBlock;
         Vector3 swingContact;
         float swingVolume;
@@ -17,12 +20,13 @@ namespace Blockiverse.VR
         (int slot, string item, bool single, BlockiverseControllerRole role) swingSelection;
 
         bool SwingEnabled => SurvivalInteractionActive &&
-            (comfortSettings == null || comfortSettings.MiningMethod == SurvivalMiningMethod.Swing);
+            (comfortSettings == null || comfortSettings.SwingEnabled);
 
         void ClearSwingProgress()
         {
             if (!swingCell.HasValue) return;
             swingCell = null;
+            swingProgress = 0;
             MiningProgressCleared?.Invoke();
         }
 
@@ -32,6 +36,13 @@ namespace Blockiverse.VR
             leftSwing.Reset();
             rightSwing.Reset();
             ClearSwingProgress();
+        }
+
+        void ConfirmSwing(BlockPosition position, uint group)
+        {
+            if (group != strokeGroup || swingCell != position || inputRig == null || !SwingEnabled) return;
+            Accepted(swingPress);
+            swingSelection.role = inputRig.ActingHand;
         }
 
         void OnSwingProgress(BlockPosition position, uint group, int earned, int required)
@@ -45,24 +56,20 @@ namespace Blockiverse.VR
 
             // Haptics and chips respond on contact. Only a confirmed partial hit
             // gets a tap. The final harvest owns its material break or refusal.
+            swingProgress = earned / (float)required;
+            ConfirmSwing(position, group);
             audioBinding.Resolve(this, ref audioCuePlayer);
             audioCuePlayer?.PlayCueAt(BlockiverseBlockFeedbackCues.ToolHitForBlock(BlockRegistry.Default, swingBlock),
                 swingContact, swingVolume);
             MiningProgressChanged?.Invoke(position, earned, required);
         }
 
-        bool Teleporting(BlockiverseControllerRole role)
-        {
-            var hand = inputRig.AnchorFor(role);
-            return hand != null && hand.TryGetComponent(out BlockiverseLocomotionRayMediator mediator) &&
-                (mediator.TeleportActive || mediator.TeleportRay != null && mediator.TeleportRay.isActiveAndEnabled);
-        }
-
         void TickSwing()
         {
-            if (inputRig == null || !WorldActionReady || PlaceModifierActive || directPickupFrame == Time.frameCount ||
-                inputRig.HeadPoseDriver == null || Teleporting(BlockiverseControllerRole.Left) ||
-                Teleporting(BlockiverseControllerRole.Right))
+            // A transient loss of aim pauses sampling without extending the life
+            // of a confirmed stroke. Menus and lost input cancel the job.
+            if (inputRig == null || inputRig.HeadPoseDriver == null || inputRig.InputSuspended ||
+                inputRig.PanelOwnsInput || !BlockiverseRuntimeState.AllowWorldInput || interactionController == null)
             {
                 ResetSwings();
                 return;
@@ -70,7 +77,7 @@ namespace Blockiverse.VR
 
             double now = Time.unscaledTimeAsDouble;
             var selection = (survivalSync.SelectedHotbarSlotIndex, survivalSync.LocalEquippedItemId,
-                inputRig.SingleControllerEnabled, inputRig.ActiveToolHand);
+                inputRig.SingleControllerEnabled, inputRig.ActingHand);
             if (selection != swingSelection)
             {
                 ResetSwings();
@@ -79,27 +86,16 @@ namespace Blockiverse.VR
             if (swingCell is BlockPosition current && (now >= swingExpiry ||
                 !interactionController.TryGetBlock(current, out var block) || block != swingBlock))
                 ClearSwingProgress();
-
-            // A follow-through can point at the hotbar behind the block. Do not
-            // sample through UI or reuse motion from it, but let a valid group live
-            // until its original deadline. Menus, tracking loss and equipment
-            // changes above still cancel it immediately.
-            if (IsInteractionRayOverUi())
-            {
-                lastFieldSample = 0;
-                leftSwing.Reset();
-                rightSwing.Reset();
-                HarvestTarget = swingCell;
-                return;
-            }
-
             if (SampleFieldGear(now)) return;
             string tool = survivalSync.LocalEquippedToolId;
-            bool both = tool == null && !inputRig.SingleControllerEnabled;
-            bool left = inputRig.ActiveToolHand == BlockiverseControllerRole.Left;
-            if (both || left) SampleHand(BlockiverseControllerRole.Left, leftSwing, tool, now);
-            if (both || !left) SampleHand(BlockiverseControllerRole.Right, rightSwing, tool, now);
-            HarvestTarget = swingCell ?? HarvestTarget;
+            bool both = survivalSync.EquippedItem.IsEmpty && !inputRig.SingleControllerEnabled;
+            if (!survivalSync.EquippedItem.IsEmpty && tool == null) { ClearSwingProgress(); return; }
+            if ((both || inputRig.ActingHand == BlockiverseControllerRole.Right) && right.Ready)
+                SampleHand(BlockiverseControllerRole.Right, rightSwing, tool, now);
+            else rightSwing.Reset();
+            if ((both || inputRig.ActingHand == BlockiverseControllerRole.Left) && left.Ready)
+                SampleHand(BlockiverseControllerRole.Left, leftSwing, tool, now);
+            else leftSwing.Reset();
         }
 
         void SampleHand(BlockiverseControllerRole role, MiningSwing detector, string tool, double now)
@@ -125,11 +121,14 @@ namespace Blockiverse.VR
                     return;
             }
             nextSwing = now + .2;
-            if (swingCell != hit.Cell)
+            inputRig.ReportSwing(role);
+            swingPress = new Press(role, ++pressOrder, take: Blockiverse.Networking.TakeVerb.Mine);
+            if (swingCell != hit.Cell || role != swingHand)
             {
                 ClearSwingProgress();
                 strokeGroup++;
                 swingCell = hit.Cell;
+                swingHand = role;
                 swingBlock = block;
             }
             swingExpiry = now + 1.25;

@@ -41,15 +41,16 @@ namespace Blockiverse.Tests.PlayMode
             var rig = menu.GetComponentInParent<BlockiverseInputRig>();
             var avatar = rig.GetComponent<BlockiverseNetworkAvatarRig>();
             var clock = UnityEngine.Object.FindAnyObjectByType<WorldTimeClock>();
-            menu.DispatchAction(MenuActions.SettingsOpenComfort);
-            Assert.That(menu.IsActiveScreen(MenuActions.ComfortSettingsScreen), Is.True);
+            menu.DispatchAction(MenuActions.TitleSettings);
+            Assert.That(menu.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
             rig.SetSessionAvailability(false, true, true);
             yield return null;
             yield return null;
-            Assert.That(menu.IsActiveScreen(MenuActions.ComfortSettingsScreen), Is.True);
+            Assert.That(menu.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
             Assert.That(avatar.FirstPersonFallbackVisualsSuppressed, Is.True);
             Assert.That(rig.InputSuspended && rig.LocomotionSuppressed, Is.True);
-            Assert.That(rig.CanUseToolHand || rig.CanUseSupportWrist, Is.False);
+            Assert.That(rig.CanUseHand(BlockiverseControllerRole.Left) ||
+                rig.CanUseHand(BlockiverseControllerRole.Right), Is.False);
             Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero));
             Assert.That(rig.LeftInteractionRay.gameObject.activeInHierarchy, Is.False);
             Assert.That(rig.RightInteractionRay.gameObject.activeInHierarchy, Is.False);
@@ -272,16 +273,6 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(menu.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
 
-            // 3. Audio Subpanel
-            InvokeHandleAction(MenuActions.SettingsOpenAudio);
-            yield return null;
-            Assert.That(menu.IsActiveScreen(MenuActions.AudioSettingsScreen), Is.True);
-
-            // 4. Return to Settings
-            menu.CloseAudioSettingsScreen();
-            yield return null;
-            Assert.That(menu.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
-
             // 5. Return to Pause
             menu.CloseSettingsScreen();
             yield return null;
@@ -310,11 +301,13 @@ namespace Blockiverse.Tests.PlayMode
 
             menu.CloseCreativeToolsScreen();
             yield return null;
-            Assert.That(menu.IsActiveScreen(MenuActions.PauseScreen), Is.True);
+            Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
+            Assert.That(BlockiverseRuntimeState.IsGamePaused, Is.False);
         }
 
         [UnityTest]
-        public IEnumerator Flow_Title_LoadWorld_Details_Gameplay()
+        public IEnumerator Flow_Title_LoadWorld_Gameplay()
         {
             Assert.That(menu.IsActiveScreen(MenuActions.TitleScreen), Is.True);
 
@@ -338,13 +331,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(menu.IsActiveScreen(MenuActions.LoadWorldScreen), Is.True);
 
-            // 3. Load World -> Details
-            InvokeHandleAction(MenuActions.LoadWorldDetails);
-            yield return null;
-            Assert.That(menu.IsActiveScreen(MenuActions.WorldDetailsScreen), Is.True);
-
-            // 4. Details -> Gameplay
-            InvokeHandleAction(MenuActions.WorldDetailsPlay);
+            InvokeHandleAction(MenuActions.LoadWorldLoad);
             float timeout = Time.realtimeSinceStartup + 10f;
             while (!menu.IsActiveScreen(MenuActions.GameplayHudScreen) && Time.realtimeSinceStartup < timeout)
             {

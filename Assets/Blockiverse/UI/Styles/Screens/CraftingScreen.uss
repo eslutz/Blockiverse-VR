@@ -1,56 +1,80 @@
-.cr-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+.craft-heading { font-size: 32px; }
+.hs-button.craft-filter {
+    min-width: 192px;
+    font-size: 25px;
+    padding: 0 10px;
 }
-
-.cr-list { width: 382px; }
-
-.cr-recipe {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 4px 10px;
-    height: 78px;
-    margin: 5px 0;
+.craft-categories { height: 82px; }
+.hs-button.craft-category {
+    width: 124px;
+    padding: 0 6px;
+    font-size: 26px;
 }
-
-.cr-icon {
-    height: 52px;
-    width: 52px;
-    flex-shrink: 0;
-    margin-right: var(--hs-space-2);
-    -unity-background-scale-mode: scale-to-fit;
+.craft-repair {
+    height: 82px;
+    border-radius: 16px;
+    background-color: var(--hs-chip);
 }
-
-.cr-label {
-    font-size: var(--hs-type-body);
-    white-space: normal;
-    -unity-text-align: middle-left;
-    color: var(--hs-ink);
-}
-
-.cr-recipe.hs-button--selected .cr-label { color: var(--hs-on-accent); }
-
-.cr-page { width: 76px; padding: 0; }
-
-.cr-detail {
+.craft-list {
     flex-grow: 1;
     flex-basis: 0;
-    margin-left: var(--hs-space-4);
-    min-height: 510px;
-    justify-content: flex-start;
+    min-height: 0;
+    background-color: rgba(0, 0, 0, 0);
 }
-
-.cr-state {
+.craft-list .unity-collection-view__item {
+    background-color: rgba(0, 0, 0, 0);
+}
+.craft-empty {
     flex-grow: 1;
+    -unity-text-align: middle-center;
     white-space: normal;
-    -unity-text-align: lower-left;
-    padding-bottom: var(--hs-space-2);
-    color: var(--hs-accent);
 }
-
-.cr-state--blocked { color: var(--hs-oxide-text); }
-.cr-pinned { flex-grow: 1; flex-basis: 0; -unity-text-align: middle-center; }
-.cr-pin { min-width: 152px; }
-.cr-craft { flex-grow: 1; margin-left: var(--hs-space-3); }
+.craft-receipt {
+    height: 50px;
+    border-top-width: 2px;
+    border-top-color: var(--hs-line);
+}
+#bv-crafting-status { font-size: 22px; }
+.recipe {
+    flex-direction: row;
+    align-items: center;
+    min-height: 84px;
+    padding: 0 8px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--hs-line);
+}
+.recipe--pinned {
+    border-radius: 16px;
+    border-left-width: 5px;
+    border-left-color: var(--hs-accent);
+    background-color: var(--hs-chip);
+}
+.recipe--pinned .recipe-title { color: var(--hs-accent); }
+.recipe--away .recipe-title { color: var(--hs-dim); }
+.recipe--away .recipe-icon { opacity: 0.65; }
+.recipe-icon {
+    width: 64px;
+    height: 64px;
+    margin-right: 12px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.recipe-description {
+    flex-basis: 0;
+    flex-grow: 1;
+    padding: 4px 0;
+}
+.recipe-title { font-size: 26px; }
+.recipe-at, .hs-button.recipe-craft {
+    flex-shrink: 0;
+    width: 160px;
+    margin: 0 0 0 12px;
+    padding: 0 8px;
+    -unity-text-align: middle-center;
+}
+.hs-button.recipe-pin {
+    flex-shrink: 0;
+    width: 114px;
+    margin: 0 0 0 12px;
+    padding: 0 8px;
+}

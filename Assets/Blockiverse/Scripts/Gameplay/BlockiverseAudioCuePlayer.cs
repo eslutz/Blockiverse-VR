@@ -64,7 +64,12 @@ namespace Blockiverse.Gameplay
         UiUnpin,
         WaterfallLoop,
         EmberfallLoop,
-        EmberPop
+        EmberPop,
+        WristOpen,
+        VitalHalf,
+        VitalQuarter,
+        ListenStart,
+        ListenStop
     }
 
     /// <summary>
@@ -116,6 +121,11 @@ namespace Blockiverse.Gameplay
         [SerializeField] AudioClip uiSwapClip;
         [SerializeField] AudioClip uiPinClip;
         [SerializeField] AudioClip uiUnpinClip;
+        [SerializeField] AudioClip wristOpenClip;
+        [SerializeField] AudioClip vitalHalfClip;
+        [SerializeField] AudioClip vitalQuarterClip;
+        [SerializeField] AudioClip listenStartClip;
+        [SerializeField] AudioClip listenStopClip;
         [SerializeField] AudioClip[] footstepClips = Array.Empty<AudioClip>();
         [SerializeField] AudioClip inventoryOpenClip;
         [SerializeField] AudioClip inventoryCloseClip;
@@ -158,10 +168,6 @@ namespace Blockiverse.Gameplay
         [SerializeField] AudioClip[] emberPopClips = Array.Empty<AudioClip>();
         [SerializeField] AudioClip quenchClip;
         [SerializeField] AudioClip landingClip;
-        // The Classic Block Sounds easter egg: the original synthesized cues,
-        // kept alive so break/place can be switched back to how they used to sound.
-        [SerializeField] AudioClip classicBlockBreakClip;
-        [SerializeField] AudioClip classicBlockPlaceClip;
         // Per-material break/place and per-surface footsteps (ruleset §13, §5).
         [SerializeField] BlockiverseMaterialBank[] materialBanks = Array.Empty<BlockiverseMaterialBank>();
         [SerializeField] BlockiverseFootstepBank[] footstepBanks = Array.Empty<BlockiverseFootstepBank>();
@@ -307,6 +313,21 @@ namespace Blockiverse.Gameplay
                     break;
                 case BlockiverseAudioCue.UiPin:
                     uiPinClip = clip;
+                    break;
+                case BlockiverseAudioCue.WristOpen:
+                    wristOpenClip = clip;
+                    break;
+                case BlockiverseAudioCue.VitalHalf:
+                    vitalHalfClip = clip;
+                    break;
+                case BlockiverseAudioCue.ListenStart:
+                    listenStartClip = clip;
+                    break;
+                case BlockiverseAudioCue.ListenStop:
+                    listenStopClip = clip;
+                    break;
+                case BlockiverseAudioCue.VitalQuarter:
+                    vitalQuarterClip = clip;
                     break;
                 case BlockiverseAudioCue.UiUnpin:
                     uiUnpinClip = clip;
@@ -486,7 +507,7 @@ namespace Blockiverse.Gameplay
             RefreshLoopVolumes(captureStep > 0f ? captureStep : Time.unscaledDeltaTime);
             RefreshEnvironmentalShots();
             RefreshSpatialShots();
-            if (feedbackSettings != null && (feedbackSettings.MuteAll || feedbackSettings.MasterVolume <= 0f))
+            if (feedbackSettings != null && feedbackSettings.MasterVolume <= 0f)
             {
                 if (audioSource != null && audioSource.isPlaying)
                     audioSource.Stop();
@@ -587,17 +608,6 @@ namespace Blockiverse.Gameplay
             if (cue == BlockiverseAudioCue.Footstep)
                 return ResolveFootstepClip();
 
-            // Classic Block Sounds replaces the block cues wholesale, including the
-            // per-material variants — the point of the setting is to hear the two
-            // original sounds again, not a material-aware reinterpretation of them.
-            if (ClassicBlockSoundsActive)
-            {
-                if (cue == BlockiverseAudioCue.BlockBreak && classicBlockBreakClip != null)
-                    return classicBlockBreakClip;
-                if (cue == BlockiverseAudioCue.BlockPlace && classicBlockPlaceClip != null)
-                    return classicBlockPlaceClip;
-            }
-
             if (cue == BlockiverseAudioCue.ToolHitSoft)
                 return ResolveRotating(toolHitSoftClips, ref toolHitSoftIndex) ?? toolHitSoftClip;
             if (cue == BlockiverseAudioCue.ToolHitStone)
@@ -606,9 +616,6 @@ namespace Blockiverse.Gameplay
             return ResolveFixedClip(cue);
         }
 
-        bool ClassicBlockSoundsActive =>
-            feedbackSettings != null && feedbackSettings.ClassicBlockSoundsEnabled;
-
         /// <summary>
         /// Break or place clip for a specific material family, falling back to the
         /// generic cue when a family has no bank assigned.
@@ -616,9 +623,6 @@ namespace Blockiverse.Gameplay
         public AudioClip ResolveMaterialClip(BlockiverseAudioCue cue, BlockiverseMaterialFamily family)
         {
             if (cue != BlockiverseAudioCue.BlockBreak && cue != BlockiverseAudioCue.BlockPlace)
-                return ResolveClip(cue);
-
-            if (ClassicBlockSoundsActive)
                 return ResolveClip(cue);
 
             if (materialBanks != null)
@@ -733,15 +737,8 @@ namespace Blockiverse.Gameplay
             toolHitStoneIndex = 0;
         }
 
-        public void ConfigureClassicBlockClips(AudioClip breakClip, AudioClip placeClip)
-        {
-            classicBlockBreakClip = breakClip;
-            classicBlockPlaceClip = placeClip;
-        }
-
         public int MaterialBankCount => materialBanks?.Length ?? 0;
         public int FootstepBankCount => footstepBanks?.Length ?? 0;
-        public bool HasClassicBlockClips => classicBlockBreakClip != null && classicBlockPlaceClip != null;
 
         AudioClip ResolveFixedClip(BlockiverseAudioCue cue)
         {
@@ -758,6 +755,11 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.UiSwap => uiSwapClip,
                 BlockiverseAudioCue.UiPin => uiPinClip,
                 BlockiverseAudioCue.UiUnpin => uiUnpinClip,
+                BlockiverseAudioCue.WristOpen => wristOpenClip,
+                BlockiverseAudioCue.VitalHalf => vitalHalfClip,
+                BlockiverseAudioCue.ListenStart => listenStartClip,
+                BlockiverseAudioCue.ListenStop => listenStopClip,
+                BlockiverseAudioCue.VitalQuarter => vitalQuarterClip,
                 BlockiverseAudioCue.InventoryOpen => inventoryOpenClip,
                 BlockiverseAudioCue.InventoryClose => inventoryCloseClip,
                 BlockiverseAudioCue.CraftSuccess => craftSuccessClip,
@@ -814,6 +816,11 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.UiSwap or
                 BlockiverseAudioCue.UiPin or
                 BlockiverseAudioCue.UiUnpin or
+                BlockiverseAudioCue.WristOpen or
+                BlockiverseAudioCue.VitalHalf or
+                BlockiverseAudioCue.ListenStart or
+                BlockiverseAudioCue.ListenStop or
+                BlockiverseAudioCue.VitalQuarter or
                 BlockiverseAudioCue.InventoryOpen or
                 BlockiverseAudioCue.InventoryClose or
                 BlockiverseAudioCue.CraftSuccess or

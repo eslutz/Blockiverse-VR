@@ -45,9 +45,12 @@ fixture line and variant IDs. Count false triggers separately.
 
 - On a pass, record `choice_ms` from authored selection to audible playback for
   Alpha, or `reply_ms` from the player's last word to the first audible relevant
-  reply for a pilot. Include the silence detector's time. Exclude a greeting
-  or filler from the definition of a relevant reply.
-- Add `stop_ms` for each interruption, measured from barge-in to audible stop.
+  reply for a pilot. For push-to-talk, record the last word to Trigger release
+  as `endpoint` and also report release to first relevant audio. Keep the
+  full interval in `reply_ms` for comparison with older voice detection.
+  Exclude greetings and filler from relevant replies.
+- Add `stop_ms` for each interruption, from the interrupting action to audible
+  stop. Use Mute or Leave during playback on the hold-to-talk build.
   Add measured component durations in `phase_ms` using `endpoint`, `asr`,
   `model`, `tts`, `buffer` and `playback`. Only the last two apply to Alpha.
   Omit unmeasured components. Phases may overlap.

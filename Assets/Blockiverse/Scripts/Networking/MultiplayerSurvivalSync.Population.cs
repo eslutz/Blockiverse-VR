@@ -29,6 +29,7 @@ namespace Blockiverse.Networking
         NpcSimulation population;
         long populationTick = -1;
         NpcProfile journal;
+        long nextPredictedStrike;
 
         public IReadOnlyList<NpcView> VisibleNpcs => visibleNpcs;
         public long ActorSample => lastNpcSnapshot >= 0 ? lastNpcSnapshot : populationTick;
@@ -41,8 +42,12 @@ namespace Blockiverse.Networking
             ResolveNetworkManagerOrNull()?.IsListening != true;
         public event Action<int> EncounterDamage;
         public event Action<int> NpcFocusRequested;
+        public bool CanInspectNpc => NpcFocusRequested != null;
         public void InspectNpc(int id) => NpcFocusRequested?.Invoke(id);
         public event Action<NpcResult> NpcFeedback;
+        public event Action<uint, bool, string> NpcRequestFinished;
+        public uint LastNpcRequest => nextNpcRequest;
+        public bool GuestActions => IsActiveClientOnly();
         public event Action JournalChanged;
 
         public NpcSave ExportPopulation() => populationWorld != null && populationWorld == worldManager?.World
@@ -100,6 +105,7 @@ namespace Blockiverse.Networking
             wetWicks.Clear();
             npcSequences.Clear();
             lastNpcSnapshot = -1;
+            nextPredictedStrike = 0;
             nextNpcRequest = 0;
             lastNpcReply = 0;
             visibleNpcs.Clear();
@@ -243,15 +249,7 @@ namespace Blockiverse.Networking
             player = default;
             if (!TryResolveClientHead(id, out Pose head) || !Finite(head.position) ||
                 populationWorld == null || !populationWorld.Contains(ToBlockPosition(head.position))) return false;
-            var feet = ToBlockPosition(head.position);
-            // Find the floor for seated and standing poses without assuming a fixed player height.
-            for (int y = 1; y <= 3 && feet.Y >= y; y++)
-            {
-                var below = NpcNavigation.Offset(feet, 0, -y, 0);
-                if (!worldManager.Registry.Get(populationWorld.GetBlock(below)).HasGroundCollider) continue;
-                feet = NpcNavigation.Offset(below, 0, 1, 0);
-                break;
-            }
+            var feet = FeetBelow(populationWorld, ToBlockPosition(head.position));
             bool local = id == ResolveLocalClientId();
             var bag = GetInventory(id);
             int slot = local ? selectedHotbarSlotIndex : -1;
@@ -332,13 +330,22 @@ namespace Blockiverse.Networking
             ConversationPlayer(out var observer) && population.ApplySpokenTreatment(observer, id, kind, intent, clear, confirmed);
 #endif
 
-        public bool TryInteractNpc(int id, NpcRequest request)
+        public bool TryInteractNpc(int id, NpcRequest request) => TryInteractNpc(id, request, out _);
+
+        public bool TryInteractNpc(int id, NpcRequest request, out NpcResult reply)
         {
+            reply = default;
             if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Last) return false;
-            if (IsActiveClientOnly()) return SendNpcRequest(id, request);
+            if (IsActiveClientOnly())
+            {
+                if (!SendNpcRequest(id, request)) return false;
+                if (request == NpcRequest.Strike) nextPredictedStrike = ResolveWorldTick() + StrikeRules.CooldownTicks;
+                return true;
+            }
             NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request);
-            NpcFeedback?.Invoke(new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged,
-                ReplyActor(id, request), result.Detail));
+            reply = new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged,
+                ReplyActor(id, request), result.Detail);
+            NpcFeedback?.Invoke(reply);
             return result.Accepted;
         }
 

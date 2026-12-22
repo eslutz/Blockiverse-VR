@@ -8,13 +8,6 @@ namespace Blockiverse.UI
 {
     public sealed class BlockiverseWorldSpacePanelPresenter : MonoBehaviour
     {
-        // The first-run flag is owned by BlockiverseMenuController now — the routed uGUI popup
-        // this presenter used to show-on-start is no longer generated. Aliased rather than
-        // re-declared so the two cannot drift: they are one PlayerPrefs key, and a divergence
-        // would show up only as the controller-mapping prompt reappearing on every launch.
-        public const string ControllerMappingPopupSeenPrefKey =
-            BlockiverseMenuController.ControllerMappingPopupSeenPrefKey;
-
         [SerializeField] Canvas targetCanvas;
         [SerializeField] GameObject targetRoot;
         [SerializeField] Transform placementRoot;
@@ -303,7 +296,6 @@ namespace Blockiverse.UI
         {
             if (interactionHaptics == null && serializedInteractionHaptics is IBlockiverseInteractionHaptics haptics)
                 interactionHaptics = haptics;
-            ApplyDefaultStartGateKey();
             EnsureCanvas();
             DiscoverHotbarSelection();
             DiscoverComfortSettings();
@@ -323,7 +315,6 @@ namespace Blockiverse.UI
 
         void Start()
         {
-            ApplyDefaultStartGateKey();
             if (showOnStart && ShouldShowOnStart())
             {
                 Show();
@@ -462,15 +453,6 @@ namespace Blockiverse.UI
         {
             return string.IsNullOrEmpty(showOnStartPlayerPrefsKey) ||
                    BlockiversePlayerStorage.GetInt(showOnStartPlayerPrefsKey, 0) == 0;
-        }
-
-        void ApplyDefaultStartGateKey()
-        {
-            if (!string.IsNullOrEmpty(showOnStartPlayerPrefsKey))
-                return;
-
-            if (string.Equals(gameObject.name, "Controller Mapping Popup", StringComparison.Ordinal))
-                showOnStartPlayerPrefsKey = ControllerMappingPopupSeenPrefKey;
         }
 
         void MarkShowOnStartSeen()

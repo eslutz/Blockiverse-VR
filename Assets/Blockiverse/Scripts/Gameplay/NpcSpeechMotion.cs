@@ -9,6 +9,9 @@ namespace Blockiverse.Gameplay
     public readonly struct NpcMouthPose
     {
         public readonly float Open, Round, Wide, Press;
+        // Zero is an active closed-mouth sound. Restore the model's own resting face
+        // when nobody is speaking or the line has no recorded performance.
+        public static NpcMouthPose Rest => new(-1f);
 
         public NpcMouthPose(float open, float round = 0, float wide = 0, float press = 0)
         {

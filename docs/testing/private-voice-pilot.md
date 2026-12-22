@@ -2,7 +2,7 @@
 
 ## Offline Alpha
 
-The ordinary application, including the next signed Alpha, uses authored resident dialogue. **Talk** plays a local interaction. A version label cannot enable live dialogue, invitations, learned notes or microphone access. Alpha 46 used a different enrollment path. Earlier tickets and data stay in place and are ignored. The current helper rejects the retired Alpha option and same-package connections before contacting a headset.
+The ordinary application, including the next signed Alpha, uses authored resident dialogue. **Talk** opens recorded Chat and available questions. A version label cannot enable live dialogue, invitations, learned notes or microphone access. Alpha 46 used a different enrollment path. Earlier tickets and data stay in place and are ignored. The current helper rejects the retired Alpha option and same-package connections before contacting a headset.
 
 Verify the offline APK with the [packaged cast check](../../scripts/npc_dialogue/README.md#verify-the-packaged-cast). Compare a clean export against an ordinary export built after the private development app. Both must use `dev.ericslutz.blockiversevr`, pass the Android signature, identity and network-only permission checks, and exclude pilot code, tickets, relay URLs, microphone declarations and the Android vault. The development player and the signed package both need independent evidence.
 
@@ -21,7 +21,7 @@ On the provisioned development PC, close the isolated simulator editor and run t
 .\scripts\npc_dialogue\pilot.ps1 Rehearse -Case cast
 ```
 
-The first command checks an automatic follow-up with Nell and a second visit. Only that visit’s previous reply is available for immediate follow-ups. Nell still remembers her approved gardening note on the next visit. The second checks each of the ten speakers, including speech playback, active mouth shapes, note isolation and cancellation. The commands use the closed desktop copy in `.tmp\N`. To use another matching isolated copy, pass `-Checkout` with its path. They stage a temporary PlayMode fixture and remove it after the editor exits. A synthetic adult profile and fictional audio exercise the journal in Meta XR Simulator. The local speech engines run for real. A scripted response replaces the paid dialogue request. The rehearsal cannot access a real microphone or spend the headset allowance.
+The first command checks two explicitly submitted turns with Nell and a second visit. Only that visit’s previous reply is available for immediate follow-ups. Nell still remembers her approved gardening note on the next visit. The second checks each of the ten speakers, including speech playback, active mouth shapes, note isolation and cancellation. The commands use the closed desktop copy in `.tmp\N`. To use another matching isolated copy, pass `-Checkout` with its path. They stage a temporary PlayMode fixture and remove it after the editor exits. A synthetic adult profile, tracked controller input and fictional audio exercise the visit card in PlayMode. The local speech engines run for real. A scripted response replaces the paid dialogue request. The rehearsal cannot access a real microphone or spend the headset allowance.
 
 ## First headset conversation
 
@@ -33,9 +33,9 @@ The first command checks an automatic follow-up with Nell and a second visit. On
    .\scripts\npc_dialogue\pilot.ps1 Connect -SideBySide -Install
    ```
 
-3. Keep the PC awake and the cable attached. Open **Blockiverse Voice Pilot** from **Library → Unknown Sources** on the Quest. Some library views show its package name, `dev.ericslutz.blockiversevr.voicepilot`. Start a fresh, solo **Survival** world. The simulator route uses seed **6401** with the fixed 384-block core. Meet Nell Alder at Wickkeeper Camp. Stay within three blocks with an unobstructed view. Point at her and press the trigger. Choose **Talk** on the small panel. The world keeps running. The initial recorded greeting uses no quota. **Journal** is a separate reading and trade view.
-4. On a route without prior enrollment, read the disclosure before granting permission. Speak naturally. A half-second pause or twelve-second clip limit submits a turn. Tap the resident again or walk away to stop. Twenty-five seconds of inactivity also stops capture. A submitted request can still consume its reservation.
-5. For a first test, try *Please remember that I like gardening. What do you do here?* Wait for the positional reply, then check **Settings → NPC Memories → Nell Alder**. A clear volunteered fact can become a note. Check another resident to confirm it stayed with Nell. Use **Status** to check the available budget.
+3. Keep the PC awake and the cable attached. Open **Blockiverse Voice Pilot** from **Library → Unknown Sources** on the Quest. Some library views show its package name, `dev.ericslutz.blockiversevr.voicepilot`. Start a fresh, solo **Survival** world. The simulator route uses seed **6401** with the fixed 384-block core. Meet Nell Alder at Wickkeeper Camp. Stay within three blocks with an unobstructed view. Point at her and press either Trigger. The recorded greeting uses no quota. Talk opens the local exchange. Select **Speak** from the first page for the separate voice route. The world keeps running.
+4. Review the disclosure. Only after consent and permission, make a new press and hold **Speak** with either Trigger. Check the listening indicator. Release on the control to send. At 12 seconds capture stops and waits for release. Moving off, tracking loss, Mute, permission loss, focus loss or leaving the visit cancels capture. A second controller cannot send the first controller's audio. A submitted request can still consume its reservation.
+5. For a first test, try *Please remember that I like gardening. What do you do here?* Wait for the positional reply, then check **Settings → Memories → Nell Alder**. A clear volunteered fact can become a note. Check another resident to confirm it stayed with Nell. Use **Status** to check the available budget.
 6. After a cable reconnect or headset restart, run `.\scripts\npc_dialogue\pilot.ps1 Connect -SideBySide` without `-Install`. To finish, run **Disconnect -SideBySide** while still connected, then **Stop**. Disconnect removes the USB mapping and development invite. It leaves the app, world and memory vault intact.
 
    ```powershell
@@ -81,9 +81,9 @@ A failed request can consume a reservation. Reservations set conservative limits
 | What you see | What to check |
 | --- | --- |
 | USB unauthorized | Reconnect with a data cable, unlock the headset and accept its debugging prompt. Connect only the test Quest. |
-| Only the normal greeting | Confirm the USB development APK is installed and provisioned. Verify solo Survival, adult entitlement, range and sight. Select **Talk** after the greeting. Unknown age, no entitlement or multiplayer leaves ordinary conversations available. |
+| Only the normal greeting | Confirm the USB development APK is installed and provisioned. Verify solo Survival, adult entitlement, range and sight. Select **Speak** after the greeting. Unknown age, no entitlement or multiplayer leaves ordinary conversations available. |
 | PC unavailable | Reconnect the cable, run **Status**, then **Connect -SideBySide** for Voice Pilot. An expired certificate or a changed fingerprint needs trusted reprovisioning. Never disable certificate checks. |
 | No live turns remaining | The trial counter and current credit window are separate. Calls are reserved before processing. Failures and restarts do not return calls. No automatic retry or paid fallback occurs. |
-| A recorded line instead of a generated reply | Check mic permission, speak clearly, stay within three blocks and check the USB connection and remaining allowance. Choose Talk and wait for the panel to disappear. A mismatch or failed response cannot update memories. |
+| A recorded line instead of a generated reply | Check mic permission, speak clearly, stay within three blocks and check the USB connection and remaining allowance. Check for a fresh hold on Speak and release on the button. Talk is always local. A mismatch or failed response cannot update memories. |
 
 For the simulator, testing procedures, model choices and accounting details, see the [engineering guide](../../scripts/npc_dialogue/README.md).

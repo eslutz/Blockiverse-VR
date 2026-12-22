@@ -142,7 +142,6 @@ namespace Blockiverse.Editor
                 CreateAction(mapName, BlockiverseInputActionNames.Turn, InputActionType.PassThrough, "Vector2"),
                 CreateAction(mapName, BlockiverseInputActionNames.Sprint, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.Crouch, InputActionType.Button, "Button"),
-                CreateAction(mapName, BlockiverseInputActionNames.BlockEditingToggle, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.TeleportMode, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.TeleportSelect, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.AimPosition, InputActionType.PassThrough, "Vector3"),
@@ -155,22 +154,21 @@ namespace Blockiverse.Editor
                 CreateBinding(mapName, BlockiverseInputActionNames.Rotation, "device-rotation", $"{controllerPath}/deviceRotation"),
                 CreateBinding(mapName, BlockiverseInputActionNames.IsTracked, "is-tracked", $"{controllerPath}/isTracked"),
                 CreateBinding(mapName, BlockiverseInputActionNames.TrackingState, "tracking-state", $"{controllerPath}/trackingState"),
-                CreateBinding(mapName, BlockiverseInputActionNames.Select, "trigger-pressed", $"{controllerPath}/triggerPressed"),
-                CreateBinding(mapName, BlockiverseInputActionNames.Activate, "grip-pressed", $"{controllerPath}/gripPressed"),
-                CreateBinding(mapName, BlockiverseInputActionNames.PrimaryButton, "primary-button", $"{controllerPath}/primaryButton"),
-                CreateBinding(mapName, BlockiverseInputActionNames.SecondaryButton, "secondary-button", $"{controllerPath}/secondaryButton"),
-                CreateBinding(mapName, BlockiverseInputActionNames.UiPress, "ui-trigger-pressed", $"{controllerPath}/triggerPressed"),
-                CreateBinding(mapName, BlockiverseInputActionNames.UiScroll, "ui-thumbstick", $"{controllerPath}/thumbstick"),
+                CreateBinding(mapName, BlockiverseInputActionNames.Select, "trigger-pressed", $"{controllerPath}/{ControllerScheme.Use}"),
+                CreateBinding(mapName, BlockiverseInputActionNames.Activate, "grip-pressed", $"{controllerPath}/{ControllerScheme.Take}"),
+                CreateBinding(mapName, BlockiverseInputActionNames.PrimaryButton, "primary-button", $"{controllerPath}/{ControllerScheme.Primary}"),
+                CreateBinding(mapName, BlockiverseInputActionNames.SecondaryButton, "secondary-button", $"{controllerPath}/{ControllerScheme.Secondary}"),
+                CreateBinding(mapName, BlockiverseInputActionNames.UiPress, "ui-trigger-pressed", $"{controllerPath}/{ControllerScheme.Use}"),
+                CreateBinding(mapName, BlockiverseInputActionNames.UiScroll, "ui-thumbstick", $"{controllerPath}/{ControllerScheme.Axis}"),
                 CreateBinding(mapName, BlockiverseInputActionNames.HapticDevice, "haptic-device", $"{controllerPath}/*"),
-                CreateBinding(mapName, BlockiverseInputActionNames.Move, "move-thumbstick", $"{controllerPath}/thumbstick", StickDeadzoneProcessor),
-                CreateBinding(mapName, BlockiverseInputActionNames.Turn, "turn-thumbstick", $"{controllerPath}/thumbstick", StickDeadzoneProcessor),
-                CreateBinding(mapName, BlockiverseInputActionNames.Sprint, "thumbstick-clicked", $"{controllerPath}/thumbstickClicked"),
+                CreateBinding(mapName, BlockiverseInputActionNames.Move, "move-thumbstick", $"{controllerPath}/{ControllerScheme.Axis}", StickDeadzoneProcessor),
+                CreateBinding(mapName, BlockiverseInputActionNames.Turn, "turn-thumbstick", $"{controllerPath}/{ControllerScheme.Axis}", StickDeadzoneProcessor),
+                CreateBinding(mapName, BlockiverseInputActionNames.Sprint, "thumbstick-clicked", $"{controllerPath}/{ControllerScheme.Click}"),
                 // Crouch/swim-down sits on the B/Y button, not the stick click. Both thumbsticks
                 // are also bound to Turn, and clicking a Touch stick almost always deflects it
                 // past the 0.2 deadzone -- so pressing to descend underwater fired a snap turn
                 // instead, which is exactly why swimming down read as broken.
-                CreateBinding(mapName, BlockiverseInputActionNames.Crouch, "crouch-secondary-button", $"{controllerPath}/secondaryButton"),
-                CreateBinding(mapName, BlockiverseInputActionNames.BlockEditingToggle, "block-editing-toggle-thumbstick-clicked", $"{controllerPath}/thumbstickClicked"),
+                CreateBinding(mapName, BlockiverseInputActionNames.Crouch, "crouch-secondary-button", $"{controllerPath}/{ControllerScheme.Secondary}"),
                 CreateBinding(mapName, BlockiverseInputActionNames.AimPosition, "pointer-position", $"{controllerPath}/pointerPosition"),
                 CreateBinding(mapName, BlockiverseInputActionNames.AimRotation, "pointer-rotation", $"{controllerPath}/pointerRotation"),
             };
@@ -190,7 +188,7 @@ namespace Blockiverse.Editor
 
             var bindings = new[]
             {
-                CreateBinding(BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Menu, "left-menu-button", "<XRController>{LeftHand}/menuButton"),
+                CreateBinding(BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Menu, "left-menu-button", "<XRController>{LeftHand}/" + ControllerScheme.Menu),
             };
 
             return CreateMap(BlockiverseInputActionNames.GameplayMap, actions, bindings);
@@ -264,7 +262,7 @@ namespace Blockiverse.Editor
             {
                 name = "Positive",
                 id = BlockiverseDeterministicInputIds.ForBinding(mapName, actionName, "thumbstick-y-positive").ToString(),
-                path = $"{controllerPath}/thumbstick/y",
+                path = $"{controllerPath}/{ControllerScheme.Axis}/y",
                 interactions = string.Empty,
                 processors = string.Empty,
                 groups = string.Empty,
@@ -276,6 +274,13 @@ namespace Blockiverse.Editor
 
         static void EnsureInputActionReferences(InputActionAsset asset)
         {
+            foreach (string hand in new[] { BlockiverseInputActionNames.LeftHandMap, BlockiverseInputActionNames.RightHandMap })
+            {
+                string obsolete = BlockiverseInputActionReferencePaths.GetReferencePath(hand, "Block Editing Toggle");
+                if (AssetDatabase.LoadAssetAtPath<InputActionReference>(obsolete) != null &&
+                    !AssetDatabase.DeleteAsset(obsolete))
+                    throw new IOException("Could not retire " + obsolete);
+            }
             foreach (InputActionMap map in asset.actionMaps)
             {
                 foreach (InputAction action in map.actions)
@@ -347,12 +352,9 @@ namespace Blockiverse.Editor
                 EnsureButtonAction(
                     gameplayMap,
                     BlockiverseInputActionNames.Menu,
-                    "<XRController>{LeftHand}/menuButton");
-                RemoveAction(gameplayMap, BlockiverseInputActionNames.Jump);
-                RemoveAction(gameplayMap, BlockiverseInputActionNames.BlockEditingToggle);
+                    "<XRController>{LeftHand}/" + ControllerScheme.Menu);
+                RemoveAction(gameplayMap, "Block Editing Toggle");
                 RemoveAction(gameplayMap, BlockiverseInputActionNames.Sprint);
-                RemoveAction(gameplayMap, BlockiverseInputActionNames.Undo);
-                RemoveActionBinding(gameplayMap, BlockiverseInputActionNames.HeightReset, "<XRController>{LeftHand}/primaryButton");
                 EditorUtility.SetDirty(asset);
             }
             finally
@@ -383,12 +385,11 @@ namespace Blockiverse.Editor
 
         static void EnsureControllerMapSchema(InputActionMap map, string controllerPath)
         {
-            RemoveAction(map, BlockiverseInputActionNames.Jump);
-            EnsureButtonAction(map, BlockiverseInputActionNames.PrimaryButton, $"{controllerPath}/primaryButton");
-            EnsureButtonAction(map, BlockiverseInputActionNames.SecondaryButton, $"{controllerPath}/secondaryButton");
-            EnsureButtonAction(map, BlockiverseInputActionNames.Sprint, $"{controllerPath}/thumbstickClicked");
-            EnsureButtonAction(map, BlockiverseInputActionNames.Crouch, $"{controllerPath}/secondaryButton");
-            EnsureButtonAction(map, BlockiverseInputActionNames.BlockEditingToggle, $"{controllerPath}/thumbstickClicked");
+            EnsureButtonAction(map, BlockiverseInputActionNames.PrimaryButton, $"{controllerPath}/{ControllerScheme.Primary}");
+            EnsureButtonAction(map, BlockiverseInputActionNames.SecondaryButton, $"{controllerPath}/{ControllerScheme.Secondary}");
+            EnsureButtonAction(map, BlockiverseInputActionNames.Sprint, $"{controllerPath}/{ControllerScheme.Click}");
+            EnsureButtonAction(map, BlockiverseInputActionNames.Crouch, $"{controllerPath}/{ControllerScheme.Secondary}");
+            RemoveAction(map, "Block Editing Toggle");
 
             // EnsureButtonAction only ever ADDS a missing binding; it never removes a stale one.
             // Without this the next bootstrapper run would silently re-add the old stick-click
@@ -410,7 +411,7 @@ namespace Blockiverse.Editor
             if (action == null)
                 action = map.AddAction(actionName, InputActionType.PassThrough, expectedControlLayout: "Vector2");
 
-            string thumbstickPath = $"{controllerPath}/thumbstick";
+            string thumbstickPath = $"{controllerPath}/{ControllerScheme.Axis}";
             bool hasDeadzonedThumbstick = false;
 
             for (int index = action.bindings.Count - 1; index >= 0; index--)
@@ -439,7 +440,7 @@ namespace Blockiverse.Editor
             if (action == null)
                 action = map.AddAction(actionName, InputActionType.Button);
 
-            string thumbstickPath = $"{controllerPath}/thumbstick/y";
+            string thumbstickPath = $"{controllerPath}/{ControllerScheme.Axis}/y";
             bool hasThumbstickY = action.bindings.Any(binding => binding.path == thumbstickPath);
 
             if (!hasThumbstickY)
@@ -449,7 +450,7 @@ namespace Blockiverse.Editor
         static void AddThumbstickYComposite(InputAction action, string controllerPath)
         {
             action.AddCompositeBinding("1DAxis")
-                .With("Positive", $"{controllerPath}/thumbstick/y");
+                .With("Positive", $"{controllerPath}/{ControllerScheme.Axis}/y");
         }
 
         [Serializable]

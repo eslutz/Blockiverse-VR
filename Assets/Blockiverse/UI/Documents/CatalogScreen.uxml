@@ -32,12 +32,9 @@
 
         <engine:VisualElement name="bv-catalog-content" class="hs-screen__content" picking-mode="Ignore">
             <engine:VisualElement name="bv-category-row" class="cat-row" picking-mode="Ignore">
-                <engine:Button name="bv-category" text="Category" class="hs-button cat-category-button">
-                    <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.blocks.category" />
-                    </Bindings>
-                </engine:Button>
-                <engine:Label name="bv-category-value" picking-mode="Ignore" class="hs-body cat-category-value" />
+            <engine:Button name="bv-category-previous" text="&lt;" class="hs-button cat-category-button" />
+            <engine:Label name="bv-category-value" picking-mode="Ignore" class="hs-heading cat-category-value" />
+            <engine:Button name="bv-category-next" text="&gt;" class="hs-button cat-category-button" />
             </engine:VisualElement>
 
             <engine:TextField name="bv-search" class="hs-field" />

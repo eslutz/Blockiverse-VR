@@ -1,17 +1,40 @@
-/* Preserve the ten 64 mm ray targets at 72 mm pitch and the existing collider. */
-.hb-root { justify-content: center; }
-
-.hb-strip {
-    flex-direction: row;
-    justify-content: center;
-    align-items: center;
+/* Metres at the one-metre pose. The launcher scales all rows together at the wrist. */
+.hb-popup { width: 445px; height: 410px; flex-shrink: 0; justify-content: space-between; overflow: visible; }
+.hb-status { width: 100%; height: 110px; margin-bottom: 30px; flex-shrink: 0; justify-content: center; padding: 1px 9px; }
+.hb-line, .hb-meter { flex-direction: row; align-items: center; justify-content: center; }
+.hb-meters { justify-content: space-evenly; height: 36px; }
+.hb-meter { flex-shrink: 0; }
+.hb-mark { width: 23px; height: 23px; margin-right: 5px; color: var(--hs-accent); }
+.hb-track { width: 39px; height: 9px; background-color: var(--hs-chip); border-radius: 5px; overflow: hidden; }
+.hb-fill { height: 100%; background-color: var(--hs-accent); border-radius: 5px; }
+.hb-fill-0 { background-color: var(--hs-health); }
+.hb-fill-1 { background-color: var(--hs-ochre); }
+.hb-fill-2 { background-color: var(--hs-ink); }
+.hb-number, .hb-caption, .hb-flight { margin: 0; padding: 0; color: var(--hs-ink); -unity-text-align: middle-center; font-size: 19px; }
+.hb-number { min-width: 34px; margin-left: 2px; }
+.hb-low { color: var(--hs-oxide-text); -unity-font-style: bold; }
+.hb-caption { height: 29px; max-width: 408px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.hb-pin { color: var(--hs-ink-soft); font-size: 18px; }
+.hb-flight { height: 36px; }
+.hb-tiles { height: 80px; justify-content: space-between; }
+.hb-tiles .hb-tile { flex-direction: column; flex-grow: 0; flex-shrink: 0; width: 128px; height: 80px; min-height: 80px; margin: 0; padding: 0; justify-content: center; align-items: center; }
+.hb-glyph { width: 31px; height: 31px; margin-bottom: 3px; color: var(--hs-accent); }
+.hb-tile-name { font-size: 21px; color: var(--hs-ink); padding: 0; margin: 0; -unity-text-align: middle-center; }
+.hb-name-row { height: 30px; flex-shrink: 0; justify-content: center; align-items: center; }
+.hs-slot-name.hb-name {
+    margin: 0;
+    padding: 0 12px;
+    height: 28px;
+    border-radius: 14px;
+    background-color: var(--hs-panel);
+    font-size: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
-
-.hb-slot {
-    width: 64px;
-    height: 64px;
-    margin-left: 4px;
-    margin-right: 4px;
-}
-
-.hb-slot__count--hidden, .hb-strip--hidden { display: none; }
+.hb-strip { height: 160px; justify-content: space-between; }
+.hb-row { height: 65px; justify-content: space-between; }
+.hb-row .hb-slot { width: 65px; height: 65px; margin: 0; }
+.hb-row .hb-slot:hover { border-color: var(--hs-focus); background-color: var(--hs-hover); }
+.hb-row .hb-slot--selected { translate: 0 0; }
+.hb-closed, .hb-slot__count--hidden, .hb-strip--hidden { display: none; }

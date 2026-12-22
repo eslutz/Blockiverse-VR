@@ -26,8 +26,7 @@ namespace Blockiverse.Tests.PlayMode
                 var mix = owner.AddComponent<BlockiverseFeedbackSettings>();
                 var player = owner.AddComponent<BlockiverseAudioCuePlayer>();
                 player.ConfigureFeedbackSettings(mix);
-                mix.WeatherVolume = .75f;
-                mix.EffectsVolume = .5f;
+                mix.WorldVolume = .5f;
                 AudioSource Start(BlockiverseAudioCue cue)
                 {
                     player.ConfigureClip(cue, clip);
@@ -46,16 +45,15 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(fire.volume, Is.EqualTo(fullFire * .12f).Within(.001f));
                 Assert.That(Start(BlockiverseAudioCue.WaterfallLoop).volume, Is.EqualTo(rain.volume).Within(.001f));
                 Assert.That(water.volume, Is.EqualTo(fullRain).Within(.001f));
-                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Weather), Is.EqualTo(.75f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Weather), Is.EqualTo(.5f));
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Effects), Is.EqualTo(.5f));
-                mix.WeatherVolume = 0f;
-                mix.EffectsVolume = .25f;
+                mix.WorldVolume = .25f;
                 yield return null;
-                Assert.That(rain.mute, Is.True);
+                Assert.That(rain.volume, Is.EqualTo(fullRain * .06f).Within(.001f));
                 Assert.That(fire.volume, Is.EqualTo(fullFire * .06f).Within(.001f));
                 mix.SetLiveDialogue(false);
                 yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.72f);
-                Assert.That(rain.mute, Is.True);
+                Assert.That(rain.volume, Is.EqualTo(fullRain * .5f).Within(.001f));
                 Assert.That(fire.volume, Is.EqualTo(fullFire * .5f).Within(.001f));
             }
             finally
@@ -74,26 +72,26 @@ namespace Blockiverse.Tests.PlayMode
                 var mix = owner.AddComponent<BlockiverseFeedbackSettings>();
                 mix.MasterVolume = .8f;
                 mix.MusicVolume = .85f;
-                mix.AmbienceVolume = .1f;
+                mix.WorldVolume = .1f;
                 mix.SetLiveDialogue(true);
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.68f).Within(.001f));
                 yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.18f);
                 mix.SetLiveDialogue(true);
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.032f).Within(.001f));
-                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.EqualTo(.016f).Within(.001f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.EqualTo(.0048f).Within(.001f));
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.NpcDialogue), Is.EqualTo(.8f).Within(.001f));
-                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Effects), Is.EqualTo(.8f).Within(.001f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Effects), Is.EqualTo(.08f).Within(.001f));
                 Assert.That(mix.MusicVolume, Is.EqualTo(.85f));
-                Assert.That(mix.AmbienceVolume, Is.EqualTo(.1f));
-                mix.AmbienceVolume = 0;
+                Assert.That(mix.WorldVolume, Is.EqualTo(.1f));
+                mix.WorldVolume = 0;
                 mix.MusicVolume = .5f;
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.Zero);
                 mix.SetLiveDialogue(false);
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.032f).Within(.001f));
-                mix.MuteAll = true;
+                mix.MasterVolume = 0f;
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.Zero);
                 yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.72f);
-                mix.MuteAll = false;
+                mix.MasterVolume = .8f;
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.4f).Within(.001f));
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.Zero);
             }
@@ -137,14 +135,12 @@ namespace Blockiverse.Tests.PlayMode
             var audio = Find<BlockiverseAudioCuePlayer>();
             var mix = Find<BlockiverseFeedbackSettings>();
             prefs.enabled = false;
-            mix.MasterVolume = mix.UiVolume = mix.EffectsVolume = 1f;
-            mix.MuteAll = false;
+            mix.MasterVolume = mix.WorldVolume = 1f;
             sync.SetMode(PlayerModeState.Survival);
             sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 3));
             sync.SetSelectedHotbarSlot(0);
             menu.EnterGameplay();
             yield return null;
-            var hud = Find<GameplayHudController>();
             var bag = Find<InventoryScreenController>();
             var crate = Find<CrateScreenController>();
             var crafting = Find<CraftingScreenController>();
@@ -152,7 +148,7 @@ namespace Blockiverse.Tests.PlayMode
             audio.CuePlayed += Heard;
             try
             {
-                hud.OpenInventory();
+                menu.OpenInventoryScreen();
                 Expect("inventory_open");
                 var slot = bag.Root.Q("bv-slot-1");
                 Send(slot, PointerEnterEvent.GetPooled());
@@ -162,34 +158,33 @@ namespace Blockiverse.Tests.PlayMode
                 Expect();
                 Send(slot, ClickEvent.GetPooled());
                 Expect("ui_slot");
-                Send(bag.Root.Q("bv-drop-one"), ClickEvent.GetPooled());
+                Send(bag.Root.Q("bv-drop-one"), NavigationSubmitEvent.GetPooled());
                 Expect("ui_swap");
-                Send(bag.Root.Q("bv-close"), ClickEvent.GetPooled());
+                Send(bag.Root.Q("bv-close"), NavigationSubmitEvent.GetPooled());
                 Expect("inventory_close");
 
-                menu.Router.PushScreen(new ScreenRoute(MenuActions.GameplayScreensScreen));
-                Find<GameplayScreensScreenController>().PressAction(MenuActions.ScreensOpenCrate);
+                menu.Router.PushScreen(new ScreenRoute(MenuActions.StationCrateScreen));
                 Expect("container_open");
-                Send(crate.Root.Q("bv-deposit"), ClickEvent.GetPooled());
+                Send(crate.Root.Q("bv-transfer-slot-1"), ClickEvent.GetPooled());
                 Expect("ui_swap");
                 Send(crate.Root.Q("bv-crate-slot-1"), ClickEvent.GetPooled());
                 Expect("ui_swap");
                 Send(crate.Root.Q("bv-close"), ClickEvent.GetPooled());
                 Expect("container_close");
 
-                hud.OpenCrafting();
-                Expect("ui_select");
-                crafting.TogglePin();
+                menu.OpenCraftingScreen();
+                Expect();
+                crafting.TogglePin(ItemId.WorkPlank);
                 Expect("ui_pin");
-                crafting.TogglePin();
+                crafting.TogglePin(ItemId.WorkPlank);
                 Expect("ui_unpin");
-                Send(crafting.Root.Q("bv-page-next"), ClickEvent.GetPooled());
+                Send(crafting.Root.Q("bv-ready-only"), NavigationSubmitEvent.GetPooled());
                 Expect("ui_page");
-                Send(crafting.Root.Q<Button>("bv-open-inventory"), NavigationSubmitEvent.GetPooled());
+                Send(crafting.Root.Q<Button>("bv-tab-items"), NavigationSubmitEvent.GetPooled());
                 Expect("inventory_open");
                 menu.CloseInventoryScreen();
                 Expect("inventory_close");
-                hud.OpenCatalog();
+                menu.OpenCatalogScreen();
                 Expect("inventory_open");
                 menu.CloseCatalogScreen();
                 Expect("inventory_close");
@@ -210,16 +205,15 @@ namespace Blockiverse.Tests.PlayMode
             var audio = Find<BlockiverseAudioCuePlayer>();
             var mix = Find<BlockiverseFeedbackSettings>();
             Find<BlockiverseSettingsPersistence>().enabled = false;
-            mix.MasterVolume = mix.UiVolume = 1f;
-            mix.MuteAll = false;
+            mix.MasterVolume = mix.WorldVolume = 1f;
             menu.ShowTitleScreen();
             menu.DispatchAction(MenuActions.TitleSettings);
-            menu.DispatchAction(MenuActions.SettingsOpenAudio);
             yield return null;
-            var page = Find<AudioSettingsScreenController>();
+            var page = Find<ComfortSettingsScreenController>();
+            Send(page.Root.Q<Button>("bv-setting-sound"), ClickEvent.GetPooled());
             Assert.That(page.AcceptsInput, Is.True);
-            var slider = page.Root.Q<Slider>("bv-audio-weather-volume");
-            var toggle = page.Root.Q<Toggle>("bv-audio-reduced-flash");
+            var slider = page.Root.Q<Slider>("bv-setting-world");
+            var toggle = page.Root.Q<Button>("bv-setting-reduce");
             clips.Clear();
             audio.CuePlayed += Heard;
             try
@@ -231,7 +225,7 @@ namespace Blockiverse.Tests.PlayMode
                 slider.value = .61f;
                 slider.value = .44f;
                 slider.value = .36f;
-                Assert.That(mix.WeatherVolume, Is.EqualTo(.36f).Within(.001f));
+                Assert.That(mix.WorldVolume, Is.EqualTo(.36f).Within(.001f));
                 Expect("ui_setting");
                 Send(slider, PointerUpEvent.GetPooled());
                 slider.value = .51f;
@@ -246,17 +240,19 @@ namespace Blockiverse.Tests.PlayMode
                 Send(slider, PointerDownEvent.GetPooled());
                 slider.value = .55f;
                 slider.value = .56f;
-                menu.CloseAudioSettingsScreen();
+                menu.CloseSettingsScreen();
                 Expect("ui_setting");
-                menu.DispatchAction(MenuActions.SettingsOpenAudio);
+                menu.DispatchAction(MenuActions.TitleSettings);
+                Send(page.Root.Q<Button>("bv-setting-sound"), ClickEvent.GetPooled());
+                Expect("ui_setting");
                 slider.value = .57f;
                 slider.value = .58f;
                 Expect("ui_setting", "ui_setting");
-                toggle.value = !toggle.value;
+                Send(toggle, ClickEvent.GetPooled());
                 Expect("ui_setting");
-                mix.MuteAll = true;
+                mix.MasterVolume = 0f;
                 slider.value = .59f;
-                toggle.value = !toggle.value;
+                Send(toggle, ClickEvent.GetPooled());
                 Expect();
             }
             finally

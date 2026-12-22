@@ -59,7 +59,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 home.World.SetBlock(wall, BlockRegistry.Air);
                 Assert.That(sync.TrySubmitUse(bench, default, out _).Accepted, Is.True);
                 Assert.That(sync.LocalSeat, Is.EqualTo(bench));
-                Assert.That(sync.TrySubmitUse(bench, default, out _).Accepted, Is.True);
+                Assert.That(sync.TrySubmitUse(bench, default, out _).Accepted, Is.False,
+                    "A second Use cannot stand the player up or move them to another seat.");
+                Assert.That(sync.LocalSeat, Is.EqualTo(bench));
+                sync.LeaveFurniture();
                 Assert.That(sync.LocalSeat, Is.Null);
                 Assert.That(sync.TrySubmitUse(stool, default, out _).Accepted, Is.True);
                 Assert.That(sync.LocalSeat, Is.EqualTo(stool));

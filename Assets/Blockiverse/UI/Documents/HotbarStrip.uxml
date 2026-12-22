@@ -1,59 +1,117 @@
 <engine:UXML xmlns:engine="UnityEngine.UIElements" xmlns:bv="Blockiverse.UI" editor-extension-mode="False">
     <engine:VisualElement name="bv-screen-root" class="hs-screen hs-air hb-root" picking-mode="Ignore">
-        <engine:VisualElement name="bv-hotbar-strip" class="hb-strip" picking-mode="Ignore">
-            <engine:VisualElement name="bv-hotbar-slot-0" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-0-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-0-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+        <engine:VisualElement name="bv-wrist" class="hb-popup hb-closed" picking-mode="Ignore">
+            <engine:VisualElement name="bv-status-band" class="hs-paper hb-status" picking-mode="Ignore">
+                <engine:VisualElement name="bv-vitals" class="hb-line hb-meters" picking-mode="Ignore">
+                    <engine:VisualElement name="bv-meter-0" class="hb-meter" picking-mode="Ignore">
+                        <bv:JournalSymbol symbol="Heart" class="hb-mark" picking-mode="Ignore" />
+                        <engine:VisualElement class="hb-track" picking-mode="Ignore">
+                            <engine:VisualElement name="bv-fill-0" class="hb-fill hb-fill-0" picking-mode="Ignore" />
+                        </engine:VisualElement>
+                        <engine:Label name="bv-value-0" class="hs-semibold hb-number" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-meter-1" class="hb-meter" picking-mode="Ignore">
+                        <bv:JournalSymbol symbol="Food" class="hb-mark" picking-mode="Ignore" />
+                        <engine:VisualElement class="hb-track" picking-mode="Ignore">
+                            <engine:VisualElement name="bv-fill-1" class="hb-fill hb-fill-1" picking-mode="Ignore" />
+                        </engine:VisualElement>
+                        <engine:Label name="bv-value-1" class="hs-semibold hb-number" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-meter-2" class="hb-meter" picking-mode="Ignore">
+                        <bv:JournalSymbol symbol="Drop" class="hb-mark" picking-mode="Ignore" />
+                        <engine:VisualElement class="hb-track" picking-mode="Ignore">
+                            <engine:VisualElement name="bv-fill-2" class="hb-fill hb-fill-2" picking-mode="Ignore" />
+                        </engine:VisualElement>
+                        <engine:Label name="bv-value-2" class="hs-semibold hb-number" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-meter-3" class="hb-meter" picking-mode="Ignore">
+                        <bv:JournalSymbol symbol="Bolt" class="hb-mark" picking-mode="Ignore" />
+                        <engine:VisualElement class="hb-track" picking-mode="Ignore">
+                            <engine:VisualElement name="bv-fill-3" class="hb-fill hb-fill-3" picking-mode="Ignore" />
+                        </engine:VisualElement>
+                        <engine:Label name="bv-value-3" class="hs-semibold hb-number" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                </engine:VisualElement>
+                <engine:Label name="bv-flight" class="hs-semibold hb-flight" picking-mode="Ignore" />
+                <engine:VisualElement class="hb-line" picking-mode="Ignore">
+                    <bv:JournalSymbol name="bv-day-symbol" symbol="Sun" class="hb-mark" picking-mode="Ignore" />
+                    <engine:Label name="bv-day-time" class="hb-caption hs-semibold" picking-mode="Ignore" />
+                </engine:VisualElement>
+                <engine:Label name="bv-pin" class="hb-caption hb-pin" picking-mode="Ignore" />
             </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-1" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-1-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-1-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            <engine:VisualElement name="bv-tiles" class="hb-line hb-tiles bv-input-surface" picking-mode="Ignore">
+                <engine:Button name="bv-tile-0" class="hs-button hb-tile">
+                    <bv:JournalSymbol name="bv-icon-0" symbol="Pack" class="hb-glyph" picking-mode="Ignore" />
+                    <engine:Label name="bv-tile-text-0" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
+                </engine:Button>
+                <engine:Button name="bv-tile-1" class="hs-button hb-tile">
+                    <bv:JournalSymbol name="bv-icon-1" symbol="Journal" class="hb-glyph" picking-mode="Ignore" />
+                    <engine:Label name="bv-tile-text-1" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
+                </engine:Button>
+                <engine:Button name="bv-tile-2" class="hs-button hb-tile">
+                    <bv:JournalSymbol name="bv-icon-2" symbol="Menu" class="hb-glyph" picking-mode="Ignore" />
+                    <engine:Label name="bv-tile-text-2" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
+                </engine:Button>
             </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-2" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-2-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-2-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            <engine:VisualElement class="hb-name-row" picking-mode="Ignore">
+                <engine:Label name="bv-slot-name" class="hs-slot-name hb-name" picking-mode="Ignore" />
             </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-3" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-3-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-3-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            <engine:VisualElement name="bv-hotbar-strip" class="hb-strip bv-input-surface" picking-mode="Ignore">
+                <engine:VisualElement class="hb-line hb-row" picking-mode="Ignore">
+                    <engine:VisualElement name="bv-hotbar-slot-0" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-0-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-0-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-hotbar-slot-1" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-1-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-1-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-hotbar-slot-2" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-2-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-2-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-hotbar-slot-3" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-3-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-3-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-hotbar-slot-4" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-4-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-4-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                </engine:VisualElement>
+                <engine:VisualElement class="hb-line hb-row" picking-mode="Ignore">
+                    <engine:VisualElement name="bv-hotbar-slot-5" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-5-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-5-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-hotbar-slot-6" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-6-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-6-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-hotbar-slot-7" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-7-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-7-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-hotbar-slot-8" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-8-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-8-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                    <engine:VisualElement name="bv-hotbar-slot-9" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-hotbar-slot-9-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-hotbar-slot-9-count" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:VisualElement>
+                </engine:VisualElement>
             </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-4" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-4-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-4-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
-            </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-5" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-5-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-5-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
-            </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-6" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-6-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-6-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
-            </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-7" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-7-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-7-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
-            </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-8" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-8-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-8-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
-            </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-slot-9" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
-                <engine:VisualElement name="bv-hotbar-slot-9-icon" picking-mode="Ignore" class="hs-slot__icon" />
-                <engine:Label name="bv-hotbar-slot-9-count" picking-mode="Ignore" class="hs-slot__count" />
-                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
-            </engine:VisualElement>
-        </engine:VisualElement>
-        <engine:VisualElement class="hs-name-anchor" picking-mode="Ignore">
-            <engine:Label name="bv-slot-name" picking-mode="Ignore" class="hs-paper hs-slot-name" />
         </engine:VisualElement>
     </engine:VisualElement>
 </engine:UXML>

@@ -155,22 +155,114 @@ namespace Blockiverse.UI
 
         void OnDisable() => Detach();
 
-        // Routed visibility. acceptsInputNow is false while a modal owns the input target,
-        // and always false for the world-loading overlay; the collider tracks it so a
-        // visible-but-input-blocked screen cannot swallow rays meant for the modal above it.
-        // Re-applies the collider from routed input acceptance AND the subclass's own gate.
-        //
-        // A wrist-anchored panel accepts input only while the player has actually turned that wrist
-        // toward their face; the rest of the time it must not sit in the world as an invisible
-        // trigger volume strapped to a moving hand, sweeping through everything the dominant hand
-        // is trying to point at. The route cannot express that, and SetVisible alone is not called
-        // often enough to track a gesture, so subclasses call this when their gate flips.
+        // The router gates the active document. A control can impose an additional
+        // visibility requirement, such as a successful wrist gesture.
         protected virtual bool AcceptsInputNow => true;
+
+        // Documents occupy one rectangular input plane. Full-page documents use
+        // their generated bounds. Mixed layouts mark the active groups in UXML.
+        // Fit the enclosing rectangle whenever layout changes, with no screen IDs,
+        // duplicated pixel offsets, additional raycasts or per-frame tree queries.
+        const string InputSurfaceClass = "bv-input-surface";
+        readonly List<VisualElement> inputSurfaces = new();
+        Vector3 defaultPanelSize, defaultPanelCenter;
+        bool surfaceReady = true;
+        bool leftReady, rightReady;
+        IWorldPanelInput worldPanelInput;
+
+        protected void UpdateWorldPanelAccess(IWorldPanelInput input,
+            bool left, in Ray leftRay, bool right, in Ray rightRay)
+        {
+            if (worldPanelInput != input) ResetPointerEntry();
+            worldPanelInput = input;
+            input.SetWorldPanelAccess(
+                EnterWhenClear(BlockiverseControllerRole.Left, left, leftRay),
+                EnterWhenClear(BlockiverseControllerRole.Right, right, rightRay));
+        }
+
+        // A surface that appears during play must not take an existing press.
+        // Wait for the free ray to clear the actual input box. This only arms
+        // the interactor. XRI still owns every hover, hit and press.
+        bool EnterWhenClear(BlockiverseControllerRole hand, bool eligible, in Ray ray)
+        {
+            ref bool ready = ref (hand == BlockiverseControllerRole.Left ? ref leftReady : ref rightReady);
+            if (!eligible || panelCollider is not BoxCollider { enabled: true } box)
+                return ready = false;
+            if (ready) return true;
+            var toLocal = box.transform.worldToLocalMatrix;
+            var local = new Ray(toLocal.MultiplyPoint3x4(ray.origin), toLocal.MultiplyVector(ray.direction));
+            return ready = !new Bounds(box.center, box.size).IntersectRay(local);
+        }
+
+        protected void ResetPointerEntry()
+        {
+            leftReady = rightReady = false;
+            worldPanelInput?.SetWorldPanelAccess(false, false);
+            worldPanelInput = null;
+        }
+
+        void BindInputSurfaces(VisualElement root)
+        {
+            if (panelCollider is not BoxCollider box) return;
+            root.Query<VisualElement>(className: InputSurfaceClass).ToList(inputSurfaces);
+            if (inputSurfaces.Count == 0) return;
+            defaultPanelSize = box.size;
+            defaultPanelCenter = box.center;
+            foreach (var surface in inputSurfaces)
+                surface.RegisterCallback<GeometryChangedEvent>(FitInputSurface);
+            FitInputSurface(null);
+        }
+
+        void UnbindInputSurfaces()
+        {
+            if (inputSurfaces.Count == 0) return;
+            foreach (var surface in inputSurfaces)
+                surface.UnregisterCallback<GeometryChangedEvent>(FitInputSurface);
+            inputSurfaces.Clear();
+            surfaceReady = true;
+            if (panelCollider is not BoxCollider box) return;
+            box.enabled = false;
+            box.size = defaultPanelSize;
+            box.center = defaultPanelCenter;
+        }
+
+        void FitInputSurface(GeometryChangedEvent _)
+        {
+            if (panelCollider is not BoxCollider box) return;
+            var min = Vector2.positiveInfinity;
+            var max = Vector2.negativeInfinity;
+            foreach (var surface in inputSurfaces)
+            {
+                var bounds = surface.layout;
+                if (!(bounds.width > 0 && bounds.height > 0) || !surface.visible ||
+                    surface.resolvedStyle.display == DisplayStyle.None) continue;
+
+                // Use the document's actual world-space mapping, including pivot and Y flip.
+                var matrix = surface.worldTransform;
+                for (int corner = 0; corner < 4; ++corner)
+                {
+                    var point = matrix.MultiplyPoint3x4(new Vector3(
+                        (corner & 1) == 0 ? 0 : bounds.width, (corner & 2) == 0 ? 0 : bounds.height));
+                    if (!float.IsFinite(point.x) || !float.IsFinite(point.y)) continue;
+                    min = Vector2.Min(min, point);
+                    max = Vector2.Max(max, point);
+                }
+            }
+            surfaceReady = min.x < max.x && min.y < max.y;
+            if (surfaceReady)
+            {
+                var middle = (min + max) * .5f;
+                box.center = new Vector3(middle.x, middle.y, defaultPanelCenter.z);
+                box.size = new Vector3(max.x - min.x, max.y - min.y, defaultPanelSize.z);
+            }
+            RefreshInputCollider();
+        }
 
         protected void RefreshInputCollider()
         {
-            if (panelCollider != null)
-                panelCollider.enabled = acceptsInput && AcceptsInputNow;
+            bool enabledNow = acceptsInput && AcceptsInputNow && surfaceReady;
+            if (!enabledNow) ResetPointerEntry();
+            if (panelCollider != null) panelCollider.enabled = enabledNow;
         }
 
         public void SetVisible(bool value, bool acceptsInputNow)
@@ -180,6 +272,7 @@ namespace Blockiverse.UI
             acceptsInput = acceptsInputNow && value;
             if (!acceptsInput)
             {
+                if (MenuController != null) MenuController.Scroll.Clear(this);
                 slotNames?.Clear();
                 sliderFeedback?.Clear();
             }
@@ -210,6 +303,8 @@ namespace Blockiverse.UI
         // tests instantiate the VisualTreeAsset themselves and attach the controller to it.
         public void AttachForTest(VisualElement root)
         {
+            // The editor fixture skips Awake. Use the actual BoxCollider when present.
+            if (panelCollider == null) panelCollider = GetComponent<Collider>();
             AttachTo(root);
         }
 
@@ -365,18 +460,32 @@ namespace Blockiverse.UI
             clicked.focusController?.focusedElement?.Blur();
         }
 
+        void OnListOver(PointerOverEvent evt)
+        {
+            if (acceptsInput && MenuController != null)
+                MenuController.Scroll.Over(this, evt.pointerId, evt.target as VisualElement);
+        }
+
+        void OnListOut(PointerOutEvent evt)
+        {
+            if (MenuController != null) MenuController.Scroll.Out(this, evt.pointerId);
+        }
+
         void AttachTo(VisualElement root)
         {
             UnregisterIfRegistered();
 
             documentRoot = root;
             documentRoot.RegisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
+            documentRoot.RegisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<FocusInEvent>(OnFieldFocusIn);
             documentRoot.RegisterCallback<FocusOutEvent>(OnFieldFocusOut);
             foreach (TextField field in documentRoot.Query<TextField>().Build())
                 ToolkitKeyboardField.Attach(field);
 
             screenRoot = root.Q<VisualElement>(ScreenRootElementName) ?? root;
+            BindInputSurfaces(screenRoot);
             ApplyJournalTheme(darkJournal);
             IsBound = OnAttach(root);
             AttachCount++;
@@ -402,6 +511,8 @@ namespace Blockiverse.UI
         {
             UnregisterIfRegistered();
             OnDetach();
+            ResetPointerEntry();
+            if (panelCollider != null) panelCollider.enabled = false;
             screenRoot = null;
             IsBound = false;
         }
@@ -411,8 +522,12 @@ namespace Blockiverse.UI
             if (CallbackRegistrationBalance == 0)
                 return;
 
+            UnbindInputSurfaces();
             if (documentRoot != null)
             {
+                if (MenuController != null) MenuController.Scroll.Clear(this);
+                documentRoot.UnregisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
                 documentRoot.UnregisterCallback<FocusInEvent>(OnFieldFocusIn);
                 documentRoot.UnregisterCallback<FocusOutEvent>(OnFieldFocusOut);

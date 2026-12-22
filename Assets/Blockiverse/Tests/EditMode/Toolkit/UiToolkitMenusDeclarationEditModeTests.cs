@@ -20,18 +20,13 @@ namespace Blockiverse.Tests.EditMode
         static readonly HashSet<string> KnownScreenIds = new(System.StringComparer.Ordinal)
         {
             MenuActions.TitleScreen, MenuActions.NewWorldScreen, MenuActions.LoadWorldScreen,
-            MenuActions.WorldDetailsScreen, MenuActions.WorldLoadingScreen,
-            MenuActions.ControllerMappingScreen, MenuActions.GameplayHudScreen,
-            MenuActions.PauseScreen, MenuActions.SettingsScreen, MenuActions.ComfortSettingsScreen,
-            MenuActions.AudioSettingsScreen, MenuActions.ControlsScreen, MenuActions.TexturesSettingsScreen,
+            MenuActions.WorldLoadingScreen,
+            MenuActions.GameplayHudScreen, MenuActions.PauseScreen, MenuActions.SettingsScreen,
+            MenuActions.ControlsScreen,
             MenuActions.CreativeToolsScreen, MenuActions.DeathScreen, MenuActions.LanMultiplayerScreen,
             MenuActions.StationMenuScreen, MenuActions.ConfirmModal, MenuActions.ErrorModal,
             MenuActions.InventoryScreen, MenuActions.CraftingScreen, MenuActions.CatalogScreen,
             MenuActions.StationCrateScreen, MenuActions.PeopleScreen,
-            // The pause menu's single "Screens" row opens this hub, which carries the guaranteed
-            // route into inventory, crafting, the shared crate and the block catalog now that the
-            // action bar lives on the support wrist.
-            MenuActions.GameplayScreensScreen,
         };
 
         // Positive control for the whole suite: with zero declarations every other test here
@@ -80,19 +75,17 @@ namespace Blockiverse.Tests.EditMode
                 string.Join("\n", unknown));
         }
 
-        // Several HUD-family panels legitimately share the gameplay_hud id, but two screens
-        // claiming one DOCUMENT means one of them renders the wrong tree.
         [Test]
-        public void NoTwoScreensShareADocument()
+        public void EveryPanelHasADistinctIdentityIncludingBothInstancesOfASharedDocument()
         {
             var duplicates = Declarations
-                .GroupBy(d => d.Attribute.DocumentAssetPath, System.StringComparer.Ordinal)
+                .GroupBy(d => d.Attribute.PanelName, System.StringComparer.Ordinal)
                 .Where(g => g.Count() > 1)
                 .Select(g => g.Key)
                 .ToList();
 
             Assert.That(duplicates, Is.Empty,
-                "Documents claimed by more than one screen controller:\n" + string.Join("\n", duplicates));
+                "Multiple controllers would bind to the same panel. " + string.Join("\n", duplicates));
         }
 
         // Outside the HUD family, a duplicated screen id would make the host's routed
@@ -128,23 +121,31 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void HudFamilyPanelsUseTheHudProfile()
+        public void GameplayPanelsDeclareTheirPlacementProfile()
         {
             foreach (BlockiverseProjectBootstrapper.UiToolkitScreenDeclaration declaration in Declarations)
             {
                 if (declaration.Attribute.ScreenId != MenuActions.GameplayHudScreen)
                     continue;
-
-                // Hud OR Wrist. Both are RIG-ANCHORED â€” the point of this assertion is that a
-                // gameplay-route panel must not be world-placed, drifting while its siblings ride
-                // the player. The action menu moved to the support wrist on 2026-08-25, which is
-                // still rig-anchored, just to the hand rather than the head.
                 Assert.That(
                     declaration.Attribute.PlacementProfile,
                     Is.EqualTo(UiToolkitPlacementProfile.Hud)
-                        .Or.EqualTo(UiToolkitPlacementProfile.Wrist),
-                    $"{declaration.ControllerType.Name} shares the gameplay_hud id but is neither " +
-                    "Hud- nor Wrist-profile; it would be world-placed while its siblings ride the rig.");
+                        .Or.EqualTo(UiToolkitPlacementProfile.Wrist)
+                        .Or.EqualTo(UiToolkitPlacementProfile.Caption)
+                        .Or.EqualTo(UiToolkitPlacementProfile.Target),
+                    "Each gameplay display needs its own placement profile.");
+            }
+        }
+
+        [Test]
+        public void PassiveDisplaysNeverGenerateInputSurfaces()
+        {
+            foreach (var screen in Declarations)
+            {
+                if (screen.Attribute.PlacementProfile is UiToolkitPlacementProfile.Menu or UiToolkitPlacementProfile.Wrist)
+                    continue;
+                Assert.That(screen.Attribute.NonInteractive, Is.True,
+                    $"{screen.ControllerType.Name} must never intercept an interaction ray.");
             }
         }
 

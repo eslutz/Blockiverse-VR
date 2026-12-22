@@ -20,7 +20,7 @@ namespace Blockiverse.Tests.PlayMode
             var player = Object.FindAnyObjectByType<BlockiverseAudioCuePlayer>();
             var original = player.FeedbackSettings;
             var mix = new GameObject("Environmental audio test").AddComponent<BlockiverseFeedbackSettings>();
-            mix.AmbienceVolume = 1f;
+            mix.WorldVolume = 1f;
             player.ConfigureFeedbackSettings(mix);
             try
             {
@@ -71,7 +71,7 @@ namespace Blockiverse.Tests.PlayMode
                     player.StopEmberPop();
                 }
 
-                mix.WeatherVolume = 0f;
+            mix.WorldVolume = 1f;
                 player.PlaySwimStroke(true);
                 var motion = player.GetComponentsInChildren<AudioSource>()
                     .Single(s => s.clip != null && s.clip.name == "swim_stroke");
@@ -405,14 +405,14 @@ namespace Blockiverse.Tests.PlayMode
             foreach (var group in new[] { field.Impacts.Water, field.Impacts.Embers })
                 Assert.That(voices.Any(v => v.spatialBlend == 1 && v.transform.position == group.Nearest.Value.Point &&
                     v.volume > 0f), Is.True);
-            mix.WeatherVolume = 0;
+            mix.WorldVolume = 0;
             yield return null;
             Assert.That(voices.All(v => v.mute), Is.True);
             int count = system.particleCount;
             field.Tick(1f, audio, air);
             Assert.That(system.particleCount, Is.EqualTo(count + 5), "Muted audio cannot suppress sparks");
             Assert.That(pops, Is.EqualTo(1));
-            mix.WeatherVolume = 1;
+            mix.WorldVolume = 1;
             Apply(reduced: true);
             field.Tick(2f, audio, air);
             Assert.That(pops, Is.EqualTo(2));
@@ -715,16 +715,18 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(audio.ActiveLoopCount, Is.EqualTo(3));
             Assert.That(fireSource.transform.position, Is.EqualTo(fire));
             Assert.That(drizzle.volume, Is.InRange(.01f, .5f));
-            settings.WeatherVolume = 0f;
+            settings.WorldVolume = 0f;
             yield return null;
             Assert.That(drizzle.mute, Is.True);
-            Assert.That(fireSource.mute, Is.False);
-            settings.WeatherVolume = 1f;
+            Assert.That(fireSource.mute, Is.True, "World includes fire and weather.");
+            settings.WorldVolume = 1f;
             feedback.SendMessage("UpdatePrecipitationLoop", Rain(.3f));
             yield return new WaitForSeconds(.55f);
             Assert.That(audio.ActiveLoopCount, Is.EqualTo(2));
             Assert.That(audio.IsLoopActive(BlockiverseAudioCue.RainHeavyLoop), Is.False);
             Assert.That(drizzle.mute, Is.False);
+            Assert.That(fireSource.mute, Is.False);
+            Assert.That(fireSource.transform.position, Is.EqualTo(fire));
             feedback.SendMessage("UpdatePrecipitationLoop", Rain(.8f));
             feedback.QueueThunder(34f);
             Assert.That(audio.ActiveLoopCount, Is.EqualTo(3));
@@ -750,7 +752,7 @@ namespace Blockiverse.Tests.PlayMode
             audio.BlendLoop(cue, 1f);
             yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.55f);
 
-            settings.WeatherVolume = 0f;
+            settings.WorldVolume = 0f;
             audio.BlendLoop(cue, .3f, 1450f);
             yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.55f);
             var source = host.GetComponentsInChildren<AudioSource>().Single(a => a.clip == clip);
@@ -758,7 +760,7 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(source.mute, Is.True);
             Assert.That(filter.enabled, Is.True);
             Assert.That(filter.cutoffFrequency, Is.EqualTo(1450f).Within(1f));
-            settings.WeatherVolume = 1f;
+            settings.WorldVolume = 1f;
             yield return null;
             Assert.That(source.volume, Is.EqualTo(.24f).Within(.005f));
             audio.BlendLoop(cue, 1f);
@@ -766,10 +768,10 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(filter.enabled, Is.False);
             audio.BlendLoop(cue, 1f);
             Assert.That(filter.enabled, Is.False, "Polling must not reapply an obsolete low-pass.");
-            settings.MuteAll = true;
+            settings.MasterVolume = 0f;
             audio.BlendLoop(cue, 0f);
             Assert.That(source.clip, Is.Null);
-            settings.MuteAll = false;
+            settings.MasterVolume = 1f;
             yield return null;
             Assert.That(audio.ActiveLoopCount, Is.Zero);
         }
@@ -786,7 +788,7 @@ namespace Blockiverse.Tests.PlayMode
             var sources = Object.FindObjectsByType<AudioSource>().Where(a => a.clip == clip).ToArray();
             Assert.That(sources.Length, Is.InRange(1, 8));
             Assert.That(sources.Any(s => Mathf.Approximately(s.transform.position.z, 23f)), Is.True);
-            settings.EffectsVolume = 0f;
+            settings.WorldVolume = 0f;
             yield return null;
             foreach (var voice in sources)
                 if (voice.isPlaying)

@@ -248,9 +248,13 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             const string root = "Assets/Blockiverse/Scripts/UI";
             var matches = Directory.EnumerateFiles(root, documentName + "Controller.*cs",
                 SearchOption.AllDirectories);
-            if (documentName == "ComfortSettingsScreen")
-                matches = matches.Append(Path.Combine(root, "ToolkitScreens", "HudLayoutEditor.cs"));
-            return string.Join("\n", matches.Select(File.ReadAllText));
+            string source = string.Join("\n", matches.Select(File.ReadAllText));
+            // Shared builders apply classes to their controls as part of the screen.
+            // Only include builders actually referenced by this controller.
+            var helpers = Directory.EnumerateFiles(root + "/ToolkitScreens", "*.cs")
+                .Where(path => Regex.IsMatch(source, @"\b" +
+                    Regex.Escape(Path.GetFileNameWithoutExtension(path)) + @"\b"));
+            return source + "\n" + string.Join("\n", helpers.Select(File.ReadAllText));
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Blockiverse.Networking;
 using Blockiverse.Npc;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
@@ -13,7 +14,7 @@ namespace Blockiverse.Gameplay
     // network actor. Finished lamp designs are personal to the journal owner.
     internal sealed class NpcWaymarks : IDisposable
     {
-        enum Mark { Path, Hearth, Survey, Crystal, Garden }
+        enum Mark { Path, Hearth, Survey, Crystal, Garden, Pack, Exit }
         readonly List<(BlockPosition, Mark)> shown = new();
         readonly List<(BlockPosition, Mark)> wanted = new();
         readonly List<BlockPosition> sources = new();
@@ -48,8 +49,9 @@ namespace Blockiverse.Gameplay
                     continue;
                 }
                 if (Distance2(viewer, center) > 32 * 32) continue;
-                if (quest == NpcQuest.EmptyTable || quest == NpcQuest.Waterline ||
-                    (quest == NpcQuest.Passage && (profile.trailProgress & 2) == 0)) wanted.Add((center, Mark.Survey));
+                if (quest == NpcQuest.EmptyTable) wanted.Add((center, Mark.Pack));
+                if (quest == NpcQuest.Waterline) wanted.Add((center, Mark.Survey));
+                if (quest == NpcQuest.Passage && (profile.trailProgress & 2) == 0) wanted.Add((center, Mark.Exit));
                 if (quest == NpcQuest.Forge) wanted.Add((Offset(center, 0, 0, -2), Mark.Hearth));
                 if (!NpcQuestMarkers.HasLightPath(quest)) continue;
                 for (int k = 0; k < NpcSimulation.LightPathCount; k++)
@@ -111,7 +113,8 @@ namespace Blockiverse.Gameplay
                     continue;
                 }
                 // Point down at the target voxel, leaving the placement ray unobstructed.
-                int color = mark == Mark.Hearth ? 0xf08b62 : mark == Mark.Survey ? 0x80cfe6 : 0xffdf70;
+                int color = mark == Mark.Hearth ? 0xf08b62 :
+                    mark is Mark.Survey or Mark.Pack or Mark.Exit ? 0x80cfe6 : 0xffdf70;
                 Gem(at + Vector3.up * 1.45f, .15f, .25f, color);
                 Gem(at + Vector3.up * 1.07f, .055f, .075f, color);
             }
@@ -121,6 +124,32 @@ namespace Blockiverse.Gameplay
             mesh.SetTriangles(indices, 0);
             mesh.RecalculateNormals();
             root.SetActive(true);
+        }
+
+        public bool Aim(Ray ray, float limit, out UseVerb action, out BlockPosition cell, out Vector3 point)
+        {
+            action = UseVerb.None;
+            cell = default;
+            point = default;
+            foreach (var (at, mark) in shown)
+            {
+                var verb = mark switch
+                {
+                    Mark.Pack => UseVerb.RecoverPack,
+                    Mark.Exit => UseVerb.MarkExit,
+                    Mark.Hearth => UseVerb.RestoreHearth,
+                    _ => UseVerb.None
+                };
+                if (verb == UseVerb.None) continue;
+                var center = new Vector3(at.X + .5f, at.Y + 1.35f, at.Z + .5f);
+                var bounds = new Bounds(center, new Vector3(.36f, .72f, .36f));
+                if (!bounds.IntersectRay(ray, out float distance) || distance >= limit) continue;
+                limit = distance;
+                action = verb;
+                cell = at;
+                point = ray.GetPoint(distance);
+            }
+            return action != UseVerb.None;
         }
 
         void Gem(Vector3 center, float r, float h, int color)

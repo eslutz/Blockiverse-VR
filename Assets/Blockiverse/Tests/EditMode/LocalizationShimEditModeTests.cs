@@ -120,17 +120,11 @@ namespace Blockiverse.Tests.EditMode
         // and a tautology. On the uGUI panel the override mechanism supplied that discrimination;
         // UiText has no override seam, so the source assertion carries it instead.
         [Test]
-        public void GameplayHudRendersItsCompactNumberThroughTheKey()
+        public void WristRendersItsCompactNumberThroughTheKey()
         {
-            GameplayStatsController controller = CreateScreen<GameplayStatsController>();
-            VisualElement root = AttachFreshTree(controller);
-
-            controller.Bind(new PlayerVitals(currentHealth: 75));
-
-            Assert.That(
-                root.Q<Label>("bv-vital-health-value").text,
+            Assert.That(HotbarStripController.FormatVital(75, false),
                 Is.EqualTo(UiText.Get("ui.journal.vital", ("count", 75))));
-            Assert.That(ReadScreenSource("GameplayStatsController.cs"),
+            Assert.That(ReadScreenSource("HotbarStripController.Wrist.cs"),
                 Does.Contain("UiText.Get(\"ui.journal.vital\""));
         }
 

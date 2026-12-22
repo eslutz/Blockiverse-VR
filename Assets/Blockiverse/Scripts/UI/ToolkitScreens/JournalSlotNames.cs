@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
@@ -10,7 +9,6 @@ namespace Blockiverse.UI
     sealed class JournalSlotNames
     {
         readonly List<VisualElement> slots = new();
-        VisualElement root;
         Label label;
         Func<int, string> nameForIndex;
         // A second ray can enter before the first one leaves. The most recent
@@ -18,12 +16,10 @@ namespace Blockiverse.UI
         readonly List<(int pointer, int slot)> points = new(2);
         const string HighlightClass = "hs-slot--active";
         int focused = -1;
-        float textWidth;
 
-        public void Bind(Label tooltip, Func<int, string> resolve, VisualElement floatingRoot = null)
+        public void Bind(Label tooltip, Func<int, string> resolve)
         {
             Unbind();
-            root = floatingRoot;
             label = tooltip;
             nameForIndex = resolve;
             Clear();
@@ -56,7 +52,6 @@ namespace Blockiverse.UI
                 slot.UnregisterCallback<FocusOutEvent>(OnBlur);
             }
             slots.Clear();
-            root = null;
             label = null;
             nameForIndex = null;
         }
@@ -151,28 +146,8 @@ namespace Blockiverse.UI
             int index = points.Count > 0 ? points[points.Count - 1].slot : focused;
             string text = index >= 0 ? nameForIndex(index) : string.Empty;
             bool show = !string.IsNullOrEmpty(text);
-            if (show && root != null && label.panel != null && (text != label.text || textWidth <= 0))
-            {
-                float measured = label.MeasureTextSize(text, 0, VisualElement.MeasureMode.Undefined,
-                    0, VisualElement.MeasureMode.Undefined).x;
-                // Horizontal paper padding, borders and text rasterization allowance.
-                textWidth = float.IsFinite(measured) && measured > 0 ? Mathf.Ceil(measured) + 42f : 0f;
-            }
             label.text = text ?? string.Empty;
             label.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!show || root == null || !float.IsFinite(root.layout.width))
-                return;
-
-            VisualElement slot = slots[index];
-            Vector2 top = slot.ChangeCoordinatesTo(root, new Vector2(slot.layout.width * 0.5f, 0));
-            // Keep long names and the first/last slots inside the panel's sides.
-            const float maxWidth = 424f;
-            float width = textWidth > 0 ? Mathf.Min(maxWidth, textWidth) : maxWidth;
-            float half = Mathf.Min(width, root.layout.width) * 0.5f;
-            float center = Mathf.Clamp(top.x, half, root.layout.width - half);
-            label.parent.style.left = center - half;
-            label.parent.style.width = half * 2;
-            label.parent.style.bottom = root.layout.height - top.y + 10f;
         }
     }
 }
