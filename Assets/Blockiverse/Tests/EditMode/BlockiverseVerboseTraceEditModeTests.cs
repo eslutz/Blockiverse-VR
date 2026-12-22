@@ -73,6 +73,31 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void PointerTraceUsesBothResolvedContactsAndOmitsDisplayedText()
+        {
+            var control = new UnityEngine.UIElements.Button { name = "bv-option" };
+            var label = new UnityEngine.UIElements.Label("private input");
+            control.Add(label);
+            var aim = new InteractionAim { HitPoint = new Vector3(1f, .5f, 3f) };
+            aim.Context.OverUi = true;
+            PointerDiagnostics.Record(BlockiverseControllerRole.Left, aim, aim.HitPoint, null, label, "press", false, false);
+            PointerDiagnostics.Surface("click", "Test", 25, label);
+            aim.Context.OverUi = false;
+            aim.Context.Drop = 17;
+            aim.Decision = new Networking.UseDecision(Networking.UseVerb.None, Networking.TakeVerb.PickUp);
+            PointerDiagnostics.Record(BlockiverseControllerRole.Right, aim, null, null, null, "idle", false, true);
+            Assert.That(sink.Records, Has.Count.EqualTo(3));
+            Assert.That(sink.Records[0].PayloadJson, Does.Contain("\"hand\":\"Left\"")
+                .And.Contain("\"hit\":[1,0.5,3],\"endpoint\":[1,0.5,3]").And.Contain("\"hover\":\"bv-option\""));
+            Assert.That(sink.Records[1].PayloadJson, Does.Contain("\"control\":\"bv-option\""));
+            Assert.That(sink.Records[2].PayloadJson, Does.Contain("\"hand\":\"Right\"")
+                .And.Contain("\"endpoint\":null").And.Contain("\"target\":\"drop-17\"")
+                .And.Contain("\"take\":\"PickUp\""));
+            foreach (var record in sink.Records)
+                Assert.That(record.ToJsonLine(), Does.Not.Contain("private input"));
+        }
+
+        [Test]
         public void TraceFacadeSuppressesRecordsWhenDisabled()
         {
             BlockiverseTrace.Enabled = false;

@@ -148,6 +148,11 @@ namespace Blockiverse.UI
         {
             EnsureRouterInitialized();
             HandleAction(actionId);
+#if UNITY_EDITOR || DEBUG
+            if (BlockiverseTrace.Enabled)
+                BlockiverseTrace.Write("pointer", "routed",
+                    $"{{\"action\":\"{BlockiverseTraceRecord.EscapeJson(actionId)}\"}}");
+#endif
         }
 
         void Awake()

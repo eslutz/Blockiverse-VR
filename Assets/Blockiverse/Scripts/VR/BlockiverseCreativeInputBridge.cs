@@ -169,6 +169,10 @@ namespace Blockiverse.VR
             var low = survival && localVitals != null ? localVitals.LowVitals : Vital.None;
             DrawPointer(right, head, low);
             DrawPointer(left, head, low);
+#if UNITY_EDITOR || DEBUG
+            right.TracePointer(inputRig);
+            left.TracePointer(inputRig);
+#endif
         }
 
         void Attend(in InteractionAim aim)

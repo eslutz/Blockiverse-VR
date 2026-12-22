@@ -471,11 +471,22 @@ namespace Blockiverse.UI
             if (MenuController != null) MenuController.Scroll.Out(this, evt.pointerId);
         }
 
+#if UNITY_EDITOR || DEBUG
+        void TraceDown(PointerDownEvent evt) =>
+            PointerDiagnostics.Surface("down", ScreenId, evt.pointerId, evt.target as VisualElement);
+        void TraceClick(ClickEvent evt) =>
+            PointerDiagnostics.Surface("click", ScreenId, evt.pointerId, evt.target as VisualElement);
+#endif
+
         void AttachTo(VisualElement root)
         {
             UnregisterIfRegistered();
 
             documentRoot = root;
+#if UNITY_EDITOR || DEBUG
+            documentRoot.RegisterCallback<PointerDownEvent>(TraceDown, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<ClickEvent>(TraceClick, TrickleDown.TrickleDown);
+#endif
             documentRoot.RegisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
             documentRoot.RegisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
@@ -526,6 +537,10 @@ namespace Blockiverse.UI
             if (documentRoot != null)
             {
                 if (MenuController != null) MenuController.Scroll.Clear(this);
+#if UNITY_EDITOR || DEBUG
+                documentRoot.UnregisterCallback<PointerDownEvent>(TraceDown, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<ClickEvent>(TraceClick, TrickleDown.TrickleDown);
+#endif
                 documentRoot.UnregisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<ClickEvent>(ClearPointerFocusAfterClick);

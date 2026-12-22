@@ -146,8 +146,34 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(Reference(Single<BlockiverseLocomotionFeedback>(), "gaitCycle"), Is.EqualTo(gait));
                 Assert.That(Single<BlockiverseHeightReset>(), Is.Not.Null);
                 Assert.That(Reference(ui, "menuController"), Is.EqualTo(menu));
-                foreach (var panel in ui.GetComponentsInChildren<UiToolkitScreenController>(true))
+                // Both target labels share one document. The generated hierarchy
+                // must wire both hands to the same panel layer on every surface.
+                var panels = ui.GetComponentsInChildren<UiToolkitScreenController>(true);
+                Assert.That(panels, Has.Length.EqualTo(23));
+                Assert.That(panels.Select(panel => panel.GetComponent<UnityEngine.UIElements.UIDocument>()
+                    .visualTreeAsset).Distinct().Count(), Is.EqualTo(22));
+                foreach (var panel in panels)
+                {
                     Assert.That(Reference(panel, "host"), Is.EqualTo(ui), panel.name);
+                    var declaration = panel.GetType().GetCustomAttribute<UiToolkitScreenAttribute>();
+                    var doc = panel.GetComponent<UnityEngine.UIElements.UIDocument>();
+                    Assert.That(AssetDatabase.GetAssetPath(doc.visualTreeAsset),
+                        Is.EqualTo(declaration.DocumentAssetPath), panel.name);
+                    Assert.That(panel.gameObject.layer, Is.EqualTo(BlockiverseProject.PanelLayerIndex), panel.name);
+                    var colliders = panel.GetComponents<Collider>();
+                    Assert.That(colliders, Has.Length.EqualTo(declaration.NonInteractive ? 0 : 1), panel.name);
+                    if (declaration.NonInteractive) continue;
+                    var surface = colliders.Single();
+                    Assert.That(Reference(panel, "panelCollider"), Is.EqualTo(surface), panel.name);
+                    Assert.That(surface, Is.TypeOf<BoxCollider>(), panel.name);
+                    Assert.That(surface.isTrigger, Is.True, panel.name);
+                    Assert.That(surface.enabled, Is.False, panel.name);
+                }
+                var pointers = input.GetComponentsInChildren<XRRayInteractor>(true)
+                    .Where(ray => ray.enableUIInteraction).ToArray();
+                Assert.That(pointers, Has.Length.EqualTo(2));
+                foreach (var ray in pointers)
+                    Assert.That(ray.raycastMask.value & (1 << BlockiverseProject.PanelLayerIndex), Is.Not.Zero);
             }
             finally
             {

@@ -80,6 +80,11 @@ namespace Blockiverse.VR
 
         void Accepted(Press press)
         {
+#if UNITY_EDITOR || DEBUG
+            if (BlockiverseTrace.Enabled)
+                BlockiverseTrace.Write("pointer", "accepted",
+                    $"{{\"hand\":\"{press.Hand}\",\"use\":\"{press.Use}\",\"take\":\"{press.Take}\",\"order\":{press.Order}}}");
+#endif
             if (inputRig == null) return;
             if (press.Use == UseVerb.Place) InteractionLearning.Placed();
             if (press.Take == TakeVerb.Break) InteractionLearning.Mined();
