@@ -81,9 +81,8 @@ namespace Blockiverse.VR
                 c.SmoothTurnEnabled = Flag("SmoothTurn", c.SmoothTurnEnabled);
                 c.DarkJournal = Flag("DarkJournal", c.DarkJournal);
                 c.UiScale = Number("UiScale", c.UiScale);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                c.DebugOverlayEnabled = Flag("DebugOverlayEnabled", c.DebugOverlayEnabled);
-#endif
+                if (BlockiverseComfortSettings.DebugOverlayAvailable)
+                    c.DebugOverlayEnabled = Flag("DebugOverlayEnabled", c.DebugOverlayEnabled);
                 if (migrate)
                 {
                     if (BlockiversePlayerStorage.HasKey(DominantHandPrefsKey))
@@ -206,9 +205,8 @@ namespace Blockiverse.VR
                 target.Ints.Add((KeyPrefix + "DarkJournal", comfortSettings.DarkJournal ? 1 : 0));
                 target.Floats.Add((KeyPrefix + "UiScale", comfortSettings.UiScale));
                 target.Ints.Add((KeyPrefix + "Shading", (int)comfortSettings.Shading));
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                target.Ints.Add((KeyPrefix + "DebugOverlayEnabled", comfortSettings.DebugOverlayEnabled ? 1 : 0));
-#endif
+                if (BlockiverseComfortSettings.DebugOverlayAvailable)
+                    target.Ints.Add((KeyPrefix + "DebugOverlayEnabled", comfortSettings.DebugOverlayEnabled ? 1 : 0));
             }
 
             if (feedbackSettings != null)

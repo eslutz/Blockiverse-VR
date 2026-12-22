@@ -139,6 +139,7 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             VisualElement body = CollapsingElementOf(AttachFreshTree(controller), "bv-debug-body");
             BlockiverseComfortSettings settings = CreateSettings();
 
+            Assert.That(BlockiverseComfortSettings.DebugOverlayAvailable, Is.EqualTo(UnityEngine.Debug.isDebugBuild));
             Assert.That(settings.DebugOverlayEnabled, Is.False, "The setting must default to off.");
 
             controller.ConfigureComfortSettings(settings);

@@ -67,14 +67,12 @@ namespace Blockiverse.UI
             var memories = ExtraButton(close.parent, "memories", "pref-tab");
             close.PlaceInFront(memories);
 #endif
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            ExtraButton(buttons["reduce"].parent, "debug", "pref-choice");
-#endif
+            if (BlockiverseComfortSettings.DebugOverlayAvailable)
+                ExtraButton(buttons["reduce"].parent, "debug", "pref-choice");
             Localize();
             return true;
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
         Button ExtraButton(VisualElement parent, string key, string style)
         {
             var name = "bv-setting-" + key;
@@ -89,7 +87,6 @@ namespace Blockiverse.UI
             buttons[key] = button;
             return button;
         }
-#endif
 
         protected override void OnRegisterCallbacks()
         {
@@ -248,9 +245,9 @@ namespace Blockiverse.UI
                     break;
                 case "swing": c.SwingEnabled = !c.SwingEnabled; break;
                 case "dark": c.DarkJournal = !c.DarkJournal; break;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                case "debug": c.DebugOverlayEnabled = !c.DebugOverlayEnabled; break;
-#endif
+                case "debug" when BlockiverseComfortSettings.DebugOverlayAvailable:
+                    c.DebugOverlayEnabled = !c.DebugOverlayEnabled;
+                    break;
             }
         }
 
@@ -328,10 +325,9 @@ namespace Blockiverse.UI
             values["swing"].text = OnOff(c.SwingEnabled);
             SetSlider("size", c.UiScale);
             values["dark"].text = OnOff(c.DarkJournal);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            buttons["debug"].text = UiText.Get("ui.aim.pair", ("name", Text("debug")),
-                ("detail", OnOff(c.DebugOverlayEnabled)));
-#endif
+            if (BlockiverseComfortSettings.DebugOverlayAvailable)
+                buttons["debug"].text = UiText.Get("ui.aim.pair", ("name", Text("debug")),
+                    ("detail", OnOff(c.DebugOverlayEnabled)));
         }
     }
 }

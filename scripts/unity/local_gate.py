@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import runpy
 import subprocess
 import sys
@@ -37,6 +38,59 @@ def fresh(path, started_ns):
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+# Match native compiler and analyzer output from Unity's Editor and IL2CPP
+# compilation. Normalize Windows paths before matching. Asset import and
+# runtime warnings have no source diagnostic ID and are tracked separately.
+DIAGNOSTIC = re.compile(
+    r"(?:^|[/\s])(?P<path>(?:Assets|Library/PackageCache|Packages)/.+?\.cs)"
+    r"\((?P<position>\d+,\d+(?:,\d+,\d+)?)\):\s*(?:warning|error)\s+"
+    r"(?P<rule>[A-Z]+\d+)\s*:", re.IGNORECASE)
+
+
+def generated(path):
+    return "/Generated/" in path or path.endswith((".generated.cs", ".g.cs"))
+
+
+def check_source(root):
+    count = 0
+    for path in root.rglob("*.cs"):
+        if generated(path.as_posix()):
+            continue
+        count += 1
+        text = path.read_text(encoding="utf-8-sig")
+        if re.search(r"^[ ]*\t", text, re.MULTILINE):
+            raise ValueError(f"Tab indentation in {path}")
+        if re.search(r"^\s*#(?:if|elif)\b[^\n]*\bDEVELOPMENT_BUILD\b", text, re.MULTILINE):
+            raise ValueError(f"Deprecated DEVELOPMENT_BUILD in {path}")
+    if not count:
+        raise ValueError("No project C# source files found")
+    return count
+
+
+def diagnostics(path, started_ns):
+    checksum = fresh(path, started_ns)
+    owned, external = set(), set()
+    initialized = False
+    with path.open(encoding="utf-8-sig", errors="replace") as log:
+        for line in log:
+            if "Initialize engine version:" in line:
+                initialized = True
+            if ": warning " not in line and ": error " not in line:
+                continue
+            match = DIAGNOSTIC.search(line.replace("\\", "/"))
+            if match is None:
+                continue
+            source = match["path"]
+            project = source.startswith("Assets/Blockiverse/") and not generated(source)
+            (owned if project else external).add(f'{source}({match["position"]}) {match["rule"]}')
+    if not initialized:
+        raise ValueError(f"Missing Unity initialization in {path.name}")
+    # Baseline is zero owned compiler warnings. No wildcard exemptions.
+    if owned:
+        raise ValueError(f"Project diagnostics in {path.name}: " + ", ".join(sorted(owned)))
+    return dict(log_sha256=checksum, project=0, vendor_or_generated=len(external))
 
 
 def report(path, suite, started_ns):
@@ -94,6 +148,7 @@ def main(apk):
     def run(*args):
         subprocess.run(args, check=True, cwd=ROOT)
 
+    source_count = check_source(ROOT / "Assets/Blockiverse")
     run(bash, "scripts/check-alpha-protocol.sh")
     for check in ("server/check-config-keys.py", "unity/verify-meta-packages.py",
                   "unity/check-netcode-config-parity.py", "unity/review/check_urp_resources.py",
@@ -105,10 +160,17 @@ def main(apk):
         run(*py, "scripts/unity/check-prefab-assemblies.py", "--platform", target,
             "--asset", f"Assets/Blockiverse/Scenes/{scene}.unity")
     os.environ.setdefault("UNITY_EDITMODE_NOGRAPHICS", "0")
+    os.environ["UNITY_TEST_DIAGNOSTIC_LOGS"] = "1"
     run(bash, "scripts/unity/run-tests.sh", "--platform", "all", "--results-dir", str(results))
     suites = {key: report(results / (key + ".xml"), key, started) for key in PROBES}
+    compiler = {key: diagnostics(results / (key + ".log"), started) for key in PROBES}
+    android_log = results / "Android.log"
+    if android_log.exists():
+        android_log.replace(android_log.with_suffix(".log.previous"))
+    os.environ["UNITY_BUILD_LOG"] = str(android_log)
     build_started = time.time_ns()
     run(bash, "scripts/unity/build-development-apk.sh", str(apk))
+    compiler["Android"] = diagnostics(android_log, build_started)
     checksum = package(apk, build_started)
     run(*py, "scripts/unity/review/check_resident_builds.py", "--ordinary", str(apk),
         "--web-extract", str(extract))
@@ -118,6 +180,7 @@ def main(apk):
                 started_ns=started, finished_ns=time.time_ns(), platform=platform.platform(),
                 python=platform.python_version(), unity=Path("ProjectSettings/ProjectVersion.txt").read_text().splitlines()[0],
                 packages_sha256=fresh(Path("Packages/packages-lock.json"), 0),
+                csharp_sources=source_count, compiler=compiler,
                 tests=suites, apk=dict(filename=apk.name, sha256=checksum, resources_verified=True))
     draft = receipt.with_suffix(".tmp")
     draft.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
