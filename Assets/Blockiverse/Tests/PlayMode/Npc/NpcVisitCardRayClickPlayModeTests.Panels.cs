@@ -208,7 +208,18 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(left.Rig.ActingHand, Is.EqualTo(Role.Left));
             Assert.That(sync.Journal.Feelings(NpcKind.Nell).met, Is.True);
             var talk = journal.Root.Q<Button>("bv-section-Talk");
+            // Swap targets without pressing. Both pointers must follow their own
+            // ray even while the controllers pass over the same UI element.
+            yield return PointAt(left, journal, talk);
+            yield return PointAt(right, journal, FindTarget(journal));
+            Assert.That(left.Ray.TryGetCurrent3DRaycastHit(out var talkHit), Is.True);
+            Assert.That(right.Ray.TryGetCurrent3DRaycastHit(out var leaveHit), Is.True);
+            Assert.That(Vector3.Distance(talkHit.point, leaveHit.point), Is.GreaterThan(.01f));
+            PointerRendering.AssertVisible(head, left.Cursor, talkHit.point, "Dual-Talk");
+            PointerRendering.AssertVisible(head, right.Cursor, leaveHit.point, "Dual-Leave");
             yield return PointAt(right, journal, talk);
+            Assert.That(Vector3.Distance(left.Cursor.transform.position, right.Cursor.transform.position),
+                Is.LessThan(.01f), "The same button must accept two simultaneous pointers.");
             var rightPoint = right.Cursor.transform.position;
             yield return PointAt(left, journal, FindTarget(journal));
             Assert.That(left.Cursor, Is.Not.SameAs(right.Cursor));

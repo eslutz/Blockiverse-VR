@@ -33,6 +33,8 @@
     --hs-selection: #A4C789;
 
     --hs-radius: 20px;
+    /* Buttons use a quarter of the standard target height inside the paper edge. */
+    --hs-control-radius: 16px;
     --hs-edge-width: 2px;
     --hs-space-1: 4px;
     --hs-space-2: 8px;

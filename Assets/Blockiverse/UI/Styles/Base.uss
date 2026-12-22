@@ -57,7 +57,7 @@
     border-right-width: var(--hs-edge-width);
     border-bottom-width: var(--hs-edge-width);
     border-color: var(--hs-line);
-    border-radius: var(--hs-radius);
+    border-radius: var(--hs-control-radius);
     -unity-text-align: middle-center;
 }
 
@@ -90,11 +90,8 @@
     opacity: 1;
 }
 
-/* Button-list screens (title, pause, death, settings hub) centre their actions in
-   whatever space the panel has. A fixed-size panel cannot fit its list exactly: the
-   title menu carries six actions in the editor and five on device, because CanQuit()
-   is editor-only. Top-aligned, that difference pools as dead space under the last
-   button. Centred, it splits evenly and reads as deliberate at any count. */
+/* Available actions vary with saved worlds, mode and platform. Centre short
+   lists while keeping the ScrollView available for longer ones. */
 .hs-action-list .unity-scroll-view__content-container {
     flex-grow: 1;
     justify-content: center;
