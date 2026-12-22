@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -138,6 +139,46 @@ namespace Blockiverse.Networking
             SaveWorldForApplicationPause();
         }
 
+        PreparedWorld? stagedHost;
+
+        // UI hosts run the expensive stage before NGO starts listening. The same
+        // HostStartPreparing callback still checks authority and adopts the world.
+        // Dedicated startup and non-UI callers can run that callback synchronously.
+        public IEnumerator StartLanHost(WorldTransitionCoordinator transition, Action<bool> completed)
+        {
+            string path = ResolveSavePath();
+            var owner = session;
+            var settings = FreshSettings();
+            bool started = false;
+            yield return transition.Run(autoSaveTask, token =>
+            {
+                if (File.Exists(path) || Directory.Exists(path))
+                    return PreparedWorld.Load(path, token);
+                return new PreparedWorld(path, GenerateFreshWorld(settings));
+            }, ready =>
+            {
+                if (this == null || !isActiveAndEnabled || owner == null || owner != session ||
+                    ready.Path != ResolveSavePath() || autoSaveTask?.IsCompleted == false)
+                    return;
+                stagedHost = ready;
+                try
+                {
+                    started = owner.StartHost();
+                }
+                finally
+                {
+                    stagedHost = null;
+                }
+            }, error =>
+            {
+                if (this == null) return;
+                LastFailureReason = "Unable to prepare the hosted world.";
+                BlockiverseLog.Error(BlockiverseLogCategory.Persistence,
+                    $"Failed to prepare LAN world exception={error.GetType().Name}", context: this);
+            });
+            completed(started);
+        }
+
         bool RestoreSavedWorldBeforeHostStart(out string failureReason)
         {
             // A previous session may have detached during an asynchronous save.
@@ -159,7 +200,7 @@ namespace Blockiverse.Networking
 
             string path = ResolveSavePath();
 
-            if (!File.Exists(path) && !Directory.Exists(path))
+            if (stagedHost.HasValue ? stagedHost.Value.Save == null : !File.Exists(path) && !Directory.Exists(path))
             {
                 return InitializeFreshMultiplayerWorldBeforeHostStart(path, out failureReason);
             }
@@ -182,7 +223,7 @@ namespace Blockiverse.Networking
                 return false;
             }
 
-            WorldLoadResult result = new WorldSaveService().Load(path);
+            WorldLoadResult result = stagedHost?.Save ?? new WorldSaveService().Load(path);
 
             if (!result.Success)
             {
@@ -200,7 +241,7 @@ namespace Blockiverse.Networking
 
             try
             {
-                GeneratedCreativeWorld generated = WorldSaveGeneration.Regenerate(result.Data);
+                GeneratedCreativeWorld generated = stagedHost?.Generated ?? WorldSaveGeneration.Regenerate(result.Data);
                 worldTextureSet = BlockiverseTextureSelection.NormalizeToken(result.Data.TextureSet);
                 // Resolve separately: the world manager gets what can be drawn, worldTextureSet
                 // keeps what was asked for.
@@ -284,14 +325,20 @@ namespace Blockiverse.Networking
 
         // Hosted Survival uses the same core as the New World menu. The smaller
         // title world cannot fit Reedwater. Preserve saved sizes on the load path.
-        GeneratedCreativeWorld GenerateFreshWorld()
+        (string preset, int seed) FreshSettings()
         {
             FreshWorldSpec spec = FreshWorldOverride;
             string preset = WorldPresetIds.Normalize(spec?.Preset);
-            bool flat = preset == WorldPresetIds.FlatBuilder;
             // The default LAN seed is stable. Dedicated servers promise a random
             // seed on first creation unless the operator supplied world.seed.
             int seed = spec == null ? 6401 : spec.Seed ?? UnityEngine.Random.Range(int.MinValue, int.MaxValue);
+            return (preset, seed);
+        }
+
+        static GeneratedCreativeWorld GenerateFreshWorld((string preset, int seed) settings)
+        {
+            var (preset, seed) = settings;
+            bool flat = preset == WorldPresetIds.FlatBuilder;
             (int width, int depth) = WorldSaveGeneration.SizeFor(flat ? "medium" : WorldPresetIds.StreamedCoreSize);
             return WorldSaveGeneration.GenerateNewWorld(preset, seed, width, depth);
         }
@@ -318,7 +365,7 @@ namespace Blockiverse.Networking
 
             try
             {
-                GeneratedCreativeWorld generated = GenerateFreshWorld();
+                GeneratedCreativeWorld generated = stagedHost?.Generated ?? GenerateFreshWorld(FreshSettings());
                 worldTextureSet = BlockTextureSetIds.Default;
                 worldManager.SetTextureSet(worldTextureSet);
                 worldManager.InitializeGeneratedWorld(

@@ -67,6 +67,24 @@ namespace Blockiverse.UI
         readonly Dictionary<string, string> savePathsBySlot = new(StringComparer.Ordinal);
         float lastSaveTime;
         bool worldTransitionInProgress;
+        readonly WorldTransitionCoordinator transition = new();
+        Coroutine activeTransition;
+
+        void CancelTransition()
+        {
+            if (!worldTransitionInProgress)
+                return;
+            transition.Cancel();
+            if (activeTransition != null)
+                StopCoroutine(activeTransition);
+            activeTransition = null;
+            worldTransitionInProgress = false;
+            SetTransitionLocomotionBlocked(false);
+            if (menuController != null && menuController.IsActiveScreen(MenuActions.WorldLoadingScreen))
+                menuController.ShowTitleScreen();
+        }
+
+        void OnDisable() => CancelTransition();
         readonly WorldSaveWriter saveWriter = new();
         Task<DateTime> autoSaveTask;
         string autoSaveWorldName;
@@ -94,6 +112,7 @@ namespace Blockiverse.UI
             MultiplayerSurvivalSync sync = null,
             MultiplayerChunkAuthoritySync authoritySync = null)
         {
+            CancelTransition();
             Unwire();
             menuBinding.Assign(ref menuController, controller);
             worldBinding.Assign(ref worldManager, manager);
@@ -253,6 +272,7 @@ namespace Blockiverse.UI
 
         internal void UnloadActiveSessionToTitleWorld()
         {
+            CancelTransition();
             if (survivalSync != null)
                 survivalSync.LeaveWorld();
             inputRig?.RestoreCreativeFlight(false);
@@ -302,7 +322,14 @@ namespace Blockiverse.UI
                 failureReason = BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSuspendSinglePlayerFailed);
                 return false;
             }
+            ReleaseSavedSession();
+            return true;
+        }
 
+        internal bool ReleaseSavedSession()
+        {
+            if (!OwnsSaveTarget())
+                return false;
             if (survivalSync != null)
                 survivalSync.LeaveWorld();
             inputRig?.RestoreCreativeFlight(false);
@@ -527,7 +554,7 @@ namespace Blockiverse.UI
 
             if (Application.isPlaying)
             {
-                StartCoroutine(CreateNewWorldRoutine(config));
+                activeTransition = StartCoroutine(CreateNewWorldRoutine(config));
                 return;
             }
 
@@ -558,59 +585,27 @@ namespace Blockiverse.UI
 
         IEnumerator CreateNewWorldRoutine(NewWorldConfig config)
         {
-            worldTransitionInProgress = true;
-            SetTransitionLocomotionBlocked(true);
-            if (menuController != null)
-                menuController.ShowWorldLoadingScreen();
-            yield return null;
-
-            if (menuController != null)
-                menuController.SetTitleStatus(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusCreatingWorld));
-
+            BeginWorldTransition();
             string name = config.Name.Trim();
             string gameMode = config.GameMode;
             string difficulty = config.Difficulty;
-            string worldPreset = config.WorldPreset;
-            string textureSet = config.TextureSet;
-            string worldSize = config.WorldSize;
+            string preset = config.WorldPreset;
+            string textures = config.TextureSet;
+            string size = config.WorldSize;
             ulong seed = config.Seed;
-            Task<GeneratedCreativeWorld> generationTask = Task.Run(
-                () => WorldSaveGeneration.GenerateNewWorld(worldPreset, seed, worldSize));
-
-            while (!generationTask.IsCompleted)
-                yield return null;
-
+            string root = SavesRoot;
             bool entered = false;
-            try
+            yield return transition.Run(autoSaveTask, token =>
             {
-                if (generationTask.IsFaulted)
-                    throw generationTask.Exception?.GetBaseException() ?? new InvalidOperationException("World generation failed.");
-
-                // Play Mode has a per-frame pump, so defer the giant synchronous RebuildAll and let
-                // the world fill in incrementally; the spawn region is eager-baked inside
-                // InitializeGeneratedWorld so the player still lands on solid ground.
-                EnterGeneratedNewWorld(
-                    name,
-                    gameMode,
-                    difficulty,
-                    worldPreset,
-                    textureSet,
-                    generationTask.Result,
-                    deferRendererRebuild: true);
+                var generated = WorldSaveGeneration.GenerateNewWorld(preset, seed, size);
+                token.ThrowIfCancellationRequested();
+                return (generated, slot: WorldSaveSlotService.AllocateSavePath(root, name));
+            }, prepared =>
+            {
+                EnterGeneratedNewWorld(name, gameMode, difficulty, preset, textures, prepared.generated,
+                    deferRendererRebuild: true, prepared.slot);
                 entered = true;
-            }
-            catch (Exception exception)
-            {
-                BlockiverseLog.Error(
-                    BlockiverseLogCategory.Persistence,
-                    $"Failed to create new world name={name} exception={exception.GetType().Name}",
-                    context: this);
-                if (menuController != null)
-                {
-                    menuController.ShowTitleScreen();
-                    menuController.SetTitleStatus(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusCreateWorldFailed));
-                }
-            }
+            }, error => FailTransition(error, BlockiverseLocalization.Keys.StatusCreateWorldFailed));
 
             yield return FinishWorldTransition(entered, isNew: true);
         }
@@ -634,7 +629,8 @@ namespace Blockiverse.UI
             string worldPreset,
             string textureSet,
             GeneratedCreativeWorld generated,
-            bool deferRendererRebuild)
+            bool deferRendererRebuild,
+            (string path, string worldName)? preparedSlot = null)
         {
             using ProfilerMarker.AutoScope scope = EnterGeneratedWorldMarker.Auto();
 
@@ -657,7 +653,7 @@ namespace Blockiverse.UI
             currentWorldPreset = worldPreset;
             // The allocated slot may suffix the name ("Camp (2)") — the manifest world name
             // follows it so Load World rows stay unique and selectable.
-            (string path, string displayName) = WorldSaveSlotService.AllocateSavePath(SavesRoot, worldName);
+            (string path, string displayName) = preparedSlot ?? WorldSaveSlotService.AllocateSavePath(SavesRoot, worldName);
             BindSaveTarget(path, displayName);
 
             if (!deferRendererRebuild)
@@ -668,18 +664,18 @@ namespace Blockiverse.UI
 
         void ContinueLatestSave()
         {
-            WorldSaveService.WorldSaveInfo latest = null;
-            foreach (WorldSaveService.WorldSaveInfo info in WorldSaveService.EnumerateSaves(SavesRoot))
+            string root = SavesRoot;
+            StartLoadSave(() =>
             {
-                if (latest == null ||
-                    ParseUtc(info.Manifest.ModifiedAtUtc) > ParseUtc(latest.Manifest.ModifiedAtUtc))
+                WorldSaveService.WorldSaveInfo latest = null;
+                foreach (var info in WorldSaveService.EnumerateSaves(root))
                 {
-                    latest = info;
+                    if (!info.Compatible) continue;
+                    if (latest == null || ParseUtc(info.Manifest.ModifiedAtUtc) > ParseUtc(latest.Manifest.ModifiedAtUtc))
+                        latest = info;
                 }
-            }
-
-            if (latest != null)
-                StartLoadSave(latest.Path);
+                return latest?.Path;
+            });
         }
 
         void LoadSelectedSave()
@@ -687,14 +683,10 @@ namespace Blockiverse.UI
             WorldSaveSummary? selected = menuController != null ? menuController.PendingLoadSave : null;
             if (!selected.HasValue)
                 return;
-
-            if (TryResolveSavePath(selected.Value, out string path))
-            {
-                StartLoadSave(path);
-                return;
-            }
-
-            ReportLoadStatus(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveNotFound), isFailure: true);
+            var summary = selected.Value;
+            string root = SavesRoot;
+            string known = KnownPath(summary);
+            StartLoadSave(() => TryResolveSavePath(summary, root, known, out string path) ? path : null);
         }
 
         static WorldSaveSummary Summarize(WorldSaveService.WorldSaveInfo info) =>
@@ -706,27 +698,34 @@ namespace Blockiverse.UI
                 dayCount: (int)Math.Min(int.MaxValue - 1L, info.WorldTimeTicks / SimulationTime.TicksPerDay) + 1,
                 lastPlayedUtc: ParseUtc(info.Manifest.ModifiedAtUtc),
                 createdUtc: ParseUtc(info.Manifest.CreatedAtUtc),
-                slotId: Path.GetFileName(info.Path));
+                slotId: Path.GetFileName(info.Path), requiresNewWorld: !info.Compatible);
 
-        bool TryResolveSavePath(WorldSaveSummary summary, out string path)
+        string KnownPath(WorldSaveSummary summary) =>
+            !string.IsNullOrEmpty(summary.SlotId) && savePathsBySlot.TryGetValue(summary.SlotId, out string path)
+                ? path : null;
+
+        bool TryResolveSavePath(WorldSaveSummary summary, out string path) =>
+            TryResolveSavePath(summary, SavesRoot, KnownPath(summary), out path);
+
+        static bool TryResolveSavePath(WorldSaveSummary summary, string root, string knownPath, out string path)
         {
             path = null;
             if (!string.IsNullOrEmpty(summary.SlotId))
             {
                 // A save may have been removed or replaced while its details were open.
-                if (!savePathsBySlot.TryGetValue(summary.SlotId, out string knownPath))
+                if (knownPath == null)
                     return false;
                 var current = WorldSaveService.TryReadSaveInfo(knownPath);
-                if (current == null || !summary.SameSlot(Summarize(current)))
+                if (current == null || !current.Compatible || !summary.SameSlot(Summarize(current)))
                     return false;
                 path = knownPath;
                 return true;
             }
 
             // Older callers supply just the displayed metadata. Resolve it only if unique.
-            foreach (var info in WorldSaveService.EnumerateSaves(SavesRoot))
+            foreach (var info in WorldSaveService.EnumerateSaves(root))
             {
-                if (!summary.SameWorld(Summarize(info)))
+                if (!info.Compatible || !summary.SameWorld(Summarize(info)))
                     continue;
                 if (path != null)
                 {
@@ -835,64 +834,58 @@ namespace Blockiverse.UI
             RefreshSaveList();
         }
 
-        void StartLoadSave(string path)
+        void StartLoadSave(Func<string> resolve)
         {
             if (worldTransitionInProgress)
                 return;
-
             if (Application.isPlaying)
-                StartCoroutine(LoadSaveRoutine(path));
-            else
+                activeTransition = StartCoroutine(LoadSaveRoutine(resolve));
+            else if (resolve() is string path)
                 LoadSave(path);
+            else
+                ReportLoadStatus(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveNotFound), true);
         }
 
-        IEnumerator LoadSaveRoutine(string path)
+        void BeginWorldTransition()
         {
             worldTransitionInProgress = true;
             SetTransitionLocomotionBlocked(true);
-            ReportLoadStatus(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusLoadingWorld), isFailure: false);
-
-            WaitForAutoSave();
-            WorldLoadResult result = new WorldSaveService().Load(path);
-            if (!result.Success)
-            {
-                RefreshSaveList();
-                ReportLoadStatus(
-                    BlockiverseLocalization.Format(BlockiverseLocalization.Keys.StatusLoadFailed, result.Error),
-                    isFailure: true);
-                SetTransitionLocomotionBlocked(false);
-                worldTransitionInProgress = false;
-                yield break;
-            }
-
             if (menuController != null)
                 menuController.ShowWorldLoadingScreen();
-            yield return null;
+        }
 
-            Task<GeneratedCreativeWorld> regenerationTask = Task.Run(() => WorldSaveGeneration.Regenerate(result.Data));
-            while (!regenerationTask.IsCompleted)
-                yield return null;
+        void FailTransition(Exception error, string key)
+        {
+            BlockiverseLog.Error(BlockiverseLogCategory.Persistence,
+                $"World transition failed exception={error.GetType().Name}", context: this);
+            BindSaveTarget(null, null);
+            if (menuController != null)
+                menuController.ShowTitleScreen();
+            ReportLoadStatus(BlockiverseLocalization.Text(key), true);
+        }
 
+        IEnumerator LoadSaveRoutine(Func<string> resolve)
+        {
+            BeginWorldTransition();
             bool entered = false;
-            try
+            yield return transition.Run(autoSaveTask, token =>
             {
-                if (regenerationTask.IsFaulted)
-                    throw regenerationTask.Exception?.GetBaseException() ?? new InvalidOperationException("World regeneration failed.");
-
-                // ApplyLoadedWorld bakes the saved landing area after restoring edits.
-                ApplyLoadedWorld(path, result, regenerationTask.Result, deferRendererRebuild: true);
-                entered = true;
-            }
-            catch (Exception exception)
+                string path = resolve();
+                token.ThrowIfCancellationRequested();
+                return path == null ? default : PreparedWorld.Load(path, token);
+            }, ready =>
             {
-                BlockiverseLog.Error(
-                    BlockiverseLogCategory.Persistence,
-                    $"Failed to enter loaded world file={Path.GetFileName(path)} exception={exception.GetType().Name}",
-                    context: this);
-                if (menuController != null)
-                    menuController.ShowTitleScreen();
-                ReportLoadStatus(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusLoadWorldFailed), isFailure: true);
-            }
+                if (ready.Save == null || !ready.Save.Success)
+                {
+                    if (menuController != null && menuController.IsActiveScreen(MenuActions.WorldLoadingScreen))
+                        menuController.Router.PopScreen();
+                    ReportLoadStatus(ready.Save == null
+                        ? BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveNotFound)
+                        : BlockiverseLocalization.Format(BlockiverseLocalization.Keys.StatusLoadFailed, ready.Save.Error), true);
+                    return;
+                }
+                entered = ApplyLoadedWorld(ready.Path, ready.Save, ready.Generated, deferRendererRebuild: true);
+            }, error => FailTransition(error, BlockiverseLocalization.Keys.StatusLoadWorldFailed));
 
             yield return FinishWorldTransition(entered, isNew: false);
         }
@@ -913,19 +906,45 @@ namespace Blockiverse.UI
                         (transition != null && transition.IsTransitioning)))
                     yield return null;
 
-                if (worldManager != null && OwnsSaveTarget())
-                    FinishWorldEntry(isNew);
+                if (worldManager == null || !OwnsSaveTarget())
+                    yield break;
+                if (isNew)
+                {
+                    Task<DateTime> write;
+                    try
+                    {
+                        write = saveWriter.Enqueue(CaptureCurrentWorldSaveSnapshot());
+                        autoSaveWorldName = currentWorldName;
+                        autoSaveTask = write;
+                    }
+                    catch (Exception error)
+                    {
+                        FailTransition(error, BlockiverseLocalization.Keys.StatusSaveFailed);
+                        yield break;
+                    }
+                    while (!write.IsCompleted)
+                        yield return null;
+                    if (!write.IsCompletedSuccessfully)
+                    {
+                        FailTransition(write.Exception?.GetBaseException() ?? new OperationCanceledException(),
+                            BlockiverseLocalization.Keys.StatusSaveFailed);
+                        yield break;
+                    }
+                }
+                if (OwnsSaveTarget())
+                    FinishWorldEntry(isNew, saved: true);
             }
             finally
             {
                 SetTransitionLocomotionBlocked(false);
                 worldTransitionInProgress = false;
+                activeTransition = null;
             }
         }
 
-        void FinishWorldEntry(bool isNew)
+        void FinishWorldEntry(bool isNew, bool saved = false)
         {
-            if (isNew && !SaveCurrentWorld())
+            if (isNew && !saved && !SaveCurrentWorld())
             {
                 BindSaveTarget(null, null);
                 if (menuController != null)
@@ -1234,9 +1253,7 @@ namespace Blockiverse.UI
             if (menuController == null)
                 return;
             menuController.SetSaveList(summaries);
-            // Continue and Load World share one gate: Continue opens the most recent save, so
-            // "latest exists" and "any exists" are the same predicate today.
-            menuController.SetSaveAvailability(summaries.Count > 0, summaries.Count > 0);
+            menuController.SetSaveAvailability(summaries.Exists(save => !save.RequiresNewWorld), summaries.Count > 0);
         }
 
         static DateTime ParseUtc(string isoTimestamp)

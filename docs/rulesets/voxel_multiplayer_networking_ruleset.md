@@ -496,6 +496,15 @@ When a client connects after the host already has changed blocks:
    the host. A gap over 20 seconds of simulation requests fresh markers to bound catch-up cost.
 7. Mark the world ready and accept the host's player capabilities. The independent inventory handshake also has to finish before gameplay.
 
+Before starting a LAN host, render the loading screen and wait for the outstanding
+save writer. The solo and LAN routes share `WorldTransitionCoordinator` for disk reads
+and generation on a worker. Unity objects and NGO startup remain on the main thread.
+Cancelling a pending start invalidates its result. Dedicated startup runs the same
+adoption checks synchronously before opening a listener.
+
+New and saved Flat Builder worlds require Creative mode. Survival Terrain supports
+both Creative and Survival. Reject unsupported combinations before writing a slot.
+
 On a rendered host or guest, bake collision around the landing position immediately,
 including saved changes underfoot. Build remaining meshes over successive frames
 so the transport keeps processing messages. Hold movement and world input on the

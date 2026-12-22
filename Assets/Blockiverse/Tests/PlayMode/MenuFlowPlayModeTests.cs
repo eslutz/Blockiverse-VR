@@ -102,10 +102,13 @@ namespace Blockiverse.Tests.PlayMode
             try
             {
                 lan.StartLanHost();
-                yield return null;
+                Assert.That(menu.IsActiveScreen(MenuActions.WorldLoadingScreen), Is.True);
+                Assert.That(host.NetworkManager.IsListening, Is.False, "Loading must render before host preparation.");
+                float deadline = Time.realtimeSinceStartup + 45f;
+                while (!host.NetworkManager.IsHost && Time.realtimeSinceStartup < deadline)
+                    yield return null;
                 lan.RefreshStatus();
                 Assert.That(host.NetworkManager.IsHost, Is.True);
-                float deadline = Time.realtimeSinceStartup + 45f;
                 while (!menu.IsActiveScreen(MenuActions.GameplayHudScreen) && Time.realtimeSinceStartup < deadline)
                     yield return null;
                 Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
