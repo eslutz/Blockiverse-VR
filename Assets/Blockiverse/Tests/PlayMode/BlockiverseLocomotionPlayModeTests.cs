@@ -1700,6 +1700,28 @@ namespace Blockiverse.Tests.PlayMode
                     Set(pad.leftStick, Vector2.up);
                     yield return null;
                     Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+
+                    // The move hand disappears and reports zero only while the
+                    // session is suspended. Reconnect on the first gameplay frame.
+                    rig.SetSessionAvailability(true, false, true);
+                    Set(controller.trackingState, 0);
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    rig.SetSessionAvailability(true, true, true);
+                    yield return null;
+                    Assert.That(rig.InputSuspended, Is.False);
+                    if (!single)
+                        Assert.That(rig.CanUseHand(BlockiverseControllerRole.Right), Is.True);
+                    Set(pad.leftStick, Vector2.up);
+                    Set(controller.trackingState, 3);
+                    yield return null;
+                    Assert.That(rig.CanUseHand(BlockiverseControllerRole.Left), Is.False);
+                    Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero));
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
                 }
             }
             finally
