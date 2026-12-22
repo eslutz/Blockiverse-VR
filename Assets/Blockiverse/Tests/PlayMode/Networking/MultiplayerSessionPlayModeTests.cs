@@ -1327,7 +1327,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Connected clients did not replace local generation with the host-owned world snapshot.");
             Assert.That(clientPlayer.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
             Assert.That(clientPlayer.CanUseCreativeMode, Is.True);
-            Assert.That(clientPlayer.ToggleMode(), Is.False, "Joining a Creative world is not a voluntary mode change.");
+            Assert.That(clientPlayer.Capabilities.HasInventory || clientPlayer.Capabilities.CanControlEnvironment ||
+                clientPlayer.Capabilities.CanEditRegions, Is.False, "Creative guests follow their host's world mode.");
             yield return WaitForTrackedGuest(hostSession, clientSession);
 
             BlockMutationResult requestResult = clientSync.TrySubmitMutation(

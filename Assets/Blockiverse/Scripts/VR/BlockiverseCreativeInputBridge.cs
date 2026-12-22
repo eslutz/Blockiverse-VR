@@ -249,17 +249,6 @@ namespace Blockiverse.VR
         // The current interaction mode for this player (resolved from the survival sync).
         public PlayerModeState CurrentMode =>
             survivalSync != null ? survivalSync.CurrentMode : PlayerModeState.Creative;
-        public bool CanToggleSurvivalCreativeMode =>
-            survivalSync != null && survivalSync.CanToggleMode;
-
-        // Flips between survival and creative interaction. Invoked by the mode-toggle menu action.
-        public bool ToggleSurvivalCreativeMode()
-        {
-            if (!isActiveAndEnabled)
-                return false;
-            DiscoverDependencies();
-            return survivalSync != null && survivalSync.ToggleMode();
-        }
 
         bool SurvivalInteractionActive => survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Survival;
 

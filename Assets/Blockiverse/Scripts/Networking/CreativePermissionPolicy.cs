@@ -16,7 +16,7 @@ namespace Blockiverse.Networking
 
         public PlayerCapabilities(WorldGameMode world, PlayerModeState player, bool online, bool guest)
         {
-            HasInventory = player == PlayerModeState.Survival && (!guest || world == WorldGameMode.Survival);
+            HasInventory = player == PlayerModeState.Survival && world == WorldGameMode.Survival;
             HasBlockCatalog = player == PlayerModeState.Creative && world == WorldGameMode.Creative;
             CanControlEnvironment = HasBlockCatalog && !guest;
             CanEditRegions = CanControlEnvironment && !online;
@@ -28,18 +28,6 @@ namespace Blockiverse.Networking
         public static bool CanUseCreativeMode(WorldGameMode worldMode)
         {
             return CanSubmitDirectCreativeMutation(worldMode);
-        }
-
-        public static bool CanTogglePlayerMode(
-            WorldGameMode worldMode,
-            PlayerModeState currentPlayerMode,
-            bool isClientOnly)
-        {
-            if (isClientOnly)
-                return false;
-
-            return worldMode == WorldGameMode.Creative ||
-                   currentPlayerMode == PlayerModeState.Creative;
         }
 
         public static bool CanSubmitDirectCreativeMutation(WorldGameMode worldMode)

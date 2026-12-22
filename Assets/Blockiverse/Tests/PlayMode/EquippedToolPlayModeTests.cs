@@ -209,7 +209,7 @@ namespace Blockiverse.Tests.PlayMode
                     persist.enabled = false;
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
-                sync.SetMode(PlayerModeState.Survival);
+                sync.AcceptWorldMode();
                 settings.SingleControllerHand = BlockiverseControllerRole.Right;
                 settings.SingleControllerEnabled = true;
                 input.Configure(actions);

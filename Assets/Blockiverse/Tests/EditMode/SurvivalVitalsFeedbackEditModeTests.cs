@@ -287,7 +287,7 @@ namespace Blockiverse.Tests.EditMode
                 "The scan interval/hazard cadence should prevent immediate double damage.");
 
             worldManager.SetGameMode(WorldGameMode.Creative);
-            survivalSync.SetMode(PlayerModeState.Creative);
+            survivalSync.AcceptWorldMode();
             runtime.Vitals.RestoreHealth(runtime.Vitals.MaxHealth);
             runtime.SurvivalVitals.Restore(hunger: 0, thirst: 0, stamina: 100);
 
@@ -475,7 +475,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(85));
 
             worldManager.SetGameMode(WorldGameMode.Creative);
-            survivalSync.SetMode(PlayerModeState.Creative);
+            survivalSync.AcceptWorldMode();
 
             Assert.That(runtime.ApplyFallImpact(20.0f), Is.EqualTo(0));
             Assert.That(
@@ -588,7 +588,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(runtime.SurvivalVitals.Stamina, Is.EqualTo(10 - SurvivalVitalsRuntime.HarvestStaminaCost));
 
             worldManager.SetGameMode(WorldGameMode.Creative);
-            survivalSync.SetMode(PlayerModeState.Creative);
+            survivalSync.AcceptWorldMode();
             InvokePrivate(
                 survivalSync,
                 "RaiseCommandFeedback",

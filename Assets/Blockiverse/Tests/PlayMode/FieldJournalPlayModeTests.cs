@@ -265,7 +265,8 @@ namespace Blockiverse.Tests.PlayMode
 
             try
             {
-                sync.SetMode(PlayerModeState.Survival);
+                Find<CreativeWorldManager>().SetGameMode(WorldGameMode.Survival);
+                sync.AcceptWorldMode();
                 SeedSlots(sync.LocalInventory);
                 sync.SetSelectedHotbarSlot(0);
                 var hud = Find<HotbarStripController>();
@@ -480,7 +481,8 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             var menu = Find<BlockiverseMenuController>();
             var sync = Find<MultiplayerSurvivalSync>();
-            sync.SetMode(PlayerModeState.Survival);
+            Find<CreativeWorldManager>().SetGameMode(WorldGameMode.Survival);
+            sync.AcceptWorldMode();
             menu.EnterGameplay();
             menu.OnMenuPressed();
             menu.DispatchAction(MenuActions.MenuPack);
@@ -769,7 +771,7 @@ namespace Blockiverse.Tests.PlayMode
             Find<BlockiverseMenuController>().EnterGameplay();
             Find<CreativeWorldManager>().SetGameMode(WorldGameMode.Survival);
             var sync = Find<MultiplayerSurvivalSync>();
-            sync.SetMode(PlayerModeState.Survival);
+            sync.AcceptWorldMode();
             var runtime = Find<SurvivalVitalsRuntime>();
             runtime.ResetVitalsToFull();
             var supplies = new Inventory(ItemRegistry.Default);
@@ -801,7 +803,7 @@ namespace Blockiverse.Tests.PlayMode
             {
                 menu.EnterGameplay();
                 Find<CreativeWorldManager>().SetGameMode(WorldGameMode.Survival);
-                sync.SetMode(PlayerModeState.Survival);
+                sync.AcceptWorldMode();
                 var supplies = new Inventory(ItemRegistry.Default);
                 supplies.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
                 sync.RestoreLocalInventory(supplies, 0);
@@ -850,7 +852,7 @@ namespace Blockiverse.Tests.PlayMode
             {
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
-                sync.SetMode(PlayerModeState.Survival);
+                sync.AcceptWorldMode();
                 var supplies = new Inventory(ItemRegistry.Default);
                 supplies.SetSlot(1, new ItemStack(ItemId.WorkPlank, 12));
                 supplies.SetSlot(2, new ItemStack(ItemId.StoutPole, 2));
@@ -927,7 +929,7 @@ namespace Blockiverse.Tests.PlayMode
             {
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
-                sync.SetMode(PlayerModeState.Survival);
+                sync.AcceptWorldMode();
                 driver.trackingStateInput = new InputActionProperty(action);
                 action.Enable();
                 InputSystem.QueueDeltaStateEvent(device.trackingState, 3);
@@ -1001,7 +1003,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(sync.EquippedItem.IsEmpty, Is.True);
 
                 manager.SetGameMode(WorldGameMode.Creative);
-                sync.SetMode(PlayerModeState.Creative);
+                sync.AcceptWorldMode();
                 var creative = Find<CreativeHotbar>();
                 Assert.That(creative.SelectBlock(BlockRegistry.Glowwick), Is.True);
                 yield return null;
@@ -1018,8 +1020,8 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(sync.LocalEquippedItemId, Is.Null);
                 Assert.That(hand.transform.Find("lumen_lamp"), Is.Null);
-                sync.SetMode(PlayerModeState.Survival);
                 manager.SetGameMode(WorldGameMode.Survival);
+                sync.AcceptWorldMode();
                 Assert.That(sync.EquippedItem.IsEmpty, Is.True, "Creative light must not enter the backpack.");
             }
             finally
@@ -1047,7 +1049,7 @@ namespace Blockiverse.Tests.PlayMode
             {
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
-                sync.SetMode(PlayerModeState.Survival);
+                sync.AcceptWorldMode();
                 sync.ConfigureLocalTrackedHead(head.transform);
                 int x = 4;
                 foreach (var (block, station, item) in new[]
@@ -1145,7 +1147,7 @@ namespace Blockiverse.Tests.PlayMode
             {
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
-                sync.SetMode(PlayerModeState.Survival);
+                sync.AcceptWorldMode();
                 sync.RestoreLocalInventory(new Inventory(ItemRegistry.Default), 0);
                 sync.SetSelectedHotbarSlot(0);
                 var target = new BlockPosition(4, manager.World.Bounds.Height - 3, 5);

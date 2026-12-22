@@ -662,9 +662,6 @@ namespace Blockiverse.Networking
                     CurrentMode, guest || CanProcessHostRequests(), guest);
             }
         }
-        public bool CanToggleMode => worldManager != null &&
-            CreativePermissionPolicy.CanTogglePlayerMode(worldManager.GameMode, modeSwitch.CurrentMode, IsActiveClientOnly());
-
         public void ConfigureLocalCrouchStateProvider(Func<bool> crouchStateProvider)
         {
             localCrouchStateProvider = crouchStateProvider;
@@ -677,19 +674,6 @@ namespace Blockiverse.Networking
             localCrouchStateProvider = null;
             if (ReferenceEquals(localTrackedHead, head))
                 ConfigureLocalTrackedHead(null);
-        }
-
-        public bool ToggleMode()
-        {
-            if (!CanToggleMode)
-                return false;
-
-            if (modeSwitch.CurrentMode == PlayerModeState.Survival && !CanUseCreativeMode)
-                return false;
-
-            ApplyPlayerMode(CurrentMode == PlayerModeState.Survival
-                ? PlayerModeState.Creative : PlayerModeState.Survival);
-            return true;
         }
 
         // Called only after the world and the owner's inventory have been adopted.
@@ -719,14 +703,6 @@ namespace Blockiverse.Networking
                 modeSwitch.SwitchToSurvival(LocalInventory);
 
             LocalInventoryChanged?.Invoke();
-        }
-
-        public void SetMode(PlayerModeState mode)
-        {
-            if (mode == modeSwitch.CurrentMode)
-                return;
-
-            ToggleMode();
         }
 
         public Inventory BuildPersistedInventory()

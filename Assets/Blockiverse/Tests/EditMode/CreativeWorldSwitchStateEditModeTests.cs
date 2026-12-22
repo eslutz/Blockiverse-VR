@@ -165,31 +165,17 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void SurvivalWorldDeniesPauseModeToggleIntoCreative()
+        public void InventoryAndCreativeToolsRequireAMatchingWorldAndPlayerMode()
         {
-            CreativeWorldManager manager = CreateWorldManagerWithEmptyWorld(WorldGameMode.Survival);
-            MultiplayerSurvivalSync sync = CreateRoot("Survival Sync").AddComponent<MultiplayerSurvivalSync>();
-            sync.Configure(null, null, manager);
-
-            Assert.That(sync.CanUseCreativeMode, Is.False);
-            Assert.That(sync.CanToggleMode, Is.False);
-            Assert.That(sync.ToggleMode(), Is.False);
-            Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
-
-            manager.SetGameMode(WorldGameMode.Creative);
-
-            Assert.That(sync.CanUseCreativeMode, Is.True);
-            Assert.That(sync.CanToggleMode, Is.True);
-            Assert.That(sync.ToggleMode(), Is.True);
-            Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
-
-            manager.SetGameMode(WorldGameMode.Survival);
-
-            Assert.That(sync.CanUseCreativeMode, Is.False);
-            Assert.That(sync.CanToggleMode, Is.True, "A stale creative player mode must be allowed to switch back to survival.");
-            Assert.That(sync.ToggleMode(), Is.True);
-            Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
-            Assert.That(sync.CanToggleMode, Is.False);
+            foreach (bool guest in new[] { false, true })
+            {
+                var pendingSurvival = new PlayerCapabilities(WorldGameMode.Creative, PlayerModeState.Survival,
+                    online: true, guest);
+                Assert.That(pendingSurvival.HasInventory || pendingSurvival.CanFly, Is.False);
+                var staleCreative = new PlayerCapabilities(WorldGameMode.Survival, PlayerModeState.Creative,
+                    online: true, guest);
+                Assert.That(staleCreative.CanEditBlocks || staleCreative.CanFly || staleCreative.HasInventory, Is.False);
+            }
         }
 
         [Test]

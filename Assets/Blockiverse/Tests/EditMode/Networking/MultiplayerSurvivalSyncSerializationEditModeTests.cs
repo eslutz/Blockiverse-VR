@@ -30,7 +30,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.SharedCrateInventory.SetSlot(1, new ItemStack(ItemId.WorkPlank, 5));
                 sync.RecipePin.Pin(ItemId.FiberCord, RecipePinSource.Crafting);
                 sync.SetSelectedHotbarSlot(2);
-                sync.SetMode(PlayerModeState.Creative);
+                sync.AcceptWorldMode();
                 Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
                 Assert.That(sync.BuildPersistedInventory().GetSlot(2).Count, Is.EqualTo(1));
                 Assert.That(sync.RecipePin.HasPin, Is.True);

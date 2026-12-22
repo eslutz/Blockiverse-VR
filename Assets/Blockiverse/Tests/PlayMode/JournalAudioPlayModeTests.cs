@@ -136,7 +136,8 @@ namespace Blockiverse.Tests.PlayMode
             var mix = Find<BlockiverseFeedbackSettings>();
             prefs.enabled = false;
             mix.MasterVolume = mix.WorldVolume = 1f;
-            sync.SetMode(PlayerModeState.Survival);
+            Find<CreativeWorldManager>().SetGameMode(WorldGameMode.Survival);
+            sync.AcceptWorldMode();
             sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 3));
             sync.SetSelectedHotbarSlot(0);
             menu.EnterGameplay();
