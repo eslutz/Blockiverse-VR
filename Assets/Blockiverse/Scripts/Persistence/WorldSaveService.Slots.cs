@@ -24,7 +24,8 @@ namespace Blockiverse.Persistence
                 !string.Equals(Path.GetDirectoryName(Path.GetFullPath(source)),
                     Path.GetDirectoryName(Path.GetFullPath(destination)), StringComparison.Ordinal))
                 return null;
-            return TryReadSaveInfo(source);
+            var info = TryReadSaveInfo(source);
+            return info?.Compatible == true ? info : null;
         }
 
         static bool FileOperationFailed(Exception error) =>
@@ -108,7 +109,7 @@ namespace Blockiverse.Persistence
         {
             lock (SlotGate)
             {
-                if (!IsSlotPath(path) || TryReadSaveInfo(path) == null)
+                if (!IsSlotPath(path) || TryReadSaveInfo(path)?.Compatible != true)
                     return false;
 
                 try
@@ -156,12 +157,13 @@ namespace Blockiverse.Persistence
         // ── Save enumeration (menu listings) ──────────────────────────────────
 
         // Lightweight save-slot summary: manifest fields plus the saved world time, read without
-        // touching region files. Only saves the current build can actually load are returned.
+        // touching region files. Recognizable legacy worlds remain visible with a reason.
         public sealed class WorldSaveInfo
         {
             public string Path;
             public VxlwManifest Manifest;
             public long WorldTimeTicks;
+            public bool Compatible => Manifest != null && !RequiresFreshWorld(Manifest);
         }
 
         public static IReadOnlyList<WorldSaveInfo> EnumerateSaves(string savesRootPath)

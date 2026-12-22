@@ -94,7 +94,8 @@ namespace Blockiverse.UI
             if (!model.SelectedSave.HasValue)
                 return;
 
-            DispatchAction(MenuActions.LoadWorldLoad);
+            DispatchAction(model.SelectedSave.Value.RequiresNewWorld
+                ? MenuActions.TitleNewWorld : MenuActions.LoadWorldLoad);
         }
 
         public void RequestRename() => Request(MenuActions.LoadWorldRename);
@@ -102,7 +103,7 @@ namespace Blockiverse.UI
         public void RequestDelete() => Request(MenuActions.LoadWorldDeleteRequested);
         void Request(string id)
         {
-            if (!SelectedSave.HasValue) return;
+            if (!SelectedSave.HasValue || SelectedSave.Value.RequiresNewWorld) return;
             PlayCue(BlockiverseAudioCue.UiSelect);
             DispatchAction(id);
         }
@@ -252,7 +253,15 @@ namespace Blockiverse.UI
             if (!preserveRename)
                 renameField?.SetValueWithoutNotify(selected?.Name ?? string.Empty);
             if (metadata != null) metadata.text = selected.HasValue ? WorldSaveMetadataText.Build(selected.Value) : string.Empty;
-            SetStatus(string.Empty);
+            bool incompatible = selected?.RequiresNewWorld == true;
+            renameField?.SetEnabled(!incompatible);
+            renameButton?.SetEnabled(!incompatible);
+            deleteButton?.SetEnabled(!incompatible);
+            duplicateButton?.SetEnabled(!incompatible);
+            if (loadButton != null)
+                loadButton.text = UiText.Get(incompatible ? BlockiverseLocalization.Keys.TitleNewWorld :
+                    BlockiverseLocalization.Keys.LoadWorldLoad);
+            SetStatus(incompatible ? Blockiverse.Persistence.WorldSaveService.IncompatibleMap : string.Empty);
             for (int i = 0; i < rows.Count; ++i)
                 rows[i].EnableInClassList(SelectedRowClassName,
                     i < visible.Count && selected.HasValue && visible[i].SameSlot(selected.Value));

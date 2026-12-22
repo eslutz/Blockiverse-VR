@@ -8,7 +8,7 @@ namespace Blockiverse.UI
     // manifests; the list model only sorts, filters, and selects.
     public readonly struct WorldSaveSummary
     {
-        public WorldSaveSummary(string name, string seed, string gameMode, string difficulty, int dayCount, DateTime lastPlayedUtc, DateTime createdUtc, string slotId = null)
+        public WorldSaveSummary(string name, string seed, string gameMode, string difficulty, int dayCount, DateTime lastPlayedUtc, DateTime createdUtc, string slotId = null, bool requiresNewWorld = false)
         {
             Name = name ?? string.Empty;
             Seed = seed ?? string.Empty;
@@ -18,6 +18,7 @@ namespace Blockiverse.UI
             LastPlayedUtc = lastPlayedUtc;
             CreatedUtc = createdUtc;
             SlotId = slotId;
+            RequiresNewWorld = requiresNewWorld;
         }
 
         public string Name { get; }
@@ -30,6 +31,7 @@ namespace Blockiverse.UI
 
         // A folder name from save enumeration, never a user-supplied file path.
         public string SlotId { get; }
+        public bool RequiresNewWorld { get; }
 
         internal bool SameWorld(WorldSaveSummary other) =>
             Name == other.Name && Seed == other.Seed && CreatedUtc.Ticks == other.CreatedUtc.Ticks;

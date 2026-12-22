@@ -41,6 +41,8 @@ namespace Blockiverse.Tests.EditMode
                 if (!flat)
                 {
                     Assert.That(result.Error, Does.Contain("Create a new world"));
+                    Assert.That(WorldSaveService.TryReadSaveInfo(path)?.Compatible, Is.False);
+                    Assert.That(WorldSaveService.TryDeleteSave(path), Is.False);
                     Assert.Throws<IOException>(() => service.Save(path, "replacement", world));
                 }
                 Assert.That(Directory.GetFiles(path, "*", SearchOption.AllDirectories), Is.EquivalentTo(files));
