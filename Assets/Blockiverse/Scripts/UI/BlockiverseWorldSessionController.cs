@@ -68,10 +68,12 @@ namespace Blockiverse.UI
         float lastSaveTime;
         bool worldTransitionInProgress;
         readonly WorldTransitionCoordinator transition = new();
+        readonly WorldTransitionCoordinator saveListing = new();
         Coroutine activeTransition;
 
         void CancelTransition()
         {
+            saveListing.Cancel();
             if (!worldTransitionInProgress)
                 return;
             transition.Cancel();
@@ -302,7 +304,7 @@ namespace Blockiverse.UI
                 menuController.ConfigurePauseMenuPermissions(canOpenCreativeTools: false);
 
             SetTransitionLocomotionBlocked(false);
-            RefreshSaveList();
+            RefreshAfterSave();
             ApplyTitleMenuPose();
         }
 
@@ -335,7 +337,7 @@ namespace Blockiverse.UI
             currentDifficulty = string.Empty;
             currentWorldPreset = WorldPresetIds.SurvivalTerrain;
             lastSaveTime = 0.0f;
-            RefreshSaveList();
+            // The successful writer already schedules the picker refresh.
             return true;
         }
 
@@ -436,7 +438,7 @@ namespace Blockiverse.UI
             try
             {
                 DateTime written = autoSaveTask.GetAwaiter().GetResult();
-                RefreshSaveList();
+                RefreshAfterSave();
                 ReportAutoSaveStatus(written);
             }
             catch (Exception exception)
@@ -1229,11 +1231,30 @@ namespace Blockiverse.UI
 
         // ── Save list / title state ───────────────────────────────────────────
 
+        void RefreshAfterSave()
+        {
+            if (!Application.isPlaying || !isActiveAndEnabled)
+            {
+                RefreshSaveList();
+                return;
+            }
+            // Avoid a synchronous manifest scan on the first frame after an
+            // autosave. A later explicit refresh always supersedes this scan.
+            string root = SavesRoot;
+            StartCoroutine(saveListing.Run(null, _ => WorldSaveService.EnumerateSaves(root),
+                ApplySaveList, error => BlockiverseLog.Warning(BlockiverseLogCategory.Persistence,
+                    $"Failed to refresh save list exception={error.GetType().Name}", this)));
+        }
+
         public void RefreshSaveList()
         {
-            ResolveReferences();
+            saveListing.Cancel();
+            ApplySaveList(WorldSaveService.EnumerateSaves(SavesRoot));
+        }
 
-            IReadOnlyList<WorldSaveService.WorldSaveInfo> saves = WorldSaveService.EnumerateSaves(SavesRoot);
+        void ApplySaveList(IReadOnlyList<WorldSaveService.WorldSaveInfo> saves)
+        {
+            ResolveReferences();
             var summaries = new List<WorldSaveSummary>(saves.Count);
             savePathsBySlot.Clear();
 

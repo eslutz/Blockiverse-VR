@@ -38,6 +38,23 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [UnityTest]
+        public IEnumerator ACompletedOlderListingCannotReplaceANewerPickerRefresh()
+        {
+            var scan = new WorldTransitionCoordinator();
+            var writer = new TaskCompletionSource<bool>();
+            int shown = 0;
+            var old = scan.Run(writer.Task, _ => 1, value => shown = value, error => Assert.Fail(error.ToString()));
+            Assert.That(old.MoveNext(), Is.True);
+            Assert.That(old.MoveNext(), Is.True);
+            var latest = scan.Run(null, _ => 2, value => shown = value, error => Assert.Fail(error.ToString()));
+            while (latest.MoveNext()) yield return null;
+            writer.SetResult(true);
+            Assert.That(old.MoveNext(), Is.False);
+            Assert.That(shown, Is.EqualTo(2));
+            Assert.That(scan.Busy, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator CancellationAndWriterFailureNeverPublishAWorld()
         {
             var transition = new WorldTransitionCoordinator();
