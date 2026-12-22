@@ -841,6 +841,11 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(androidSettings, Is.Not.Null);
             Assert.That(androidSettings.renderMode, Is.EqualTo(OpenXRSettings.RenderMode.SinglePassInstanced));
+            Assert.That(androidSettings.foveatedRenderingApi, Is.EqualTo(OpenXRSettings.BackendFovationApi.SRPFoveation));
+            Assert.That(androidSettings.GetFeature<UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature>()?.enabled, Is.True);
+            Assert.That(androidSettings.GetFeatures().Any(feature => feature != null && feature.enabled &&
+                feature.GetType().Name is "MetaXRFoveationFeature" or "MetaXREyeTrackedFoveationFeature"), Is.False,
+                "Android must have only one provider controlling foveation.");
             Assert.That(androidSettings.GetFeatures(), Has.Some.Matches<UnityEngine.XR.OpenXR.Features.OpenXRFeature>(
                 feature => feature.enabled && feature.GetType().Name == "MetaQuestFeature"));
 

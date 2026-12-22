@@ -16,10 +16,13 @@ namespace Blockiverse.VR
         readonly List<XRDisplaySubsystem> displaySubsystems = new();
         float nextApplyTime;
         bool appliedToRunningDisplay;
+        XRDisplaySubsystem appliedDisplay;
+        float reportedLevel;
 
         public float FoveatedRenderingLevel => foveatedRenderingLevel;
         public bool AllowGazeTrackedFoveation => allowGazeTrackedFoveation;
-        public bool AppliedToRunningDisplay => appliedToRunningDisplay;
+        public bool AppliedToRunningDisplay => appliedToRunningDisplay && appliedDisplay != null && appliedDisplay.running;
+        public float ReportedLevel => AppliedToRunningDisplay ? reportedLevel : 0f;
 
         public void Configure(float level, bool allowGazeTracking = false)
         {
@@ -31,40 +34,65 @@ namespace Blockiverse.VR
 
         void OnEnable()
         {
-            appliedToRunningDisplay = false;
-            nextApplyTime = 0.0f;
             TryApply();
+        }
+
+        void OnDisable() => InvalidateDisplay();
+
+        void OnApplicationPause(bool paused) => InvalidateDisplay();
+
+        void InvalidateDisplay()
+        {
+            appliedDisplay = null;
+            appliedToRunningDisplay = false;
+            nextApplyTime = 0f;
         }
 
         void Update()
         {
-            if (appliedToRunningDisplay || Time.unscaledTime < nextApplyTime)
+            if (Time.unscaledTime < nextApplyTime)
                 return;
+
+            // A session can be restarted on the same subsystem. Check readback even
+            // after a successful apply, without writing settings every frame.
+            if (AppliedToRunningDisplay && appliedDisplay.foveatedRenderingLevel == reportedLevel &&
+                appliedDisplay.foveatedRenderingFlags == RequestedFlags)
+            {
+                nextApplyTime = Time.unscaledTime + RetryIntervalSeconds;
+                return;
+            }
 
             TryApply();
         }
 
+        XRDisplaySubsystem.FoveatedRenderingFlags RequestedFlags => allowGazeTrackedFoveation
+            ? XRDisplaySubsystem.FoveatedRenderingFlags.GazeAllowed : 0;
+
         public bool TryApply()
         {
+            InvalidateDisplay();
+            nextApplyTime = Time.unscaledTime + RetryIntervalSeconds;
             displaySubsystems.Clear();
             SubsystemManager.GetSubsystems(displaySubsystems);
 
-            bool applied = false;
             foreach (XRDisplaySubsystem displaySubsystem in displaySubsystems)
             {
                 if (displaySubsystem == null || !displaySubsystem.running)
                     continue;
 
+                displaySubsystem.foveatedRenderingFlags = RequestedFlags;
                 displaySubsystem.foveatedRenderingLevel = foveatedRenderingLevel;
-                displaySubsystem.foveatedRenderingFlags = allowGazeTrackedFoveation
-                    ? XRDisplaySubsystem.FoveatedRenderingFlags.GazeAllowed
-                    : 0;
-                applied = true;
-            }
+                // Providers can quantize the level to a discrete hardware setting.
+                float level = displaySubsystem.foveatedRenderingLevel;
+                if (displaySubsystem.foveatedRenderingFlags != RequestedFlags ||
+                    !(foveatedRenderingLevel > 0f ? level > 0f : level == 0f))
+                    continue;
 
-            appliedToRunningDisplay = applied;
-            if (!appliedToRunningDisplay)
-                nextApplyTime = Time.unscaledTime + RetryIntervalSeconds;
+                reportedLevel = level;
+                appliedDisplay = displaySubsystem;
+                appliedToRunningDisplay = true;
+                break;
+            }
 
             return appliedToRunningDisplay;
         }

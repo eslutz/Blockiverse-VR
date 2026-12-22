@@ -81,7 +81,7 @@ namespace Blockiverse.Editor
             "com.unity.openxr.feature.input.metaquestpro",
             "com.unity.openxr.feature.compositionlayers",
             "com.meta.openxr.feature.metaxr",
-            "com.meta.openxr.feature.foveation"
+            UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature.featureId
         };
 
         // The editor runs on the Standalone OpenXR settings. The Meta XR Simulator presents Touch
@@ -966,19 +966,32 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             if (openXrSettings != null)
             {
                 if (openXrSettings.renderMode != OpenXRSettings.RenderMode.SinglePassInstanced ||
+                    openXrSettings.foveatedRenderingApi != OpenXRSettings.BackendFovationApi.SRPFoveation ||
                     openXrSettings.depthSubmissionMode != OpenXRSettings.DepthSubmissionMode.None ||
                     openXrSettings.latencyOptimization != OpenXRSettings.LatencyOptimization.PrioritizeInputPolling)
                 {
                     openXrSettings.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
+                    openXrSettings.foveatedRenderingApi = OpenXRSettings.BackendFovationApi.SRPFoveation;
                     openXrSettings.depthSubmissionMode = OpenXRSettings.DepthSubmissionMode.None;
                     openXrSettings.latencyOptimization = OpenXRSettings.LatencyOptimization.PrioritizeInputPolling;
                     EditorUtility.SetDirty(openXrSettings);
                 }
             }
 
+            // Older generated projects enabled the Meta controls. Only Unity's SRP API
+            // should own the swapchain, including when regenerating an existing project.
+            foreach (string id in new[] { "com.meta.openxr.feature.eyetrackedfoveation", "com.meta.openxr.feature.foveation" })
+            {
+                var feature = FeatureHelpers.GetFeatureWithIdForBuildTarget(BuildTargetGroup.Android, id);
+                if (feature == null || !feature.enabled)
+                    continue;
+                feature.enabled = false;
+                EditorUtility.SetDirty(feature);
+            }
+
             foreach (string featureId in AndroidOpenXrFeatureIds)
             {
-UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
+                UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
                     FeatureHelpers.GetFeatureWithIdForBuildTarget(BuildTargetGroup.Android, featureId);
 
                 if (feature == null)
