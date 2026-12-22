@@ -45,7 +45,7 @@ namespace Blockiverse.Survival
     {
         public readonly CraftingRecipe Recipe;
         public readonly CraftingResult Instant;
-        public readonly bool StationAvailable, Processing, OutputBlocked, CanStart;
+        public readonly bool StationAvailable, Processing, OutputReady, OutputBlocked, CanStart;
         public readonly int FuelUnits;
         public readonly ItemId Fuel;
         readonly Inventory inventory;
@@ -61,6 +61,7 @@ namespace Blockiverse.Survival
             Instant = inventory == null ? CraftingResult.Failure(CraftingFailureReason.MissingIngredient) :
                 CraftingService.Preview(inventory, recipe, nearby);
             Processing = station?.ActiveRecipe?.Output.ItemId == recipe.Output.ItemId;
+            OutputReady = station?.Output.ItemId == recipe.Output.ItemId;
             Fuel = station == null || station.Fuel.IsEmpty ? ItemId.Embercoal : station.Fuel.ItemId;
             FuelUnits = Processing ? 0 : SmeltingModel.FuelUnitsRequired(recipe.TimeTicks, Fuel, recipe.RequiredStation);
             OutputBlocked = Instant.FailureReason == CraftingFailureReason.OutputBlocked ||

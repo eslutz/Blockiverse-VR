@@ -143,9 +143,14 @@ namespace Blockiverse.UI
                 RefreshPin();
             }
             if (!creative && survivalSync != null && survivalSync.RecipePin.HasPin &&
-                CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var pinned) &&
-                pinContext != survivalSync.RecipeContext(pinned))
-                RefreshPin();
+                (pinRevision != survivalSync.StationRevision || Time.unscaledTime >= nextPinScan) &&
+                CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var pinned))
+            {
+                var context = survivalSync.RecipeContext(pinned);
+                if (context != pinContext) WritePin(pinned, context);
+                pinRevision = survivalSync.StationRevision;
+                nextPinScan = Time.unscaledTime + CraftingScreenController.StationScanIntervalSeconds;
+            }
             tiles[1].SetEnabled(creative ? MenuController.CanOpenTools : survivalSync != null && survivalSync.Journal != null);
             if (creative)
                 flight.text = MenuController.Flying
@@ -202,6 +207,8 @@ namespace Blockiverse.UI
             (urgent ? "!" : "") + UiText.Get("ui.journal.vital", ("count", count));
 
         (CraftingStation Nearby, SmeltingStationModel Model, int Version) pinContext;
+        int pinRevision;
+        float nextPinScan;
 
         void RefreshPin()
         {
@@ -209,14 +216,25 @@ namespace Blockiverse.UI
             pin.text = string.Empty;
             if (Creative || inventory == null || survivalSync == null || !survivalSync.RecipePin.HasPin ||
                 !CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var recipe)) return;
-            pinContext = survivalSync.RecipeContext(recipe);
+            WritePin(recipe, survivalSync.RecipeContext(recipe));
+            pinRevision = survivalSync.StationRevision;
+            nextPinScan = Time.unscaledTime + CraftingScreenController.StationScanIntervalSeconds;
+        }
+
+        void WritePin(CraftingRecipe recipe, (CraftingStation Nearby, SmeltingStationModel Model, int Version) context)
+        {
+            pinContext = context;
             pin.text = PinSummary(inventory, recipe, itemRegistry, pinContext.Nearby, pinContext.Model);
         }
 
         public static string PinSummary(Inventory inventory, CraftingRecipe recipe, ItemRegistry itemRegistry,
-            CraftingStation nearby = CraftingStation.None, SmeltingStationModel model = null)
+            CraftingStation nearby = CraftingStation.None, SmeltingStationModel model = null) =>
+            PinSummary(new RecipeReadiness(recipe, inventory, nearby, model), itemRegistry);
+
+        internal static string PinSummary(RecipeReadiness ready, ItemRegistry itemRegistry)
         {
-            var ready = new RecipeReadiness(recipe, inventory, nearby, model);
+            var recipe = ready.Recipe;
+            if (ready.OutputReady) return UiText.Get("ui.journal.output_ready");
             if (ready.Processing) return UiText.Get("ui.common.active");
             if (ready.OutputBlocked) return BlockiverseLocalization.DisplayName(CraftingFailureReason.OutputBlocked);
             int count = 0;

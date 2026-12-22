@@ -31,7 +31,7 @@ namespace Blockiverse.UI
         const string StackKey = "ui.common.stack";
         const string StatusConfirmedClassName = "hs-status--confirmed";
         const string StatusRefusedClassName = "hs-status--refused";
-        const float StationScanIntervalSeconds = 0.5f;
+        internal const float StationScanIntervalSeconds = 0.5f;
 
         enum StatusTone
         {
@@ -77,6 +77,8 @@ namespace Blockiverse.UI
         BlockiverseItemIconLibrary iconLibrary;
         float nextStationScanTime;
         CraftingStationSet lastScannedStations;
+        int lastStationRevision;
+        BlockPosition? lastRecipeOrigin;
 
         string statusText = string.Empty;
         StatusTone statusTone = StatusTone.Neutral;
@@ -299,12 +301,16 @@ namespace Blockiverse.UI
             else
             {
                 Camera head = BlockiverseWorldPresentation.ResolveLocalViewer(worldManager);
-                Transform origin = head != null ? head.transform : transform;
-                stations = StationProximity.ScanNearby(worldManager.World, CreativeInteractionController.ToBlockPosition(origin.position));
+                Transform scanOrigin = head != null ? head.transform : transform;
+                stations = StationProximity.ScanNearby(worldManager.World, CreativeInteractionController.ToBlockPosition(scanOrigin.position));
             }
-            if (stations.Equals(availableStations))
+            int revision = survivalSync != null ? survivalSync.StationRevision : 0;
+            var recipeOrigin = survivalSync != null ? survivalSync.RecipeOrigin : null;
+            if (stations.Equals(availableStations) && revision == lastStationRevision && recipeOrigin == lastRecipeOrigin)
                 return;
 
+            lastRecipeOrigin = recipeOrigin;
+            lastStationRevision = revision;
             lastScannedStations = stations;
             SetAvailableStations(stations);
         }

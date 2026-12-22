@@ -3180,21 +3180,36 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return WaitFor(() => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 4,
                 "Host did not lock the selected recipe.");
 
+            Assert.That(CraftingRecipeBook.Default.TryGetByOutput(ItemId.FiredBrick, out var brick), Is.True);
+            clientSurvivalSync.RecipePin.Pin(ItemId.FiredBrick, RecipePinSource.SmeltingStation);
+            yield return WaitFor(() => clientSurvivalSync.RecipeContext(brick).Model?.IsActive == true &&
+                clientSurvivalSync.PendingCommandRequestCount == 0, "Guest missed the active batch.");
+            clientSurvivalSync.CloseStation(kilnPosition);
+            yield return WaitFor(() => clientSurvivalSync.PendingCommandRequestCount == 0, "Active visit did not close.");
+            Assert.That(clientSurvivalSync.RecipeContext(brick).Model?.IsActive, Is.True);
+            Assert.That(clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool locked).Accepted, Is.False);
+            Assert.That(locked, Is.False);
+
             // Host ticks the station through one full kiln craft (fired brick, 8 s).
             hostSurvivalSync.TickStations(8 * SmeltingModel.TicksPerSecond);
             SmeltingStationModel hostStation = hostSurvivalSync.GetOrCreateStationModel(kilnPosition, CraftingStation.ClayKiln);
             Assert.That(hostStation.Output, Is.EqualTo(new ItemStack(ItemId.FiredBrick, 1)));
 
-            // Client collects the output into its inventory via the host.
-            yield return WaitFor(() =>
-                clientSurvivalSync.GetOrCreateStationModel(kilnPosition, CraftingStation.ClayKiln).Output.Equals(hostStation.Output),
-                "Smelting output was not replicated.");
+            yield return WaitFor(() => clientSurvivalSync.RecipeContext(brick).Model?.Output.Equals(hostStation.Output) == true,
+                "Read-only station readiness did not see the completed batch.");
+            Assert.That(clientSurvivalSync.RecipePin.HasPin, Is.True);
+            Assert.That(clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool passive).Accepted, Is.False);
+            Assert.That(passive, Is.False);
+            stationOpened = false;
+            clientSurvivalSync.TrySubmitStationOpen(kilnPosition, out _);
+            yield return WaitFor(() => stationOpened, "An active client visit is required to collect.");
             clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool collectSent);
             Assert.That(collectSent, Is.True);
             yield return WaitFor(
-                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 5 &&
+                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 6 &&
                       clientInventoryOnHost.CountOf(ItemId.FiredBrick) == 1 &&
-                      clientSurvivalSync.LocalInventory.CountOf(ItemId.FiredBrick) == 1,
+                      clientSurvivalSync.LocalInventory.CountOf(ItemId.FiredBrick) == 1 &&
+                      !clientSurvivalSync.RecipePin.HasPin,
                 "Station collect did not deliver the output to the client inventory.");
 
             Assert.That(hostStation.Output.IsEmpty, Is.True);

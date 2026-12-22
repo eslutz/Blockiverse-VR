@@ -71,8 +71,23 @@ namespace Blockiverse.UI
             ShowResult(prior.selected);
         }
 
+        CraftingRecipe guideRecipe;
+        (CraftingStation Nearby, SmeltingStationModel Model, int Version) guideContext;
+        float nextGuideScan;
+        int guideRevision;
+
+        bool GuideRecipeChanged()
+        {
+            if (guideRecipe == null || sync == null ||
+                guideRevision == sync.StationRevision && Time.unscaledTime < nextGuideScan) return false;
+            guideRevision = sync.StationRevision;
+            nextGuideScan = Time.unscaledTime + CraftingScreenController.StationScanIntervalSeconds;
+            return guideContext != sync.RecipeContext(guideRecipe);
+        }
+
         void DrawGuide()
         {
+            guideRecipe = null;
             foreach (var label in Sections)
                 Choice(categories, label, () => Filter(label), previous.Count == 0 && section == label);
             reply.text = "";
@@ -119,6 +134,8 @@ namespace Blockiverse.UI
                 if (CraftingRecipeBook.Default.TryGetByOutput(output, out var recipe))
                 {
                     var context = sync.RecipeContext(recipe);
+                    guideRecipe = recipe;
+                    guideContext = context;
                     body.text += "\n" + HotbarStripController.PinSummary(sync.LocalInventory, recipe,
                         ItemRegistry.Default, context.Nearby, context.Model);
                 }

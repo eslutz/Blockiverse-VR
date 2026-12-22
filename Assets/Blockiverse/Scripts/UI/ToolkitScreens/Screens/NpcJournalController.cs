@@ -374,6 +374,7 @@ namespace Blockiverse.UI
                 var near = Nearby((NpcKind)index);
                 dirty = near.Id != nearbyId || near.Flags != nearbyFlags;
             }
+            if (!dirty && page == Page.Guide && GuideRecipeChanged()) dirty = true;
             if (!dirty && DirectionStale()) dirty = true;
             if (awaitingReply && Time.unscaledTime > replyDeadline)
             {

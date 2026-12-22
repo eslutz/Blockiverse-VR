@@ -17,7 +17,10 @@ namespace Blockiverse.UI
         void BindRow(VisualElement element, int index)
         {
             var recipe = rows[index];
-            ((RecipeRow)element).Bind(recipe, Preview(recipe).FailureReason,
+            SmeltingStationModel model = recipe.TimeTicks > 0 && survivalSync != null
+                ? survivalSync.RecipeContext(recipe, availableStations).Model : null;
+            var ready = new RecipeReadiness(recipe, inventory, EffectiveStationFor(recipe), model);
+            ((RecipeRow)element).Bind(ready,
                 Pin?.PinnedOutputId == recipe.Output.ItemId, AwaitingHost, inventory, itemRegistry, iconLibrary);
         }
 
@@ -76,9 +79,11 @@ namespace Blockiverse.UI
                 pinAction = new(pin, () => toggle(output));
             }
 
-            public void Bind(CraftingRecipe recipe, CraftingFailureReason reason, bool pinned, bool waiting,
+            public void Bind(RecipeReadiness ready, bool pinned, bool waiting,
                 Inventory inventory, ItemRegistry items, BlockiverseItemIconLibrary art)
             {
+                var recipe = ready.Recipe;
+                var reason = ready.Instant.FailureReason;
                 output = recipe.Output.ItemId;
                 craftAction.Bind(output);
                 pinAction.Bind((output, pinned));
@@ -100,6 +105,11 @@ namespace Blockiverse.UI
                 pin.text = UiText.Get(pinned ? "ui.journal.unpin" : "ui.journal.pin");
                 pin.EnableInClassList("hs-button--selected", pinned);
 
+                if (recipe.TimeTicks > 0)
+                {
+                    needs.text = HotbarStripController.PinSummary(ready, items);
+                    return;
+                }
                 text.Clear();
                 foreach (var part in recipe.AggregatedIngredients)
                 {
