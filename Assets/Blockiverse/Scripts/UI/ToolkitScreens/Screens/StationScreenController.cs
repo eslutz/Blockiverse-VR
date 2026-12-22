@@ -52,6 +52,7 @@ namespace Blockiverse.UI
         float clearReceiptAt;
         Button closeButton;
         Button pinButton, all, ten, one;
+        VisualElement recipeChoices;
         Label inputHint, fuelHint, outputHint, beltLabel, packLabel;
         EventCallback<ClickEvent> closeClickCallback;
         int amount;
@@ -160,6 +161,9 @@ namespace Blockiverse.UI
             progressCaption = Require<Label>(root, "bv-station-progress-label", ref allFound);
             closeButton = Require<Button>(root, "bv-station-close", ref allFound);
             pinButton = Require<Button>(root, "bv-station-pin", ref allFound);
+            recipeChoices = new VisualElement { name = "bv-recipe-choices", pickingMode = PickingMode.Ignore };
+            recipeChoices.style.flexDirection = FlexDirection.Row;
+            pinButton?.parent.Add(recipeChoices);
             if (pinButton != null)
                 pinButton.style.display = DisplayStyle.None;
             all = Require<Button>(root, "bv-amount-all", ref allFound);
@@ -221,6 +225,8 @@ namespace Blockiverse.UI
             titleLabel = statusLabel = progressCaption = null;
             inputHint = fuelHint = outputHint = packLabel = beltLabel = null;
             progressFill = null;
+            recipeChoices?.RemoveFromHierarchy();
+            recipeChoices = null;
             closeButton = pinButton = all = ten = one = null;
         }
 
@@ -474,8 +480,34 @@ namespace Blockiverse.UI
                     ? "ui.journal.unpin" : "ui.journal.pin_station");
         }
 
+        void ShowChoices()
+        {
+            if (recipeChoices == null) return;
+            recipeChoices.Clear();
+            recipeChoices.style.display = station.RequiresChoice ? DisplayStyle.Flex : DisplayStyle.None;
+            var fuel = station.Fuel.IsEmpty ? ItemId.Embercoal : station.Fuel.ItemId;
+            foreach (var recipe in station.Choices)
+            {
+                var output = recipe.Output.ItemId;
+                var registry = itemRegistry ?? ItemRegistry.Default;
+                int cost = SmeltingModel.FuelUnitsRequired(recipe.TimeTicks, fuel, station.StationType);
+                var button = new Button(() =>
+                {
+                    if (pending != 0 || survivalSync == null || station == null || !station.RequiresChoice) return;
+                    var result = survivalSync.TrySubmitStationChoice(stationPosition, output, out bool sent);
+                    Report(result, sent);
+                });
+                button.text = $"{recipe.Output.Count} × {registry.Get(output).Name}  ·  {cost} × {registry.Get(fuel).Name}";
+                button.AddToClassList("hs-button");
+                button.style.flexGrow = 1;
+                button.SetEnabled(pending == 0 && survivalSync != null && station.CanStart(recipe));
+                recipeChoices.Add(button);
+            }
+        }
+
         void RefreshLabels()
         {
+            ShowChoices();
             RefreshPin();
             lastContentVersion = station.ContentVersion;
             bool choose = marked >= 0;

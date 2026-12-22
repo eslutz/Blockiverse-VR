@@ -12,6 +12,42 @@ namespace Blockiverse.Tests.Survival.EditMode
             return new SmeltingStationModel(CraftingStation.ClayKiln, inputSlotCount: 1, CraftingRecipeBook.CreateDefault(registry), registry);
         }
 
+        [TestCase(0, false)]
+        [TestCase(1, false)]
+        [TestCase(160, false)]
+        [TestCase(160, true)]
+        public void OverlappingRecipesWaitForChoiceWithoutSpendingFuel(int delay, bool pigmentFirst)
+        {
+            var kiln = new SmeltingStationModel(CraftingStation.ClayKiln, 2);
+            var clay = new ItemStack(ItemId.ClayLump, 4);
+            var pigment = new ItemStack(ItemId.PottersOchre, 1);
+            kiln.TryDepositFuel(new ItemStack(ItemId.Embercoal, 1));
+            Assert.That(kiln.TryDepositInput(pigmentFirst ? pigment : clay), Is.True);
+            kiln.Tick(delay);
+            Assert.That(kiln.Fuel.Count, Is.EqualTo(1));
+            Assert.That(kiln.TryDepositInput(pigmentFirst ? clay : pigment), Is.True);
+            var recipe = CraftingRecipeBook.Default.GetByOutput(ItemId.PaintedTile);
+            kiln.Tick(recipe.TimeTicks);
+            Assert.That(kiln.Output, Is.EqualTo(recipe.Output));
+        }
+
+        [Test]
+        public void ExplicitBatchSurvivesSnapshotAndRepeatsUntilDepleted()
+        {
+            var kiln = new SmeltingStationModel(CraftingStation.ClayKiln, 2);
+            kiln.TryDepositInput(new ItemStack(ItemId.ClayLump, 4));
+            kiln.TryDepositFuel(new ItemStack(ItemId.Embercoal, 2));
+            Assert.That(kiln.RequiresChoice, Is.True);
+            Assert.That(kiln.TryChoose(ItemId.PaintedTile), Is.False);
+            Assert.That(kiln.TryChoose(ItemId.FiredBrick), Is.True);
+            Assert.That(kiln.TryChoose(ItemId.FiredBrick), Is.False);
+            var reload = new SmeltingStationModel(kiln.StationType, 2);
+            reload.ApplyHostSnapshot(new[] { kiln.GetInput(0) }, kiln.Fuel, kiln.Output, kiln.ActiveRecipe, 0);
+            reload.Tick(2 * kiln.RequiredTicks);
+            Assert.That(reload.Output, Is.EqualTo(new ItemStack(ItemId.FiredBrick, 2)));
+            Assert.That(reload.IsActive, Is.False);
+        }
+
         [Test]
         public void EveryTimedRecipeFitsItsRuntimeStationAndProducesTheListedOutput()
         {
@@ -30,6 +66,8 @@ namespace Blockiverse.Tests.Survival.EditMode
                 var fuel = new ItemStack(ItemId.Embercoal, SmeltingModel.FuelUnitsRequired(
                     recipe.TimeTicks, ItemId.Embercoal, recipe.RequiredStation));
                 Assert.That(model.TryDepositFuel(fuel), Is.True, output);
+                if (model.RequiresChoice)
+                    Assert.That(model.TryChoose(recipe.Output.ItemId), Is.True, output);
                 model.Tick(recipe.TimeTicks - 1);
                 Assert.That(model.Output.IsEmpty, Is.True, output);
                 model.Tick(1);

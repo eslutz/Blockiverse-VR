@@ -262,28 +262,88 @@ namespace Blockiverse.Survival
             }
         }
 
-        // A loaded pigment should be used before a plain clay-only batch starts.
-        // Prefer the most specific satisfiable recipe. Keep registry order for ties.
+        // Recipes compete on the actual station, including spare slots. A stack of
+        // clay can still become tile after the next deposit. Never spend fuel on
+        // the simpler choice just because a game tick fell between two gestures.
+        int evaluatedAt = -1;
+        CraftingRecipe automatic;
+        readonly List<CraftingRecipe> choices = new();
+        public bool RequiresChoice { get { Evaluate(); return choices.Count != 0; } }
+        public IReadOnlyList<CraftingRecipe> Choices { get { Evaluate(); return choices; } }
+
+        bool CanExtend(CraftingRecipe simple, CraftingRecipe candidate)
+        {
+            if (simple == candidate || candidate.RequiredStation != stationType || candidate.TimeTicks <= 0 ||
+                candidate.AggregatedIngredients.Count < simple.AggregatedIngredients.Count) return false;
+            int free = 0;
+            for (int i = 0; i < inputs.Length; i++)
+                if (inputs[i].IsEmpty) free++;
+            var ingredients = candidate.AggregatedIngredients;
+            for (int j = 0; j < simple.AggregatedIngredients.Count; j++)
+            {
+                var required = simple.AggregatedIngredients[j];
+                bool includes = false;
+                for (int i = 0; i < ingredients.Count; i++)
+                    if (ingredients[i].ItemId == required.ItemId && ingredients[i].Count >= required.Count)
+                        includes = true;
+                if (!includes) return false;
+            }
+            for (int j = 0; j < ingredients.Count; j++)
+            {
+                bool present = false;
+                for (int i = 0; i < inputs.Length; i++)
+                    if (inputs[i].ItemId == ingredients[j].ItemId) present = true;
+                if (!present && --free < 0) return false;
+            }
+            return true;
+        }
+
+        void Evaluate()
+        {
+            if (evaluatedAt == ContentVersion) return;
+            evaluatedAt = ContentVersion;
+            automatic = null;
+            choices.Clear();
+            if (IsActive) return;
+            var recipes = recipeBook.All;
+            int specificity = 0;
+            for (int i = 0; i < recipes.Count; ++i)
+            {
+                var recipe = recipes[i];
+                if (recipe.RequiredStation != stationType || recipe.TimeTicks <= 0 ||
+                    recipe.AggregatedIngredients.Count < specificity || !InputsSatisfy(recipe)) continue;
+                if (recipe.AggregatedIngredients.Count > specificity) choices.Clear();
+                specificity = recipe.AggregatedIngredients.Count;
+                choices.Add(recipe);
+            }
+            if (choices.Count != 1) return;
+            var best = choices[0];
+            for (int i = 0; i < recipes.Count; ++i)
+                if (CanExtend(best, recipes[i]) && CanReceiveOutput(recipes[i].Output))
+                    choices.Add(recipes[i]);
+            if (choices.Count > 1) return;
+            automatic = best;
+            choices.Clear();
+        }
+
+        public bool CanStart(CraftingRecipe recipe) =>
+            !IsActive && recipe != null && recipe.RequiredStation == stationType && recipe.TimeTicks > 0 &&
+            InputsSatisfy(recipe) && CanReceiveOutput(recipe.Output) &&
+            SmeltingModel.HasEnoughFuel(recipe, Fuel, stationType);
+
+        public bool TryChoose(ItemId output) =>
+            recipeBook.TryGetByOutput(output, out var recipe) && Begin(recipe);
+
         public bool TryBeginCraft()
         {
-            if (IsActive)
-                return true;
+            if (IsActive) return true;
+            Evaluate();
+            return Begin(automatic);
+        }
 
-            CraftingRecipe selected = null;
-            foreach (CraftingRecipe recipe in recipeBook.All)
-            {
-                if (recipe.RequiredStation != stationType || recipe.TimeTicks <= 0)
-                    continue;
-                if (selected != null && selected.AggregatedIngredients.Count >= recipe.AggregatedIngredients.Count)
-                    continue;
-                if (!InputsSatisfy(recipe) || !CanReceiveOutput(recipe.Output))
-                    continue;
-                if (SmeltingModel.HasEnoughFuel(recipe, Fuel, stationType))
-                    selected = recipe;
-            }
-
-            if (selected == null)
-                return false;
+        bool Begin(CraftingRecipe selected)
+        {
+            if (!CanStart(selected)) return false;
 
             int fuelUnits = SmeltingModel.FuelUnitsRequired(selected.TimeTicks, Fuel.ItemId, stationType);
             Fuel = Decrement(Fuel, fuelUnits);
@@ -295,11 +355,15 @@ namespace Blockiverse.Survival
 
         void CompleteCraft()
         {
+            var repeat = ActiveRecipe;
             ConsumeInputs(ActiveRecipe);
             Output = MergeOutput(Output, ActiveRecipe.Output);
             ActiveRecipe = null;
             ProgressTicks = 0;
             ContentVersion++;
+            // Starting the next paid job here preserves intent across panel close,
+            // a save or a snapshot exactly on the completion tick.
+            Begin(repeat);
         }
 
         // Indexed iteration over AggregatedIngredients keeps these allocation-free; TryBeginCraft

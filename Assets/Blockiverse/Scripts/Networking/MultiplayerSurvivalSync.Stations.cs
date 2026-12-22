@@ -242,6 +242,9 @@ namespace Blockiverse.Networking
             BlockPosition position, ItemId itemId, int count, out bool requestSentToHost, int sourceSlot = -1)
             => TrySubmitStationCommand(SurvivalCommandKind.StationDepositFuel, position, itemId, count, out requestSentToHost, sourceSlot);
 
+        public SurvivalCommandResult TrySubmitStationChoice(BlockPosition position, ItemId output, out bool sent)
+            => TrySubmitStationCommand(SurvivalCommandKind.StationChooseRecipe, position, output, 1, out sent);
+
         public SurvivalCommandResult TrySubmitStationCollect(BlockPosition position, out bool requestSentToHost)
             => TrySubmitStationCommand(SurvivalCommandKind.StationCollectOutput, position, ItemId.None, 0, out requestSentToHost);
 
@@ -291,6 +294,8 @@ namespace Blockiverse.Networking
             }
             if (!stationModels.TryGetValue(position, out SmeltingStationModel model))
                 return ItemStack.Empty;
+            if (kind == SurvivalCommandKind.StationChooseRecipe && !item.IsNone)
+                return new ItemStack(item, 1);
             if (kind == SurvivalCommandKind.StationCollectOutput)
                 return model.Output;
             if (kind == SurvivalCommandKind.StationWithdrawFuel && model.Fuel.ItemId == item)
@@ -416,6 +421,16 @@ namespace Blockiverse.Networking
 
             switch (commandKind)
             {
+                case SurvivalCommandKind.StationChooseRecipe:
+                    if (count != 1 || itemId.IsNone || !station.RequiresChoice || !station.TryChoose(itemId))
+                    {
+                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.StationRejected, requestId);
+                        SendCommandFailure(clientId, result, sendResponse);
+                        return result;
+                    }
+                    result = SurvivalCommandResult.Accept(commandKind, requestId);
+                    break;
+
                 case SurvivalCommandKind.StationOpen:
                     result = SurvivalCommandResult.Accept(commandKind, requestId);
                     break;

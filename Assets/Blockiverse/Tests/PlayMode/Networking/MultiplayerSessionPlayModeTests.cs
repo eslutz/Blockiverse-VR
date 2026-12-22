@@ -381,14 +381,15 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "A broken or removed tool remained equipped.");
             guestSurvival.SetSelectedHotbarSlot(2);
             yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Re-selection failed.");
+            var retainedTool = grip.Find("flint_pickaxe");
             guestSurvival.SetLocalToolHand(left: true, tracked: false);
-            yield return WaitFor(() => grip.childCount == 0, "Tracking loss left a floating tool.");
+            yield return WaitFor(() => !retainedTool.gameObject.activeSelf, "Tracking loss left a floating tool.");
             guestSurvival.SetLocalToolHand(left: true, tracked: true);
-            yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Tracking recovery failed.");
+            yield return WaitFor(() => retainedTool.gameObject.activeSelf, "Tracking recovery failed.");
 
             MeshRenderer peerBody = AssertTrackedPeer(remote);
             ownerRig.enabled = false;
-            yield return WaitFor(() => remote.IsPoseStale && grip.childCount == 0, "A stale pose left a floating tool.");
+            yield return WaitFor(() => remote.IsPoseStale && !retainedTool.gameObject.activeSelf, "A stale pose left a floating tool.");
             Assert.That(peerBody.gameObject.activeInHierarchy, Is.False);
             Assert.That(remote.ShadowBodyRoot.gameObject.activeInHierarchy, Is.False);
             yield return WaitFor(() => onHost.IsPoseStale, "Host kept the old head.");
@@ -396,7 +397,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ownerRig.enabled = true;
             yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(guestId, out _),
                 "Fresh poses did not restore the guest's reach.");
-            yield return WaitFor(() => !remote.IsPoseStale && grip.Find("flint_pickaxe") != null,
+            yield return WaitFor(() => !remote.IsPoseStale && retainedTool.gameObject.activeSelf,
                 "Fresh poses did not restore the equipped tool.");
             Assert.That(AssertTrackedPeer(remote), Is.SameAs(peerBody));
 
@@ -1147,7 +1148,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ushort port = NextPort();
             var testConfig = CreateTestNetworkConfig(port);
 
-            new WorldSaveService().Save(savePath, "mismatched-save", savedWorld, worldPreset: "flat_builder");
+            new WorldSaveService().Save(savePath, "mismatched-save", savedWorld, gameMode: "creative", worldPreset: "flat_builder");
             hostSession.Configure(testConfig);
 
             Assert.That(hostSession.StartHost(), Is.True);
@@ -3172,6 +3173,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       clientInventoryOnHost.CountOf(ItemId.Embercoal) == 0,
                 "Station fuel deposit was not host-validated.");
 
+            hostSurvivalSync.TickStations(1);
+            clientSurvivalSync.TrySubmitStationChoice(kilnPosition, ItemId.FiredBrick, out bool choiceSent);
+            Assert.That(choiceSent, Is.True);
+            yield return WaitFor(() => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 4,
+                "Host did not lock the selected recipe.");
+
             // Host ticks the station through one full kiln craft (fired brick, 8 s).
             hostSurvivalSync.TickStations(8 * SmeltingModel.TicksPerSecond);
             SmeltingStationModel hostStation = hostSurvivalSync.GetOrCreateStationModel(kilnPosition, CraftingStation.ClayKiln);
@@ -3184,7 +3191,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool collectSent);
             Assert.That(collectSent, Is.True);
             yield return WaitFor(
-                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 4 &&
+                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 5 &&
                       clientInventoryOnHost.CountOf(ItemId.FiredBrick) == 1 &&
                       clientSurvivalSync.LocalInventory.CountOf(ItemId.FiredBrick) == 1,
                 "Station collect did not deliver the output to the client inventory.");
@@ -3203,6 +3210,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             int received = clientSurvivalSync.Diagnostics.ReceivedStationSnapshotCount;
             Assert.That(hostStation.TryDepositInput(new ItemStack(ItemId.ClayLump, 2)), Is.True);
             Assert.That(hostStation.TryDepositFuel(new ItemStack(ItemId.Embercoal, 1)), Is.True);
+            Assert.That(hostStation.TryChoose(ItemId.FiredBrick), Is.True);
             hostSurvivalSync.TickStations(8 * SmeltingModel.TicksPerSecond);
             Assert.That(hostStation.Output, Is.EqualTo(new ItemStack(ItemId.FiredBrick, 1)));
             stationOpened = false;

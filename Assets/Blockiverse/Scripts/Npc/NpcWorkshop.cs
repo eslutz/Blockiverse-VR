@@ -293,7 +293,7 @@ namespace Blockiverse.Npc
             for (int i = 0; i < kiln.InputSlotCount; i++)
                 kiln.SetInput(i, i < recipe.AggregatedIngredients.Count ? recipe.AggregatedIngredients[i] : default);
             kiln.SetFuel(new ItemStack(I.Embercoal, fuel));
-            if (!kiln.TryBeginCraft() || kiln.ActiveRecipe != recipe) return false;
+            if (!kiln.TryChoose(recipe.Output.ItemId) || kiln.ActiveRecipe != recipe) return false;
             Stock.RestoreFrom(trial);
             return true;
         }
