@@ -199,7 +199,7 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(controller.SelectedHotbarSlotIndex, Is.EqualTo(9));
             Assert.That(root.Q<Label>("bv-hotbar-label").text,
-                Is.EqualTo(UiText.Format("ui.pack.belt", 10, 10)));
+                Is.EqualTo(UiText.Get("ui.pack.belt", ("slot", 10), ("maximum", 10))));
         }
 
         [Test]

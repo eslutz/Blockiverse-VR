@@ -135,7 +135,7 @@ namespace Blockiverse.UI
 
         static string Text(string key) => UiText.Get("ui.preferences." + key);
         static string OnOff(bool enabled) => Text(enabled ? "on" : "off");
-        static string Percent(int value) => UiText.Format("ui.preferences.format", value);
+        static string Percent(int value) => UiText.Get("ui.preferences.format", ("amount", value));
 
         void Localize()
         {
@@ -308,7 +308,7 @@ namespace Blockiverse.UI
                 values["reduce"].text = OnOff(mix.ReduceEffects);
             }
             values["textures"].text = textureIndex < 0 || textureIndex >= textures.Count
-                ? UiText.Format("ui.preferences.missing", SelectedToken) : textures[textureIndex].name;
+                ? UiText.Get("ui.preferences.missing", ("name", SelectedToken)) : textures[textureIndex].name;
             if (!soundTab && textureIndex < 0) help.text = values["textures"].text;
             var c = comfort;
             if (c == null) return;
@@ -320,8 +320,8 @@ namespace Blockiverse.UI
             {
                 TurnAmount.Small => "small", TurnAmount.Large => "large", _ => "medium"
             });
-            values["amount"].text = UiText.Format(smooth ? "ui.preferences.smooth_degrees" : "ui.preferences.snap_degrees",
-                step, smooth ? c.ContinuousTurnSpeed : c.SnapTurnDegrees);
+            values["amount"].text = UiText.Get(smooth ? "ui.preferences.smooth_degrees" : "ui.preferences.snap_degrees",
+                ("name", step), ("amount", smooth ? c.ContinuousTurnSpeed : c.SnapTurnDegrees));
             values["shade"].text = Text(c.Shading switch
             {
                 ComfortShading.Off => "off", ComfortShading.Strong => "strong", _ => "light"
@@ -335,7 +335,8 @@ namespace Blockiverse.UI
             SetSlider("size", c.UiScale);
             values["dark"].text = OnOff(c.DarkJournal);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            buttons["debug"].text = UiText.Format("ui.aim.pair", Text("debug"), OnOff(c.DebugOverlayEnabled));
+            buttons["debug"].text = UiText.Get("ui.aim.pair", ("name", Text("debug")),
+                ("detail", OnOff(c.DebugOverlayEnabled)));
 #endif
         }
     }

@@ -194,7 +194,8 @@ namespace Blockiverse.UI
             int held = survivalSync != null ? survivalSync.SelectedHotbarSlotIndex : -1;
             slots.DrawPack(survivalSync != null ? survivalSync.LocalInventory : null, itemRegistry,
                 iconLibrary, pending == 0, held);
-            if (belt != null) belt.text = held < 0 ? string.Empty : UiText.Format("ui.pack.belt", held + 1, Inventory.DefaultHotbarSlotCount);
+            if (belt != null) belt.text = held < 0 ? string.Empty : UiText.Get("ui.pack.belt", ("slot", held + 1),
+                ("maximum", Inventory.DefaultHotbarSlotCount));
             SlotNames.Refresh();
         }
 
@@ -336,7 +337,7 @@ namespace Blockiverse.UI
                     ? BlockRegistry.Default.Get(block).Name : UiText.Get(Keys.Storage);
             if (titleLabel != null) titleLabel.text = title;
             if (take != null) take.text = UiText.Get("ui.pack.take_here");
-            if (store != null) store.text = UiText.Format("ui.pack.store_here", title);
+            if (store != null) store.text = UiText.Get("ui.pack.store_here", ("name", title));
         }
 
         void ReportTransfer(SurvivalCommandResult result, bool sentToHost, string successText)

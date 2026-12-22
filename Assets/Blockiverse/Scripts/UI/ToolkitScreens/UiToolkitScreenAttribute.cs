@@ -11,8 +11,7 @@ namespace Blockiverse.UI
         // between anchored menus inherits the visible menu's pose rather than recentering.
         Menu = 0,
 
-        // Gameplay HUD family: rig-relative at a fixed local pose (1.15 m forward,
-        // −0.30 m vertical, 12° pitch), never recentered.
+        // Optional development readout. Player-facing surfaces use the profiles below or Menu.
         Hud = 1,
 
         // World-loading overlay: placed like Menu but never accepts input.
@@ -64,30 +63,25 @@ namespace Blockiverse.UI
         public int WidthPixels { get; }
         public int HeightPixels { get; }
 
+        // Top strip reserved for read-only content on a mixed panel. All of the
+        // remaining area is a single input surface, independent of placement.
+        public int PassiveTopPixels { get; set; }
+        public int InputHeightPixels => NonInteractive ? 0 : HeightPixels - PassiveTopPixels;
+
         public UiToolkitPlacementProfile PlacementProfile { get; }
 
-        // Hud- and Wrist-profile panels are parented at this local pose relative to their ANCHOR
-        // (the head for Hud, the support hand for Wrist)
-        // (metres / degrees) instead of being world-placed — the uGUI HUD behaves the same
-        // way: rig-relative, never recentered. Ignored for other profiles. Defaults put a
-        // panel 1.15 m forward at chest-to-eye height with a 12° downward tilt.
+        // The optional development readout uses the legacy head-relative profile.
+        // Runtime wrist, target and caption positions come from their own pose data.
         public Core.HudPanel Panel { get; set; }
         public float HudLocalX { get; set; } = 0f;
         public float HudLocalY { get; set; } = 0f;   // eye level: HudLocal* are HEAD-relative
         public float HudLocalZ { get; set; } = 1.15f;
         public float HudPitchDegrees { get; set; } = 12f;
 
-        // Anchor-local yaw and roll. The HUD family needs neither (a panel that faces the player
-        // head-on wants pitch only), but a wrist panel does: it has to lie along the forearm and
-        // tilt toward the face rather than sit axis-aligned in front of the hand.
         public float HudYawDegrees { get; set; }
         public float HudRollDegrees { get; set; }
 
-        // A panel whose every element is picking-mode Ignore gets NO collider at all: the
-        // HUD-family strips share the routed gameplay screen, and an enabled trigger collider
-        // on the interaction layer would sit in front of the player's face intercepting the
-        // XRI UI ray the whole session (validator: DocumentColliderMissing exempts nothing,
-        // but a read-only strip blocking rays is the worse failure).
+        // Passive documents must have no collider, including while they are visible.
         public bool NonInteractive { get; set; }
     }
 }

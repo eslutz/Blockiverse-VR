@@ -1420,7 +1420,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(plant.GetComponent<TeleportationArea>(), Is.Null);
                 int mask = 1 << plant.gameObject.layer;
                 Assert.That(mask & BlockiverseProject.VoxelGroundLayerMask, Is.Zero);
-                Assert.That(mask & BlockiverseProject.VrUiRaycastLayerMask, Is.Zero);
+                Assert.That(mask & BlockiverseProject.TeleportRaycastLayerMask, Is.Zero);
                 Assert.That(mask & BlockiverseProject.VoxelInteractionRaycastLayerMask, Is.Not.Zero);
 
                 void CheckRay(Ray ray)

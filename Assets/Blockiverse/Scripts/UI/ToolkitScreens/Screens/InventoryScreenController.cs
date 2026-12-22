@@ -127,7 +127,8 @@ namespace Blockiverse.UI
             if (hotbarLabel == null || inventory == null) return;
             slots.DrawPack(inventory, itemRegistry, iconLibrary, !Busy, selectedHotbarSlotIndex, backpackSelection, Worn);
             SlotNames.Refresh();
-            SetTextIfChanged(hotbarLabel, UiText.Format("ui.pack.belt", selectedHotbarSlotIndex + 1, inventory.HotbarSlotCount));
+            SetTextIfChanged(hotbarLabel, UiText.Get("ui.pack.belt", ("slot", selectedHotbarSlotIndex + 1),
+                ("maximum", inventory.HotbarSlotCount)));
             RefreshDetail();
             RefreshNeeds();
         }
@@ -158,7 +159,7 @@ namespace Blockiverse.UI
             string message = Busy ? "ui.status.inventory.waiting" : statusKey;
             hint.text = message != null ? UiText.Get(message) :
                 backpackSelection >= 0 && valid ? UiText.Get("ui.pack.again") :
-                guard > 0 ? UiText.Format("ui.pack.protect", guard) : UiText.Get("ui.pack.inspect");
+                guard > 0 ? UiText.Get("ui.pack.protect", ("amount", guard)) : UiText.Get("ui.pack.inspect");
             consume.style.display = food ? DisplayStyle.Flex : DisplayStyle.None;
             consume.text = UiText.Get(food && stack.ItemId != ItemId.FieldBandage && !ConsumableEffects.ReturnsFlask(stack.ItemId)
                 ? "ui.pack.eat" : "ui.action.inventory.use");

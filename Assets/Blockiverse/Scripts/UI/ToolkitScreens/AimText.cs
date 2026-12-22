@@ -131,14 +131,15 @@ namespace Blockiverse.UI
                     MenuActions.StationCrateScreen => "ui.aim.crate",
                     _ => "ui.wrist.pack"
                 };
-                return UiText.Format("ui.aim.open", UiText.Get(key));
+                return UiText.Get("ui.aim.open", ("name", UiText.Get(key)));
             }
             if (c.Drop != 0) return Item(aim.Pickup);
             if (c.Actor is { } actor)
             {
                 var spec = NpcCatalog.Get(actor.Kind);
                 return actor.Kind.Hostile()
-                    ? UiText.Format("ui.aim.health", spec.Name, actor.Hp, spec.Health) : spec.Name;
+                    ? UiText.Get("ui.aim.health", ("name", spec.Name), ("current", actor.Hp),
+                        ("maximum", spec.Health)) : spec.Name;
             }
             if (c.Site == UseVerb.RecoverPack) return UiText.Get("ui.aim.pack");
             if (c.Site == UseVerb.MarkExit) return UiText.Get("ui.aim.dock");
@@ -148,7 +149,8 @@ namespace Blockiverse.UI
                 var name = Item(GardenCatalog.Get(garden.Kind).Stock);
                 if (garden.Kind == GardenKind.RouteBoard && garden.Destination > 0 &&
                     garden.Destination <= NpcCatalog.Residents.Count)
-                    return UiText.Format("ui.aim.pair", name, NpcCatalog.Get(NpcCatalog.Residents[garden.Destination - 1]).Name);
+                    return UiText.Get("ui.aim.pair", ("name", name),
+                        ("detail", NpcCatalog.Get(NpcCatalog.Residents[garden.Destination - 1]).Name));
                 return name;
             }
             if (c.Block.HasValue || c.Solid.HasValue)
@@ -156,9 +158,9 @@ namespace Blockiverse.UI
                 string name = Block(c.Block ?? c.Solid);
                 if (aim.Decision.Hint != UseHint.None &&
                     (aim.Decision.Trigger != UseVerb.None || aim.Decision.Grip != TakeVerb.None))
-                    return UiText.Format("ui.aim.pair", name, Reason(aim));
+                    return UiText.Get("ui.aim.pair", ("name", name), ("detail", Reason(aim)));
                 if (NoDrop(aim))
-                    return UiText.Format("ui.aim.pair", name, MiningRequirement(aim));
+                    return UiText.Get("ui.aim.pair", ("name", name), ("detail", MiningRequirement(aim)));
                 return name;
             }
             return c.Resting ? UiText.Get("ui.aim.rest") : Item(c.Held.ItemId);
@@ -185,9 +187,10 @@ namespace Blockiverse.UI
                     _ => "ui.trigger.apply_tool"
                 });
             string text = Trigger(verb);
-            if (verb == UseVerb.Place) return UiText.Format("ui.aim.place", Block(aim.Context.SelectedBlock));
+            if (verb == UseVerb.Place) return UiText.Get("ui.aim.place",
+                ("name", Block(aim.Context.SelectedBlock)));
             if (verb is UseVerb.Eat or UseVerb.Drink && (aim.Context.Block.HasValue || aim.Context.Actor.HasValue))
-                return UiText.Format("ui.aim.use", text, Item(aim.Context.Held.ItemId));
+                return UiText.Get("ui.aim.use", ("action", text), ("name", Item(aim.Context.Held.ItemId)));
             return text;
         }
 

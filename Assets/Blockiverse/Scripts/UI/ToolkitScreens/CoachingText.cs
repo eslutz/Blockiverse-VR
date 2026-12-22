@@ -15,23 +15,23 @@ namespace Blockiverse.UI
             var move = one ? turn : ControllerScheme.Opposite(turn);
             const string prefix = "ui.coach.";
             string Side(Role hand) => UiText.Get(prefix + (hand == Role.Left ? "left" : "right"));
-            string Vertical(string suffix) => UiText.Format(prefix + suffix,
-                ControllerScheme.Face(turn, ControllerScheme.Lower),
-                ControllerScheme.Face(turn, ControllerScheme.Upper));
+            string Vertical(string suffix) => UiText.Get(prefix + suffix,
+                ("up", ControllerScheme.Face(turn, ControllerScheme.Lower)),
+                ("down", ControllerScheme.Face(turn, ControllerScheme.Upper)));
             string Button(string suffix, ControllerControl control) =>
-                UiText.Format(prefix + suffix + (one ? "_one" : ""), UiText.Get(control.LabelKey));
+                UiText.Get(prefix + suffix + (one ? "_one" : ""), ("button", UiText.Get(control.LabelKey)));
 
             return lesson switch
             {
-                Lesson.Move => UiText.Format(prefix + (settings != null &&
-                    settings.LocomotionMode == BlockiverseLocomotionMode.Glide ? "walk" : "teleport"), Side(move)),
-                Lesson.Turn => UiText.Format(prefix + "turn", Side(turn)),
+                Lesson.Move => UiText.Get(prefix + (settings != null &&
+                    settings.LocomotionMode == BlockiverseLocomotionMode.Glide ? "walk" : "teleport"), ("side", Side(move))),
+                Lesson.Turn => UiText.Get(prefix + "turn", ("side", Side(turn))),
                 Lesson.Wrist => UiText.Get(prefix + (one ? "wrist_one" : "wrist")),
                 Lesson.Take => Button("take", ControllerScheme.Grip),
                 Lesson.Use => Button("use", ControllerScheme.Trigger),
                 Lesson.Belt when one => UiText.Get(prefix + "belt_one"),
-                Lesson.Belt => UiText.Format(prefix + "belt", ControllerScheme.Face(move, ControllerScheme.Lower),
-                    ControllerScheme.Face(move, ControllerScheme.Upper)),
+                Lesson.Belt => UiText.Get(prefix + "belt", ("previous", ControllerScheme.Face(move, ControllerScheme.Lower)),
+                    ("next", ControllerScheme.Face(move, ControllerScheme.Upper))),
                 Lesson.Pack => UiText.Get(prefix + "pack"),
                 Lesson.Menu => UiText.Get(prefix + (one && turn == Role.Right ? "close" : "menu")),
                 Lesson.Swim => Vertical("swim"),

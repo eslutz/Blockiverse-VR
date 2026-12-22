@@ -70,17 +70,11 @@ namespace Blockiverse.Core
         // mask that deliberately excludes fluid — widening it reintroduces walking on water. It
         // excludes the passable layer for free, by never naming it.
         public const int VoxelGroundLayerMask = InteractionLayerMask;
-        // Ray targeting for the VR UI/teleport ray: block interaction, drink/bucket fill on water,
-        // and teleport landing. Water is a valid target for all three, so it is included here.
-        //
-        // Passable geometry is deliberately ABSENT: a teleport arc must pass THROUGH grass and
-        // land on the ground beneath it (vegetation ruleset §4a.4), which is the opposite of the
-        // deliberate water behaviour. Do not widen this constant to add vegetation — the
-        // bootstrapper bakes it into the rig prefab's teleport ray as well as the interaction ray.
-        public const int VrUiRaycastLayerMask = InteractionLayerMask | FluidLayerMask;
-        // Ray targeting for block interaction only (mine/place/harvest). Identical to the mask
-        // above plus passable geometry, so a plant can be targeted and harvested even though the
-        // teleport ray ignores it. This split is the whole reason it is a separate constant.
-        public const int VoxelInteractionRaycastLayerMask = VrUiRaycastLayerMask | PassableLayerMask;
+        // Teleport arcs cross passable vegetation and can land on water. The authored
+        // interaction rays cover every surface. At runtime the router narrows each
+        // pointer to world, world plus eligible panels, or panels alone.
+        public const int TeleportRaycastLayerMask = InteractionLayerMask | FluidLayerMask;
+        public const int VoxelInteractionRaycastLayerMask = TeleportRaycastLayerMask | PassableLayerMask;
+        public const int PointerRaycastLayerMask = VoxelInteractionRaycastLayerMask | PanelLayerMask;
     }
 }

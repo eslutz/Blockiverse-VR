@@ -198,7 +198,7 @@ namespace Blockiverse.Tests.EditMode
             {
                 XRRayInteractor ray = cameraOffset.Find(path)?.GetComponent<XRRayInteractor>();
                 Assert.That(ray, Is.Not.Null, path);
-                Assert.That((ray.raycastMask.value & BlockiverseProject.InteractionLayerMask), Is.Not.EqualTo(0),
+                Assert.That(ray.raycastMask.value, Is.EqualTo(BlockiverseProject.PointerRaycastLayerMask),
                     $"{path} should target voxel terrain and world-space UI.");
                 Assert.That((ray.raycastMask.value & BlockiverseProject.CompositionUiLayerMask), Is.EqualTo(0),
                     $"{path} should not target the unused composition UI layer for menu input.");
@@ -211,8 +211,9 @@ namespace Blockiverse.Tests.EditMode
         {
             var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(BlockiverseProject.AndroidUrpRendererPath);
             Assert.That(data, Is.Not.Null);
-            const int layer = BlockiverseProject.InteractionLayerMask;
-            Assert.That(data.opaqueLayerMask.value & layer, Is.EqualTo(layer), "Keep solid terrain in the ordinary pass.");
+            const int layer = BlockiverseProject.WorldUiRenderMask;
+            const int solid = BlockiverseProject.InteractionLayerMask;
+            Assert.That(data.opaqueLayerMask.value & solid, Is.EqualTo(solid), "Keep solid terrain in the ordinary pass.");
             Assert.That(data.transparentLayerMask.value & layer, Is.Zero, "Avoid rendering panels twice.");
             Assert.That(data.transparentLayerMask.value & BlockiverseProject.FluidLayerMask, Is.Not.Zero);
             var features = data.rendererFeatures.OfType<RenderObjects>()

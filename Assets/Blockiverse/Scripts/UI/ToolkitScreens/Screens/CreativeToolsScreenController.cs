@@ -495,7 +495,8 @@ namespace Blockiverse.UI
             BlockId source = world.GetBlock(cornerA.Value);
             BlockId replacement = hotbar.SelectedBlockId;
             var blocks = BlockRegistry.Default;
-            ConfirmThen(UiText.Format("ui.tools.replacing_with", blocks.Get(source).Name, blocks.Get(replacement).Name), () =>
+            ConfirmThen(UiText.Get("ui.tools.replacing_with", ("original", blocks.Get(source).Name),
+                ("replacement", blocks.Get(replacement).Name)), () =>
                 ReportEdit(UiText.Get(Keys.Replace), editService.Replace(world, min, max, source, replacement)));
         }
 

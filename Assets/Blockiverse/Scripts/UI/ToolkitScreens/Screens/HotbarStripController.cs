@@ -10,7 +10,8 @@ namespace Blockiverse.UI
 {
     // Index order matches the saved Belt and the host's ten selection slots.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/HotbarStrip.uxml",
-        445, 410, UiToolkitPlacementProfile.Wrist)]
+        WristLauncher.WidthPixels, WristLauncher.HeightPixels, UiToolkitPlacementProfile.Wrist,
+        PassiveTopPixels = WristLauncher.StatusPixels)]
     public sealed partial class HotbarStripController : UiToolkitScreenController
     {
         public const int SlotCount = 10;

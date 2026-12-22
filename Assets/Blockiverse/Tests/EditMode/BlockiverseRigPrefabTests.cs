@@ -736,7 +736,7 @@ namespace Blockiverse.Tests.EditMode
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath);
 
             Assert.That(prefab, Is.Not.Null);
-            AssertRayTargetsTerrainAndFluid(prefab.transform, "Interaction Ray", includesPassable: true);
+            AssertRayTargetsTerrainAndFluid(prefab.transform, "Interaction Ray", includesPassable: true, includesPanels: true);
 
             GameObject instance = Object.Instantiate(prefab);
 
@@ -1731,11 +1731,11 @@ namespace Blockiverse.Tests.EditMode
         // meadow lands on top of the grass instead of passing through to the ground
         // (vegetation ruleset §4a.4). Asserting a single mask for both is what previously let the
         // interaction ray silently lose vegetation.
-        static void AssertRayTargetsTerrainAndFluid(Transform rigRoot, string rayName, bool includesPassable)
+        static void AssertRayTargetsTerrainAndFluid(Transform rigRoot, string rayName, bool includesPassable, bool includesPanels = false)
         {
             int expected = includesPassable
-                ? BlockiverseProject.VoxelInteractionRaycastLayerMask
-                : BlockiverseProject.VrUiRaycastLayerMask;
+                ? includesPanels ? BlockiverseProject.PointerRaycastLayerMask : BlockiverseProject.VoxelInteractionRaycastLayerMask
+                : BlockiverseProject.TeleportRaycastLayerMask;
 
             foreach (string hand in new[] { "Left", "Right" })
             {

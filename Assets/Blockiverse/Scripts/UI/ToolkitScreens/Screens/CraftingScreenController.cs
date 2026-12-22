@@ -506,8 +506,8 @@ namespace Blockiverse.UI
             var material = !tool.IsEmpty && itemRegistry.TryGet(tool.ItemId, out var held)
                 ? MendBenchRepair.RepairMaterialForTier(held.ToolTier) : ItemId.None;
             repairHint.text = !material.IsNone && (preview.Succeeded || preview.FailureReason == RepairFailureReason.MissingRepairMaterial)
-                ? UiText.Format("ui.craft.mend", itemRegistry.Get(tool.ItemId).Name, itemRegistry.Get(material).Name,
-                    inventory.CountOf(material)) : BlockiverseLocalization.DisplayName(preview.FailureReason);
+                ? UiText.Get("ui.craft.mend", ("tool", itemRegistry.Get(tool.ItemId).Name),
+                    ("material", itemRegistry.Get(material).Name), ("count", inventory.CountOf(material))) : BlockiverseLocalization.DisplayName(preview.FailureReason);
         }
 
         void WaitForHost(SurvivalCommandResult command, ItemId output)

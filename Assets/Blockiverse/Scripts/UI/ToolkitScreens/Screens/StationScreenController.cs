@@ -539,7 +539,8 @@ namespace Blockiverse.UI
             }
             int held = survivalSync != null ? survivalSync.SelectedHotbarSlotIndex : -1;
             if (beltLabel != null)
-                beltLabel.text = held < 0 ? string.Empty : UiText.Format("ui.pack.belt", held + 1, Inventory.DefaultHotbarSlotCount);
+                beltLabel.text = held < 0 ? string.Empty : UiText.Get("ui.pack.belt", ("slot", held + 1),
+                    ("maximum", Inventory.DefaultHotbarSlotCount));
             slots.DrawPack(inv, itemRegistry, iconLibrary, pending == 0, held, marked);
             SlotNames.Refresh();
         }

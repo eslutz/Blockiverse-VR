@@ -85,7 +85,7 @@ namespace Blockiverse.UI
         public void ResetForNewWorld(string name = null)
         {
             config = new NewWorldConfig();
-            config.SetName(string.IsNullOrWhiteSpace(name) ? UiText.Format("ui.world.number", 1) : name);
+            config.SetName(string.IsNullOrWhiteSpace(name) ? UiText.Get("ui.world.number", ("count", 1)) : name);
             expanded = false;
             ShowOptions();
             config.RandomizeSeed(null);

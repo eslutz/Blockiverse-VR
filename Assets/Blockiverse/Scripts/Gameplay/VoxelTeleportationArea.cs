@@ -48,7 +48,7 @@ namespace Blockiverse.Gameplay
             float range = MaxStepHeight + body.skinWidth + .001f;
             target.y = surface + range;
             if (!Physics.Raycast(target, Vector3.down, out var hit, 2 * range,
-                    BlockiverseProject.VrUiRaycastLayerMask, QueryTriggerInteraction.Ignore) ||
+                    BlockiverseProject.TeleportRaycastLayerMask, QueryTriggerInteraction.Ignore) ||
                 !TryLanding(body, hit, out landing)) return false;
 
             // Require a clear corridor at the higher end of the step, even for

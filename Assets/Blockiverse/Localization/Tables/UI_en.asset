@@ -1575,8 +1575,7 @@ MonoBehaviour:
   - m_Id: 40431475042893827
     m_Localized: "{0}\xB0"
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 40431475042893828
     m_Localized: Dominant hand
     m_Metadata:
@@ -1617,27 +1616,10 @@ MonoBehaviour:
     m_Localized: Journal
     m_Metadata:
       m_Items: []
-  - m_Id: 40828000300240000
-    m_Localized: Survival mining
-    m_Metadata:
-      m_Items: []
-  - m_Id: 40828000300240001
-    m_Localized: Swing
-    m_Metadata:
-      m_Items: []
-  - m_Id: 40828000300240002
-    m_Localized: Trigger
-    m_Metadata:
-      m_Items: []
-  - m_Id: 40828000300240003
-    m_Localized: "Mine \xB7 Swing to strike"
-    m_Metadata:
-      m_Items: []
   - m_Id: 40435047621017600
     m_Localized: "Mine \xB7 {0} s"
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 40435047658766336
     m_Localized: No drops with this tool
     m_Metadata:
@@ -1645,8 +1627,7 @@ MonoBehaviour:
   - m_Id: 40435047658766337
     m_Localized: Tier {0} pickaxe for drops
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 40445941734260736
     m_Localized: No saved worlds yet
     m_Metadata:
@@ -1682,8 +1663,7 @@ MonoBehaviour:
   - m_Id: 40471012846682112
     m_Localized: "Smelting \xB7 {0} s"
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 40584309998698496
     m_Localized: Ambience Volume
     m_Metadata:
@@ -1765,54 +1745,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 41648307338821633
     m_Localized: NPC Memories
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195136335872
-    m_Localized: Show pointer in Survival
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861824
-    m_Localized: Arrange HUD
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861825
-    m_Localized: Inventory
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861826
-    m_Localized: Cancel
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861827
-    m_Localized: Time and place
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861828
-    m_Localized: Action hints
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861829
-    m_Localized: Point at a panel. Hold grip, move or tilt, then release.
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861830
-    m_Localized: Notifications
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861831
-    m_Localized: Pinned recipe
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861832
-    m_Localized: Reset
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861833
-    m_Localized: Save layout
-    m_Metadata:
-      m_Items: []
-  - m_Id: 41985195190861834
-    m_Localized: Vitals
     m_Metadata:
       m_Items: []
   - m_Id: 43499276741722112
@@ -1957,17 +1889,12 @@ MonoBehaviour:
     m_Localized: Nothing to take
     m_Metadata:
       m_Items: []
-  - m_Id: 43764212709539845
-    m_Localized: '{0} {1}'
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
   - m_Id: 43764212709539846
     m_Localized: Could not do that
     m_Metadata:
       m_Items: []
   - m_Id: 43764212709539847
-    m_Localized: '{0}   {1}/{2}'
+    m_Localized: '{name}   {current}/{maximum}'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -1988,7 +1915,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212709539852
-    m_Localized: '{0} open'
+    m_Localized: '{name} open'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -1997,12 +1924,12 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212709539854
-    m_Localized: "{0} \xB7 {1}"
+    m_Localized: "{name} \xB7 {detail}"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43764212709539855
-    m_Localized: '{0}%'
+    m_Localized: '{amount}%'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2023,7 +1950,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212709539860
-    m_Localized: Place {0}
+    m_Localized: Place {name}
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2032,7 +1959,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212709539862
-    m_Localized: "{0} \xB7 in your Journal"
+    m_Localized: "{name} \xB7 in your Journal"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2069,7 +1996,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212709539871
-    m_Localized: '{0} {1}'
+    m_Localized: '{action} {name}'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2118,7 +2045,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928452
-    m_Localized: '{0}   {1}'
+    m_Localized: '{button}   {action}'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2127,7 +2054,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928454
-    m_Localized: '{0} / {1}   Previous / next Belt slot'
+    m_Localized: '{previous} / {next}   Previous / next Belt slot'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2135,11 +2062,6 @@ MonoBehaviour:
     m_Localized: Either hand can use what you hold. Grip starts mining. Press again to stop.
     m_Metadata:
       m_Items: []
-  - m_Id: 43764212717928456
-    m_Localized: '{0} and {1}'
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
   - m_Id: 43764212717928457
     m_Localized: Click
     m_Metadata:
@@ -2148,13 +2070,8 @@ MonoBehaviour:
     m_Localized: Crouch or sink
     m_Metadata:
       m_Items: []
-  - m_Id: 43764212717928459
-    m_Localized: '{0} in the air to fly. Hold {1} to land.'
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
   - m_Id: 43764212717928460
-    m_Localized: Creative flight starts with {0} while airborne. Hold {1} to land.
+    m_Localized: Creative flight starts with {up} while airborne. Hold {down} to land.
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2347,7 +2264,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928508
-    m_Localized: '{0}%'
+    m_Localized: '{amount}%'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2380,7 +2297,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928516
-    m_Localized: "{0} \xB7 not installed"
+    m_Localized: "{name} \xB7 not installed"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2461,7 +2378,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928536
-    m_Localized: "{0} \xB7 {1}\xB0/s"
+    m_Localized: "{name} \xB7 {amount}\xB0/s"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2470,7 +2387,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928538
-    m_Localized: "{0} \xB7 {1}\xB0"
+    m_Localized: "{name} \xB7 {amount}\xB0"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2791,7 +2708,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43771626477404160
-    m_Localized: '{0} and {1} change what you hold.'
+    m_Localized: '{previous} and {next} change what you hold.'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2804,7 +2721,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735810
-    m_Localized: Press {0} in the air to fly. Hold {1} to land.
+    m_Localized: Press {up} in the air to fly. Hold {down} to land.
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2825,42 +2742,42 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735815
-    m_Localized: '{0} takes you up. {1} takes you down.'
+    m_Localized: '{up} takes you up. {down} takes you down.'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735816
-    m_Localized: "{0} takes \xB7 either hand"
+    m_Localized: "{button} takes \xB7 either hand"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735817
-    m_Localized: '{0} takes'
+    m_Localized: '{button} takes'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735818
-    m_Localized: Push the {0} stick forward. Release to land.
+    m_Localized: Push the {side} stick forward. Release to land.
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735819
-    m_Localized: Move the {0} stick sideways to turn.
+    m_Localized: Move the {side} stick sideways to turn.
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735820
-    m_Localized: "{0} uses \xB7 either hand"
+    m_Localized: "{button} uses \xB7 either hand"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735821
-    m_Localized: '{0} uses what you hold'
+    m_Localized: '{button} uses what you hold'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735822
-    m_Localized: Push the {0} stick to walk.
+    m_Localized: Push the {side} stick to walk.
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2881,7 +2798,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735827
-    m_Localized: World {0}
+    m_Localized: World {count}
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2890,7 +2807,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735829
-    m_Localized: "Flying \xB7 Hold {0} to land"
+    m_Localized: "Flying \xB7 Hold {down} to land"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2907,7 +2824,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379394
-    m_Localized: Belt {0} / {1}
+    m_Localized: Belt {slot} / {maximum}
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2952,7 +2869,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379405
-    m_Localized: "{0} \xB7 {1}"
+    m_Localized: "{name} \xB7 {action}"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2969,7 +2886,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379409
-    m_Localized: "Guard \xB7 {0}% less damage"
+    m_Localized: "Guard \xB7 {amount}% less damage"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2998,7 +2915,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379416
-    m_Localized: Trigger to store in {0}
+    m_Localized: Trigger to store in {name}
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -3031,7 +2948,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43781549537968128
-    m_Localized: At {0}
+    m_Localized: At {station}
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -3060,7 +2977,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43781549537968135
-    m_Localized: "{0} \xB7 {1} {2}/1"
+    m_Localized: "{tool} \xB7 {material} {count}/1"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -3125,7 +3042,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43784961398751242
-    m_Localized: Replace {0} with {1}?
+    m_Localized: Replace {original} with {replacement}?
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -3172,10 +3089,6 @@ MonoBehaviour:
         - id: 40426826512547840
         - id: 40426826537713664
         - id: 40426826537713665
-        - id: 40431475042893827
-        - id: 40435047621017600
-        - id: 40435047658766337
-        - id: 40471012846682112
         - id: 40620996288135168
         - id: 43748022050177028
         - id: 43748022050177030
@@ -3183,7 +3096,6 @@ MonoBehaviour:
         - id: 43748022050177036
         - id: 43748022050177038
         - id: 43748022050177046
-        - id: 43764212709539845
         - id: 43764212709539847
         - id: 43764212709539852
         - id: 43764212709539854
@@ -3193,8 +3105,6 @@ MonoBehaviour:
         - id: 43764212709539871
         - id: 43764212717928452
         - id: 43764212717928454
-        - id: 43764212717928456
-        - id: 43764212717928459
         - id: 43764212717928460
         - id: 43764212717928508
         - id: 43764212717928516

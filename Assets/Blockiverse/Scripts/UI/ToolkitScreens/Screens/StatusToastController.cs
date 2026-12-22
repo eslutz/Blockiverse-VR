@@ -274,7 +274,7 @@ namespace Blockiverse.UI
             {
                 var name = NpcCatalog.Get(animal.Kind).Name;
                 bool recorded = subscribedSync != null && subscribedSync.Journal?.Knows(animal.Kind) == true;
-                ShowTimedStatus(recorded ? UiText.Format("ui.aim.recorded", name) : name, StatusSeverity.Info);
+                ShowTimedStatus(recorded ? UiText.Get("ui.aim.recorded", ("name", name)) : name, StatusSeverity.Info);
             }
             else ShowTimedStatus(AimText.Reason(aim), StatusSeverity.Refused);
         }

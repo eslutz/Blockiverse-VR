@@ -209,19 +209,14 @@ namespace Blockiverse.Editor
             }
             else
             {
+                if (attribute.PassiveTopPixels < 0 || attribute.InputHeightPixels <= 0)
+                    throw new InvalidOperationException($"Invalid input surface on {attribute.PanelName}.");
                 collider = EnsureComponent<BoxCollider>(panelObject);
                 collider.size = new Vector3(
                     attribute.WidthPixels / UiToolkitPixelsPerUnit,
-                    attribute.HeightPixels / UiToolkitPixelsPerUnit,
+                    attribute.InputHeightPixels / UiToolkitPixelsPerUnit,
                     UiToolkitPanelColliderDepth);
-                collider.center = Vector3.zero;
-                if (attribute.PlacementProfile == UiToolkitPlacementProfile.Wrist)
-                {
-                    // Only the tile and Belt rows can take a ray. The status band has no collider.
-                    float height = WristLauncher.ActionHeight * 1000f / UiToolkitPixelsPerUnit;
-                    collider.center = Vector3.down * ((collider.size.y - height) * .5f);
-                    collider.size = new Vector3(collider.size.x, height, UiToolkitPanelColliderDepth);
-                }
+                collider.center = Vector3.down * (attribute.PassiveTopPixels * .5f / UiToolkitPixelsPerUnit);
                 collider.isTrigger = true;
                 // Routed screens start hidden; the controller enables the collider with input.
                 collider.enabled = false;

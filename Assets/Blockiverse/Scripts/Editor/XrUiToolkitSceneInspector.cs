@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Blockiverse.UI;
 using Blockiverse.UI.Toolkit;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -66,6 +67,10 @@ namespace Blockiverse.Editor
             {
                 PanelSettings settings = document.panelSettings;
                 Collider collider = document.GetComponent<Collider>();
+                var screen = document.GetComponent<UiToolkitScreenController>();
+                var declaration = screen == null ? null :
+                    (UiToolkitScreenAttribute)System.Attribute.GetCustomAttribute(
+                        screen.GetType(), typeof(UiToolkitScreenAttribute));
 
                 // Effective, not merely enabled: Collider.enabled stays true when its GameObject is
                 // deactivated, but a collider on an inactive object is not in the physics scene and
@@ -81,7 +86,8 @@ namespace Blockiverse.Editor
                     collider != null,
                     colliderIsEffective,
                     document.gameObject.layer,
-                    document.parentUI != null));
+                    document.parentUI != null,
+                    declaration != null && declaration.NonInteractive));
             }
 
             // A missing configuration is reported once, as PanelInputConfigurationMissing. Reporting
@@ -99,18 +105,12 @@ namespace Blockiverse.Editor
                 inputModule != null,
                 inputModule != null && inputModule.bypassUIToolkitEvents,
                 hasUiRay,
-                rayRaycastLayerMask,
+                configuration != null ? configuration.interactionLayers.value & rayRaycastLayerMask : rayRaycastLayerMask,
                 panels);
         }
 
-        // The mask the controller rays actually cast against, read from the rays themselves rather
-        // than assumed.
-        //
-        // `hasUiRay` is reported separately from the mask, because "no rig in this scene" and "a rig
-        // whose rays raycast Nothing" are different problems that both produce a mask of 0.
-        // Collapsing them lets a genuinely broken rig — enableUIInteraction on, raycastMask empty,
-        // so no panel on any layer is reachable — take the "unknown, do not judge" escape hatch and
-        // report clean.
+        // A panel must be reachable from either controller. A union would hide one
+        // broken ray. Keep an absent rig distinct from an empty intersection.
         public static int ResolveRayRaycastLayerMask(Scene scene, out bool hasUiRay)
         {
             int mask = 0;
@@ -121,8 +121,8 @@ namespace Blockiverse.Editor
                 if (!ray.enableUIInteraction)
                     continue;
 
+                mask = hasUiRay ? mask & ray.raycastMask.value : ray.raycastMask.value;
                 hasUiRay = true;
-                mask |= ray.raycastMask.value;
             }
 
             return mask;

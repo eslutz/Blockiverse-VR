@@ -301,35 +301,33 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                 "strip gives no feedback about");
         }
 
-        // ── Ray-mode picking ─────────────────────────────────────────────────
-        //
-        // ClickEvent dispatch needs a live panel, which EditMode does not build (the codebase
-        // convention — see InventoryScreenEditModeTests — is to drive the public seam the click
-        // callback calls, not the event itself). The click callbacks here discard their ClickEvent
-        // argument entirely, so invoking one directly with null exercises the exact wiring a real
-        // click produces without needing real dispatch.
-
         [Test]
         public void ClickingASlotSelectsIt()
         {
-            (HotbarStripController controller, _) = CreateStrip();
+            var (controller, root) = CreateStrip();
             controller.BindForTest(new Inventory());
-
-            var callbacks = (EventCallback<ClickEvent>[])typeof(HotbarStripController)
-                .GetField("slotClickCallbacks", BindingFlags.Instance | BindingFlags.NonPublic)
-                .GetValue(controller);
-
-            Assert.That(callbacks[3], Is.Not.Null,
-                "positive control: slot 3's callback must actually be registered");
-
-            callbacks[3].Invoke(null);
-            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(3),
-                "clicking slot 3 must select slot 3 — a closure bug here would select whichever " +
-                "index the loop variable last held, not the slot that was actually clicked");
-
-            callbacks[7].Invoke(null);
-            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(7),
-                "a second slot's callback must select ITS OWN index, not stay pinned to the first");
+            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            var host = new GameObject("Belt input test");
+            try
+            {
+                var document = host.AddComponent<UIDocument>();
+                document.panelSettings = settings;
+                document.rootVisualElement.Add(root);
+                Assert.That(root.panel, Is.Not.Null);
+                foreach (int index in new[] { 3, 7 })
+                {
+                    using var click = ClickEvent.GetPooled();
+                    var slot = Slot(root, index);
+                    click.target = slot;
+                    slot.SendEvent(click);
+                    Assert.That(controller.SelectedSlotIndex, Is.EqualTo(index));
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+                UnityEngine.Object.DestroyImmediate(settings);
+            }
         }
 
         // The collider is what actually stops a ray reaching a collapsed strip; nothing about the

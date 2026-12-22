@@ -209,7 +209,7 @@ namespace Blockiverse.Tests.PlayMode
                     Vector3.down,
                     out RaycastHit surfaceHit,
                     10.0f,
-                    BlockiverseProject.VrUiRaycastLayerMask);
+                    BlockiverseProject.TeleportRaycastLayerMask);
                 Assert.That(targetingHit, Is.True,
                     "The teleport/interaction ray mask must hit fluid so rays land on the water surface instead of punching through to the seabed.");
                 Assert.That(surfaceHit.collider.gameObject, Is.SameAs(waterSlab),

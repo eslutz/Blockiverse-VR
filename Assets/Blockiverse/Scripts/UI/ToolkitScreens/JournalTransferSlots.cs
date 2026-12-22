@@ -190,7 +190,8 @@ namespace Blockiverse.UI
                     ? UiText.Get("ui.pack.put_here") : UiText.Get("ui.pack.cancel_choice");
             if (stack.IsEmpty || !registry.TryGet(stack.ItemId, out var item)) return string.Empty;
             string verb = index >= Capacity ? UiText.Get("ui.pack.take") : action?.Invoke(Index(index), stack);
-            return string.IsNullOrEmpty(verb) ? item.Name : UiText.Format("ui.pack.intent", item.Name, verb);
+            return string.IsNullOrEmpty(verb) ? item.Name : UiText.Get("ui.pack.intent", ("name", item.Name),
+                ("action", verb));
         }
 
         public void DrawPack(Inventory inventory, ItemRegistry items, BlockiverseItemIconLibrary library,

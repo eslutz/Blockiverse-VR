@@ -76,7 +76,8 @@ namespace Blockiverse.UI
         protected override void OnShown() => Draw();
         static string T(string key) => UiText.Get("ui.guide." + key);
         static string Face(Role hand, ControllerControl control) => ControllerScheme.Face(hand, control);
-        static string Action(string name, string meaning) => UiText.Format("ui.guide.action", name, meaning);
+        static string Action(string name, string meaning) => UiText.Get("ui.guide.action", ("button", name),
+            ("action", meaning));
 
         void Draw()
         {
@@ -94,7 +95,8 @@ namespace Blockiverse.UI
             if (!single || turn == Role.Left) Diagram(Role.Left, turn == Role.Left, single, walk);
             if (!single || turn == Role.Right) Diagram(Role.Right, turn == Role.Right, single, walk);
             wrist.text = T("aim");
-            flight.text = UiText.Format("ui.guide.fly", Face(turn, ControllerScheme.Lower), Face(turn, ControllerScheme.Upper));
+            flight.text = UiText.Get("ui.guide.fly", ("up", Face(turn, ControllerScheme.Lower)),
+                ("down", Face(turn, ControllerScheme.Upper)));
         }
 
         void Diagram(Role hand, bool turns, bool single, bool walk)
@@ -122,7 +124,8 @@ namespace Blockiverse.UI
                 FaceLine(ControllerScheme.Lower);
                 FaceLine(ControllerScheme.Upper);
             }
-            else Line(UiText.Format("ui.guide.belt", Face(hand, ControllerScheme.Lower), Face(hand, ControllerScheme.Upper)));
+            else Line(UiText.Get("ui.guide.belt", ("previous", Face(hand, ControllerScheme.Lower)),
+                ("next", Face(hand, ControllerScheme.Upper))));
             if (left) Line(Action(UiText.Get(ControllerScheme.SystemMenu.LabelKey), T("open")));
             else if (single) Line(T("right_menu"));
 

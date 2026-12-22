@@ -29,6 +29,7 @@ namespace Blockiverse.UI.Toolkit
         DocumentColliderMissing,
         DocumentColliderNotRaycastable,
         HiddenDocumentStillRaycastable,
+        PassiveDocumentHasCollider,
     }
 
     public readonly struct XrUiToolkitFinding
@@ -62,7 +63,8 @@ namespace Blockiverse.UI.Toolkit
             bool hasCollider,
             bool colliderIsEffective,
             int colliderLayer,
-            bool isNested = false)
+            bool isNested = false,
+            bool passive = false)
         {
             Name = name;
             Visible = visible;
@@ -72,6 +74,7 @@ namespace Blockiverse.UI.Toolkit
             ColliderIsEffective = colliderIsEffective;
             ColliderLayer = colliderLayer;
             IsNested = isNested;
+            Passive = passive;
         }
 
         public string Name { get; }
@@ -95,6 +98,7 @@ namespace Blockiverse.UI.Toolkit
         // never gives a nested document a collider — UIDocument.UpdateWorldSpaceCollider returns
         // early when parentUI is set — so collider rules do not apply to it.
         public bool IsNested { get; }
+        public bool Passive { get; }
     }
 
     public readonly struct XrUiToolkitSceneState
@@ -141,8 +145,7 @@ namespace Blockiverse.UI.Toolkit
         // to mask == 0 lets a rig that can hit nothing report clean.
         public bool HasUiRay { get; }
 
-        // The Unity *physics* layer mask the controller rays cast against
-        // (BlockiverseProject.VrUiRaycastLayerMask). A panel collider outside this mask is unhittable.
+        // Physics layers shared by every UI-enabled ray and the panel input configuration.
         public int RayRaycastLayerMask { get; }
 
         public IReadOnlyList<XrUiToolkitPanelState> Panels { get; }
@@ -261,8 +264,8 @@ namespace Blockiverse.UI.Toolkit
                 findings.Add(new XrUiToolkitFinding(
                     XrUiToolkitIssue.UiRayRaycastsNothing,
                     null,
-                    "Every UI-enabled ray has an empty raycastMask, so no panel on any layer can be " +
-                    "pointed at."));
+                    "Panel input and the UI-enabled rays have no common physics layer. " +
+                    "Check each controller's raycastMask and the panel interaction layers."));
             }
         }
 
@@ -291,6 +294,16 @@ namespace Blockiverse.UI.Toolkit
             // finding a composed screen cannot clear.
             if (panel.IsNested)
                 return;
+
+            if (panel.Passive)
+            {
+                if (panel.HasCollider)
+                    findings.Add(new XrUiToolkitFinding(
+                        XrUiToolkitIssue.PassiveDocumentHasCollider,
+                        panel.Name,
+                        "Read-only displays must allow the pointer through. Remove the collider."));
+                return;
+            }
 
             if (!panel.HasCollider)
             {

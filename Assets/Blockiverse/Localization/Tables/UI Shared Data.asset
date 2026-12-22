@@ -1935,26 +1935,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224723640334
-  - m_Id: 40828000300240000
-    m_Key: ui.mining.method
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224946998000
-  - m_Id: 40828000300240001
-    m_Key: ui.mining.swing
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224946998001
-  - m_Id: 40828000300240002
-    m_Key: ui.mining.trigger
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224946998002
-  - m_Id: 40828000300240003
-    m_Key: ui.mining.prompt
-    m_Metadata:
-      m_Items:
-      - rid: 7453110224946998003
   - m_Id: 40435047621017600
     m_Key: ui.journal.mine
     m_Metadata:
@@ -2115,66 +2095,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110300775546882
-  - m_Id: 41985195136335872
-    m_Key: ui.comfort.survival_pointer
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215104
-  - m_Id: 41985195190861824
-    m_Key: ui.layout.arrange
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215105
-  - m_Id: 41985195190861825
-    m_Key: ui.layout.belt
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215106
-  - m_Id: 41985195190861826
-    m_Key: ui.layout.cancel
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215107
-  - m_Id: 41985195190861827
-    m_Key: ui.layout.clock
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215108
-  - m_Id: 41985195190861828
-    m_Key: ui.layout.hint
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215109
-  - m_Id: 41985195190861829
-    m_Key: ui.layout.hintline
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215110
-  - m_Id: 41985195190861830
-    m_Key: ui.layout.notice
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215111
-  - m_Id: 41985195190861831
-    m_Key: ui.layout.pin
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215112
-  - m_Id: 41985195190861832
-    m_Key: ui.layout.reset
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215113
-  - m_Id: 41985195190861833
-    m_Key: ui.layout.save
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215114
-  - m_Id: 41985195190861834
-    m_Key: ui.layout.vitals
-    m_Metadata:
-      m_Items:
-      - rid: 7453110321831215115
   - m_Id: 43499276741722112
     m_Key: ui.status.world.edge_near
     m_Metadata:
@@ -2345,11 +2265,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433019854853
-  - m_Id: 43764212709539845
-    m_Key: ui.aim.equip
-    m_Metadata:
-      m_Items:
-      - rid: 7453110433019854854
   - m_Id: 43764212709539846
     m_Key: ui.aim.failure
     m_Metadata:
@@ -2550,11 +2465,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433019854894
-  - m_Id: 43764212717928456
-    m_Key: ui.guide.buttons
-    m_Metadata:
-      m_Items:
-      - rid: 7453110433019854895
   - m_Id: 43764212717928457
     m_Key: ui.guide.click
     m_Metadata:
@@ -2565,11 +2475,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433019854897
-  - m_Id: 43764212717928459
-    m_Key: ui.guide.flight_short
-    m_Metadata:
-      m_Items:
-      - rid: 7453110433019854898
   - m_Id: 43764212717928460
     m_Key: ui.guide.fly
     m_Metadata:
@@ -5345,22 +5250,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Minimum pickaxe tier needed to collect this ore.
-    - rid: 7453110224946998000
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining method label.
-    - rid: 7453110224946998001
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining swing label.
-    - rid: 7453110224946998002
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining trigger label.
-    - rid: 7453110224946998003
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining prompt label.
     - rid: 7453110225627774976
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -5481,54 +5370,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Private pilot settings for reviewing and forgetting conversation notes.
-    - rid: 7453110321831215104
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Menus always show the pointer.
-    - rid: 7453110321831215105
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215106
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215107
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215108
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215109
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215110
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215111
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215112
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215113
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215114
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
-    - rid: 7453110321831215115
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Arrange HUD in Comfort settings.
     - rid: 7453110416461266944
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -5665,10 +5506,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest aim \xB7 empty"
-    - rid: 7453110433019854854
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: "Quest aim \xB7 equip"
     - rid: 7453110433019854855
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -5829,10 +5666,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest guide \xB7 both"
-    - rid: 7453110433019854895
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: "Quest guide \xB7 buttons"
     - rid: 7453110433019854896
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -5841,10 +5674,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest guide \xB7 down"
-    - rid: 7453110433019854898
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: "Quest guide \xB7 flight short"
     - rid: 7453110433019854899
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:

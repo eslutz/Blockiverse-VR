@@ -1304,20 +1304,6 @@ UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
             return (LayerMask)BlockiverseProject.FluidLayerMask;
         }
 
-        static LayerMask GetVrUiRaycastLayerMask()
-        {
-            return (LayerMask)BlockiverseProject.VrUiRaycastLayerMask;
-        }
-
-        // Interaction ray only â€” adds the passable layer so vegetation can be aimed at and mined.
-        // The teleport ray keeps GetVrUiRaycastLayerMask so its arc passes through grass to the
-        // ground beneath. Both values are BAKED into the rig prefab, so widening the wrong one here
-        // silently changes teleport behaviour on device.
-        static LayerMask GetVoxelInteractionRaycastLayerMask()
-        {
-            return (LayerMask)BlockiverseProject.VoxelInteractionRaycastLayerMask;
-        }
-
         static int GetInteractionLayerIndex()
         {
             int layer = LayerMask.NameToLayer(BlockiverseProject.InteractionLayerName);

@@ -18,8 +18,8 @@ namespace Blockiverse.Tests.EditMode
     // discriminating form is: same scene, ONE field changed, opposite verdicts.
     public sealed class XrUiToolkitConfigurationEditModeTests
     {
-        const int InteractionLayer = 10;
-        const int RaycastMask = 1 << InteractionLayer;
+        const int PanelLayer = 5;
+        const int RaycastMask = 1 << PanelLayer;
 
         static XrUiToolkitPanelState HealthyPanel(
             string name = "Panel",
@@ -27,7 +27,7 @@ namespace Blockiverse.Tests.EditMode
             bool worldSpace = true,
             bool hasCollider = true,
             bool colliderIsEffective = true,
-            int layer = InteractionLayer,
+            int layer = PanelLayer,
             bool isNested = false) =>
             new(name, visible, true, worldSpace, hasCollider, colliderIsEffective, layer, isNested);
 
@@ -156,11 +156,11 @@ namespace Blockiverse.Tests.EditMode
         {
             // Control: this exact panel IS condemned when a ray exists, so the pass below is
             // attributable to the absent ray and not to the panel being fine after all.
-            Assert.That(IssuesOf(HealthyScene(panels: new[] { HealthyPanel(layer: 5) })),
+            Assert.That(IssuesOf(HealthyScene(panels: new[] { HealthyPanel(layer: 10) })),
                 Does.Contain(XrUiToolkitIssue.DocumentColliderNotRaycastable));
             Assert.That(
                 IssuesOf(HealthyScene(hasUiRay: false, raycastMask: 0,
-                    panels: new[] { HealthyPanel(layer: 5) })),
+                    panels: new[] { HealthyPanel(layer: 10) })),
                 Does.Not.Contains(XrUiToolkitIssue.DocumentColliderNotRaycastable));
         }
 
@@ -184,15 +184,13 @@ namespace Blockiverse.Tests.EditMode
                 Does.Not.Contains(XrUiToolkitIssue.DocumentColliderMissing));
         }
 
-        // The specific trap this project has: the XRI sample puts panels on Unity layer 5 (UI), but
-        // Blockiverse's rays raycast against BlockiverseInteractable only. Copying the sample's
-        // layer produces a panel that renders perfectly and cannot be pointed at.
+        // World geometry and UI have independent physics layers.
         [Test]
         public void TheColliderLayerIsWhatDecidesRaycastability()
         {
-            Assert.That(IssuesOf(HealthyScene(panels: new[] { HealthyPanel(layer: 5) })),
+            Assert.That(IssuesOf(HealthyScene(panels: new[] { HealthyPanel(layer: 10) })),
                 Does.Contain(XrUiToolkitIssue.DocumentColliderNotRaycastable));
-            Assert.That(IssuesOf(HealthyScene(panels: new[] { HealthyPanel(layer: InteractionLayer) })),
+            Assert.That(IssuesOf(HealthyScene(panels: new[] { HealthyPanel(layer: PanelLayer) })),
                 Does.Not.Contains(XrUiToolkitIssue.DocumentColliderNotRaycastable));
         }
 
@@ -205,7 +203,7 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(
                 IssuesOf(HealthyScene(panels: new[]
-                    { HealthyPanel(visible: false, colliderIsEffective: false, layer: 5) })),
+                    { HealthyPanel(visible: false, colliderIsEffective: false, layer: 10) })),
                 Does.Contain(XrUiToolkitIssue.DocumentColliderNotRaycastable));
         }
 
@@ -289,7 +287,7 @@ namespace Blockiverse.Tests.EditMode
 
             // -1 is Unity's "Everything".
             Assert.That(
-                IssuesOf(HealthyScene(raycastMask: -1, panels: new[] { HealthyPanel(layer: 5) })),
+                IssuesOf(HealthyScene(raycastMask: -1, panels: new[] { HealthyPanel(layer: 10) })),
                 Does.Not.Contains(XrUiToolkitIssue.DocumentColliderNotRaycastable));
         }
 

@@ -92,7 +92,8 @@ namespace Blockiverse.UI
                 bool elsewhere = reason is CraftingFailureReason.MissingStation or CraftingFailureReason.TimedRecipeRequiresStation;
                 EnableInClassList("recipe--away", elsewhere);
                 location.style.display = elsewhere ? DisplayStyle.Flex : DisplayStyle.None;
-                location.text = elsewhere ? UiText.Format("ui.craft.at", BlockiverseLocalization.DisplayName(recipe.RequiredStation)) : string.Empty;
+                location.text = elsewhere ? UiText.Get("ui.craft.at",
+                    ("station", BlockiverseLocalization.DisplayName(recipe.RequiredStation))) : string.Empty;
                 craft.style.display = elsewhere ? DisplayStyle.None : DisplayStyle.Flex;
                 craft.text = UiText.Get("ui.journal.craft_count", ("count", recipe.Output.Count));
                 craft.SetEnabled(!waiting && reason == CraftingFailureReason.None);

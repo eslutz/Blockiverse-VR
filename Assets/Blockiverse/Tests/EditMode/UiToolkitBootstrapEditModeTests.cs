@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Blockiverse.Tests.EditMode
@@ -139,13 +140,13 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void PanelPickingUsesTheInteractionRayMaskAndIgnoresThePlayer()
+        public void PanelPickingUsesOnlyThePanelLayerAndIgnoresTheWorldAndPlayer()
         {
             GameObject root = CreateRoot("UI Toolkit");
             BlockiverseProjectBootstrapper.EnsureUiToolkitInfrastructure(root);
             var configuration = root.GetComponentInChildren<PanelInputConfiguration>(true);
             Assert.That(configuration.interactionLayers.value,
-                Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
+                Is.EqualTo(BlockiverseProject.PanelLayerMask));
             Assert.That(configuration.interactionLayers.value & 1, Is.Zero, "Player rig on Default");
         }
 
@@ -225,9 +226,6 @@ namespace Blockiverse.Tests.EditMode
             return pixelsPerUnit;
         }
 
-        // The trap: the XRI sample puts its panels on Unity layer 5 (UI), but this project's rays
-        // raycast against VrUiRaycastLayerMask only. A panel on the sample's layer renders and is
-        // unhittable, with nothing in the editor to show for it.
         [Test]
         public void GeneratedScreenPanelsSitOnTheLayerTheRaysActuallyCastAgainst()
         {
@@ -237,10 +235,10 @@ namespace Blockiverse.Tests.EditMode
                 {
                     Assert.That(
                         panel.gameObject.layer,
-                        Is.EqualTo(BlockiverseProject.InteractionLayerIndex),
+                        Is.EqualTo(BlockiverseProject.PanelLayerIndex),
                         panel.name);
                     Assert.That(
-                        BlockiverseProject.VrUiRaycastLayerMask & (1 << panel.gameObject.layer),
+                        BlockiverseProject.PointerRaycastLayerMask & (1 << panel.gameObject.layer),
                         Is.Not.Zero,
                         panel.name);
                 }
@@ -305,10 +303,13 @@ namespace Blockiverse.Tests.EditMode
                 {
                     var collider = panel.GetComponent<BoxCollider>();
 
-                    // NonInteractive strips ship no collider by design;
-                    // ScreenSceneBakeParityEditModeTests pins which panels those are.
-                    if (collider == null)
+                    UiToolkitScreenAttribute declaration = DeclarationOf(panel);
+                    if (declaration.NonInteractive)
+                    {
+                        Assert.That(panel.GetComponent<Collider>(), Is.Null, panel.name);
                         continue;
+                    }
+                    Assert.That(collider, Is.Not.Null, panel.name);
 
                     collidersChecked++;
                     UIDocument document = panel.GetComponent<UIDocument>();
@@ -323,7 +324,10 @@ namespace Blockiverse.Tests.EditMode
                         document.worldSpaceSize.y / pixelsPerUnit * panel.transform.localScale.y;
 
                     Assert.That(worldSize.x, Is.EqualTo(documentMetresWide).Within(0.001f), panel.name);
-                    Assert.That(worldSize.y, Is.EqualTo(documentMetresHigh).Within(0.001f), panel.name);
+                    float passive = declaration.PassiveTopPixels / pixelsPerUnit * panel.transform.localScale.y;
+                    Assert.That(worldSize.y, Is.EqualTo(documentMetresHigh - passive).Within(.001f), panel.name);
+                    Assert.That(collider.center.y * panel.transform.localScale.y,
+                        Is.EqualTo(-.5f * passive).Within(.001f), panel.name);
                 }
 
                 Assert.That(collidersChecked, Is.GreaterThan(0),
@@ -331,75 +335,47 @@ namespace Blockiverse.Tests.EditMode
             });
         }
 
-        // The end-to-end claim: what the bootstrapper generates is what the validator accepts.
-        // Without this the two could drift apart and each would keep passing its own tests.
-        //
-        // Interactive panels only. A NonInteractive strip ships without a collider on purpose
-        // (see UiToolkitScreenAttribute.NonInteractive), and the validator's collider rule exempts
-        // nothing, so feeding it one reports a finding that is the design rather than a defect.
         [Test]
         public void GeneratedConfigurationSatisfiesTheValidator()
         {
             WithBootScene(scene =>
             {
                 GameObject[] roots = scene.GetRootGameObjects();
-                int managerCount =
-                    roots.Sum(root => root.GetComponentsInChildren<XRUIToolkitManager>(true).Length);
-                PanelInputConfiguration[] configurations = roots
-                    .SelectMany(root => root.GetComponentsInChildren<PanelInputConfiguration>(true))
-                    .ToArray();
+                var configuration = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<PanelInputConfiguration>(true)).Single();
+                XRRayInteractor[] rays = roots.SelectMany(root =>
+                    root.GetComponentsInChildren<XRRayInteractor>(true))
+                    .Where(ray => ray.enableUIInteraction).ToArray();
+                Assert.That(rays, Has.Length.EqualTo(2));
+                Assert.That(configuration.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
 
-                Assert.That(configurations, Has.Length.EqualTo(1));
+                XrUiToolkitIssue[] Issues() => XrUiToolkitConfigurationValidator
+                    .Validate(XrUiToolkitSceneInspector.Capture(scene)).Select(f => f.Issue).ToArray();
+                Assert.That(Issues(), Is.Empty);
+                foreach (var ray in rays)
+                {
+                    LayerMask original = ray.raycastMask;
+                    Assert.That(original.value & BlockiverseProject.PanelLayerMask, Is.Not.Zero);
+                    ray.raycastMask = BlockiverseProject.VoxelInteractionRaycastLayerMask;
+                    Assert.That(Issues(), Does.Contain(XrUiToolkitIssue.UiRayRaycastsNothing), ray.name);
+                    ray.raycastMask = original;
+                }
 
-                List<UiToolkitScreenController> interactive = GeneratedScreenPanels(scene)
-                    .Where(panel => !DeclarationOf(panel).NonInteractive)
-                    .ToList();
+                configuration.interactionLayers = BlockiverseProject.InteractionLayerMask;
+                Assert.That(Issues(), Does.Contain(XrUiToolkitIssue.DocumentColliderNotRaycastable));
+                configuration.interactionLayers = BlockiverseProject.PanelLayerMask;
+                var panels = GeneratedScreenPanels(scene);
+                var interactive = panels.First(panel => !DeclarationOf(panel).NonInteractive).gameObject;
+                interactive.layer = BlockiverseProject.InteractionLayerIndex;
+                Assert.That(Issues(), Does.Contain(XrUiToolkitIssue.DocumentColliderNotRaycastable));
+                interactive.layer = BlockiverseProject.PanelLayerIndex;
+                Assert.That(Issues(), Is.Empty);
 
-                Assert.That(interactive, Is.Not.Empty,
-                    "No interactive screen panels found — positive control failed.");
-
-                XrUiToolkitSceneState StateWith(System.Func<UiToolkitScreenController, int> layerOf) =>
-                    new XrUiToolkitSceneState(
-                        managerCount,
-                        configurations.Length,
-                        configurations[0].panelInputRedirection ==
-                            PanelInputConfiguration.PanelInputRedirection.Never,
-                        configurations[0].processWorldSpaceInput,
-                        true,
-                        false,
-                        hasUiRay: true,
-                        BlockiverseProject.VrUiRaycastLayerMask,
-                        interactive.Select(panel =>
-                        {
-                            UIDocument document = panel.GetComponent<UIDocument>();
-                            var collider = panel.GetComponent<BoxCollider>();
-
-                            // Routed screens ship hidden, so each is judged as a hidden panel: its
-                            // collider must not be live until the controller shows it.
-                            return new XrUiToolkitPanelState(
-                                panel.gameObject.name,
-                                false,
-                                document.panelSettings != null,
-                                document.panelSettings != null &&
-                                    document.panelSettings.renderMode == PanelRenderMode.WorldSpace,
-                                collider != null,
-                                collider != null && collider.enabled &&
-                                    collider.gameObject.activeInHierarchy,
-                                layerOf(panel),
-                                document.parentUI != null);
-                        }).ToList());
-
-                Assert.That(
-                    XrUiToolkitConfigurationValidator.Validate(StateWith(panel => panel.gameObject.layer)),
-                    Is.Empty);
-
-                // Control: the same generated panels moved to the XRI sample's layer 5 MUST be
-                // condemned. Without this, "Is.Empty" above would pass equally if the layer rule
-                // had been deleted, and the layer is the single most likely thing to be wrong.
-                Assert.That(
-                    XrUiToolkitConfigurationValidator.Validate(StateWith(_ => 5))
-                        .Select(f => f.Issue).ToList(),
-                    Does.Contain(XrUiToolkitIssue.DocumentColliderNotRaycastable));
+                var passive = panels.First(panel => DeclarationOf(panel).NonInteractive).gameObject;
+                var blocker = passive.AddComponent<BoxCollider>();
+                Assert.That(Issues(), Does.Contain(XrUiToolkitIssue.PassiveDocumentHasCollider));
+                Object.DestroyImmediate(blocker);
+                Assert.That(Issues(), Is.Empty);
             });
         }
     }

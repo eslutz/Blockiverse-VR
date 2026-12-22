@@ -149,7 +149,7 @@ namespace Blockiverse.UI
             int value = Mathf.RoundToInt(Mathf.Clamp01(aim.Progress) * 100);
             if (painted == value) return;
             painted = value;
-            percent.text = UiText.Format("ui.aim.percent", value);
+            percent.text = UiText.Get("ui.aim.percent", ("amount", value));
             ring.MarkDirtyRepaint();
         }
 
@@ -186,8 +186,10 @@ namespace Blockiverse.UI
             // Keep both button silhouettes. Drop the text next to a glyph before
             // truncating the actual verb or the selected material.
             bool spell = a.Length + b.Length <= (a.Length > 0 && b.Length > 0 ? 9 : 15);
-            use.text = spell && a.Length > 0 ? UiText.Format("ui.aim.use", UiText.Get(ControllerScheme.Trigger.LabelKey), a) : a;
-            take.text = spell && b.Length > 0 ? UiText.Format("ui.aim.use", UiText.Get(ControllerScheme.Grip.LabelKey), b) : b;
+            use.text = spell && a.Length > 0 ? UiText.Get("ui.aim.use",
+                ("action", UiText.Get(ControllerScheme.Trigger.LabelKey)), ("name", a)) : a;
+            take.text = spell && b.Length > 0 ? UiText.Get("ui.aim.use",
+                ("action", UiText.Get(ControllerScheme.Grip.LabelKey)), ("name", b)) : b;
             bool compact = use.text.Length + take.text.Length > 17;
             use.EnableInClassList("mp-small", compact);
             take.EnableInClassList("mp-small", compact);

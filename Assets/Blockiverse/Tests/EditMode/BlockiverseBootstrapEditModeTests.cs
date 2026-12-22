@@ -158,7 +158,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(BlockiverseProject.VoxelInteractionRaycastLayerMask & BlockiverseProject.PassableLayerMask,
                 Is.Not.EqualTo(0),
                 "The interaction ray must reach passable vegetation or no plant can be targeted, mined or harvested.");
-            Assert.That(BlockiverseProject.VrUiRaycastLayerMask & BlockiverseProject.PassableLayerMask,
+            Assert.That(BlockiverseProject.TeleportRaycastLayerMask & BlockiverseProject.PassableLayerMask,
                 Is.EqualTo(0),
                 "The teleport/UI ray must NOT reach passable vegetation, or arcs land on top of grass instead of the ground beneath it.");
             Assert.That(BlockiverseProject.VoxelGroundLayerMask & BlockiverseProject.PassableLayerMask,
@@ -226,7 +226,7 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(BlockiverseProject.FluidLayerMask, Is.EqualTo(1 << BlockiverseProject.FluidLayerIndex),
                 "The fluid mask must address exactly the pinned fluid layer index.");
-            Assert.That(BlockiverseProject.VrUiRaycastLayerMask,
+            Assert.That(BlockiverseProject.TeleportRaycastLayerMask,
                 Is.EqualTo(BlockiverseProject.InteractionLayerMask | BlockiverseProject.FluidLayerMask),
                 "Ray targeting must cover terrain plus fluid: block edits, drink/bucket fill, and teleport landing all hit water.");
             Assert.That(BlockiverseProject.VoxelGroundLayerMask & BlockiverseProject.FluidLayerMask, Is.EqualTo(0),

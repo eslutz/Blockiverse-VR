@@ -1673,7 +1673,7 @@ MonoBehaviour:
   m_LiveConeCastDebugVisuals: 0
   m_RaycastMask:
     serializedVersion: 2
-    m_Bits: 41984
+    m_Bits: 42016
   m_RaycastTriggerInteraction: 1
   m_RaycastSnapVolumeInteraction: 0
   m_RaycastUIDocumentTriggerInteraction: 1
@@ -3666,7 +3666,7 @@ MonoBehaviour:
       m_Name: Inactive controller
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 9e2e007e-6423-4c13-9010-646c60b7c282
+      m_Id: 4eb43709-870b-426e-a630-961bb756acf0
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3681,7 +3681,7 @@ MonoBehaviour:
       m_Name: Turn
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: e60b3e88-36ec-4685-b4ff-2ee9a5e443d9
+      m_Id: 435c6d67-257e-4796-b0d1-50215d93346d
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3713,7 +3713,7 @@ MonoBehaviour:
       m_Name: Inactive controller
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 9e2e007e-6423-4c13-9010-646c60b7c282
+      m_Id: 4eb43709-870b-426e-a630-961bb756acf0
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3728,7 +3728,7 @@ MonoBehaviour:
       m_Name: Turn
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: e60b3e88-36ec-4685-b4ff-2ee9a5e443d9
+      m_Id: 435c6d67-257e-4796-b0d1-50215d93346d
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3822,7 +3822,7 @@ MonoBehaviour:
       m_Name: Up
       m_Type: 1
       m_ExpectedControlType: 
-      m_Id: 20badc5d-4612-4fa5-b106-30ed51d244f6
+      m_Id: 81095816-34e5-41d3-9bf1-60101a293a85
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3832,7 +3832,7 @@ MonoBehaviour:
       m_Name: Up Value
       m_Type: 0
       m_ExpectedControlType: Axis
-      m_Id: d029158f-b67b-4636-a9ee-08e702a68231
+      m_Id: 9afc68ad-86d9-4684-abe3-0be85c1645de
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -5265,7 +5265,7 @@ MonoBehaviour:
   m_LiveConeCastDebugVisuals: 0
   m_RaycastMask:
     serializedVersion: 2
-    m_Bits: 41984
+    m_Bits: 42016
   m_RaycastTriggerInteraction: 1
   m_RaycastSnapVolumeInteraction: 0
   m_RaycastUIDocumentTriggerInteraction: 1

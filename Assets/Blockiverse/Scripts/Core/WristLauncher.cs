@@ -35,7 +35,9 @@ namespace Blockiverse.Core
     public sealed class WristLauncher
     {
         public const float Arm = .60f, Release = .36f, ArmSeconds = .25f, DismissSeconds = .15f;
-        public const float Width = .445f, Height = .410f, ActionHeight = .270f;
+        public const int WidthPixels = 445, HeightPixels = 410, StatusPixels = 140;
+        public const float Width = WidthPixels * .001f, Height = HeightPixels * .001f;
+        public const float ActionHeight = (HeightPixels - StatusPixels) * .001f;
         public const float Offset = .17f;
         const float Look = .819152f;  // cos(35 degrees)
         const float Away = .573576f;  // cos(55 degrees)

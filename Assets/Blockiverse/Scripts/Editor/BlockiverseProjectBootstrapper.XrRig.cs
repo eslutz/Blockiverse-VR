@@ -348,9 +348,9 @@ namespace Blockiverse.Editor
             interactionRayObject.SetActive(true);
 
             XRRayInteractor interactionRay = EnsureComponent<XRRayInteractor>(interactionRayObject);
-            // Terrain + fluid + passable vegetation. The teleport ray below deliberately keeps the
-            // NARROWER mask so its arc passes through grass — see GetVoxelInteractionRaycastLayerMask.
-            BlockiverseRayDefaults.ConfigureInteractionRay(interactionRay, rayOrigin, GetVoxelInteractionRaycastLayerMask());
+            // Author both hands with the same capabilities. The rig applies the active
+            // screen's policy and each hand's entry state once play begins.
+            BlockiverseRayDefaults.ConfigureInteractionRay(interactionRay, rayOrigin, BlockiverseProject.PointerRaycastLayerMask);
             interactionRay.selectInput = MakeUnusedButtonReader(interactionRay.selectInput, "Select");
             interactionRay.activateInput = MakeUnusedButtonReader(interactionRay.activateInput, "Activate");
             interactionRay.uiPressInput = MakeButtonReader(
@@ -369,7 +369,7 @@ namespace Blockiverse.Editor
             XRRayInteractor teleportRay = EnsureComponent<XRRayInteractor>(teleportRayObject);
             // Terrain + fluid: the ray stops at the water surface so the player lands treading,
             // instead of the ray dying on an unregistered collider and teleport failing near water.
-            BlockiverseRayDefaults.ConfigureTeleportRay(teleportRay, rayOrigin, GetVrUiRaycastLayerMask());
+            BlockiverseRayDefaults.ConfigureTeleportRay(teleportRay, rayOrigin, BlockiverseProject.TeleportRaycastLayerMask);
             // Teleport on thumb-release: selectInput = thumbstick/y composite, OnSelectExited fires on release.
             teleportRay.selectInput = MakeButtonReader(
                 teleportRay.selectInput,

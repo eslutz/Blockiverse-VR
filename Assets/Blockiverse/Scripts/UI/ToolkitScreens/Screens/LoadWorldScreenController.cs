@@ -45,7 +45,7 @@ namespace Blockiverse.UI
                 foreach (var save in visible) used.Add(save.Name);
                 for (int i = 1; i <= used.Count + 1; ++i)
                 {
-                    string suggestion = UiText.Format("ui.world.number", i);
+                    string suggestion = UiText.Get("ui.world.number", ("count", i));
                     if (!used.Contains(suggestion)) return suggestion;
                 }
                 return NewWorldConfig.DefaultName;

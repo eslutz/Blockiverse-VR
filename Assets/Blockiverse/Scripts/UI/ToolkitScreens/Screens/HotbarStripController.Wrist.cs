@@ -145,7 +145,8 @@ namespace Blockiverse.UI
             tiles[1].SetEnabled(creative ? MenuController.CanOpenTools : survivalSync != null && survivalSync.Journal != null);
             if (creative)
                 flight.text = MenuController.Flying
-                    ? UiText.Format("ui.wrist.air", ControllerScheme.Face(Source?.TurnHand ?? Role.Right, ControllerScheme.Upper))
+                    ? UiText.Get("ui.wrist.air",
+                        ("down", ControllerScheme.Face(Source?.TurnHand ?? Role.Right, ControllerScheme.Upper)))
                     : UiText.Get("ui.wrist.grounded");
             else if (vitals != null)
             {
