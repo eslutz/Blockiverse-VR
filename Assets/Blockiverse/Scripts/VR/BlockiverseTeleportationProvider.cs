@@ -13,6 +13,24 @@ namespace Blockiverse.VR
     {
         BlockiverseInputRig rig;
 
+        // XRI places the origin directly. A gravity or movement transformation
+        // can follow it in the same queue, before the next physics tick. With
+        // auto-sync off, CharacterController.Move would start at the old pose.
+        sealed class Landing : XRBodyGroundPosition
+        {
+            public override void Apply(XRMovableBody body)
+            {
+                base.Apply(body);
+                Physics.SyncTransforms();
+            }
+        }
+
+        protected override void Awake()
+        {
+            base.Awake();
+            positionTransformation = new Landing();
+        }
+
         bool CanTeleport
         {
             get

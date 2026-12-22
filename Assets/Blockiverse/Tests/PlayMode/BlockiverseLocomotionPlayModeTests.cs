@@ -1442,11 +1442,21 @@ namespace Blockiverse.Tests.PlayMode
                 rig.LocomotionSuppressed = false;
                 yield return null;
                 Assert.That(origin.transform.position.x, Is.EqualTo(start.x).Within(0.01f));
+                int arrivals = 0;
+                teleport.locomotionEnded += _ =>
+                {
+                    arrivals++;
+                    // Gravity may queue a constrained move immediately after
+                    // XRI places the origin, with no physics tick in between.
+                    transformer.QueueTransformation(new XROriginMovement { motion = Vector3.down * .01f });
+                };
                 Assert.That(teleport.QueueTeleportRequest(destination), Is.True);
                 // The provider queues a transformation which XRI's body transformer
                 // applies in its own update. Check both delivery and absence of drift.
                 for (int i = 0; i < 2; ++i)
                     yield return null;
+                Assert.That(arrivals, Is.EqualTo(1));
+                Assert.That(teleport.positionTransformation.targetPosition, Is.EqualTo(destination.destinationPosition));
                 Assert.That(origin.transform.position.x, Is.EqualTo(start.x + 2f).Within(0.01f),
                     $"provider={teleport.locomotionState}, move={rig.CanUseHand(rig.ActiveMoveHand)}, " +
                     $"suspended={rig.InputSuspended}, suppressed={rig.LocomotionSuppressed}");
