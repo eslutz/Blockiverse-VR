@@ -38,7 +38,11 @@ namespace Blockiverse.Tests.EditMode
                 var before = files.ToDictionary(f => f, File.ReadAllBytes);
                 var result = service.Load(path);
                 Assert.That(result.Success, Is.EqualTo(flat), result.Error);
-                if (!flat) Assert.That(result.Error, Does.Contain("Create a new world"));
+                if (!flat)
+                {
+                    Assert.That(result.Error, Does.Contain("Create a new world"));
+                    Assert.Throws<IOException>(() => service.Save(path, "replacement", world));
+                }
                 Assert.That(Directory.GetFiles(path, "*", SearchOption.AllDirectories), Is.EquivalentTo(files));
                 foreach (string f in files) Assert.That(File.ReadAllBytes(f), Is.EqualTo(before[f]), f);
             }
@@ -2172,7 +2176,7 @@ namespace Blockiverse.Tests.EditMode
             var position = new BlockPosition(2, 2, 2);
             var service = new WorldSaveService(null, (source, target) =>
             {
-                if (source == regions + ".tmp")
+                if (Path.GetFileName(source) == "regions.tmp")
                     throw new IOException("Busy until after the deadline", unchecked((int)0x80070005));
                 Directory.Move(source, target);
             });
@@ -2184,12 +2188,13 @@ namespace Blockiverse.Tests.EditMode
                     Directory.Move(regions, regions + ".bak");
 
                 world.SetBlock(position, BlockRegistry.LumenLamp);
-                Assert.Throws<IOException>(() => service.Save(path, "Uncommitted", world));
+                Assert.Throws<IOException>(() => service.Save(path, "Uncommitted", world, worldTimeTicks: 42));
                 Assert.That(Directory.Exists(regions), Is.True);
                 var reader = new WorldSaveService();
                 WorldLoadResult loaded = reader.Load(path);
                 Assert.That(loaded.Success, Is.True, loaded.Error);
                 Assert.That(loaded.Data.WorldName, Is.EqualTo("Original"));
+                Assert.That(loaded.Data.WorldTimeTicks, Is.Zero, "Failed terrain swap must also roll back the clock.");
                 Assert.That(loaded.Data.ChangedBlocks.Single().CanonicalId, Is.EqualTo("glowwick"));
 
                 reader.Save(path, "Recovered", world);
@@ -2201,6 +2206,80 @@ namespace Blockiverse.Tests.EditMode
             {
                 DeleteIfExists(path);
             }
+        }
+
+        sealed class Daylight : Blockiverse.Npc.INpcEnvironment
+        {
+            public int LightAt(BlockPosition position) => 15;
+        }
+
+        [Test]
+        public void InterruptedGenerationNeverCombinesTerrainPopulationAndPossessions()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var settings = WorldGenerationSettings.CreateDefaultSurvivalTerrain();
+                var terrain = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+                var world = terrain.GenerateNewWorld();
+                var sim = new Blockiverse.Npc.NpcSimulation(world, BlockRegistry.Default,
+                    terrain.Sites, settings.SpawnPosition, new Daylight());
+                sim.Advance(220, .25f, new[] { new Blockiverse.Npc.NpcPlayer("local", settings.SpawnPosition, new Inventory()) });
+                var population = sim.Save();
+                var service = new WorldSaveService();
+                WorldSaveService.WorldSaveSnapshot Capture(int count)
+                {
+                    var bag = new Inventory();
+                    var stack = new ItemStack(ItemId.ClayLump, count);
+                    bag.SetSlot(0, stack);
+                    var store = new ContainerInventoryStore();
+                    store.GetOrCreate(new BlockPosition(1, 2, 3)).SetSlot(0, stack);
+                    world.SetBlock(new BlockPosition(3, 2, 4), count == 1 ? BlockRegistry.Glowwick : BlockRegistry.LumenLamp);
+                    population.players[0].Feelings(Blockiverse.Npc.NpcKind.Della).trust = count;
+                    return service.CaptureSnapshot(path, count.ToString(), world, bag, worldTimeTicks: 220 + count,
+                        additionalPlayerInventories: new[] { new WorldSavePlayerInventory("guest", bag) },
+                        containers: WorldSaveContainerMapper.BuildSavedContainers(store),
+                        extras: new WorldSaveExtras
+                        {
+                            Population = population, SharedCrateInventory = bag,
+                            Stations = new[] { new VxlwStation { X = 1, Y = 2, Z = 4, StationType = "ClayKiln",
+                                Inputs = new[] { WorldSaveStateMapper.ToSavedSlot(stack) } } }
+                        });
+                }
+                var old = Capture(1);
+                var next = Capture(2);
+                string[] Contents() => Directory.GetFiles(path, "*", SearchOption.AllDirectories)
+                    .Where(file => file != Path.Combine(path, "manifest.json"))
+                    .Select(file => file.Substring(path.Length) + File.ReadAllText(file)).OrderBy(x => x).ToArray();
+                service.Save(old);
+                var before = Contents();
+                int boundaries = 0;
+                service.TransactionBoundary = _ => boundaries++;
+                service.Save(next);
+                var after = Contents();
+                Assert.That(boundaries, Is.GreaterThan(15));
+                for (int stop = 1; stop <= boundaries; stop++)
+                {
+                    service.TransactionBoundary = null;
+                    service.Save(old);
+                    int step = 0;
+                    string interrupted = null;
+                    service.TransactionBoundary = name =>
+                    {
+                        if (++step != stop) return;
+                        interrupted = name;
+                        throw new IOException(name, unchecked((int)0x80070070));
+                    };
+                    Assert.Throws<IOException>(() => service.Save(next));
+                    var info = WorldSaveService.TryReadSaveInfo(path);
+                    bool committed = interrupted is "committed" or "cleanup";
+                    Assert.That(info?.Manifest.WorldName, Is.EqualTo(committed ? "2" : "1"), interrupted);
+                    var loaded = new WorldSaveService().Load(path);
+                    Assert.That(loaded.Success, Is.True, loaded.Error);
+                    Assert.That(Contents(), Is.EqualTo(committed ? after : before), interrupted);
+                }
+            }
+            finally { DeleteIfExists(path); }
         }
 
         static string CreateTempSavePath()
