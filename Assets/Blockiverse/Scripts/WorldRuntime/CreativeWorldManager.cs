@@ -76,6 +76,7 @@ namespace Blockiverse.Gameplay
             }
         }
         IVoxelWorldRenderer IMultiplayerWorldContext.Renderer => Presentation;
+        public string RequestedTextureSet { get; private set; } = BlockTextureSetIds.Default;
         public string TextureSet => BlockiverseTextureSelection.NormalizeToken(textureSet);
         public BlockPosition SpawnPosition => Settings != null ? Settings.SpawnPosition : new BlockPosition(0, 64, 0);
 
@@ -102,7 +103,9 @@ namespace Blockiverse.Gameplay
         // resolves to null on a dedicated server, where there is nothing to draw.
         public void SetTextureSet(string textureSetId)
         {
-            textureSet = BlockiverseTextureSelection.NormalizeToken(textureSetId);
+            var selection = BlockiverseTexturePackLibrary.Resolve(textureSetId);
+            RequestedTextureSet = selection.RequestedToken;
+            textureSet = selection.EffectiveToken;
             Presentation?.ApplyTextureSelection(textureSet);
         }
 

@@ -1,9 +1,24 @@
 using System;
 using System.Globalization;
+using System.Collections.Generic;
+using Blockiverse.UI.Toolkit;
 using Blockiverse.Core;
 
 namespace Blockiverse.UI
 {
+    static class TextureCatalog
+    {
+        public static void Populate(List<(string token, string name)> entries)
+        {
+            entries.Clear();
+            foreach (var id in BlockTextureSetIds.MenuOptions)
+                entries.Add((id, UiText.Get("ui.value.canonical." + id)));
+            BlockiverseTexturePackLibrary.EnsurePackRootExists();
+            foreach (var pack in BlockiverseTexturePackLibrary.Installed())
+                entries.Add((pack.Token, pack.Manifest.displayName));
+        }
+    }
+
     // Pending configuration for the New World menu (voxel_survival_menus §6.3). Selector fields cycle
     // through canonical option lists; the seed accepts text or a number (text is hashed to a numeric
     // seed). This is a pure model so the menu component and tests share the same logic.
@@ -14,15 +29,18 @@ namespace Blockiverse.UI
         static readonly string[] GameModeOptions = { "survival", "creative" };
         static readonly string[] DifficultyOptions = { "easy", "normal", "hard" };
         static readonly string[] WorldPresetOptions = WorldPresetIds.MenuOptions;
-        static readonly string[] TextureSetOptions = BlockTextureSetIds.MenuOptions;
+        readonly List<(string token, string name)> textures = new();
 
         int gameModeIndex = 0;     // survival
         int difficultyIndex = 1;   // normal
         int worldPresetIndex = 0;  // WorldPresetIds.SurvivalTerrain
-        int textureSetIndex = 0;   // BlockTextureSetIds.Default
+        int textureSetIndex;
 
         public NewWorldConfig(string seedText = null)
         {
+            TextureCatalog.Populate(textures);
+            string preference = BlockiverseTexturePackPreferences.Token;
+            textureSetIndex = Math.Max(0, textures.FindIndex(pair => pair.token == preference));
             SeedText = string.IsNullOrWhiteSpace(seedText) ? "0" : seedText.Trim();
         }
 
@@ -36,7 +54,9 @@ namespace Blockiverse.UI
         public const string CoreSize = WorldPresetIds.StreamedCoreSize;
         public string WorldSize => CoreSize;
         public string WorldPreset => WorldPresetOptions[worldPresetIndex];
-        public string TextureSet => TextureSetOptions[textureSetIndex];
+        public string TextureSet => textures[textureSetIndex].token;
+        public string TextureName => BlockiverseTextureSelection.IsPackToken(TextureSet)
+            ? textures[textureSetIndex].name : UiText.Get("ui.value.canonical." + TextureSet);
 
         // Numeric seed used by generation. A purely numeric seed is taken as-is; any other text is
         // hashed deterministically so text seeds are reproducible (§6.3 hashSeed).
@@ -54,7 +74,7 @@ namespace Blockiverse.UI
         public void CycleGameMode(bool forward = true) => gameModeIndex = Step(gameModeIndex, GameModeOptions.Length, forward);
         public void CycleDifficulty(bool forward = true) => difficultyIndex = Step(difficultyIndex, DifficultyOptions.Length, forward);
         public void CycleWorldPreset(bool forward = true) => worldPresetIndex = Step(worldPresetIndex, WorldPresetOptions.Length, forward);
-        public void CycleTextureSet(bool forward = true) => textureSetIndex = Step(textureSetIndex, TextureSetOptions.Length, forward);
+        public void CycleTextureSet(bool forward = true) => textureSetIndex = Step(textureSetIndex, textures.Count, forward);
 
         // Validates settings before world creation (§6.3): the name must be non-empty after trimming.
         public bool IsValid(out string error)

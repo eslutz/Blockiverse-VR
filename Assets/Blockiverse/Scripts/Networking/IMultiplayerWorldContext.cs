@@ -124,5 +124,6 @@ namespace Blockiverse.Networking
         // rendering is not simulation: nothing about which texture a peer draws can affect world
         // state, so there is nothing here that needs to agree.
         void SetTextureSet(string textureSetId);
+        string RequestedTextureSet { get; }
     }
 }

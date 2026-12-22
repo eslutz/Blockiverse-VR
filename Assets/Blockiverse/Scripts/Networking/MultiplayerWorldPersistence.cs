@@ -67,7 +67,6 @@ namespace Blockiverse.Networking
         // Never replicated. A joining client resolves its own textures from its local preference
         // (see MultiplayerChunkAuthoritySync.FinalizeSnapshot), so host and client may legitimately
         // render differently and no pack bytes are ever sent between players.
-        string worldTextureSet = BlockTextureSetIds.Default;
 
         public bool LastHostLoadAttempted { get; private set; }
         public bool LastHostLoadSucceeded { get; private set; }
@@ -242,11 +241,7 @@ namespace Blockiverse.Networking
             try
             {
                 GeneratedCreativeWorld generated = stagedHost?.Generated ?? WorldSaveGeneration.Regenerate(result.Data);
-                worldTextureSet = BlockiverseTextureSelection.NormalizeToken(result.Data.TextureSet);
-                // Resolve separately: the world manager gets what can be drawn, worldTextureSet
-                // keeps what was asked for.
-                worldManager.SetTextureSet(
-                    BlockiverseTexturePackLibrary.Resolve(worldTextureSet).EffectiveToken);
+                worldManager.SetTextureSet(result.Data.TextureSet);
                 worldManager.InitializeGeneratedWorld(
                     generated.Registry,
                     generated.Settings,
@@ -313,7 +308,6 @@ namespace Blockiverse.Networking
             worldDifficulty = result.Data.Difficulty ?? string.Empty;
             vitalsRuntime?.ConfigureDifficulty(worldDifficulty);
             worldPreset = string.IsNullOrWhiteSpace(result.Data.WorldPreset) ? DefaultWorldPreset : result.Data.WorldPreset;
-            worldTextureSet = BlockiverseTextureSelection.NormalizeToken(result.Data.TextureSet);
             if (!Application.isPlaying)
                 worldManager.Renderer?.RebuildAll();
             LastHostLoadSucceeded = true;
@@ -366,8 +360,7 @@ namespace Blockiverse.Networking
             try
             {
                 GeneratedCreativeWorld generated = stagedHost?.Generated ?? GenerateFreshWorld(FreshSettings());
-                worldTextureSet = BlockTextureSetIds.Default;
-                worldManager.SetTextureSet(worldTextureSet);
+                worldManager.SetTextureSet(Application.isBatchMode ? BlockTextureSetIds.Default : BlockiverseTexturePackPreferences.Token);
                 worldManager.InitializeGeneratedWorld(
                     generated.Registry,
                     generated.Settings,
@@ -396,7 +389,6 @@ namespace Blockiverse.Networking
             vitalsRuntime?.ConfigureDifficulty(worldDifficulty);
             vitalsRuntime?.ResetVitalsToFull();
             worldPreset = WorldPresetIds.Normalize(FreshWorldOverride?.Preset);
-            worldTextureSet = BlockTextureSetIds.Default;
             if (!Application.isPlaying)
                 worldManager.Renderer?.RebuildAll();
             BlockiverseLog.Info(
@@ -656,7 +648,7 @@ namespace Blockiverse.Networking
                 containers: WorldSaveContainerMapper.BuildSavedContainers(worldManager.ContainerStore),
                 difficulty: worldDifficulty,
                 worldPreset: worldPreset,
-                textureSet: worldTextureSet,
+                textureSet: worldManager.RequestedTextureSet,
                 extras: BuildSaveExtras(),
                 additionalPlayerInventories: survivalSync?.BuildPersistedPlayerInventories());
         }

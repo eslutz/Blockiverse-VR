@@ -511,6 +511,10 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Directory.Exists(duplicate) || Directory.Exists(renamed), Is.False);
 
             var service = new WorldSaveService();
+            Assert.Throws<IOException>(() => service.Save(source, "Bad", CreateFlatBuilderWorld(seed: 6104),
+                gameMode: "creative", worldPreset: "flat_builder"));
+            Assert.That(File.ReadAllText(Path.Combine(source, "manifest.json")), Is.EqualTo("{}"));
+            source = Path.Combine(tempRoot, "Valid.vxlworld");
             service.Save(source, "Home", CreateFlatBuilderWorld(seed: 6104),
                 gameMode: "creative", worldPreset: "flat_builder");
             Assert.That(WorldSaveService.TryDuplicateSave(source, Path.Combine(source, "Nested.vxlworld"), "Bad"), Is.False);

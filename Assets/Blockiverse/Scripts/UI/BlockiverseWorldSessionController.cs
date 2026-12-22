@@ -56,8 +56,8 @@ namespace Blockiverse.UI
         // back by the very next autosave, so a pack the player had merely moved or not yet
         // reinstalled would be permanently forgotten -- and they would only find out after
         // reinstalling it and seeing the world ignore it.
-        string requestedTextureToken = BlockTextureSetIds.Default;
-        string effectiveTextureToken = BlockTextureSetIds.Default;
+        public string SelectedTexture => worldManager != null && worldManager.World != null &&
+            !BlockiverseRuntimeState.InTitleWorld ? worldManager.RequestedTextureSet : BlockiverseTexturePackPreferences.Token;
 
         // Set on load when a pack could not be honoured; consumed once gameplay is on screen,
         // because a toast raised before EnterGameplay would be shown behind the loading screen.
@@ -279,8 +279,6 @@ namespace Blockiverse.UI
             BindSaveTarget(null, null);
             currentDifficulty = string.Empty;
             currentWorldPreset = WorldPresetIds.SurvivalTerrain;
-            requestedTextureToken = BlockTextureSetIds.Default;
-            effectiveTextureToken = BlockTextureSetIds.Default;
             lastSaveTime = 0.0f;
 
             if (worldManager != null)
@@ -336,8 +334,6 @@ namespace Blockiverse.UI
             BindSaveTarget(null, null);
             currentDifficulty = string.Empty;
             currentWorldPreset = WorldPresetIds.SurvivalTerrain;
-            requestedTextureToken = BlockTextureSetIds.Default;
-            effectiveTextureToken = BlockTextureSetIds.Default;
             lastSaveTime = 0.0f;
             RefreshSaveList();
             return true;
@@ -507,7 +503,7 @@ namespace Blockiverse.UI
                 difficulty: currentDifficulty,
                 worldPreset: currentWorldPreset,
                 // The requested token, never the effective one -- see the field comments.
-                textureSet: requestedTextureToken,
+                textureSet: worldManager.RequestedTextureSet,
                 extras: BuildSaveExtras(respawnDeadPlayer));
         }
 
@@ -1160,11 +1156,9 @@ namespace Blockiverse.UI
         {
             BlockiverseTextureResolution resolution = BlockiverseTexturePackLibrary.Resolve(token);
 
-            requestedTextureToken = resolution.RequestedToken;
-            effectiveTextureToken = resolution.EffectiveToken;
             pendingTextureNotice = resolution.FellBack ? resolution : null;
 
-            worldManager.SetTextureSet(effectiveTextureToken);
+            worldManager.SetTextureSet(resolution.RequestedToken);
         }
 
         /// <summary>
