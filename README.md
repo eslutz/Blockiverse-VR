@@ -4,6 +4,9 @@ Blockiverse is a voxel sandbox for Meta Quest 3 and Quest 3S. Build in Creative,
 
 See the [private beta review](docs/store-submission/beta-readiness-2026-12-13.md), [release checklist](docs/store-submission/checklist.md) and [validation guide](docs/testing/README.md).
 
+Check [player capabilities by session and build](docs/architecture/player-capabilities.md)
+before testing a new release or connecting to a server.
+
 ## Target
 
 - Primary platforms: Meta Quest 3 and Meta Quest 3S

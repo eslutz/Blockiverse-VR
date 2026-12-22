@@ -2254,27 +2254,17 @@ residents in plain C# and validates actions against the live world. Gameplay wor
 Start with [Nell's workday](../testing/resident-workday.md) and use the same
 [three scenarios and scorecard](../testing/resident-benchmark.md) throughout.
 
-1. **Offline Alpha.** Ship protocol 10 for both clients and servers. Keep authored
-   interactions available offline. Require all ten residents' new recordings,
-   timing, approvals and packaged keys before release. Both Quest workflows
-   check this. Eric reviews the change before a merge can trigger distribution.
-2. **Freeze the source.** After the signed Alpha passes package checks, use its
-   workflow receipt to identify the exact source commit and content digests.
-   Start two independent pilot branches from that commit. Track channel status,
-   automated checks and Eric's separate wearer sessions independently.
-3. **OpenAI pilot.** Compare the local cast with text replies against native
-   Realtime in one owner-only package with a shared spending limit.
-4. **Local pilot.** Compare PersonaPlex and a modular local stack. Only the
-   existing Meta eligibility check may go online before entry. Keep speech,
-   memory and models local. Block external traffic for the whole visit and end
-   the visit if renewed eligibility is needed.
+1. **Offline Alpha.** Ship protocol 11 together on clients and servers.
+   Verify authored interactions, recordings, timing and packaged keys for
+   all ten residents. Require review before a merge can trigger distribution.
+2. **Verify the source.** Match the signed Alpha's commit, signer, artifact
+   digest and upload receipt. After release, [check workshops, lights and
+   sleep on Quest](../testing/living-settlements.md#workshop-night-and-furniture-checks).
+3. **Combined pilot.** Refresh the existing private app from that exact commit.
+   Preserve OpenAI Realtime, MiniCPM-o with Kokoro and PersonaPlex. Keep
+   [packaging](../architecture/player-capabilities.md) separate from
+   optional wearer sessions, provider calls and local isolation checks.
 
-The proposed app suffixes are `.openaipilot` (USB 8749) and
-`.personaplexpilot` (8748). Confirm each is free before provisioning.
-Leave older Voice and Realtime installations, profiles and tunnels alone.
-
-Before release, [check the workshops, distant lights and sleep on Quest](../testing/living-settlements.md#workshop-night-and-furniture-checks)
-and follow [the NPC plan](../proposals/npc-review/plan.md) for the next steps.
 Broader difficulty settings, status effects, biomes and dungeons remain future work.
 
 ### Deliverable

@@ -10,6 +10,15 @@ Blockiverse VR uses trunk-based development.
 - There are no long-lived release branches.
 - GitHub should automatically delete head branches after pull requests merge.
 
+For the [protocol 11 candidate](player-capabilities.md) use one integration
+PR, the complete licensed validation receipt and final review before merge.
+A push to main triggers the signed Alpha automatically. Verify its commit,
+version code, signing identity, APK hash and upload receipt before installing
+that artifact. Do not dispatch another upload for the same change. Keep
+physical Quest checks and the private pilot refresh after the verified
+release. The separate pilot uses the exact released main commit and retains
+its application ID and signer.
+
 Release channels use SemVer-derived Android `versionName` values.
 `ProjectSettings/BlockiverseVersion.txt` is the SemVer base version source; see
 [ADR 0005](../adr/0005-release-versioning.md).

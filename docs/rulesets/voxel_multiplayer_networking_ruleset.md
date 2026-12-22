@@ -702,7 +702,7 @@ waiting for.
 Guests accept the host's world mode on join and resync. In Creative they have
 Blocks, flight and their own edit history. Only the world owner controls the
 environment. Region edits require offline play. A Survival world restores
-inventory, consumption and vitals. No guest can switch modes voluntarily.
+inventory, consumption and vitals. The world mode applies to everyone. See the [session permissions](../architecture/player-capabilities.md).
 
 | Action | Host | Client |
 |---|---|---|

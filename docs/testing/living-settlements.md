@@ -37,7 +37,7 @@ For the Alpha 55 regressions, include EditMode `NpcReactionTests` and `VisitTest
 
 `FourDaysOfWorkAcrossSettlements` runs four dawn-to-dawn cycles in each 384 × 128 × 384 world on seeds 123, 42 and 6401. To repeat the extended soak, use the same fixture with seeds 987059828, 2051597057, 456044278, 638924432, 81065019, 1338449596, 1179280838, 74775441, 1679264085 and 1191885267. Check all 19 productive roles, the three daily handoffs, Ben's route-board stock and planks, and the population save after each day.
 
-In clear night air view a campfire and lamps from 64 m with over 24 closer emitters. Approach and retreat with a held wick, check both eyes, cover the source and extinguish it. Check that the surface glow persists when the point light changes owner. Compare with a storm. Record 72 Hz frame stability and p95 extra host CPU on the NPC tick with 64 actors. Target 0.5 ms or less. Keep the optional native navigation trial off by default pending those measurements.
+In clear night air view a campfire and lamps from 64 m with over 24 closer emitters. Approach and retreat with a held wick, check both eyes, cover the source and extinguish it. Check that the surface glow persists when the point light changes owner. Compare with a storm. Record 72 Hz frame stability and p95 extra host CPU on the NPC tick with 64 actors. Target 0.5 ms or less. Measure the deterministic host voxel routes on editable terrain. Use the [resident acceptance fixtures](alpha55-residents.md) for deferred paths, blocked entrances and recovery.
 
 ## Repeatable checks
 

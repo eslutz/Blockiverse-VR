@@ -54,6 +54,10 @@ Up and Down face buttons. Push vertically to move, horizontally to turn, and ful
 forward in Walk to run. Centre between actions. Click at centre to summon the wrist
 menu and choose any Belt slot there. There is no strafe in this mode. Keep menus
 usable from the available controller if the stored choice is disconnected.
+The spare can point, select and scroll to change the controller preference.
+World actions require an explicit choice of a tracked controller, centred
+sticks and released buttons. See [session permissions](../architecture/player-capabilities.md)
+for actions exposed by each world mode.
 
 ### 2.2 Modal Priority
 

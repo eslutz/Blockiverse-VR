@@ -12,6 +12,9 @@ See [Grove art and gameplay review](grove-art-review.md) for texture pack
 archives, paired tool views, stereo recording and checks for snow, lights
 and liquids.
 
+Use the [protocol 11 capability table](../architecture/player-capabilities.md)
+for session permissions, control recovery and release verification.
+
 ## C# diagnostics and review receipts
 
 Use `scripts/unity/run-local-validation.sh` with a licensed editor. It checks
@@ -40,6 +43,13 @@ edits. Serialized fields and Unity callbacks can have external callers.
 Keep those entry points, and edit generators or package inputs when
 generated files or vendor code need correction. No suppression applies to
 the project as a whole.
+
+Unity's compilation pipeline checks the actual Editor assembly set and the
+Android player assembly set without tests. Select Android for the build
+check. Player scripts must receive `UNITY_ANDROID` and exclude `UNITY_EDITOR`.
+The build also rejects Editor and test assemblies in the player. Hosted
+checks validate prefab references for Quest and Linux server configurations.
+Run both checks when changing assembly references or scripting symbols.
 
 ## Survival mining on Quest
 
@@ -441,7 +451,7 @@ because Android rejects only a LOWER code, never an equal one.
 
 Match both the application version and the wire protocol on the host and guest.
 A matching `Application.version` alone is insufficient. This revision uses
-protocol 10. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
+protocol 11. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
 
 The scripted entry point is
 `Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`.
