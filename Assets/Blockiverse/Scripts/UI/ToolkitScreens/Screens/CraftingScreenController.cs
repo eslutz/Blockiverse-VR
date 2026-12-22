@@ -383,6 +383,11 @@ namespace Blockiverse.UI
             return result;
         }
 
+        static string FailureText(SurvivalCommandResult command) =>
+            command.CraftingFailureReason == CraftingFailureReason.None
+                ? AimText.Refused(command.FailureReason)
+                : BlockiverseLocalization.DisplayName(command.CraftingFailureReason);
+
         CraftingResult TryCraftAuthoritative(CraftingRecipe recipe)
         {
             SurvivalCommandResult command = survivalSync.TrySubmitCraft(recipe.Output.ItemId, EffectiveStationFor(recipe), out bool sentToHost);
@@ -400,7 +405,7 @@ namespace Blockiverse.UI
                     UiText.Format(
                         CannotCraftKey,
                         itemRegistry.Get(recipe.Output.ItemId).Name,
-                        BlockiverseLocalization.DisplayName(command.CraftingFailureReason)),
+                        FailureText(command)),
                     StatusTone.Refused);
             Refresh();
             if (!sentToHost)
@@ -409,9 +414,10 @@ namespace Blockiverse.UI
             if (command.Accepted)
                 CraftingChanged?.Invoke();
 
-            return acceptedOrPending
-                ? CraftingResult.Success()
-                : CraftingResult.Failure(command.CraftingFailureReason, recipe.Output.ItemId);
+            if (acceptedOrPending) return CraftingResult.Success();
+            var reason = command.CraftingFailureReason;
+            return CraftingResult.Failure(reason == CraftingFailureReason.None
+                ? CraftingFailureReason.CommandRejected : reason, recipe.Output.ItemId);
         }
 
         public bool TryRepairHeldTool(int toolSlotIndex = -1)
@@ -434,7 +440,7 @@ namespace Blockiverse.UI
                     SetStatus(
                         UiText.Format(
                             CannotRepairKey,
-                            BlockiverseLocalization.DisplayName(command.FailureReason)),
+                            FailureText(command)),
                         StatusTone.Refused);
                 Refresh();
                 if (!sentToHost)
@@ -538,9 +544,7 @@ namespace Blockiverse.UI
             }
             else
             {
-                string reason = result.CraftingFailureReason != CraftingFailureReason.None
-                    ? BlockiverseLocalization.DisplayName(result.CraftingFailureReason)
-                    : BlockiverseLocalization.DisplayName(result.FailureReason);
+                string reason = FailureText(result);
                 SetStatus(craft ? UiText.Format(CannotCraftKey, itemRegistry.Get(pendingOutput).Name, reason)
                     : UiText.Format(CannotRepairKey, reason), StatusTone.Refused);
             }

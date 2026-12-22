@@ -10,7 +10,10 @@ namespace Blockiverse.Survival
         OutputBlocked,
         // Timed (kiln/forge) recipes run on the fueled SmeltingStationModel, never as an
         // instant craft — rejecting here closes the fuel/time bypass for every caller.
-        TimedRecipeRequiresStation
+        TimedRecipeRequiresStation,
+        // A command can be refused before the recipe is evaluated. The
+        // command result retains the specific authority or transport reason.
+        CommandRejected
     }
 
     public readonly struct CraftingResult
