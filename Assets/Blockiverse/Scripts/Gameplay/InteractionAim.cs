@@ -35,6 +35,23 @@ namespace Blockiverse.Gameplay
         public BlockPosition? Contact;
         public float Progress;
 
+        // XRI supplies the nearest physical obstruction. Logical targets can
+        // only shorten that segment. PhysX misses a collider enclosing the
+        // controller and Bounds.IntersectRay can return a negative entry there.
+        // Use the midpoint of the visible interior, never a hit behind the hand.
+        public static bool TryVolumeHit(in Bounds volume, Ray ray, float limit, out float distance)
+        {
+            if (!volume.Contains(ray.origin))
+                return volume.IntersectRay(ray, out distance) && distance > 0 && distance < limit;
+
+            float outside = volume.size.magnitude + .01f;
+            var reverse = new Ray(ray.GetPoint(outside), -ray.direction);
+            distance = 0;
+            if (!volume.IntersectRay(reverse, out float back)) return false;
+            distance = .5f * Mathf.Min(outside - back, limit);
+            return distance > 0;
+        }
+
         public BlockPosition? Outline => Contact ??
             (Context.Solid.HasValue && Context.Drop == 0 ? Context.TakeTarget : (BlockPosition?)null);
 

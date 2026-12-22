@@ -143,7 +143,7 @@ namespace Blockiverse.Gameplay
                 if (verb == UseVerb.None) continue;
                 var center = new Vector3(at.X + .5f, at.Y + 1.35f, at.Z + .5f);
                 var bounds = new Bounds(center, new Vector3(.36f, .72f, .36f));
-                if (!bounds.IntersectRay(ray, out float distance) || distance >= limit) continue;
+                if (!InteractionAim.TryVolumeHit(bounds, ray, limit, out float distance)) continue;
                 limit = distance;
                 action = verb;
                 cell = at;

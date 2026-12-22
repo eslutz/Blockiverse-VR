@@ -1,4 +1,5 @@
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
@@ -7,6 +8,22 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ControllerSchemeTests
     {
+        [Test]
+        public void AControllerInsideATargetUsesOnlyTheForwardUnobstructedSegment()
+        {
+            var path = new Ray(new Vector3(180.5f, 66.26f, 216.5f), Vector3.down);
+            var volume = new Bounds(new Vector3(180.5f, 65.815f, 216.5f), new Vector3(.66f, 1.63f, .66f));
+            Assert.That(InteractionAim.TryVolumeHit(volume, path, 1.26f, out var depth), Is.True);
+            var trace = new BlockiverseRayDefaults.PointerTrace(path, 1.26f, default);
+            Assert.That(trace.Consider(path.GetPoint(depth)), Is.True);
+            Assert.That(trace.Range, Is.InRange(.62f, .64f));
+            Assert.That(InteractionAim.TryVolumeHit(volume, path, .04f, out depth), Is.True);
+            Assert.That(depth, Is.GreaterThan(0).And.LessThan(.04f));
+            Assert.That(InteractionAim.TryVolumeHit(volume, path, 0, out _), Is.False);
+            Assert.That(InteractionAim.TryVolumeHit(volume, new Ray(path.GetPoint(2), Vector3.down),
+                3, out _), Is.False);
+        }
+
         [Test]
         public void VolumeContactsOnlyShortenTheBeamAndTheDotStaysOnItsAxis()
         {

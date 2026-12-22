@@ -35,8 +35,7 @@ namespace Blockiverse.VR
                     center.z += .25f;
                     extent = new Vector3(width, .85f, h);
                 }
-                if (!new Bounds(center, extent).IntersectRay(ray, out float distance) ||
-                    distance >= limit) continue;
+                if (!InteractionAim.TryVolumeHit(new Bounds(center, extent), ray, limit, out float distance)) continue;
                 limit = distance;
                 found = actor;
             }
