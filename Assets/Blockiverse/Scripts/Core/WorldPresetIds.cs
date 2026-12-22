@@ -12,6 +12,16 @@ namespace Blockiverse.Core
             FlatBuilder,
         };
 
+        public static bool Supports(string presetId, string gameMode)
+        {
+            const System.StringComparison comparison = System.StringComparison.OrdinalIgnoreCase;
+            bool creative = string.Equals(gameMode, "creative", comparison);
+            if (!creative && !string.Equals(gameMode, "survival", comparison))
+                return false;
+            string preset = Normalize(presetId);
+            return string.Equals(preset, SurvivalTerrain, comparison) || creative && preset == FlatBuilder;
+        }
+
         public static string Normalize(string presetId)
         {
             if (string.IsNullOrWhiteSpace(presetId)) return SurvivalTerrain;

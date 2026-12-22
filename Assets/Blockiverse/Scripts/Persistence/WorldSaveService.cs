@@ -530,6 +530,8 @@ namespace Blockiverse.Persistence
             IReadOnlyList<SavedContainer> containers = request.Containers;
             string difficulty = request.Difficulty;
             string worldPreset = request.WorldPreset;
+            if (!WorldPresetIds.Supports(worldPreset, gameMode))
+                throw new ArgumentException("Unsupported world mode and terrain preset.", nameof(request));
             string textureSet = request.TextureSet;
             WorldSaveExtras extras = request.Extras;
             IReadOnlyList<WorldSavePlayerInventory> additionalPlayerInventories = request.AdditionalPlayerInventories;
@@ -2044,6 +2046,7 @@ namespace Blockiverse.Persistence
         }
 
         static bool RequiresFreshWorld(VxlwManifest manifest) =>
+            !WorldPresetIds.Supports(manifest.WorldPreset, string.IsNullOrEmpty(manifest.GameMode) ? "survival" : manifest.GameMode) ||
             (WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder &&
              manifest.FrontierLimit != WorldBounds.FrontierLimit) ||
             (manifest.Population == "active" && manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint);

@@ -15,6 +15,31 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class WorldSaveEditModeTests
     {
+        [Test]
+        public void IncompatibleModeIsRejectedBeforeWritingAndBeforeLoading()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                Assert.Throws<System.ArgumentException>(() => service.Save(path, "Bad", world,
+                    gameMode: "survival", worldPreset: WorldPresetIds.FlatBuilder));
+                Assert.That(Directory.Exists(path), Is.False);
+                service.Save(path, "Existing", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                string manifest = Path.Combine(path, "manifest.json");
+                string incompatible = File.ReadAllText(manifest).Replace("\"creative\"", "\"survival\"");
+                File.WriteAllText(manifest, incompatible);
+                Assert.That(service.Load(path).Success, Is.False);
+                Assert.That(WorldSaveService.TryReadSaveInfo(path).Compatible, Is.False);
+                Assert.That(File.ReadAllText(manifest), Is.EqualTo(incompatible));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
         [TestCase(192, false)]
         [TestCase(256, false)]
         [TestCase(384, false)]
@@ -28,7 +53,8 @@ namespace Blockiverse.Tests.EditMode
                 var world = new VoxelWorld(new WorldBounds(size, flat ? 64 : 128, size), 16, 6401);
                 world.SetBlock(new BlockPosition(7, 10, 12), BlockRegistry.Glowwick);
                 var service = new WorldSaveService();
-                service.Save(path, "old map", world, worldPreset: flat ? WorldPresetIds.FlatBuilder : WorldPresetIds.SurvivalTerrain);
+                service.Save(path, "old map", world, gameMode: flat ? "creative" : "survival",
+                    worldPreset: flat ? WorldPresetIds.FlatBuilder : WorldPresetIds.SurvivalTerrain);
                 Assert.That(service.Load(path).Success, Is.True);
                 var file = Path.Combine(path, "manifest.json");
                 // The Alpha 48–51 manifest had no frontier limit or population fingerprint.
@@ -471,7 +497,7 @@ namespace Blockiverse.Tests.EditMode
                     path,
                     "settings-test",
                     world,
-                    difficulty: "hard",
+                    difficulty: "hard", gameMode: "creative",
                     worldPreset: WorldPresetIds.FlatBuilder,
                     textureSet: "ai");
 
@@ -529,7 +555,7 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 var service = new WorldSaveService();
-                service.Save(path, "spawn-test", world, worldPreset: WorldPresetIds.FlatBuilder, extras: new WorldSaveExtras
+                service.Save(path, "spawn-test", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder, extras: new WorldSaveExtras
                 {
                     HasSpawnPosition = true,
                     SpawnPosition = spawn

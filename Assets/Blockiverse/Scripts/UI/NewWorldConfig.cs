@@ -65,7 +65,7 @@ namespace Blockiverse.UI
                 return false;
             }
 
-            if (!IsCreativeMode && IsBuilderPreset(WorldPreset))
+            if (!WorldPresetIds.Supports(WorldPreset, GameMode))
             {
                 error = BlockiverseLocalization.Text(BlockiverseLocalization.Keys.NewWorldSurvivalPresetUnsupported);
                 return false;
@@ -79,9 +79,6 @@ namespace Blockiverse.UI
 
         static int Step(int index, int length, bool forward) =>
             forward ? (index + 1) % length : (index - 1 + length) % length;
-
-        static bool IsBuilderPreset(string worldPreset) =>
-            string.Equals(worldPreset, WorldPresetIds.FlatBuilder, StringComparison.OrdinalIgnoreCase);
 
         public static ulong HashSeed(string seedText)
         {

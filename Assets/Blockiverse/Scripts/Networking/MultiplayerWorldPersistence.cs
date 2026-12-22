@@ -150,6 +150,13 @@ namespace Blockiverse.Networking
             LastHostLoadSucceeded = false;
             LastFailureReason = string.Empty;
 
+            if (FreshWorldOverride != null &&
+                !WorldPresetIds.Supports(FreshWorldOverride.Preset, FreshWorldOverride.GameMode.ToString()))
+            {
+                LastFailureReason = failureReason = "Unsupported multiplayer world mode and terrain preset.";
+                return false;
+            }
+
             string path = ResolveSavePath();
 
             if (!File.Exists(path) && !Directory.Exists(path))
