@@ -71,6 +71,7 @@ namespace Blockiverse.Networking
         public float NormalizedTime => normalizedTime;
         public float TimeScale => timeScale;
         public long TotalElapsedTicks => totalElapsedTicks;
+        internal uint ControlRevision { get; private set; }
 
         float ElapsedPhase
         {
@@ -129,13 +130,28 @@ namespace Blockiverse.Networking
             EnsureConfigured();
             normalizedTime = Normalize(value);
             startNormalizedOffset = Normalize(normalizedTime - ElapsedPhase);
+            ControlRevision++;
         }
 
         public void SetTimeScale(float value)
         {
             EnsureConfigured();
-            if (float.IsFinite(value))
-                timeScale = Mathf.Max(0.0f, value);
+            if (!float.IsFinite(value))
+                return;
+            timeScale = Mathf.Max(0.0f, value);
+            ControlRevision++;
+        }
+
+        // A phase is meaningful at its source tick. Late arrival must not reset the
+        // initial configuration used by ResetForWorld or replay simulation ticks.
+        internal void ApplyHostControls(float phase, float scale, long effectiveTick)
+        {
+            EnsureConfigured();
+            timeScale = scale;
+            double ticksPerDay = (double)dayLengthSeconds * WorldConstants.TicksPerSecond;
+            double advance = scale == 0 ? 0 : (totalElapsedTicks - effectiveTick) / ticksPerDay;
+            normalizedTime = Normalize((float)(phase + advance));
+            startNormalizedOffset = Normalize(normalizedTime - ElapsedPhase);
         }
 
         public void Tick(float deltaSeconds)

@@ -58,9 +58,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 }
                 home.RestoreSimulationState(markers);
                 home.RestoreWorldTimeTicks(641);
+                home.WorldTimeClock.SetNormalizedTime(.73f);
+                home.WorldTimeClock.SetTimeScale(0f);
                 Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
                 yield return WaitFor(() => guest.HasInitialClientState, "Missing late-join world or inventory.");
                 Assert.That(replica.WorldTimeClock.TotalElapsedTicks, Is.EqualTo(641));
+                Assert.That(replica.WorldTimeClock.TimeScale, Is.Zero);
+                Assert.That(replica.WorldTimeClock.NormalizedTime, Is.EqualTo(.73f).Within(.0001f));
                 Assert.That(replica.World.GetBlockState(flare), Is.EqualTo(home.World.GetBlockState(flare)));
                 var loaded = new WorldSaveExtras();
                 replica.FillSaveExtras(loaded);
@@ -72,10 +76,14 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(loaded.WildRegrowth[0].RegrowAfterTick, Is.EqualTo(200000L));
                 Assert.That(loaded.WildRegrowth[0].CanonicalId, Is.EqualTo(grass.CanonicalId));
 
+                home.WorldTimeClock.SetNormalizedTime(.3f);
+                home.WorldTimeClock.SetTimeScale(2f);
                 home.WorldTimeClock.AdvanceRuntime(1f);
                 hostChunks.TickEnvironmentResync(MultiplayerChunkAuthoritySync.EnvironmentResyncIntervalSeconds);
                 yield return WaitFor(() => replica.WorldTimeClock.TotalElapsedTicks == home.WorldTimeClock.TotalElapsedTicks,
                     "The guest never received the periodic correction during growth.");
+                Assert.That(replica.WorldTimeClock.TimeScale, Is.EqualTo(2f));
+                Assert.That(replica.WorldTimeClock.NormalizedTime, Is.EqualTo(home.WorldTimeClock.NormalizedTime).Within(.0001f));
                 Assert.That(home.World.GetBlock(tree), Is.EqualTo(BlockRegistry.Sapling_S1));
                 Assert.That(replica.World.GetBlock(tree), Is.EqualTo(home.World.GetBlock(tree)));
 

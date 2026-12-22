@@ -100,7 +100,7 @@ namespace Blockiverse.Networking
         const int MutationResultMessageBytes = 128;
         const int ResyncRequestMessageBytes = 16;
         public const int WorldSnapshotHeaderBytes = 16 * sizeof(int) + EnvironmentSnapshotBytes;
-        public const int EnvironmentSnapshotBytes = 20;
+        public const int EnvironmentSnapshotBytes = 28;
         public const float EnvironmentResyncIntervalSeconds = 5.0f;
         const int SnapshotHeaderBytes = WorldSnapshotHeaderBytes;
         // The wire format is 3 ints of position plus 1 int of block id.
@@ -181,7 +181,7 @@ namespace Blockiverse.Networking
         static readonly ProfilerMarker TryApplyChunkDeltaMarker = new("Blockiverse.ChunkAuthority.TryApplyChunkDelta");
         static readonly ProfilerMarker ApplyBufferedChunkDeltasMarker = new("Blockiverse.ChunkAuthority.ApplyBufferedChunkDeltas");
 
-        // WeatherState (int) + ticksInCurrentState (int) + weatherRng (uint) + totalElapsedTicks (long) = 20 bytes
+        // Weather state, age and RNG, effective tick, normalized phase and scale (zero freezes).
         const int EnvironmentSnapshotMessageBytes = EnvironmentSnapshotBytes;
 
         [SerializeField] BlockiverseNetworkSession session;
@@ -210,6 +210,7 @@ namespace Blockiverse.Networking
         bool messagesRegistered;
         bool hasHostGenerationSnapshotForSession;
         float environmentResyncTimer;
+        uint sentControlRevision;
         float chunkDeltaGapTimer;
         float resyncRequestCooldownTimer;
         bool needsSimulationResync;
@@ -329,8 +330,12 @@ namespace Blockiverse.Networking
                 WeatherState weatherState,
                 int weatherTicks,
                 uint weatherRngState,
-                long worldTimeTicks)
+                long worldTimeTicks,
+                float normalizedPhase = WorldTimeClock.DefaultStartNormalizedTime,
+                float timeScale = 1f)
             {
+                NormalizedPhase = normalizedPhase;
+                TimeScale = timeScale;
                 WeatherState = weatherState;
                 WeatherTicks = weatherTicks;
                 WeatherRngState = weatherRngState;
@@ -341,6 +346,8 @@ namespace Blockiverse.Networking
             public int WeatherTicks { get; }
             public uint WeatherRngState { get; }
             public long WorldTimeTicks { get; }
+            public float NormalizedPhase { get; }
+            public float TimeScale { get; }
         }
 
         public void Configure(BlockiverseNetworkSession targetSession, IMultiplayerWorldContext targetWorldManager)
@@ -429,10 +436,12 @@ namespace Blockiverse.Networking
             }
 
             environmentResyncTimer += Mathf.Max(0.0f, deltaSeconds);
-            if (environmentResyncTimer < EnvironmentResyncIntervalSeconds)
+            uint revision = worldManager?.WorldTimeClock != null ? worldManager.WorldTimeClock.ControlRevision : 0;
+            if (environmentResyncTimer < EnvironmentResyncIntervalSeconds && revision == sentControlRevision)
                 return;
 
             environmentResyncTimer = 0.0f;
+            sentControlRevision = revision;
             BroadcastEnvironmentSnapshot();
         }
 
@@ -1116,6 +1125,7 @@ namespace Blockiverse.Networking
             // Flare fuel is cell state. Restoring the clock also anchors the fluid queue.
             worldManager.RestoreSimulationState(snapshot.Simulation.ToSaveData(snapshot.Environment));
             worldManager.RestoreWorldTimeTicks(snapshot.Environment.WorldTimeTicks);
+            ApplyClockControls(snapshot.Environment);
             AppliedEnvironmentSnapshotCount++;
 
             // The host may have changed the ground under a joining player. Finish that
@@ -1753,11 +1763,18 @@ namespace Blockiverse.Networking
         EnvironmentSnapshotState BuildEnvironmentSnapshot()
         {
             WeatherSyncState weather = worldManager.GetWeatherSyncState();
-            long worldTimeTicks = worldManager.WorldTimeClock != null
-                ? worldManager.WorldTimeClock.TotalElapsedTicks
-                : 0L;
+            WorldTimeClock clock = worldManager.WorldTimeClock;
+            return new EnvironmentSnapshotState(weather.State, weather.Ticks, weather.RngState,
+                clock != null ? clock.TotalElapsedTicks : 0L,
+                clock != null ? clock.NormalizedTime : WorldTimeClock.DefaultStartNormalizedTime,
+                clock != null ? clock.TimeScale : 1f);
+        }
 
-            return new EnvironmentSnapshotState(weather.State, weather.Ticks, weather.RngState, worldTimeTicks);
+        void ApplyClockControls(EnvironmentSnapshotState snapshot)
+        {
+            WorldTimeClock clock = worldManager.WorldTimeClock;
+            if (clock != null)
+                clock.ApplyHostControls(snapshot.NormalizedPhase, snapshot.TimeScale, snapshot.WorldTimeTicks);
         }
 
         void HandleEnvironmentSnapshotMessage(ulong senderClientId, FastBufferReader reader)
@@ -1813,14 +1830,14 @@ namespace Blockiverse.Networking
                     return false;
                 }
                 clock.FollowHostTicks((int)difference);
-                if (difference < 0)
-                    return true;
             }
             else
                 worldManager.RestoreWorldTimeTicks(snapshot.WorldTimeTicks);
 
-            worldManager.RestoreWeatherSyncState(
-                new WeatherSyncState(snapshot.WeatherState, snapshot.WeatherTicks, snapshot.WeatherRngState));
+            ApplyClockControls(snapshot);
+            if (clock == null || clock.TotalElapsedTicks == snapshot.WorldTimeTicks)
+                worldManager.RestoreWeatherSyncState(
+                    new WeatherSyncState(snapshot.WeatherState, snapshot.WeatherTicks, snapshot.WeatherRngState));
             AppliedEnvironmentSnapshotCount++;
             return true;
         }
@@ -2381,24 +2398,29 @@ namespace Blockiverse.Networking
             writer.WriteValueSafe(snapshot.WeatherTicks);
             writer.WriteValueSafe(snapshot.WeatherRngState);
             writer.WriteValueSafe(snapshot.WorldTimeTicks);
+            writer.WriteValueSafe(snapshot.NormalizedPhase);
+            writer.WriteValueSafe(snapshot.TimeScale);
         }
 
         public static bool TryReadEnvironmentSnapshot(ref FastBufferReader reader, out EnvironmentSnapshotState snapshot)
         {
             snapshot = default;
 
-            if (reader.Length - reader.Position < EnvironmentSnapshotBytes)
+            if (reader.Length - reader.Position != EnvironmentSnapshotBytes)
                 return false;
 
             reader.ReadValueSafe(out int weatherState);
             reader.ReadValueSafe(out int weatherTicks);
             reader.ReadValueSafe(out uint weatherRngState);
             reader.ReadValueSafe(out long worldTimeTicks);
+            reader.ReadValueSafe(out float phase);
+            reader.ReadValueSafe(out float scale);
 
             if (weatherState < 0 ||
                 weatherState > (int)WeatherState.Fog ||
                 weatherTicks < 0 ||
-                worldTimeTicks < 0)
+                worldTimeTicks < 0 || !float.IsFinite(phase) || phase < 0 || phase >= 1 ||
+                !float.IsFinite(scale) || scale < 0)
             {
                 return false;
             }
@@ -2407,7 +2429,9 @@ namespace Blockiverse.Networking
                 (WeatherState)weatherState,
                 weatherTicks,
                 weatherRngState,
-                worldTimeTicks);
+                worldTimeTicks,
+                phase,
+                scale);
             return true;
         }
 

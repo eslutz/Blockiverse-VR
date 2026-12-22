@@ -441,7 +441,9 @@ The host snapshot header must include:
   "weatherState": 0,
   "weatherTicks": 0,
   "weatherRngState": 1,
-  "worldTimeTicks": 0
+  "worldTimeTicks": 0,
+  "normalizedPhase": 0.22,
+  "timeScale": 1
 }
 ```
 
@@ -454,13 +456,14 @@ Canonical world presets:
 
 ### Host world metadata (wire header)
 
-The fixed 84-byte header includes the world's `spawnPosition`, a `snapshotId`, the
+The fixed 92-byte header includes the world's `spawnPosition`, a `snapshotId`, the
 `batchCount` and a separate `gameMode` (0 Creative, 1 Survival). A preset supplies terrain.
 Only the accepted generation sets the guest's mode, so a cancelled or stale generation
 cannot change permissions. Reject unsupported modes and headers of the wrong length.
-The host captures the elapsed world ticks, weather, time in weather, weather random
+The host captures the effective tick, normalized day phase, scale (zero freezes), weather, time in weather, weather random
 generator state and simulation marker count with the same block sequence. The save
-format remains at schema 1. Each peer still resolves texture packs locally.
+format remains at schema 1. Host clock edits send the same environment fields on the next
+update. Loading another world resets these overrides. Each peer resolves texture packs locally.
 
 ### Late-join snapshot
 
@@ -1020,7 +1023,7 @@ If Blockiverse later adds in-app voice, this document must be updated before imp
 | Client mutation request | 128 bytes |
 | Host mutation delta broadcast | 160 bytes |
 | Host rejection/result response | 128 bytes |
-| Late-join snapshot header | 84 bytes |
+| Late-join snapshot header | 92 bytes |
 | Late-join snapshot batch | 16-byte header and up to 4,000 bytes of block or simulation records |
 | Fallback avatar pose | ~50 bytes per player per send (30 Hz), plus tracking byte and 4-byte height on owner submissions |
 | LAN discovery beacon | <512 bytes, once per second while hosting |
