@@ -770,7 +770,10 @@ commands without renumbering existing ones and update both game and server toget
 | Rule | Description |
 |---|---|
 | Request ID | Each client allocates nonzero sequential `uint` request IDs. |
-| Duplicate handling | Host tracks processed request IDs per client and rejects/resends snapshots for duplicates. |
+| Decoding | Before execution, decode the entire typed request. Reject missing, trailing and unknown fields before reserving an ID or changing a visit, inventory or world. |
+| Duplicate handling | The host accepts each ID once in a 1,024-ID window per connection. Unseen out-of-order arrivals inside that window can fill gaps. Reject duplicate and older IDs even after their slots are reused. Handle unsigned counter wrap and reset on disconnect. |
+| Authorization | Solo, LAN hosts and dedicated servers invoke the same Survival command handlers. Validate world mode and target reach before changing game state. A player may still close a previous visit after leaving range. |
+| Transfers | Match the source slot including contents and durability. Reserve capacity for the entire stack before clearing the source. |
 | Per-player inventory | Host stores one authoritative inventory per connected client ID. |
 | Shared crate | Host owns shared crate inventory; canonical slot count comes from container rules. |
 | Client snapshots | Clients replace local inventory/crate views from host snapshots. |

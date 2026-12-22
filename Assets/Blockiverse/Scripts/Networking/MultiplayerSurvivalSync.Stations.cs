@@ -242,6 +242,24 @@ namespace Blockiverse.Networking
             BlockPosition position, ItemId itemId, int count, out bool requestSentToHost, int sourceSlot = -1)
             => TrySubmitStationCommand(SurvivalCommandKind.StationDepositFuel, position, itemId, count, out requestSentToHost, sourceSlot);
 
+        public (CraftingStation Nearby, SmeltingStationModel Model, int Version) RecipeContext(CraftingRecipe recipe)
+        {
+            var required = recipe.RequiredStation;
+            if (required == CraftingStation.None || !TryResolveClientBlockPosition(ResolveLocalClientId(), out var origin))
+                return default;
+            var world = ResolveWorldOrNull();
+            if (world == null || !StationProximity.ValidateClaim(world, origin, required)) return default;
+            if (recipe.TimeTicks > 0)
+            {
+                foreach (var entry in stationModels)
+                    if (entry.Value.StationType == required && StationProximity.IsWithinRadius(origin, entry.Key) &&
+                        world.Contains(entry.Key) && StationProximity.TryGetStationForBlock(world.GetBlock(entry.Key), out var type)
+                        && type == required)
+                        return (required, entry.Value, entry.Value.ContentVersion);
+            }
+            return (required, null, 0);
+        }
+
         public SurvivalCommandResult TrySubmitStationChoice(BlockPosition position, ItemId output, out bool sent)
             => TrySubmitStationCommand(SurvivalCommandKind.StationChooseRecipe, position, output, 1, out sent);
 
@@ -372,8 +390,8 @@ namespace Blockiverse.Networking
             ItemId itemId = expected.ItemId;
             ReceivedStationCommandRequestCount++;
 
-            if (TryRejectDuplicate(clientId, requestId, commandKind, sendResponse, out SurvivalCommandResult duplicate))
-                return duplicate;
+            if (TryRejectCommand(clientId, requestId, commandKind, sendResponse, out var denied))
+                return denied;
 
             if (commandKind == SurvivalCommandKind.StationClose)
             {
@@ -383,9 +401,6 @@ namespace Blockiverse.Networking
                 SendCommandResult(clientId, closed, sendResponse);
                 return closed;
             }
-
-            if (TryRejectSurvivalCommandForWorldMode(clientId, requestId, commandKind, sendResponse, out SurvivalCommandResult modeFailure))
-                return modeFailure;
 
             if ((sendResponse || localTrackedHead != null) && !WithinStationReach(clientId, position))
             {
@@ -591,30 +606,6 @@ namespace Blockiverse.Networking
                     SurvivalSyncWireCodec.WriteItemStack(ref writer, expected);
                 writer.WriteValueSafe(count);
             }, position);
-
-        void ReadStationCommand(ulong clientId, uint requestId, SurvivalCommandKind kind, ref FastBufferReader reader)
-        {
-            BlockPosition position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
-            reader.ReadValueSafe(out uint visit);
-            int slot = -1;
-            int count = 0;
-            ItemStack stack = ItemStack.Empty;
-            if (kind is not (SurvivalCommandKind.StationOpen or SurvivalCommandKind.StationClose))
-            {
-                if (StationUsesSlot(kind))
-                {
-                    if (!SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out slot, out stack))
-                        return;
-                }
-                else if (!SurvivalSyncWireCodec.TryReadItemStack(ref reader, out stack))
-                    return;
-                if (!reader.TryBeginRead(sizeof(int)))
-                    return;
-                reader.ReadValueSafe(out count);
-            }
-            if (reader.Position == reader.Length && (kind != SurvivalCommandKind.StationOpen || visit == 0))
-                ProcessHostStationCommand(clientId, requestId, kind, position, slot, stack, count, true, visit);
-        }
 
         void SendStationSnapshot(ulong clientId, BlockPosition position, bool opening = false)
         {

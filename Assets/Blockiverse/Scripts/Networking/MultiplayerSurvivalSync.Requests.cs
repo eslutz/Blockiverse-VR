@@ -1,0 +1,199 @@
+using Blockiverse.Survival;
+using Blockiverse.Voxel;
+using Unity.Netcode;
+
+namespace Blockiverse.Networking
+{
+    public sealed partial class MultiplayerSurvivalSync
+    {
+        // Decode to values first. No inventory lookup, visit change, command reservation or
+        // world mutation can happen until all fields and the exact frame length are valid.
+        struct Request
+        {
+            public uint Id, Visit;
+            public SurvivalCommandKind Kind;
+            public BlockPosition Position;
+            public int Slot, SecondSlot, Count, ExpectedOpen;
+            public long Item;
+            public ItemStack Expected, SecondExpected;
+            public ItemId Output;
+            public CraftingStation Station;
+            public bool Crouching;
+            public SwingContact Contact;
+
+            public static bool TryRead(ref FastBufferReader reader, out Request command)
+            {
+                command = default;
+                if (!reader.TryBeginRead(sizeof(uint) + sizeof(int))) return false;
+                reader.ReadValueSafe(out command.Id);
+                reader.ReadValueSafe(out int kind);
+                command.Kind = (SurvivalCommandKind)kind;
+                command.Slot = -1;
+                return command.Id != 0 && command.ReadPayload(ref reader) && reader.Position == reader.Length;
+            }
+
+            bool ReadPayload(ref FastBufferReader reader)
+            {
+                switch (Kind)
+                {
+                    case SurvivalCommandKind.SwapSlots:
+                        return SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out Slot, out Expected) &&
+                            SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out SecondSlot, out SecondExpected);
+                    case SurvivalCommandKind.RepairTool:
+                    case SurvivalCommandKind.UseConsumable:
+                    case SurvivalCommandKind.DropItem:
+                    case SurvivalCommandKind.SharedCrateDeposit:
+                    case SurvivalCommandKind.SharedCrateWithdraw:
+                        return SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out Slot, out Expected);
+                    case SurvivalCommandKind.CollectItem:
+                    case SurvivalCommandKind.PickupItem:
+                        bool automatic = Kind == SurvivalCommandKind.CollectItem;
+                        if (!reader.TryBeginRead(sizeof(long) + (automatic ? sizeof(int) : 0))) return false;
+                        reader.ReadValueSafe(out Item);
+                        if (automatic) reader.ReadValueSafe(out Slot);
+                        return Item > 0;
+                    case SurvivalCommandKind.MiningSwing:
+                        return SwingContact.TryRead(ref reader, out Contact);
+                    case SurvivalCommandKind.DeathDropInventory:
+                        if (!reader.TryBeginRead(3 * sizeof(int))) return false;
+                        Position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
+                        return true;
+                    case SurvivalCommandKind.CraftRecipe:
+                        if (!SurvivalSyncWireCodec.TryReadBoundedNetworkString(ref reader,
+                            SurvivalSyncWireCodec.MaxNetworkItemIdChars, out string output) ||
+                            !reader.TryBeginRead(sizeof(int))) return false;
+                        reader.ReadValueSafe(out int claimed);
+                        Output = string.IsNullOrWhiteSpace(output) ? ItemId.None : new ItemId(output);
+                        Station = (CraftingStation)claimed;
+                        return true;
+                }
+
+                if (!reader.TryBeginRead(sizeof(int) * 4)) return false;
+                Position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
+                switch (Kind)
+                {
+                    case SurvivalCommandKind.ToggleDoor:
+                        reader.ReadValueSafe(out ExpectedOpen);
+                        return true;
+                    case SurvivalCommandKind.HarvestResource:
+                    case SurvivalCommandKind.PlaceBlock:
+                    case SurvivalCommandKind.StripLog:
+                    case SurvivalCommandKind.TillSoil:
+                    case SurvivalCommandKind.PlantSeed:
+                    case SurvivalCommandKind.FillBucket:
+                    case SurvivalCommandKind.PourBucket:
+                        reader.ReadValueSafe(out Slot);
+                        if (Kind != SurvivalCommandKind.PlaceBlock) return true;
+                        if (!reader.TryBeginRead(sizeof(bool))) return false;
+                        reader.ReadValueSafe(out Crouching);
+                        return true;
+                    case SurvivalCommandKind.ContainerOpen:
+                    case SurvivalCommandKind.StationOpen:
+                        reader.ReadValueSafe(out Visit);
+                        return Visit == 0;
+                    case SurvivalCommandKind.ContainerClose:
+                    case SurvivalCommandKind.StationClose:
+                        reader.ReadValueSafe(out Visit);
+                        return true;
+                    case SurvivalCommandKind.ContainerDeposit:
+                    case SurvivalCommandKind.ContainerWithdraw:
+                        reader.ReadValueSafe(out Visit);
+                        return SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out Slot, out Expected);
+                    case SurvivalCommandKind.StationDepositInput:
+                    case SurvivalCommandKind.StationDepositFuel:
+                    case SurvivalCommandKind.StationCollectOutput:
+                    case SurvivalCommandKind.StationWithdrawInput:
+                    case SurvivalCommandKind.StationChooseRecipe:
+                    case SurvivalCommandKind.StationWithdrawFuel:
+                        reader.ReadValueSafe(out Visit);
+                        bool valid = StationUsesSlot(Kind)
+                            ? SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out Slot, out Expected)
+                            : SurvivalSyncWireCodec.TryReadItemStack(ref reader, out Expected);
+                        if (!valid || !reader.TryBeginRead(sizeof(int))) return false;
+                        reader.ReadValueSafe(out Count);
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        }
+
+        void ExecuteRequest(ulong client, in Request command)
+        {
+            uint id = command.Id;
+            var position = command.Position;
+            int slot = command.Slot;
+            var expected = command.Expected;
+            switch (command.Kind)
+            {
+                case SurvivalCommandKind.SwapSlots:
+                case SurvivalCommandKind.DropItem:
+                case SurvivalCommandKind.CollectItem:
+                case SurvivalCommandKind.PickupItem:
+                    ProcessInventoryCommand(client, id, command.Kind, slot, command.SecondSlot,
+                        command.Item, true, expected, command.SecondExpected);
+                    break;
+                case SurvivalCommandKind.MiningSwing:
+                    ProcessSwing(client, id, command.Contact, true);
+                    break;
+                case SurvivalCommandKind.ToggleDoor:
+                    ProcessDoor(client, id, position, command.ExpectedOpen, true);
+                    break;
+                case SurvivalCommandKind.HarvestResource:
+                    ProcessHostHarvest(client, id, position, ItemStack.Empty, true, slot);
+                    break;
+                case SurvivalCommandKind.PlaceBlock:
+                    ProcessHostPlace(client, id, position, slot, true, command.Crouching);
+                    break;
+                case SurvivalCommandKind.StripLog:
+                    ProcessHostStripLog(client, id, position, slot, true);
+                    break;
+                case SurvivalCommandKind.TillSoil:
+                    ProcessHostTill(client, id, position, slot, true);
+                    break;
+                case SurvivalCommandKind.PlantSeed:
+                    ProcessHostPlantSeed(client, id, position, slot, true);
+                    break;
+                case SurvivalCommandKind.FillBucket:
+                    ProcessHostFillBucket(client, id, position, slot, true);
+                    break;
+                case SurvivalCommandKind.PourBucket:
+                    ProcessHostPourBucket(client, id, position, slot, true);
+                    break;
+                case SurvivalCommandKind.RepairTool:
+                    ProcessHostRepair(client, id, slot, true, expected);
+                    break;
+                case SurvivalCommandKind.UseConsumable:
+                    ProcessHostUseConsumable(client, id, slot, true, expected);
+                    break;
+                case SurvivalCommandKind.DeathDropInventory:
+                    ProcessHostDeathDrop(client, id, position, true);
+                    break;
+                case SurvivalCommandKind.CraftRecipe:
+                    ProcessHostCraft(client, id, command.Output, command.Station, true);
+                    break;
+                case SurvivalCommandKind.ContainerOpen:
+                case SurvivalCommandKind.ContainerClose:
+                case SurvivalCommandKind.ContainerDeposit:
+                case SurvivalCommandKind.ContainerWithdraw:
+                    ProcessContainerCommand(client, id, command.Kind, position, command.Visit, slot, expected, true);
+                    break;
+                case SurvivalCommandKind.SharedCrateDeposit:
+                case SurvivalCommandKind.SharedCrateWithdraw:
+                    ProcessHostCrateTransfer(client, id, command.Kind, slot, expected, true);
+                    break;
+                case SurvivalCommandKind.StationOpen:
+                case SurvivalCommandKind.StationClose:
+                case SurvivalCommandKind.StationDepositInput:
+                case SurvivalCommandKind.StationDepositFuel:
+                case SurvivalCommandKind.StationCollectOutput:
+                case SurvivalCommandKind.StationWithdrawInput:
+                case SurvivalCommandKind.StationChooseRecipe:
+                case SurvivalCommandKind.StationWithdrawFuel:
+                    ProcessHostStationCommand(client, id, command.Kind, position, slot, expected,
+                        command.Count, true, command.Visit);
+                    break;
+            }
+        }
+    }
+}
