@@ -340,6 +340,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Unloaded),
                     "Release the decoded greeting when a new line starts.");
                 Assert.That(greeting.LoadAudioData(), Is.True);
+                deadline = Time.realtimeSinceStartupAsDouble + 10;
+                while (greeting.loadState == AudioDataLoadState.Loading && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
                 Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Loaded));
                 Assert.That(greeting.UnloadAudioData(), Is.True);
                 // Barlow has no arrow glyphs. Keep the exchange legible in the button and reply.
