@@ -99,11 +99,13 @@ namespace Blockiverse.Networking
         {
             public FixedString64Bytes Id;
             public bool Left;
+            public bool Hidden;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Id);
                 serializer.SerializeValue(ref Left);
+                serializer.SerializeValue(ref Hidden);
             }
         }
 
@@ -115,15 +117,16 @@ namespace Blockiverse.Networking
         float remoteBodyHeight;
         CharacterController localBody;
         int requestedToolSlot = -1;
-        bool requestedToolLeft;
+        bool requestedToolLeft, requestedToolHidden;
         int lastSentToolSlot = int.MinValue;
-        bool lastSentToolLeft;
+        bool lastSentToolLeft, lastSentToolHidden;
 
         public static event Action<BlockiverseNetworkAvatarRig> RemoteClientRigSpawned;
         public event Action RigDespawned;
         public event Action<AvatarPose> RemotePoseAccepted;
         public string EquippedToolId { get; private set; }
         public bool EquippedToolIsLeft => equippedTool.Left;
+        public bool EquippedToolHidden => equippedTool.Hidden;
         bool RemotePoseExpired => (float)PoseTimeSeconds - LastRemotePoseTime > stalenessThreshold;
         public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale && !RemotePoseExpired;
 
@@ -276,13 +279,15 @@ namespace Blockiverse.Networking
 
             if (IsOwner && IsClient)
             {
-                int slot = survivalSync.LocalToolHandTracked ? survivalSync.SelectedHotbarSlotIndex : -1;
+                int slot = survivalSync.SelectedHotbarSlotIndex;
+                bool hidden = !survivalSync.LocalToolHandTracked;
                 bool left = slot >= 0 && survivalSync.LocalToolHandIsLeft;
-                if (slot != lastSentToolSlot || left != lastSentToolLeft)
+                if (slot != lastSentToolSlot || left != lastSentToolLeft || hidden != lastSentToolHidden)
                 {
                     lastSentToolSlot = slot;
                     lastSentToolLeft = left;
-                    SubmitToolSlotRpc(slot, left);
+                    lastSentToolHidden = hidden;
+                    SubmitToolSlotRpc(slot, left, hidden);
                 }
             }
 
@@ -292,18 +297,19 @@ namespace Blockiverse.Networking
             string id = requestedToolSlot >= 0 && (authGate == null || authGate.IsClientAuthorized(OwnerClientId))
                 ? survivalSync.ResolveEquippedItemId(OwnerClientId, requestedToolSlot) : null;
             bool showLeft = id != null && requestedToolLeft;
-            if (id == EquippedToolId && showLeft == EquippedToolIsLeft)
+            if (id == EquippedToolId && showLeft == EquippedToolIsLeft && requestedToolHidden == EquippedToolHidden)
                 return;
-            ApplyEquippedTool(new EquippedTool { Id = new FixedString64Bytes(id ?? string.Empty), Left = showLeft });
+            ApplyEquippedTool(new EquippedTool { Id = new FixedString64Bytes(id ?? string.Empty), Left = showLeft, Hidden = requestedToolHidden });
             foreach (ulong recipient in NetworkManager.ConnectedClientsIds)
                 SendEquipmentTo(recipient);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void SubmitToolSlotRpc(int slot, bool left)
+        void SubmitToolSlotRpc(int slot, bool left, bool hidden)
         {
             requestedToolSlot = slot;
             requestedToolLeft = left;
+            requestedToolHidden = hidden;
         }
 
         void LateUpdate()
@@ -551,7 +557,7 @@ namespace Blockiverse.Networking
             // Interaction needs a recent authenticated sample, never the displayed fallback.
             if (!isActiveAndEnabled || !HasFreshRemotePose || (float)PoseTimeSeconds - LastRemotePoseTime > .25f ||
                 (remoteTrackedHands & (left ? LeftTracked : RightTracked)) == 0 ||
-                requestedToolSlot != slot || (tool && requestedToolLeft != left))
+                requestedToolHidden || requestedToolSlot != slot || (tool && requestedToolLeft != left))
                 return false;
             var pose = targetRemotePose;
             head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;

@@ -97,10 +97,27 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(left.Find("flint_pickaxe"), Is.Null);
                 Assert.That(left.Find("reedwood_axe"), Is.Null);
 
-                InputState.Change(leftDevice.trackingState, 2); // Rotation alone leaves a stale grip position.
-                yield return Until(() => left.Find("flint_sickle") == null, "hidden after partial tracking", CurrentState);
-                InputState.Change(leftDevice.trackingState, 3);
-                yield return Until(() => left.Find("flint_sickle") != null, "sickle after tracking recovered", CurrentState);
+                IEnumerator CycleVisibility(Transform artwork)
+                {
+                    for (int i = 0; i < 30; i++)
+                    {
+                        InputState.Change(leftDevice.trackingState, 2);
+                        yield return null;
+                        Assert.That(artwork.gameObject.activeInHierarchy, Is.False);
+                        InputState.Change(leftDevice.trackingState, 3);
+                        BlockiverseRuntimeState.SetRouterState(true, false);
+                        yield return null;
+                        Assert.That(artwork.gameObject.activeInHierarchy, Is.False);
+                        BlockiverseRuntimeState.SetRouterState(false, true);
+                        yield return null;
+                        Assert.That(artwork.gameObject.activeInHierarchy, Is.True);
+                        Assert.That(left.Find(artwork.name), Is.SameAs(artwork));
+                    }
+                }
+                yield return CycleVisibility(left.Find("flint_sickle"));
+                inventory.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.LumenLamp));
+                yield return Until(() => left.Find("lumen_lamp") != null, "held lamp", CurrentState);
+                yield return CycleVisibility(left.Find("lumen_lamp"));
                 inventory.SetSlot(2, new ItemStack(ItemId.BranchwoodLog, 1));
                 yield return Until(() => left.Find("flint_sickle") == null, "cleared after selecting a block", CurrentState);
                 yield return Until(() => left.Find("branchwood_log") != null, "held block", CurrentState);
@@ -119,7 +136,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return Until(() => bandage.transform.parent == right, "bandage moved to right hand", CurrentState);
                 Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Positive);
                 BlockiverseRuntimeState.SetRouterState(true, false);
-                yield return Until(() => right.Find("field_bandage") == null, "hidden in menus", CurrentState);
+                yield return Until(() => !bandage.gameObject.activeInHierarchy, "hidden in menus", CurrentState);
             }
             finally
             {
