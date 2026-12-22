@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
+using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -115,6 +116,12 @@ namespace Blockiverse.UI
             var output = active.RecipeOutput;
             if (!output.IsNone && sync != null && sync.RecipePin is { } pin && sync.LocalInventory != null)
             {
+                if (CraftingRecipeBook.Default.TryGetByOutput(output, out var recipe))
+                {
+                    var context = sync.RecipeContext(recipe);
+                    body.text += "\n" + HotbarStripController.PinSummary(sync.LocalInventory, recipe,
+                        ItemRegistry.Default, context.Nearby, context.Model);
+                }
                 bool pinned = pin.PinnedOutputId == output;
                 Choice(options, UiText.Get(pinned ? "ui.journal.unpin" : "ui.journal.pin"),
                     () => pin.TryToggleRecipe(output), pinned,

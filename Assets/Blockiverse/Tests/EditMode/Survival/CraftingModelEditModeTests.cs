@@ -7,6 +7,24 @@ namespace Blockiverse.Tests.Survival.EditMode
     public sealed class CraftingModelEditModeTests
     {
         [Test]
+        public void ReadinessAgreesWithExecutionForAllImmediateRecipes()
+        {
+            foreach (var recipe in CraftingRecipeBook.Default.All)
+            {
+                if (recipe.TimeTicks != 0) continue;
+                var bag = new Inventory();
+                foreach (var cost in recipe.AggregatedIngredients)
+                    Assert.That(bag.TryAddAll(cost), Is.True);
+                var ready = new RecipeReadiness(recipe, bag, recipe.RequiredStation);
+                Assert.That(ready.Instant.Succeeded, Is.True, recipe.Output.ItemId.Value);
+                if (recipe.RequiredStation != CraftingStation.None)
+                    Assert.That(new RecipeReadiness(recipe, bag, CraftingStation.None).StationAvailable, Is.False);
+                Assert.That(CraftingService.TryCraft(bag, recipe, recipe.RequiredStation).Succeeded, Is.True);
+                Assert.That(bag.CountOf(recipe.Output.ItemId), Is.EqualTo(recipe.Output.Count));
+            }
+        }
+
+        [Test]
         public void DefaultRecipeBookContainsCanonicalRecipes()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();

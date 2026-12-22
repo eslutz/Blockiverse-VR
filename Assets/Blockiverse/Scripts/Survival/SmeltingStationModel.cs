@@ -399,7 +399,7 @@ namespace Blockiverse.Survival
             }
         }
 
-        int CountInInputs(ItemId itemId)
+        public int CountInInputs(ItemId itemId)
         {
             int total = 0;
             foreach (ItemStack slot in inputs)
@@ -408,7 +408,7 @@ namespace Blockiverse.Survival
             return total;
         }
 
-        bool CanReceiveOutput(ItemStack output)
+        public bool CanReceiveOutput(ItemStack output)
         {
             if (Output.IsEmpty)
                 return true;

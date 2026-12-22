@@ -142,6 +142,10 @@ namespace Blockiverse.UI
                 marks[1].Symbol = creative ? JournalSymbol.Mark.Tools : JournalSymbol.Mark.Journal;
                 RefreshPin();
             }
+            if (!creative && survivalSync != null && survivalSync.RecipePin.HasPin &&
+                CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var pinned) &&
+                pinContext != survivalSync.RecipeContext(pinned))
+                RefreshPin();
             tiles[1].SetEnabled(creative ? MenuController.CanOpenTools : survivalSync != null && survivalSync.Journal != null);
             if (creative)
                 flight.text = MenuController.Flying
@@ -197,28 +201,39 @@ namespace Blockiverse.UI
         public static string FormatVital(int count, bool urgent) =>
             (urgent ? "!" : "") + UiText.Get("ui.journal.vital", ("count", count));
 
+        (CraftingStation Nearby, SmeltingStationModel Model, int Version) pinContext;
+
         void RefreshPin()
         {
             if (pin == null || !launcher.Open) return;
             pin.text = string.Empty;
             if (Creative || inventory == null || survivalSync == null || !survivalSync.RecipePin.HasPin ||
                 !CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var recipe)) return;
-            pin.text = PinSummary(inventory, recipe, itemRegistry);
+            pinContext = survivalSync.RecipeContext(recipe);
+            pin.text = PinSummary(inventory, recipe, itemRegistry, pinContext.Nearby, pinContext.Model);
         }
 
-        public static string PinSummary(Inventory inventory, CraftingRecipe recipe, ItemRegistry itemRegistry)
+        public static string PinSummary(Inventory inventory, CraftingRecipe recipe, ItemRegistry itemRegistry,
+            CraftingStation nearby = CraftingStation.None, SmeltingStationModel model = null)
         {
+            var ready = new RecipeReadiness(recipe, inventory, nearby, model);
+            if (ready.Processing) return UiText.Get("ui.status.station.active");
+            if (ready.OutputBlocked) return BlockiverseLocalization.DisplayName(CraftingFailureReason.OutputBlocked);
             int count = 0;
             string needed = "";
             foreach (var entry in recipe.AggregatedIngredients)
             {
-                int missing = entry.Count - inventory.CountOf(entry.ItemId);
+                int missing = ready.Missing(entry);
                 if (missing <= 0) continue;
                 if (count < 2) needed += (count == 0 ? "" : ", ") + missing + " " + itemRegistry.Get(entry.ItemId).Name;
                 count++;
             }
             if (count > 2) needed += $" +{count - 2}";
-            return count == 0 ? UiText.Get("ui.wrist.ready") : UiText.Get("ui.wrist.needs", ("items", needed));
+            if (count > 0) return UiText.Get("ui.wrist.needs", ("items", needed));
+            string place = BlockiverseLocalization.DisplayName(recipe.RequiredStation);
+            if (recipe.TimeTicks > 0)
+                return $"{place} · {ready.FuelUnits} × {itemRegistry.Get(ready.Fuel).Name}";
+            return ready.Instant.Succeeded ? UiText.Get("ui.wrist.ready") : place;
         }
 
         void FirstTile()

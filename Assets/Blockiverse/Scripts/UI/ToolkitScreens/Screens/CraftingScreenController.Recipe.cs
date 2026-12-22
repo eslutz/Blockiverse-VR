@@ -24,7 +24,7 @@ namespace Blockiverse.UI
         CraftingResult Preview(CraftingRecipe recipe) =>
             inventory == null
                 ? CraftingResult.Failure(CraftingFailureReason.MissingIngredient)
-                : CraftingService.Preview(inventory, recipe, EffectiveStationFor(recipe));
+                : new RecipeReadiness(recipe, inventory, EffectiveStationFor(recipe)).Instant;
 
         public void TogglePin(ItemId output)
         {

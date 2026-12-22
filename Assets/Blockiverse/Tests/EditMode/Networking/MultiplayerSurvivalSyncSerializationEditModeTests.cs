@@ -1088,6 +1088,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 SmeltingStationModel station = sync.GetOrCreateStationModel(stationPosition, CraftingStation.ClayKiln);
                 Assert.That(station.TryDepositInput(new ItemStack(ItemId.ClayLump, 2)), Is.True);
                 Assert.That(station.TryDepositFuel(new ItemStack(ItemId.Embercoal, 1)), Is.True);
+                Assert.That(station.TryChoose(ItemId.FiredBrick), Is.True);
 
                 clock.AdvanceRuntime(1.0f);
 
