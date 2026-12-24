@@ -29,21 +29,50 @@ Use Survival seed 6401 and retain Snap as the default. Test actual tracking loss
 
 Local test evidence belongs in `TestResults/Unity` outside version control. The ordinary app and private pilot must retain their installed identities and data. No checkpoint authorizes a merge.
 
+## P1 technical checkpoint
+
+The four commits ending at `bf56a494` reproduce the validated patch against
+`554f11a3`. Its SHA-256 was `2088514f74f455254589bafe4666befbf5aa233753a3fc24bac61cdd09252ebb`.
+The licensed gate passed 2,902 EditMode tests in eight assemblies and 394
+PlayMode tests in two, with no skips or first-party compiler warnings.
+The ordinary Android development build passed package checks. Its two
+deprecation diagnostics were in the bundled Meta vignette. The Linux
+dedicated player passed component and network configuration checks. Two
+isolated server runs saved and stopped cleanly using the same private volume.
+
+A subsequent held-stick replay reproduced full forward input on the first
+frame of a new life. Session, map and world transitions now cancel the prior
+gesture and require each tracked hand to return to neutral. The focused replay
+and related access and teleport tests passed 8 of 8. Both front-end fixtures
+also exercise an actual second low-needs save and loopback host shutdown.
+
+**Open technical gate.** The Quest entered sleep before tracking began.
+Neither isolated build recorded a leg. No Quest CPU, GPU, thermal, dropout,
+allocation or sustained frame-rate comparison is available. Rebuild from
+the reviewed revision before resuming the [matched routes](testing/paired-quest-walkthrough.md).
+Keep actual eye buffers, wearer comfort, Quest 3S and second-headset results
+separate from synthetic checks. Do not reproduce dizziness or double vision.
+
+One exploratory setup encountered an I/O error duplicating a slot. The
+independent duplicate-and-load test passed. The pointer fixture creates its
+second slot directly so a duplication error cannot mask pointer behavior.
+Retain the first result and check operation and error code if it recurs.
+
 ## Findings
 
 | Priority | Rank | ID | Observation | Required result | Status |
 | --- | ---: | --- | --- | --- | --- |
-| P1 | 1 | A56-31 | Wrist double vision | At near and far wrist positions, both eyes project the dot onto the selected control within one rendered pixel of the reference point in a static fixture. Verify no duplicate mark, vitals or depth jump in motion. Confirm binocular comfort separately. | In progress |
-| P1 | 1 | A56-48 | Vitals on title | Start hungry and thirsty. Return to title, enter Settings, load another slot and disconnect. Both hands stay free of survival icons in every state. | In progress |
-| P1 | 2 | A56-56 | Unintended movement | Zero unintended displacement, turn, click, consumption or placement on invalidation, held recovery or release. A fresh valid gesture works once. A valid but hidden behind-back controller cannot commit a landing. | In progress |
-| P1 | 3 | A56-01 | Low steady frame rate | Repeat spawn and a populated camp. Target sustained 72 Hz with a 13.89 ms interval. Report CPU and GPU p50, p95 and p99 separately, actual stale and dropped frames, and every sustained miss. Spawn previously settled around 58–60 FPS. | In progress |
-| P1 | 3 | A56-59 | Uphill stutter | On seed 6401 walk the same uphill path with the water on the left, stop and return. Remove repeatable streaming stalls and keep collision continuous. Compare against the 32 FPS low and 11 of 12 samples below 72 at 22:25:26–37. | In progress |
-| P1 | 4 | A56-51 | Smooth turn discomfort | At 45, 60 and 120 degrees per second, full deflection matches the selected rate, partial onset is continuous and release produces zero additional turn. Recheck combined walking. Keep dizziness as a reported result pending comfortable verification. | In progress |
-| P1 | 5 | A56-29 | Bench exit dip and standing on furniture | A and movement both place the player beside the furniture. Verify no frame below the lower valid endpoint, no overlap, forced rotation, height drift or residual movement. | In progress |
-| P1 | 6 | A56-02 | Night navigation | Shore, path edge, obstacles and an exit remain distinguishable at the normal movement distance in each lighting state without washing out the sky. | In progress |
-| P1 | 6 | A56-66 | Seabed visibility inversion | A nearby feature remains readable as the viewer approaches at fixed light, with no sudden blackout at the surface or unreasonable clarity through deep water from above. | In progress |
-| P1 | 7 | A56-33 | Single active pointer | Exactly one ray, reticle, hover and target prompt when pointing is eligible. Transfer consumes the switch press. No hover-dependent change to jump or crouch and no click-through. | In progress |
-| P1 | 7 | A56-34 | Independent held actions | Mirror the berry example. Verify two distinct equipped slots, either trigger, Grip transfer, swing ownership and hand-specific feedback. No lost or duplicated items or late focus changes. | In progress |
+| P1 | 1 | A56-31 | Wrist double vision | At near and far wrist positions, both eyes project the dot onto the selected control within one rendered pixel of the reference point in a static fixture. Verify no duplicate mark, vitals or depth jump in motion. Confirm binocular comfort separately. | Synthetic pass, headset stereo open |
+| P1 | 1 | A56-48 | Vitals on title | Start hungry and thirsty. Return to title, enter Settings, load another slot and disconnect. Both hands stay free of survival icons in every state. | Automated checks passed |
+| P1 | 2 | A56-56 | Unintended movement | Zero unintended displacement, turn, click, consumption or placement on invalidation, held recovery or release. A fresh valid gesture works once. A valid but hidden behind-back controller cannot commit a landing. | Automated checks passed |
+| P1 | 3 | A56-01 | Low steady frame rate | Repeat spawn and a populated camp. Target sustained 72 Hz with a 13.89 ms interval. Report CPU and GPU p50, p95 and p99 separately, actual stale and dropped frames, and every sustained miss. Spawn previously settled around 58–60 FPS. | Device timing blocked |
+| P1 | 3 | A56-59 | Uphill stutter | On seed 6401 walk the same uphill path with the water on the left, stop and return. Remove repeatable streaming stalls and keep collision continuous. Compare against the 32 FPS low and 11 of 12 samples below 72 at 22:25:26–37. | Device timing blocked |
+| P1 | 4 | A56-51 | Smooth turn discomfort | At 45, 60 and 120 degrees per second, full deflection matches the selected rate, partial onset is continuous and release produces zero additional turn. Recheck combined walking. Keep dizziness as a reported result pending comfortable verification. | Synthetic pass, wearer open |
+| P1 | 5 | A56-29 | Bench exit dip and standing on furniture | A and movement both place the player beside the furniture. Verify no frame below the lower valid endpoint, no overlap, forced rotation, height drift or residual movement. | Synthetic pass, wearer open |
+| P1 | 6 | A56-02 | Night navigation | Shore, path edge, obstacles and an exit remain distinguishable at the normal movement distance in each lighting state without washing out the sky. | Synthetic pass, device open |
+| P1 | 6 | A56-66 | Seabed visibility inversion | A nearby feature remains readable as the viewer approaches at fixed light, with no sudden blackout at the surface or unreasonable clarity through deep water from above. | Synthetic pass, device open |
+| P1 | 7 | A56-33 | Single active pointer | Exactly one ray, reticle, hover and target prompt when pointing is eligible. Transfer consumes the switch press. No hover-dependent change to jump or crouch and no click-through. | Automated checks passed |
+| P1 | 7 | A56-34 | Independent held actions | Mirror the berry example. Verify two distinct equipped slots, either trigger, Grip transfer, swing ownership and hand-specific feedback. No lost or duplicated items or late focus changes. | Automated checks passed, second headset open |
 | P2 | 8 | A56-60 | Trees before terrain | Per-frame assertions never show vegetation before its supporting surface. No new collision gap or timing regression along the uphill route. Temporary pop-in was reported, with intact ground at the player. | Open |
 | P2 | 9 | A56-03 | Shoreline hole | A fed, reachable hole fills according to flow rules after the bank is mined. An obstructed hole stays dry. No perpetual falling sheet over an empty fed cell. | Open |
 | P2 | 9 | A56-12 | Water under paths | Verify cross-sections under supported decking and next to embankments. No exposed void, false green strip or leak through a solid. | Open |
