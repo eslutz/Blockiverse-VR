@@ -1,0 +1,101 @@
+# Alpha 56 walkthrough remediation
+
+The source baseline is 554f11a3. Each row retains the walkthrough ID and implementation order. The unrelated controller hardware incident is excluded.
+
+Review implementation, automated coverage, Quest measurements and wearer observations separately. An open check is never a pass. Preserve the two installed packages and their saves during review. Do not request another dizziness or double vision reproduction.
+
+## P1 verification
+
+Use Survival seed 6401 and retain Snap as the default. Test actual tracking loss with injected inputs. Keep the full validation gate separate from subsystem checks.
+
+| Check | Evidence | Outcome |
+| --- | --- | --- |
+| Original public tree | Licensed local EditMode and PlayMode, then isolated stick-swap replay | 2,857 of 2,857 EditMode and 385 of 386 PlayMode passed. The stick-swap test passed alone. Retain the full-run failure for comparison. |
+| Original development APK | Android build, merged manifest, development signer and resident resource inspection | Built. All 993 timed clips and 82 field sounds present. Never install this ordinary development package over Alpha. |
+| Candidate EditMode | P1Edit5 | All 543 checks passed, covering save round-trips, inventory, reordered selections, host replay, protocol and rendering. |
+| Candidate PlayMode | P1Play3 through P1Play7 | Early tests caught a panel blocked by an actor, a test device overwriting a simultaneous press, and an unstable seat height fixture. All 26 checks in P1Play7 passed, including mirrored wrists, simultaneous Grip and 32 seat exit combinations. |
+| Networked equipment | P1Play6, P1Play9 and P1Play10 | Passed pickup after equipping in the same frame, automatic collection, swaps, returning a flask or bucket, reconnect, late join, host and dedicated equipment. The last focused multiplayer run passed all seven tests. |
+| Gameplay and menu transitions | P1Play9 | All 27 passed, including both controllers through low needs, death, title, Settings and LAN, the stick-swap regression and the shared edit and simulation budget. |
+| Gravel path | P1Play9 and Shore.csv | At both simulated eyes, the gravel path remained distinguishable from turf and freshwater at noon, dusk and midnight. The lowest measured distances in 8-bit RGB were 15.42 and 20.92 respectively. Confirm path readability on the device. |
+| Paired projections and action routing | P1Play8 and strict stereo and hand checks | All 46 passed. Both hands hit and clicked each of 18 interactive documents. Four passive documents had no colliders. Across 214 synthetic eye pairs, the largest projection error was 0.241 px or less. The rendered point matched the input point. Binocular comfort is open. |
+| Locomotion | P1Play8 | Across 10 tracking samples, held input did not rearm. Cancelled teleports moved 0 m. The largest integrated turn error was 0.000006°. All 32 seat exits passed. Keep Snap until wearer checks are appropriate. |
+| Fixed-light descent | Water/Optics.csv and 48 synthetic eye images | Seabed contrast increased toward the viewer across three phases, two water types and both eyes. Hardware readability remains open. |
+| Build identity | Ordinary → review → ordinary from B56 | The isolated Android build passed the package checks. The replay returned to the ordinary ID without the review driver. Both variants passed the same 993-clip and 82-sound checks. The first review Gradle packaging attempt failed and was rebuilt successfully. |
+| Final hand transfer checks | P1Edit6 and P1Play11 | All 108 EditMode and four network PlayMode checks passed. Pack respects the opposite hand's reserved slot and retains the requesting hand through a focus change while waiting for the host. |
+| Device candidate | USB Quest 3, separate review app | Verified the review signer, permissions, resources and installed APK. Both original game hashes were unchanged. The title, world and rig were ready with a focused XR display. The headset was unworn and untracked before suspension. Zero segments ran. The review process was stopped. |
+| Device baseline | USB Quest 3, isolated development package | Verified all three installed APK hashes. OpenXR stopped when the unworn device slept during initialization. Normal wake reported timeout with zero segments. This run gives no device performance result. |
+| Desktop streaming probe | Three paired runs at seed 6401, 240 observations per stage and run | Median p95 for emitter indexing fell from 0.4760 to 0.0996 ms. Terrain generation and adoption showed no consistent improvement. See [measurement scope](testing/streamed-worlds-alpha.md). |
+| Review performance | Separate development package and synthetic camera route | Matched device runs are open. Keep USB-powered results separate from unplugged measurements. A synthetic viewer cannot certify player collision or comfort. |
+
+Local test evidence belongs in `TestResults/Unity` outside version control. The ordinary app and private pilot must retain their installed identities and data. No checkpoint authorizes a merge.
+
+## Findings
+
+| Priority | Rank | ID | Observation | Required result | Status |
+| --- | ---: | --- | --- | --- | --- |
+| P1 | 1 | A56-31 | Wrist double vision | At near and far wrist positions, both eyes project the dot onto the selected control within one rendered pixel of the reference point in a static fixture. Verify no duplicate mark, vitals or depth jump in motion. Confirm binocular comfort separately. | In progress |
+| P1 | 1 | A56-48 | Vitals on title | Start hungry and thirsty. Return to title, enter Settings, load another slot and disconnect. Both hands stay free of survival icons in every state. | In progress |
+| P1 | 2 | A56-56 | Unintended movement | Zero unintended displacement, turn, click, consumption or placement on invalidation, held recovery or release. A fresh valid gesture works once. A valid but hidden behind-back controller cannot commit a landing. | In progress |
+| P1 | 3 | A56-01 | Low steady frame rate | Repeat spawn and a populated camp. Target sustained 72 Hz with a 13.89 ms interval. Report CPU and GPU p50, p95 and p99 separately, actual stale and dropped frames, and every sustained miss. Spawn previously settled around 58–60 FPS. | In progress |
+| P1 | 3 | A56-59 | Uphill stutter | On seed 6401 walk the same uphill path with the water on the left, stop and return. Remove repeatable streaming stalls and keep collision continuous. Compare against the 32 FPS low and 11 of 12 samples below 72 at 22:25:26–37. | In progress |
+| P1 | 4 | A56-51 | Smooth turn discomfort | At 45, 60 and 120 degrees per second, full deflection matches the selected rate, partial onset is continuous and release produces zero additional turn. Recheck combined walking. Keep dizziness as a reported result pending comfortable verification. | In progress |
+| P1 | 5 | A56-29 | Bench exit dip and standing on furniture | A and movement both place the player beside the furniture. Verify no frame below the lower valid endpoint, no overlap, forced rotation, height drift or residual movement. | In progress |
+| P1 | 6 | A56-02 | Night navigation | Shore, path edge, obstacles and an exit remain distinguishable at the normal movement distance in each lighting state without washing out the sky. | In progress |
+| P1 | 6 | A56-66 | Seabed visibility inversion | A nearby feature remains readable as the viewer approaches at fixed light, with no sudden blackout at the surface or unreasonable clarity through deep water from above. | In progress |
+| P1 | 7 | A56-33 | Single active pointer | Exactly one ray, reticle, hover and target prompt when pointing is eligible. Transfer consumes the switch press. No hover-dependent change to jump or crouch and no click-through. | In progress |
+| P1 | 7 | A56-34 | Independent held actions | Mirror the berry example. Verify two distinct equipped slots, either trigger, Grip transfer, swing ownership and hand-specific feedback. No lost or duplicated items or late focus changes. | In progress |
+| P2 | 8 | A56-60 | Trees before terrain | Per-frame assertions never show vegetation before its supporting surface. No new collision gap or timing regression along the uphill route. Temporary pop-in was reported, with intact ground at the player. | Open |
+| P2 | 9 | A56-03 | Shoreline hole | A fed, reachable hole fills according to flow rules after the bank is mined. An obstructed hole stays dry. No perpetual falling sheet over an empty fed cell. | Open |
+| P2 | 9 | A56-12 | Water under paths | Verify cross-sections under supported decking and next to embankments. No exposed void, false green strip or leak through a solid. | Open |
+| P2 | 9 | A56-61 | Brine and freshwater wall | Equal levels have no internal curtain above or below water. A real height difference exposes only the difference. Waves and distinct water types remain legible. | Open |
+| P2 | 10 | A56-05 | Missing headers | Enclose all intended door openings including the three reported positions. A traveler with the largest supported bounds can still get through from uphill. | Open |
+| P2 | 10 | A56-06 | Same-handed door pairs | Open leaves fold toward opposite outer jambs. Center clearance, hit tests and pathfinding agree before and after save and replay. | Open |
+| P2 | 10 | A56-13 | Too many entrances | Each opening serves an actual route. The compact camp room no longer has four independent entryways. Every registered destination retains an approach. | Open |
+| P2 | 11 | A56-07 | Short-step pacing | The lamptender reaches work, selects a valid alternative or waits with a reason. No repeated two-cell oscillation for the same duty. | Open |
+| P2 | 11 | A56-21 | Animal clipping at a wall | Check standing bounds, turn and recovery on both sides of a wall and after reload. No body intrusion and a reachable exit when one exists. | Open |
+| P2 | 11 | A56-46 | Nell mounting a crate | Place a crate mid-route with its screen open and closed. Nell walks around it or waits without repeated up/down transitions. | Open |
+| P2 | 11 | A56-47 | Walking through the player | Hold a player still at the doorway. The resident yields or replans while inventory is open. Releasing the route restores progress. | Open |
+| P2 | 12 | A56-04 | Talk jitter | Nell’s planted feet and root remain stable through hover, Talk, topic changes and Leave. Correct head focus still works and the panel stays steady. | Open |
+| P2 | 12 | A56-27 | Working while resting | A seated or sleeping worker reports the actual activity. A role title cannot override it. Waking through a valid interaction updates state once. | Open |
+| P2 | 12 | A56-28 | Pose and prop alignment | Kate walks through a doorway without gliding or rigid arms. Nell and the lamptender settle on the mattress without floating or crossing the headboard. Hair, scarf, hands, lantern and tools stay attached or supported, including on hover. | Open |
+| P2 | 13 | A56-30 | Bed rejection and invisible transition | Each invalid condition gives the correct reason. One of one and all active sleepers reach dawn once with visible entry and exit, preserved simulation ticks and consistent wake state. | Open |
+| P2 | 14 | A56-24 | Floating held items | Berries, resin, block, light and tool sit against the fingers across hand rotations. Counts update without duplicate meshes. | Open |
+| P2 | 14 | A56-25 | Distant eat hint | An eat action follows its edible item while the other pointer can describe the terrain. The hint cannot capture a click. | Open |
+| P2 | 14 | A56-26 | Hand-to-mouth use | One deliberate gesture consumes one serving through the same inventory and vitals path as Trigger. No bite on panel use, repeated dwell, accidental brush or simultaneous trigger. | Open |
+| P2 | 14 | A56-58 | Short arms and elbow mismatch | Compare full extension, thumb near lip, hands down and bent reach in both height modes. Hands reach their tracked grips and elbows flex plausibly without rigid stretching or pose jumps. | Open |
+| P2 | 15 | A56-38 | Panels interrupt fire and rain | Fire, crackle, rain streaks and rain audio continue with awake residents. Closing a non-pausing panel creates no new loop and no empty interval before drops reach the player. | Open |
+| P2 | 15 | A56-57 | Shelter reverses precipitation | Rain outdoors remains visible through the open doorway while inside. The sheltered floor stays dry from both viewpoints. Remove and replace roof blocks and verify the affected area updates. | Open |
+| P2 | 16 | A56-09 | Animals at night | Non-emissive fur responds to shelter and darkness consistently with the adjacent ground. | Open |
+| P2 | 16 | A56-10 | Plants at night | Ordinary leaves and stems darken with adjacent surfaces while intentional emissive details remain recognizable. | Open |
+| P2 | 16 | A56-11 | Dark indoor hands | Both hands and held items brighten when entering a lit room at night and darken continuously on leaving. | Open |
+| P2 | 16 | A56-22 | Bright rain and splashes | Streaks stay readable. Impacts in shade lose the glowing contrast against nearby terrain. Verify moving splashes directly since the still is inconclusive. | Open |
+| P2 | 17 | A56-14 | Centered wooden edges | Door and bed outlines stay stable while centered, stationary and unhighlighted. Adjacent wall edges retain their clarity. | Open |
+| P2 | 17 | A56-15 | Peripheral terrain | Move the same terrain patch between center and periphery at fixed distance, in both eyes. Resolve edge shimmer without hiding detail or losing the performance budget. | Open |
+| P2 | 17 | A56-18 | Menu icons | Title block, pause campfire and Craft icon lines stabilize across panel scales. Recipe text stays sharp. | Open |
+| P2 | 17 | A56-19 | Plank textures | Check the interior grain away from silhouettes under oblique and direct views. Eliminate sampling crawl without bleeding between atlas tiles. | Open |
+| P2 | 18 | A56-39 | Tree shadows flicker | Static leaves and sun produce a stable edge on land. Slow sun travel produces continuous motion with no repeated jumps. | Open |
+| P2 | 18 | A56-65 | Seabed shadow ripples | A fixed seabed shadow is stable with wave effects isolated. Intentional surface motion remains visible and no longer drives false flickering on the floor. | Open |
+| P2 | 19 | A56-20 | Sound through obstructions | A wall audibly reduces and muffles a campfire and a second class of sound without silence or loss of direction. Opening a door restores the clear signal without clicks. | Open |
+| P2 | 20 | A56-36 | Short days and nights | A fresh standard world starts at dawn. At normal speed the first dusk occurs after 1,200 seconds and the next dawn after 1,920. The server, connected clients, labels and restored save agree within one simulation tick. | Open |
+| P2 | 20 | A56-49 | Frequent hunger and thirst interruptions | From full at idle, each meter reaches zero on the specified difficulty tick, independent of frame batching. Sleep, reconnect and pause never apply a second charge. Preserve existing food and water gains. | Open |
+| P2 | 21 | A56-62 | Neutral buoyancy | Submerged idle motion descends slowly and consistently. A deliberate ascent wins immediately and a resting player cannot sink through the terrain. | Open |
+| P2 | 21 | A56-63 | Swim sprint | Travel increases only while Sprint is held, returns to normal on release and clears when reaching land or losing input. | Open |
+| P2 | 21 | A56-55 | Missing underwater air | Exact air duration is 60/45/30 seconds on Easy/Normal/Hard. Both warnings precede damage. No damage with air remaining, during paused time or after recovery. | Open |
+| P2 | 22 | A56-40 | Automatic unpin | Unavailable, failed and successful crafting leave the pin in place through reload until the player explicitly removes it. | Open |
+| P2 | 22 | A56-41 | Only one pin | The table and crate coexist across Craft, Guide and wrist. Unpin either independently. Four owned planks reduce combined demand only once. | Open |
+| P2 | 23 | A56-42 | Free organization | Move both directions between Pack and belt, reorder, merge, split and swap. Preserve equipped item identity and the tested two-pole crate round trip. | Open |
+| P2 | 23 | A56-43 | Fixed Drop 1 | Select four, reduce to three, confirm once and retain one. Test Drop All, cancellation and empty slots. Exactly the selected quantity reaches the ground and can be picked up once. | Open |
+| P2 | 24 | A56-50 | Straight blue teleport and ambiguous rejection | The arc is visually distinct from ordinary aiming. Players can distinguish blocked and valid positions without relying on color. The target never disagrees with the landing decision. | Open |
+| P2 | 25 | A56-37 | Weak or missing haptics | Both controllers give perceptible boundary, click, progress and completion cues in the correct hand. No stationary buzzing, doubled click or vibration when disabled. | Open |
+| P3 | 26 | A56-16 | New World too wide | Mode selectors form a compact group within comfortable view. Expanded options and the keyboard remain usable at the largest text size. | Open |
+| P3 | 26 | A56-17 | Scrollbar clipped | The complete handle is visible on both sides and can be dragged to each end. Journal and a second scrollable document match. | Open |
+| P3 | 26 | A56-53 | Inconsistent tabs | Play and Sound sit together as tabs with a clear selected state and Close at far right. All other multi-view menus follow the same rule. | Open |
+| P3 | 26 | A56-54 | Hover shifts text | Movement, Controllers, Height, Move Speed and Turning keep identical text origins and clickable bounds at rest, hover and focus. No focus highlight is lost. | Open |
+| P3 | 27 | A56-35 | Craft guidance | Missing ingredients and the route out of Can make now are readable in every text scale. An unavailable attempt explains why it cannot proceed and retains the pin. | Open |
+| P3 | 27 | A56-45 | Storage wording | A reader can identify the crate, backpack, selected belt slot, count and transfer direction before activating a stack. The other stored stack survives transfer and reload. | Open |
+| P3 | 28 | A56-32 | Snow displays as sunshine | At midday in snow the player can tell it is daytime and snowing. Changing weather or crossing dusk changes only the relevant indicators. | Open |
+| P3 | 28 | A56-52 | Reset Height unclear | Three seated recalibrations produce no drift. After a posture change, Standard restores the reference eye level. The redundant floor-tracked action is absent. | Open |
+| P3 | 29 | A56-44 | Crate appearance and related drop feedback | Players can identify usable storage without a label. Dropped resin and a second item settle visibly and show different sides as the camera moves. No hover scaling, suspended flat icon or lost Grip pickup. | Open |
+| P3 | 30 | A56-23 | Rain rings | Ripples fade into the local surface and remain visible without bright artificial circles, especially on dark water. | Open |
+| P3 | 30 | A56-64 | Bubbles crowd the face | A dispersed field rises through the surrounding water. None spawn in the eye exclusion zone or follow the camera on a turn. | Open |
+| P3 | 31 | A56-67 | Moon looks elongated | A full disc has the same angular width and height within raster tolerance in both eyes. The observed phase is explainable and atmospheric appearance remains intact. | Open |
