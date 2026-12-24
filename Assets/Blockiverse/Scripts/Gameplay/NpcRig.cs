@@ -131,8 +131,11 @@ namespace Blockiverse.Gameplay
             var target = new Vector3(next.Feet.X + .5f, height, next.Feet.Z + .5f);
             // A planted speaker turns the neck and torso. A gaze sample cannot
             // move its feet, including when the speaker is facing a nearby door.
-            if (first || next.Action != NpcAction.Talk || next.Feet != view.Feet || reclined)
-                look = Quaternion.Euler(0, next.Facing * 45, 0);
+            // Turn once for a listener behind. The next turn needs another right angle.
+            var heading = Quaternion.Euler(0, next.Facing * 45, 0);
+            if (first || next.Action != NpcAction.Talk || next.Feet != view.Feet || reclined ||
+                Quaternion.Angle(look, heading) > 91)
+                look = heading;
             bool wasReclined = reclined;
             ResolveFurniture(next, world, ref target, ref look);
             if (first || target != to || wasReclined != reclined)

@@ -123,6 +123,36 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [Test]
+        public void ASpeakerTurnsOnceToAListenerBehindAndThenKeepsTheFeetPlanted()
+        {
+            var actor = new NpcRig(null);
+            try
+            {
+                const NpcKind kind = NpcKind.Nell;
+                actor.SetModel(new NpcRigArt(kind, 0, 0));
+                var feet = new BlockPosition(2, 1, 2);
+                NpcView View(NpcAction action, byte facing) => new(1, kind, feet, action, facing, 0, 10, 0);
+                actor.UpdateView(View(NpcAction.Work, 0), 0, sampleTick: 0);
+                actor.Animate(1, 1);
+                var root = actor.Root.position;
+                var listener = new Vector3(2.5f, 2.6f, .5f);
+                for (int i = 0; i < 144; ++i)
+                {
+                    float t = 1 + i / 72f;
+                    // Crossing the edge between two headings cannot shuffle the feet again.
+                    byte facing = i < 72 ? (byte)4 : (byte)(3 + i / 4 % 3);
+                    actor.UpdateView(View(NpcAction.Talk, facing), t, sampleTick: 20 + i / 4);
+                    actor.Move(t, 1 / 72f);
+                    actor.Converse(kind, listener, t, .4f, NpcMood.Calm, "nod", .7f, 1 / 72f);
+                    Assert.That(actor.Root.position, Is.EqualTo(root));
+                    if (i >= 48)
+                        Assert.That(Vector3.Angle(actor.Root.forward, Vector3.back), Is.LessThan(.01f), $"Frame {i}");
+                }
+            }
+            finally { Object.Destroy(actor.Root.gameObject); }
+        }
+
+        [Test]
         public void KateSwingsBothArmsAndTracksAuthoritativeCadenceAcrossRepeatedSamples()
         {
             var actor = new NpcRig(null);

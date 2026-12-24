@@ -178,6 +178,7 @@ namespace Blockiverse.Npc
                 if (a.stuck > 3 && nav.FindFloor(destination, 3, out var detour, occupied))
                     Move(a, detour, NpcAction.Walk, 12);
             }
+            byte heading = a.facing;
             if (!rest && atWork != NpcAction.Warn && a.kind != NpcKind.Kate)
             {
                 if (Greet(a)) return;
@@ -193,6 +194,13 @@ namespace Blockiverse.Npc
                     if (a == other || (other.kind != NpcKind.Clara && other.kind != NpcKind.Della) ||
                         Distance2(a.Feet, other.Feet) > 9) continue;
                     a.facing = (byte)Facing(a.Feet, other.Feet);
+                    // Turn first. Speaking keeps the feet planted.
+                    if (heading != a.facing)
+                    {
+                        a.action = NpcAction.Watch;
+                        a.nextMove = now + 8;
+                        return;
+                    }
                     a.action = NpcAction.Talk;
                     break;
                 }

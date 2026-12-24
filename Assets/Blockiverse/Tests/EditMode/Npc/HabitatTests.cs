@@ -102,6 +102,50 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(total, Is.EqualTo(NpcCatalog.Get(creature.kind).Damage));
         }
 
+        // The host reserves every cell that a player's body crosses. Leaning over
+        // an edge cannot turn that reservation into a shield.
+        [TestCase(NpcKind.Dunewheel, 2)]
+        [TestCase(NpcKind.Dunewheel, 4)]
+        [TestCase(NpcKind.Shadehorn, 2)]
+        [TestCase(NpcKind.SlateRattler, 2)]
+        [TestCase(NpcKind.Siltmaw, 2)]
+        [TestCase(NpcKind.RimeProwler, 2)]
+        [TestCase(NpcKind.Veilpaw, 2)]
+        [TestCase(NpcKind.RiftSkimmer, 4)]
+        public void AWarnedStrikeReachesAPlayerWhoLeansTowardsIt(NpcKind kind, int distance)
+        {
+            Load(kind, distance);
+            sun.light = 3;
+            Lean(player.Feet, .1f, .5f);
+            Tick(0);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Telegraph));
+            var warnedUntil = creature.warningEnd;
+            for (int tick = NpcSimulation.Period; tick <= warnedUntil; tick += NpcSimulation.Period)
+            {
+                Tick(tick);
+                Assert.That(player.Capsule.Intersects(creature.Feet), Is.False);
+            }
+            Assert.That(total, Is.EqualTo(NpcCatalog.Get(kind).Damage));
+        }
+
+        [TestCase(NpcKind.Dunewheel)]
+        [TestCase(NpcKind.Shadehorn)]
+        [TestCase(NpcKind.Veilpaw)]
+        public void SteppingOutOfTheWarnedCellAvoidsTheStrikeEvenIfAShoulderRemains(NpcKind kind)
+        {
+            Load(kind, 2);
+            sun.light = 3;
+            Tick(0);
+            var warnedUntil = creature.warningEnd;
+            Assert.That(warnedUntil, Is.Positive);
+            Lean(Offset(player.Feet, 0, 0, 1), .5f, .1f);
+            for (int tick = NpcSimulation.Period; tick <= warnedUntil; tick += NpcSimulation.Period) Tick(tick);
+            Assert.That(total, Is.Zero);
+        }
+
+        void Lean(BlockPosition feet, float x, float z) => player = new NpcPlayer(player.Key, feet, player.Bag, moving: true,
+            capsule: new PlayerCapsule(feet.X + x, feet.Y, feet.Z + z, PlayerCapsule.StandingHeight));
+
         [TestCase(NpcKind.Rootlurker, 5)]
         [TestCase(NpcKind.Vaultback, 9)]
         public void BackingOutOfGuardTerritoryCancelsTheWarningAndGivesTimeToLeave(NpcKind kind, int range)

@@ -60,7 +60,7 @@ namespace Blockiverse.Npc
             {
                 uint roll = Roll(9301 + i, pet.id);
                 var probe = Offset(owner.Feet, (int)(roll % 13) - 6, 0, (int)(roll / 13 % 13) - 6);
-                if (!nav.FindConnectedFloor(probe, out var cell, occupied) || !UnseenSpawn(cell, owner, 4) ||
+                if (!nav.FindConnectedFloor(probe, out var cell, occupied, pet) || !UnseenSpawn(cell, owner, 4) ||
                     !nav.Clear(cell, owner.Feet) ||
                     !nav.TryFace(cell, pet.kind, pet.facing, out pet.facing, occupied, pet.young, pet.Feet)) continue;
                 occupied.Remove(pet.Feet);

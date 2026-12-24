@@ -50,9 +50,11 @@ namespace Blockiverse.Npc
 
         // A free foot cell is insufficient for a grazing animal. Check the
         // neighbouring slabs crossed by its longitudinal capsule. Prefer the
-        // nearest clear heading to changing position.
+        // nearest clear heading to changing position. During a step from an
+        // adjacent cell, the body may pass over a one-block edge on its way.
         public bool TryFace(BlockPosition at, NpcKind kind, byte requested, out byte result,
-            HashSet<BlockPosition> occupied = null, bool young = false, BlockPosition? leaving = null)
+            HashSet<BlockPosition> occupied = null, bool young = false, BlockPosition? leaving = null,
+            BlockPosition? from = null)
         {
             result = requested;
             var shape = new NpcFootprint(kind, NpcAction.Idle);
@@ -70,6 +72,17 @@ namespace Blockiverse.Npc
                     (foot == BlockRegistry.Air || !BlocksEdge(p, foot, -x, -z)) &&
                     (shape.Height * scale <= 1 || Open(Offset(p, 0, 1, 0)));
             }
+            bool OverEdge()
+            {
+                if (from is not { } last || Math.Abs(last.X - at.X) + Math.Abs(last.Z - at.Z) != 1) return false;
+                NpcFootprint.Heading(requested, out int x, out int z);
+                return at.X - last.X == x && at.Z - last.Z == z &&
+                    (!front || Free(x, z) || Rises(x, z)) && (!rear || Free(-x, -z) || last.Y > at.Y && Rises(-x, -z));
+            }
+            bool Rises(int x, int z) => Step(at, x, z, out var up) && up.Y == at.Y + 1 &&
+                (leaving == up || occupied?.Contains(up) != true);
+            // On a slope, go head first instead of sidling over each edge.
+            if (from is { } start && start.Y != at.Y && OverEdge()) return true;
             for (int trial = 0; trial < 8; trial++)
             {
                 int facing = (requested + ((trial & 1) == 0 ? -trial / 2 : (trial + 1) / 2)) & 7;
@@ -78,7 +91,7 @@ namespace Blockiverse.Npc
                 result = (byte)facing;
                 return true;
             }
-            return false;
+            return OverEdge();
         }
 
         bool Liquid(BlockPosition cell, BlockId water) =>

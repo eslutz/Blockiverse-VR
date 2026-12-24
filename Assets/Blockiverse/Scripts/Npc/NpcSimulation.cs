@@ -404,7 +404,8 @@ namespace Blockiverse.Npc
                 if (a.kind.Animal())
                 {
                     Tend(a, near);
-                    nav.TryFace(a.Feet, a.kind, a.facing, out a.facing, occupied, a.young);
+                    nav.TryFace(a.Feet, a.kind, a.facing, out a.facing, occupied, a.young,
+                        from: now < a.nextMove ? a.lastCell : null);
                 }
                 else Routine(a, near);
             }
@@ -538,14 +539,15 @@ namespace Blockiverse.Npc
         {
             // An enclosed resident stays put until the player repairs the
             // floor or opens a route. Check the actual landing cell too.
-            BlockPosition p;
-            if (a.Feet != at || !nav.FindConnectedFloor(a.Feet, out p, occupied))
-            {
-                if (NearAny(a.Feet, NpcCatalog.UnseenRadius) || !nav.FindFloor(at, radius, out p, occupied) ||
-                    !OutsideEveryView(p)) return false;
-            }
-            if (reservedBodies.Contains(p) || a.kind.Animal() &&
-                !nav.TryFace(p, a.kind, a.facing, out a.facing, occupied, a.young, a.Feet)) return false;
+            BlockPosition p = default;
+            bool animal = a.kind.Animal();
+            bool connected = a.Feet == at && (animal && nav.FindConnectedFloor(a.Feet, out p, occupied, a) ||
+                nav.FindConnectedFloor(a.Feet, out p, occupied));
+            if (!connected && (NearAny(a.Feet, NpcCatalog.UnseenRadius) || !nav.FindFloor(at, radius, out p, occupied) ||
+                !OutsideEveryView(p)) || reservedBodies.Contains(p)) return false;
+            // With no roomier floor in reach, falling beats hanging in the air.
+            if (animal && !nav.TryFace(p, a.kind, a.facing, out a.facing, occupied, a.young, a.Feet) && !connected)
+                return false;
             a.furniture = 0;
             occupied.Remove(a.Feet);
             a.Feet = p;
@@ -654,9 +656,13 @@ namespace Blockiverse.Npc
         bool StepTo(NpcActor a, BlockPosition next, NpcAction action, int duration, bool yielding = false)
         {
             byte facing = (byte)Facing(a.Feet, next, a.facing);
-            if (occupied.Contains(next) || reservedBodies.Contains(next) || a.kind.Animal() &&
-                !nav.TryFace(next, a.kind, facing, out facing, occupied, a.young, yielding ? null : a.Feet))
+            bool blocked = occupied.Contains(next) || reservedBodies.Contains(next);
+            if (blocked || a.kind.Animal() && !nav.TryFace(next, a.kind, facing, out facing, occupied, a.young,
+                yielding ? null : a.Feet, yielding ? null : a.Feet))
             {
+                // Search ignores body length. Count a corner that this animal
+                // cannot take, or a pet waits there instead of rejoining its owner.
+                if (!blocked) a.stuck++;
                 a.action = NpcAction.Watch;
                 a.nextMove = now + Period;
                 return false;

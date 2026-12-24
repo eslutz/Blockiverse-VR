@@ -547,6 +547,10 @@ namespace Blockiverse.Npc
         // Only hostiles drop loot; the fallback keeps the old answer for any other kind.
         public static ItemId Loot(NpcKind kind) => kind.Hostile() ? HostileProfile.For(kind).Loot : ItemId.ReedFiber;
 
+        // A body can cross into the cell beside its feet. Contact there reaches the
+        // player, unless another creature stands in the way.
+        bool Overhangs(NpcPlayer p, BlockPosition cell) => p.Capsule.BlocksWalking(cell) && !ActorOccupies(cell);
+
         bool Rush(NpcActor a, NpcPlayer p)
         {
             int dx = Math.Sign(a.intent.X - a.x), dz = Math.Sign(a.intent.Z - a.z);
@@ -558,7 +562,10 @@ namespace Blockiverse.Npc
                     LightAt(next) > NpcCatalog.Dark || sites.InSettlement(next) ||
                     (a.kind == NpcKind.Dunewheel && next.Y != a.y)) break;
                 if (next == p.Feet) return true;
-                if (occupied.Contains(next)) break;
+                // Stop before the player's body, but only strike along the warned line.
+                if (occupied.Contains(next))
+                    return i + 1 < AttackRange(a.kind) && Overhangs(p, next) &&
+                        nav.Neighbor(next, direction, a.kind.Motion(), out var behind) && behind == p.Feet;
                 if (!StepTo(a, next, NpcAction.Strike, 8)) break;
             }
             return false;
@@ -586,7 +593,11 @@ namespace Blockiverse.Npc
                     if (occupied.Contains(q) && ActorOccupies(q)) return false;
                     break;
                 }
-                if (occupied.Contains(q)) return false;
+                if (occupied.Contains(q))
+                {
+                    if (!Overhangs(p, q)) return false;
+                    break;
+                }
                 previous = q;
             }
             // Keep an exit for the recovery climb. A roof placed during the dive
@@ -626,9 +637,9 @@ namespace Blockiverse.Npc
                 if (Distance2(a.Feet, a.intent) == 4 && a.y == a.intent.Y)
                 {
                     int dx = Math.Sign(a.intent.X - a.x), dz = Math.Sign(a.intent.Z - a.z);
-                    if (!nav.Step(a.Feet, dx, dz, out var next) || occupied.Contains(next) ||
+                    if (!nav.Step(a.Feet, dx, dz, out var next) ||
                         LightAt(next) > NpcCatalog.Dark || sites.InSettlement(next)) return;
-                    if (!StepTo(a, next, NpcAction.Strike, 8)) return;
+                    if (!(hit && Overhangs(p, next)) && !StepTo(a, next, NpcAction.Strike, 8)) return;
                 }
             }
             else

@@ -88,7 +88,11 @@ namespace Blockiverse.Tests.EditMode
             bool met = false;
             for (int t = 4; t < 3600; t += NpcSimulation.Period)
             {
+                var before = (clara.action, clara.facing);
                 sim.Advance(t, .44f + (float)t / WorldConstants.TicksPerDay, group);
+                // Speaking plants the feet, so she has to turn to Della first.
+                if (clara.action == NpcAction.Talk && before.action != NpcAction.Talk)
+                    Assert.That(before.facing, Is.EqualTo(clara.facing), $"Clara spoke before turning on tick {t}.");
                 if (Distance2(clara.Feet, della.Feet) > 9 || Distance2(village, clara.Feet) > 36 ||
                     clara.action != NpcAction.Talk || della.action != NpcAction.Talk) continue;
                 met = true;

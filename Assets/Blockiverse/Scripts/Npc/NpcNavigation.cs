@@ -137,9 +137,13 @@ namespace Blockiverse.Npc
 
         // Escape from a cell that has become impassable without passing through
         // walls: the same column first, then one legal step to a neighbour.
-        public bool FindConnectedFloor(BlockPosition from, out BlockPosition cell, HashSet<BlockPosition> occupied = null)
+        // The nearest floor can be a hole that is too narrow for a long body. Pass
+        // that animal to keep looking until it can also stand there.
+        public bool FindConnectedFloor(BlockPosition from, out BlockPosition cell, HashSet<BlockPosition> occupied = null,
+            NpcActor body = null)
         {
-            bool Free(BlockPosition p) => Walkable(p) && (occupied == null || !occupied.Contains(p));
+            bool Free(BlockPosition p) => Walkable(p) && (occupied == null || !occupied.Contains(p)) && (body == null ||
+                TryFace(p, body.kind, body.facing, out _, occupied, body.young, body.Feet));
             cell = Offset(from, 0, 1, 0);
             if (Free(cell)) return true;
             for (int dy = 1; dy <= 3; dy++)
