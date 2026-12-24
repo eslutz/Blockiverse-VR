@@ -118,8 +118,8 @@ lists what to look at.
 
 | Rank | Owner and changed behavior | Regression and control | Still to verify on hardware |
 | --- | --- | --- | --- |
-| 26 | One tab group serves Settings, Pack and Journal. Focus, hover and press share a fixed edge, scroll views have a full-width gutter and New World uses a centred column. | AllDocumentLayoutsAtEveryScaleAndTheme, SettingsKeepBoundsAcrossRayHoverFocusAndPress and ExpandedWorldFieldsKeepKeyboardFocusAtLargestScale. The calibrated pointer drags the thumb to both ends. | Reach, handle size and text comfort |
-| 27 | Craft states what is missing and the next action. Move Items names the storage, slot, stack and direction. | EmptyFiltersExplainTheNextActionAndShowAllKeepsSelections, CraftAndPinsExplainFuelBusyOutputAndStationWithoutProcessing and the two-pole crate round trip | An uncoached reading of both screens |
+| 26 | One tab group serves Settings, Pack and Journal. Focus, hover and press share a fixed edge, scroll views have a full-width gutter and New World uses a centred column. | AllDocumentLayoutsAtEveryScaleAndTheme, SettingsKeepBoundsAcrossRayHoverFocusAndPress and ExpandedWorldFieldsKeepKeyboardFocusAtLargestScale. LeftPointerFromRightWristAcrossThePackAndBack and RightPointerFromLeftWristAcrossThePackAndBack drag the Craft and Journal thumbs to both ends. | Reach, handle size and text comfort |
+| 27 | Craft states what is missing and the next action. Move Items names the storage, slot, stack and direction. | EmptyFiltersExplainTheNextActionAndShowAllKeepsSelections, CraftAndPinsExplainFuelBusyOutputAndStationWithoutProcessing. UsingWorldStorageRoutesTheLiveScreenAndReleasesItsModel takes one of two stacks and reopens the crate. ContainerContentsRoundTripThroughSave reloads both. | An uncoached reading of both screens |
 | 28 | Daylight and local weather are separate readings. Recalibrate Height appears only where it applies. | WristSeparatesDaylightFromLocalPrecipitationAndFog and HeightActionFollowsOriginAcrossPhysicalPostureAndFloorOffsetRestoration | Seated and standing eye level |
 | 29 | The crate has a framed lid and clasp. Drops are grounded models that follow their support without changing identity. | CrateUsesAFlushFramedLidAndClaspWithTheOriginalCollisionEnvelope, DroppedModelsStayGroundedAndFixedWhileTheEyeCirclesAndFocusChanges and GroundStacksFollowSupportWithoutChangingIdentityOrOwnership | Recognition without a label, shimmer at distance |
 | 30 | Rain rings take the local water tint and sky exposure. Bubbles keep world positions outside an eye clearance. | RainInheritsWaterTintAndDiminishesWithLightAndShelter, AmbientBubblesStayInWaterAndClearOfBothEyesAcrossTurnsAndMovement and StereoWaterEffectsAtRoofEdgeAndSubmergedAcrossBothFluids | Rings on dark water, bubbles in motion |
@@ -128,7 +128,7 @@ lists what to look at.
 ## Integration review
 
 Four read-only reviews compared the whole branch with Alpha 56 before the
-final gate. Each accepted defect was reproduced by a failing test first.
+final gate. Each accepted defect has a test that fails without its correction.
 The findings below were introduced on this branch, not reported on Alpha 56.
 
 | Area | Defect | Correction and test |
