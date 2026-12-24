@@ -6,6 +6,7 @@ Shader "Blockiverse/Voxel Lit"
         _BaseColor("Base Color", Color) = (1, 1, 1, 1)
         // Minimum sky exposure. 0 = a sealed room or deep tunnel with no emitter is truly dark;
         // raise (e.g. 0.01) for a faint "eyes adjusted" floor if true black proves unplayable.
+        [HideInInspector] _MovingLight("Sky blocked and signed pool", Vector) = (0,0,0,0)
         _BakedLightFloor("Baked Light Floor", Range(0, 1)) = 0.0
         // Scales realtime punctual contribution so a cluster of glowwicks does not clip to white.
         _AdditionalLightScale("Additional Light Scale", Range(0, 2)) = 1.0
@@ -134,7 +135,7 @@ Shader "Blockiverse/Voxel Lit"
             SAMPLER(sampler_BaseMap);
 
             // Per-world medium. RGB is in linear light, W is extinction per metre.
-            float3 _BlockiverseDiffuseFloor;
+            #include "BlockiverseSurfaceLighting.hlsl"
             float4 _BlockiverseAir;
             float4 _BlockiverseFreshwater;
             float4 _BlockiverseBrine;
@@ -421,7 +422,7 @@ Shader "Blockiverse/Voxel Lit"
                     float2 mirrored = 0.5 - abs(frac(uv * 0.5) * 2.0 - 1.0);
                     uv = input.fluid.xy + mirrored * (_FluidAtlasGrid.zw / _FluidAtlasGrid.xy);
                 #endif
-                half4 sampled = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor;
+                half4 sampled = SampleSurfaceTexture(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), uv) * _BaseColor;
 
                 // Foliage cutout. Clip before any lighting work so discarded fragments cost as
                 // little as possible; on a tile GPU the alpha test has already disabled early-Z
@@ -440,7 +441,7 @@ Shader "Blockiverse/Voxel Lit"
                 //   B = the block's own emissive level, so a torch stays visible in the dark.
                 //   A = attenuation from the brightest visible placed light. Each primitive
                 //       has a constant tint and value. Texture alpha still controls opacity.
-                half bakedSky = max(input.color.r, half(_BakedLightFloor));
+                half bakedSky = max(input.color.r, half(_BakedLightFloor)) * (1.0h - _MovingLight.x);
                 half emitterReach = input.color.g;
                 half selfEmission = input.color.b;
 
@@ -464,8 +465,7 @@ Shader "Blockiverse/Voxel Lit"
                 // Sky-gated terms: ambient probe plus whichever of sun/moon is above the horizon.
                 // Keep sky-exposed walking surfaces legible at night. Retain
                 // directional shape on vertical faces and darkness under cover.
-                half3 floorLight = _BlockiverseDiffuseFloor * (0.55h + 0.45h * saturate(normalWS.y));
-                half3 lighting = max(SampleSH(normalWS), floorLight) * bakedSky;
+                half3 lighting = SurfaceAmbient(normalWS) * bakedSky;
                 lighting += mainLight.color *
                     (saturate(dot(normalWS, mainLight.direction)) *
                      mainLight.distanceAttenuation * mainLight.shadowAttenuation * bakedSky);
@@ -515,10 +515,10 @@ Shader "Blockiverse/Voxel Lit"
                 float3 eyeDelta = GetWorldSpaceViewDir(input.positionWS);
                 half distant = smoothstep(64.0, 484.0, dot(eyeDelta, eyeDelta));
                 half pool = min(input.color.a, 1.0h - input.color.a) * (1.0h / .48h);
-                half3 tint = input.color.a < .5h ? half3(.53h, .83h, 1.0h) : half3(1.0h, .47h, .13h);
+                half3 bakedPool = SurfacePool(input.color.a < .5h ? -pool : pool);
                 // Preserve mobile hand lights where there is no fixed light to fade to.
                 additional = max(additional * (1.0h - distant * saturate(pool * 80.0h)),
-                    tint * pool * lerp(.85h, 1.55h, distant));
+                    max(bakedPool, SurfacePool(_MovingLight.y)) * lerp(.85h, 1.55h, distant));
 
                 // URP's punctual attenuation is rcp(distanceSqr) with no near clamp, and an emitter
                 // sits only ~0.5-0.9 m from the faces of its own block, so raw attenuation reaches
@@ -703,6 +703,7 @@ Shader "Blockiverse/Voxel Lit"
             HLSLPROGRAM
             #pragma target 3.5
             #pragma vertex ShadowVert
+            #define BLOCKIVERSE_CASTER 1
             #pragma fragment ShadowFrag
 
             #pragma multi_compile_instancing
@@ -783,7 +784,7 @@ Shader "Blockiverse/Voxel Lit"
             #if defined(_BLOCKIVERSE_CUTOUT)
                 // Clip with the same threshold ForwardLit uses, or a lacy canopy casts the shadow
                 // of the solid cube it replaced â€” worse than the opaque leaves it is fixing.
-                BlockiverseClipFoliage(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a);
+                BlockiverseClipFoliage(SampleSurfaceTexture(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), input.uv).a * _BaseColor.a);
             #endif
                 return 0;
             }
@@ -854,7 +855,7 @@ Shader "Blockiverse/Voxel Lit"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
             #if defined(_BLOCKIVERSE_CUTOUT)
-                BlockiverseClipFoliage(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a);
+                BlockiverseClipFoliage(SampleSurfaceTexture(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), input.uv).a * _BaseColor.a);
             #endif
                 return 0;
             }

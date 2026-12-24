@@ -231,9 +231,9 @@ namespace Blockiverse.Gameplay
             {
                 // Must match BlockVisualAtlas.AuthoredAtlasName or the material factories reject it.
                 name = BlockVisualAtlas.AuthoredAtlasName,
-                filterMode = FilterMode.Point,
+                filterMode = FilterMode.Trilinear,
                 wrapMode = TextureWrapMode.Clamp,
-                anisoLevel = 1,
+                anisoLevel = 2,
             };
 
             texture.SetPixelData(pixels, 0);

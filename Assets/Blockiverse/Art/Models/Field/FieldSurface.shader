@@ -3,6 +3,7 @@ Shader "Blockiverse/Field Surface"
     Properties
     {
         [NoScaleOffset] _MainTex ("Paint", 2D) = "white" {}
+        _LocalPool("Signed pool", Range(-1, 1)) = 0
         _Exposure ("Local exposure", Range(0, 1)) = 1
     }
     SubShader
@@ -21,11 +22,13 @@ Shader "Blockiverse/Field Surface"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Assets/Blockiverse/Shaders/BlockiverseSurfaceLighting.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
                 half _Exposure;
+                half _LocalPool;
             CBUFFER_END
 
             struct Attributes
@@ -90,11 +93,8 @@ Shader "Blockiverse/Field Surface"
                 half lit = saturate(dot(n,l) * (.64h - skin * .17h) + (.36h + skin * .17h));
                 half rim = 1.0h - saturate(dot(n,v));
                 rim *= rim;
-                half3 bounce = lerp(half3(.18h,.125h,.106h),half3(.46h,.52h,.63h), n.y*.5h+.5h);
-                bounce += skin * half3(.098h,.076h,.065h);
                 half3 keyColor = min(key.color,half3(1.2h,1.16h,1.12h));
-                half3 daylight = bounce + lit * keyColor * .703h;
-                half3 light = lerp(half3(.052h,.078h,.148h),daylight,_Exposure);
+                half3 light = PigmentLighting(n, lit * keyColor * .703h, _Exposure, _LocalPool);
 
                 half shine = saturate(dot(n,h));
                 half s2 = shine*shine;
@@ -105,7 +105,7 @@ Shader "Blockiverse/Field Surface"
                     + metallic * (s8*.11h + s32*s32*.71h) * lerp(sqrt(albedo),1.0h,.39h);
                 half3 edge = rim * (half3(.057h,.078h,.106h) + metallic*.12h) * (.3h+.7h*lit);
                 half3 color = albedo * (light + glass*.17h)
-                    + (glint*keyColor + edge)*(.12h+.88h*_Exposure);
+                    + (glint*keyColor + edge)*saturate(light);
                 color = lerp(color,albedo*1.49h,step(240.0h,tag));
                 return half4(MixFog(color,i.fog),1);
             }

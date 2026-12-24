@@ -152,8 +152,8 @@ class GeneratedArtAssetTests(unittest.TestCase):
                 self.assertIn("    mipMapsPreserveCoverage: 1\n", meta)
                 # Guards the RGB half of cutout filtering; preserveCoverage only fixes alpha.
                 self.assertIn("  alphaIsTransparency: 1\n", meta)
-                self.assertIn("  filterMode: 0\n", meta)
-                self.assertIn("  aniso: 1\n", meta)
+                self.assertIn("  filterMode: 2\n", meta)
+                self.assertIn("  aniso: 2\n", meta)
                 self.assertIn("    textureCompression: 0\n", meta)
 
     def test_resource_and_crop_blocks_use_shape_cues(self):

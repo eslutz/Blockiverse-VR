@@ -1124,6 +1124,35 @@ def write_folder_meta(relative_path, *, output_root=None):
         )
 
 
+def sampling_policy(relative_path):
+    # Texture pack imports and Unity's runtime compositor must agree. The
+    # sprite paths include both procedural and reviewed illustrations.
+    path = Path(relative_path)
+    if path.name == "blockiverse_block_atlas.png":
+        return {"enableMipMap": 1, "filterMode": 2, "aniso": 2}
+    if path.parent.as_posix() in (ITEM_DIR, UI_DIR):
+        return {"enableMipMap": 1, "filterMode": 2}
+    return {}
+
+
+def refresh_sampling():
+    """Regenerate sampling fields only, preserving GUIDs and per-artwork overrides."""
+    import re
+    root = Path(ROOT)
+    sources = [*(root / ITEM_DIR).glob("*.png"), *(root / UI_DIR).glob("*.png"),
+               *(root / BLOCK_TEXTURE_SET_ROOT).glob("*/blockiverse_block_atlas.png")]
+    for source in sorted(sources):
+        path = source.with_suffix(".png.meta")
+        original = path.read_bytes()
+        meta = original.decode("utf-8")
+        for key, value in sampling_policy(source.relative_to(root)).items():
+            meta, count = re.subn(rf"(?m)^( +{key}: )-?\d+", rf"\g<1>{value}", meta)
+            if count != 1:
+                raise ValueError(f"Expected one {key} in {path}")
+        if meta.encode() != original:
+            path.write_bytes(meta.encode())
+
+
 def write_texture_meta(
     relative_path,
     sprite=False,
@@ -1137,6 +1166,10 @@ def write_texture_meta(
     output_root=None,
 ):
     path = os.path.join(ROOT if output_root is None else output_root, f"{relative_path}.meta")
+    policy = sampling_policy(relative_path)
+    enable_mipmaps = policy.get("enableMipMap", enable_mipmaps)
+    filter_mode = policy.get("filterMode", filter_mode)
+    aniso = policy.get("aniso", aniso)
     texture_type = 8 if sprite else 0
     sprite_mode = 1 if sprite else 0
     # Colour dilation. Unity only bleeds the nearest opaque RGB into fully-transparent texels when
@@ -1308,8 +1341,6 @@ def write_texture_set_atlas(set_id):
         sprite=False,
         max_size=atlas_max_texture_size(),
         enable_mipmaps=True,
-        filter_mode=0,
-        aniso=1,
         android_texture_compression=0,
         preserve_alpha_coverage=True,
     )
@@ -1435,9 +1466,12 @@ if __name__ == "__main__":
         from ai_asset_pipeline import main
 
         sys.exit(main(sys.argv[2:]))
+    if sys.argv[1:] == ["--refresh-sampling"]:
+        refresh_sampling()
+        sys.exit(0)
     if sys.argv[1:] == ["--grove-only"]:
         write_grove()
         sys.exit(0)
     if len(sys.argv) != 1:
-        sys.exit("Usage: generate-art-assets.py [--grove-only | ai ...]")
+        sys.exit("Usage: generate-art-assets.py [--refresh-sampling | --grove-only | ai ...]")
     write_assets()

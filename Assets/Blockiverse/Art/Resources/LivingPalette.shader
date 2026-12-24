@@ -2,6 +2,7 @@ Shader "Blockiverse/Living Palette"
 {
     Properties
     {
+        _LocalPool("Signed pool", Range(-1, 1)) = 0
         _Exposure("Local exposure", Range(0, 1)) = 1
     }
     SubShader
@@ -19,9 +20,11 @@ Shader "Blockiverse/Living Palette"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Assets/Blockiverse/Shaders/BlockiverseSurfaceLighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half _Exposure;
+                half _LocalPool;
             CBUFFER_END
 
             struct Attributes
@@ -29,6 +32,7 @@ Shader "Blockiverse/Living Palette"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 half4 paint : COLOR;
+                half2 shade : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct Varyings
@@ -51,14 +55,14 @@ Shader "Blockiverse/Living Palette"
                 half warmth = saturate(dot(normal,key.direction) * .55h + .45h);
                 half rim = 1.0h - saturate(dot(normal, GetWorldSpaceNormalizeViewDir(positionWS)));
                 rim *= rim;
-                half3 bounce = lerp(half3(.23h,.19h,.18h), half3(.52h,.57h,.69h), normal.y*.5h+.5h);
-                half3 daylight = bounce + warmth * min(key.color, half3(1.2h,1.15h,1.1h)) * .72h;
-                half3 light = lerp(half3(.045h,.07h,.12h), daylight, _Exposure);
+                half sky = saturate(_Exposure - v.shade.x);
+                half3 direct = warmth * min(key.color, half3(1.2h,1.15h,1.1h)) * .72h;
+                half3 light = PigmentLighting(normal, direct, sky, _LocalPool + v.shade.y);
                 half3 pigment = v.paint.rgb;
                 #ifndef UNITY_COLORSPACE_GAMMA
                     pigment = SRGBToLinear(pigment);
                 #endif
-                o.lit = pigment * (light + (1.0h-v.paint.a)*1.35h) + half3(.06h,.08h,.10h)*rim*(.25h+_Exposure);
+                o.lit = pigment * (light + (1.0h-v.paint.a)*1.35h) + half3(.06h,.08h,.10h)*rim*light;
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
