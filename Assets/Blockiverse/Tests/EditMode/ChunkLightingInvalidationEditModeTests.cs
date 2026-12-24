@@ -29,6 +29,44 @@ namespace Blockiverse.Tests.EditMode
             CollectionAssert.AreEquivalent(new[] { world.GetChunkCoordinate(surface) }, queue.DrainDirtyChunks());
         }
 
+        // The game applies edits through this queue. Rain cover includes blocks
+        // that never change light, so compare with a fresh scan after each edit.
+        [Test]
+        public void RainSurfaceFollowsEveryCoverEditThroughTheLiveQueue()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 17);
+            for (int x = 0; x < 32; x++)
+            for (int z = 0; z < 32; z++)
+                world.SetBlock(new BlockPosition(x, 2, z), BlockRegistry.MeadowTurf, false);
+            var sky = new VoxelSkyLightMap(world, registry);
+            var queue = new ChunkRebuildQueue(world, sky, new VoxelEmitterIndex(world, registry));
+            var roof = new BlockPosition(8, 9, 8);
+            Assert.That(sky.StopsPrecipitation(8.5f, 6f, 8.5f), Is.False);
+            foreach (var cover in new[] { BlockRegistry.ClearpaneGlass, BlockRegistry.MirrorPane, BlockRegistry.LumenLamp,
+                BlockRegistry.BuildTable, BlockRegistry.Freshwater, BlockRegistry.Frostglass, BlockRegistry.WorkPlank })
+            {
+                world.SetBlock(roof, cover);
+                Compare(cover + " placed");
+                Assert.That(sky.StopsPrecipitation(8.5f, 6f, 8.5f), Is.True, cover + " keeps rain out.");
+                world.SetBlock(new BlockPosition(8, 5, 8), BlockRegistry.ClearpaneGlass);
+                Compare("Glass below " + cover);
+                world.SetBlock(new BlockPosition(8, 5, 8), BlockRegistry.Air);
+                world.SetBlock(roof, BlockRegistry.Air);
+                Compare(cover + " removed");
+                Assert.That(sky.StopsPrecipitation(8.5f, 6f, 8.5f), Is.False, "No invisible cover after " + cover);
+            }
+
+            void Compare(string edit)
+            {
+                queue.DrainDirtyChunks();
+                var fresh = new VoxelSkyLightMap(world, registry);
+                for (float y = 1.5f; y < 14f; y++)
+                    Assert.That(sky.StopsPrecipitation(8.5f, y, 8.5f),
+                        Is.EqualTo(fresh.StopsPrecipitation(8.5f, y, 8.5f)), $"{edit} at {y}");
+            }
+        }
+
         [Test]
         public void EmitterOcclusionAndWaterWallReachAboveTheEditedChunk()
         {

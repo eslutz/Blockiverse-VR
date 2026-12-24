@@ -75,9 +75,11 @@ namespace Blockiverse.Networking
             // A remote action may overflow only while this peer can receive the shared
             // ground snapshot. Otherwise the block must stay in the world.
             bool allowOverflow = !sendResponse || (CanProcessHostRequests() && CanShareInventoryWith(clientId));
+            BlockPosition? mate = Furniture.TryPartner(position, harvest.BlockId, out var companion, out _)
+                ? companion : null;
             if (!GroundItems.CanAcceptDrops(inventory, pendingDrops, position.X + 0.5f, position.Y + 0.5f,
                 position.Z + 0.5f, ResolveWorldTick(), clientId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                allowOverflow))
+                allowOverflow, position, mate))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.HarvestResource,

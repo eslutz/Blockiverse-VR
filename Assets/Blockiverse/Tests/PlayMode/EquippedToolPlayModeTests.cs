@@ -7,6 +7,7 @@ using Blockiverse.Networking;
 using Blockiverse.UI;
 using Blockiverse.Survival;
 using Blockiverse.VR;
+using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,6 +21,80 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class EquippedToolPlayModeTests : BlockiverseInputPlayModeFixture
     {
+        [UnityTest]
+        public IEnumerator DroppedModelsStayGroundedAndFixedWhileTheEyeCirclesAndFocusChanges()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            var rig = Object.FindAnyObjectByType<BlockiverseInputRig>();
+            var items = rig.GetComponent<BlockiverseItemIconLibrary>();
+            var view = rig.GetComponent<BlockiverseGroundItemPresenter>();
+            var eye = new GameObject("Orbiting observer");
+            var grip = new GameObject("Comparison hand");
+            try
+            {
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                foreach (var item in new[] { ItemId.ResinKnot, ItemId.WorkPlank, ItemId.BerryCluster })
+                {
+                    view.Hide();
+                    var at = new Vector3(2, 1 + GroundItemStore.CenterHeight, 3);
+                    var visible = new[] { new GroundItemView(1, item.Value, at) };
+                    eye.transform.position = at + Vector3.back;
+                    view.ShowNearby(visible, eye.transform, 0);
+                    var root = GameObject.Find("Dropped item");
+                    Assert.That(root, Is.Not.Null, item.Value);
+                    var art = root.GetComponentInChildren<MeshFilter>();
+                    Assert.That(items.TryCreateHeldItem(item.Value, grip.transform, out var held), Is.True);
+                    Assert.That(art.sharedMesh, Is.SameAs(held.GetComponent<MeshFilter>().sharedMesh));
+                    Assert.That(root.GetComponentInChildren<Collider>(), Is.Null);
+                    var pose = art.transform.localToWorldMatrix;
+                    var before = art.transform.InverseTransformPoint(eye.transform.position);
+                    var bounds = art.sharedMesh.bounds;
+                    float bottom = float.PositiveInfinity;
+                    for (int i = 0; i < 8; ++i)
+                    {
+                        var signs = new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1);
+                        var corner = bounds.center + Vector3.Scale(signs, bounds.extents);
+                        bottom = Mathf.Min(bottom, art.transform.TransformPoint(corner).y);
+                    }
+                    Assert.That(bottom, Is.EqualTo(1).Within(.001f), item.Value);
+                    eye.transform.position = at + Vector3.forward;
+                    view.ShowNearby(visible, eye.transform, 1);
+                    Assert.That(art.transform.localToWorldMatrix, Is.EqualTo(pose), "No hover scaling or billboarding");
+                    Assert.That(Vector3.Distance(before, art.transform.InverseTransformPoint(eye.transform.position)),
+                        Is.GreaterThan(.5f));
+                    var tint = new MaterialPropertyBlock();
+                    art.GetComponent<Renderer>().GetPropertyBlock(tint);
+                    Assert.That(tint.GetColor("_BaseColor"), Is.Not.EqualTo(Color.white));
+                    view.ShowNearby(visible, eye.transform, 0);
+                    art.GetComponent<Renderer>().GetPropertyBlock(tint);
+                    Assert.That(tint.GetColor("_BaseColor"), Is.EqualTo(Color.white));
+                    Assert.That(art.transform.localToWorldMatrix, Is.EqualTo(pose));
+
+                    // Removing the floor moves the host point immediately.
+                    // The ray and palm follow the presented model until it lands.
+                    var lower = at - Vector3.up;
+                    visible[0] = new GroundItemView(1, item.Value, lower);
+                    view.ShowNearby(visible, eye.transform, 0);
+                    Assert.That(root.transform.position, Is.EqualTo(at));
+                    var hit = BlockiverseGroundItemPresenter.FindTarget(visible, eye.transform.position, at,
+                        new Ray(eye.transform.position, Vector3.back), 2, true, view);
+                    Assert.That(hit.Id, Is.EqualTo(1));
+                    Assert.That(hit.Position, Is.EqualTo(root.transform.position));
+                    view.Hide();
+                    view.ShowNearby(visible, eye.transform, 0);
+                    Assert.That(root.transform.position, Is.EqualTo(lower), "Reload at the settled host point.");
+                    Object.Destroy(held);
+                }
+            }
+            finally
+            {
+                view.Hide();
+                BlockiverseRuntimeState.Reset();
+                Object.Destroy(eye);
+                Object.Destroy(grip);
+            }
+        }
+
         [Test]
         public void GripSocketsSurviveHandRotationAndMirrorWithoutMovingTheTrackedGrip()
         {
@@ -236,9 +311,8 @@ namespace Blockiverse.Tests.PlayMode
             {
                 if (persist != null)
                     persist.enabled = false;
-                menu.EnterGameplay();
-                manager.SetGameMode(WorldGameMode.Survival);
-                sync.AcceptWorldMode();
+                yield return BlockiversePlayModeSceneTestUtility.EnterNewWorld(menu, input, "Drop pickup", 6401);
+                Assert.That(manager.GameMode, Is.EqualTo(WorldGameMode.Survival), State());
                 settings.SingleControllerHand = BlockiverseControllerRole.Right;
                 settings.SingleControllerEnabled = true;
                 input.Configure(actions);
@@ -262,6 +336,14 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 sync.ConfigureLocalTrackedHead(head);
                 sync.RestoreLocalInventory(new Inventory(ItemRegistry.Default), 0);
+                // The host uses live voxels for support, independent of the
+                // temporary physics platform under the tracked test rig.
+                int top = Mathf.RoundToInt(head.position.y - 1.5f);
+                floor.transform.position = new Vector3(capsule.bounds.center.x, top - .5f, capsule.bounds.center.z);
+                Physics.SyncTransforms();
+                for (int x = 3; x <= 7; ++x)
+                for (int z = 3; z <= 7; ++z)
+                    manager.World.SetBlock(new BlockPosition(x, top - 1, z), BlockRegistry.WorkPlank);
                 sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.FieldBandage, 1));
                 Assert.That(sync.TrySubmitDropOne(0, out _).Accepted, Is.True, State());
                 Assert.That(sync.EquippedItem.IsEmpty, Is.True);
@@ -269,6 +351,8 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1));
                 Assert.That(sync.GroundItems.Items[0].Stack.Count, Is.EqualTo(1));
                 Vector3 point = sync.VisibleGroundItems[0].Position;
+                Assert.That(point.y, Is.EqualTo(top + GroundItemStore.CenterHeight).Within(.001f));
+                yield return new WaitForSecondsRealtime(.5f);
                 // The palm can grab a nearby stack while the pointer is looking past it.
                 var palm = point + hand.transform.right * 0.15f;
                 InputState.Change(device.devicePosition, hand.transform.parent.InverseTransformPoint(palm));
@@ -276,9 +360,10 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(Vector3.Distance(hand.transform.position, point), Is.LessThan(0.19f), State());
                 Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1), State());
-                yield return Until(() => GameObject.Find("Dropped item") != null, "pooled drop sprite", State);
+                yield return Until(() => GameObject.Find("Dropped item") != null, "pooled drop model", State);
                 var ground = GameObject.Find("Dropped item");
-                Assert.That(ground.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+                Assert.That(ground.GetComponentInChildren<MeshFilter>().sharedMesh, Is.Not.Null);
+                Assert.That(ground.GetComponentInChildren<Collider>(), Is.Null);
                 var drops = input.GetComponent<BlockiverseGroundItemPresenter>();
                 drops.enabled = false;
                 yield return null;
@@ -287,7 +372,7 @@ namespace Blockiverse.Tests.PlayMode
                 drops.enabled = true;
                 yield return Until(() => ground.activeSelf, "drop restored after enabling", State);
 
-                // A scene unload can destroy a root sprite while the rig persists.
+                // A scene unload can destroy a root model while the rig persists.
                 // Recreate just the lost view without changing the authoritative stack.
                 UnityEngine.Object.Destroy(ground);
                 yield return null;
@@ -343,10 +428,12 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(input.TryGetInteractionRayPose(hand.Role, out var origin, out var direction), Is.True);
                 // Put the next drop beyond automatic collection but in front of the support.
                 var bridge = input.GetComponent<BlockiverseCreativeInputBridge>();
-                var ray = bridge.RayFor(hand.Role);
-                Assert.That(ray.TryGetCurrent3DRaycastHit(out var floorHit), Is.True, State());
-                Assert.That(floorHit.collider, Is.SameAs(support));
-                Vector3 onRay = origin + direction * (floorHit.distance - .15f);
+                Vector3 onRay = head.position + Vector3.ProjectOnPlane(direction, Vector3.up).normalized * 1.7f;
+                onRay.y = top + GroundItemStore.CenterHeight;
+                var moved = hand.transform.position + (onRay - origin) - .55f * direction;
+                InputState.Change(device.devicePosition, hand.transform.parent.InverseTransformPoint(moved));
+                yield return null;
+                yield return null;
                 Vector3 aimed = onRay + Vector3.Cross(Vector3.up, direction).normalized * .07f;
                 Assert.That(Vector3.Distance(head.position, aimed),
                     Is.InRange(MultiplayerSurvivalSync.CollectionRadius + .01f, MultiplayerSurvivalSync.PickupRadius));
@@ -354,6 +441,7 @@ namespace Blockiverse.Tests.PlayMode
                 ItemStack tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe);
                 sync.GroundItems.Spawn(tool, aimed.x, aimed.y, aimed.z,
                     manager.WorldTimeClock?.TotalElapsedTicks ?? 0);
+                yield return new WaitForSecondsRealtime(.5f);
                 yield return null;
                 var aim = bridge.ReadAim(hand.Role);
                 Assert.That(aim.Context.Drop, Is.EqualTo(sync.VisibleGroundItems.Single().Id), State());

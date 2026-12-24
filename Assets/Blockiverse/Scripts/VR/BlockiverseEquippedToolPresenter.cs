@@ -8,6 +8,37 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace Blockiverse.VR
 {
+    // Hands, grounded stacks and pickup flights share the same Addressables
+    // key and lifetime. A recycled view cannot receive an earlier request.
+    sealed class EquippedToolAsset
+    {
+        AsyncOperationHandle<GameObject> handle;
+        System.Action<GameObject> ready;
+
+        public void Request(string id, System.Action<GameObject> callback)
+        {
+            Release();
+            ready = callback;
+            handle = Addressables.LoadAssetAsync<GameObject>("equipped/" + id);
+            handle.Completed += OnLoaded;
+        }
+
+        void OnLoaded(AsyncOperationHandle<GameObject> completed)
+        {
+            if (!completed.Equals(handle)) return;
+            ready?.Invoke(completed.Status == AsyncOperationStatus.Succeeded ? completed.Result : null);
+        }
+
+        public void Release()
+        {
+            ready = null;
+            if (!handle.IsValid()) return;
+            handle.Completed -= OnLoaded;
+            Addressables.Release(handle);
+            handle = default;
+        }
+    }
+
     // Run after the remote rig has interpolated this frame's hand anchors. The local grip is
     // parented directly to the controller so before-render tracking updates still reach it.
     [DefaultExecutionOrder(100)]
@@ -133,7 +164,7 @@ namespace Blockiverse.VR
 
             string selectedId;
             Transform grip;
-            AsyncOperationHandle<GameObject> load;
+            readonly EquippedToolAsset tool = new();
             GameObject instance;
             bool attached;
             bool visible;
@@ -208,8 +239,7 @@ namespace Blockiverse.VR
                     ShowCatalogItem();
                     return;
                 }
-                load = Addressables.LoadAssetAsync<GameObject>("equipped/" + id);
-                load.Completed += OnLoaded;
+                tool.Request(id, OnLoaded);
             }
 
             void ShowCatalogItem()
@@ -227,17 +257,17 @@ namespace Blockiverse.VR
                 nextArtworkAttempt = Time.unscaledTime + 0.5f;
             }
 
-            void OnLoaded(AsyncOperationHandle<GameObject> completed)
+            void OnLoaded(GameObject prefab)
             {
-                if (!completed.Equals(load) || grip == null || !owner.isActiveAndEnabled)
+                if (grip == null || !owner.isActiveAndEnabled)
                     return;
-                if (completed.Status != AsyncOperationStatus.Succeeded)
+                if (prefab == null)
                 {
                     Debug.LogWarning($"Could not load equipped tool '{selectedId}'.", owner);
                     ShowCatalogItem();
                     return;
                 }
-                instance = Instantiate(completed.Result, grip, false);
+                instance = Instantiate(prefab, grip, false);
                 loadedToolPrefab = true;
                 instance.name = selectedId;
                 AttachAtGrip();
@@ -316,12 +346,7 @@ namespace Blockiverse.VR
                     Destroy(instance);
                     instance = null;
                 }
-                if (load.IsValid())
-                {
-                    load.Completed -= OnLoaded;
-                    Addressables.Release(load);
-                    load = default;
-                }
+                tool.Release();
             }
 
         }

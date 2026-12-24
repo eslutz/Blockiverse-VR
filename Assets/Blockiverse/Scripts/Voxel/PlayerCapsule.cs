@@ -21,6 +21,15 @@ namespace Blockiverse.Voxel
             upper = Math.Max(lower, feet + height - Radius);
         }
 
+        // Measure proximity to the upright body instead of a sphere around
+        // the eyes. This keeps a stack on the floor near both standing and
+        // crouched players without extending deliberate Grip reach.
+        public float DistanceSquaredToAxis(float px, float py, float pz)
+        {
+            float dx = px - x, dy = py - Math.Clamp(py, lower, upper), dz = pz - z;
+            return dx * dx + dy * dy + dz * dz;
+        }
+
         public bool Intersects(in PlayerCapsule other)
         {
             float dx = other.x - x, dz = other.z - z;
@@ -37,6 +46,10 @@ namespace Blockiverse.Voxel
             float dy = Math.Max(0f, Math.Max(cell.Y - upper, lower - (cell.Y + 1)));
             return dx * dx + dy * dy + dz * dz < Radius * Radius - .000001f;
         }
+
+        // True for every cell that ReserveForWalking adds.
+        public bool BlocksWalking(BlockPosition cell) =>
+            Intersects(cell) || Intersects(new BlockPosition(cell.X, cell.Y + 1, cell.Z));
 
         // Navigation reserves the same occupied volume as placement. A walker
         // also needs the voxel above its feet, including when stepping uphill.

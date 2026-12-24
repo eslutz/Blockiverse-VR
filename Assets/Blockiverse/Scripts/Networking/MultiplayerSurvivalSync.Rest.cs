@@ -71,6 +71,7 @@ namespace Blockiverse.Networking
         readonly Dictionary<ulong, SeatExit> seatExits = new();
         readonly HashSet<ulong> blockedExits = new();
         long nextSeatExit;
+        double nextExitOffer;
         bool standRequested;
         Func<int> standingClearance;
         Func<BlockPosition, bool> standOnFloor;
@@ -185,6 +186,7 @@ namespace Blockiverse.Networking
             // Keep the claim and reserve the exit for the requesting peer until
             // the XR move succeeds. Only its matching reply can release them.
             SendRest(id, ExitOffered, feet, -1, exit.Serial);
+            nextExitOffer = HostCommandTimeSeconds + 1;
             return true;
         }
 
@@ -393,6 +395,17 @@ namespace Blockiverse.Networking
             restDirty = true;
         }
 
+        // A guest replacing its world ignores rest updates. Repeat an unanswered
+        // offer. The serial makes any duplicate reply harmless.
+        void RepeatExitOffers()
+        {
+            if (seatExits.Count == 0 || HostCommandTimeSeconds < nextExitOffer || !CanProcessHostRequests()) return;
+            nextExitOffer = HostCommandTimeSeconds + 1;
+            foreach (var pair in seatExits)
+                if (pair.Key != ResolveLocalClientId() && CanShareInventoryWith(pair.Key))
+                    SendRest(pair.Key, ExitOffered, pair.Value.Feet, -1, pair.Value.Serial);
+        }
+
         void UpdateRest()
         {
             var clock = worldManager != null ? worldManager.WorldTimeClock : null;
@@ -410,6 +423,7 @@ namespace Blockiverse.Networking
                 if (clock.Sleeping && HostCommandTimeSeconds > peerDeadline) clock.Sleeping = false;
                 return;
             }
+            RepeatExitOffers();
             if (!restDirty && resting.Count == 0 && !clock.Sleeping) return;
             // Never let an environment snapshot overtake the final range.
             // An awake or newly joined player will stop the next batch.

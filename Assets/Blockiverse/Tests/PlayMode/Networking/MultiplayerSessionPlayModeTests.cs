@@ -212,7 +212,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ulong id = guest.LocalClientId;
             var owner = GetPlayerObject(guest.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
             var copy = GetPlayerObject(host.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
-            var origin = CreateTrackingSource("Guest tracking", new Vector3(12, 11, 12), Quaternion.identity);
+            var origin = CreateTrackingSource("Guest tracking", new Vector3(12, settings.GroundHeight, 12), Quaternion.identity);
             try
             {
                 var offset = new GameObject("Camera Offset").transform;

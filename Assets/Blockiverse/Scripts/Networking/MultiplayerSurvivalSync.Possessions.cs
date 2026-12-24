@@ -212,7 +212,7 @@ namespace Blockiverse.Networking
             if (sendResponse)
             {
                 var state = CheckEquipment(clientId, inventory, selection);
-                if (state == SelectionState.Invalid)
+                if (state is SelectionState.Invalid or SelectionState.Stale)
                 {
                     var denied = SurvivalCommandResult.Reject(SurvivalCommandKind.UseConsumable,
                         SurvivalCommandFailureReason.InvalidTransfer, requestId);

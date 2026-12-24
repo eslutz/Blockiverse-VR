@@ -281,6 +281,18 @@ namespace Blockiverse.Gameplay
             block.Id == BlockRegistry.ClearpaneGlass || block.Id == BlockRegistry.Frostglass ||
             block.Category == BlockCategory.Fluid;
 
+        // Glass, lamps and water can open or close a column to rain without
+        // changing its light. Edits below the current cover cannot move it.
+        public void ApplyPrecipitationChange(BlockChange change)
+        {
+            BlockDefinition before = registry.Get(change.PreviousBlock), after = registry.Get(change.NewBlock);
+            if ((before.IsRenderable && CatchesPrecipitation(before)) == (after.IsRenderable && CatchesPrecipitation(after)))
+                return;
+            int index = Locate(change.Position.X, change.Position.Z, out var profile);
+            if (index >= 0 && change.Position.Y >= (profile?.WeatherSurface ?? weatherSurface)[index])
+                ScanColumn(change.Position.X, change.Position.Z);
+        }
+
         // Column lookup handles the full drop path except inside the first
         // occupied voxel. There a flowing liquid can expose part of its cell
         // to rain, and a level change need not change the block ID.

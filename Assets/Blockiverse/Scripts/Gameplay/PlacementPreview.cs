@@ -85,7 +85,7 @@ namespace Blockiverse.Gameplay
         internal void ShowAt(BlockPosition position, bool canPlace, BlockId id, BlockPosition support,
             bool highlightTarget = false)
         {
-            bool shaped = meshFilter != null && ChunkMeshBuilder.HasFixtureMesh(id);
+            bool shaped = meshFilter != null && ChunkMeshBuilder.HasShapedPreview(id);
             if (meshFilter != null && originalMesh != null && (highlightTarget || !canPlace))
             {
                 var mesh = canPlace ? (frameMesh ??= BuildFrame(false)) : (crossedMesh ??= BuildFrame(true));

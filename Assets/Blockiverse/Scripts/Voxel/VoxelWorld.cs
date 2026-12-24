@@ -130,8 +130,20 @@ namespace Blockiverse.Voxel
         // derived from the cells on load, never serialized or replicated.
         IReadOnlyDictionary<BlockPosition, int> levels;
         public event Action<BlockPosition> FlowLevelChanged;
-        public void BindFlowLevels(IReadOnlyDictionary<BlockPosition, int> field) => levels = field;
-        public void NotifyFlowLevelChanged(BlockPosition position) => FlowLevelChanged?.Invoke(position);
+        // Changes whenever loaded blocks or flow heights can differ from the last
+        // read. Column streaming fires no BlockChanged, so a consumer that caches
+        // a terrain query compares this instead of rescanning every frame.
+        public uint ContentStamp { get; private set; }
+        public void BindFlowLevels(IReadOnlyDictionary<BlockPosition, int> field)
+        {
+            levels = field;
+            ContentStamp++;
+        }
+        public void NotifyFlowLevelChanged(BlockPosition position)
+        {
+            ContentStamp++;
+            FlowLevelChanged?.Invoke(position);
+        }
         public bool HasFlowField => levels != null;
         public bool HasSupportedFlows => levels != null && levels.Count > 0;
         public int FlowLevel(BlockPosition cell) =>
@@ -240,6 +252,7 @@ namespace Blockiverse.Voxel
             long key = ColumnKey(chunkX, chunkZ);
             if (!frontier.ContainsKey(key)) frontier[key] = new Chunk[chunksY];
             lastKey = long.MinValue;
+            ContentStamp++;
         }
 
         /// <summary>Moves a generated column out of <paramref name="source"/> (usually a scratch world
@@ -255,9 +268,11 @@ namespace Blockiverse.Voxel
             if (!source.frontier.Remove(key, out var column))
                 throw new ArgumentException("The source has no such column.", nameof(source));
             source.lastKey = long.MinValue;
+            source.ContentStamp++;
             UnloadFrontierColumn(chunkX, chunkZ);
             frontier[key] = column;
             lastKey = long.MinValue;
+            ContentStamp++;
             int x0 = chunkX << Shift, z0 = chunkZ << Shift;
             for (int cy = 0; cy < column.Length; cy++)
             {
@@ -295,6 +310,7 @@ namespace Blockiverse.Voxel
                 }
             frontier.Remove(key);
             lastKey = long.MinValue;
+            ContentStamp++;
             restPlaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
             return true;
         }
@@ -324,6 +340,7 @@ namespace Blockiverse.Voxel
                 if (RestPlace(change.NewBlock)) restPlaces.Add(p); else restPlaces.Remove(p);
                 applied++;
             }
+            if (applied > 0) ContentStamp++;
             if (corrected != null)
                 foreach (var change in corrected)
                 {
@@ -504,6 +521,7 @@ namespace Blockiverse.Voxel
 
             if (chunk == null) store[index] = chunk = new Chunk(BlockRegistry.Air);
             chunk.Set(local, block);
+            ContentStamp++;
             if (RestPlace(previous)) restPlaces.Remove(position);
             if (RestPlace(block)) restPlaces.Add(position);
 

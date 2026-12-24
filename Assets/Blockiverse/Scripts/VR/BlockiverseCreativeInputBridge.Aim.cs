@@ -207,7 +207,7 @@ namespace Blockiverse.VR
                     inputRig.AnchorFor(role) is { IsTracked: true } anchor)
                 {
                     var drop = BlockiverseGroundItemPresenter.FindTarget(items, head.position, anchor.transform.position,
-                        path, trace.Range, directOnly: false);
+                        path, trace.Range, directOnly: false, presenter: groundPresenter);
                     if (drop.Id != 0)
                     {
                         c.Drop = drop.Id;

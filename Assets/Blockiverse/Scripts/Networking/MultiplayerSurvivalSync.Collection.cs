@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Blockiverse.Survival;
+using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.Networking
@@ -16,6 +17,18 @@ namespace Blockiverse.Networking
         readonly Dictionary<long, ulong> ownDrops = new();
         readonly List<long> releasedDrops = new();
 
+        PlayerCapsule CollectionBody(ulong id, Vector3 head)
+        {
+            if (id == ResolveLocalClientId())
+                return BlockiverseNetworkAvatarRig.LocalCapsule(head, localBody, ResolveLocalCrouchActive());
+            var manager = ResolveNetworkManagerOrNull();
+            bool crouched = TryResolveKnownClientCrouch(id, out bool c) && c;
+            if (manager != null && manager.ConnectedClients.TryGetValue(id, out var peer) &&
+                peer.PlayerObject != null && peer.PlayerObject.TryGetComponent<BlockiverseNetworkAvatarRig>(out var rig) &&
+                rig.RemoteCapsule(crouched) is { } body) return body;
+            return BlockiverseNetworkAvatarRig.LocalCapsule(head, null, crouched);
+        }
+
         void ReleaseDiscardedStacks()
         {
             if (ownDrops.Count == 0 || IsActiveClientOnly()) return;
@@ -24,19 +37,54 @@ namespace Blockiverse.Networking
             {
                 var item = groundItems?.Find(pair.Key);
                 if (item == null || (TryResolveClientHead(pair.Value, out var pose) &&
-                    item.DistanceSquaredTo(pose.position.x, pose.position.y, pose.position.z) > CollectionRadiusSquared))
+                    CollectionBody(pair.Value, pose.position).DistanceSquaredToAxis(item.X, item.Y, item.Z) > CollectionRadiusSquared))
                     releasedDrops.Add(pair.Key);
             }
             foreach (long id in releasedDrops) ownDrops.Remove(id);
         }
 
-        readonly Dictionary<long, Vector3> outOfReach = new();
+        readonly Dictionary<long, (Vector3 head, Vector3 item)> outOfReach = new();
         readonly Dictionary<long, float> protectedDrops = new();
-        ItemStack[] fullSlots;
-        (int left, int right) fullHands;
+        // Capacity is specific to one drop. Even the same item can arrive in a
+        // smaller stack or carry different metadata. Clients know the drop id,
+        // while the authority alone knows the stack size and contents.
+        readonly HashSet<long> overCapacity = new();
+        // Collected stacks, tool wear and unrelated snapshots all change the
+        // inventory without making room. Advance the epoch, and so retry and
+        // warn again, only after something could free or enlarge a slot.
+        ItemStack[] observedSlots = System.Array.Empty<ItemStack>();
+        (ulong revision, int left, int right) observedInventory;
+        uint capacityEpoch, attemptedEpoch;
+
+        uint ObserveCapacity()
+        {
+            var bag = LocalInventory;
+            var now = (bag.Revision, HandSlot(true), HandSlot(false));
+            if (observedSlots.Length == bag.SlotCount && now == observedInventory) return capacityEpoch;
+            // An empty selected cell is reserved for that hand, so choosing
+            // another cell can release it.
+            bool room = observedSlots.Length != bag.SlotCount ||
+                now.Item2 != observedInventory.left || now.Item3 != observedInventory.right;
+            if (observedSlots.Length != bag.SlotCount) observedSlots = new ItemStack[bag.SlotCount];
+            for (int i = 0; i < observedSlots.Length; ++i)
+            {
+                var before = observedSlots[i];
+                var after = bag.GetSlot(i);
+                // A harvest can fill the cell reserved for a hand. Matching drops can then merge.
+                room |= before.IsEmpty
+                    ? !after.IsEmpty && (i == observedInventory.left || i == observedInventory.right)
+                    : after.IsEmpty || after.Count < before.Count ||
+                      after.ItemId != before.ItemId || after.ContentId != before.ContentId;
+                observedSlots[i] = after;
+            }
+            observedInventory = now;
+            if (room) capacityEpoch++;
+            return capacityEpoch;
+        }
+
         long collecting;
         uint collectionRequest;
-        Vector3 collectionOrigin;
+        Vector3 collectionOrigin, collectionTarget;
         float nextCollection;
 
         void ResetCollection()
@@ -46,18 +94,8 @@ namespace Blockiverse.Networking
             collecting = 0;
             outOfReach.Clear();
             protectedDrops.Clear();
-            fullSlots = null;
-        }
-
-        bool StillFull()
-        {
-            if (fullSlots == null) return false;
-            var inventory = LocalInventory;
-            if ((HandSlot(true), HandSlot(false)) != fullHands || fullSlots.Length != inventory.SlotCount)
-                return false;
-            for (int i = 0; i < fullSlots.Length; ++i)
-                if (!inventory.GetSlot(i).Equals(fullSlots[i])) return false;
-            return true;
+            overCapacity.Clear();
+            observedSlots = System.Array.Empty<ItemStack>();
         }
 
         // Reserve one request at a time and leave most of the host budget for
@@ -68,20 +106,24 @@ namespace Blockiverse.Networking
                 now < nextCollection || IsActiveClientOnly() && (!HasHostInventorySnapshotForSession ||
                     chunkAuthoritySync != null && !chunkAuthoritySync.HasHostGenerationSnapshotForSession)) return;
             nextCollection = now + .1f;
-            if (StillFull()) return;
-            fullSlots = null;
-
             var items = VisibleGroundItems;
+            if (items.Count == 0) return;
+            uint capacity = ObserveCapacity();
+            if (capacity != attemptedEpoch) overCapacity.Clear();
             ulong local = ResolveLocalClientId();
             float nearest = CollectionRadiusSquared;
+            var body = CollectionBody(local, head);
             long target = 0;
             for (int i = 0; i < items.Count; ++i)
             {
                 var item = items[i];
-                float distance = (item.Position - head).sqrMagnitude;
-                if (distance > nearest || ownDrops.TryGetValue(item.Id, out ulong owner) && owner == local ||
+                var p = item.Position;
+                float distance = body.DistanceSquaredToAxis(p.x, p.y, p.z);
+                if (distance > nearest || overCapacity.Contains(item.Id) ||
+                    ownDrops.TryGetValue(item.Id, out ulong owner) && owner == local ||
                     outOfReach.TryGetValue(item.Id, out var from) &&
-                    (head - from).sqrMagnitude < MovementThresholdSquared) continue;
+                    (head - from.head).sqrMagnitude < MovementThresholdSquared &&
+                    (p - from.item).sqrMagnitude < MovementThresholdSquared) continue;
                 if (protectedDrops.TryGetValue(item.Id, out float expires))
                 {
                     if (now < expires) continue;
@@ -89,8 +131,10 @@ namespace Blockiverse.Networking
                 }
                 nearest = distance;
                 target = item.Id;
+                collectionTarget = p;
             }
             if (target == 0) return;
+            attemptedEpoch = capacity;
             collecting = target;
             collectionOrigin = head;
             var result = SubmitInventoryCommand(SurvivalCommandKind.CollectItem, SelectedHotbarSlotIndex,
@@ -110,13 +154,14 @@ namespace Blockiverse.Networking
         void BlockUntilMove()
         {
             if (outOfReach.Count >= MaxGroundItems) outOfReach.Clear();
-            outOfReach[collecting] = collectionOrigin;
+            outOfReach[collecting] = (collectionOrigin, collectionTarget);
         }
 
         bool FinishCollection(SurvivalCommandResult result)
         {
             if (collecting == 0 || result.RequestId != collectionRequest) return false;
             collectionRequest = 0;
+            bool notify = result.Accepted;
             if (result.Accepted)
                 outOfReach.Remove(collecting);
             else if (result.FailureReason == SurvivalCommandFailureReason.DropProtected)
@@ -127,14 +172,20 @@ namespace Blockiverse.Networking
             }
             else if (result.FailureReason == SurvivalCommandFailureReason.InventoryFull)
             {
-                var inventory = LocalInventory;
-                fullHands = (HandSlot(true), HandSlot(false));
-                fullSlots = new ItemStack[inventory.SlotCount];
-                for (int i = 0; i < fullSlots.Length; ++i) fullSlots[i] = inventory.GetSlot(i);
+                // A delayed rejection must not block a retry after another
+                // action freed space. Give a single warning per capacity state.
+                if (attemptedEpoch == ObserveCapacity())
+                {
+                    notify = overCapacity.Count == 0;
+                    // Forget despawned drops, never a refusal that still applies.
+                    if (overCapacity.Count >= MaxGroundItems)
+                        overCapacity.RemoveWhere(id => !groundView.Exists(item => item.Id == id));
+                    overCapacity.Add(collecting);
+                }
             }
             else BlockUntilMove();
             collecting = 0;
-            return result.Accepted || fullSlots != null;
+            return notify;
         }
     }
 }

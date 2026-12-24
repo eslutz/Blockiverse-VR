@@ -9,12 +9,24 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Blockiverse.Tests.PlayMode
 {
+    // A world-space document reports worldBound in panel units, where the shipped
+    // panel settings put 100 layout pixels in one unit. A half-pixel tolerance on
+    // worldBound would therefore allow a 50 pixel error. Measure every layout
+    // limit in the pixels of an ancestor instead, including scroll offsets and
+    // transforms between the two elements.
+    static class PanelLayout
+    {
+        public static Rect In(VisualElement root, VisualElement element) =>
+            element.ChangeCoordinatesTo(root, new Rect(Vector2.zero, element.layout.size));
+    }
+
     // InputTestFixture snapshots the active Input System before a test and
     // restores its callbacks afterwards. Unsubscribe Boot's pose drivers
     // while their original input runtime still owns them. Waiting for the
@@ -136,6 +148,28 @@ namespace Blockiverse.Tests.PlayMode
                 var menu = Object.FindAnyObjectByType<Blockiverse.UI.BlockiverseMenuController>();
                 if (menu != null && menu.ChoosingMovement) menu.DispatchAction(Blockiverse.UI.MenuActions.ChooseWalk);
             }
+        }
+
+        // Boot opens on the title world, where drops, vitals and weather are idle. Go
+        // through the real menu when a test depends on a running, saved world.
+        public static IEnumerator EnterNewWorld(Blockiverse.UI.BlockiverseMenuController menu,
+            Blockiverse.VR.BlockiverseInputRig rig, string name, int seed)
+        {
+            menu.ShowTitleScreen();
+            menu.DispatchAction(Blockiverse.UI.MenuActions.TitleNewWorld);
+            yield return null;
+            var root = Object.FindAnyObjectByType<Blockiverse.UI.NewWorldScreenController>(FindObjectsInactive.Include).Root;
+            root.Q<TextField>("bv-name-field").value = name;
+            root.Q<TextField>("bv-seed-field").value = seed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            menu.DispatchAction(Blockiverse.UI.MenuActions.NewWorldCreate);
+            double deadline = Time.realtimeSinceStartupAsDouble + 60;
+            var transition = rig.GetComponent<BlockiverseComfortTransition>();
+            while ((!BlockiverseRuntimeState.AllowWorldInput || rig.LocomotionSuppressed ||
+                    transition != null && transition.IsTransitioning) &&
+                   Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput && BlockiverseRuntimeState.WorldRunning, Is.True,
+                $"The new world did not reach gameplay from {menu.Router.ActiveScreen.ScreenId}.");
         }
 
         // Previous Boot or networking tests can leave a complete world, camera and

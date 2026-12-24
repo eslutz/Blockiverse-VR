@@ -1,5 +1,6 @@
 using System.Collections;
 using Blockiverse.Networking;
+using Blockiverse.Persistence;
 using Blockiverse.Survival;
 using Blockiverse.UI;
 using Blockiverse.Voxel;
@@ -282,9 +283,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
             var guest = CreateClientSession(host);
             var observer = CreateClientSession(host);
             var config = CreateTestNetworkConfig(NextPort());
+            VoxelWorld hostTerrain = null;
+            IMultiplayerWorldContext guestWorld = null, observerWorld = null;
+            var support = new BlockPosition(6, 2, 7);
             MultiplayerSurvivalSync Prepare(BlockiverseNetworkSession session, string name)
             {
                 var manager = CreateSurvivalWorldManager(name);
+                if (session == host)
+                {
+                    hostTerrain = manager.World;
+                    hostTerrain.SetBlock(support, BlockRegistry.WorkPlank);
+                }
+                else if (session == guest) guestWorld = manager;
+                else observerWorld = manager;
                 var chunkSync = ConfigureChunkSync(session, manager);
                 var survival = ConfigureSurvivalSync(session, chunkSync, manager);
                 session.Configure(config);
@@ -301,7 +312,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Guest never received the survival handshake.");
             ulong guestId = guest.LocalClientId;
             var avatar = GetPlayerObject(guest.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
-            var source = CreateTrackingSource("Drop tracking", new Vector3(6.5f, 5f, 6.5f), Quaternion.identity);
+            var source = CreateTrackingSource("Drop tracking", new Vector3(6.5f, 4f, 6.5f), Quaternion.identity);
             try
             {
                 avatar.transform.position = source.transform.position - Vector3.up * 1.65f;
@@ -349,6 +360,17 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(server.GroundItems.Count, Is.EqualTo(1), "The host discarded an uncollected drop.");
                 yield return WaitFor(() => late.VisibleGroundItems.Count == 1 && late.VisibleGroundItems[0].Id == id,
                     "A late joiner did not see the drop.");
+
+                var before = player.VisibleGroundItems[0].Position;
+                Assert.That(before.y, Is.EqualTo(3 + GroundItemStore.CenterHeight).Within(.001f));
+                Assert.That(late.VisibleGroundItems[0].Position, Is.EqualTo(before));
+                hostTerrain.SetBlock(support, BlockRegistry.Air);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 1 && late.VisibleGroundItems.Count == 1 &&
+                    IsClose(player.VisibleGroundItems[0].Position, before - Vector3.up) &&
+                    IsClose(late.VisibleGroundItems[0].Position, before - Vector3.up),
+                    "Both clients should receive the new support height, including the late joiner.");
+                Assert.That(server.GroundItems.Find(id).Stack, Is.EqualTo(stack));
+                Assert.That(late.VisibleGroundItems[0].Id, Is.EqualTo(id));
 
                 player.CollectNearbyDrops(source.transform.position, 1);
                 yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
@@ -525,8 +547,168 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     player.LocalInventory.CountOf(ItemId.ResinKnot) == 4, "Quantity pickup was not conserved.");
                 Assert.That(inventory.CountOf(ItemId.ResinKnot), Is.EqualTo(4));
                 Assert.That(server.GroundItems.Count, Is.Zero);
+
+                yield return CollectOnlyWhatFits(server, player, inventory, position);
+                yield return CompareGroundSupportAcrossReload(server, player, late, hostTerrain,
+                    guestWorld.World, observerWorld.World);
             }
             finally { UnityEngine.Object.Destroy(source); }
+        }
+
+        IEnumerator CollectOnlyWhatFits(MultiplayerSurvivalSync server, MultiplayerSurvivalSync player,
+            Inventory inventory, Vector3 position)
+        {
+            var tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe);
+            for (int i = 0; i < inventory.SlotCount; ++i) inventory.SetSlot(i, tool);
+            inventory.SetSlot(43, new ItemStack(ItemId.BerryCluster, 3));
+            // A stale move is refused with the host's current contents.
+            player.LocalInventory.SetSlot(20, new ItemStack(ItemId.Graystone, 9));
+            player.TrySubmitSwapSlots(20, 21, out _);
+            yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                player.LocalInventory.GetSlot(43).Count == 3 && player.LocalInventory.GetSlot(20).Equals(tool),
+                "The full pack was not mirrored.");
+
+            int warnings = 0;
+            float now = 10;
+            void Count(SurvivalCommandResult result, BlockPosition _)
+            {
+                if (!result.Accepted && result.CommandKind == SurvivalCommandKind.CollectItem) ++warnings;
+            }
+            IEnumerator Collect(int passes)
+            {
+                for (int i = 0; i < passes; ++i)
+                {
+                    player.CollectNearbyDrops(position, now += .2f);
+                    yield return WaitFor(() => player.PendingCommandRequestCount == 0, "Collection went unanswered.");
+                    yield return null;
+                }
+            }
+            player.CommandFeedback += Count;
+            try
+            {
+                var wood = server.GroundItems.Spawn(new ItemStack(ItemId.WorkPlank, 2),
+                    position.x, position.y, position.z + .2f, 0);
+                server.GroundItems.Spawn(new ItemStack(ItemId.BerryCluster, 2),
+                    position.x, position.y, position.z + .6f, 0);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 2, "Missing mixed drops.");
+                yield return Collect(3);
+                yield return WaitFor(() => player.LocalInventory.GetSlot(43).Count == 5 &&
+                    player.VisibleGroundItems.Count == 1, "The guest's berries were blocked by wood that cannot fit.");
+                Assert.That(inventory.GetSlot(43).Count, Is.EqualTo(5));
+                Assert.That(server.GroundItems.Find(wood.Id).Stack, Is.EqualTo(wood.Stack));
+                Assert.That(warnings, Is.EqualTo(1));
+                yield return Collect(1);
+                uint settled = player.LastCommandResult.RequestId;
+                yield return Collect(6);
+                Assert.That(player.LastCommandResult.RequestId, Is.EqualTo(settled),
+                    "A full guest kept asking the host for the same stack.");
+                Assert.That(warnings, Is.EqualTo(1));
+
+                player.TrySubmitDropOne(20, out bool sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.GetSlot(20).IsEmpty && player.VisibleGroundItems.Count == 2,
+                    "The guest could not free a slot.");
+                yield return Collect(3);
+                yield return WaitFor(() => player.LocalInventory.CountOf(ItemId.WorkPlank) == 2 &&
+                    player.VisibleGroundItems.Count == 1, "The wood was not retried after a slot opened.");
+                Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.EqualTo(2));
+                Assert.That(server.GroundItems.Items[0].Stack, Is.EqualTo(tool), "The guest's own drop stays put.");
+                Assert.That(inventory.CountOf(ItemId.BerryCluster), Is.EqualTo(5));
+
+                // The host drops requests above 30 a second. Start with a clear window, so the
+                // next two test the reply and not the limit.
+                yield return new WaitForSecondsRealtime(1.1f);
+
+                // The host can change the bag while either pickup is in flight.
+                for (int trial = 0; trial < 2; ++trial)
+                {
+                    server.GroundItems.Clear();
+                    yield return WaitFor(() => player.VisibleGroundItems.Count == 0, "Old drops remained.");
+                    var resin = server.GroundItems.Spawn(new ItemStack(ItemId.ResinKnot, 1),
+                        position.x, position.y, position.z + .4f, 0);
+                    yield return WaitFor(() => player.VisibleGroundItems.Count == 1, "Missing resin.");
+                    if (trial == 0) player.CollectNearbyDrops(position, now += .2f);
+                    else player.TrySubmitPickup(resin.Id, out sent);
+                    Assert.That(player.PendingCommandRequestCount, Is.EqualTo(1));
+                    inventory.ClearSlot(30 + trial);
+                    yield return WaitFor(() => player.PendingCommandRequestCount == 0, "Pickup went unanswered.", 4);
+                    Assert.That(player.LastCommandResult.Accepted, Is.True, "Unrelated changes cannot refuse a pickup.");
+                    yield return WaitFor(() => player.LocalInventory.CountOf(ItemId.ResinKnot) == trial + 1,
+                        "The resin was not mirrored.");
+                    Assert.That(inventory.CountOf(ItemId.ResinKnot), Is.EqualTo(trial + 1));
+                    Assert.That(server.GroundItems.Count, Is.Zero);
+                }
+            }
+            finally { player.CommandFeedback -= Count; }
+            server.GroundItems.Clear();
+            yield return WaitFor(() => player.VisibleGroundItems.Count == 0, "The last drop was not cleared.");
+        }
+
+        IEnumerator CompareGroundSupportAcrossReload(MultiplayerSurvivalSync server, MultiplayerSurvivalSync guest,
+            MultiplayerSurvivalSync observer, VoxelWorld hostWorld, VoxelWorld guestWorld, VoxelWorld lateWorld)
+        {
+            var water = new BlockPosition(16, 2, 6);
+            var bottom = new BlockPosition(16, 1, 6);
+            var ledge = new BlockPosition(15, 3, 6);
+            foreach (var world in new[] { hostWorld, guestWorld, lateWorld })
+            {
+                world.LoadFrontierColumn(1, 0);
+                world.SetBlock(bottom, BlockRegistry.Graystone);
+                world.SetBlock(water, BlockRegistry.Freshwater);
+                world.SetBlock(ledge, BlockRegistry.WorkPlank);
+            }
+            GroundItemStore store = server.GroundItems;
+            var resin = new ItemStack(ItemId.ResinKnot, 2);
+            var tagged = new ItemStack(ItemId.WorkPlank, 1, ItemId.ClayLump);
+            var first = store.Spawn(resin, 16.25f, 6.4f, 6.5f, 0);
+            var merged = store.Spawn(resin.WithCount(1), 16.45f, 5.8f, 6.5f, 0);
+            var land = store.Spawn(tagged, 15.75f, 6.1f, 6.5f, 0);
+            Assert.That(merged.Id, Is.EqualTo(first.Id));
+            Assert.That(merged.Stack.Count, Is.EqualTo(3));
+            bool Matches(MultiplayerSurvivalSync peer, long token, float surface)
+            {
+                var view = peer.VisibleGroundItems;
+                return view.Count == 2 && view[0].Id == token &&
+                    IsClose(view[0].Position, new Vector3(16.25f, surface + GroundItemStore.CenterHeight, 6.5f)) &&
+                    view[1].ItemId == tagged.ItemId.Value &&
+                    IsClose(view[1].Position, new Vector3(15.75f, 4 + GroundItemStore.CenterHeight, 6.5f));
+            }
+            bool Both(long token, float surface) => Matches(guest, token, surface) && Matches(observer, token, surface);
+            yield return WaitFor(() => Both(first.Id, 3), "Water and higher bank did not replicate together.");
+
+            lateWorld.UnloadFrontierColumn(1, 0);
+            Assert.That(observer.VisibleGroundItems.Count, Is.EqualTo(1));
+            Assert.That(observer.VisibleGroundItems[0].Id, Is.EqualTo(land.Id));
+            Assert.That(Matches(guest, first.Id, 3), Is.True);
+            lateWorld.LoadFrontierColumn(1, 0);
+            lateWorld.SetBlock(bottom, BlockRegistry.Graystone);
+            lateWorld.SetBlock(water, BlockRegistry.Freshwater);
+            Assert.That(Matches(observer, first.Id, 3), Is.True, "Adoption should reveal the retained snapshot.");
+
+            var saves = new WorldSaveService();
+            string path = CreateTempSavePath();
+            saves.Save(new WorldSaveRequest(path, "Ground support", hostWorld)
+            {
+                Extras = new WorldSaveExtras { GroundItems = server.ExportGroundItems() }
+            });
+            var loaded = saves.Load(path);
+            Assert.That(loaded.Success, Is.True, loaded.Error);
+            Assert.That(loaded.Data.GroundItems.Length, Is.EqualTo(2));
+            Assert.That(loaded.Data.GroundItems[0].Y, Is.EqualTo(merged.Y));
+            Assert.That(loaded.Data.GroundItems[1].Y, Is.EqualTo(land.Y));
+            server.RestoreGroundItems(loaded.Data.GroundItems);
+            long restored = store.Items[0].Id;
+            Assert.That(restored, Is.Not.EqualTo(first.Id));
+            Assert.That(store.Find(first.Id), Is.Null);
+            Assert.That(store.Items[0].Stack, Is.EqualTo(merged.Stack));
+            Assert.That(store.Items[1].Stack, Is.EqualTo(tagged));
+            yield return WaitFor(() => Both(restored, 3), "Reload should replace both clients' pickup tokens.");
+
+            foreach (var world in new[] { hostWorld, guestWorld, lateWorld })
+                world.SetBlock(water, BlockRegistry.Air);
+            yield return WaitFor(() => Both(restored, 2), "A drained column left the restored item in mid-air.");
+            Assert.That(store.Find(restored).Stack, Is.EqualTo(merged.Stack));
         }
     }
 }

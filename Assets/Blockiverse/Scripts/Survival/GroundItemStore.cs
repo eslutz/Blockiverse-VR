@@ -61,6 +61,8 @@ namespace Blockiverse.Survival
         public const int MaxSavedItems = 128;
         public const float PickupRadiusBlocks = 2.5f;
         public const float MergeRadiusBlocks = 1.25f;
+        // The centre of the shared pickup target, one half-model above its support.
+        public const float CenterHeight = .09f;
         public const int RecentDropProtectionSeconds = 3;
         public const int DespawnSeconds = 10 * 60;
         public const int RecentDropProtectionTicks = RecentDropProtectionSeconds * SimulationTime.TicksPerSecond;
@@ -68,6 +70,10 @@ namespace Blockiverse.Survival
 
         readonly List<GroundItem> items = new();
         readonly ItemRegistry itemRegistry;
+        VoxelWorld terrain;
+        uint? supportStamp;
+        // Only the preflight copy holds cells that will disappear on commit.
+        BlockPosition? removed, companion;
         long nextId = 1;
 
         public GroundItemStore(ItemRegistry itemRegistry = null)
@@ -78,6 +84,64 @@ namespace Blockiverse.Survival
         public IReadOnlyList<GroundItem> Items => items;
         public int Count => items.Count;
         public int Revision { get; private set; }
+
+        // Host and solo use the live voxel column, including edits newer than
+        // the collider mesh. An unloaded frontier column has no valid answer.
+        // Keep the saved point until the base and its edits have been adopted.
+        public void RefreshSupport(VoxelWorld world)
+        {
+            if (!ReferenceEquals(terrain, world)) supportStamp = null;
+            terrain = world;
+            // New items resolve their own support. Existing items move only when
+            // the terrain does, so reading the store every frame stays cheap.
+            if (terrain == null || supportStamp == terrain.ContentStamp) return;
+            supportStamp = terrain.ContentStamp;
+            for (int i = 0; i < items.Count; ++i)
+            {
+                var item = items[i];
+                float y = SupportedHeight(item.X, item.Y, item.Z);
+                if (Math.Abs(item.Y - y) < .0001f) continue;
+                items[i] = new GroundItem(item.Id, item.Stack, item.X, y, item.Z, item.SpawnedTick,
+                    item.DroppedByPlayerId, item.ProtectedUntilTick, item.DespawnTick);
+                Revision++;
+            }
+        }
+
+        float SupportedHeight(float x, float y, float z)
+        {
+            if (terrain == null) return y;
+            int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z), cy = (int)Math.Floor(y);
+            if (!terrain.Contains(new BlockPosition(cx, cy, cz))) return y;
+
+            float Top(int level)
+            {
+                var p = new BlockPosition(cx, level, cz);
+                if (p == removed || p == companion) return -1;
+                var block = terrain.GetBlock(p);
+                if (block == BlockRegistry.Air) return -1;
+                if (FluidBlocks.IsFluid(block)) return FluidSurface.WorldY(terrain, p, x, z);
+                int snow = BlockRegistry.SnowDepth(block);
+                if (snow > 0) return level + snow / 16f;
+                return BlockRegistry.Default.Get(block).HasGroundCollider ? level + 1 : -1;
+            }
+
+            // If support was built into the item, lift it to the first clear
+            // surface. Never fall through a wall into an unrelated chamber.
+            float top = Top(cy);
+            if (top >= 0)
+            {
+                while (top >= cy + 1 && ++cy < terrain.Bounds.Height)
+                {
+                    float next = Top(cy);
+                    if (next < 0) break;
+                    top = next;
+                }
+            }
+            else
+                while (cy > 0 && top < 0) top = Top(--cy);
+            float center = Math.Max(0, top) + CenterHeight;
+            return center < terrain.Bounds.Height ? center : y;
+        }
 
         public GroundItem Find(long id)
         {
@@ -100,7 +164,8 @@ namespace Blockiverse.Survival
         // Check the complete harvest before mutating the world. A partial stack can fill an
         // inventory slot and its remainder can merge on the ground, even at the save limit.
         public bool CanAcceptDrops(Inventory inventory, IReadOnlyList<ItemStack> drops,
-            float x, float y, float z, long worldTick, string owner, bool allowOverflow = true)
+            float x, float y, float z, long worldTick, string owner, bool allowOverflow = true,
+            BlockPosition? removedCell = null, BlockPosition? removedCompanion = null, VoxelWorld world = null)
         {
             if (drops.Count == 0 || (drops.Count == 1 &&
                 (drops[0].IsEmpty || inventory.GetAvailableCapacity(drops[0]) >= drops[0].Count)))
@@ -119,8 +184,14 @@ namespace Blockiverse.Survival
                 if (overflow == null)
                 {
                     // GroundItem is immutable. Trial merges replace references only in this copy.
-                    overflow = new GroundItemStore(itemRegistry) { nextId = this.nextId };
+                    overflow = new GroundItemStore(itemRegistry)
+                    {
+                        nextId = this.nextId, removed = removedCell, companion = removedCompanion
+                    };
                     overflow.items.AddRange(items);
+                    // An apparent nearby stack can be left high on another
+                    // shelf after mining. Preflight the actual landing points.
+                    overflow.RefreshSupport(world ?? terrain);
                 }
                 if (!overflow.TrySpawn(remainder, x, y, z, worldTick, owner, out _))
                     return false;
@@ -161,6 +232,7 @@ namespace Blockiverse.Survival
                 throw new ArgumentOutOfRangeException(nameof(stack));
 
             RemoveExpired(worldTick);
+            y = SupportedHeight(x, y, z);
             // A new protected drop must never give the dropper ownership of a neighbour's items.
             string owner = droppedByPlayerId ?? string.Empty;
             for (int i = 0; i < items.Count; i++)
@@ -210,6 +282,7 @@ namespace Blockiverse.Survival
                 throw new ArgumentException("Invalid stored ground item.");
 
             long expiry = worldTick + remainingTicks;
+            y = SupportedHeight(x, y, z);
             items.Add(new GroundItem(nextId++, stack, x, y, z, expiry - DespawnTicks, owner,
                 worldTick + protectionTicks, expiry));
             Revision++;

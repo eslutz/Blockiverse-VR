@@ -2370,7 +2370,7 @@ namespace Blockiverse.Networking
         {
             header = default;
 
-            // Protocol 11 binds environment and all marker batches to this same sequence.
+            // Protocol 12 binds environment and all marker batches to this same sequence.
             if (reader.Length - reader.Position != WorldSnapshotHeaderBytes)
                 return false;
 

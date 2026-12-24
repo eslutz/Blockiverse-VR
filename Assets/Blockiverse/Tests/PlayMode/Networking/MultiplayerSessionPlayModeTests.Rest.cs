@@ -264,7 +264,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             var authority = BlockMutationAuthority.CreateHost(home.World, home.Registry);
             Assert.That(authority.TryCommit(new BlockMutationRequest(0, mid, BlockRegistry.WoodenBed)).Accepted, Is.True);
             var server = ConfigureSurvivalSync(host, ConfigureChunkSync(host, home), home);
-            var client = ConfigureSurvivalSync(first, ConfigureChunkSync(first, a), a);
+            var terrain = ConfigureChunkSync(first, a);
+            var client = ConfigureSurvivalSync(first, terrain, a);
             var visitor = ConfigureSurvivalSync(late, ConfigureChunkSync(late, b), b);
             var config = CreateTestNetworkConfig(NextPort());
             host.Configure(config);
@@ -300,6 +301,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 client.LeaveFurniture();
                 Assert.That(client.LocalSeat, Is.EqualTo(stool), "The guest must wait for an authoritative destination.");
                 yield return WaitFor(() => !client.LocalResting, "The guest never completed the seat exit.");
+
+                // A guest replacing its world cannot answer an exit already on its way.
+                client.TrySubmitUse(stool, default, out _);
+                yield return WaitFor(() => client.LocalSeat == stool, "The guest could not sit again.");
+                client.LeaveFurniture();
+                terrain.RequestWorldResync();
+                Assert.That(terrain.HasHostGenerationSnapshotForSession, Is.False);
+                yield return WaitFor(() => terrain.HasHostGenerationSnapshotForSession && !client.LocalResting,
+                    "The exit offer was lost during the world resync.");
+                bool seated = false;
+                yield return WaitFor(() => seated = seated || server.TrySubmitUse(stool, default, out _).Accepted,
+                    "The host never released the seat.");
+                server.LeaveFurniture();
                 client.TrySubmitUse(mid, default, out bool sent);
                 Assert.That(sent, Is.True);
                 yield return WaitFor(() => guestCounts.Outcome == RestOutcome.Waiting && guestCounts.Sleepers == 1 && guestCounts.Active == 2, "The host must count as an awake player.");

@@ -10,6 +10,42 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class GroveGeometryTests
     {
+        [Test]
+        public void CrateUsesAFlushFramedLidAndClaspWithTheOriginalCollisionEnvelope()
+        {
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 6401);
+            var p = new BlockPosition(2, 2, 2);
+            world.SetBlock(p, BlockRegistry.StorageCrate);
+            var crate = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default);
+            Assert.That(crate.FaceCount, Is.GreaterThan(6), "Distinct planks, lid, frame and hardware");
+            Assert.That(crate.Triangles.Count, Is.EqualTo(crate.FaceCount * 6));
+            Assert.That(crate.Uvs.Any(BlockVisualAtlas.GetTileRect(BlockRegistry.PaleSand, 0).Contains), Is.True);
+            var center = new Vector3(2.5f, 2.5f, 2.5f);
+            var bounds = new Bounds(center, Vector3.one);
+            var areas = new float[6];
+            for (int i = 0; i < crate.Triangles.Count; i += 3)
+            {
+                var a = crate.Vertices[crate.Triangles[i]];
+                var b = crate.Vertices[crate.Triangles[i + 1]];
+                var c = crate.Vertices[crate.Triangles[i + 2]];
+                Assert.That(bounds.Contains(a) && bounds.Contains(b) && bounds.Contains(c), Is.True);
+                var cross = Vector3.Cross(b - a, c - a);
+                int axis = cross.x != 0 ? 0 : cross.y != 0 ? 1 : 2;
+                Assert.That(Mathf.Abs(a[axis] - center[axis]), Is.EqualTo(.5f));
+                Assert.That(a[axis], Is.EqualTo(b[axis]));
+                Assert.That(a[axis], Is.EqualTo(c[axis]));
+                areas[2 * axis + (a[axis] < center[axis] ? 0 : 1)] += cross.magnitude * .5f;
+            }
+            foreach (float area in areas) Assert.That(area, Is.EqualTo(1f).Within(.0001f));
+
+            world.SetBlock(new BlockPosition(3, 2, 2), BlockRegistry.Freshwater);
+            var wet = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default);
+            Assert.That(wet.WaterContact.Count, Is.EqualTo(wet.Vertices.Count));
+            Assert.That(wet.WaterContact.Any(sample => sample.y != 0), Is.True);
+            for (int i = 0; i < wet.Vertices.Count; ++i)
+                if (wet.Vertices[i].x < 3) Assert.That(wet.WaterContact[i], Is.EqualTo(Vector2.zero));
+        }
+
         [TestCase(1, 0, 0)]
         [TestCase(-1, 0, 0)]
         [TestCase(0, 0, 1)]

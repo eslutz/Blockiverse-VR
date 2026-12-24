@@ -36,6 +36,7 @@ namespace Blockiverse.Networking
         const string GroundSnapshotMessage = "Blockiverse.Survival.GroundItems";
 
         readonly List<GroundItemView> groundView = new();
+        readonly List<GroundItemView> liveGroundView = new();
         readonly List<GroundItemView> incomingGroundView = new();
         readonly HashSet<long> incomingGroundIds = new();
         VoxelWorld groundWorld;
@@ -47,7 +48,14 @@ namespace Blockiverse.Networking
             get
             {
                 RefreshHostGroundView();
-                return groundView;
+                // Retain the full reliable snapshot across streaming changes.
+                // Only offer targets backed by a locally loaded column.
+                var world = ResolveWorldOrNull();
+                liveGroundView.Clear();
+                if (world != null)
+                    foreach (var item in groundView)
+                        if (world.Contains(ToBlockPosition(item.Position))) liveGroundView.Add(item);
+                return liveGroundView;
             }
         }
 
@@ -126,8 +134,10 @@ namespace Blockiverse.Networking
             if (sendResponse && CarriesHandSelection(kind))
             {
                 var state = CheckEquipment(clientId, inventory, selection);
-                if (state == SelectionState.Invalid ||
-                    (state == SelectionState.Superseded && kind is SurvivalCommandKind.DropItem or SurvivalCommandKind.SwapSlots))
+                // Pickups name a ground item, not a slot. A bag changed in flight can
+                // still receive it, using the hands already committed on the host.
+                bool usesSlots = kind is SurvivalCommandKind.DropItem or SurvivalCommandKind.SwapSlots;
+                if (state == SelectionState.Invalid || usesSlots && state != SelectionState.Current)
                 {
                     SendInventorySnapshot(clientId);
                     return Reject(SurvivalCommandFailureReason.InvalidTransfer);
@@ -208,7 +218,7 @@ namespace Blockiverse.Networking
                     if (item == null || item.IsProtectedFrom(owner, tick) ||
                         automatic && ownDrops.TryGetValue(id, out var droppedBy) && droppedBy == clientId)
                         return Reject(SurvivalCommandFailureReason.InvalidTransfer);
-                    if (automatic && item.DistanceSquaredTo(origin.x, origin.y, origin.z) > CollectionRadiusSquared ||
+                    if (automatic && CollectionBody(clientId, origin).DistanceSquaredToAxis(item.X, item.Y, item.Z) > CollectionRadiusSquared ||
                         !ClearPickupPath(origin, new Vector3(item.X, item.Y, item.Z)))
                         return Reject(SurvivalCommandFailureReason.OutOfReach);
                     // A grab belongs to the hand that requested it. A late grab may add items but
@@ -363,9 +373,10 @@ namespace Blockiverse.Networking
 
         void RefreshHostGroundView()
         {
-            if (!IsActiveClientOnly())
-                EnsureGroundWorld();
-            if (groundItems == null || groundRevision == groundItems.Revision || IsActiveClientOnly())
+            if (IsActiveClientOnly()) return;
+            EnsureGroundWorld();
+            groundItems?.RefreshSupport(groundWorld);
+            if (groundItems == null || groundRevision == groundItems.Revision)
                 return;
 
             groundRevision = groundItems.Revision;
@@ -386,8 +397,8 @@ namespace Blockiverse.Networking
             if (IsActiveClientOnly())
                 return;
 
-            ReleaseDiscardedStacks();
             RefreshHostGroundView();
+            ReleaseDiscardedStacks();
             if (!groundSnapshotDirty)
                 return;
 

@@ -19,7 +19,7 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Protocol 11 couples world simulation to block snapshots and carries body height and edit state.
+        // Protocol 12 couples world simulation to block snapshots and carries body height and edit state.
         public const int ApprovalPayloadProtocolVersion = 12;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";

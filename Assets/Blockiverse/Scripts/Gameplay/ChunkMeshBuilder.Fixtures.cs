@@ -12,6 +12,8 @@ namespace Blockiverse.Gameplay
             id == BlockRegistry.SparkFlare || id == BlockRegistry.Campfire ||
             id == BlockRegistry.PantryJar || id == BlockRegistry.ReedBasket || id == BlockRegistry.PondBasket;
 
+        internal static bool HasShapedPreview(BlockId id) => HasFixtureMesh(id) || id == BlockRegistry.StorageCrate;
+
         // Derive the fitting from the adjacent blocks so saves and joining peers
         // agree. A grounded or handheld light needs no hardware. Never anchor
         // to another small fixture, a thin snow cap or an open patch of water.
@@ -68,7 +70,9 @@ namespace Blockiverse.Gameplay
                 uvs.Clear();
                 colors.Clear();
                 var fixture = new FixtureMesh(vertices, triangles, uvs, colors, default, 1f, 0f);
-                fixture.Draw(id, 0f, support);
+                if (id == BlockRegistry.StorageCrate)
+                    for (int face = 0; face < 6; ++face) fixture.DrawCrateFace(face, preview: true);
+                else fixture.Draw(id, 0f, support);
                 if (Furniture.TryPartner(default, id, out var offset, out var partner))
                     new FixtureMesh(vertices, triangles, uvs, colors, offset, 1f, 0f).Draw(partner, 0f, support);
                 for (int i = 0; i < vertices.Count; i++)

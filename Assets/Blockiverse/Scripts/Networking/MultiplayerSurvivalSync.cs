@@ -499,7 +499,9 @@ namespace Blockiverse.Networking
             get
             {
                 EnsureGroundWorld();
-                return groundItems ??= new GroundItemStore(itemRegistry);
+                groundItems ??= new GroundItemStore(itemRegistry);
+                if (!IsActiveClientOnly()) groundItems.RefreshSupport(groundWorld);
+                return groundItems;
             }
         }
         public SurvivalCommandResult LastCommandResult { get; private set; }
@@ -704,7 +706,8 @@ namespace Blockiverse.Networking
             }
         }
 
-        enum SelectionState { Invalid, Superseded, Current }
+        // Stale means that the bag changed after the request, not that the hands are wrong.
+        enum SelectionState { Invalid, Stale, Superseded, Current }
 
         SelectionState CheckEquipment(ulong client, Inventory bag, in HandSelection selection)
         {
@@ -714,7 +717,7 @@ namespace Blockiverse.Networking
             if (selection.Revision != bag.Revision)
             {
                 SendInventorySnapshot(client);
-                return SelectionState.Invalid;
+                return SelectionState.Stale;
             }
             if (known && selection.Generation == last &&
                 (selection.Left != bag.LeftSlot || selection.Right != bag.RightSlot))
@@ -771,6 +774,8 @@ namespace Blockiverse.Networking
         // An unequipped hand owns no belt slot, even when the belt has free space.
         public int FocusedSlot => HandSlot(focusLeft);
         public int OtherHandSlot => HandSlot(!focusLeft);
+
+        public bool FocusIsLeft => focusLeft;
 
         public void SetHandFocus(bool left)
         {

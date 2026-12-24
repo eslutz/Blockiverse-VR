@@ -314,13 +314,15 @@ namespace Blockiverse.Survival
             long worldTick,
             string droppedByPlayerId)
         {
-            if (!groundItems.CanAcceptDrops(inventory, result.Drops, dropX, dropY, dropZ, worldTick, droppedByPlayerId))
+            if (!groundItems.CanAcceptDrops(inventory, result.Drops, dropX, dropY, dropZ, worldTick,
+                droppedByPlayerId, removedCell: position, world: world))
             {
                 return BlockHarvestResult.Failure(BlockHarvestFailureReason.InventoryFull,
                     result.BlockId, result.Drop, result.UsedTool, result.EffectiveTool, result.WorkRequired);
             }
 
             world.SetBlock(position, BlockRegistry.Air);
+            groundItems.RefreshSupport(world);
 
             foreach (ItemStack drop in result.Drops)
             {

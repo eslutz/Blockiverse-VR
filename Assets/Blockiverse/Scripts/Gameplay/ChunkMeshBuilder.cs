@@ -434,6 +434,18 @@ namespace Blockiverse.Gameplay
                                     varyTileOrientation: true);
                                 cutoutFaceCount++;
                             }
+                            else if (definition.Id == BlockRegistry.StorageCrate)
+                            {
+                                var crate = new FixtureMesh(vertices, triangles, uvs, colors, position,
+                                    skyExposure, emitterReach, depthFade * pool);
+                                bool submerged = waterContact.Count > vertices.Count;
+                                faceCount += crate.DrawCrateFace(face);
+                                if (submerged)
+                                {
+                                    var contact = waterContact[waterContact.Count - 1];
+                                    while (waterContact.Count < vertices.Count) waterContact.Add(contact);
+                                }
+                            }
                             else
                             {
                                 AddFace(vertices, triangles, uvs, colors, position, face, definition.Id, vertexColor);
@@ -1118,6 +1130,7 @@ namespace Blockiverse.Gameplay
                 MarkBox(p, ProbePadding, low - FaceOffset, p.Y + FaceOffset, FaceOffset);
                 MarkBox(p, FaceOffset, low - FaceOffset, p.Y + FaceOffset, ProbePadding);
             }
+            else skyLight.ApplyPrecipitationChange(change);
 
             // Point lights cast diagonal shadows. A wall can change a ray even if
             // neither material emits, but only within reach of a nearby source.
