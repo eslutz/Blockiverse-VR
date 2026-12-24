@@ -45,6 +45,7 @@ namespace Blockiverse.Gameplay
         // multi_compile_local line, never a separate .shader asset.
         public const string CutoutShaderKeyword = "_BLOCKIVERSE_CUTOUT";
         public const string SkyShaderKeyword = "_BLOCKIVERSE_SKY";
+        public const string SubmergedShaderKeyword = "_BLOCKIVERSE_SUBMERGED";
 
         public const string BlockMaterialName = "Blockiverse Authored Block Atlas Material";
         public const string FluidMaterialName = "Blockiverse Authored Fluid Atlas Material";
@@ -322,6 +323,14 @@ namespace Blockiverse.Gameplay
                 1.0f - maxY / AtlasHeightPixels,
                 (maxX - minX) / AtlasWidthPixels,
                 (maxY - minY) / AtlasHeightPixels);
+        }
+
+        // The same surface seen through water. Only faces that touch water use it.
+        public static Material CreateSubmergedMaterial(Material dry)
+        {
+            var material = new Material(dry) { name = dry.name + " Submerged" };
+            material.EnableKeyword(SubmergedShaderKeyword);
+            return material;
         }
 
         public static Material CreateGlassMaterial(Material sourceMaterial, Texture2D selectedAtlas, string textureSetId)

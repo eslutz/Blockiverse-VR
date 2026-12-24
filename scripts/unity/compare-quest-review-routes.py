@@ -116,7 +116,8 @@ def compare(baseline, candidate):
     settings = {key: first[key] for key in CONFIG}
     for run in all_runs:
         for key, expected in settings.items():
-            if run[key] != expected:
+            # The runtime measures the refresh rate, so equal modes differ in the fifth decimal.
+            if abs(run[key] - expected) > .01 if key == "hz" else run[key] != expected:
                 raise ValueError(f"{run['run']}: mismatched {key}")
         for a, b in zip(first["legs"], run["legs"]):
             if any(a[end] != b[end] for end in ("from", "to")):

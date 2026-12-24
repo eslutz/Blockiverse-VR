@@ -53,6 +53,15 @@ namespace Blockiverse.Gameplay
         readonly ChunkWorkQueue pendingFoliageColliderRebuilds = new();
         // Reused by ApplyChunkMaterials so reading a renderer's material count costs no allocation.
         readonly List<Material> sharedMaterialScratch = new();
+        readonly List<Material> wantedMaterialScratch = new();
+        static readonly List<int> dryTriangleScratch = new();
+        static readonly List<int> wetTriangleScratch = new();
+
+        // Which optional submeshes a filled mesh holds, and which of them touch water.
+        internal struct TerrainSlots
+        {
+            public bool Cutout, Glass, Wet, WetCutout, WetGlass;
+        }
 
         VoxelWorld world;
         BlockRegistry registry;
@@ -68,6 +77,7 @@ namespace Blockiverse.Gameplay
         // (submesh 1 of the chunk mesh) and the foliage child's cross quads.
         Material cutoutMaterial;
         Material glassMaterial;
+        Material submergedMaterial, submergedCutoutMaterial, submergedGlassMaterial;
         internal Material GlassMaterial => glassMaterial;
         internal Material SolidMaterial => chunkMaterial;
         internal Material CutoutMaterial => cutoutMaterial;
@@ -96,6 +106,9 @@ namespace Blockiverse.Gameplay
             bound |= BlockVisualAtlas.TryRebindAtlas(fluidDepthPrimeMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(cutoutMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(glassMaterial, atlas);
+            bound |= BlockVisualAtlas.TryRebindAtlas(submergedMaterial, atlas);
+            bound |= BlockVisualAtlas.TryRebindAtlas(submergedCutoutMaterial, atlas);
+            bound |= BlockVisualAtlas.TryRebindAtlas(submergedGlassMaterial, atlas);
 
             return bound;
         }
@@ -176,6 +189,9 @@ namespace Blockiverse.Gameplay
             DestroyGeneratedObject(fluidDepthPrimeMaterial);
             DestroyGeneratedObject(cutoutMaterial);
             DestroyGeneratedObject(glassMaterial);
+            DestroyGeneratedObject(submergedMaterial);
+            DestroyGeneratedObject(submergedCutoutMaterial);
+            DestroyGeneratedObject(submergedGlassMaterial);
 
             world = voxelWorld ?? throw new ArgumentNullException(nameof(voxelWorld));
             registry = blockRegistry ?? throw new ArgumentNullException(nameof(blockRegistry));
@@ -187,6 +203,9 @@ namespace Blockiverse.Gameplay
             fluidDepthPrimeMaterial = BlockVisualAtlas.CreateFluidDepthPrimeMaterial(material, selectedAtlas, textureSetId);
             cutoutMaterial = BlockVisualAtlas.CreateCutoutMaterial(material, selectedAtlas, textureSetId);
             glassMaterial = BlockVisualAtlas.CreateGlassMaterial(material, selectedAtlas, textureSetId);
+            submergedMaterial = BlockVisualAtlas.CreateSubmergedMaterial(chunkMaterial);
+            submergedCutoutMaterial = BlockVisualAtlas.CreateSubmergedMaterial(cutoutMaterial);
+            submergedGlassMaterial = BlockVisualAtlas.CreateSubmergedMaterial(glassMaterial);
             interactionLayer = layer;
             fluidLayer = ResolveFluidLayer();
             passableLayer = ResolvePassableLayer();
@@ -424,11 +443,11 @@ namespace Blockiverse.Gameplay
                 filter.sharedMesh = mesh;
             }
 
-            FillMesh(mesh, meshData);
+            var slots = FillMesh(mesh, meshData);
 
             // Material slots follow the submesh order chosen by FillMesh. Any
             // missing optional stream leaves no empty material slot behind.
-            ApplyChunkMaterials(chunkObject, meshData.CutoutTriangleCount > 0, meshData.GlassTriangleCount > 0);
+            ApplyChunkMaterials(chunkObject, slots);
 
             // The chunk's MeshCollider is fed only by the solid mesh. A fluid-only chunk has an
             // empty solid mesh, so queuing its solid collider would schedule a no-op recook that
@@ -459,7 +478,7 @@ namespace Blockiverse.Gameplay
             return triangleCount;
         }
 
-        internal static void FillMesh(Mesh mesh, ChunkMeshData data, float boundsPaddingDownY = 0.0f)
+        internal static TerrainSlots FillMesh(Mesh mesh, ChunkMeshData data, float boundsPaddingDownY = 0.0f)
         {
             using var scope = UploadMarker.Auto();
             var medium = data.FluidVertexData ?? data.WaterContact;
@@ -470,13 +489,24 @@ namespace Blockiverse.Gameplay
             mesh.SetVertices(data.Vertices);
 
             // Keep one solid collider. A chunk only pays for the extra
-            // material slots when it actually contains leaves or glass.
+            // material slots when it actually contains leaves, glass or wet faces.
+            var slots = new TerrainSlots { Cutout = data.CutoutTriangleCount > 0, Glass = data.GlassTriangleCount > 0 };
+            var solid = data.Triangles;
+            if (data.WaterContact != null)
+            {
+                SplitWetTriangles(data.Triangles, data.WaterContact);
+                slots.Wet = wetTriangleScratch.Count > 0;
+                if (slots.Wet) solid = dryTriangleScratch;
+                slots.WetCutout = slots.Cutout && AnyWet(data.CutoutTriangles, data.WaterContact);
+                slots.WetGlass = slots.Glass && AnyWet(data.GlassTriangles, data.WaterContact);
+            }
             int slot = 1;
-            mesh.subMeshCount = 1 + (data.CutoutTriangleCount > 0 ? 1 : 0) + (data.GlassTriangleCount > 0 ? 1 : 0);
+            mesh.subMeshCount = 1 + (slots.Cutout ? 1 : 0) + (slots.Glass ? 1 : 0) + (slots.Wet ? 1 : 0);
             // RecalculateBounds below covers every submesh and the fluid padding in one pass.
-            mesh.SetTriangles(data.Triangles, 0, calculateBounds: false);
-            if (data.CutoutTriangleCount > 0) mesh.SetTriangles(data.CutoutTriangles, slot++, calculateBounds: false);
-            if (data.GlassTriangleCount > 0) mesh.SetTriangles(data.GlassTriangles, slot, calculateBounds: false);
+            mesh.SetTriangles(solid, 0, calculateBounds: false);
+            if (slots.Cutout) mesh.SetTriangles(data.CutoutTriangles, slot++, calculateBounds: false);
+            if (slots.Glass) mesh.SetTriangles(data.GlassTriangles, slot++, calculateBounds: false);
+            if (slots.Wet) mesh.SetTriangles(wetTriangleScratch, slot, calculateBounds: false);
 
             mesh.SetUVs(0, data.Uvs);
             if (medium != null && medium.Count > 0)
@@ -495,7 +525,7 @@ namespace Blockiverse.Gameplay
             mesh.RecalculateBounds();
 
             if (boundsPaddingDownY <= 0.0f)
-                return;
+                return slots;
 
             // RecalculateBounds measured the undisplaced vertices; the wave only ever moves the
             // surface DOWN, so the bounds only need to grow downward.
@@ -505,6 +535,28 @@ namespace Blockiverse.Gameplay
             min.y -= boundsPaddingDownY;
             bounds.SetMinMax(min, max);
             mesh.bounds = bounds;
+            return slots;
+        }
+
+        // Every vertex of a face carries the same water contact, so its first corner decides.
+        static void SplitWetTriangles(List<int> triangles, List<Vector2> contact)
+        {
+            dryTriangleScratch.Clear();
+            wetTriangleScratch.Clear();
+            for (int i = 0; i < triangles.Count; i += 3)
+            {
+                var target = contact[triangles[i]].y > 0f ? wetTriangleScratch : dryTriangleScratch;
+                target.Add(triangles[i]);
+                target.Add(triangles[i + 1]);
+                target.Add(triangles[i + 2]);
+            }
+        }
+
+        static bool AnyWet(List<int> triangles, List<Vector2> contact)
+        {
+            for (int i = 0; i < triangles.Count; i += 3)
+                if (contact[triangles[i]].y > 0f) return true;
+            return false;
         }
 
         // Refills the chunk's pooled fluid mesh in place. Fluid colliders are queued through the
@@ -815,7 +867,7 @@ namespace Blockiverse.Gameplay
         // 1). Kept in one place because the array length is an observable invariant: the water
         // tests assert it, and silently growing it for every chunk would cost a draw call per
         // chunk for geometry most chunks do not have.
-        void ApplyChunkMaterials(GameObject chunkObject, bool hasCutoutGeometry, bool hasGlass)
+        void ApplyChunkMaterials(GameObject chunkObject, TerrainSlots slots)
         {
             var target = chunkObject.GetComponent<VoxelChunkTarget>();
             var renderer = target.SurfaceRenderer;
@@ -827,7 +879,7 @@ namespace Blockiverse.Gameplay
             // by nearer terrain and actors. Keep the collider, teleport area and
             // target on the interaction layer, and pool a single world renderer
             // on the first glass edit. Both filters reference the same mesh.
-            if (hasGlass && renderer.gameObject.layer == BlockiverseProject.InteractionLayerIndex)
+            if (slots.Glass && renderer.gameObject.layer == BlockiverseProject.InteractionLayerIndex)
             {
                 var surfaces = new GameObject("World surfaces");
                 surfaces.transform.SetParent(chunkObject.transform, false);
@@ -843,16 +895,17 @@ namespace Blockiverse.Gameplay
             // fresh Material[] on every read, which on this path would be one allocation per chunk
             // per rebuild — a GC hitch source on Quest for a value we only want the length of.
             renderer.GetSharedMaterials(sharedMaterialScratch);
-            int wanted = 1 + (hasCutoutGeometry ? 1 : 0) + (hasGlass ? 1 : 0);
-            // Two slots can mean either foliage or glass after a player edit.
-            if (sharedMaterialScratch.Count == wanted && sharedMaterialScratch[0] == chunkMaterial &&
-                (!hasCutoutGeometry || sharedMaterialScratch[1] == cutoutMaterial) &&
-                (!hasGlass || sharedMaterialScratch[wanted - 1] == glassMaterial)) return;
-            sharedMaterialScratch.Clear();
-            sharedMaterialScratch.Add(chunkMaterial);
-            if (hasCutoutGeometry) sharedMaterialScratch.Add(cutoutMaterial);
-            if (hasGlass) sharedMaterialScratch.Add(glassMaterial);
-            renderer.SetSharedMaterials(sharedMaterialScratch);
+            wantedMaterialScratch.Clear();
+            wantedMaterialScratch.Add(chunkMaterial);
+            if (slots.Cutout) wantedMaterialScratch.Add(slots.WetCutout ? submergedCutoutMaterial : cutoutMaterial);
+            if (slots.Glass) wantedMaterialScratch.Add(slots.WetGlass ? submergedGlassMaterial : glassMaterial);
+            if (slots.Wet) wantedMaterialScratch.Add(submergedMaterial);
+            // The same number of slots can mean different surfaces after a player edit.
+            bool current = sharedMaterialScratch.Count == wantedMaterialScratch.Count;
+            for (int i = 0; current && i < wantedMaterialScratch.Count; i++)
+                current = ReferenceEquals(sharedMaterialScratch[i], wantedMaterialScratch[i]);
+            if (current) return;
+            renderer.SetSharedMaterials(wantedMaterialScratch);
         }
 
         static void AssignColliderMesh(MeshCollider collider, Mesh currentMesh)
@@ -953,6 +1006,9 @@ namespace Blockiverse.Gameplay
             DestroyGeneratedObject(fluidDepthPrimeMaterial);
             DestroyGeneratedObject(cutoutMaterial);
             DestroyGeneratedObject(glassMaterial);
+            DestroyGeneratedObject(submergedMaterial);
+            DestroyGeneratedObject(submergedCutoutMaterial);
+            DestroyGeneratedObject(submergedGlassMaterial);
         }
 
         // Destroys every generated chunk object and mesh and resets the bookkeeping — used on

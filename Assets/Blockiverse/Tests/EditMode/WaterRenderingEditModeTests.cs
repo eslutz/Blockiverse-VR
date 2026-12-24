@@ -50,6 +50,73 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Visibility(10f), Is.GreaterThan(.98f));
         }
 
+        // Water optics on every terrain triangle cost 4 to 7 ms a frame on Quest 3.
+        [Test]
+        public void OnlyFacesTouchingWaterPayForWaterOptics()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                    world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.Graystone);
+            var pond = new BlockPosition(4, 1, 4);
+            var leaves = new BlockPosition(4, 1, 5);
+            var window = new BlockPosition(4, 1, 3);
+            world.SetBlock(leaves, BlockRegistry.Leafmoss);
+            world.SetBlock(window, BlockRegistry.ClearpaneGlass);
+            var root = new GameObject("Shore");
+            var source = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.Configure(world, BlockRegistry.Default, source, -1);
+                bool Wet(Material m) => m.IsKeywordEnabled(BlockVisualAtlas.SubmergedShaderKeyword);
+                (Mesh mesh, Material[] materials) Terrain()
+                {
+                    var target = root.GetComponentInChildren<VoxelChunkTarget>();
+                    var mesh = target.GetComponent<MeshFilter>().sharedMesh;
+                    var drawn = root.GetComponentsInChildren<MeshRenderer>()
+                        .Single(r => r.enabled && r.GetComponent<MeshFilter>().sharedMesh == mesh);
+                    return (mesh, drawn.sharedMaterials);
+                }
+                var dry = Terrain();
+                Assert.That(dry.materials.Length, Is.EqualTo(3));
+                Assert.That(dry.materials.Any(Wet), Is.False, "Dry land must keep the inexpensive shader.");
+                int indices = Enumerable.Range(0, 3).Sum(i => (int)dry.mesh.GetIndexCount(i));
+
+                world.SetBlock(pond, BlockRegistry.Freshwater);
+                renderer.RebuildDirty();
+                var shore = Terrain();
+                Assert.That(shore.materials.Length, Is.EqualTo(shore.mesh.subMeshCount));
+                Assert.That(shore.materials.Select(Wet), Is.EqualTo(new[] { false, true, true, true }));
+                Assert.That(shore.mesh.GetIndexCount(3), Is.EqualTo(6), "Only the pond floor is submerged stone.");
+                Assert.That(Enumerable.Range(0, 4).Sum(i => (int)shore.mesh.GetIndexCount(i)), Is.EqualTo(indices));
+                var contact = shore.mesh.uv2;
+                Assert.That(shore.mesh.GetTriangles(3).All(i => contact[i].y > 0f), Is.True);
+                Assert.That(shore.mesh.GetTriangles(0).Any(i => contact[i].y > 0f), Is.False);
+
+                world.SetBlock(pond, BlockRegistry.Air);
+                renderer.RebuildDirty();
+                Assert.That(Terrain().materials.Any(Wet), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(source);
+                Object.DestroyImmediate(atlas);
+            }
+
+            // The attribute and interpolator must compile out, not just branch away.
+            string shader = File.ReadAllText(VoxelShaderPath);
+            Assert.That(shader, Does.Contain("#pragma multi_compile_local _ _BLOCKIVERSE_SUBMERGED"));
+            foreach (string cost in new[] { "float2 waterContact : TEXCOORD1;", "half4 mediumFog : TEXCOORD5;", "output.mediumFog.a = -1.0h;", "if (input.mediumFog.a >= 0.0h)" })
+            {
+                int at = shader.IndexOf(cost, System.StringComparison.Ordinal);
+                Assert.That(at, Is.GreaterThan(0), cost);
+                int guard = shader.LastIndexOf("#", at, System.StringComparison.Ordinal);
+                Assert.That(shader.Substring(guard, at - guard), Does.Contain("defined(_BLOCKIVERSE_SUBMERGED)"), cost);
+            }
+        }
+
         [TestCase(FluidFamily.Freshwater)]
         [TestCase(FluidFamily.Brine)]
         public void RainInheritsWaterTintAndDiminishesWithLightAndShelter(FluidFamily family)
@@ -674,8 +741,14 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(fluidRenderer.sharedMaterials[0].renderQueue,
                     Is.LessThan(fluidRenderer.sharedMaterials[1].renderQueue),
                     "Queue order, not array order, is what actually sequences the two draws.");
-                Assert.That(chunkRenderer.sharedMaterials.Length, Is.EqualTo(1),
+                // The bank face beside the water has its own slot. Splitting it out must not draw
+                // any terrain twice, and neither slot may blend like water.
+                Mesh terrain = chunkRenderer.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(chunkRenderer.sharedMaterials.Length, Is.EqualTo(2));
+                Assert.That(terrain.subMeshCount, Is.EqualTo(2));
+                Assert.That(terrain.GetTriangles(0).Intersect(terrain.GetTriangles(1)), Is.Empty,
                     "Terrain is drawn once; only water pays for a second pass.");
+                Assert.That(chunkRenderer.sharedMaterials.Select(m => m.renderQueue), Is.All.LessThan((int)RenderQueue.Transparent));
                 Assert.That(chunkRenderer.sharedMaterial.name, Is.EqualTo(BlockVisualAtlas.BlockMaterialName),
                     "Solid chunks keep the opaque material.");
                 Assert.That(fluidRenderer.sharedMaterial, Is.Not.SameAs(chunkRenderer.sharedMaterial),

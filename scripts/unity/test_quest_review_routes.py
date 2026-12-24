@@ -74,6 +74,13 @@ class RouteComparisonTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 ROUTE["compare"]([baseline], [self.receipt("b", "second", edit=change)])
 
+    def test_refresh_rate_allows_measurement_noise_but_not_another_rate(self):
+        baseline = self.receipt("a", "first", edit=lambda r: r.update(hz=72.00070190429688))
+        ROUTE["compare"]([baseline], [self.receipt("b", "near", edit=lambda r: r.update(hz=72.00066375732422))])
+        for hz in (72.05, 71.9, 80):
+            with self.subTest(hz=hz), self.assertRaises(ValueError):
+                ROUTE["compare"]([baseline], [self.receipt("b", f"far{hz}", edit=lambda r: r.update(hz=hz))])
+
     def test_timing_gate_rejects_too_few_pairs_and_noninterleaved_or_unmatched_runs(self):
         def run(build, index):
             stamp = f"2026-12-24T{index:02d}:00:00.0000000Z"

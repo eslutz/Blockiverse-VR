@@ -126,6 +126,10 @@ Shader "Blockiverse/Voxel Lit"
             // are mutually exclusive (no material is more than one), so this compiles 4 variants
             // where separate multi_compile_local lines would compile 8.
             #pragma multi_compile_local _ _BLOCKIVERSE_WATER _BLOCKIVERSE_CUTOUT _BLOCKIVERSE_SKY _BLOCKIVERSE_GLASS
+            // Faces that touch water. A separate axis because solid, cutout and glass faces can
+            // all be submerged. Never fold this into dry terrain: on Quest 3 the extra attribute,
+            // interpolator and branch cost 4 to 7 ms a frame over every loaded triangle.
+            #pragma multi_compile_local _ _BLOCKIVERSE_SUBMERGED
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -150,7 +154,7 @@ Shader "Blockiverse/Voxel Lit"
                     // ChunkMeshBuilder.AddFluidFace: x = surface mask (1 on emitted +Y faces),
                     // y = FluidFamily index.
                     float2 fluidData : TEXCOORD1;
-                #elif !defined(_BLOCKIVERSE_SKY)
+                #elif defined(_BLOCKIVERSE_SUBMERGED)
                     float2 waterContact : TEXCOORD1;
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -171,7 +175,7 @@ Shader "Blockiverse/Voxel Lit"
                     float4 waterTint : TEXCOORD5;
                     // Tile centre, surface mask and molten family flag.
                     float4 fluid : TEXCOORD6;
-                #elif !defined(_BLOCKIVERSE_SKY)
+                #elif defined(_BLOCKIVERSE_SUBMERGED)
                     half4 mediumFog : TEXCOORD5;
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -258,7 +262,7 @@ Shader "Blockiverse/Voxel Lit"
                 output.color = input.color;
                 output.fogCoord = ComputeFogFactor(positionInputs.positionCS.z);
 
-                #if !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
+                #if defined(_BLOCKIVERSE_SUBMERGED) && !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
                     output.mediumFog.a = -1.0h;
                     if (input.waterContact.y > 0.5 && _BlockiverseFreshwater.w > 0.0)
                     {
@@ -345,7 +349,7 @@ Shader "Blockiverse/Voxel Lit"
 
             half3 SurfaceFog(half3 color, Varyings input)
             {
-                #if !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
+                #if defined(_BLOCKIVERSE_SUBMERGED) && !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
                     if (input.mediumFog.a >= 0.0h)
                         return color * input.mediumFog.a + input.mediumFog.rgb;
                 #endif

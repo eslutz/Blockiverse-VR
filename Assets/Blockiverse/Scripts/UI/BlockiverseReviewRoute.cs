@@ -177,6 +177,10 @@ namespace Blockiverse.UI
         Quaternion heading;
         Pose rest;
         Leg active;
+        // Builds can use different calendars. Hold the sun so shadows and sky cost
+        // the same in each. World ticks and weather continue normally.
+        const float Noon = .25f;
+        float sun = Noon;
         bool driving, interrupted;
         ulong lastFrameStart;
 
@@ -450,6 +454,8 @@ namespace Blockiverse.UI
             Vector2 direction = from == to ? Vector2.up : (to - from).normalized;
             origin.MatchOriginUpCameraForward(Vector3.up, new Vector3(direction.x, 0, direction.y));
             Position(from);
+            world.WorldTimeClock.SetNormalizedTime(sun);
+            double pinAt = 5;
             for (int i = 0; i < 5; i++) yield return null; // Let receipt writes and the timing pipeline flush.
             active = new Leg { name = name, from = from, to = to, weather = world.CurrentWeatherState,
                 phase = world.WorldTimeClock.NormalizedTime };
@@ -466,6 +472,11 @@ namespace Blockiverse.UI
                     !BlockiverseRuntimeState.AllowWorldInput || !input.LocomotionSuppressed)
                     throw new InvalidOperationException("Route interrupted.");
                 if (active.frames == frames.Length) throw new InvalidOperationException("Sample capacity exceeded.");
+                if (elapsed >= pinAt)
+                {
+                    world.WorldTimeClock.SetNormalizedTime(sun);
+                    pinAt += 5;
+                }
                 float interval = Time.unscaledDeltaTime * 1000f;
                 frames[active.frames++] = interval;
                 if (interval > 1000f / 72)
