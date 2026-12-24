@@ -21,6 +21,17 @@ availability and danger by shape, text or symbols as well as colour. Show the cu
 item name on hover or focus. Clear it on exit, navigation, tracking loss and close.
 A selected item alone never leaves a floating label.
 
+Use a single-choice UI Toolkit ToggleButtonGroup in Settings, Pack and the
+Journal. Keep the tabs together on the left and Close on the right. The group
+retains the existing XR Button targets and allows Pack to route between separate
+documents. Keep filters and commands separate from navigation. Remember the
+reader's place between tabs during a visit. A placed crate has no Shared tab.
+
+Keep focus, hover and press within a fixed four-pixel edge so label origins and
+hit areas stay put. Give every ScrollView a 36-pixel gutter with a 26-pixel
+thumb. Stick scrolling continues over the gutter. New World and the empty Craft
+message use a centred 760-pixel column. Keep the keyboard at full width.
+
 ## 2. Global UI Input Rules
 
 ### 2.1 Common Inputs
@@ -191,8 +202,11 @@ one-metre pose. Scale the same document by distance and UI scale. It is 445 by
 Require release if that hand is already working or holding a press. Dismiss after looking more than 55°
 away for 0.15 s. Require a fresh glance to reopen.
 
-The passive band shows time, day, biome, vitals and a compact pin summary in Survival.
-Creative shows time and flight status. Ten slots occupy two rows. Selecting an
+The passive band shows the day, time and two separate readings for daylight and
+local weather. The sun means daytime even in snow. Read the local precipitation
+type at head height, so the same rainstorm can show snow on a cold ridge.
+Survival adds biome (or remaining air), vitals and a compact pin summary.
+Creative adds flight status. Ten slots occupy two rows. Selecting an
 item leaves the menu open. The three tiles open Pack, Journal and Menu in Survival
 or Blocks, Tools and Menu in Creative. Give the summoning hand a short pulse and cue.
 
@@ -247,7 +261,11 @@ and any unavailable action at the selection. Do not require a separate gear page
 
 Open Craft from Pack or use a bench directly. List makeable recipes first.
 Switch between ready and all recipes. Filter by station, including hand recipes.
-Show owned and required counts, output, missing materials and station requirements.
+Show the missing quantities, intended output and required station. Keep the
+reason visible on an unavailable row. A full output, unloaded ingredients,
+missing fuel and a batch in progress each require different next steps. Use the
+wrist pin evaluation for the same recipe and station. Explain an empty filter
+and offer Show all recipes without changing pins.
 Craft once per press, rechecking the inventory, station and output capacity.
 Timed recipes direct the player to the matching station. Show a repair action
 first near a Mend Bench. Keep the list scrollable with either pointer.
@@ -264,8 +282,11 @@ Storage Crate together still need sixteen. A station requirement consumes no ite
 
 ### 6.11 Container Menu
 
-Shared opens from Pack. Placed crates and lockers open in reach. Press any
-player stack to deposit it or any stored stack to withdraw it. Keep the player
+Shared opens from Pack. Placed crates and lockers open in reach. Move Items
+labels the actual storage, Backpack and Belt separately. Show the selected slot
+apart from the item count. On hover or focus, state Store or Take, the stack
+count and item. Press once to move that whole stack. The Pack quantity selector
+does not affect these transfers. Keep the player
 grid visible. Scroll the storage area for larger inventories. Close a placed
 visit when access ends and leave the host in charge of transfers.
 
@@ -657,7 +678,11 @@ only when the player can see and control the game again.
 Use a fixed 1.8 m standing capsule, 1.7 m standing eye height and 0.9 m crouch
 capsule by default. Real height follows the tracked capsule height clamped to
 0.4–2.4 m and uses the lower of the tracked or crouch height when crouching.
-Height reset restores the appropriate offset for the selected mode.
+In Standard, **Recalibrate Height** sets the current posture to standard eye
+level. Use it after changing between a seat and standing. In My Height, floor
+tracking already reports physical height, so hide the control. Device tracking
+instead offers **Restore eye offset** to reapply the standard offset above the
+tracking origin. This leaves headset recentering to the system.
 `BlockiversePlayerBodyManipulator` owns the capsule. Toggle crouch with Down
 while grounded. Apply the height change to the view and placement checks.
 In water and flight the same button controls descent.

@@ -10,7 +10,7 @@ Blockiverse VR uses trunk-based development.
 - There are no long-lived release branches.
 - GitHub should automatically delete head branches after pull requests merge.
 
-For the [protocol 11 candidate](player-capabilities.md) use one integration
+For the [protocol 12 candidate](player-capabilities.md) use one integration
 PR, the complete licensed validation receipt and final review before merge.
 A push to main triggers the signed Alpha automatically. Verify its commit,
 version code, signing identity, APK hash and upload receipt before installing

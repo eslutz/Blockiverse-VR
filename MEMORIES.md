@@ -12,6 +12,8 @@ Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
 The unattended Quest 3 suspended without a tracked head before the first
 sample. Keep matched timing and actual device stereo verification open.
+P3 is implemented and reviewed. See the integration review table in the register
+for defects found before the gate. Physical acceptance stays open for all ranks.
 Reserve one integration PR for all priorities. Obtain final approval of the
 reviewed changes before merging or publishing.
 

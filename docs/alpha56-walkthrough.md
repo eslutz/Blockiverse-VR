@@ -111,6 +111,39 @@ completed 148 batches and 12 handoffs per seed, including eight batches from
 Ben. Keep obstructed approaches, failed yields and births at occupied homes in
 the route fixtures.
 
+## P3 implementation and regression map
+
+Physical acceptance stays open for every row. The [paired route](testing/paired-quest-walkthrough.md)
+lists what to look at.
+
+| Rank | Owner and changed behavior | Regression and control | Still to verify on hardware |
+| --- | --- | --- | --- |
+| 26 | One tab group serves Settings, Pack and Journal. Focus, hover and press share a fixed edge, scroll views have a full-width gutter and New World uses a centred column. | AllDocumentLayoutsAtEveryScaleAndTheme, SettingsKeepBoundsAcrossRayHoverFocusAndPress and ExpandedWorldFieldsKeepKeyboardFocusAtLargestScale. The calibrated pointer drags the thumb to both ends. | Reach, handle size and text comfort |
+| 27 | Craft states what is missing and the next action. Move Items names the storage, slot, stack and direction. | EmptyFiltersExplainTheNextActionAndShowAllKeepsSelections, CraftAndPinsExplainFuelBusyOutputAndStationWithoutProcessing and the two-pole crate round trip | An uncoached reading of both screens |
+| 28 | Daylight and local weather are separate readings. Recalibrate Height appears only where it applies. | WristSeparatesDaylightFromLocalPrecipitationAndFog and HeightActionFollowsOriginAcrossPhysicalPostureAndFloorOffsetRestoration | Seated and standing eye level |
+| 29 | The crate has a framed lid and clasp. Drops are grounded models that follow their support without changing identity. | CrateUsesAFlushFramedLidAndClaspWithTheOriginalCollisionEnvelope, DroppedModelsStayGroundedAndFixedWhileTheEyeCirclesAndFocusChanges and GroundStacksFollowSupportWithoutChangingIdentityOrOwnership | Recognition without a label, shimmer at distance |
+| 30 | Rain rings take the local water tint and sky exposure. Bubbles keep world positions outside an eye clearance. | RainInheritsWaterTintAndDiminishesWithLightAndShelter, AmbientBubblesStayInWaterAndClearOfBothEyesAcrossTurnsAndMovement and StereoWaterEffectsAtRoofEdgeAndSubmergedAcrossBothFluids | Rings on dark water, bubbles in motion |
+| 31 | Diagnosis only. The rendered disc is round in both projections and phase clips one side. No shader change. | LunarDiscHasEqualAngularDiametersAndOnlyThePhaseClipsOneSide | A full and a gibbous moon in the headset |
+
+## Integration review
+
+Four read-only reviews compared the whole branch with Alpha 56 before the
+final gate. Each accepted defect was reproduced by a failing test first.
+The findings below were introduced on this branch, not reported on Alpha 56.
+
+| Area | Defect | Correction and test |
+| --- | --- | --- |
+| Rain cover | Transparent roof edits left the old weather surface. | Update the column with each renderable cover change. RainSurfaceFollowsEveryCoverEditThroughTheLiveQueue |
+| Swimming | A resting swimmer stayed up after the floor was mined. | Confirm support with the live gravity check. ASubmergedPlayerDescendsSlowlyUntilSupportedAndPausesWithoutDrift |
+| Pack | Pointing with the other hand changed the inspected item and cancelled a transfer. | Separate pointer focus from a Belt choice. PointingWithTheOtherHandKeepsTheInspectedItemAndTransfer |
+| Collection | One drop that did not fit blocked others, and a filled hand cell did not trigger a retry. | Track refusals per drop and capacity change. FullPackCollectsWhatFitsAndRetriesOnlyWhenRoomOpens |
+| Guest pickup | A bag change in flight refused an unrelated pickup. | Accept it with the committed hands. NetworkedBackpackDropPickupAndLateJoinShareOneHostOwnedStack |
+| Seat exit | A guest world resync lost the exit offer and left the player seated. | Repeat an unanswered offer each second. SleepWaitsForLateGuestAndWakingPlayerAndReplaysEveryTick |
+| Attacks | Leaning over a cell edge blocked warned strikes. | Treat the leaning body as contact in line. AWarnedStrikeReachesAPlayerWhoLeansTowardsIt |
+| Large animals | Mining below left the animal in the air. | Step to a cell that fits, or fall. MiningTheFloorNeverLeavesALongAnimalInTheAir |
+| Pets | Long bodies stopped at narrow stairs and corners. | Pass over a step edge, or rejoin out of sight. PetsTakeStairsHeadFirstInBothDirections and APetStoppedByATightCornerRejoinsOutOfSight |
+| Conversation | A resident spoke with their back to a listener behind them. | Turn once past a right angle. ASpeakerTurnsOnceToAListenerBehindAndThenKeepsTheFeetPlanted |
+
 ## Findings
 
 | Priority | Rank | ID | Observation | Required result | Status |
@@ -169,15 +202,15 @@ the route fixtures.
 | P2 | 23 | A56-43 | Fixed Drop 1 | Select four, reduce to three, confirm once and retain one. Test Drop All, cancellation and empty slots. Exactly the selected quantity reaches the ground and can be picked up once. | Implemented, see rank checks |
 | P2 | 24 | A56-50 | Straight blue teleport and ambiguous rejection | The arc is visually distinct from ordinary aiming. Players can distinguish blocked and valid positions without relying on color. The target never disagrees with the landing decision. | Implemented, see rank checks |
 | P2 | 25 | A56-37 | Weak or missing haptics | Both controllers give perceptible boundary, click, progress and completion cues in the correct hand. No stationary buzzing, doubled click or vibration when disabled. | Implemented, see rank checks |
-| P3 | 26 | A56-16 | New World too wide | Mode selectors form a compact group within comfortable view. Expanded options and the keyboard remain usable at the largest text size. | Open |
-| P3 | 26 | A56-17 | Scrollbar clipped | The complete handle is visible on both sides and can be dragged to each end. Journal and a second scrollable document match. | Open |
-| P3 | 26 | A56-53 | Inconsistent tabs | Play and Sound sit together as tabs with a clear selected state and Close at far right. All other multi-view menus follow the same rule. | Open |
-| P3 | 26 | A56-54 | Hover shifts text | Movement, Controllers, Height, Move Speed and Turning keep identical text origins and clickable bounds at rest, hover and focus. No focus highlight is lost. | Open |
-| P3 | 27 | A56-35 | Craft guidance | Missing ingredients and the route out of Can make now are readable in every text scale. An unavailable attempt explains why it cannot proceed and retains the pin. | Open |
-| P3 | 27 | A56-45 | Storage wording | A reader can identify the crate, backpack, selected belt slot, count and transfer direction before activating a stack. The other stored stack survives transfer and reload. | Open |
-| P3 | 28 | A56-32 | Snow displays as sunshine | At midday in snow the player can tell it is daytime and snowing. Changing weather or crossing dusk changes only the relevant indicators. | Open |
-| P3 | 28 | A56-52 | Reset Height unclear | Three seated recalibrations produce no drift. After a posture change, Standard restores the reference eye level. The redundant floor-tracked action is absent. | Open |
-| P3 | 29 | A56-44 | Crate appearance and related drop feedback | Players can identify usable storage without a label. Dropped resin and a second item settle visibly and show different sides as the camera moves. No hover scaling, suspended flat icon or lost Grip pickup. | Open |
-| P3 | 30 | A56-23 | Rain rings | Ripples fade into the local surface and remain visible without bright artificial circles, especially on dark water. | Open |
-| P3 | 30 | A56-64 | Bubbles crowd the face | A dispersed field rises through the surrounding water. None spawn in the eye exclusion zone or follow the camera on a turn. | Open |
-| P3 | 31 | A56-67 | Moon looks elongated | A full disc has the same angular width and height within raster tolerance in both eyes. The observed phase is explainable and atmospheric appearance remains intact. | Open |
+| P3 | 26 | A56-16 | New World too wide | Mode selectors form a compact group within comfortable view. Expanded options and the keyboard remain usable at the largest text size. | Implemented, see rank checks |
+| P3 | 26 | A56-17 | Scrollbar clipped | The complete handle is visible on both sides and can be dragged to each end. Journal and a second scrollable document match. | Implemented, see rank checks |
+| P3 | 26 | A56-53 | Inconsistent tabs | Play and Sound sit together as tabs with a clear selected state and Close at far right. All other multi-view menus follow the same rule. | Implemented, see rank checks |
+| P3 | 26 | A56-54 | Hover shifts text | Movement, Controllers, Height, Move Speed and Turning keep identical text origins and clickable bounds at rest, hover and focus. No focus highlight is lost. | Implemented, see rank checks |
+| P3 | 27 | A56-35 | Craft guidance | Missing ingredients and the route out of Can make now are readable in every text scale. An unavailable attempt explains why it cannot proceed and retains the pin. | Implemented, see rank checks |
+| P3 | 27 | A56-45 | Storage wording | A reader can identify the crate, backpack, selected belt slot, count and transfer direction before activating a stack. The other stored stack survives transfer and reload. | Implemented, see rank checks |
+| P3 | 28 | A56-32 | Snow displays as sunshine | At midday in snow the player can tell it is daytime and snowing. Changing weather or crossing dusk changes only the relevant indicators. | Implemented, see rank checks |
+| P3 | 28 | A56-52 | Reset Height unclear | Three seated recalibrations produce no drift. After a posture change, Standard restores the reference eye level. The redundant floor-tracked action is absent. | Implemented, see rank checks |
+| P3 | 29 | A56-44 | Crate appearance and related drop feedback | Players can identify usable storage without a label. Dropped resin and a second item settle visibly and show different sides as the camera moves. No hover scaling, suspended flat icon or lost Grip pickup. | Implemented, see rank checks |
+| P3 | 30 | A56-23 | Rain rings | Ripples fade into the local surface and remain visible without bright artificial circles, especially on dark water. | Implemented, see rank checks |
+| P3 | 30 | A56-64 | Bubbles crowd the face | A dispersed field rises through the surrounding water. None spawn in the eye exclusion zone or follow the camera on a turn. | Implemented, see rank checks |
+| P3 | 31 | A56-67 | Moon looks elongated | A full disc has the same angular width and height within raster tolerance in both eyes. The observed phase is explainable and atmospheric appearance remains intact. | Renderer ruled out on desktop, headset open |

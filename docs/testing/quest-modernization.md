@@ -924,7 +924,7 @@ specific boundaries exercised in this checkout.
   store access lock. Revisit that product decision against the
   [recommended ownership check](https://developers.meta.com/vr/resources/vrc-quest-security-1/)
   before distribution.
-- Use matching protocol 11 builds for the client and server. The host checks
+- Use matching protocol 12 builds for the client and server. The host checks
   admission, reach, slots, stacks, operation limits and world state. The save
   reader bounds input before restoring it. Reconnect files use derived keys
   and migrate legacy identities. Treat old saves and bookmarks as private.
@@ -1026,6 +1026,35 @@ ground and two in the inventory. Restore tracking and confirm pickup
 and drop work again. A separate three-peer test checks that an observer
 loses the held model when the stream goes stale and sees it again after
 tracking resumes.
+
+### Storage Crate and shared drops
+
+The crate still occupies one voxel. Its flush timber frame, separate lid and
+contrasting clasp use the active atlas and the same geometry for the world,
+held model and inventory icon. The single-colour placement preview leaves
+gaps for seams and hardware. Run `Blockiverse.Editor.BlockInventoryArt.Rebuild`
+after a mesh change and `Blockiverse.Editor.BlockInventoryArt.Verify` before
+packaging. Check the crate from both sides without its prompt, including the
+ghost against a bright floor. Store a tagged stack and reload it.
+
+Drop resin, a tool and a block. Circle them before and after pointing. Each
+should settle, hold its orientation and highlight without changing size.
+Repeat on a slope, beside the water and after mining the supporting floor.
+The host chooses support from live voxels. The local model and pickup target
+follow the short fall together. Ownership, protection, count and expiry stay
+with the original stack. Check Grip, automatic collection after moving away,
+unload and return, and save and reload. Compare the host, guest and a late
+observer before and after the floor changes. Watch for shimmer at multiple
+distances and with both texture and graphics settings changed.
+
+The geometry and hover checks run in
+`CrateUsesAFlushFramedLidAndClaspWithTheOriginalCollisionEnvelope` and
+`DroppedModelsStayGroundedAndFixedWhileTheEyeCirclesAndFocusChanges`.
+`NetworkedBackpackDropPickupAndLateJoinShareOneHostOwnedStack` compares
+the same item after support removal on two clients. Also run
+`InventoryModelEditModeTests`, `ResourceLoopEditModeTests` and
+`MultiplayerSurvivalSyncSerializationEditModeTests` to verify conservation,
+including the full-store case where mining would remove a merge opportunity.
 
 `RemoteReachNeedsAFirstPose` and
 `RemoteReachFollowsTheLatestReportedHeadDuringTeleport` exercise the same

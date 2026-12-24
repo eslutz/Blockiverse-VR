@@ -556,7 +556,7 @@ and never waits for this step.
 }
 ```
 
-The transport supplies the sender client ID. Protocol 11 appends two signed 32-bit state
+The transport supplies the sender client ID. Protocol 12 includes two signed 32-bit state
 fields. Ordinary placement uses `expectedState = -1` and the host derives the resulting
 placement state. History replay requires both the expected ID and matching state. The
 host validates the proposed replacement and its occupancy.
@@ -885,6 +885,12 @@ requesting hand while preserving the other hand. A dropped stack stays out of it
 pickup until the owner leaves the radius. Deliberate recovery remains available.
 The client sends at most one automatic request at a time, at most ten per second.
 No pickup can grant items twice or overwrite the held stack.
+
+Remember each drop that did not fit and keep collecting the others. Retry a refused
+drop only after a slot opens, a stack shrinks or the reserved hand cells change.
+Pickups name a ground item, not a slot. If the bag changed while the request was in
+flight, the host still adds the item and keeps its committed hands. Moves, drops,
+storage transfers and consumables that refer to an older bag are refused.
 
 Protocol 12 includes the observed inventory revision, selection generation and
 both Belt slot references on pickups, automatic collection, slot moves, drops,

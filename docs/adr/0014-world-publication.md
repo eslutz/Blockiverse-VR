@@ -1,6 +1,6 @@
 # ADR 0014 — Publish coherent world generations
 
-Status — proposed for integration with protocol 11.
+Status — proposed for integration with protocol 12.
 
 ## Context
 

@@ -1716,6 +1716,13 @@ molten surfaces pop more quietly and less often. Use the Weather volume
 for both loops and the pops. Reduced Particles leaves their audio intact.
 Pause, submersion and leaving the world stop the local impact effects.
 
+Rain rings inherit the actual surface height, fluid tint and local sky exposure.
+Skip dry, roofed or molten impacts. Keep at most two overlapping rain rings
+within 60 cm at one level. The 24-ring pool also serves swim contact.
+Ambient bubbles rise at seeded world positions in loaded fluid, including
+the middle distance. Discard bubbles when they reach the surface or enter
+the 1.3 m clearance around the centre of the eyes. Turning the head leaves
+their world positions intact. Reduced effects quarters the ambient rate.
 Stroke bubbles rise from each swim gesture. A carried wick follows the grip
 in local space with a vertical flame. Clear it within 25 cm of the eyes.
 A nearby source cooling to basalt produces one short hiss and a puff, limited

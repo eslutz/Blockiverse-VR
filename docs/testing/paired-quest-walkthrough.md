@@ -73,6 +73,23 @@ The [interactive test map](../../TestResults/Unity/QuestReview-20261216/After/Ma
   and a collision-free exit with head orientation preserved. Keep hostile
   checks in the separate walkthrough.
 
+## Interface review after the walkthrough
+
+Run the EditMode recipe, inventory and crate fixtures, then the PlayMode
+FieldJournal and NpcVisitCardRayClick fixtures. Inspect the recorded
+`[PanelBounds]` samples and the `layout` records under `TestResults/Unity/Input/*.jsonl`
+for both themes, each Settings scale and each phase
+from rest through release. Check thumb bounds and both ends of the Journal
+and Craft scroll range, then repeat with the turn stick. Confirm the saved tab
+position survives navigation while closing Pack starts a fresh visit.
+Use the largest scale for expanded New World, a long mode name and the keyboard.
+
+Use an uncoached layout review for the Craft empty state and a saved crate
+holding two Stout Poles and two Resin Knots. The reviewer should identify
+the selected belt slot, source, destination and stack size before moving the
+poles. Reopen the crate and confirm only the two knots remain. Keep further
+recipe permutations in automation.
+
 ## Share a view
 
 Run these commands from the repository root in PowerShell. The wearer should be in the game before the operator begins. Use only one connected development headset.
