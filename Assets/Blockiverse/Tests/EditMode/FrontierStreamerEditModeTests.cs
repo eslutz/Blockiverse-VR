@@ -18,6 +18,169 @@ namespace Blockiverse.Tests.EditMode
         static VoxelWorld CoreWorld() => new VoxelWorld(new WorldBounds(64, 128, 64), 16, Seed);
 
         [Test]
+        public void TerrainPumpsShareActualWorkTimeAcrossCallsAndAllMakeProgress()
+        {
+            long clock = 0;
+            var budget = new TerrainWorkBudget(1, () => clock);
+            var service = new int[3];
+            for (int frame = 1; frame <= 12; frame++)
+            {
+                budget.BeginFrame(frame);
+                clock += System.Diagnostics.Stopwatch.Frequency; // unrelated work
+                Assert.That(budget.SpentMilliseconds, Is.Zero);
+                int admitted = 0;
+                foreach (TerrainWorkBudget.Work lane in Enum.GetValues(typeof(TerrainWorkBudget.Work)))
+                {
+                    budget.BeginFrame(frame); // A second pump must not reset the budget.
+                    if (!budget.TryBegin(lane, out var charge)) continue;
+                    using (charge)
+                        clock += System.Diagnostics.Stopwatch.Frequency;
+                    service[(int)lane]++;
+                    admitted++;
+                }
+                Assert.That(admitted, Is.EqualTo(1));
+                Assert.That(budget.SpentMilliseconds, Is.EqualTo(1000).Within(0.01));
+            }
+            CollectionAssert.AreEqual(new[] { 4, 4, 4 }, service);
+            budget.BeginFrame(20);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out var next), Is.True,
+                "An obsolete reservation cannot lock the scheduler after a gap.");
+            next.Dispose();
+        }
+
+        [Test]
+        public void ReturningToAColumnCancelsItsRetirementAndReleasesTheReservedTurn()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed) { ViewChunks = 0 };
+            var focus = new[] { new BlockPosition(-8, 70, 8) };
+            streamer.LoadAround(focus[0], 0);
+            long clock = 0;
+            var budget = new TerrainWorkBudget(1, () => clock);
+            budget.BeginFrame(1);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out var mesh), Is.True);
+            using (mesh) clock += System.Diagnostics.Stopwatch.Frequency;
+            streamer.Update(Array.Empty<BlockPosition>(), FrontierStreamer.IdleGraceSeconds, budget);
+            Assert.That(world.FrontierColumnCount, Is.EqualTo(1));
+            budget.BeginFrame(2);
+            streamer.Update(focus, 0, budget);
+            Assert.That(world.FrontierColumnCount, Is.EqualTo(1));
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Collider, out var cook), Is.True,
+                "Do not stall current footing when the old retirement no longer applies.");
+            cook.Dispose();
+            streamer.UnloadAll();
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void WithdrawnCollisionCannotBlockOtherWorkOrRefundAlreadySpentTime(bool beforeFrame)
+        {
+            long clock = 0;
+            var budget = new TerrainWorkBudget(1, () => clock);
+            budget.BeginFrame(1);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out var mesh), Is.True);
+            using (mesh) clock += System.Diagnostics.Stopwatch.Frequency;
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Collider, out _), Is.False);
+            if (beforeFrame) budget.Withdraw(TerrainWorkBudget.Work.Collider);
+            Assert.That(budget.SpentMilliseconds, Is.EqualTo(1000).Within(.01));
+            budget.BeginFrame(2);
+            if (!beforeFrame) budget.Withdraw(TerrainWorkBudget.Work.Collider);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Column, out var column), Is.True);
+            column.Dispose();
+        }
+
+        [Test]
+        public void SlowColumnRetirementStopsAfterOneUnitAndKeepsQueuedColumns()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed);
+            streamer.LoadAround(new BlockPosition(-40, 70, 30), 1);
+            int baseline = world.FrontierColumnCount;
+            long clock = 0;
+            var budget = new TerrainWorkBudget(1, () => clock);
+            streamer.ColumnUnloaded += (_, _) => clock += System.Diagnostics.Stopwatch.Frequency;
+            for (int frame = 1; frame <= baseline; frame++)
+            {
+                budget.BeginFrame(frame);
+                streamer.Update(Array.Empty<BlockPosition>(), FrontierStreamer.IdleGraceSeconds, budget);
+                streamer.Update(Array.Empty<BlockPosition>(), 0, budget);
+                Assert.That(world.FrontierColumnCount, Is.EqualTo(baseline - frame));
+            }
+        }
+
+        [Test]
+        public void ObsoleteColumnsNeverPublishAfterFocusChangesOrTeardown()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed) { ViewChunks = 0 };
+            var visited = new List<(int, int)>();
+            streamer.ColumnLoaded += (x, z) => visited.Add((x, z));
+            var oldFocus = new[] { new BlockPosition(-40, 70, 30) };
+            var newFocus = new[] { new BlockPosition(100, 70, 8) };
+            long clock = 0;
+            var budget = new TerrainWorkBudget(1, () => clock);
+            budget.BeginFrame(1);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out var charge), Is.True);
+            using (charge)
+                clock += System.Diagnostics.Stopwatch.Frequency;
+            streamer.Update(oldFocus, 0, budget);
+            Assert.That(streamer.Busy, Is.True);
+            streamer.UnloadAll();
+            Assert.That(streamer.Busy, Is.False);
+            streamer.Update(oldFocus, 0, budget);
+            for (int i = 0; i < 2000 && !streamer.AwaitingAdoption; i++)
+                System.Threading.Thread.Sleep(1);
+            Assert.That(streamer.AwaitingAdoption, Is.True);
+            Assert.That(streamer.Update(oldFocus, 0, budget), Is.Zero);
+            Assert.That(streamer.AwaitingAdoption, Is.True, "Budget rejection must preserve completed work.");
+            streamer.Update(newFocus, 0, budget);
+            Assert.That(world.FrontierColumnCount, Is.Zero);
+            for (int i = 0; i < 2000 && visited.Count == 0; i++)
+            {
+                budget.BeginFrame(i + 2);
+                streamer.Update(newFocus, 0, budget);
+                System.Threading.Thread.Sleep(1);
+            }
+            CollectionAssert.AreEqual(new[] { (6, 0) }, visited);
+            Assert.That(world.Contains(oldFocus[0]), Is.False);
+            Assert.That(world.GetBlock(new BlockPosition(100, 0, 8)), Is.EqualTo(BlockRegistry.Deepmantle));
+            streamer.UnloadAll();
+        }
+
+        [Test]
+        public void SynchronousLandingPublishesOnlyOnceDuringBackgroundGeneration()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed) { ViewChunks = 0 };
+            var focus = new BlockPosition(-40, 70, 30);
+            int publications = 0;
+            streamer.ColumnLoaded += (_, _) => publications++;
+            streamer.Update(focus);
+            streamer.LoadNow(-3, 1);
+            world.SetBlock(focus, BlockRegistry.Glowwick);
+            for (int i = 0; i < 2000 && streamer.Busy; i++)
+            {
+                streamer.Update(focus);
+                System.Threading.Thread.Sleep(1);
+            }
+            Assert.That(streamer.Busy, Is.False);
+            Assert.That(publications, Is.EqualTo(1));
+            Assert.That(world.GetBlock(focus), Is.EqualTo(BlockRegistry.Glowwick));
+            streamer.UnloadAll();
+        }
+
+        [Test]
+        public void CancelledGenerationDoesNotWriteToTheScratchColumn()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            var generator = new FrontierGenerator(Seed, world.Bounds.Height);
+            Assert.Throws<OperationCanceledException>(() =>
+                generator.Generate(world, -1, 0, new System.Threading.CancellationToken(true)));
+            Assert.That(world.GetBlock(new BlockPosition(-16, 0, 0)), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [Test]
         public void StationaryDemandIsCachedAndEmptyServersReleaseGraduallyWithoutLosingChanges()
         {
             var world = CoreWorld();

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Blockiverse.Core;
 using Blockiverse.Voxel;
@@ -24,7 +25,10 @@ namespace Blockiverse.Gameplay
         const int Edge = WorldConstants.ChunkSize;
 
         readonly VoxelWorld world;
-        readonly FrontierGenerator generator;
+        readonly int generationSeed;
+        ColumnBuilder worker, immediate;
+        CancellationTokenSource cancellation;
+        bool releaseFirst;
         readonly int centerX, centerZ;
         readonly List<(int x, int z)> scratch = new();
         readonly BlockPosition[] single = new BlockPosition[1];
@@ -48,13 +52,14 @@ namespace Blockiverse.Gameplay
         {
             this.world = world ?? throw new ArgumentNullException(nameof(world));
             if (world.ChunkSize != Edge) throw new ArgumentException("Frontier columns need 16-block chunks.", nameof(world));
-            generator = new FrontierGenerator(seed, world.Bounds.Height);
+            generationSeed = seed;
             centerX = world.Bounds.Width / 2;
             centerZ = world.Bounds.Depth / 2;
         }
 
         public int ViewChunks { get; set; } = DefaultViewChunks;
         public bool Busy => job != null;
+        public bool AwaitingAdoption => job != null && job.Status == TaskStatus.RanToCompletion;
 
         public event Action<int, int> ColumnLoaded;
         public event Action<int, int> ColumnUnloaded;
@@ -81,35 +86,63 @@ namespace Blockiverse.Gameplay
 
         /// <summary>As <see cref="Update(BlockPosition)"/>, keeping the frontier loaded around every
         /// focus: a host keeps each player's area so it can validate their edits.</summary>
-        public int Update(IReadOnlyList<BlockPosition> foci, float elapsed = 0)
+        public int Update(IReadOnlyList<BlockPosition> foci, float elapsed = 0, TerrainWorkBudget budget = null)
         {
             bool empty = foci == null || foci.Count == 0;
             idle = empty ? idle + Math.Max(0, elapsed) : 0;
-            int loaded = 0;
-            if (!empty || idle >= IdleGraceSeconds)
+            if (empty && idle < IdleGraceSeconds)
             {
-                if (Changed(foci)) RefreshDemand(foci);
-                for (int n = 0; n < RetirePerUpdate && retire.Count > 0; n++)
+                budget?.Withdraw(TerrainWorkBudget.Work.Column);
+                return 0;
+            }
+            if (Changed(foci)) RefreshDemand(foci);
+
+            bool ready = false;
+            if (job != null)
+            {
+                bool wanted = demand.ContainsKey((jobX, jobZ)) && !world.IsFrontierColumnLoaded(jobX, jobZ);
+                if (!wanted && !job.IsCompleted) cancellation.Cancel();
+                if (job.IsCompleted)
+                {
+                    ready = wanted && AwaitingAdoption;
+                    if (!ready)
+                    {
+                        if (job.IsFaulted)
+                            BlockiverseLog.Warning(BlockiverseLogCategory.General,
+                                $"Frontier column {jobX},{jobZ} failed: {job.Exception.GetBaseException().Message}");
+                        if (wanted) previousRadius = -1;
+                        job = null;
+                        cancellation.Dispose();
+                        cancellation = null;
+                    }
+                }
+            }
+
+            if (!ready && retire.Count == 0) budget?.Withdraw(TerrainWorkBudget.Work.Column);
+            int loaded = 0;
+            int released = 0;
+            while (ready || retire.Count > 0 && released < RetirePerUpdate)
+            {
+                TerrainWorkBudget.Charge charge = default;
+                if (budget != null && !budget.TryBegin(TerrainWorkBudget.Work.Column, out charge)) break;
+                using var sample = charge;
+                // If a single unit exhausts the frame, alternate admission and retirement.
+                if (!ready || releaseFirst && retire.Count > 0 && released < RetirePerUpdate)
                 {
                     var column = retire.Dequeue();
                     Drop(column.x, column.z);
+                    releaseFirst = false;
+                    ++released;
+                    continue;
                 }
-            }
-            if (job != null && job.IsCompleted)
-            {
                 var done = job;
                 job = null;
-                if (done.Status != TaskStatus.RanToCompletion)
-                {
-                    BlockiverseLog.Warning(BlockiverseLogCategory.General,
-                        $"Frontier column {jobX},{jobZ} failed: {done.Exception?.GetBaseException().Message}");
-                    previousRadius = -1;
-                }
-                else if (demand.ContainsKey((jobX, jobZ)) && !world.IsFrontierColumnLoaded(jobX, jobZ))
-                {
-                    Adopt(done.Result, jobX, jobZ);
-                    loaded++;
-                }
+                cancellation.Dispose();
+                cancellation = null;
+                Adopt(done.Result, jobX, jobZ);
+                ready = false;
+                releaseFirst = true;
+                ++loaded;
             }
             while (!empty && job == null && next < ordered.Count)
             {
@@ -117,7 +150,10 @@ namespace Blockiverse.Gameplay
                 if (world.IsFrontierColumnLoaded(cx, cz)) continue;
                 jobX = cx;
                 jobZ = cz;
-                job = Task.Run(() => Build(cx, cz));
+                cancellation = new CancellationTokenSource();
+                var token = cancellation.Token;
+                var builder = worker ??= new ColumnBuilder(world, generationSeed);
+                job = Task.Run(() => builder.Build(cx, cz, token), token);
             }
             return loaded;
         }
@@ -176,14 +212,19 @@ namespace Blockiverse.Gameplay
         {
             if (!Allows(chunkX, chunkZ) || world.IsFrontierColumnLoaded(chunkX, chunkZ)) return;
             previousRadius = -1;
-            if (job != null && jobX == chunkX && jobZ == chunkZ)
+            if (jobX == chunkX && jobZ == chunkZ && AwaitingAdoption)
             {
                 var active = job;
                 job = null;
-                Adopt(active.GetAwaiter().GetResult(), chunkX, chunkZ);
+                cancellation.Dispose();
+                cancellation = null;
+                Adopt(active.Result, chunkX, chunkZ);
                 return;
             }
-            Adopt(Build(chunkX, chunkZ), chunkX, chunkZ);
+            // The generator owns vegetation scratch state. A synchronous landing must never
+            // run concurrently on the worker's generator or wait for an unrelated column.
+            immediate ??= new ColumnBuilder(world, generationSeed);
+            Adopt(immediate.Build(chunkX, chunkZ, CancellationToken.None), chunkX, chunkZ);
         }
 
         /// <summary>Loads every allowed column within <paramref name="radiusChunks"/> of a point, now.</summary>
@@ -198,21 +239,58 @@ namespace Blockiverse.Gameplay
         public void UnloadAll()
         {
             previousRadius = -1;
-            job?.Wait();
-            job = null;
+            if (job != null)
+            {
+                cancellation.Cancel();
+                _ = ObserveDiscarded(job, cancellation);
+                worker = null;
+                job = null;
+                cancellation = null;
+            }
+            retire.Clear();
+            demand.Clear();
+            ordered.Clear();
             scratch.Clear();
             foreach (var column in world.FrontierColumns()) scratch.Add(column);
             foreach (var (x, z) in scratch) Drop(x, z);
             scratch.Clear();
         }
 
-        VoxelWorld Build(int chunkX, int chunkZ)
+        static async Task ObserveDiscarded(Task<VoxelWorld> pending, CancellationTokenSource lifetime)
         {
-            using var scope = BuildMarker.Auto();
-            var column = new VoxelWorld(new WorldBounds(1, world.Bounds.Height, 1), Edge, world.Seed, world.TerrainRevision);
-            column.LoadFrontierColumn(chunkX, chunkZ);
-            generator.Generate(column, chunkX, chunkZ);
-            return column;
+            try { await pending; }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            catch (Exception exception)
+            {
+                BlockiverseLog.Warning(BlockiverseLogCategory.General,
+                    $"Discarded frontier generation failed: {exception.GetBaseException().Message}");
+            }
+            finally { lifetime.Dispose(); }
+        }
+
+        // Captures only seed and geometry. Even a retiring worker has no live world reference.
+        sealed class ColumnBuilder
+        {
+            readonly int height, worldSeed;
+            readonly TerrainRevision revision;
+            readonly FrontierGenerator generator;
+
+            public ColumnBuilder(VoxelWorld source, int seed)
+            {
+                height = source.Bounds.Height;
+                worldSeed = source.Seed;
+                revision = source.TerrainRevision;
+                generator = new FrontierGenerator(seed, height);
+            }
+
+            public VoxelWorld Build(int chunkX, int chunkZ, CancellationToken token)
+            {
+                using var scope = BuildMarker.Auto();
+                var column = new VoxelWorld(new WorldBounds(1, height, 1), Edge, worldSeed, revision);
+                column.LoadFrontierColumn(chunkX, chunkZ);
+                generator.Generate(column, chunkX, chunkZ, token);
+                return column;
+            }
         }
 
         void Adopt(VoxelWorld column, int chunkX, int chunkZ)

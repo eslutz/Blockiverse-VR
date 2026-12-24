@@ -133,6 +133,12 @@ Shader "Blockiverse/Voxel Lit"
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
 
+            // Per-world medium. RGB is in linear light, W is extinction per metre.
+            float3 _BlockiverseDiffuseFloor;
+            float4 _BlockiverseAir;
+            float4 _BlockiverseFreshwater;
+            float4 _BlockiverseBrine;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -141,9 +147,10 @@ Shader "Blockiverse/Voxel Lit"
                 float4 color : COLOR;
                 #if defined(_BLOCKIVERSE_WATER)
                     // ChunkMeshBuilder.AddFluidFace: x = surface mask (1 on emitted +Y faces),
-                    // y = FluidFamily index. Declared only in the water variant so terrain never
-                    // pays the extra attribute fetch.
+                    // y = FluidFamily index.
                     float2 fluidData : TEXCOORD1;
+                #elif !defined(_BLOCKIVERSE_SKY)
+                    float2 waterContact : TEXCOORD1;
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -163,6 +170,8 @@ Shader "Blockiverse/Voxel Lit"
                     float4 waterTint : TEXCOORD5;
                     // Tile centre, surface mask and molten family flag.
                     float4 fluid : TEXCOORD6;
+                #elif !defined(_BLOCKIVERSE_SKY)
+                    half4 mediumFog : TEXCOORD5;
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
@@ -248,6 +257,28 @@ Shader "Blockiverse/Voxel Lit"
                 output.color = input.color;
                 output.fogCoord = ComputeFogFactor(positionInputs.positionCS.z);
 
+                #if !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
+                    output.mediumFog.a = -1.0h;
+                    if (input.waterContact.y > 0.5 && _BlockiverseFreshwater.w > 0.0)
+                    {
+                        // Intersect the ray from this face to this eye with its waterline.
+                        // Only the portion below the surface contributes water extinction.
+                        // No camera depth texture or extra pass is required on Quest.
+                        float3 ray = GetCameraPositionWS() - positionInputs.positionWS;
+                        float distanceWS = length(ray);
+                        float lowerY = min(GetCameraPositionWS().y, positionInputs.positionWS.y);
+                        float wet = distanceWS * saturate((input.waterContact.x - lowerY)
+                            / max(0.0001, abs(ray.y)));
+                        float4 water = input.waterContact.y > 1.5 ? _BlockiverseBrine : _BlockiverseFreshwater;
+                        float optical = water.w * wet;
+                        float waterT = exp(-optical * optical);
+                        float airT = exp(-_BlockiverseAir.w * (distanceWS - wet));
+                        output.mediumFog.rgb = water.rgb * ((1.0 - waterT) * airT)
+                            + _BlockiverseAir.rgb * (1.0 - airT);
+                        output.mediumFog.a = waterT * airT;
+                    }
+                #endif
+
                 #if defined(_ADDITIONAL_LIGHTS_VERTEX)
                     // VertexLighting must run in the vertex stage â€” that is the whole point of the
                     // per-vertex path. The project ships Per Pixel, so this variant normally gets
@@ -309,6 +340,15 @@ Shader "Blockiverse/Voxel Lit"
             {
                 half nDotL = saturate(dot(normalWS, light.direction));
                 return light.color * (nDotL * light.distanceAttenuation * occlusion);
+            }
+
+            half3 SurfaceFog(half3 color, Varyings input)
+            {
+                #if !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
+                    if (input.mediumFog.a >= 0.0h)
+                        return color * input.mediumFog.a + input.mediumFog.rgb;
+                #endif
+                return MixFog(color, input.fogCoord);
             }
 
             half4 frag(Varyings input) : SV_Target
@@ -422,7 +462,10 @@ Shader "Blockiverse/Voxel Lit"
                 Light mainLight = GetMainLight(shadowCoord, input.positionWS, shadowMask);
 
                 // Sky-gated terms: ambient probe plus whichever of sun/moon is above the horizon.
-                half3 lighting = SampleSH(normalWS) * bakedSky;
+                // Keep sky-exposed walking surfaces legible at night. Retain
+                // directional shape on vertical faces and darkness under cover.
+                half3 floorLight = _BlockiverseDiffuseFloor * (0.55h + 0.45h * saturate(normalWS.y));
+                half3 lighting = max(SampleSH(normalWS), floorLight) * bakedSky;
                 lighting += mainLight.color *
                     (saturate(dot(normalWS, mainLight.direction)) *
                      mainLight.distanceAttenuation * mainLight.shadowAttenuation * bakedSky);
@@ -518,7 +561,7 @@ Shader "Blockiverse/Voxel Lit"
                     half3 trim = lerp(half3(.15, .22, .23), half3(.53, .46, .28),
                         smoothstep(.002, .020, edge));
                     half3 glass = lerp(pane, trim, frame) + (glint * .54 + bevel * .30);
-                    glass = MixFog(glass * lighting, input.fogCoord);
+                    glass = SurfaceFog(glass * lighting, input);
                     half opacity = .105h + .29h * reflection + .41h * glint + .43h * bevel + .84h * frame;
                     return half4(glass, saturate(opacity));
                 #elif defined(_BLOCKIVERSE_WATER)
@@ -551,10 +594,12 @@ Shader "Blockiverse/Voxel Lit"
                     half edge = 1.0h - saturate(abs(dot(normalWS, viewDir)));
                     half rim = edge * edge * edge * half(input.fluid.z) * (1.0h - molten);
                     half opacity = lerp(input.waterTint.a, 0.91h, rim);
+                    half crossing = smoothstep(0.0, 0.35, abs(GetCameraPositionWS().y - input.positionWS.y));
+                    opacity *= lerp(1.0h, crossing, half(input.fluid.z) * (1.0h - molten));
                     return half4(color, opacity * sampled.a);
                 #else
                     half3 color = sampled.rgb * lighting;
-                    color = MixFog(color, input.fogCoord);
+                    color = SurfaceFog(color, input);
                     return half4(color, sampled.a);
                 #endif
             }

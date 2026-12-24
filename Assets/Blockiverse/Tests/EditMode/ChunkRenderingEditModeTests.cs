@@ -35,6 +35,78 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void NearbyMeshesReceiveCollisionBeforeTheBacklogWhileOlderMeshesStillAdvance()
+        {
+            var world = new VoxelWorld(new WorldBounds(96, 16, 16), 16, 5);
+            var root = new GameObject("Streaming backlog");
+            var viewer = new GameObject("Local viewer");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.VisualRebuildBudget = renderer.ColliderRebuildBudget = 1;
+                viewer.transform.position = new Vector3(88, 8, 8);
+                renderer.Configure(world, BlockRegistry.Default, material, -1, localViewer: viewer.transform);
+                var near = new BlockPosition(88, 8, 8);
+                world.SetBlock(new BlockPosition(8, 8, 8), BlockRegistry.Graystone);
+                world.SetBlock(near, BlockRegistry.Graystone);
+                renderer.RebuildDirty();
+                var first = root.GetComponentsInChildren<MeshCollider>().Single();
+                Assert.That(first.sharedMesh, Is.Not.Null);
+                Assert.That(first.sharedMesh.bounds.center.x, Is.GreaterThan(80f));
+                for (int i = 0; i < 3; i++)
+                {
+                    world.SetBlock(near, i % 2 == 0 ? BlockRegistry.MeadowTurf : BlockRegistry.Graystone);
+                    renderer.RebuildDirty();
+                }
+                Assert.That(root.GetComponentsInChildren<MeshCollider>().Any(c =>
+                    c.sharedMesh != null && c.sharedMesh.bounds.center.x < 16f), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(viewer);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
+        [Test]
+        public void QueuedCollisionFollowsTheNewFootingWhenTheViewerMovesBeforeCooking()
+        {
+            var world = new VoxelWorld(new WorldBounds(96, 32, 16), 16, 5);
+            var root = new GameObject("Pending collision after relocation");
+            var viewer = new GameObject("Local viewer");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                viewer.transform.position = new Vector3(8, 16.5f, 8);
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.ColliderRebuildBudget = 0;
+                renderer.VisualRebuildBudget = 12;
+                renderer.Configure(world, BlockRegistry.Default, material, -1, localViewer: viewer.transform);
+                foreach (int x in new[] { 8, 72, 88 })
+                    world.SetBlock(new BlockPosition(x, 15, 8), BlockRegistry.Graystone);
+                renderer.RebuildDirty();
+                Assert.That(renderer.PendingColliderRebuildCount, Is.EqualTo(3));
+                viewer.transform.position = new Vector3(88, 16.5f, 8);
+                renderer.ProcessPendingColliderRebuilds(1);
+                var first = root.GetComponentsInChildren<MeshCollider>().Single(c => c.sharedMesh != null);
+                Assert.That(first.sharedMesh.bounds.center.x, Is.GreaterThan(80f),
+                    "The floor beneath the current head must beat both the old focus and the adjacent column.");
+                renderer.ProcessPendingColliderRebuilds(2);
+                Assert.That(renderer.PendingColliderRebuildCount, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(viewer);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
+        [Test]
         public void NearbyCollisionTakesPriorityWithoutStarvingOlderDistantWork()
         {
             var world = new VoxelWorld(new WorldBounds(80, 16, 16), 16, 5);
@@ -688,6 +760,37 @@ namespace Blockiverse.Tests.EditMode
                 UnityEngine.Object.DestroyImmediate(worldObject);
                 UnityEngine.Object.DestroyImmediate(blockMaterial);
                 UnityEngine.Object.DestroyImmediate(atlasTexture);
+            }
+        }
+
+        [Test]
+        public void DrainingAColumnClearsWaterContactFromThePooledSolidMesh()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var liquid = new BlockPosition(4, 2, 4);
+            world.SetBlock(new BlockPosition(4, 1, 4), BlockRegistry.Graystone);
+            var root = new GameObject("Changing waterline");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.Configure(world, BlockRegistry.Default, material, -1);
+                var filter = root.GetComponentInChildren<MeshFilter>();
+                var solid = filter.sharedMesh;
+                Assert.That(solid.uv2, Is.Empty);
+                world.SetBlock(liquid, BlockRegistry.Freshwater);
+                renderer.RebuildDirty();
+                Assert.That(solid.uv2.Count(c => c.y > 0f), Is.EqualTo(4));
+                world.SetBlock(liquid, BlockRegistry.Air);
+                renderer.RebuildDirty();
+                Assert.That(filter.sharedMesh, Is.SameAs(solid));
+                Assert.That(solid.uv2, Is.Empty);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
             }
         }
 

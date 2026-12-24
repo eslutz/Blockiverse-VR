@@ -89,12 +89,15 @@ namespace Blockiverse.Gameplay
 
         public void Rebuild()
         {
+            frontier.Clear();
             WorldBounds bounds = world.Bounds;
             for (int z = 0; z < bounds.Depth; z++)
             {
                 for (int x = 0; x < bounds.Width; x++)
                     ScanColumn(x, z);
             }
+            if (world.HasFrontier)
+                foreach (var (x, z) in world.FrontierColumns()) LoadColumn(x, z);
         }
 
         // True when no light-blocking block sits strictly above the cell (matches the legacy

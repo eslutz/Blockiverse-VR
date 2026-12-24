@@ -53,6 +53,33 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void FlowLevelAloneInvalidatesASubmergedWallAcrossBothChunkBoundaries()
+        {
+            var registry = BlockRegistry.Default;
+            var world = new VoxelWorld(new WorldBounds(32, 32, 16), 16, 6401);
+            var upstream = new BlockPosition(14, 16, 8);
+            var rim = new BlockPosition(15, 16, 8);
+            var wall = new BlockPosition(16, 15, 8);
+            var chunk = world.GetChunkCoordinate(wall);
+            var levels = new Dictionary<BlockPosition, int> { [upstream] = 1, [rim] = 1 };
+            world.BindFlowLevels(levels);
+            world.SetBlock(upstream, BlockRegistry.FreshwaterFlow);
+            world.SetBlock(rim, BlockRegistry.FreshwaterFlow);
+            world.SetBlock(new BlockPosition(15, 15, 8), BlockRegistry.Freshwater);
+            world.SetBlock(wall, BlockRegistry.Graystone);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, registry));
+            float Surface() => ChunkMeshBuilder.Build(world, registry, chunk).WaterContact.Max(v => v.x);
+            float before = Surface();
+            levels[upstream] = 6;
+            world.NotifyFlowLevelChanged(upstream);
+            Assert.That(queue.DrainDirtyChunks(), Does.Contain(chunk));
+            Assert.That(Surface(), Is.GreaterThan(before));
+            queue.Detach();
+            world.NotifyFlowLevelChanged(upstream);
+            Assert.That(queue.Count, Is.Zero);
+        }
+
+        [Test]
         public void IncrementalMeshesMatchFullBakesAcrossSkyShaftCanopyFluidAndEmitterEdits()
         {
             var registry = BlockRegistry.CreateDefault();
@@ -147,7 +174,7 @@ namespace Blockiverse.Tests.EditMode
                 triangles = mesh.Triangles.ToArray();
                 cutouts = mesh.CutoutTriangles?.ToArray() ?? System.Array.Empty<int>();
                 uv = mesh.Uvs.ToArray();
-                fluid = mesh.FluidVertexData?.ToArray() ?? System.Array.Empty<Vector2>();
+                fluid = (mesh.FluidVertexData ?? mesh.WaterContact)?.ToArray() ?? System.Array.Empty<Vector2>();
                 light = mesh.Colors.ToArray();
             }
 

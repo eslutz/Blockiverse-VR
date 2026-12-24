@@ -1579,10 +1579,16 @@ it is not "fixed" later.
   nearest water fragment; the shading pass blends at `Transparent` with `ZTest LEqual`. Both passes
   displace through the same wave helper. Accepted consequence: water occludes transparent objects
   behind it (particles), never opaque geometry — the seabed stays visible.
-- **Underwater is fog plus a camera-clear swap** (`BlockiverseWaterView`), with the fog write owned
-  by `BlockiverseLightingCycleController`. A camera-attached tint quad is forbidden: routed menus
-  are world-space canvases on the same camera, and a near-clip quad would tint the pause/quit
-  escape hatch. Canvas UI ignores fog, so menus stay legible underwater — a feature, not a bug.
+- **Night readability** uses an outdoor diffuse floor weighted by baked sky exposure and the
+  face normal. It leaves enclosed rooms, local emitters, sky colours and gameplay light alone.
+- **Water visibility** uses one `WorldMediumSample` for the URP fog, camera clear and voxel
+  shader. Solid faces beside water store its surface height and family in UV1. The shader
+  estimates the air and water distances from that local plane to each eye. The same-family
+  surface scan is bounded at 16 cells. Overhangs and crossings of multiple separate pools
+  remain approximations. Distance in the water controls fog, while the vertical water column
+  attenuates skylight reaching each face independently of the viewer. Molten rock retains
+  its dense fog. `BlockiverseLightingCycleController` owns the fog write. World-space menus
+  stay legible without a camera-attached tint quad.
 - **No depth texture, no opaque texture, no renderer features** — either forfeits fixed foveated
   rendering across the whole frame. Accepted: no depth-fade shorelines, no refraction.
 - The wave is presentation-only: colliders cook from the undisplaced mesh, gameplay reads voxels.

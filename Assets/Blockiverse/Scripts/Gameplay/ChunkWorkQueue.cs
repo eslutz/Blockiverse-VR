@@ -42,9 +42,26 @@ namespace Blockiverse.Gameplay
             return true;
         }
 
-        public ChunkCoordinate Dequeue(bool preferPriority = true)
+        // Resolve against the viewer now, not the position when a bake was queued.
+        // Try the head and floor first, then the surrounding 3x3x3 neighborhood.
+        // Null on a reserved FIFO turn keeps old work moving under repeated edits.
+        public ChunkCoordinate Dequeue(ChunkCoordinate? viewer = null)
         {
-            var source = regular.Count == 0 || preferPriority && HasPriority ? priority : regular;
+            if (viewer is ChunkCoordinate eye)
+            {
+                if (Remove(eye)) return eye;
+                var floor = new ChunkCoordinate(eye.X, eye.Y - 1, eye.Z);
+                if (Remove(floor)) return floor;
+                for (int y = eye.Y - 1; y <= eye.Y + 1; y++)
+                for (int z = eye.Z - 1; z <= eye.Z + 1; z++)
+                for (int x = eye.X - 1; x <= eye.X + 1; x++)
+                {
+                    if (x == eye.X && z == eye.Z && y <= eye.Y) continue;
+                    var nearby = new ChunkCoordinate(x, y, z);
+                    if (Remove(nearby)) return nearby;
+                }
+            }
+            var source = HasPriority ? priority : regular;
             var chunk = source.First.Value;
             Remove(chunk);
             return chunk;

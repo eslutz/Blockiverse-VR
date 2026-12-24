@@ -20,7 +20,8 @@ namespace Blockiverse.Gameplay
             List<Vector2> fluidVertexData = null,
             List<int> cutoutTriangles = null,
             List<Vector3> normals = null,
-            List<int> glassTriangles = null)
+            List<int> glassTriangles = null,
+            List<Vector2> waterContact = null)
         {
             CutoutTriangles = cutoutTriangles;
             GlassTriangles = glassTriangles;
@@ -31,6 +32,7 @@ namespace Blockiverse.Gameplay
             Colors = colors;
             FaceCount = faceCount;
             FluidVertexData = fluidVertexData;
+            WaterContact = waterContact;
         }
 
         public List<Vector3> Vertices { get; }
@@ -44,6 +46,10 @@ namespace Blockiverse.Gameplay
         // R, G and B on sky exposure, emitter reach and self emission, and water needs all three
         // (a torch-lit pool, a glowing emberflow) exactly as much as stone does.
         public List<Vector2> FluidVertexData { get; }
+
+        // On solid meshes touching water only. The same UV1 slot stores the
+        // adjacent surface height and water type (0 dry, 1 fresh, 2 brine).
+        public List<Vector2> WaterContact { get; }
 
         // Alpha-cutout indices (leaf canopies) into the SAME Vertices list, rendered as submesh 1
         // with the cutout material. Deliberately a second index list rather than a second mesh:
@@ -83,6 +89,7 @@ namespace Blockiverse.Gameplay
         [ThreadStatic] static List<Vector2> pooledFluidUvs;
         [ThreadStatic] static List<Color> pooledFluidColors;
         [ThreadStatic] static List<Vector2> pooledFluidVertexData;
+        [ThreadStatic] static List<Vector2> pooledWaterContact;
         [ThreadStatic] static List<BlockPosition> pooledEmitters;
         // Cutout indices share the terrain vertex buffer, so only the index list is pooled here.
         [ThreadStatic] static List<int> pooledCutoutTriangles;
@@ -193,6 +200,8 @@ namespace Blockiverse.Gameplay
             fluidUvs.Clear();
             fluidColors.Clear();
             fluidVertexData.Clear();
+            List<Vector2> waterContact = pooledWaterContact ??= new();
+            waterContact.Clear();
             int fluidFaceCount = 0;
 
             List<int> cutoutTriangles = pooledCutoutTriangles ??= new();
@@ -303,7 +312,7 @@ namespace Blockiverse.Gameplay
                                 targets.AddDecal(new Vector3(x + .5f, y + snow / 16f, z + .5f));
                                 for (int side = 0; side < NeighborOffsets.Length; side++)
                                 {
-                                    if (!ShouldRenderFace(world, registry, definition, position + NeighborOffsets[side], side))
+                                    if (!ShouldRenderFace(world, registry, definition, position + NeighborOffsets[side], side, out _))
                                         continue;
                                     AddFace(foliageVertices, foliageTriangles, foliageUvs, foliageColors, position, side, definition.Id, foliageColor);
                                     var offset = NeighborOffsets[side];
@@ -340,7 +349,7 @@ namespace Blockiverse.Gameplay
                         {
                             BlockPosition neighbor = position + NeighborOffsets[face];
 
-                            if (!ShouldRenderFace(world, registry, definition, neighbor, face))
+                            if (!ShouldRenderFace(world, registry, definition, neighbor, face, out bool wet))
                                 continue;
 
                             // The cell a face looks into is normally air, because a face was only
@@ -365,6 +374,18 @@ namespace Blockiverse.Gameplay
                                 ? depthFade * VoxelLightSampler.SampleSkyExposure(
                                     world, registry, lightCell, skyLight: skyLight)
                                 : depthFade;
+                            if (!isFluid && wet && FluidSubmersion.TryGetOpticalSurface(world, neighbor,
+                                neighbor.X + .5f, neighbor.Z + .5f, out var medium, out float surface) &&
+                                medium != FluidFamily.Emberflow)
+                            {
+                                // Only wet faces need a path length. Preserve vertex alignment for
+                                // preceding dry faces and fixtures, which may have arbitrary topology.
+                                while (waterContact.Count < vertices.Count) waterContact.Add(default);
+                                var data = new Vector2(surface, medium == FluidFamily.Brine ? 2f : 1f);
+                                for (int i = 0; i < 4; i++) waterContact.Add(data);
+                                float faceY = position.Y + .5f + .5f * NeighborOffsets[face].Y;
+                                skyExposure *= VoxelLightSampler.UnderwaterSkyTransmission(surface - faceY, medium);
+                            }
                             float pool = 0f;
                             float emitterReach = emitters == null
                                 ? 1.0f
@@ -433,9 +454,12 @@ namespace Blockiverse.Gameplay
             // FaceCount is the terrain face total and drives the renderer's "is this chunk empty"
             // check, so a chunk holding ONLY leaves must not report zero — it would be released and
             // the canopy would vanish.
+            if (waterContact.Count > 0)
+                while (waterContact.Count < vertices.Count) waterContact.Add(default);
             return new ChunkMeshData(
                 vertices, triangles, uvs, colors, faceCount + cutoutFaceCount,
-                cutoutTriangles: cutoutTriangles, glassTriangles: glassTriangles);
+                cutoutTriangles: cutoutTriangles, glassTriangles: glassTriangles,
+                waterContact: waterContact.Count == 0 ? null : waterContact);
         }
 
         // True when the cell under this face's (non-fluid) neighbour is the same fluid family. That
@@ -454,14 +478,17 @@ namespace Blockiverse.Gameplay
         }
 
         static bool ShouldRenderFace(
-            VoxelWorld world, BlockRegistry registry, BlockDefinition current, BlockPosition neighbor, int faceIndex)
+            VoxelWorld world, BlockRegistry registry, BlockDefinition current, BlockPosition neighbor, int faceIndex,
+            out bool wet)
         {
+            wet = false;
             if (faceIndex == BottomFaceIndex && BlockRegistry.SnowDepth(current.Id) != 0)
                 return false;
             if (!world.Contains(neighbor))
                 return true;
 
             BlockDefinition neighborDefinition = registry.Get(world.GetBlock(neighbor));
+            wet = neighborDefinition.Category == BlockCategory.Fluid;
 
             if (current.Id == BlockRegistry.ClearpaneGlass && neighborDefinition.Id == current.Id)
                 return false;
@@ -849,7 +876,7 @@ namespace Blockiverse.Gameplay
             this.skyLight = skyLight;
             this.emitters = emitters;
             world.BlockChanged += OnBlockChanged;
-            world.FlowLevelChanged += OnFlowLevelChanged;
+            world.FlowLevelChanged += MarkFluidSurface;
         }
 
         public int Count => dirtyChunks.Count;
@@ -859,10 +886,31 @@ namespace Blockiverse.Gameplay
         public void Detach()
         {
             world.BlockChanged -= OnBlockChanged;
-            world.FlowLevelChanged -= OnFlowLevelChanged;
+            world.FlowLevelChanged -= MarkFluidSurface;
         }
 
-        void OnFlowLevelChanged(BlockPosition p) => MarkBox(p, 1, p.Y, p.Y + 1, 1);
+        // A live slope shares corners with the eight adjacent cells. A solid
+        // face one cell farther away can therefore depend on the changed
+        // height, even across a chunk boundary and down a submerged shaft.
+        // Adding a cell can also turn the flow just below it into a full rim.
+        void MarkFluidSurface(BlockPosition p)
+        {
+            int corners = world.HasFlowField ? 1 : 0;
+            int radius = 1 + corners;
+            int low = p.Y - 1;
+            int limit = Math.Max(0, p.Y - FluidSubmersion.OpticalScanCells - radius);
+            for (int z = p.Z - corners; z <= p.Z + corners && low > limit; z++)
+            for (int x = p.X - corners; x <= p.X + corners && low > limit; x++)
+            {
+                for (int y = p.Y - 1; y > limit; y--)
+                {
+                    var cell = new BlockPosition(x, y, z);
+                    if (!world.Contains(cell) || !FluidBlocks.IsFluid(world.GetBlock(cell))) break;
+                    low = Math.Min(low, y - 1);
+                }
+            }
+            MarkBox(p, radius, low, p.Y + 1, radius);
+        }
 
         public void MarkDirty(ChunkCoordinate chunk) => dirtyChunks.Enqueue(chunk);
         internal void MarkInitial(ChunkCoordinate chunk) => dirtyChunks.Enqueue(chunk, prioritize: true);
@@ -872,6 +920,8 @@ namespace Blockiverse.Gameplay
         // bake uses this to claim its chunks so the later incremental drain does not rebuild them
         // again. Returns true if the chunk was queued.
         public bool ClearDirty(ChunkCoordinate chunk) => dirtyChunks.Remove(chunk);
+
+        internal ChunkCoordinate TakeNext(ChunkCoordinate? viewer) => dirtyChunks.Dequeue(viewer);
 
         public IReadOnlyCollection<ChunkCoordinate> DrainDirtyChunks()
         {
@@ -933,9 +983,8 @@ namespace Blockiverse.Gameplay
 
             BlockDefinition before = skyLight.Registry.Get(change.PreviousBlock);
             BlockDefinition after = skyLight.Registry.Get(change.NewBlock);
-            // Water walls also inspect the cell diagonally under an adjacent surface.
             if (before.Category == BlockCategory.Fluid || after.Category == BlockCategory.Fluid)
-                MarkBox(p, 1, p.Y - 1, p.Y + 1, 1);
+                MarkFluidSurface(p);
 
             bool passabilityChanged = VoxelLightSampler.IsLightPassable(before) != VoxelLightSampler.IsLightPassable(after);
             if (passabilityChanged || before.LightTransmission != after.LightTransmission)

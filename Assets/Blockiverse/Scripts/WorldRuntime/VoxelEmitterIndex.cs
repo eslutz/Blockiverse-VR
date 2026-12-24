@@ -39,15 +39,14 @@ namespace Blockiverse.Gameplay
         public void LoadColumn(int chunkX, int chunkZ)
         {
             UnloadColumn(chunkX, chunkZ);
-            for (int y = 0; y < world.Bounds.Height; y++)
-            for (int z = chunkZ * 16; z < chunkZ * 16 + 16; z++)
-            for (int x = chunkX * 16; x < chunkX * 16 + 16; x++)
-            {
-                var position = new BlockPosition(x, y, z);
-                BlockId block = world.GetBlock(position);
-                if (emissiveBlocks.Contains(block) && !WickUnderFluid(world, position, block))
-                    Add(position);
-            }
+            ScanColumn(chunkX, chunkZ);
+        }
+
+        void ScanColumn(int chunkX, int chunkZ)
+        {
+            // Skip entire chunks whose palettes contain no emissive blocks.
+            world.CollectColumnBlockPositions(chunkX, chunkZ, emissiveBlocks, scanScratch);
+            IndexCollected();
         }
 
         /// <summary>ADR 0013: forgets the emitters of a frontier column that was dropped.</summary>
@@ -66,7 +65,13 @@ namespace Blockiverse.Gameplay
             {
                 var key = new ChunkCoordinate(cx, cy, cz);
                 if (!buckets.TryGetValue(key, out var bucket)) continue;
-                Count -= bucket.RemoveAll(p => p.X >= x0 && p.X < x0 + 16 && p.Z >= z0 && p.Z < z0 + 16);
+                for (int i = bucket.Count - 1; i >= 0; --i)
+                {
+                    var p = bucket[i];
+                    if (p.X < x0 || p.X >= x0 + 16 || p.Z < z0 || p.Z >= z0 + 16) continue;
+                    bucket.RemoveAt(i);
+                    Count--;
+                }
                 if (bucket.Count == 0) buckets.Remove(key);
             }
         }
@@ -80,12 +85,27 @@ namespace Blockiverse.Gameplay
             // One flat pass over the block array — far cheaper than a nested x/y/z loop with a
             // registry lookup per cell.
             world.CollectBlockPositions(emissiveBlocks, scanScratch);
+            IndexCollected();
+            // A server can first request lighting after a player has entered the
+            // frontier. The core palette scan above excludes those columns.
+            if (world.HasFrontier)
+                foreach (var (x, z) in world.FrontierColumns()) ScanColumn(x, z);
+        }
 
+        void IndexCollected()
+        {
             foreach (BlockPosition position in scanScratch)
                 if (!WickUnderFluid(world, position, world.GetBlock(position)))
                     Add(position);
 
             scanScratch.Clear();
+        }
+
+        // Includes loaded frontier columns when a presentation is rebound.
+        public void CollectAll(List<BlockPosition> results)
+        {
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            foreach (var bucket in buckets.Values) results.AddRange(bucket);
         }
 
         // A placed light occupies its voxel. Fluid directly over a wick covers

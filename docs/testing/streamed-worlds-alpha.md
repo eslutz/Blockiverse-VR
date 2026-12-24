@@ -147,3 +147,149 @@ two extra chunks. Both routes below move 14 chunks along X.
 5. Start a visit, step away and block sight. Check early interruptions in a
    storm and near a threat. Record cases you could not trigger as untested.
    Repeat bed placement and guest reconnect with a second player when available.
+
+## Alpha 56 streaming comparison (A56-01, A56-59)
+
+Use the same device, build type, seed 6401, settings, weather and starting
+clock phase on both revisions. Keep 72 Hz and the same render resolution,
+foveation and view distance. Collect three runs per revision, separating
+60 seconds stationary at spawn, 60 seconds walking uphill from camp with
+water to the left, a stationary recovery and the return trip. Compare cold
+and repeat crossings on the Reedwater route above. Record device temperature
+and clock throttling before and after each run.
+
+Use Unity Profiler Timeline with deep profiling off. Split worker
+`Blockiverse.Frontier.Generate` from main-thread `Blockiverse.Frontier.Demand`,
+`Adopt` and `Release`. Inside adoption, compare `Lighting`, `Presentation`
+and `Simulation`. Check deferred `Blockiverse.Lighting.SelectEmitters`
+separately. Split `Blockiverse.ChunkMeshBuilder.Build` from
+`Blockiverse.VoxelWorldRenderer.Upload` and `Cook`. Do not sum nested samples.
+Record CPU and GPU frame times separately (median, p95, p99 and maximum),
+frames above 13.89 ms, dropped frames, GC allocations, resident memory and
+time for mesh and collider backlogs to drain. Note any late ground or
+collision around the viewer. Compare headset metrics without a profiler
+attached as a control.
+
+The initial main-thread slice is 3 ms shared by column publication and
+retirement, mesh generation with upload, and collision cooking. One operation
+may finish past the slice. Record its cost before changing the slice or
+splitting a unit. Spawn collision is synchronous and must be checked separately.
+This slice is a scheduling parameter. The headset target remains 72 Hz.
+
+### Compare review receipts
+
+For the isolated synthetic route, pass the JSON receipts from
+`scripts/unity/quest-review-route.ps1 Read` in corresponding pair order.
+Use one build per group. Run from the project root with Python 3.10 or newer.
+
+```sh
+python -B scripts/unity/compare-quest-review-routes.py \
+  --baseline before1.json before2.json before3.json \
+  --candidate after1.json after2.json after3.json > comparison.json
+python -B scripts/unity/test_quest_review_routes.py
+```
+
+For timing review add `--require-matched`. It requires at least three
+chronological pairs, each with one run of each build, at 72 Hz without
+stage profiling. Phase, weather or thermal mismatches invalidate this
+comparison. Eligibility for comparison says nothing about achieved FPS.
+A suspended startup records the last known XR signals and the pause count.
+Do not resume a partial run as a fresh measurement.
+
+Add `--csv` for flat rows. JSON includes the run identifiers, build GUIDs
+and receipt hashes. The comparison rejects reused runs, incomplete legs,
+route geometry changes and different display settings. Review each
+stage's weather, clock and thermal caveats before drawing conclusions.
+For attribution, enable `-ProfileStages` on both builds in a separate
+set of runs. The comparison rejects mixed profiling modes and reports
+unavailable markers per segment. A new marker can have a candidate
+measurement without a baseline or delta. Do not sum nested CPU samples.
+Each reported percentile is the median of the corresponding per-run
+percentiles available for that build. Delta is the median of paired
+candidate minus baseline differences. Missing counters remain blank and
+the pair count shows coverage. The synthetic camera path cannot establish
+controller response, local collision or player comfort.
+
+### Desktop column benchmark
+
+Run the existing .NET 10 sweep with `--frontier` to measure synchronous
+per-column costs for generation, adoption with edit replay, sky profiling,
+emitter indexing and release. It follows the centreline of the Quest
+route's frontier transect on seed 6401, columns 24 through 38 in row 11.
+The core is empty. Every third column has a saved Glowwick, verified
+after each adoption. Each pass unloads all 15 columns so the next pass
+exercises the same work in reverse. Two warmup passes precede 16 measured
+passes. JSON contains per-stage elapsed milliseconds and managed bytes
+allocated on the calling thread, with 240 observations per stage.
+
+```sh
+dotnet run --project scripts/unity/review/sweep -c Release -- --frontier
+```
+
+For before and after measurements, use the same sweep source for both
+variants. Build once per checkout with
+`dotnet build scripts/unity/review/sweep -c Release -p:Game=/absolute/checkout/Assets/Blockiverse --artifacts-path /distinct/output`.
+Run each resulting `bin/Sweep/release/Sweep.dll` with `dotnet` and
+`--frontier`, sequentially, alternating the order. Keep JIT settings
+identical. Report medians of the per-run percentiles. This excludes
+worker scheduling, the surrounding view radius, simulation callbacks,
+rendering, collider cooking and XR. Use paired Quest receipts for actual
+frame-time and queue behavior.
+
+On December 24, three sequential pairs compared Alpha 56 (`554f11a3`)
+and the P1 changes using the fresh Survival terrain revision. Both ran
+under .NET 10.0.16 Release with `DOTNET_TieredCompilation=0` while a
+separate PlayMode validation was active. Each run recovered all 80
+expected lamps and released every column and emitter bucket. Values
+below are milliseconds per column, median of three run percentiles.
+
+| Stage | Alpha 56 p50 / p95 / p99 | P1 p50 / p95 / p99 |
+|---|---|---|
+| Generate | 0.8034 / 1.1113 / 1.2148 | 0.8354 / 1.1454 / 1.2278 |
+| Adopt and replay | 0.0007 / 0.0051 / 0.0096 | 0.0007 / 0.0076 / 0.0103 |
+| Skylight | 0.1744 / 0.1995 / 0.2590 | 0.1747 / 0.1969 / 0.2123 |
+| Emitter index | 0.4229 / 0.4760 / 0.5817 | 0.0640 / 0.0996 / 0.1041 |
+| Release | 0.0004 / 0.0010 / 0.0033 | 0.0003 / 0.0008 / 0.0011 |
+
+Emitter indexing improved in each pair. Generation p95 varied in both
+directions across the pairs. Adoption p95 rose by a few microseconds.
+These measurements cannot establish whether the uphill stutter improved.
+
+## Shoreline and water visibility (A56-02, A56-66)
+
+Run `WaterRenderingPlayModeTests.FixedLightShorelineKeepsTheGravelPathDistinctFromWaterAndTurf`
+in the graphics-enabled Editor. A camera 1.65 m above a gravel path
+looks 25 degrees down toward level freshwater and an unlit grass bank.
+At noon, dusk and midnight, each eye projects the same three world points
+and averages 9 by 9 pixels per point. The regression checks reject a
+nearly black path (image luma below 8 out of 255), vanishing boundaries
+(RGB distance below 3), or a night path as bright as 80% of noon.
+These image checks catch gross regressions. They do not establish comfort
+or device luminance. Set `BLOCKIVERSE_WATER_PREVIEWS=1` for six PNGs and
+`Shore.csv` under `TestResults/Unity/Water`. Without a graphics device
+only the environmental state checks run.
+
+Run `WaterRenderingPlayModeTests.FixedLightDescentUsesTheSameMediumOnBothSidesOfTheWaterline`
+in a graphics-enabled Editor with `BLOCKIVERSE_WATER_PREVIEWS=1` to capture
+synthetic parallel views 64 mm apart. The 48 PNGs under
+`TestResults/Unity/Water` cover three fixed clock phases, both water
+families, four eye heights and two eye positions. `Optics.csv` records
+the central four tiles' mean image luma and the difference between turf
+and stone in green minus blue, both in 8-bit image units. After writing
+the captures the test requires greater near-bed contrast than the surface
+and above-water views in both eyes at each phase. Inspect the captures
+too. The same test runs the medium assertions without writing
+images when previews are off.
+
+At fixed noon, dusk and midnight, compare the same shore path, shaded bank,
+lamp-lit doorway and enclosed unlit space. Repeat in clear and overcast
+weather at the same moon phase. Confirm the path and shore remain distinct
+and lamps stand out. Check both eyes independently and together.
+
+For freshwater and brine, track one bed tile from above, at the waterline,
+halfway down and one metre away. Record per-eye visibility and contrast at
+the same angle, keeping daylight fixed through each descent. A closer tile
+should get clearer. Look for a pop on crossing and for seams at shallows,
+steep banks, overhangs and mixed water. Compare GPU timings for the same
+route before and after the optical change. A model test cannot establish
+headset legibility, stereo comfort or sustained frame rate.

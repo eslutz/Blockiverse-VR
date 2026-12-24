@@ -45,7 +45,8 @@ namespace Blockiverse.WorldGen
         public int SurfaceY(int x, int z) => resolver.SurfaceHeight(x, z);
         public TerrainBiome BiomeAt(int x, int z) => resolver.Classify(x, z, SurfaceY(x, z));
 
-        public void Generate(VoxelWorld world, int chunkX, int chunkZ)
+        public void Generate(VoxelWorld world, int chunkX, int chunkZ,
+            System.Threading.CancellationToken cancellation = default)
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
             int x0 = chunkX * Edge, z0 = chunkZ * Edge;
@@ -54,6 +55,7 @@ namespace Blockiverse.WorldGen
             for (int lz = 0; lz < Edge; lz++)
             for (int lx = 0; lx < Edge; lx++)
             {
+                if (lx == 0) cancellation.ThrowIfCancellationRequested();
                 int x = x0 + lx, z = z0 + lz, i = lx + lz * Edge;
                 int surface = heights[i] = SurfaceY(x, z);
                 var biome = biomes[i] = resolver.Classify(x, z, surface);
@@ -66,8 +68,14 @@ namespace Blockiverse.WorldGen
                 for (int y = surface + 1; y < WorldConstants.SeaLevel; y++) Put(x, y, z, fluid);
             }
 
+            cancellation.ThrowIfCancellationRequested();
             CarveCaves(world, x0, z0);
-            foreach (var vein in tuning.ResourceVeins) PlaceVeins(world, x0, z0, vein);
+            foreach (var vein in tuning.ResourceVeins)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                PlaceVeins(world, x0, z0, vein);
+            }
+            cancellation.ThrowIfCancellationRequested();
             PlantTrees(world, chunkX, chunkZ, heights, biomes);
 
             void Put(int x, int y, int z, BlockId block) =>

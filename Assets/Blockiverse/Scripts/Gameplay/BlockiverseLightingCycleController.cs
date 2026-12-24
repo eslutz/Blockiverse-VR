@@ -1,4 +1,5 @@
 using Blockiverse.Core;
+using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using Blockiverse.Networking;
 using UnityEngine;
@@ -179,7 +180,8 @@ namespace Blockiverse.Gameplay
             {
                 // RenderSettings already contains last frame's underwater tint.
                 // Always blend from the air colour, even during a clock hand-off.
-                ApplyFog(clearFogColor, EnvironmentLightingSolver.ClearAirDensity * weatherFogScale, submergedBlend);
+                ApplyFog(clearFogColor, EnvironmentLightingSolver.ClearAirDensity * weatherFogScale, submergedBlend,
+                    WorldMediumSample.Daylight);
                 return;
             }
 
@@ -273,7 +275,7 @@ namespace Blockiverse.Gameplay
                 SkyGradientSolver.MoonBrightness(MoonPhaseIndex));
             skyHorizon = SkyGradientSolver.ScatterSnow(skyHorizon, worldTimeClock.NormalizedTime, blendedSnow);
             clearFogColor = skyHorizon;
-            ApplyFog(skyHorizon, fogDensity, submergedBlend);
+            ApplyFog(skyHorizon, fogDensity, submergedBlend, new WorldMediumSample(state, weatherFactor));
             ApplySky(worldTimeClock.NormalizedTime, cloudCoverage, skyHorizon);
         }
 
@@ -464,10 +466,23 @@ namespace Blockiverse.Gameplay
         static readonly int StarVisibilityId = Shader.PropertyToID("_StarVisibility");
         static readonly int CloudCoverageId = Shader.PropertyToID("_CloudCoverage");
         static readonly int CloudScrollId = Shader.PropertyToID("_CloudScroll");
+        static readonly int DiffuseFloorId = Shader.PropertyToID("_BlockiverseDiffuseFloor");
+        static readonly int AirId = Shader.PropertyToID("_BlockiverseAir");
+        static readonly int FreshwaterId = Shader.PropertyToID("_BlockiverseFreshwater");
+        static readonly int BrineId = Shader.PropertyToID("_BlockiverseBrine");
+
+        void OnDisable()
+        {
+            if (!Application.isPlaying) return;
+            Shader.SetGlobalVector(DiffuseFloorId, Vector4.zero);
+            Shader.SetGlobalVector(AirId, Vector4.zero);
+            Shader.SetGlobalVector(FreshwaterId, Vector4.zero);
+            Shader.SetGlobalVector(BrineId, Vector4.zero);
+        }
 
         // The single writer of RenderSettings.fog in the project. Weather and submersion both land
         // here so they cannot fight each other frame to frame.
-        void ApplyFog(Color weatherFogColor, float weatherFogDensity, float submergedBlend)
+        void ApplyFog(Color weatherFogColor, float weatherFogDensity, float submergedBlend, WorldMediumSample sample)
         {
             // Same guard, and the same reason, as ApplySky above: RenderSettings fog is SERIALISED
             // INTO THE SCENE, so writing it outside play mode bakes whatever weather the caller
@@ -483,6 +498,13 @@ namespace Blockiverse.Gameplay
             // Runtime lighting belongs to the runtime. The scenes keep their authored baseline.
             if (!Application.isPlaying)
                 return;
+
+            if (waterView != null) waterView.SetEnvironment(sample);
+            var air = weatherFogColor.linear;
+            Shader.SetGlobalVector(DiffuseFloorId, sample.DiffuseFloor);
+            Shader.SetGlobalVector(AirId, new Vector4(air.r, air.g, air.b, weatherFogDensity));
+            Shader.SetGlobalVector(FreshwaterId, sample.WaterParameters(FluidFamily.Freshwater));
+            Shader.SetGlobalVector(BrineId, sample.WaterParameters(FluidFamily.Brine));
 
             if (submergedBlend <= 0.0f)
             {

@@ -15,6 +15,71 @@ namespace Blockiverse.Tests.EditMode
     {
         const string VoxelShaderPath = "Assets/Blockiverse/Shaders/BlockiverseVoxelLit.shader";
 
+        [TestCase(FluidFamily.Freshwater, .25f)]
+        [TestCase(FluidFamily.Freshwater, .5f)]
+        [TestCase(FluidFamily.Freshwater, .75f)]
+        [TestCase(FluidFamily.Brine, .25f)]
+        [TestCase(FluidFamily.Brine, .5f)]
+        [TestCase(FluidFamily.Brine, .75f)]
+        public void SeabedCarriesOneWaterlineAndClearsOnApproach(FluidFamily family, float time)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 32, 16), 16, 6401);
+            world.SetBlock(new BlockPosition(4, 8, 4), BlockRegistry.Graystone);
+            for (int y = 9; y < 19; y++)
+                world.SetBlock(new BlockPosition(4, y, 4), FluidBlocks.SourceOf(family));
+            var mesh = ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(0, 0, 0), out _);
+            Assert.That(mesh.WaterContact, Has.Count.EqualTo(mesh.Vertices.Count));
+            Assert.That(mesh.WaterContact.Count(c => c.y > 0f), Is.EqualTo(4));
+            var wet = mesh.WaterContact.FindIndex(c => c.y > 0f);
+            Assert.That(mesh.WaterContact[wet], Is.EqualTo(new Vector2(19f, family == FluidFamily.Brine ? 2f : 1f)));
+            var state = new WorldMediumSample(LightingCycleEvaluator.Evaluate(time), 1f);
+            var water = state.WaterParameters(family);
+            float sky = VoxelLightSampler.UnderwaterSkyTransmission(10f, family);
+            Assert.That(mesh.Colors[wet].r, Is.EqualTo(sky).Within(.001f));
+            Assert.That(sky, Is.InRange(.45f, .75f));
+            Assert.That(water.z, Is.GreaterThan(0f));
+            // The per-eye vertex solve uses the distance below this face's waterline.
+            float Visibility(float eyeHeight)
+            {
+                float length = Mathf.Min(eyeHeight, mesh.WaterContact[wet].x) - mesh.Vertices[wet].y;
+                return Mathf.Exp(-water.w * water.w * length * length);
+            }
+            Assert.That(Visibility(22f), Is.EqualTo(Visibility(19f)));
+            Assert.That(Visibility(19f), Is.LessThan(Visibility(15f)));
+            Assert.That(Visibility(15f), Is.LessThan(Visibility(10f)));
+            Assert.That(Visibility(10f), Is.GreaterThan(.98f));
+        }
+
+        [Test]
+        public void NighttimeDiffuseFloorIsLimitedToExposedTerrain()
+        {
+            var night = new WorldMediumSample(LightingCycleEvaluator.Evaluate(.75f, 0), .6f);
+            var dusk = new WorldMediumSample(LightingCycleEvaluator.Evaluate(.5f, 0), .6f);
+            Assert.That(WorldMediumSample.Daylight.DiffuseFloor, Is.EqualTo(Vector3.zero));
+            Assert.That(night.DiffuseFloor.y, Is.InRange(.03f, .04f));
+            Assert.That(dusk.DiffuseFloor.y, Is.EqualTo(night.DiffuseFloor.y).Within(.001f));
+            Assert.That(night.WaterColor(FluidFamily.Brine).b,
+                Is.LessThan(WorldMediumSample.Daylight.WaterColor(FluidFamily.Brine).b));
+            Assert.That(night.WaterColor(FluidFamily.Emberflow),
+                Is.EqualTo(WorldMediumSample.Daylight.WaterColor(FluidFamily.Emberflow)));
+            var shader = File.ReadAllText(VoxelShaderPath);
+            StringAssert.Contains("max(SampleSH(normalWS), floorLight) * bakedSky", shader);
+            StringAssert.Contains("GetCameraPositionWS() - positionInputs.positionWS", shader);
+            StringAssert.Contains("waterT * airT", shader);
+        }
+
+        [Test]
+        public void RemovingTheSurfaceInvalidatesSubmergedFacesAcrossChunks()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 32, 16), 16, 6401);
+            for (int y = 9; y <= 19; ++y)
+                world.SetBlock(new BlockPosition(5, y, 5), BlockRegistry.Brine);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, BlockRegistry.Default));
+            world.SetBlock(new BlockPosition(5, 19, 5), BlockRegistry.Air);
+            Assert.That(queue.DrainDirtyChunks(), Has.Member(new ChunkCoordinate(0, 0, 0)));
+            queue.Detach();
+        }
+
         [Test]
         public void OnlyTopFaceQuadsCarryTheSurfaceMask()
         {
@@ -267,6 +332,7 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(solid.FluidVertexData, Is.Null,
                 "Terrain carries no second UV channel: the water attributes exist only where water does.");
+            Assert.That(solid.WaterContact, Is.Null);
         }
 
         [Test]
@@ -501,8 +567,18 @@ namespace Blockiverse.Tests.EditMode
                     "The fluid mesh must carry the packed water channel in UV1, or the shader reads zeros and water never moves.");
                 Assert.That(fluidMesh.uv2.Any(packed => packed.x > 0.0f), Is.True,
                     "At least one surface vertex must be masked in the uploaded mesh.");
-                Assert.That(chunkMesh.uv2.Length, Is.EqualTo(0),
-                    "Terrain meshes carry no second UV channel; the water attributes exist only where water does.");
+                // Only the turf's +X face touches the adjacent source. Its UV1 encodes the
+                // surface at Y=1 and freshwater, independently of the fluid wave mask.
+                var contact = chunkMesh.uv2;
+                var normals = chunkMesh.normals;
+                Assert.That(contact, Has.Length.EqualTo(chunkMesh.vertexCount));
+                Assert.That(contact.Count(uv => uv.y != 0f), Is.EqualTo(4));
+                for (int i = 0; i < contact.Length; ++i)
+                    Assert.That(contact[i], Is.EqualTo(normals[i].x > .99f ? Vector2.one : Vector2.zero));
+
+                world.SetBlock(new BlockPosition(2, 0, 1), BlockRegistry.Air);
+                renderer.RebuildDirty();
+                Assert.That(chunkMesh.uv2, Is.Empty, "Dry terrain should omit the water channel.");
             }
             finally
             {

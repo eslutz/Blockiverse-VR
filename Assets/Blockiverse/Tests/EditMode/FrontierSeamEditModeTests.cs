@@ -554,6 +554,61 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RebindingLightingIndexesIncludesExistingFrontierAndForgetsRetiredColumns()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, -1);
+            var lamp = new BlockPosition(-8, 8, -8);
+            world.SetBlock(lamp, BlockRegistry.Glowwick);
+            world.SetBlock(new BlockPosition(-8, 12, -8), BlockRegistry.Graystone);
+            var index = new VoxelEmitterIndex(world, BlockRegistry.Default);
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            Assert.That(index.Contains(lamp), Is.True);
+            Assert.That(sky.HasSkyAccess(lamp), Is.False);
+            world.UnloadFrontierColumn(-1, -1);
+            index.Rebuild();
+            sky.Rebuild();
+            Assert.That(index.Contains(lamp), Is.False);
+            Assert.That(sky.HasSkyAccess(lamp), Is.True);
+        }
+
+        [Test]
+        public void RestoredFrontierLightSlotsMatchTheSharedIndexWithoutRelightingSubmergedWicks()
+        {
+            var world = CoreWorld();
+            var index = new VoxelEmitterIndex(world, BlockRegistry.Default);
+            var host = new GameObject("Shared frontier emitters");
+            try
+            {
+                var lights = host.AddComponent<GlowwickLightManager>();
+                lights.Configure(world, BlockRegistry.Default, sharedEmitters: index);
+                world.LoadFrontierColumn(-1, -1);
+                var lamp = new BlockPosition(-16, 8, -16);
+                var wick = new BlockPosition(-1, 8, -1);
+                world.SetBlock(lamp, BlockRegistry.LumenLamp);
+                world.SetBlock(wick, BlockRegistry.Glowwick);
+                world.SetBlock(new BlockPosition(-1, 9, -1), BlockRegistry.Freshwater);
+                world.UnloadFrontierColumn(-1, -1);
+                lights.UnloadColumn(-1, -1);
+                world.LoadFrontierColumn(-1, -1);
+                world.ReapplyChanges(-1, -1);
+                index.LoadColumn(-1, -1);
+                lights.LoadColumn(-1, -1);
+                Assert.That(index.Count, Is.EqualTo(1));
+                Assert.That(lights.ActiveEmitterCount, Is.EqualTo(index.Count));
+                Assert.That(lights.IsTrackingEmitter(lamp), Is.True);
+                Assert.That(lights.IsTrackingEmitter(wick), Is.False);
+                world.UnloadFrontierColumn(-1, -1);
+                lights.UnloadColumn(-1, -1);
+                Assert.That(lights.ActiveEmitterCount, Is.Zero);
+                Assert.That(index.Count, Is.EqualTo(1), "Only the world owner may retire the shared bucket.");
+                index.UnloadColumn(-1, -1);
+                Assert.That(index.Count, Is.Zero);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(host); }
+        }
+
+        [Test]
         public void UnloadingAColumnFreesItsEmitterBuckets()
         {
             var world = CoreWorld();

@@ -8,6 +8,7 @@ namespace Blockiverse.Gameplay
     [DefaultExecutionOrder(120)] // after local and remote hand poses
     public sealed partial class GlowwickLightManager : MonoBehaviour
     {
+        static readonly Unity.Profiling.ProfilerMarker ReselectMarker = new("Blockiverse.Lighting.SelectEmitters");
         // Realtime punctual-light budget. Quest fills additional lights per object, so this caps
         // total scene cost; the slots are spent on the emitters NEAREST the viewer.
         public const int MaxRuntimePointLights = 24;
@@ -47,6 +48,8 @@ namespace Blockiverse.Gameplay
         readonly List<BlockPosition> staleScratch = new();
 
         VoxelWorld world;
+        VoxelEmitterIndex emitterIndex;
+        bool ownsIndex;
         BlockRegistry blockRegistry;
         BlockiverseAudioCuePlayer audioCuePlayer;
         BlockiverseVfxCuePlayer vfxCuePlayer;
@@ -81,7 +84,8 @@ namespace Blockiverse.Gameplay
         public static float GetLightIntensity(int emissiveLight) =>
             MaxEmitterIntensity * (emissiveLight / MaxEmissiveLevel);
 
-        public void Configure(VoxelWorld voxelWorld, BlockRegistry blockRegistry, Camera headCamera = null)
+        public void Configure(VoxelWorld voxelWorld, BlockRegistry blockRegistry, Camera headCamera = null,
+            VoxelEmitterIndex sharedEmitters = null)
         {
             if (voxelWorld == null)
                 throw new ArgumentNullException(nameof(voxelWorld));
@@ -90,6 +94,8 @@ namespace Blockiverse.Gameplay
             UnbindWorld();
             world = voxelWorld;
             this.blockRegistry = blockRegistry;
+            emitterIndex = sharedEmitters;
+            ownsIndex = sharedEmitters == null;
             BindViewer(headCamera);
             if (isActiveAndEnabled)
                 BindWorld();
@@ -143,21 +149,18 @@ namespace Blockiverse.Gameplay
 
         void RebuildAllLights()
         {
-            for (int y = 0; y < world.Bounds.Height; y++)
-            {
-                for (int z = 0; z < world.Bounds.Depth; z++)
-                {
-                    for (int x = 0; x < world.Bounds.Width; x++)
-                    {
-                        var position = new BlockPosition(x, y, z);
-                        var block = world.GetBlock(position);
-                        if (IsLightEmitter(block, blockRegistry) && !VoxelEmitterIndex.WickUnderFluid(world, position, block))
-                            Track(position);
-                    }
-                }
-            }
-
+            // The authority has already indexed the restored blocks and submerged wicks.
+            // Only standalone presentations need to build the index themselves.
+            if (ownsIndex) emitterIndex = new VoxelEmitterIndex(world, blockRegistry);
+            emitterIndex.CollectAll(columnScratch);
+            TrackCollected();
             FillLightSlots();
+        }
+
+        void TrackCollected()
+        {
+            foreach (var position in columnScratch) Track(position);
+            columnScratch.Clear();
         }
 
         /// <summary>ADR 0013: indexes a frontier column's emitters when it loads. Its blocks and
@@ -167,27 +170,29 @@ namespace Blockiverse.Gameplay
         {
             if (world == null || !bound) return;
             UnloadColumn(chunkX, chunkZ);
-            for (int y = 0; y < world.Bounds.Height; y++)
-            for (int z = chunkZ * 16; z < chunkZ * 16 + 16; z++)
-            for (int x = chunkX * 16; x < chunkX * 16 + 16; x++)
-            {
-                var position = new BlockPosition(x, y, z);
-                var block = world.GetBlock(position);
-                if (IsLightEmitter(block, blockRegistry) && !VoxelEmitterIndex.WickUnderFluid(world, position, block))
-                    Track(position);
-            }
+            if (ownsIndex) emitterIndex.LoadColumn(chunkX, chunkZ);
+            int x0 = chunkX * 16, z0 = chunkZ * 16;
+            emitterIndex.CollectInRange(new BlockPosition(x0, 0, z0),
+                new BlockPosition(x0 + 15, world.Bounds.Height - 1, z0 + 15), columnScratch);
+            if (columnScratch.Count == 0) return;
+            TrackCollected();
             slotsDirty = true;
         }
 
         /// <summary>Forgets a frontier column's emitters, and their lights, before it unloads.</summary>
         public void UnloadColumn(int chunkX, int chunkZ)
         {
+            if (!bound) return;
+            if (ownsIndex) emitterIndex.UnloadColumn(chunkX, chunkZ);
+            if (emitters.Count == 0) return;
             int x0 = chunkX * 16, z0 = chunkZ * 16;
             columnScratch.Clear();
-            foreach (var bucket in emitters.Values)
-                foreach (var p in bucket)
-                    if (p.X >= x0 && p.X < x0 + 16 && p.Z >= z0 && p.Z < z0 + 16)
-                        columnScratch.Add(p);
+            // Each 16 m column aligns to whole 8 m cells, including at negative coordinates.
+            for (int y = 0; y < world.Bounds.Height; y += CellSize)
+            for (int z = z0; z < z0 + 16; z += CellSize)
+            for (int x = x0; x < x0 + 16; x += CellSize)
+                if (emitters.TryGetValue(Cell(new BlockPosition(x, y, z)), out var bucket))
+                    columnScratch.AddRange(bucket);
             foreach (var p in columnScratch)
                 RemoveLight(p);
             columnScratch.Clear();
@@ -197,6 +202,7 @@ namespace Blockiverse.Gameplay
 
         void OnBlockChanged(BlockChange change)
         {
+            if (ownsIndex) emitterIndex.ApplyChange(change);
             if (VoxelEmitterIndex.ChangesWickBelow(world, change, out BlockPosition wick))
             {
                 if (FluidBlocks.IsFluid(change.NewBlock)) RemoveLight(wick);
@@ -490,6 +496,7 @@ namespace Blockiverse.Gameplay
             if (world == null || blockRegistry == null)
                 return;
 
+            using var scope = ReselectMarker.Auto();
             Vector3 viewerPosition = ResolveViewerPosition();
             lastSelectionViewerPosition = viewerPosition;
 

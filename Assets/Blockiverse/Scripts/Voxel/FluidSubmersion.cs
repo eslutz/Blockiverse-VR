@@ -92,6 +92,25 @@ namespace Blockiverse.Voxel
         // out of reach either way.
         public const int DefaultSurfaceScanCells = 6;
 
+        // Both the eye and the surface receiving light use the same waterline.
+        // Beyond this depth the optical model saturates, even for an ocean trench.
+        public const int OpticalScanCells = 16;
+
+        public static bool TryGetOpticalSurface(VoxelWorld world, BlockPosition cell,
+            float x, float z, out FluidFamily family, out float surface)
+        {
+            surface = 0;
+            if (world == null)
+            {
+                family = default;
+                return false;
+            }
+            if (!TryGetFluidFamily(world, cell, out family) ||
+                !TryFindSurfaceCellY(world, cell, family, OpticalScanCells, out int y)) return false;
+            surface = FluidSurface.WorldY(world, new BlockPosition(cell.X, y, cell.Z), x, z);
+            return true;
+        }
+
         // Sampling and arrival must agree at every player height. A teleport
         // has no impact velocity. Put the torso just inside the surface so the
         // next swim tick immediately respects the passive sinking preference.

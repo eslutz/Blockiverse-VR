@@ -21,6 +21,9 @@ namespace Blockiverse.Gameplay
         // Collision at the arrival point is available before the surrounding world.
         bool SpawnRegionReady { get; }
 
+        // The headless simulation has no renderer and keeps its existing count limits.
+        TerrainWorkBudget TerrainBudget { get; }
+
         // The sky, music and simulation must advance on the same timeline.
         WorldTimeClock LightingClock { get; }
 

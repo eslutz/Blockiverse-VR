@@ -42,6 +42,7 @@ namespace Blockiverse.Gameplay
 
         public WorldTimeClock LightingClock { get; private set; }
         public VoxelWorldRenderer Renderer => worldRenderer;
+        public TerrainWorkBudget TerrainBudget => worldRenderer != null ? worldRenderer.TerrainBudget : null;
         public GlowwickLightManager Lights => glowwickLightManager;
         public bool HasActiveMirror => mirrorSurfaceManager != null && mirrorSurfaceManager.HasActiveMirror;
         public bool SpawnRegionReady => worldRenderer != null && worldRenderer.SpawnRegionReady;
@@ -123,6 +124,7 @@ namespace Blockiverse.Gameplay
                 worldRenderer = gameObject.AddComponent<VoxelWorldRenderer>();
 
             var manager = GetComponent<CreativeWorldManager>();
+            var sharedEmitters = manager != null && manager.World == world ? manager.Emitters : null;
             worldRenderer.Configure(
                 world,
                 registry,
@@ -132,10 +134,10 @@ namespace Blockiverse.Gameplay
                 textureSetId,
                 deferInitialRebuild,
                 skyLight,
-                manager != null && manager.World == world ? manager.Emitters : null,
+                sharedEmitters,
                 localViewer != null ? localViewer.transform : null);
 
-            ConfigureGlowwickLights();
+            ConfigureGlowwickLights(sharedEmitters);
             if (Application.isPlaying)
             {
                 var people = GetComponent<NpcWorldPresenter>();
@@ -456,7 +458,7 @@ namespace Blockiverse.Gameplay
             return null;
         }
 
-        void ConfigureGlowwickLights()
+        void ConfigureGlowwickLights(VoxelEmitterIndex sharedEmitters)
         {
             if (glowwickLightManager == null)
                 glowwickLightManager = GetComponent<GlowwickLightManager>();
@@ -464,7 +466,7 @@ namespace Blockiverse.Gameplay
             if (glowwickLightManager == null)
                 glowwickLightManager = gameObject.AddComponent<GlowwickLightManager>();
 
-            glowwickLightManager.Configure(world, registry, localViewer);
+            glowwickLightManager.Configure(world, registry, localViewer, sharedEmitters);
         }
 
         void ConfigureMirrorSurfaces()

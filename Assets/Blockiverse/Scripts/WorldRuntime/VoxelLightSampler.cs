@@ -22,6 +22,14 @@ namespace Blockiverse.Gameplay
 
         public const float SurfaceLight = 1.0f;
 
+        // Presentation only. The water column attenuates skylight on the receiving
+        // surface independently of viewer depth, crop light and local emitters.
+        public static float UnderwaterSkyTransmission(float depth, FluidFamily family)
+        {
+            float extinction = family == FluidFamily.Brine ? .085f : .065f;
+            return 1f / (1f + Mathf.Clamp(depth, 0f, FluidSubmersion.OpticalScanCells) * extinction);
+        }
+
         // Fully enclosed cells receive no sky light at all. A sealed room or a deep tunnel is dark
         // unless something in it emits; the ruleset's visibleLight = max(skyLight, blockLight)
         // sanctions 0 (voxel_world_environment_effects.md §5.4 "new-moon storm night -> 0").
