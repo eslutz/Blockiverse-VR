@@ -50,6 +50,27 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Visibility(10f), Is.GreaterThan(.98f));
         }
 
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        public void RainInheritsWaterTintAndDiminishesWithLightAndShelter(FluidFamily family)
+        {
+            var day = WorldMediumSample.Daylight;
+            var night = new WorldMediumSample(LightingCycleEvaluator.Evaluate(.75f), .7f);
+            Color sun = day.SurfaceTint(family, 1f, true);
+            Color shade = day.SurfaceTint(family, .25f, true);
+            Color moon = night.SurfaceTint(family, 1f, true);
+            Color wake = day.SurfaceTint(family, 1f, false);
+            Assert.That(sun.a, Is.InRange(.41f, .48f));
+            Assert.That(wake.a, Is.GreaterThan(sun.a));
+            Assert.That(shade.grayscale, Is.LessThan(.5f * sun.grayscale));
+            Assert.That(moon.grayscale, Is.InRange(.05f, .5f * sun.grayscale));
+            Assert.That(moon.a, Is.EqualTo(sun.a));
+            if (family == FluidFamily.Brine)
+                Assert.That(sun.g, Is.EqualTo(sun.b).Within(.01f));
+            else
+                Assert.That(sun.g, Is.LessThan(sun.b));
+        }
+
         [Test]
         public void NighttimeDiffuseFloorIsLimitedToExposedTerrain()
         {

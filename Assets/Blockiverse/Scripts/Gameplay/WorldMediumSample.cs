@@ -31,8 +31,24 @@ namespace Blockiverse.Gameplay
         public Color32 ParticleTint(Color tint, float exposure, bool impact)
         {
             float incoming = Mathf.Clamp01(exposure) * ScatteredLight;
-            float brightness = Mathf.Lerp(impact ? .12f : .32f, 1f, incoming);
+            return Lit(tint, impact ? .12f : .32f, incoming);
+        }
+
+        static Color32 Lit(Color tint, float unlit, float incoming)
+        {
+            float brightness = Mathf.Lerp(unlit, 1f, incoming);
             return new Color(tint.r * brightness, tint.g * brightness, tint.b * brightness, tint.a);
+        }
+
+        public Color32 SurfaceTint(FluidFamily family, float exposure, bool rain)
+        {
+            // A ring is a small tilted facet that reflects the open sky. Its
+            // glint falls off more slowly at night than the diffuse water
+            // around it, or both reach the same value and the ring disappears.
+            // Cover still removes the reflection in proportion to the sky.
+            var tint = Color.Lerp(BlockiverseWaterView.FogColorFor(family), Color.white, rain ? .38f : .55f);
+            tint.a = rain ? .45f : .62f;
+            return Lit(tint, .12f, Mathf.Clamp01(exposure) * Mathf.Pow(ScatteredLight, .6f));
         }
 
         public Color WaterColor(FluidFamily family)

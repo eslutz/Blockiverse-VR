@@ -474,7 +474,8 @@ namespace Blockiverse.Gameplay
                 atmosphere = new GameObject("Local Atmosphere").AddComponent<BlockiverseLocalAtmosphere>();
             atmosphere.SetSources(viewer, vfxCuePlayer.Pool.ParticleMaterial, fire, torch, temperature,
                 local.CloudCoverage * exposure.OutdoorVolume, reduced, steam, movingWick,
-                torch.HasValue && activeWorld.GetBlock(HeadCell(torch.Value)) == BlockRegistry.SparkFlare, cascades.Impacts);
+                torch.HasValue && activeWorld.GetBlock(HeadCell(torch.Value)) == BlockRegistry.SparkFlare,
+                cascades.Impacts, worldManager.SkyLight, lightingCycle != null ? lightingCycle.Medium : null);
         }
 
         // The simulation already converts an Emberflow source to Black Basalt.

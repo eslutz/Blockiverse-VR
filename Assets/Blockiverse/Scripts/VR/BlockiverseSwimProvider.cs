@@ -290,9 +290,13 @@ namespace Blockiverse.VR
             // failure queues motion on the entry frame and never again -- the player drifts a
             // couple of millimetres and then hangs there. GravityProvider has the same shape:
             // ask to start, then check the state.
-            // A supported floor stops passive drift and the vignette together.
+            // A supported floor stops passive drift and the vignette together. The controller's
+            // flag keeps the result of its last Move, and a resting swimmer makes none. Confirm it
+            // with the gravity provider's cast, which runs each frame even while swimming locks
+            // gravity, so mining the block underfoot lets the player sink again.
             if (verticalVelocity < 0f && inputRig != null && inputRig.CharacterController != null &&
-                inputRig.CharacterController.isGrounded)
+                inputRig.CharacterController.isGrounded &&
+                (gravityProvider == null || !gravityProvider.isActiveAndEnabled || gravityProvider.isGrounded))
                 verticalVelocity = 0f;
             if (Mathf.Approximately(verticalVelocity, 0.0f))
             {

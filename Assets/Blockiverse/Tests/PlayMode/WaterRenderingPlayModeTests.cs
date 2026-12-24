@@ -335,6 +335,63 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator AmbientBubblesStayInWaterAndClearOfBothEyesAcrossTurnsAndMovement()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: false);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            var samples = new ParticleSystem.Particle[96];
+            Vector3 start = new(8.5f, 5.5f, 8.5f);
+
+            foreach (var family in new[] { FluidFamily.Freshwater, FluidFamily.Brine })
+            {
+                for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                for (int y = 1; y < 8; y++)
+                    manager.World.SetBlock(new BlockPosition(x, y, z), FluidBlocks.SourceOf(family));
+                MoveEyeTo(start);
+                yield return BlendTo(view, 1f);
+                yield return new WaitForSeconds(1.3f);
+                var system = view.BubbleVolume.GetComponent<ParticleSystem>();
+                Assert.That(system.emission.enabled, Is.False);
+                Assert.That(system.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+                int count = system.GetParticles(samples);
+                Assert.That(count, Is.InRange(4, samples.Length));
+                bool middle = false, far = false;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 difference = Vector3.ProjectOnPlane(samples[i].position - start, Vector3.up);
+                    middle |= difference.magnitude < 4f;
+                    far |= difference.magnitude > 5f;
+                }
+                Assert.That(middle && far, Is.True, "Expect surrounding vents, including distant water.");
+                var original = samples[0];
+                cameraObject.transform.Rotate(0f, 120f, 0f);
+                yield return null;
+                count = system.GetParticles(samples);
+                int retained = System.Array.FindIndex(samples, 0, count, s => s.randomSeed == original.randomSeed);
+                Assert.That(retained, Is.GreaterThanOrEqualTo(0));
+                Assert.That(Vector3.Distance(samples[retained].position, original.position), Is.LessThan(.15f));
+                MoveEyeTo(samples[retained].position);
+                yield return null;
+                yield return null;
+                count = system.GetParticles(samples);
+                Assert.That(count, Is.Positive);
+                for (int i = 0; i < count; i++)
+                {
+                    var point = samples[i].position;
+                    Assert.That(manager.TryGetFluidFamilyAt(point, out var sampled) && sampled == family, Is.True);
+                    foreach (float offset in new[] { -.04f, .04f })
+                        Assert.That(Vector3.Distance(point, cameraObject.transform.TransformPoint(offset, 0f, 0f)),
+                            Is.GreaterThan(1.2f), "A bubble entered the stereo exclusion zone.");
+                }
+                MoveEyeTo(AirCellCentre());
+                yield return BlendTo(view, 0f);
+                Assert.That(view.BubbleVolume.LiveCount, Is.Zero);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EyeThresholdDoesNotChatterAndBubblesStopOnPauseDisableAndDryLand()
         {
             BlockiverseRuntimeState.SetRouterState(false, true);
@@ -670,6 +727,11 @@ namespace Blockiverse.Tests.PlayMode
                 settings.ReduceEffects = false;
                 view.EmitSurfaceContact(brine);
                 Assert.That(view.RippleCount, Is.EqualTo(1));
+                for (int i = 0; i < 24; i++)
+                    Assert.That(view.EmitSurfaceContact(brine, rain: true), Is.True);
+                Assert.That(view.RippleCount, Is.EqualTo(2), "The same patch accumulated too many rings.");
+                Assert.That(rings.GetParticles(live), Is.EqualTo(2));
+                Assert.That(Mathf.Abs(live[1].startColor.a - live[0].startColor.a), Is.GreaterThan(20));
                 yield return new WaitForSeconds(.6f);
                 Assert.That(view.RippleCount, Is.Zero);
                 view.EmitSurfaceContact(brine);
@@ -925,9 +987,107 @@ namespace Blockiverse.Tests.PlayMode
             System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Surface.csv"), report.ToString());
         }
 
-        static void ReadStereoPair(Camera camera, Vector3 head, string saveName, System.Action<string, Color32[], int> read)
+        [UnityTest]
+        public IEnumerator StereoWaterEffectsAtRoofEdgeAndSubmergedAcrossBothFluids()
         {
-            const int size = 256;
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null ||
+                System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") != "1")
+                yield break;
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: true);
+            var material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(BlockiverseProject.VfxParticleMaterialPath);
+            Assert.That(material, Is.Not.Null);
+            cameraObject.AddComponent<BlockiverseVfxPool>().ConfigureParticleMaterial(material);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            var world = manager.World;
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            {
+                for (int y = 1; y <= 5; y++)
+                    world.SetBlock(new BlockPosition(x, y, z), x < 8 ? BlockRegistry.Freshwater : BlockRegistry.Brine);
+                if (z == 8 && x % 8 == 2)
+                    world.SetBlock(new BlockPosition(x, 9, z), BlockRegistry.Graystone);
+            }
+            BlockiversePlayModeSceneTestUtility.AddTestRenderer(managerObject).Configure(world, BlockRegistry.Default, null, -1);
+            var clock = lightingObject.GetComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .25f, 0f);
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.fieldOfView = 75f;
+            camera.aspect = 1f;
+            // A ring's crest is about two centimetres wide. At the default 3.4 pixels
+            // per degree it is thinner than a pixel, which hides both a missing ring
+            // and an overly bright one. The headset resolves roughly 25 per degree.
+            const int resolution = 1024;
+            var report = new System.Text.StringBuilder("pose,eye,count,intrusions,changedPixels,maxRgbDelta\n");
+            var regressions = new System.Text.StringBuilder();
+            var particles = new ParticleSystem.Particle[96];
+            foreach (var (time, phase) in new[] { (.25f, "Day"), (.75f, "Night") })
+            foreach (var (x, name) in new[] { (4.5f, "Freshwater"), (12.5f, "Brine") })
+            foreach (bool dive in new[] { false, true })
+            {
+                clock.SetNormalizedTime(time);
+                var head = new Vector3(x, dive ? 4f : 8.5f, 4.5f);
+                MoveEyeTo(head);
+                camera.transform.rotation = Quaternion.Euler(dive ? 0 : 35, 0, 0);
+                yield return null;
+                yield return BlendTo(view, dive ? 1f : 0f);
+                if (dive) yield return new WaitForSeconds(1.6f);
+                else
+                {
+                    for (int i = -2; i <= 2; i++)
+                        view.EmitSurfaceContact(new Vector3(x + i, 5.75f, 8.5f), rain: true);
+                    Assert.That(view.RippleCount, Is.EqualTo(4), "One impact should be sheltered.");
+                }
+                var system = dive ? view.BubbleVolume.GetComponent<ParticleSystem>() :
+                    camera.transform.Find("Surface Ripples").GetComponent<ParticleSystem>();
+                var renderer = system.GetComponent<ParticleSystemRenderer>();
+                var coverage = new int[2];
+                for (int sample = 0; sample < 3; sample++)
+                {
+                    if (sample == 1) camera.transform.Rotate(0f, 12f, 0f, Space.World);
+                    if (sample == 2) head.x += .35f;
+                    MoveEyeTo(head);
+                    for (int frame = 0; frame < 4; frame++) yield return null;
+                    string pose = $"{phase}-{name}-{(dive ? "Dive" : "Roof")}-{sample}";
+                    int count = system.GetParticles(particles);
+                    Assert.That(count, Is.InRange(1, system.main.maxParticles));
+                    var baseline = new Color32[2][];
+                    renderer.enabled = false;
+                    ReadStereoPair(camera, head, null, (eye, rgb, _) => baseline[eye == "Left" ? 0 : 1] = rgb, resolution);
+                    renderer.enabled = true;
+                    ReadStereoPair(camera, head, pose, (eye, rgb, _) =>
+                    {
+                        int intrusions = 0, changed = 0, peak = 0;
+                        var control = baseline[eye == "Left" ? 0 : 1];
+                        for (int i = 0; i < count; i++)
+                            if (Vector3.Distance(camera.transform.position, particles[i].position) < 1.2f) intrusions++;
+                        // Pixel coverage is a fill proxy, separate from GPU time on device.
+                        for (int i = 0; i < rgb.Length; i++)
+                        {
+                            int delta = Mathf.Max(Mathf.Abs(rgb[i].r - control[i].r),
+                                Mathf.Max(Mathf.Abs(rgb[i].g - control[i].g), Mathf.Abs(rgb[i].b - control[i].b)));
+                            if (delta >= 2) changed++;
+                            peak = Mathf.Max(peak, delta);
+                        }
+                        coverage[eye == "Left" ? 0 : 1] += changed;
+                        report.AppendLine($"{pose},{eye},{count},{intrusions},{changed},{peak}");
+                        Assert.That(intrusions, Is.Zero, pose + eye);
+                        // Every ring has to read against its own water, day and night,
+                        // without turning into a bright circle on a dark pool.
+                        if (!dive && (peak < 4 || changed < 24 || peak > 48))
+                            regressions.AppendLine($"{pose} {eye}: ripple contrast {peak} over {changed} pixels.");
+                    }, resolution);
+                }
+                if (Mathf.Min(coverage[0], coverage[1]) == 0)
+                    regressions.AppendLine($"{phase} {name} dive={dive} requires visible particles in both eyes.");
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Effects.csv"), report.ToString());
+            Assert.That(regressions.Length, Is.Zero, regressions.ToString());
+        }
+
+        static void ReadStereoPair(Camera camera, Vector3 head, string saveName, System.Action<string, Color32[], int> read,
+            int size = 256)
+        {
             var previous = RenderTexture.active;
             var target = RenderTexture.GetTemporary(size, size, 24);
             var pixels = new Texture2D(size, size, TextureFormat.RGB24, false);

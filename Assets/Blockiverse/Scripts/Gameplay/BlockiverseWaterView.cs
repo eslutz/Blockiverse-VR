@@ -187,7 +187,9 @@ namespace Blockiverse.Gameplay
                 ripples = new BlockiverseSurfaceRipples(transform, pool.ParticleMaterial);
             }
             var top = new BlockPosition(cell.X, y, cell.Z);
-            ripples.Emit(contact, FluidSurface.WorldY(world, top, contact.x, contact.z), family, rain);
+            float exposure = worldManager.SkyLight?.SkyTransmittance(air) ?? 1f;
+            ripples.Emit(contact, FluidSurface.WorldY(world, top, contact.x, contact.z),
+                environment.SurfaceTint(family, exposure, rain), rain);
             return true;
         }
 

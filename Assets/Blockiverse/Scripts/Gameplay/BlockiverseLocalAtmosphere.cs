@@ -69,7 +69,8 @@ namespace Blockiverse.Gameplay
 
         public void SetSources(Transform head, Material material, Vector3? fire, Vector3? wick,
             ThermalEffect temperature, float wind, bool reduceParticles, Vector3? rainOnEmberflow = null,
-            Transform movingWick = null, bool flare = false, CascadeImpacts cascade = null)
+            Transform movingWick = null, bool flare = false, CascadeImpacts cascade = null,
+            VoxelSkyLightMap sky = null, WorldMediumSample? medium = null)
         {
             if (head == null || material == null)
             {
@@ -107,6 +108,8 @@ namespace Blockiverse.Gameplay
                 }
             }
 
+            columns = sky;
+            waterLight = medium ?? WorldMediumSample.Daylight;
             SetCascade(reduced ? null : cascade, material);
             Vector3? wet = reduced ? null : rainOnEmberflow;
             if (wet != wetStone)
@@ -168,6 +171,7 @@ namespace Blockiverse.Gameplay
             wetStone = null;
             fireTop = torchTop = null;
             viewer = null;
+            columns = null;
             TemperatureEffect = ThermalEffect.None;
             breathPairsLeft = 0;
             nextFlame = nextSmoke = nextThermal = 0f;

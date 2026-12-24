@@ -3,23 +3,19 @@ using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    // Bubbles rising past a submerged player.
-    // A world-space column rises past the viewer. Its particles stay put when
-    // the head or the XR origin turns.
+    // World-space vents in the surrounding fluid. Head pose can exclude
+    // particles or change which cells we visit, never move an existing vent.
     [DisallowMultipleComponent]
     public sealed class BlockiverseBubbleVolume : MonoBehaviour
     {
-        // Bubbles start below and beside the player and rise through their view. Narrow, because a
-        // wide column reads as a curtain rather than as something coming off you.
-        public const float VolumeWidthMeters = 2.6f;
-        public const float VolumeDepthMeters = 2.6f;
-        public const float SpawnDepthMeters = 1.05f;
+        // This sphere around the centre eye includes clearance for both
+        // individual eyes, particle radius and a frame of upward travel.
+        const float EyeClearance = 1.3f;
 
         public const float MaxBubblesPerSecond = 14.0f;
         public const float RiseSpeedMetersPerSecond = 0.75f;
 
-        // Long enough to travel well past the head from below, so they read as continuous rather
-        // than as popping into existence at eye level.
+        // Enough for an ambient bubble to rise through three metres of water.
         public const float LifetimeSeconds = 4.2f;
 
         public const float RampSeconds = 0.6f;
@@ -29,7 +25,8 @@ namespace Blockiverse.Gameplay
         public const float EmberflowRateScale = 0.35f;
 
         const int Capacity = 96;
-        const float SpawnBandThickness = .40f;
+        float spawnCredit;
+        int sequence;
         readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[Capacity];
         ParticleSystem particles;
         Transform head;
@@ -80,16 +77,18 @@ namespace Blockiverse.Gameplay
                 forward = Vector3.Cross(head.right, Vector3.up);
             forward.Normalize();
             var outward = Vector3.Cross(Vector3.up, forward) * (leftStroke ? -1f : 1f);
-            Vector3 origin = head.position + forward * .92f + outward * .43f - Vector3.up * .38f;
+            Vector3 origin = head.position + forward * 1.32f + outward * .43f - Vector3.up * .38f;
             for (int i = 0; i < 6; i++)
             {
                 // Scatter the six bubbles along the stroke. Larger ones
                 // overtake the trailing beads on their way to the surface.
                 float size = ((i * 5 + 1) % 6) / 5f;
+                var point = origin + forward * (i * .073f) + outward * (.127f * Mathf.Sin(i * 2.25f))
+                    + Vector3.up * (.064f * Mathf.Cos(i * 2.7f));
+                if (!InWater(point, head.position)) continue;
                 var particle = new ParticleSystem.EmitParams
                 {
-                    position = origin + forward * (i * .073f) + outward * (.127f * Mathf.Sin(i * 2.25f))
-                        + Vector3.up * (.064f * Mathf.Cos(i * 2.7f)),
+                    position = point,
                     velocity = Vector3.up * (.43f + size * .46f) - forward * .12f + outward * (.08f + size * .08f),
                     startSize = .026f + size * .05f,
                     startLifetime = 1.17f + size * .38f
@@ -100,17 +99,62 @@ namespace Blockiverse.Gameplay
 
         public void StopImmediately()
         {
-            currentRate = targetRate = 0f;
+            spawnCredit = currentRate = targetRate = 0f;
+            sequence = 0;
             if (particles == null || (particles.isStopped && particles.particleCount == 0))
                 return;
-            var emission = particles.emission;
-            emission.rateOverTime = 0f;
             particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
         void OnDisable() => StopImmediately();
 
         void OnDestroy() => AtmosphericParticleMask.Release(bubbleTexture);
+
+        bool InWater(Vector3 point, Vector3 eye)
+        {
+            if ((eye - point).sqrMagnitude < EyeClearance * EyeClearance || worldManager == null ||
+                !worldManager.TryGetFluidFamilyAt(point, out var family) || family != activeFamily)
+                return false;
+            // The top of the billboard should disappear at the actual fluid
+            // surface, including a sloping flow or a freshly edited ceiling.
+            return worldManager.TryGetFluidFamilyAt(point + Vector3.up * .045f, out var top) && top == family;
+        }
+
+        void EmitAmbient(Vector3 eye)
+        {
+            Vector3Int cell = Vector3Int.FloorToInt(eye);
+            int seed = worldManager.World.Seed;
+            int sample = sequence++;
+            // Rotate through three distance bands. Vents are anchored by
+            // world coordinates, even if the camera crosses a cell boundary.
+            // The final attempts stay in nearby shallows for small pools.
+            for (int attempt = 0; attempt < 9; attempt++)
+            {
+                int band = attempt < 6 ? (sample + attempt) % 3 : 0;
+                int reach = 2 + band * 2;
+                uint roll = DeterministicHash.Hash(seed, cell.x, sample, cell.z, attempt);
+                int along = (roll & 1) == 0 ? reach : -reach;
+                int across = (int)((roll >> 2) % (2 * reach + 1)) - reach;
+                int x = cell.x + ((roll & 2) == 0 ? along : across);
+                int z = cell.z + ((roll & 2) == 0 ? across : along);
+                int y = cell.y - (attempt < 6 ? (int)(roll >> 30) : 0);
+                uint vent = DeterministicHash.Hash(seed, x, y, z, 57064);
+                var point = new Vector3(x + .17f + .66f * ((vent & 255) / 255f),
+                    y + .12f + .18f * (((vent >> 8) & 255) / 255f),
+                    z + .17f + .66f * (((vent >> 16) & 255) / 255f));
+                if (!InWater(point, eye)) continue;
+                float size = (vent >> 24) / 255f;
+                float speed = RiseSpeedMetersPerSecond * (.8f + .4f * size);
+                particles.Emit(new ParticleSystem.EmitParams
+                {
+                    position = point,
+                    velocity = Vector3.up * (activeFamily == FluidFamily.Emberflow ? speed * .45f : speed),
+                    startSize = .034f + .051f * size,
+                    randomSeed = roll | 1u
+                }, 1);
+                break;
+            }
+        }
 
         void LateUpdate()
         {
@@ -121,21 +165,14 @@ namespace Blockiverse.Gameplay
                 StopImmediately();
                 return;
             }
-            // Keep the emitter above the bed even when the listener ducks in
-            // one block of water. Otherwise all bubbles spawn inside terrain
-            // and the family check removes every one on the next frame.
             Vector3 eye = head.position;
-            float bottom = Mathf.Floor(eye.y);
-            if (worldManager.TryGetFluidFamilyAt(new Vector3(eye.x, bottom - .5f, eye.z), out var below) &&
-                below == activeFamily)
-                bottom -= 1f;
-            float minimum = bottom + .05f + SpawnBandThickness * .5f + SpawnDepthMeters;
-            transform.position = new Vector3(eye.x, Mathf.Max(eye.y, minimum), eye.z);
             currentRate = Mathf.MoveTowards(currentRate, targetRate, (MaxBubblesPerSecond / RampSeconds) * Time.deltaTime);
-            var emission = particles.emission;
-            emission.rateOverTime = currentRate;
             if (!particles.isPlaying)
                 particles.Play(false);
+            spawnCredit += currentRate * Time.deltaTime;
+            int due = Mathf.FloorToInt(spawnCredit);
+            spawnCredit -= due;
+            for (int i = 0; i < Mathf.Min(due, 4); i++) EmitAmbient(eye);
 
             // Pop at the real surface or a solid boundary. Do not let a large
             // billboard intersect either eye. A single fixed buffer covers all bubbles.
@@ -144,8 +181,7 @@ namespace Blockiverse.Gameplay
             for (int i = 0; i < count; i++)
             {
                 Vector3 point = buffer[i].position;
-                if ((eye - point).sqrMagnitude >= .45f * .45f &&
-                    worldManager.TryGetFluidFamilyAt(point, out var family) && family == activeFamily)
+                if (InWater(point, eye))
                     continue;
                 buffer[i].remainingLifetime = -1f;
                 changed = true;
@@ -169,10 +205,6 @@ namespace Blockiverse.Gameplay
                 FluidFamily.Emberflow => new Color(1.0f, 0.72f, 0.42f, 0.55f),
                 _ => new Color(0.82f, 0.93f, 1.0f, 0.90f),
             };
-
-            main.startSpeed = family == FluidFamily.Emberflow
-                ? RiseSpeedMetersPerSecond * 0.45f
-                : RiseSpeedMetersPerSecond;
         }
 
         void EnsureParticles(Material particleMaterial)
@@ -187,8 +219,7 @@ namespace Blockiverse.Gameplay
             ParticleSystem.MainModule main = particles.main;
             main.playOnAwake = false;
             main.loop = true;
-            // The small emitter starts below and often just behind both eyes.
-            // Simulate the bounded stream until it rises into the frustum.
+            // Let a bounded set of vents behind the viewer continue rising.
             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
 
             // WORLD. In Local space every bubble is welded to the rig and rises with the player
@@ -197,25 +228,18 @@ namespace Blockiverse.Gameplay
             main.maxParticles = Capacity;
             main.gravityModifier = 0.0f;
             main.startLifetime = LifetimeSeconds;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.034f, 0.085f);
 
             ParticleSystem.ShapeModule shape = particles.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(VolumeWidthMeters, VolumeDepthMeters, SpawnBandThickness);
-            shape.position = new Vector3(0.0f, -SpawnDepthMeters, 0.0f);
-            // Straight up. The default cone fires along local +Z, i.e. sideways.
-            shape.rotation = new Vector3(-90.0f, 0.0f, 0.0f);
+            shape.enabled = false;
 
             ParticleSystem.EmissionModule emission = particles.emission;
-            emission.enabled = true;
-            emission.rateOverTime = 0.0f;
+            emission.enabled = false;
 
             // Bubbles wobble on their way up. Without it a vertical stream of dots reads as rain
             // running backwards.
             ParticleSystem.NoiseModule noise = particles.noise;
             noise.enabled = true;
-            noise.strength = 0.22f;
+            noise.strength = .08f;
             noise.frequency = 0.6f;
 
             var particleRenderer = gameObject.GetComponent<ParticleSystemRenderer>();

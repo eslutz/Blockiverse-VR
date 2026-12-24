@@ -94,6 +94,14 @@ namespace Blockiverse.Tests.PlayMode
 
             Assert.That(origin.transform.position.y, Is.InRange(.94f, 1.13f),
                 "The constrained XR body must stop at the floor.");
+
+            // Mining the block underfoot must not leave the swimmer hanging above the hole.
+            float rested = origin.transform.position.y;
+            seabed.transform.position += Vector3.down * .4f;
+            Physics.SyncTransforms();
+            yield return WaitFrames(240);
+            Assert.That(origin.transform.position.y, Is.EqualTo(rested - .4f).Within(.05f),
+                "Sinking resumes when the floor is removed, then stops at the next one.");
         }
 
         [UnityTest]

@@ -17,6 +17,114 @@ namespace Blockiverse.Tests.PlayMode
     {
         const string BootSceneName = "Boot";
 
+        // Synthetic per-eye frusta exercise the real sky shader. A mirror crop
+        // cannot establish the angular size of either source eye.
+        [UnityTest]
+        public IEnumerator LunarDiscHasEqualAngularDiametersAndOnlyThePhaseClipsOneSide()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                yield break;
+
+            var shader = Shader.Find("Blockiverse/Sky");
+            Assert.That(shader, Is.Not.Null);
+            var host = new GameObject("Sky projection fixture");
+            var sky = new Material(shader);
+            var camera = host.AddComponent<Camera>();
+            var previous = RenderTexture.active;
+            const int width = 896, height = 768;
+            var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32,
+                RenderTextureReadWrite.Linear);
+            var frame = new Texture2D(width, height, TextureFormat.RGBA32, false, true);
+            var save = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") == "1";
+            var directory = System.IO.Path.Combine("TestResults", "Unity", "Sky");
+            var csv = new System.Text.StringBuilder("eye,offset,phase,angularWidth,angularHeight,litRatio\n");
+            try
+            {
+                camera.enabled = false;
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                camera.cullingMask = 0;
+                camera.clearFlags = CameraClearFlags.Skybox;
+                camera.allowHDR = false;
+                camera.targetTexture = target;
+                host.AddComponent<Skybox>().material = sky;
+                foreach (string property in new[] { "_ZenithColor", "_GroundColor", "_HorizonColor" })
+                    sky.SetColor(property, Color.black);
+                sky.SetColor("_SunColor", Color.white);
+                sky.SetFloat("_CloudCoverage", 0);
+                sky.SetFloat("_StarVisibility", 0);
+                if (save) System.IO.Directory.CreateDirectory(directory);
+                yield return null;
+                foreach (int eye in new[] { -1, 1 })
+                foreach (int offset in new[] { 0, 30 })
+                {
+                    camera.transform.position = Vector3.right * (eye * .032f);
+                    var projection = Matrix4x4.Perspective(70f, (float)width / height, .05f, 100f);
+                    projection.m02 = .045f * eye;
+                    camera.projectionMatrix = projection;
+                    var inverse = projection.inverse;
+                    var orientation = Quaternion.Euler(-12, offset * eye, 0);
+                    Vector3 axis = orientation * Vector3.right;
+                    Vector3 up = orientation * Vector3.up;
+                    Vector3 pole = orientation * Vector3.forward;
+                    sky.SetVector("_SunDirection", pole);
+                    foreach (int phase in new[] { 4, 3, 5 })
+                    {
+                        sky.SetVector("_LunarLight", SkyGradientSolver.MoonLightVector(phase, axis));
+                        camera.Render();
+                        RenderTexture.active = target;
+                        frame.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                        frame.Apply();
+                        var pixels = frame.GetPixels32();
+                        float left = 90, right = -90, low = 90, high = -90;
+                        for (int i = 0; i < pixels.Length; i++)
+                        {
+                            // Ignore the broad atmospheric glow at the limb.
+                            if (pixels[i].g < 204) continue;
+                            Vector3 ray = inverse.MultiplyPoint(new Vector3(
+                                2f * (i % width + .5f) / width - 1, 2f * (i / width + .5f) / height - 1, 0));
+                            ray.z = -ray.z;
+                            float depth = Vector3.Dot(ray, pole);
+                            float x = Mathf.Atan2(Vector3.Dot(ray, axis), depth) * Mathf.Rad2Deg;
+                            float y = Mathf.Atan2(Vector3.Dot(ray, up), depth) * Mathf.Rad2Deg;
+                            left = Mathf.Min(left, x);
+                            right = Mathf.Max(right, x);
+                            low = Mathf.Min(low, y);
+                            high = Mathf.Max(high, y);
+                        }
+                        float horizontal = right - left;
+                        float vertical = high - low;
+                        string side = eye < 0 ? "Left" : "Right";
+                        csv.AppendLine(System.FormattableString.Invariant(
+                            $"{side},{offset},{phase},{horizontal:F4},{vertical:F4},{horizontal / vertical:F4}"));
+                        if (save)
+                            System.IO.File.WriteAllBytes(System.IO.Path.Combine(directory,
+                                $"Moon-{side}-{offset}-{phase}.png"), frame.EncodeToPNG());
+                        float pixel = 2f * Mathf.Rad2Deg / (height * projection.m11);
+                        Assert.That(vertical, Is.InRange(4f, 9f), "Missing or clipped moon");
+                        if (phase == 4)
+                            Assert.That(horizontal, Is.EqualTo(vertical).Within(2 * pixel));
+                        else
+                        {
+                            // Both gibbous phases illuminate (1 + cos(45°)) / 2
+                            // of the equator. Their dark sides face opposite ways.
+                            Assert.That(horizontal / vertical, Is.EqualTo(.85355f).Within(.045f));
+                            Assert.That((right + left) * (4 - phase), Is.GreaterThan(pixel));
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(frame);
+                Object.Destroy(host);
+                Object.Destroy(sky);
+                if (save) System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "Moon.csv"), csv.ToString());
+            }
+        }
+
         [UnityTest]
         public IEnumerator DisabledOrReplacedWorldHasNoOldHeatSourcesOrLightSlots()
         {
