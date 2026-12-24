@@ -30,7 +30,7 @@ Water · Still Freshwater, 1–4 blocks deep
 
 Light · 3–6
 
-Growth · 3 stages, checked every 60 seconds in suitable conditions
+Growth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.
 
 Harvest · By hand
 

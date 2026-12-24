@@ -36,17 +36,18 @@ def text(s, x, y, size=11, font=BODY, color=INK, align="left"):
     draw[align](x, H - y, s)
 
 
-def block(s, x, y, w, size=11, leading=14, font=BODY, color=INK):
+def block(s, x, y, w, size=11, leading=14, font=BODY, color=INK, *, measure_only=False):
     line = ""
     for word in s.split():
         new = (line + " " + word).strip()
         if pdfmetrics.stringWidth(new, font, size) > w:
             assert line, word
-            text(line, x, y, size, font, color)
+            if not measure_only:
+                text(line, x, y, size, font, color)
             line, y = word, y + leading
         else:
             line = new
-    if line:
+    if line and not measure_only:
         text(line, x, y, size, font, color)
     return y + leading
 

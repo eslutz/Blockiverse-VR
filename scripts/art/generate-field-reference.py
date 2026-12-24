@@ -257,16 +257,25 @@ def recipe(e, x, y):
     note, makes, inputs, *other = e["body"].split("\n\nUsed to make")[0].split("\n\n")
     assert makes.startswith("Makes ") and inputs.startswith("Ingredients\n"), slug
     title_fit(makes, x + 55, y + 43, 197, 10.8, BOLD, BRASS)
-    end = block(note, x + 13, y + 66, 235, 11.2, 13, BODY)
-    assert end < y + 109, (slug, end - y)
-    line(x + 13, y + 103, x + 249, y + 103)
     rows = inputs.splitlines()[1:]
     assert len(rows) <= 4, slug
+    # Reserve the stack links and any station requirement before fitting the
+    # note. Long names and narrow glyphs make character counts unreliable.
+    last_baseline = 164 if other else 182
+    for size, leading in ((11.2, 13), (10.5, 12), (9.6, 11)):
+        end = block(note, x + 12, y + 62, 238, size, leading, BODY, measure_only=True)
+        divider = max(103, end - y - 2)
+        if divider + 19 + 18 * (len(rows) - 1) <= last_baseline:
+            break
+    else:
+        raise ValueError(f"Recipe card does not fit {slug}")
+    block(note, x + 12, y + 62, 238, size, leading, BODY)
+    line(x + 13, y + divider, x + 249, y + divider)
     for j, row in enumerate(rows):
         ingredient, quantity = row.rsplit(" ×", 1)
         rec = source(ingredient)
         target = rec["slug"]
-        dy = y + 122 + j * 18
+        dy = y + divider + 19 + j * 18
         color = BRASS if rec["category"] == "Recipes" else GREEN
         title_fit(ingredient, x + 13, dy, 171, 11.6, BOLD, INK)
         text("×" + quantity, x + 209, dy, 11.6, BOLD, GREEN, "right")
@@ -418,7 +427,7 @@ def overview(e):
         y += 108
     assert y < 747, y
     text(
-        "Start with a shallow bed. Check it again after a minute in good light.",
+        "Start with a shallow bed in good light. Check it again after two minutes.",
         36,
         726,
         13,

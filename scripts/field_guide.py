@@ -293,7 +293,8 @@ class Guide:
             )
         info += [
             "Light · " + bounds(g["light"], g["maxLight"]),
-            f"Growth · {self.data['stages']} stages, checked every {self.data['interval']} seconds in suitable conditions",
+            f"Growth · {self.data['stages']} stages. In suitable conditions, growth is checked every "
+            f"{self.data['interval']} seconds in new worlds or {self.data['legacyInterval']} seconds on the original calendar.",
             "Harvest · " + self.tool(g, True),
             "Yield · "
             + self.link(g["product"])
