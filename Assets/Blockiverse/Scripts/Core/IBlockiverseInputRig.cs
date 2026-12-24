@@ -12,7 +12,7 @@ namespace Blockiverse.Core
     // Exclusive menus take both rays until the router returns control to the world.
     public interface IWorldPanelInput
     {
-        void SetWorldPanelAccess(bool left, bool right);
+        void SetWorldPanelAccess(bool left, bool right, Collider surface = null);
     }
 
     public interface IControllerContext

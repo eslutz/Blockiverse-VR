@@ -116,7 +116,7 @@ namespace Blockiverse.Networking
 
         void ClearPopulationSession()
         {
-            ResetRest();
+            ResetRest(leavingSession: true);
             populationKeys.Clear();
             populationClients.Clear();
             ResetGardens();
@@ -291,7 +291,7 @@ namespace Blockiverse.Networking
             populationClients[observation.Key] = id;
         }
 
-        bool TryObserve(ulong id, bool trackMotion, out NpcPlayer player)
+        bool TryObserve(ulong id, bool trackMotion, out NpcPlayer player, bool? strikeLeft = null)
         {
             player = default;
             if (!TryResolveClientHead(id, out Pose head) || !Finite(head.position) ||
@@ -299,12 +299,19 @@ namespace Blockiverse.Networking
             var feet = FeetBelow(populationWorld, ToBlockPosition(head.position));
             bool local = id == ResolveLocalClientId();
             var bag = GetInventory(id);
-            int slot = local ? selectedHotbarSlotIndex : -1;
+            bool IsLight(int index) => index >= 0 && index < bag.HotbarSlotCount &&
+                (bag.GetSlot(index).ItemId == ItemId.Glowwick || bag.GetSlot(index).ItemId == ItemId.LumenLamp);
+            bool left = LocalToolHandIsLeft;
+            bool useOther = local && OtherHandTracked && (!LocalToolHandTracked || !IsLight(HandSlot(left))) &&
+                IsLight(HandSlot(!left));
+            if (useOther) left = !left;
+            int equipped = local ? HandSlot(strikeLeft ?? focusLeft) : -1;
+            int slot = local ? HandSlot(left) : -1;
             Pose grip = default;
             bool tracked = false;
-            if (local && LocalToolHandTracked && localTrackedHead != null && localTrackedHead.parent != null)
+            if (local && (LocalToolHandTracked || useOther) && localTrackedHead != null && localTrackedHead.parent != null)
             {
-                var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, LocalToolHandIsLeft);
+                var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, left);
                 tracked = BlockiverseNetworkAvatarRig.IsControllerTracked(controller);
                 if (tracked) grip = new Pose(controller.position, controller.rotation);
             }
@@ -314,6 +321,19 @@ namespace Blockiverse.Networking
                 if (manager == null || !manager.ConnectedClients.TryGetValue(id, out var client) || client.PlayerObject == null ||
                     !client.PlayerObject.TryGetComponent<BlockiverseNetworkAvatarRig>(out var rig)) return false;
                 tracked = rig.TryEquippedPose(out slot, out grip);
+                bool secondary = strikeLeft.HasValue && strikeLeft.Value != rig.EquippedToolIsLeft;
+                if (tracked && !secondary) equipped = slot;
+                if (secondary || !tracked || !IsLight(slot))
+                {
+                    bool otherTracked = rig.TryEquippedPose(out int other, out var otherGrip, other: true);
+                    if (secondary && otherTracked) equipped = other;
+                    if (otherTracked && (!tracked || !IsLight(slot)))
+                    {
+                        tracked = true;
+                        slot = other;
+                        grip = otherGrip;
+                    }
+                }
                 if (!tracked) slot = -1;
             }
             int emission = 0;
@@ -345,7 +365,7 @@ namespace Blockiverse.Networking
             bool moving = previousHead.TryGetValue(id, out var last) && (head.position - last).sqrMagnitude > .0225f;
             if (trackMotion) previousHead[id] = head.position;
             var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
-            player = new NpcPlayer(PopulationKey(id), feet, bag, slot, forward.x, forward.z, socket, emission, moving,
+            player = new NpcPlayer(PopulationKey(id), feet, bag, equipped, forward.x, forward.z, socket, emission, moving,
                 local && AdultSoloAvailable);
             return true;
         }
@@ -379,17 +399,17 @@ namespace Blockiverse.Networking
 
         public bool TryInteractNpc(int id, NpcRequest request) => TryInteractNpc(id, request, out _);
 
-        public bool TryInteractNpc(int id, NpcRequest request, out NpcResult reply)
+        public bool TryInteractNpc(int id, NpcRequest request, out NpcResult reply, bool? strikeLeft = null)
         {
             reply = default;
             if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Last) return false;
             if (IsActiveClientOnly())
             {
-                if (!SendNpcRequest(id, request)) return false;
+                if (!SendNpcRequest(id, request, strikeLeft)) return false;
                 if (request == NpcRequest.Strike) nextPredictedStrike = ResolveWorldTick() + StrikeRules.CooldownTicks;
                 return true;
             }
-            NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request);
+            NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request, strikeLeft);
             reply = new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged,
                 ReplyActor(id, request), result.Detail);
             NpcFeedback?.Invoke(reply);
@@ -400,10 +420,10 @@ namespace Blockiverse.Networking
         // reply belongs to no speaker; the journal waits for actor 0 (NpcJournalController.SendGear).
         static int ReplyActor(int id, NpcRequest request) => request == NpcRequest.EquipGuard ? 0 : id;
 
-        NpcResult ProcessNpcRequest(ulong client, int id, NpcRequest request)
+        NpcResult ProcessNpcRequest(ulong client, int id, NpcRequest request, bool? strikeLeft)
         {
             if (population == null || worldManager?.GameMode != WorldGameMode.Survival || populationWorld != worldManager.World ||
-                !TryObserve(client, false, out var observation))
+                !TryObserve(client, false, out var observation, strikeLeft))
                 return NpcResult.No("Wait for a tracked player pose.");
             var result = population.Request(observation, id, request);
             // A solo journal pauses the simulation clock. Show care and party

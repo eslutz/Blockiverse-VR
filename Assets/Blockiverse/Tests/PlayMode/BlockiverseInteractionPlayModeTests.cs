@@ -11,6 +11,7 @@ using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -18,24 +19,10 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class BlockiverseInteractionPlayModeTests : InputTestFixture
+    public sealed class BlockiverseInteractionPlayModeTests : BlockiverseInputPlayModeFixture
     {
         static readonly MethodInfo CreativeInputBridgeUpdateMethod =
             typeof(BlockiverseCreativeInputBridge).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic);
-
-        [SetUp]
-        public override void Setup()
-        {
-            base.Setup();
-            BlockiverseRuntimeState.Reset();
-        }
-
-        [TearDown]
-        public override void TearDown()
-        {
-            BlockiverseRuntimeState.Reset();
-            base.TearDown();
-        }
 
         [UnityTest]
         public IEnumerator ActivePanelOwnsTheRayThroughNearerObjectsThenRestoresWorldHits()
@@ -265,7 +252,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator BothReticlesFollowTheSameSampleThroughPanelWorldAndMiss()
+        public IEnumerator OnlyFocusedReticleFollowsTheSameSampleThroughPanelWorldAndMiss()
         {
             var root = new GameObject("Pointer rig");
             var panel = new GameObject("Panel") { layer = BlockiverseProject.PanelLayerIndex };
@@ -314,6 +301,11 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     foreach (var role in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
                     {
+                        rig.SetPreviewHand(role);
+                        yield return null;
+                        yield return null;
+                        var peer = role == BlockiverseControllerRole.Left ? rightDot : leftDot;
+                        if (peer != null) Assert.That(peer.activeSelf, Is.False, "Inactive hand left a duplicate mark");
                         var ray = role == BlockiverseControllerRole.Left ? left : right;
                         var surface = role == BlockiverseControllerRole.Left ? leftTarget : rightTarget;
                         bool inPanel = surface == panel;
@@ -498,22 +490,8 @@ namespace Blockiverse.Tests.PlayMode
         }
     }
 
-    public sealed class BlockiverseInteractionInputPlayModeTests : InputTestFixture
+    public sealed class BlockiverseInteractionInputPlayModeTests : BlockiverseInputPlayModeFixture
     {
-        [SetUp]
-        public override void Setup()
-        {
-            base.Setup();
-            BlockiverseRuntimeState.Reset();
-        }
-
-        [TearDown]
-        public override void TearDown()
-        {
-            BlockiverseRuntimeState.Reset();
-            base.TearDown();
-        }
-
         [UnityTest]
         public IEnumerator LeftGripIsTakeAndNeverOpensAMenu()
         {
@@ -577,7 +555,11 @@ namespace Blockiverse.Tests.PlayMode
                     var obj = new GameObject(left ? "Left" : "Right");
                     obj.transform.SetParent(root.transform, false);
                     obj.transform.position = new Vector3(x + .5f, 3.5f, 2.5f);
-                    var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(obj);
+                    // Match the generated rig. Its mediator stays enabled when focus
+                    // hides the child interactor, so it can enable it again.
+                    var child = new GameObject("Interaction ray");
+                    child.transform.SetParent(obj.transform, false);
+                    var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(child);
                     ray.raycastMask = BlockiverseProject.InteractionLayerMask;
                     obj.AddComponent<BlockiverseLocomotionRayMediator>().Configure(rig, null, ray, null,
                         left ? BlockiverseControllerRole.Left : BlockiverseControllerRole.Right);
@@ -602,12 +584,22 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 foreach (var role in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
                 {
+                    rig.SetPreviewHand(role);
+                    yield return null;
+                    yield return null;
                     var ray = bridge.RayFor(role);
                     Assert.That(ray, Is.Not.Null, role.ToString());
                     Assert.That(ray.TryGetCurrent3DRaycastHit(out var sample), Is.True, role.ToString());
                     Assert.That(bridge.ReadAim(role).Outline, Is.EqualTo(role == BlockiverseControllerRole.Left ? l : r),
                         $"{role} on {sample.collider}, at {sample.point}, direction {ray.transform.forward}");
                 }
+                Press(pad.leftTrigger);
+                yield return null;
+                Assert.That(rig.ActingHand, Is.EqualTo(BlockiverseControllerRole.Left));
+                Assert.That(world.GetBlock(leftPlaced), Is.EqualTo(BlockRegistry.Air));
+                Release(pad.leftTrigger);
+                yield return null;
+                yield return null;
                 Press(pad.leftTrigger);
                 yield return null;
                 Release(pad.leftTrigger);
@@ -617,24 +609,51 @@ namespace Blockiverse.Tests.PlayMode
                 Press(pad.rightTrigger);
                 yield return null;
                 Release(pad.rightTrigger);
+                Assert.That(world.GetBlock(rightPlaced), Is.EqualTo(BlockRegistry.Air));
+                yield return null;
+                yield return null;
+                Press(pad.rightTrigger);
+                yield return null;
+                Release(pad.rightTrigger);
                 Assert.That(world.GetBlock(rightPlaced), Is.EqualTo(BlockRegistry.LooseLoam));
                 Assert.That(rig.ActingHand, Is.EqualTo(BlockiverseControllerRole.Right));
                 rig.PanelOwnsInput = true;
-                Press(pad.leftShoulder);
-                Press(pad.rightShoulder);
+                // Both shoulders share a state byte. Queue them atomically for the
+                // next player-loop input update so WasPressedThisFrame sees the edge.
+                InputSystem.QueueStateEvent(pad, new GamepadState()
+                    .WithButton(GamepadButton.LeftShoulder).WithButton(GamepadButton.RightShoulder));
                 yield return null;
                 rig.PanelOwnsInput = false;
                 yield return null;
                 Assert.That(world.GetBlock(l), Is.EqualTo(BlockRegistry.MeadowTurf));
                 Assert.That(world.GetBlock(r), Is.EqualTo(BlockRegistry.MeadowTurf));
-                Release(pad.leftShoulder);
-                Release(pad.rightShoulder);
+                InputSystem.QueueStateEvent(pad, new GamepadState());
                 yield return null;
-                Press(pad.rightShoulder);
+                InputSystem.QueueStateEvent(pad, new GamepadState()
+                    .WithButton(GamepadButton.LeftShoulder).WithButton(GamepadButton.RightShoulder));
+                yield return null;
+                Assert.That(world.GetBlock(l), Is.EqualTo(BlockRegistry.MeadowTurf), "Existing focus wins a tie");
+                const BlockiverseControllerRole owner = BlockiverseControllerRole.Right;
+                var resolved = bridge.ReadAim(owner);
+                Assert.That(rig.PointerHand, Is.EqualTo(owner), "A simultaneous press cannot steal focus.");
+                Assert.That(rig.CanPoint(owner), Is.True, "The neutral sample after closing UI rearms the pointer.");
+                Assert.That(rig.TakeHeld(owner), Is.True, "Both Grip bindings receive the same physical frame.");
+                Assert.That(resolved.Context.TakeTarget, Is.EqualTo(r),
+                    $"Contact {resolved.HitPoint}, action {resolved.Decision.Grip}, focused {rig.PointerHand}");
+                Assert.That(resolved.Decision.Grip, Is.EqualTo(TakeVerb.Break));
+                Assert.That(world.GetBlock(r), Is.EqualTo(BlockRegistry.Air),
+                    $"Action edge {actions.FindActionMap(BlockiverseInputActionNames.RightHandMap).FindAction(BlockiverseInputActionNames.Activate).WasPressedThisFrame()}, accepted {controller.LastMutationResult.Accepted}");
+                InputSystem.QueueStateEvent(pad, new GamepadState());
+                yield return null;
+                Press(pad.leftShoulder);
+                yield return null;
+                Release(pad.leftShoulder);
+                Assert.That(world.GetBlock(l), Is.EqualTo(BlockRegistry.MeadowTurf), "Grip transfer cannot mine");
+                yield return null;
+                yield return null;
                 Press(pad.leftShoulder);
                 yield return null;
                 Assert.That(world.GetBlock(l), Is.EqualTo(BlockRegistry.Air));
-                Assert.That(world.GetBlock(r), Is.EqualTo(BlockRegistry.Air));
                 Assert.That(rig.ActingHand, Is.EqualTo(BlockiverseControllerRole.Left));
             }
             finally

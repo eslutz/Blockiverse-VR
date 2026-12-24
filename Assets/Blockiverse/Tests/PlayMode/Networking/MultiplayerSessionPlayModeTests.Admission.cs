@@ -12,6 +12,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
 {
     public sealed partial class MultiplayerSessionPlayModeTests
     {
+        static void PublishInventory(MultiplayerSurvivalSync server, ulong client) =>
+            typeof(MultiplayerSurvivalSync).GetMethod("SendInventorySnapshot",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(server, new object[] { client });
+
         [UnityTest]
         public IEnumerator JoiningWaitsForTheInventoryEvenWhenTerrainArrivesFirst()
         {
@@ -79,9 +84,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     inventory.SharedCrateInventory.GetSlot(1).Equals(stack),
                 "Guest did not receive the shared crate.");
             server.GetInventory(guest.LocalClientId).SetSlot(4, stack);
-            typeof(MultiplayerSurvivalSync).GetMethod("SendInventorySnapshot",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .Invoke(server, new object[] { guest.LocalClientId });
+            PublishInventory(server, guest.LocalClientId);
             yield return WaitFor(() => inventory.LocalInventory.GetSlot(4).Equals(stack),
                 "The bandages did not arrive on the guest.");
             inventory.SetSelectedHotbarSlot(4);

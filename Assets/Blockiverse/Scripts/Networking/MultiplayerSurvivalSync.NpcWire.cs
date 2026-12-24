@@ -234,16 +234,17 @@ namespace Blockiverse.Networking
             }
         }
 
-        bool SendNpcRequest(int id, NpcRequest request)
+        bool SendNpcRequest(int id, NpcRequest request, bool? strikeLeft)
         {
             if (!ReadyForNpcs) return false;
-            using var w = new FastBufferWriter(13, Allocator.Temp);
+            using var w = new FastBufferWriter(14, Allocator.Temp);
             if (++nextNpcRequest == 0) nextNpcRequest++;
             lastRequestedActor = ReplyActor(id, request);
             w.WriteValueSafe(nextNpcRequest);
             w.WriteValueSafe(worldManager.World.Seed);
             w.WriteValueSafe(id);
             w.WriteByteSafe((byte)request);
+            w.WriteByteSafe((byte)(strikeLeft.HasValue ? strikeLeft.Value ? 1 : 2 : 0));
             ResolveNetworkManager().CustomMessagingManager.SendNamedMessage(RequestMessage, NetworkManager.ServerClientId, w);
             return true;
         }
@@ -251,7 +252,7 @@ namespace Blockiverse.Networking
         void ReceiveNpcRequest(ulong client, FastBufferReader r)
         {
             if (!CanProcessHostRequests() || client == ResolveLocalClientId() || !CanShareInventoryWith(client) ||
-                r.Length - r.Position != 13 || populationWorld == null) return;
+                r.Length - r.Position != 14 || populationWorld == null) return;
             if (!hostCommandRateLimiter.TryConsume(client, HostCommandTimeSeconds))
             {
                 NoteViolation(client, "population command flood");
@@ -261,10 +262,12 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out int seed);
             r.ReadValueSafe(out int id);
             r.ReadByteSafe(out byte kind);
+            r.ReadByteSafe(out byte hand);
+            if (hand > 2 || (hand != 0 && kind != (byte)NpcRequest.Strike)) return;
             if (serial == 0 || seed != populationWorld.Seed || kind > (byte)NpcRequest.Last ||
                 (npcSequences.TryGetValue(client, out uint last) && unchecked((int)(serial - last)) <= 0)) return;
             npcSequences[client] = serial;
-            var result = ProcessNpcRequest(client, id, (NpcRequest)kind);
+            var result = ProcessNpcRequest(client, id, (NpcRequest)kind, hand == 0 ? (bool?)null : hand == 1);
             string line = result.Text ?? string.Empty;
             if (line.Length > MaxNpcLine) line = line.Substring(0, MaxNpcLine);
             using var w = new FastBufferWriter(16 + 4 * MaxNpcLine, Allocator.Temp);

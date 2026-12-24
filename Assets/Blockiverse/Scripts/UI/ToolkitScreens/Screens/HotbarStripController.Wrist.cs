@@ -78,6 +78,7 @@ namespace Blockiverse.UI
 
         void Dismiss()
         {
+            Source?.SetWristPointer(null);
             launcher.Close();
             popup?.AddToClassList("hb-closed");
             RefreshInputCollider();
@@ -109,16 +110,18 @@ namespace Blockiverse.UI
                 ResetPointerEntry();
                 popup.RemoveFromClassList("hb-closed");
                 InteractionLearning.Complete(Lesson.Wrist);
+                input.SetWristPointer(launcher.InFront ? null :
+                    launcher.Summoner == Role.Left ? Role.Right : Role.Left);
                 input.SignalWrist(launcher.Summoner);
                 PlayFeedback(BlockiverseAudioCue.WristOpen);
                 Refresh();
                 RefreshStatus(true);
+                transform.SetPositionAndRotation(launcher.Anchor.position, launcher.Anchor.rotation);
+                transform.localScale = Vector3.one * (WorldSpaceUiPlacementController.BasePanelScale * launcher.Size);
                 RefreshInputCollider();
+                Physics.SyncTransforms();
             }
-            transform.SetPositionAndRotation(launcher.Anchor.position, launcher.Anchor.rotation);
-            transform.localScale = Vector3.one * (WorldSpaceUiPlacementController.BasePanelScale * launcher.Size);
-            UpdateWorldPanelAccess(input, launcher.CanPoint(Role.Left, left), left.Aim,
-                launcher.CanPoint(Role.Right, right), right.Aim);
+            UpdateWorldPanelAccess(input, launcher.CanPoint(Role.Left, left), launcher.CanPoint(Role.Right, right));
             if (Time.unscaledTime >= refreshAt) RefreshStatus(false);
         }
 
@@ -294,7 +297,7 @@ namespace Blockiverse.UI
                 slots[i].EnableInClassList(OccupiedClass, i < count);
                 slotCounts[i].AddToClassList(CountHiddenClass);
                 string id = RecentId(i);
-                slotActions[i]?.Bind(id);
+                slotActions[i]?.Bind((id, default));
                 var art = id != null && iconLibrary != null ? iconLibrary.ResolveArtwork(id) : default;
                 JournalItemArt.Apply(slotIcons[i], art);
                 lastValid[i] = false;

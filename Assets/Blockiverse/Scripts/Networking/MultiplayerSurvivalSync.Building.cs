@@ -288,7 +288,7 @@ namespace Blockiverse.Networking
             uint requestId,
             BlockPosition position,
             int equippedSlotIndex,
-            bool sendResponse)
+            bool sendResponse, HandSelection selection = default)
         {
             ReceivedBucketRequestCount++;
 
@@ -301,7 +301,8 @@ namespace Blockiverse.Networking
 
             VoxelWorld world = ResolveWorld();
             BlockId target = world.Contains(position) ? world.GetBlock(position) : BlockRegistry.Air;
-            if (held.IsEmpty || !BlockUseRules.CanFill(held.ItemId, target, out var filledBucket))
+            if (held.IsEmpty || !BlockUseRules.CanFill(held.ItemId, target, out var filledBucket) ||
+                sendResponse && !BucketInHand(clientId, inventory, equippedSlotIndex, selection))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.FillBucket,
@@ -327,6 +328,7 @@ namespace Blockiverse.Networking
                 return result;
             }
 
+            if (sendResponse) CommitEquipment(clientId, inventory, selection);
             inventory.SetSlot(equippedSlotIndex, new ItemStack(filledBucket, 1));
 
             AcceptedBucketCount++;
@@ -337,12 +339,16 @@ namespace Blockiverse.Networking
             return PublishInventoryChange(clientId, accepted, sendResponse);
         }
 
+        bool BucketInHand(ulong client, Inventory inventory, int slot, in HandSelection selection) =>
+            (selection.Left == slot || selection.Right == slot) &&
+            CheckEquipment(client, inventory, selection) == SelectionState.Current;
+
         SurvivalCommandResult ProcessHostPourBucket(
             ulong clientId,
             uint requestId,
             BlockPosition position,
             int equippedSlotIndex,
-            bool sendResponse)
+            bool sendResponse, HandSelection selection = default)
         {
             ReceivedBucketRequestCount++;
 
@@ -355,7 +361,8 @@ namespace Blockiverse.Networking
 
             VoxelWorld world = ResolveWorld();
             if (held.IsEmpty || !BlockUseRules.CanPour(held.ItemId,
-                world.Contains(position) && world.GetBlock(position) == BlockRegistry.Air, out var fluid))
+                world.Contains(position) && world.GetBlock(position) == BlockRegistry.Air, out var fluid) ||
+                sendResponse && !BucketInHand(clientId, inventory, equippedSlotIndex, selection))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.PourBucket,
@@ -381,6 +388,7 @@ namespace Blockiverse.Networking
                 return result;
             }
 
+            if (sendResponse) CommitEquipment(clientId, inventory, selection);
             inventory.SetSlot(equippedSlotIndex, new ItemStack(ItemId.EmptyBucket, 1));
 
             AcceptedBucketCount++;

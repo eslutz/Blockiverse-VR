@@ -167,36 +167,22 @@ namespace Blockiverse.UI
         readonly List<VisualElement> inputSurfaces = new();
         Vector3 defaultPanelSize, defaultPanelCenter;
         bool surfaceReady = true;
-        bool leftReady, rightReady;
         IWorldPanelInput worldPanelInput;
 
-        protected void UpdateWorldPanelAccess(IWorldPanelInput input,
-            bool left, in Ray leftRay, bool right, in Ray rightRay)
+        // A held world action remains ineligible until release. A free hand
+        // can already be pointing at the document when it appears. Masking
+        // that hit until the ray leaves would draw a world dot over the panel.
+        // Let XRI resolve the same collider for hover, reticle and selection.
+        protected void UpdateWorldPanelAccess(IWorldPanelInput input, bool left, bool right)
         {
             if (worldPanelInput != input) ResetPointerEntry();
             worldPanelInput = input;
-            input.SetWorldPanelAccess(
-                EnterWhenClear(BlockiverseControllerRole.Left, left, leftRay),
-                EnterWhenClear(BlockiverseControllerRole.Right, right, rightRay));
-        }
-
-        // A surface that appears during play must not take an existing press.
-        // Wait for the free ray to clear the actual input box. This only arms
-        // the interactor. XRI still owns every hover, hit and press.
-        bool EnterWhenClear(BlockiverseControllerRole hand, bool eligible, in Ray ray)
-        {
-            ref bool ready = ref (hand == BlockiverseControllerRole.Left ? ref leftReady : ref rightReady);
-            if (!eligible || panelCollider is not BoxCollider { enabled: true } box)
-                return ready = false;
-            if (ready) return true;
-            var toLocal = box.transform.worldToLocalMatrix;
-            var local = new Ray(toLocal.MultiplyPoint3x4(ray.origin), toLocal.MultiplyVector(ray.direction));
-            return ready = !new Bounds(box.center, box.size).IntersectRay(local);
+            bool available = panelCollider != null && panelCollider.enabled;
+            input.SetWorldPanelAccess(available && left, available && right, available ? panelCollider : null);
         }
 
         protected void ResetPointerEntry()
         {
-            leftReady = rightReady = false;
             worldPanelInput?.SetWorldPanelAccess(false, false);
             worldPanelInput = null;
         }

@@ -97,13 +97,16 @@ namespace Blockiverse.Networking
 
         internal struct EquippedTool : INetworkSerializable
         {
-            public FixedString64Bytes Id;
+            public FixedString64Bytes Id, OtherId;
+            public bool OtherHidden;
             public bool Left;
             public bool Hidden;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Id);
+                serializer.SerializeValue(ref OtherId);
+                serializer.SerializeValue(ref OtherHidden);
                 serializer.SerializeValue(ref Left);
                 serializer.SerializeValue(ref Hidden);
             }
@@ -116,7 +119,10 @@ namespace Blockiverse.Networking
         byte remoteTrackedHands;
         float remoteBodyHeight;
         CharacterController localBody;
-        int requestedToolSlot = -1;
+        int requestedToolSlot = -1, requestedOtherSlot = -1;
+        int lastOtherSlot = int.MinValue;
+        ulong lastEquipmentRevision, lastSelectionGeneration;
+        bool requestedOtherHidden, lastOtherHidden;
         bool requestedToolLeft, requestedToolHidden;
         int lastSentToolSlot = int.MinValue;
         bool lastSentToolLeft, lastSentToolHidden;
@@ -127,6 +133,8 @@ namespace Blockiverse.Networking
         public string EquippedToolId { get; private set; }
         public bool EquippedToolIsLeft => equippedTool.Left;
         public bool EquippedToolHidden => equippedTool.Hidden;
+        public string OtherToolId { get; private set; }
+        public bool OtherToolHidden => equippedTool.OtherHidden;
         bool RemotePoseExpired => (float)PoseTimeSeconds - LastRemotePoseTime > stalenessThreshold;
         public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale && !RemotePoseExpired;
 
@@ -195,7 +203,7 @@ namespace Blockiverse.Networking
             survivalSync = NetworkManager.GetComponent<MultiplayerSurvivalSync>();
             authGate = IsServer ? NetworkManager.GetComponent<BlockiverseServerAuthGate>() : null;
             poseRate.Clear();
-            requestedToolSlot = -1;
+            requestedToolSlot = requestedOtherSlot = -1;
             remoteTrackedHands = 0;
             remoteBodyHeight = 0f;
             lastSentToolSlot = int.MinValue;
@@ -241,6 +249,7 @@ namespace Blockiverse.Networking
         {
             equippedTool = current;
             EquippedToolId = current.Id.Length == 0 ? null : current.Id.ToString();
+            OtherToolId = current.OtherId.Length == 0 ? null : current.OtherId.ToString();
         }
 
         // NGO synchronizes the avatar as soon as the transport connects, before a dedicated
@@ -277,36 +286,69 @@ namespace Blockiverse.Networking
             if (survivalSync == null)
                 return;
 
-            if (IsOwner && IsClient)
+            if (IsOwner && IsClient && !survivalSync.AwaitingEquipment)
             {
-                int slot = survivalSync.SelectedHotbarSlotIndex;
+                ulong revision = survivalSync.EquipmentRevision;
+                ulong generation = survivalSync.SelectionGeneration;
+                bool left = survivalSync.LocalToolHandIsLeft;
+                int slot = survivalSync.HandSlot(left);
+                int other = survivalSync.HandSlot(!left);
                 bool hidden = !survivalSync.LocalToolHandTracked;
-                bool left = slot >= 0 && survivalSync.LocalToolHandIsLeft;
-                if (slot != lastSentToolSlot || left != lastSentToolLeft || hidden != lastSentToolHidden)
+                bool otherHidden = !survivalSync.OtherHandTracked;
+                if (slot != lastSentToolSlot || left != lastSentToolLeft || hidden != lastSentToolHidden ||
+                    other != lastOtherSlot || otherHidden != lastOtherHidden || revision != lastEquipmentRevision ||
+                    generation != lastSelectionGeneration)
                 {
                     lastSentToolSlot = slot;
                     lastSentToolLeft = left;
                     lastSentToolHidden = hidden;
-                    SubmitToolSlotRpc(slot, left, hidden);
+                    lastOtherSlot = other;
+                    lastOtherHidden = otherHidden;
+                    lastEquipmentRevision = revision;
+                    lastSelectionGeneration = generation;
+                    SubmitToolSlotRpc(slot, left, hidden, other, otherHidden, revision, generation);
                 }
             }
 
-            if (!IsServer)
-                return;
-
-            string id = requestedToolSlot >= 0 && (authGate == null || authGate.IsClientAuthorized(OwnerClientId))
+            if (!IsServer) return;
+            bool allowed = authGate == null || authGate.IsClientAuthorized(OwnerClientId);
+            if (allowed && !IsOwner)
+            {
+                InventorySlotsFromAuthority();
+            }
+            string id = allowed && requestedToolSlot >= 0
                 ? survivalSync.ResolveEquippedItemId(OwnerClientId, requestedToolSlot) : null;
-            bool showLeft = id != null && requestedToolLeft;
-            if (id == EquippedToolId && showLeft == EquippedToolIsLeft && requestedToolHidden == EquippedToolHidden)
-                return;
-            ApplyEquippedTool(new EquippedTool { Id = new FixedString64Bytes(id ?? string.Empty), Left = showLeft, Hidden = requestedToolHidden });
+            string secondary = allowed && requestedOtherSlot >= 0
+                ? survivalSync.ResolveEquippedItemId(OwnerClientId, requestedOtherSlot) : null;
+            if (id == EquippedToolId && requestedToolLeft == EquippedToolIsLeft &&
+                requestedToolHidden == EquippedToolHidden && secondary == OtherToolId &&
+                requestedOtherHidden == OtherToolHidden) return;
+            ApplyEquippedTool(new EquippedTool
+            {
+                Id = new FixedString64Bytes(id ?? string.Empty),
+                OtherId = new FixedString64Bytes(secondary ?? string.Empty),
+                Left = requestedToolLeft, Hidden = requestedToolHidden, OtherHidden = requestedOtherHidden
+            });
             foreach (ulong recipient in NetworkManager.ConnectedClientsIds)
                 SendEquipmentTo(recipient);
         }
 
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void SubmitToolSlotRpc(int slot, bool left, bool hidden)
+        void InventorySlotsFromAuthority()
         {
+            var bag = survivalSync.GetInventory(OwnerClientId);
+            if (!bag.HasHandSelection) return;
+            requestedToolSlot = requestedToolLeft ? bag.LeftSlot : bag.RightSlot;
+            requestedOtherSlot = requestedToolLeft ? bag.RightSlot : bag.LeftSlot;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitToolSlotRpc(int slot, bool left, bool hidden, int other, bool otherHidden, ulong revision, ulong generation)
+        {
+            if (survivalSync == null || (authGate != null && !authGate.IsClientAuthorized(OwnerClientId))) return;
+            if (!survivalSync.TryAcceptEquipment(OwnerClientId, revision, generation,
+                left ? slot : other, left ? other : slot)) return;
+            requestedOtherSlot = other;
+            requestedOtherHidden = otherHidden;
             requestedToolSlot = slot;
             requestedToolLeft = left;
             requestedToolHidden = hidden;
@@ -539,25 +581,27 @@ namespace Blockiverse.Networking
         internal static Transform FindController(Transform parent, bool left) =>
             parent.Find(left ? LeftControllerName : RightControllerName);
 
-        internal bool TryEquippedPose(out int slot, out Pose grip)
+        internal bool TryEquippedPose(out int slot, out Pose grip, bool other = false)
         {
-            slot = requestedToolSlot;
+            bool left = requestedToolLeft != other;
+            slot = other ? requestedOtherSlot : requestedToolSlot;
             grip = default;
-            if (slot < 0 || !TryResolveRemoteSwing(requestedToolLeft, slot, true, out var head, out var hand) ||
+            if (slot < 0 || !TryResolveRemoteSwing(left, slot, out var head, out var hand) ||
                 (hand - head).sqrMagnitude > 2.25f) return false;
-            var rotation = requestedToolLeft ? targetRemotePose.LeftHandLocalRotation : targetRemotePose.RightHandLocalRotation;
+            var rotation = left ? targetRemotePose.LeftHandLocalRotation : targetRemotePose.RightHandLocalRotation;
             grip = new Pose(hand, targetRemotePose.RootRotation * rotation);
             return true;
         }
 
-        internal bool TryResolveRemoteSwing(bool left, int slot, bool tool, out Vector3 head, out Vector3 hand)
+        internal bool TryResolveRemoteSwing(bool left, int slot, out Vector3 head, out Vector3 hand)
         {
             head = hand = default;
             // Rendering may continue interpolating through a short network stall.
             // Interaction needs a recent authenticated sample, never the displayed fallback.
             if (!isActiveAndEnabled || !HasFreshRemotePose || (float)PoseTimeSeconds - LastRemotePoseTime > .25f ||
                 (remoteTrackedHands & (left ? LeftTracked : RightTracked)) == 0 ||
-                requestedToolHidden || requestedToolSlot != slot || (tool && requestedToolLeft != left))
+                (left == requestedToolLeft ? requestedToolHidden || requestedToolSlot != slot :
+                    requestedOtherHidden || requestedOtherSlot != slot))
                 return false;
             var pose = targetRemotePose;
             head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;

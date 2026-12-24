@@ -75,6 +75,12 @@ namespace Blockiverse.Networking
             if (c.Creative && c.Armed) return c.Block.HasValue ? UseVerb.ApplyTool : UseVerb.None;
             var held = c.Held;
             var id = held.IsEmpty ? ItemId.None : held.ItemId;
+            // Deliberate feeding is a use of the food in this hand. All other food
+            // gestures resolve here, so the hint and the action cannot disagree.
+            bool feeding = c.Actor is { } animal && animal.Kind.Domestic() &&
+                !c.OutsideReach && c.DistanceSquared <= 9 && NpcCatalog.Food(animal.Kind) == id;
+            if (!c.Creative && !feeding && ConsumableEffects.IsFood(id))
+                return Consumable(c, id, ref hint);
             if (!c.Creative && c.Actor is { } actor)
             {
                 var kind = actor.Kind;

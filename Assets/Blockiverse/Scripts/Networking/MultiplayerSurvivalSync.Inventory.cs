@@ -51,20 +51,23 @@ namespace Blockiverse.Networking
             }
         }
 
-        public SurvivalCommandResult TrySubmitSwapSlots(int first, int second, out bool sent) =>
-            SubmitInventoryCommand(SurvivalCommandKind.SwapSlots, first, second, 0, out sent);
+        public SurvivalCommandResult TrySubmitSwapSlots(int first, int second, out bool sent, bool equipFromPack = false) =>
+            SubmitInventoryCommand(SurvivalCommandKind.SwapSlots, first, second, 0, out sent,
+                equipFromPack ? focusLeft : (bool?)null);
 
         public SurvivalCommandResult TrySubmitDropOne(int slot, out bool sent) =>
             SubmitInventoryCommand(SurvivalCommandKind.DropItem, slot, 0, 0, out sent);
 
         public SurvivalCommandResult TrySubmitPickup(long id, out bool sent) =>
-            SubmitInventoryCommand(SurvivalCommandKind.PickupItem, -1, 0, id, out sent);
+            SubmitInventoryCommand(SurvivalCommandKind.PickupItem, -1, 0, id, out sent, focusLeft);
 
-        SurvivalCommandResult SubmitInventoryCommand(SurvivalCommandKind kind, int slot, int other, long id, out bool sent)
+        SurvivalCommandResult SubmitInventoryCommand(SurvivalCommandKind kind, int slot, int other, long id, out bool sent,
+            bool? equipLeft = null)
         {
             sent = false;
             if (!IsActiveClientOnly())
-                return CompleteLocalCommand(ProcessInventoryCommand(ResolveLocalClientId(), 0, kind, slot, other, id, false));
+                return CompleteLocalCommand(ProcessInventoryCommand(ResolveLocalClientId(), 0, kind, slot, other,
+                    id, false, equipLeft: equipLeft));
 
             if (chunkAuthoritySync != null && !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
                 return LastCommandResult = SurvivalCommandResult.Reject(kind, SurvivalCommandFailureReason.AwaitingHostWorldSnapshot);
@@ -73,16 +76,15 @@ namespace Blockiverse.Networking
             sent = SendCommandRequest(kind, requestId, (ref FastBufferWriter writer) =>
             {
                 if (kind is SurvivalCommandKind.PickupItem or SurvivalCommandKind.CollectItem)
-                {
                     writer.WriteValueSafe(id);
-                    if (kind == SurvivalCommandKind.CollectItem) writer.WriteValueSafe(slot);
-                }
                 else
                 {
                     WriteLocalSlot(ref writer, slot);
                     if (kind == SurvivalCommandKind.SwapSlots)
                         WriteLocalSlot(ref writer, other);
                 }
+                if (kind != SurvivalCommandKind.DropItem)
+                    writer.WriteByteSafe((byte)(!equipLeft.HasValue ? 0 : equipLeft.Value ? 1 : 2));
             });
             return sent ? LastCommandResult = SurvivalCommandResult.RequestSent(kind, requestId)
                 : RejectPendingCommandLimit(kind, requestId);
@@ -96,7 +98,8 @@ namespace Blockiverse.Networking
         }
 
         SurvivalCommandResult ProcessInventoryCommand(ulong clientId, uint requestId, SurvivalCommandKind kind,
-            int slot, int other, long id, bool sendResponse, ItemStack expected = default, ItemStack expectedOther = default)
+            int slot, int other, long id, bool sendResponse, ItemStack expected = default, ItemStack expectedOther = default,
+            bool? equipLeft = null, HandSelection selection = default)
         {
             if (TryRejectCommand(clientId, requestId, kind, sendResponse, out var denied))
                 return denied;
@@ -110,8 +113,13 @@ namespace Blockiverse.Networking
 
             Inventory inventory = GetInventory(clientId);
             bool automatic = kind == SurvivalCommandKind.CollectItem;
-            if (automatic && (slot < 0 || slot >= inventory.HotbarSlotCount))
-                return Reject(SurvivalCommandFailureReason.InvalidTransfer);
+            bool applySelection = false;
+            if (sendResponse && CarriesHandSelection(kind))
+            {
+                var state = CheckEquipment(clientId, inventory, selection);
+                if (state == SelectionState.Invalid) return Reject(SurvivalCommandFailureReason.InvalidTransfer);
+                applySelection = state == SelectionState.Current;
+            }
             if (!automatic && kind != SurvivalCommandKind.PickupItem && (slot < 0 || slot >= inventory.SlotCount ||
                 (sendResponse && !MatchesSnapshot(clientId, inventory.GetSlot(slot), expected))))
                 return Reject(SurvivalCommandFailureReason.InvalidTransfer);
@@ -124,8 +132,20 @@ namespace Blockiverse.Networking
                     return Reject(SurvivalCommandFailureReason.InvalidTransfer);
 
                 moved = inventory.GetSlot(slot);
+                if (equipLeft.HasValue)
+                {
+                    int reserved = sendResponse
+                        ? (equipLeft.Value ? selection.Right : selection.Left)
+                        : HandSlot(!equipLeft.Value);
+                    if ((sendResponse && !applySelection) || moved.IsEmpty || slot < inventory.HotbarSlotCount ||
+                        other >= inventory.HotbarSlotCount || other == reserved)
+                        return Reject(SurvivalCommandFailureReason.InvalidTransfer);
+                }
+                if (applySelection) CommitEquipment(clientId, inventory, selection);
                 inventory.SwapSlots(slot, other);
+                if (equipLeft.HasValue) inventory.Equip(equipLeft.Value, other);
                 population?.MoveWornGuard(PopulationKey(clientId), slot, other);
+                if (!sendResponse && inventory.HasHandSelection) RefreshHandSelection();
             }
             else
             {
@@ -168,35 +188,34 @@ namespace Blockiverse.Networking
                     if (automatic && item.DistanceSquaredTo(origin.x, origin.y, origin.z) > CollectionRadiusSquared ||
                         !ClearPickupPath(origin, new Vector3(item.X, item.Y, item.Z)))
                         return Reject(SurvivalCommandFailureReason.OutOfReach);
-                    if (!GroundItems.TryPickup(id, inventory, origin.x, origin.y, origin.z, tick, owner, out moved,
-                            automatic ? slot : -1))
+                    // A grab belongs to the hand that requested it. A late grab may add items but
+                    // cannot supersede newer equipment. Automatic collection preserves both hands.
+                    bool equip = equipLeft.HasValue && (!sendResponse || applySelection);
+                    bool pickupLeft = equipLeft == true;
+                    int left = applySelection ? selection.Left : inventory.LeftSlot;
+                    int right = applySelection ? selection.Right : inventory.RightSlot;
+                    int reserved = pickupLeft ? right : left;
+                    int held = pickupLeft ? left : right;
+                    if (!sendResponse && automatic && !inventory.HasHandSelection) held = slot;
+                    if (!GroundItems.TryPickup(id, inventory, origin.x, origin.y, origin.z, tick, owner,
+                            out moved, out int received, reserved, equip ? -1 : held))
                         return Reject(SurvivalCommandFailureReason.InventoryFull);
+                    if (applySelection) CommitEquipment(clientId, inventory, selection);
+                    if (equip && received >= 0 && received < inventory.HotbarSlotCount)
+                    {
+                        if (sendResponse) inventory.Equip(pickupLeft, received);
+                        else EquipHand(pickupLeft, received);
+                    }
                     ownDrops.Remove(id);
                 }
                 else
                     return Reject(SurvivalCommandFailureReason.InvalidTransfer);
             }
 
-            if (!sendResponse && kind == SurvivalCommandKind.PickupItem)
-                SelectPickedUpSlot(moved);
             SendInventorySnapshot(clientId);
             var accepted = SurvivalCommandResult.Accept(kind, requestId, moved);
             SendCommandResult(clientId, accepted, sendResponse);
             return accepted;
-        }
-
-        void SelectPickedUpSlot(ItemStack moved)
-        {
-            Inventory inventory = LocalInventory;
-            for (int i = 0; i < inventory.HotbarSlotCount; i++)
-            {
-                ItemStack held = inventory.GetSlot(i);
-                if (held.ItemId != moved.ItemId || held.ContentId != moved.ContentId || held.Durability != moved.Durability)
-                    continue;
-
-                SelectedHotbarSlotIndex = i;
-                return;
-            }
         }
 
         static bool Finite(Vector3 point) =>

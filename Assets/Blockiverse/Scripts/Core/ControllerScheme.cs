@@ -99,16 +99,26 @@ namespace Blockiverse.Core
                 latched = true;
                 smoothDirection = 0;
             }
+            // ContinuousTurnProvider scales its angular speed by this magnitude and
+            // integrates deltaTime once. A snap threshold on analog input would jump
+            // directly from still to more than half the configured turn speed.
+            bool horizontal = Mathf.Abs(axis.x) > Mathf.Abs(axis.y);
+            if (!latched && smooth && horizontal && Mathf.Abs(axis.x) > SingleStick.Neutral)
+            {
+                latched = true;
+                smoothDirection = Mathf.Sign(axis.x);
+            }
             if (!latched && axis.sqrMagnitude >= Deflect * Deflect)
             {
                 latched = true;
-                if (Mathf.Abs(axis.y) >= Mathf.Abs(axis.x))
+                if (!horizontal)
                     return axis.y < 0 ? Vector2.down : default;
-                if (!smooth) return Vector2.right * Mathf.Sign(axis.x);
-                smoothDirection = Mathf.Sign(axis.x);
+                return Vector2.right * Mathf.Sign(axis.x);
             }
-            return smooth && axis.x * smoothDirection > 0
-                ? Vector2.right * axis.x : default;
+            float travel = axis.x * smoothDirection;
+            return smooth && travel > SingleStick.Neutral
+                ? Vector2.right * (smoothDirection * Mathf.InverseLerp(SingleStick.Neutral, 1f, travel))
+                : default;
         }
     }
 

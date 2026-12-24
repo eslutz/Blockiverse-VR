@@ -5,6 +5,7 @@ using Blockiverse.Networking;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -23,6 +24,47 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator ReleaseBootPoseDrivers() =>
             BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+    }
+
+    // Loading another scene after Setup would detach the old tracked pose
+    // drivers from the replacement runtime. Unsubscribe them from the runtime
+    // that registered them on both sides of InputTestFixture's snapshot.
+    public abstract class BlockiverseInputPlayModeFixture : InputTestFixture
+    {
+        readonly System.Collections.Generic.List<string> samples = new();
+
+        // Reuse the game's frame/time envelope without changing the live
+        // diagnostics sink. Keep I/O out of movement and rendering samples.
+        protected void RecordInput(string channel, string action, System.FormattableString payload)
+        {
+#if UNITY_EDITOR
+            samples.Add(new BlockiverseTraceRecord(BlockiverseTrace.SessionId, Time.realtimeSinceStartupAsDouble,
+                Time.frameCount, channel, action, System.FormattableString.Invariant(payload)).ToJsonLine());
+#endif
+        }
+
+        [SetUp]
+        public override void Setup()
+        {
+            samples.Clear();
+            BlockiversePlayModeSceneTestUtility.DisableTrackedPoseDrivers();
+            base.Setup();
+            BlockiverseRuntimeState.Reset();
+        }
+
+        [TearDown]
+        public override void TearDown()
+        {
+            BlockiverseRuntimeState.Reset();
+            BlockiversePlayModeSceneTestUtility.DisableTrackedPoseDrivers();
+            base.TearDown();
+#if UNITY_EDITOR
+            if (samples.Count == 0) return;
+            var folder = System.IO.Directory.CreateDirectory("TestResults/Unity/Input");
+            string file = TestContext.CurrentContext.Test.MethodName + ".jsonl";
+            System.IO.File.WriteAllLines(System.IO.Path.Combine(folder.FullName, file), samples);
+#endif
+        }
     }
 
     static class BlockiversePlayModeSceneTestUtility
@@ -122,7 +164,7 @@ namespace Blockiverse.Tests.PlayMode
             DisableTrackedPoseDrivers();
         }
 
-        static void DisableTrackedPoseDrivers()
+        internal static void DisableTrackedPoseDrivers()
         {
             foreach (TrackedPoseDriver driver in Object.FindObjectsByType<TrackedPoseDriver>(
                          FindObjectsInactive.Include))

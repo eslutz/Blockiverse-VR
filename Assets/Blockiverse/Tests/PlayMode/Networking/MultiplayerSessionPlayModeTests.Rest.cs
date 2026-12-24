@@ -23,7 +23,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, WorldTimeClock.DefaultStartNormalizedTime, 1);
             var manager = obj.AddComponent<CreativeWorldManager>();
             int size = withPopulation ? 32 : 16;
-            var settings = new WorldGenerationSettings(size, 8, size, 4, 6401, 2);
+            // FlatBuilder fills y < groundHeight. All fixtures place feet at y=3.
+            var settings = new WorldGenerationSettings(size, 8, size, 4, 6401, 3);
             var world = new FlatBuilderPreset(BlockRegistry.Default, settings).Generate();
             manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
                 world, CreativeWorldGenerationPreset.FlatCreative,
@@ -65,8 +66,24 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(sync.TrySubmitUse(bench, default, out _).Accepted, Is.False,
                     "A second Use cannot stand the player up or move them to another seat.");
                 Assert.That(sync.LocalSeat, Is.EqualTo(bench));
+                var exit = default(BlockPosition);
+                bool canMove = false;
+                string feedback = "";
+                sync.RestFeedback += text => feedback = text;
+                sync.ConfigureLocalSeat(() => 2, feet => { exit = feet; return canMove; });
+                sync.LeaveFurniture();
+                Assert.That(sync.LocalSeat, Is.EqualTo(bench), "Failed XR movement must keep the seat claimed.");
+                Assert.That(feedback, Does.Contain("stand"));
+                canMove = true;
+                for (int i = 1; i <= 4; i++) home.World.SetBlock(RestPlace.At(bench, i), BlockRegistry.Graystone);
+                sync.LeaveFurniture();
+                Assert.That(sync.LocalSeat, Is.EqualTo(bench), "Four blocked exits must not place the player on the bench.");
+                var safe = RestPlace.At(bench, 3);
+                home.World.SetBlock(safe, BlockRegistry.Air);
                 sync.LeaveFurniture();
                 Assert.That(sync.LocalSeat, Is.Null);
+                Assert.That(exit, Is.EqualTo(safe));
+                for (int i = 1; i <= 4; i++) home.World.SetBlock(RestPlace.At(bench, i), BlockRegistry.Air);
                 Assert.That(sync.TrySubmitUse(stool, default, out _).Accepted, Is.True);
                 Assert.That(sync.LocalSeat, Is.EqualTo(stool));
                 home.World.SetBlock(stool, BlockRegistry.Air);
@@ -248,6 +265,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(() => client.LocalSeat == stool, "The stool must be available after the host stands.");
                 Assert.That(server.TrySubmitUse(stool, default, out _).Accepted, Is.False);
                 client.LeaveFurniture();
+                Assert.That(client.LocalSeat, Is.EqualTo(stool), "The guest must wait for an authoritative destination.");
+                yield return WaitFor(() => !client.LocalResting, "The guest never completed the seat exit.");
                 client.TrySubmitUse(mid, default, out bool sent);
                 Assert.That(sent, Is.True);
                 yield return WaitFor(() => guestCounts.StartsWith("1 of 2"), "The host must count as an awake player.");

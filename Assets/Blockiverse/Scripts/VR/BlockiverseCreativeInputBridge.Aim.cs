@@ -22,6 +22,8 @@ namespace Blockiverse.VR
             public XRRayInteractor Ray;
             public InteractionAim Aim;
             public bool Ready;
+            public int HeldSlot;
+            public ulong InventoryRevision;
             public readonly PointerReticle Reticle = new();
             BlockId cachedBlock;
             ItemId cachedItem;
@@ -93,7 +95,7 @@ namespace Blockiverse.VR
             hand.Aim = default;
             hand.Ready = false;
             if (ray == null || !ray.isActiveAndEnabled || inputRig == null ||
-                !inputRig.CanUseHand(role) || inputRig.Teleporting(role)) return;
+                !inputRig.CanPoint(role)) return;
             var path = new Ray(hand.Origin.position, hand.Origin.forward);
             ref var aim = ref hand.Aim;
             ref var c = ref aim.Context;
@@ -119,7 +121,7 @@ namespace Blockiverse.VR
             if (!aim.Decision.HasGhost && aim.Decision.Hint != UseHint.CannotPlace)
                 aim.Ghost = null;
             aim.Visible |= aim.Decision.Trigger != UseVerb.None || aim.Decision.Hint != UseHint.None;
-            inputRig.ReadWorldButtons(role, out bool use, out bool take);
+            inputRig.ReadWorldButtons(role, sample, out bool use, out bool take);
             if (!use && !take) return;
             inputRig.PressingHand = role;
             try
@@ -188,7 +190,9 @@ namespace Blockiverse.VR
             var placement = hasUse ? interactionController.ResolvePlacementPosition(target, aim.Normal) : default;
             if (survival)
             {
-                c = survivalSync.DescribeUse(hasUse ? target : null, placement, actor);
+                hand.HeldSlot = survivalSync.HandSlot(role == Role.Left);
+                hand.InventoryRevision = survivalSync.LocalInventory.Revision;
+                c = survivalSync.DescribeUse(hasUse ? target : null, placement, actor, role == Role.Left);
                 if (actor.HasValue) c.OutsideReach |= trace.Range > NpcCatalog.Reach;
                 if (site != UseVerb.None)
                 {

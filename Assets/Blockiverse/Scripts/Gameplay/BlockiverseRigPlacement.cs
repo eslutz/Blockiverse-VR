@@ -1,6 +1,7 @@
 using Blockiverse.Core;
 using Blockiverse.Voxel;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
 
 namespace Blockiverse.Gameplay
 {
@@ -11,6 +12,10 @@ namespace Blockiverse.Gameplay
     // assembly. Every method no-ops when there is no rig in the scene, which is the headless case.
     public static class BlockiverseRigPlacement
     {
+        // Position visible documents after XRI moves the body and before it
+        // samples UI. The menu assembly remains independent of the XR package.
+        public const int PanelUpdateOrder = XRInteractionUpdateOrder.k_UIInputModule - 1;
+
         // Places the rig standing on the given block's centre, preserving its current heading.
         // A discontinuous placement is neither a free fall nor a stride.
         // Use the same boundary for the comfort fade and direct movement.

@@ -384,6 +384,8 @@ namespace Blockiverse.Tests.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
             inventory.SetSlot(2, new ItemStack(ItemId.Glowwick, 3));
+            inventory.SetSlot(1, new ItemStack(ItemId.BerryCluster, 4));
+            inventory.RestoreHands(1, 2);
 
             try
             {
@@ -408,9 +410,68 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(result.Data.TextureSet, Is.EqualTo("ai_simplified"));
                 Assert.That(result.CreateInventory(itemRegistry).GetSlot(2), Is.EqualTo(new ItemStack(ItemId.Glowwick, 3)));
                 Assert.That(result.Data.PlayerInventory.SelectedHotbarSlotIndex, Is.EqualTo(2));
+                var restored = result.CreateInventory(itemRegistry);
+                Assert.That(restored.HasHandSelection, Is.True);
+                Assert.That(restored.LeftSlot, Is.EqualTo(1));
+                Assert.That(restored.RightSlot, Is.EqualTo(2));
+                Assert.That(restored.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.BerryCluster, 4)));
             }
             finally
             {
+                DeleteIfExists(path);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OfflineSaveRestoresBothHandsAndNeverConsumesFromAnEmptyFocus(bool left)
+        {
+            string path = CreateTempSavePath();
+            var root = new GameObject("Offline hand save");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(16, 32, 16, 16, 2402, 2);
+                var world = new FlatBuilderPreset(BlockRegistry.Default, settings).Generate();
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    world, CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Creative);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BerryCluster, 3));
+                var pick = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(7);
+                sync.LocalInventory.SetSlot(2, pick);
+                sync.SetHandFocus(left);
+                sync.EquipHand(left, 0);
+                sync.EquipHand(!left, 2);
+                sync.AcceptWorldMode();
+                sync.EquipHand(left, 5);
+                var service = new WorldSaveService();
+                service.Save(path, "Offline hands", world, sync.BuildPersistedInventory(),
+                    sync.SelectedHotbarSlotIndex, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                sync.ResetForNewWorld();
+                manager.SetGameMode(WorldGameMode.Survival);
+                var restored = service.Load(path);
+                Assert.That(restored.Success, Is.True, restored.Error);
+                sync.RestoreLocalInventory(restored.CreateInventory(), restored.Data.PlayerInventory.SelectedHotbarSlotIndex);
+                Assert.That(sync.HandSlot(left), Is.Zero);
+                Assert.That(sync.HandSlot(!left), Is.EqualTo(2));
+                Assert.That(sync.LocalInventory.GetSlot(2), Is.EqualTo(pick));
+                Assert.That(sync.TrySubmitUseConsumable(out bool sent).Accepted, Is.True);
+                Assert.That(sent, Is.False);
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                sync.SetHandFocus(!left);
+                sync.EquipHand(left, 2);
+                Assert.That(sync.FocusedSlot, Is.EqualTo(-1));
+                Assert.That(sync.TrySubmitUseConsumable(out _).FailureReason,
+                    Is.EqualTo(SurvivalCommandFailureReason.NotConsumable));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                Assert.That(sync.LocalInventory.GetSlot(2), Is.EqualTo(pick));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
                 DeleteIfExists(path);
             }
         }

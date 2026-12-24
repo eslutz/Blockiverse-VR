@@ -15,7 +15,23 @@ namespace Blockiverse.Networking
         const string RestRequest = "Blockiverse.Rest.Request";
         const string RestUpdate = "Blockiverse.Rest.State";
         const int SleepBatch = 96;
-        enum RestOp : byte { Sit, Leave, Died, Ready, Ack }
+        enum RestOp : byte { Sit, Leave, Died, Ready, Ack, Stood, ExitFailed }
+        const byte ExitOffered = 5, ExitBlocked = 6;
+
+        readonly struct SeatExit
+        {
+            public readonly BlockPosition Feet;
+            public readonly long Serial;
+            readonly int clearance;
+            public SeatExit(BlockPosition feet, int height, long serial)
+            {
+                Feet = feet;
+                clearance = height;
+                Serial = serial;
+            }
+            public bool Occupies(BlockPosition cell) => cell.X == Feet.X && cell.Z == Feet.Z &&
+                cell.Y >= Feet.Y && cell.Y < Feet.Y + clearance;
+        }
 
         readonly struct Claim
         {
@@ -31,6 +47,12 @@ namespace Blockiverse.Networking
         }
 
         readonly Dictionary<ulong, Claim> resting = new();
+        readonly Dictionary<ulong, SeatExit> seatExits = new();
+        readonly HashSet<ulong> blockedExits = new();
+        long nextSeatExit;
+        bool standRequested;
+        Func<int> standingClearance;
+        Func<BlockPosition, bool> standOnFloor;
         readonly HashSet<ulong> readyToRest = new(), awaitingSleepAck = new(), respawning = new();
         readonly List<ulong> restScratch = new();
         readonly HashSet<ulong> threatenedSleepers = new();
@@ -43,6 +65,12 @@ namespace Blockiverse.Networking
         public event Action<string> RestFeedback;
         public event Action<bool> RestRequestFinished;
 
+        public void ConfigureLocalSeat(Func<int> clearance, Func<BlockPosition, bool> place)
+        {
+            standingClearance = clearance;
+            standOnFloor = place;
+        }
+
         bool PlayerUsing(BlockPosition p)
         {
             foreach (var claim in resting.Values)
@@ -54,12 +82,27 @@ namespace Blockiverse.Networking
         {
             if (resting.Remove(id) | readyToRest.Remove(id) | respawning.Remove(id)) restDirty = true;
             awaitingSleepAck.Remove(id);
+            seatExits.Remove(id);
+            blockedExits.Remove(id);
         }
 
-        void ResetRest()
+        void ResetRest(bool leavingSession = false)
         {
             if (worldManager != null && worldManager.WorldTimeClock != null) worldManager.WorldTimeClock.Sleeping = false;
+            // A network shutdown can leave the rig in a still-loaded world.
+            // Recover using this world's geometry, never the next world's spawn.
+            if (leavingSession && LocalSeat is { } seat && worldManager != null &&
+                worldManager.World != null && worldManager.World == populationWorld &&
+                !BlockiverseRuntimeState.InTitleWorld)
+            {
+                ulong id = ResolveLocalClientId();
+                if (RestPlace.TryStand(worldManager.World, worldManager.Registry, seat, seat, LocalClearance,
+                    cell => SeatObstructed(id, cell), out var feet)) TryPlaceStanding(feet);
+            }
             LocalSeat = null;
+            seatExits.Clear();
+            blockedExits.Clear();
+            standRequested = false;
             LocalResting = restDirty = announcedReady = false;
             lastActive = lastSleeping = 0;
             sentThrough = 0;
@@ -72,10 +115,63 @@ namespace Blockiverse.Networking
 
         public void LeaveFurniture()
         {
-            if (!LocalResting) return;
-            LocalResting = false;
-            LocalSeat = null;
-            RestCommand(RestOp.Leave);
+            if (!LocalResting || standRequested) return;
+            standRequested = LocalSeat.HasValue;
+            if (!RestCommand(RestOp.Leave, LocalSeat.GetValueOrDefault(), LocalClearance))
+                standRequested = false;
+        }
+
+        int LocalClearance => standingClearance?.Invoke() ?? 2;
+
+        bool SeatObstructed(ulong id, BlockPosition cell) =>
+            population?.ActorOccupies(cell) == true || IsBlockOccupiedByPlayer(cell, id, false, id);
+
+        bool TryPlaceStanding(BlockPosition feet)
+        {
+            // Re-read both height and terrain on delivery. A headset can move,
+            // or a floor can disappear, while a reliable message is in flight.
+            if (!LocalSeat.HasValue || !RestPlace.StandClear(worldManager.World, worldManager.Registry,
+                feet, LocalClearance, cell => SeatObstructed(ResolveLocalClientId(), cell))) return false;
+            return standOnFloor == null || standOnFloor(feet);
+        }
+
+        bool RequestStand(ulong id, Claim claim, int clearance)
+        {
+            if (seatExits.ContainsKey(id)) return true;
+            if (!RestPlace.TryStand(worldManager.World, worldManager.Registry, claim.Place, ToBlockPosition(claim.Head),
+                clearance, cell => SeatObstructed(id, cell), out var feet))
+                return FinishStand(id, false);
+
+            var exit = new SeatExit(feet, clearance, ++nextSeatExit);
+            seatExits.Add(id, exit);
+            if (id == ResolveLocalClientId()) return FinishStand(id, TryPlaceStanding(feet));
+            // Keep the claim and reserve the exit for the requesting peer until
+            // the XR move succeeds. Only its matching reply can release them.
+            SendRest(id, ExitOffered, feet, -1, exit.Serial);
+            return true;
+        }
+
+        bool FinishStand(ulong id, bool moved)
+        {
+            seatExits.Remove(id);
+            if (!moved)
+            {
+                blockedExits.Add(id);
+                if (id == ResolveLocalClientId()) StandBlocked();
+                else SendRest(id, ExitBlocked, default, -1, 0);
+                return false;
+            }
+            blockedExits.Remove(id);
+            resting.Remove(id);
+            restDirty = true;
+            if (id == ResolveLocalClientId()) PublishRest(id);
+            return true;
+        }
+
+        void StandBlocked()
+        {
+            standRequested = false;
+            RestFeedback?.Invoke("Can't stand here. Check tracking and clear the floor beside the seat, then try again.");
         }
 
         public void SetAwaitingRespawn(bool dead) => RestCommand(dead ? RestOp.Died : RestOp.Ready);
@@ -115,13 +211,23 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out int y);
             r.ReadValueSafe(out int z);
             r.ReadValueSafe(out long tick);
-            if (seed != worldManager.World.Seed || op > (byte)RestOp.Ack ||
+            if (seed != worldManager.World.Seed || op > (byte)RestOp.ExitFailed ||
                 op == (byte)RestOp.Sit && !hostCommandRateLimiter.TryConsume(id, HostCommandTimeSeconds)) return;
             ApplyRest(id, (RestOp)op, new BlockPosition(x, y, z), tick);
         }
 
         bool ApplyRest(ulong id, RestOp op, BlockPosition p, long tick)
         {
+            if (op is RestOp.Stood or RestOp.ExitFailed)
+            {
+                if (!seatExits.TryGetValue(id, out var exit) || exit.Serial != tick || exit.Feet != p) return false;
+                return FinishStand(id, op == RestOp.Stood);
+            }
+            if (op == RestOp.Leave && resting.TryGetValue(id, out var seat) && !seat.Sleeping)
+            {
+                if (p != seat.Place || tick is < 2 or > 3) return false;
+                return RequestStand(id, seat, (int)tick);
+            }
             if (op == RestOp.Ack)
             {
                 if (tick == sentThrough) awaitingSleepAck.Remove(id);
@@ -147,7 +253,12 @@ namespace Blockiverse.Networking
                 {
                     if (!(readyToRest.Add(id) | respawning.Remove(id))) return true;
                 }
-                else if (!(resting.Remove(id) | (op == RestOp.Died && respawning.Add(id)))) return true;
+                else
+                {
+                    seatExits.Remove(id);
+                    blockedExits.Remove(id);
+                    if (!(resting.Remove(id) | (op == RestOp.Died && respawning.Add(id)))) return true;
+                }
             }
             restDirty = true;
             if (id == ResolveLocalClientId()) PublishRest(id);
@@ -239,7 +350,20 @@ namespace Blockiverse.Networking
                     restScratch.Add(pair.Key);
                 else if (c.Sleeping) sleeping++;
             }
-            foreach (var id in restScratch) { resting.Remove(id); restDirty = true; }
+            foreach (var id in restScratch)
+            {
+                var claim = resting[id];
+                if (!claim.Sleeping && Active(id))
+                {
+                    if (!blockedExits.Contains(id))
+                        RequestStand(id, claim, id == ResolveLocalClientId() ? LocalClearance : 2);
+                    continue;
+                }
+                resting.Remove(id);
+                seatExits.Remove(id);
+                blockedExits.Remove(id);
+                restDirty = true;
+            }
 
             int active = 0;
             if (hosting)
@@ -255,7 +379,11 @@ namespace Blockiverse.Networking
             bool consensus = lastSleeping > 0 && active == lastSleeping && clock.TimeScale > 0 && !day;
             if (awaitingSleepAck.Count > 0 && HostCommandTimeSeconds > ackDeadline)
             {
-                resting.Clear();
+                restScratch.Clear();
+                foreach (var pair in resting)
+                    if (pair.Value.Sleeping) restScratch.Add(pair.Key);
+                foreach (var id in restScratch) resting.Remove(id);
+                awaitingSleepAck.Clear();
                 lastSleeping = 0;
                 restDirty = true;
                 consensus = false;
@@ -306,6 +434,7 @@ namespace Blockiverse.Networking
 
         void PublishRest(ulong id, bool rejected = false, long first = -1, bool threatened = false)
         {
+            if (seatExits.ContainsKey(id)) return;
             bool used = resting.TryGetValue(id, out var c);
             byte state = (byte)(threatened ? 4 : rejected ? 3 : !used ? 0 : c.Sleeping ? 2 : 1);
             if (id == ResolveLocalClientId())
@@ -313,16 +442,21 @@ namespace Blockiverse.Networking
                 ApplyLocalRest(state, c.Place, lastSleeping, lastActive);
                 return;
             }
+            SendRest(id, state, c.Place, first, sentThrough);
+        }
+
+        void SendRest(ulong id, byte state, BlockPosition place, long first, long end)
+        {
             using var w = new FastBufferWriter(41, Allocator.Temp);
             w.WriteValueSafe(worldManager.World.Seed);
             w.WriteByteSafe(state);
-            w.WriteValueSafe(c.Place.X);
-            w.WriteValueSafe(c.Place.Y);
-            w.WriteValueSafe(c.Place.Z);
+            w.WriteValueSafe(place.X);
+            w.WriteValueSafe(place.Y);
+            w.WriteValueSafe(place.Z);
             w.WriteValueSafe(lastSleeping);
             w.WriteValueSafe(lastActive);
             w.WriteValueSafe(first);
-            w.WriteValueSafe(sentThrough);
+            w.WriteValueSafe(end);
             ResolveNetworkManager().CustomMessagingManager.SendNamedMessage(RestUpdate, id, w);
         }
 
@@ -339,7 +473,16 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out long first);
             r.ReadValueSafe(out long end);
             var clock = worldManager.WorldTimeClock;
-            if (worldManager.World.Seed != seed || state > 4 || clock == null) return;
+            if (worldManager.World.Seed != seed || state > ExitBlocked || clock == null) return;
+            if (state == ExitBlocked) { StandBlocked(); return; }
+            if (state == ExitOffered)
+            {
+                var feet = new BlockPosition(x, y, z);
+                bool moved = TryPlaceStanding(feet);
+                if (moved) ApplyLocalRest(0, default, count, active);
+                RestCommand(moved ? RestOp.Stood : RestOp.ExitFailed, feet, end);
+                return;
+            }
             ApplyLocalRest(state, new BlockPosition(x, y, z), count, active);
             if (first < 0) { clock.Sleeping = false; return; }
             if (end <= first || end - first > SleepBatch || first > clock.TotalElapsedTicks + SleepBatch) return;
@@ -363,10 +506,11 @@ namespace Blockiverse.Networking
             bool changed = LocalResting != (state > 0) || count != shownSleep || active != shownActive;
             LocalResting = state > 0;
             LocalSeat = state == 1 ? p : null;
+            if (!LocalSeat.HasValue) standRequested = false;
             shownSleep = count;
             shownActive = active;
             if (!changed || !LocalResting) return;
-            if (state == 1) RestFeedback?.Invoke("Seated. Press Up to stand.");
+            if (state == 1) RestFeedback?.Invoke("Seated. Press A or use the move stick to stand.");
             else if (count > 0) RestFeedback?.Invoke($"{count} of {active} sleeping. Press Up to wake.");
         }
     }

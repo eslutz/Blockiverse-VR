@@ -294,23 +294,62 @@ namespace Blockiverse.Tests.EditMode
             Object.DestroyImmediate(texture);
         }
 
-        [Test]
-        public void SelectionMirrorsIntoTheSurvivalSyncEquip()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InspectionPreservesTheToolUntilAnExplicitHandIsChosen(bool left)
         {
-            MultiplayerSurvivalSync sync = CreateSurvivalSync();
-            var held = new ItemStack(ItemId.FieldBandage, 2);
-            sync.LocalInventory.SetSlot(3, held);
-            InventoryScreenController controller = CreateAttachedController(out _);
-
+            var sync = CreateSurvivalSync();
+            sync.SetHandFocus(left);
+            sync.LocalInventory.SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+            sync.LocalInventory.SetSlot(3, new ItemStack(ItemId.BerryCluster, 2));
+            sync.EquipHand(left, 1);
+            var controller = CreateAttachedController(out var root);
             controller.ConfigureSurvivalSync(sync);
-            controller.Bind(sync.LocalInventory);
             controller.ClickSlot(3);
+            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(3));
+            Assert.That(sync.HandSlot(left), Is.EqualTo(1));
+            controller.Equip(!left);
+            Assert.That(sync.HandSlot(!left), Is.EqualTo(3));
+            Assert.That(sync.HandSlot(left), Is.EqualTo(1));
+            controller.ClickSlot(3);
+            Assert.That(root.Q<Button>(left ? "bv-equip-right" : "bv-equip-left").enabledSelf, Is.False);
+            sync.LocalInventory.SetSlot(3, new ItemStack(ItemId.BerryCluster, 1));
+            controller.Equip(left);
+            Assert.That(sync.HandSlot(left), Is.EqualTo(1), "A stale inspection cannot equip a changed stack");
+            controller.Refresh();
+            controller.Equip(left);
+            Assert.That(sync.HandSlot(!left), Is.EqualTo(-1));
+            Assert.That(sync.HandSlot(left), Is.EqualTo(3));
+            Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(1));
+        }
 
-            Assert.That(controller.SelectedHotbarSlotIndex, Is.EqualTo(3));
-            Assert.That(sync.SelectedHotbarSlotIndex, Is.EqualTo(3),
-                "Hotbar selection must mirror into MultiplayerSurvivalSync.SetSelectedHotbarSlot.");
-            Assert.That(sync.EquippedItem, Is.EqualTo(held),
-                "The mirrored selection drives the equipped item for harvest/placement.");
+        [Test]
+        public void PackTransferPreservesTheOtherHandsEmptySlot()
+        {
+            var sync = CreateSurvivalSync();
+            var controller = CreateAttachedController(out _);
+            controller.ConfigureSurvivalSync(sync);
+            foreach (bool left in new[] { true, false })
+            {
+                sync.SetHandFocus(left);
+                var supply = new Inventory();
+                supply.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+                supply.SetSlot(11, new ItemStack(ItemId.BerryCluster, 2));
+                supply.Equip(left, 2);
+                supply.Equip(!left, 0);
+                sync.RestoreLocalInventory(supply, 2);
+                controller.ClickSlot(0);
+                controller.ClickSlot(11);
+                controller.ClickSlot(11);
+                Assert.That(sync.LastCommandResult.Accepted, Is.True);
+                Assert.That(sync.HandSlot(left), Is.EqualTo(1));
+                Assert.That(sync.HandSlot(!left), Is.Zero);
+                Assert.That(sync.LocalInventory.GetSlot(0).IsEmpty, Is.True);
+                Assert.That(sync.LocalInventory.GetSlot(2).ItemId, Is.EqualTo(ItemId.FlintPickaxe));
+                Assert.That(sync.EquippedItem, Is.EqualTo(new ItemStack(ItemId.BerryCluster, 2)));
+                Assert.That(controller.SelectedSlotIndex, Is.EqualTo(1));
+                Assert.That(sync.LocalInventory.GetSlot(11).IsEmpty, Is.True);
+            }
         }
 
         [Test]
@@ -324,6 +363,7 @@ namespace Blockiverse.Tests.EditMode
             sync.LocalInventory.SetSlot(2, tool);
             sync.LocalInventory.SetSlot(11, new ItemStack(ItemId.FieldBandage, 2));
             controller.ClickSlot(2);
+            controller.Equip(false);
             Assert.That(root.Q<Button>("bv-slot-3").ClassListContains("hs-button--selected"), Is.True);
             controller.ClickSlot(11);
             Assert.That(controller.SelectedSlotIndex, Is.EqualTo(11));

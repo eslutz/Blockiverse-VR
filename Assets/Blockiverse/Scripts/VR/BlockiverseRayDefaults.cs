@@ -22,9 +22,18 @@ namespace Blockiverse.VR
         }
 
         // XRI owns the physical cast. All consumers read the same cached contact.
-        public static PointerHit ReadHit(XRRayInteractor ray) =>
-            ray != null && ray.isActiveAndEnabled && ray.TryGetCurrent3DRaycastHit(out var hit)
-                ? new PointerHit(hit) : default;
+        public static PointerHit ReadHit(XRRayInteractor ray)
+        {
+            if (ray == null || !ray.isActiveAndEnabled || !ray.TryGetCurrent3DRaycastHit(out var hit))
+                return default;
+            // A UI callback can close or replace a surface after XRI sampled
+            // it. Never carry a contact across a mask or visibility change.
+            var target = hit.collider;
+            if (target == null || !target.enabled || !target.gameObject.activeInHierarchy ||
+                (ray.raycastMask.value & (1 << target.gameObject.layer)) == 0)
+                return default;
+            return new PointerHit(hit);
+        }
 
         // XRI owns physical contact. Other target volumes (e.g. an item
         // with no collider) may only shorten that same straight ray.

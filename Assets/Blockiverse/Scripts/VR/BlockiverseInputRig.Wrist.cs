@@ -61,6 +61,12 @@ namespace Blockiverse.VR
                 buttons.Busy || (hand == Role.Left && cachedMenuAction?.IsPressed() == true), working);
         }
 
+        public void SetWristPointer(Role? hand)
+        {
+            wristPointer = hand;
+            if (hand.HasValue) Focus(hand.Value, false);
+        }
+
         public void SignalWrist(Role hand)
         {
             var haptics = GetHapticsForRole(hand);

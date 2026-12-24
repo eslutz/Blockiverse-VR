@@ -22,6 +22,48 @@ namespace Blockiverse.Npc
             _ => feet
         };
 
+        // Benches and stools each occupy one cell. Find the closest open
+        // edge to the side the player approached from, without crossing
+        // diagonal corners or stepping up onto the furniture.
+        public static bool TryStand(VoxelWorld world, BlockRegistry registry, BlockPosition seat,
+            BlockPosition approach, int clearance, Func<BlockPosition, bool> occupied, out BlockPosition feet)
+        {
+            feet = default;
+            int best = int.MaxValue;
+            for (int side = 1; side <= 4; side++)
+            {
+                var candidate = At(seat, side);
+                int distance = Distance2(approach, candidate);
+                if (distance >= best || !StandClear(world, registry, candidate, clearance, occupied)) continue;
+                best = distance;
+                feet = candidate;
+            }
+            if (best != int.MaxValue) return true;
+            // A mined seat can leave a clear floor at its own former site.
+            feet = seat;
+            return StandClear(world, registry, feet, clearance, occupied);
+        }
+
+        public static bool StandClear(VoxelWorld world, BlockRegistry registry, BlockPosition feet,
+            int clearance, Func<BlockPosition, bool> occupied)
+        {
+            var support = Offset(feet, 0, -1, 0);
+            if (clearance is < 2 or > 3 || !world.Contains(support)) return false;
+            var floor = world.GetBlock(support);
+            var definition = registry.Get(floor);
+            if (!definition.HasGroundCollider || !definition.IsSolid || definition.DecaysWithoutSupport ||
+                Furniture.IsWoodwork(floor) || floor == B.Campfire) return false;
+            for (int y = 0; y < clearance; y++)
+            {
+                var cell = Offset(feet, 0, y, 0);
+                if (!world.Contains(cell) || occupied?.Invoke(cell) == true) return false;
+                var block = world.GetBlock(cell);
+                if (block != B.Air && (!registry.Get(block).IsPassable || FluidBlocks.IsFluid(block) ||
+                    block == B.Campfire || Furniture.IsWoodwork(block) || Furniture.IsBed(block))) return false;
+            }
+            return true;
+        }
+
         public static bool Usable(VoxelWorld world, BlockPosition p, bool sleep)
         {
             if (!world.Contains(p) || !Vacant(p)) return false;

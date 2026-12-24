@@ -33,7 +33,7 @@ namespace Blockiverse.Networking
         readonly Dictionary<long, Vector3> outOfReach = new();
         readonly Dictionary<long, float> protectedDrops = new();
         ItemStack[] fullSlots;
-        int fullHeld;
+        (int left, int right) fullHands;
         long collecting;
         uint collectionRequest;
         Vector3 collectionOrigin;
@@ -53,7 +53,7 @@ namespace Blockiverse.Networking
         {
             if (fullSlots == null) return false;
             var inventory = LocalInventory;
-            if (SelectedHotbarSlotIndex != fullHeld || fullSlots.Length != inventory.SlotCount)
+            if ((HandSlot(true), HandSlot(false)) != fullHands || fullSlots.Length != inventory.SlotCount)
                 return false;
             for (int i = 0; i < fullSlots.Length; ++i)
                 if (!inventory.GetSlot(i).Equals(fullSlots[i])) return false;
@@ -128,7 +128,7 @@ namespace Blockiverse.Networking
             else if (result.FailureReason == SurvivalCommandFailureReason.InventoryFull)
             {
                 var inventory = LocalInventory;
-                fullHeld = SelectedHotbarSlotIndex;
+                fullHands = (HandSlot(true), HandSlot(false));
                 fullSlots = new ItemStack[inventory.SlotCount];
                 for (int i = 0; i < fullSlots.Length; ++i) fullSlots[i] = inventory.GetSlot(i);
             }

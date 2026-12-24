@@ -64,7 +64,7 @@ namespace Blockiverse.Networking
 
             Inventory deathCache = inventory.Copy(hotbarSlotCount: 0);
             worldManager.GetOrCreateContainerStore().Set(dropPosition, deathCache);
-            inventory.Clear();
+            inventory.ClearContents();
 
             population?.Protect(PopulationKey(clientId));
             AcceptedDeathDropCount++;
@@ -182,7 +182,7 @@ namespace Blockiverse.Networking
             ulong clientId,
             uint requestId,
             int slotIndex,
-            bool sendResponse, ItemStack expected = default)
+            bool sendResponse, ItemStack expected = default, HandSelection selection = default)
         {
             ReceivedConsumableRequestCount++;
 
@@ -209,6 +209,20 @@ namespace Blockiverse.Networking
 
             // Flasks occupy one slot. Drinking changes the vessel in the
             // selected hand even if an earlier hotbar slot happens to be free.
+            if (sendResponse)
+            {
+                var state = CheckEquipment(clientId, inventory, selection);
+                if (state == SelectionState.Invalid)
+                {
+                    var denied = SurvivalCommandResult.Reject(SurvivalCommandKind.UseConsumable,
+                        SurvivalCommandFailureReason.InvalidTransfer, requestId);
+                    SendCommandFailure(clientId, denied, true);
+                    return denied;
+                }
+                // Pack actions can use an unequipped slot. A subsequent hand selection
+                // must not be overwritten by a valid, earlier Pack action.
+                if (state == SelectionState.Current) CommitEquipment(clientId, inventory, selection);
+            }
             inventory.SetSlot(slotIndex, ConsumableEffects.ReturnsFlask(stack.ItemId)
                 ? new ItemStack(ItemId.WaterFlask, 1)
                 : stack.WithCount(stack.Count - 1));

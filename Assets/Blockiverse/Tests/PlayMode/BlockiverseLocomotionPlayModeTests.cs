@@ -6,6 +6,8 @@ using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.UI;
 using Blockiverse.VR;
+using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
 using NUnit.Framework;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -471,20 +473,168 @@ namespace Blockiverse.Tests.PlayMode
         }
     }
 
-    public sealed class BlockiverseInputRigActionPlayModeTests : InputTestFixture
+    public sealed class BlockiverseInputRigActionPlayModeTests : BlockiverseInputPlayModeFixture
     {
-        [SetUp]
-        public override void Setup()
+        [System.Serializable]
+        struct MotionSample
         {
-            base.Setup();
-            BlockiverseRuntimeState.Reset();
+            public Vector3 origin;
+            public float yaw, dt, degreesPerSecond, walkStick, turnStick;
+            public bool single, eligible, triggerHeld, teleportHeld, arcVisible;
+            public int tracking;
         }
 
-        [TearDown]
-        public override void TearDown()
+        void RecordMotion(string stage, BlockiverseInputRig rig, Gamepad pad,
+            XRController controller = null, XRRayInteractor arc = null)
         {
-            BlockiverseRuntimeState.Reset();
-            base.TearDown();
+            var sample = new MotionSample
+            {
+                origin = rig.transform.position,
+                yaw = rig.transform.eulerAngles.y,
+                dt = Time.deltaTime,
+                degreesPerSecond = rig.ComfortSettings.ContinuousTurnSpeed,
+                walkStick = pad.leftStick.ReadValue().y,
+                turnStick = pad.rightStick.ReadValue().x,
+                single = rig.SingleControllerEnabled,
+                eligible = rig.CanUseHand(rig.ActiveMoveHand),
+                triggerHeld = pad.leftTrigger.isPressed,
+                teleportHeld = pad.leftShoulder.isPressed,
+                arcVisible = arc != null && arc.isActiveAndEnabled,
+                tracking = controller != null ? controller.trackingState.ReadValue() : -1
+            };
+            RecordInput("locomotion", stage, $"{JsonUtility.ToJson(sample)}");
+        }
+
+        [DefaultExecutionOrder(32000)]
+        sealed class SeatFrameProbe : MonoBehaviour
+        {
+            public System.Action Sample;
+            void LateUpdate() => Sample?.Invoke();
+        }
+
+        [System.Serializable]
+        struct SeatSample
+        {
+            public Vector3 eye, origin;
+            public float trackedHeight, capsuleHeight, rotationDelta, move;
+            public bool realHeight, bench, stick, claimed;
+        }
+
+        [UnityTest]
+        public IEnumerator SeatExitsPlaceTheStandingBodyBesideFurnitureInOneFrameAndConsumeTheGesture()
+        {
+            var root = CreateXrOrigin(out var origin);
+            var actions = CreateTestActions();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var home = new GameObject("Seat exit fixture");
+            home.SetActive(false);
+            try
+            {
+                floor.layer = BlockiverseProject.InteractionLayerIndex;
+                floor.transform.localScale = new Vector3(16, 1, 16);
+                floor.transform.position = new Vector3(8, 2.5f, 8);
+                Physics.SyncTransforms();
+                home.AddComponent<WorldTimeClock>();
+                var world = home.AddComponent<CreativeWorldManager>();
+                var generation = new WorldGenerationSettings(16, 8, 16, 4, 6401, 3);
+                world.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, generation,
+                    new FlatBuilderPreset(BlockRegistry.Default, generation).Generate(), CreativeWorldGenerationPreset.FlatCreative));
+                world.SetGameMode(WorldGameMode.Survival);
+                var seat = new BlockPosition(5, 3, 6);
+                var chunk = root.AddComponent<MultiplayerChunkAuthoritySync>();
+                chunk.Configure(null, world);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, chunk, world);
+                var settings = root.AddComponent<BlockiverseComfortSettings>();
+                settings.LocomotionMode = BlockiverseLocomotionMode.Glide;
+                settings.SingleControllerEnabled = false;
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                rig.RepairRuntimeTracking();
+                var eye = origin.Camera.transform;
+                origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Floor;
+                root.transform.position = new Vector3(5.35f, 3f, 5.5f);
+                eye.localPosition = new Vector3(.15f, 1.1f, 0f);
+                sync.ConfigureLocalTrackedHead(eye);
+                root.AddComponent<BlockiverseCreativeInputBridge>().Configure(rig, null, null, sync);
+                var probe = root.AddComponent<SeatFrameProbe>();
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                yield return null;
+                yield return null;
+                // Start repairs and re-enables pose drivers. Take control
+                // afterwards so a missing HMD cannot restore its startup pose.
+                rig.HeadPoseDriver.enabled = false;
+                foreach (float tracked in new[] { .8f, 1.1f, 1.7f, 2.1f })
+                foreach (bool real in new[] { false, true })
+                foreach (bool bench in new[] { false, true })
+                foreach (bool stick in new[] { false, true })
+                {
+                    world.World.SetBlock(seat, bench ? BlockRegistry.Bench : BlockRegistry.Stool);
+                    eye.localPosition = new Vector3(.15f, tracked, 0f);
+                    settings.RealPlayerHeightEnabled = real;
+                    var reset = root.GetComponent<BlockiverseHeightReset>();
+                    reset.ResetHeight();
+                    reset.UpdateStance(true, false, false, 1f);
+                    var rotation = eye.rotation;
+                    float height = real ? tracked : BlockiverseComfortSettings.FixedStandingEyeHeight;
+                    float low = float.MaxValue;
+                    int lateSamples = 0;
+                    void Record(string stage)
+                    {
+                        low = Mathf.Min(low, eye.position.y);
+                        var sample = new SeatSample
+                        {
+                            eye = eye.position, origin = root.transform.position,
+                            trackedHeight = tracked, capsuleHeight = rig.CharacterController.height,
+                            rotationDelta = Quaternion.Angle(eye.rotation, rotation), move = rig.MoveInputMagnitude,
+                            realHeight = real, bench = bench, stick = stick, claimed = sync.LocalSeat.HasValue
+                        };
+                        RecordInput("seat", stage, $"{JsonUtility.ToJson(sample)}");
+                    }
+                    Assert.That(sync.TrySubmitUse(seat, default, out _).Accepted, Is.True);
+                    yield return null;
+                    Assert.That(rig.CrouchActive, Is.True);
+                    Assert.That(eye.position.z, Is.EqualTo(6.5f).Within(.01f));
+                    float lowerEndpoint = Mathf.Min(eye.position.y, 3f + height);
+                    Record("seated");
+                    probe.Sample = () => { Record("late"); lateSamples++; };
+                    if (stick) Set(pad.leftStick, Vector2.up);
+                    else Press(pad.buttonNorth);
+                    for (int frame = 0; frame < 4; frame++)
+                    {
+                        yield return null;
+                        Record("held");
+                        Assert.That(eye.localPosition.y, Is.EqualTo(tracked).Within(.001f),
+                            "The synthetic head must maintain its supplied floor-relative pose.");
+                        Assert.That(sync.LocalSeat, Is.Null);
+                        Assert.That(rig.CrouchActive, Is.False);
+                        Assert.That(rig.MoveInputMagnitude, Is.Zero);
+                        Assert.That(eye.position.x, Is.EqualTo(5.5f).Within(.02f));
+                        Assert.That(eye.position.z, Is.EqualTo(5.5f).Within(.02f));
+                        Assert.That(eye.position.y, Is.EqualTo(3f + height).Within(.04f), $"frame {frame}");
+                        Assert.That(rig.CharacterController.height, Is.EqualTo(real ? tracked : PlayerCapsule.StandingHeight).Within(.02f));
+                        Assert.That(Quaternion.Angle(eye.rotation, rotation), Is.LessThan(.01f));
+                    }
+                    if (stick) Set(pad.leftStick, Vector2.zero);
+                    else Release(pad.buttonNorth);
+                    yield return null;
+                    probe.Sample = null;
+                    Record("released");
+                    Assert.That(lateSamples, Is.GreaterThanOrEqualTo(4));
+                    Assert.That(low, Is.GreaterThanOrEqualTo(lowerEndpoint - .04f), "LateUpdate dipped below both endpoints.");
+                    Assert.That(eye.position.y, Is.EqualTo(3f + height).Within(.04f));
+                    Assert.That(eye.position.z, Is.EqualTo(5.5f).Within(.02f));
+                    Assert.That(rig.MoveInputMagnitude, Is.Zero);
+                }
+            }
+            finally
+            {
+                DestroyRigImmediate(root);
+                Object.DestroyImmediate(actions);
+                Object.DestroyImmediate(home);
+                Object.DestroyImmediate(floor);
+            }
         }
 
         [UnityTest]
@@ -692,7 +842,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SwapSticksExchangesMoveTurnAndFaceButtonsWhileKeepingBothPointers()
+        public IEnumerator SwapSticksExchangesMoveTurnAndFaceButtonsWhileKeepingBothHandsUsable()
         {
             GameObject rigObject = CreateXrOrigin(out XROrigin origin);
             InputActionAsset actions = CreateTestActions();
@@ -1195,9 +1345,12 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
 
                 var start = origin.transform.position;
+                // This fixture drives both poses. With no simulated HMD the
+                // Input System can write the default rotation on button release.
+                rig.HeadPoseDriver.enabled = false;
                 origin.Camera.transform.position = start + Vector3.up * 1.6f;
+                origin.Camera.fieldOfView = 95f;
                 var aim = arc.rayOriginTransform;
-                // The test owns this pose instead of the live OpenXR driver.
                 aim.GetComponent<BlockiverseAimPoseRayOrigin>().enabled = false;
                 aim.SetPositionAndRotation(start + new Vector3(-1, 1.2f, 0), Quaternion.Euler(20f, 0f, 0f));
                 Press(pad.leftShoulder);
@@ -1270,6 +1423,55 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
                 Assert.That(landings, Is.Zero);
                 Assert.That(Vector3.Distance(origin.transform.position, start), Is.LessThan(.01f));
+
+                var visible = aim.position;
+                RecordMotion("preview", rig, pad, arc: arc);
+                aim.position -= Vector3.forward * .6f;
+                yield return null;
+                RecordMotion("behind", rig, pad, arc: arc);
+                Assert.That(arc.isActiveAndEnabled, Is.False, "A tracked hand behind the player cancels the arc.");
+                aim.position = visible;
+                yield return null;
+                RecordMotion("returned_held", rig, pad, arc: arc);
+                Assert.That(arc.isActiveAndEnabled, Is.False, "Returning to view cannot rearm a held stick.");
+                Release(pad.leftShoulder);
+                yield return null;
+                RecordMotion("cancelled_release", rig, pad, arc: arc);
+                Assert.That(landings, Is.Zero);
+
+                Press(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                Assert.That(arc.IsSelecting(next), Is.True);
+                origin.Camera.transform.rotation = Quaternion.Euler(0, 180, 0);
+                Release(pad.leftShoulder);
+                yield return null;
+                Assert.That(origin.Camera.WorldToViewportPoint(hit.point).z, Is.LessThan(0f),
+                    "The previously previewed destination must be behind the viewer on release.");
+                yield return null;
+                RecordMotion("outside_view", rig, pad, arc: arc);
+                Assert.That(landings, Is.Zero, "A release outside the view cannot confirm a stale landing.");
+                origin.Camera.transform.rotation = Quaternion.identity;
+
+                Press(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                Assert.That(arc.IsSelecting(next), Is.True);
+                Release(pad.leftShoulder);
+                yield return null;
+                roof.SetActive(true);
+                Physics.SyncTransforms();
+                yield return null;
+                RecordMotion("headroom_lost", rig, pad, arc: arc);
+                Assert.That(landings, Is.Zero, "Recheck clearance between selection exit and XRI motion.");
+                Assert.That(Vector3.Distance(origin.transform.position, start), Is.LessThan(.01f));
+                roof.SetActive(false);
+                Physics.SyncTransforms();
+                Press(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                Assert.That(arc.IsSelecting(next), Is.True);
+                Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
                 Release(pad.leftShoulder);
                 yield return null;
                 yield return null;
@@ -1277,6 +1479,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(landings, Is.EqualTo(1));
                 Assert.That(Vector3.Distance(origin.transform.position, hit.point), Is.LessThan(.06f));
                 Assert.That(arc.isActiveAndEnabled, Is.False);
+                RecordMotion("landed", rig, pad, arc: arc);
             }
             finally
             {
@@ -1330,6 +1533,7 @@ namespace Blockiverse.Tests.PlayMode
 
                 var start = origin.transform.position;
                 origin.Camera.transform.position = start + Vector3.up * 1.6f;
+                origin.Camera.fieldOfView = 95f;
                 var aim = rays.TeleportRay.rayOriginTransform;
                 aim.GetComponent<BlockiverseAimPoseRayOrigin>().enabled = false;
                 aim.SetPositionAndRotation(start + Vector3.up * 1.2f, Quaternion.Euler(20f, 0f, 0f));
@@ -1423,7 +1627,7 @@ namespace Blockiverse.Tests.PlayMode
                 Release(pad.rightTrigger);
                 yield return null;
                 Assert.That(rig.InputSuspended, Is.False);
-                Assert.That(interaction.activeSelf, Is.True);
+                Assert.That(interaction.activeSelf, Is.False, "The movement ray cannot steal right pointer focus.");
                 Assert.That(arc.activeSelf, Is.False);
                 Assert.That(origin.transform.position.x, Is.EqualTo(start.x).Within(0.01f));
                 Assert.That(rig.IsUiPressHeld, Is.False);
@@ -1554,7 +1758,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SwapSticksPreservesBothRaysAndSingleControllerChoosesOne()
+        public IEnumerator SwapSticksPreservesTheActivePointerAndSingleControllerChoosesOne()
         {
             GameObject rigObject = CreateXrOrigin(out XROrigin origin);
             InputActionAsset actions = CreateTestActions();
@@ -1598,7 +1802,7 @@ namespace Blockiverse.Tests.PlayMode
                 InvokePrivate(leftMediator, "Update");
                 InvokePrivate(rightMediator, "Update");
 
-                Assert.That(leftInteractionObject.activeSelf, Is.True);
+                Assert.That(leftInteractionObject.activeSelf, Is.False);
                 Assert.That(rightInteractionObject.activeSelf, Is.True);
 
                 settings.SwapSticks = true;
@@ -1607,7 +1811,7 @@ namespace Blockiverse.Tests.PlayMode
                 InvokePrivate(leftMediator, "Update");
                 InvokePrivate(rightMediator, "Update");
 
-                Assert.That(leftInteractionObject.activeSelf, Is.True);
+                Assert.That(leftInteractionObject.activeSelf, Is.False);
                 Assert.That(rightInteractionObject.activeSelf, Is.True);
                 settings.SingleControllerHand = BlockiverseControllerRole.Left;
                 settings.SingleControllerEnabled = true;
@@ -1693,11 +1897,14 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
                     Press(pad.leftTrigger);
+                    RecordMotion("tracked", rig, pad, controller);
                     Set(controller.trackingState, 2);
                     yield return null;
+                    RecordMotion("position_lost", rig, pad, controller);
                     Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero));
                     Set(controller.trackingState, 3);
                     yield return null;
+                    RecordMotion("restored_held", rig, pad, controller);
                     Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero));
                     Set(pad.leftStick, Vector2.zero);
                     yield return null;
@@ -1732,6 +1939,40 @@ namespace Blockiverse.Tests.PlayMode
                     Set(pad.leftStick, Vector2.up);
                     yield return null;
                     Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+
+                    rig.LocomotionSuppressed = true;
+                    yield return null;
+                    rig.LocomotionSuppressed = false;
+                    yield return null;
+                    RecordMotion("world_restored_held", rig, pad, controller);
+                    Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero),
+                        "Releasing a loading gate cannot resume held movement.");
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+
+                    settings.LocomotionMode = BlockiverseLocomotionMode.Teleport;
+                    yield return null;
+                    Assert.That(rig.AllowsTeleport(BlockiverseControllerRole.Left), Is.False,
+                        "Walking cannot become a teleport without a new push.");
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    var start = origin.transform.position;
+                    Assert.That(teleport.QueueTeleportRequest(new TeleportRequest
+                    {
+                        destinationPosition = start + 4f * Vector3.right,
+                        matchOrientation = MatchOrientation.None
+                    }), Is.True);
+                    Set(controller.trackingState, (int)InputTrackingState.Rotation);
+                    yield return null;
+                    Set(controller.trackingState, (int)(InputTrackingState.Position | InputTrackingState.Rotation));
+                    yield return null;
+                    RecordMotion("pending_cancelled", rig, pad, controller);
+                    Assert.That(origin.transform.position.x, Is.EqualTo(start.x).Within(.01f),
+                        "A pending landing cannot survive position loss or tracking recovery.");
+                    settings.LocomotionMode = BlockiverseLocomotionMode.Glide;
                 }
             }
             finally
@@ -1865,9 +2106,21 @@ namespace Blockiverse.Tests.PlayMode
         {
             GameObject rigObject = CreateXrOrigin(out XROrigin origin);
             InputActionAsset actions = CreateTestActions();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            float previousInterval = Time.captureDeltaTime;
 
             try
             {
+                // XRI applies separate airborne movement. Replay ordinary
+                // grounded walking at the target interval, even in batch mode.
+                Time.captureDeltaTime = 1f / 72f;
+                origin.transform.position = Vector3.up * 256f;
+                origin.Camera.transform.localPosition = Vector3.up * 1.7f;
+                floor.layer = BlockiverseProject.InteractionLayerIndex;
+                floor.transform.position = origin.transform.position - Vector3.up * .5f;
+                floor.transform.localScale = new Vector3(12f, 1f, 12f);
+                Physics.SyncTransforms();
                 var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
 
                 ConfigureXriLocomotionStack(
@@ -1886,6 +2139,8 @@ namespace Blockiverse.Tests.PlayMode
                 inputRig.Configure(actions);
                 inputRig.ConfigureLocomotion(teleport, snapTurn, null, continuousMove, mediator, bodyTransformer, settings, continuousTurn);
 
+                settings.LocomotionMode = BlockiverseLocomotionMode.Glide;
+                BlockiverseRuntimeState.SetRouterState(false, true);
                 settings.SmoothTurnEnabled = false;
                 yield return null;
                 Assert.That(snapTurn.enabled, Is.True);
@@ -1895,9 +2150,41 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(snapTurn.enabled, Is.False);
                 Assert.That(continuousTurn.enabled, Is.True);
+                Assert.That(inputRig.GravityProvider.isGrounded, Is.True);
+                foreach (var amount in new[] { TurnAmount.Small, TurnAmount.Medium, TurnAmount.Large })
+                foreach (bool walking in new[] { false, true })
+                {
+                    settings.SmoothAmount = amount;
+                    yield return null;
+                    var start = origin.transform.position;
+                    Set(pad.leftStick, walking ? Vector2.up : Vector2.zero);
+                    Set(pad.rightStick, Vector2.right);
+                    RecordMotion("start_turn", inputRig, pad);
+                    var before = rigObject.transform.eulerAngles.y;
+                    for (int frame = 0; frame < 4; ++frame)
+                    {
+                        yield return null;
+                        float yaw = rigObject.transform.eulerAngles.y;
+                        RecordMotion("turn", inputRig, pad);
+                        Assert.That(Mathf.DeltaAngle(before, yaw),
+                            Is.EqualTo(settings.ContinuousTurnSpeed * Time.deltaTime).Within(.01f),
+                            "Only one provider may integrate the analog turn per frame.");
+                        before = yaw;
+                    }
+                    float travel = Vector3.ProjectOnPlane(origin.transform.position - start, Vector3.up).magnitude;
+                    Assert.That(travel > .001f, Is.EqualTo(walking),
+                        "Turning preserves the requested horizontal movement.");
+                    Set(pad.leftStick, Vector2.zero);
+                    Set(pad.rightStick, Vector2.zero);
+                    yield return null;
+                    RecordMotion("released", inputRig, pad);
+                    Assert.That(Mathf.DeltaAngle(before, rigObject.transform.eulerAngles.y), Is.Zero.Within(.01f));
+                }
             }
             finally
             {
+                Time.captureDeltaTime = previousInterval;
+                Object.DestroyImmediate(floor);
                 DestroyRigImmediate(rigObject);
                 Object.DestroyImmediate(actions);
             }
@@ -1971,6 +2258,7 @@ namespace Blockiverse.Tests.PlayMode
                 var inputRig = rigObject.AddComponent<BlockiverseInputRig>();
                 inputRig.Configure(actions);
                 inputRig.ConfigureLocomotion(null, null, null, settings: settings);
+                inputRig.SetPreviewHand(BlockiverseControllerRole.Left);
 
                 XRRayInteractor interactionRay = BlockiversePlayModeSceneTestUtility.AddTestRay(interactionObject);
                 XRRayInteractor teleportRay = BlockiversePlayModeSceneTestUtility.AddTestRay(teleportObject);
@@ -2002,8 +2290,15 @@ namespace Blockiverse.Tests.PlayMode
                 BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
                 InvokePrivate(mediator, "Update");
 
-                Assert.That(teleportObject.activeSelf, Is.True,
-                    "Teleport mode should resume once world input is enabled.");
+                Assert.That(teleportObject.activeSelf, Is.False,
+                    "Leaving the menu cannot turn a held control into a new gesture.");
+                Release(gamepad.leftShoulder);
+                InputSystem.Update();
+                InvokePrivate(mediator, "Update");
+                Press(gamepad.leftShoulder);
+                InputSystem.Update();
+                InvokePrivate(mediator, "Update");
+                Assert.That(teleportObject.activeSelf, Is.True, "A fresh push can start aiming.");
                 Assert.That(interactionObject.activeSelf, Is.False);
 
                 yield return null;

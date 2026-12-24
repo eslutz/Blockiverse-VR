@@ -3,6 +3,8 @@ using UnityEngine.InputSystem.XR;
 using UnityEngine.XR;
 using UnityEngine;
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
+using Blockiverse.Voxel;
 
 namespace Blockiverse.VR
 {
@@ -59,6 +61,42 @@ namespace Blockiverse.VR
             sitting = seated;
             crouching = seated || (crouchRequested && !descending);
             ApplyHeight(deltaTime);
+        }
+
+        // The destination must fit the *standing* capsule and eyes even if
+        // the player crouched before sitting or stood up in the real room.
+        internal int StandingClearance
+        {
+            get
+            {
+                float eye = origin != null && origin.Camera != null ?
+                    origin.Camera.transform.localPosition.y + standingOffset : DefaultStandingEyeHeight;
+                float height = body != null ? body.StandingCapsuleHeightMeters : PlayerCapsule.StandingHeight;
+                return Mathf.Max(height, eye) > 2f ? 3 : 2;
+            }
+        }
+
+        internal bool TrySetSeatPose(BlockPosition cell, bool seated, CharacterController controller)
+        {
+            if (origin == null || origin.Camera == null || origin.CameraFloorOffsetObject == null ||
+                !HasTrackedHead || !float.IsFinite(origin.CameraInOriginSpaceHeight)) return false;
+            if (!calibrated) ApplyHeight(0f);
+            if (!calibrated || calibratedForFloor && origin.Camera.transform.localPosition.y <= 0f) return false;
+            bool enabled = controller != null && controller.enabled;
+            if (enabled) controller.enabled = false;
+            try
+            {
+                // Use the tracked room offset (including any crouch) only to
+                // align the origin with the floor. Resolve the new stance in
+                // this same update, before physics or rendering sees it.
+                var target = new Vector3(cell.X + .5f,
+                    cell.Y + (seated ? .5f : 0f) + origin.CameraInOriginSpaceHeight, cell.Z + .5f);
+                if (!origin.MoveCameraToWorldLocation(target)) return false;
+                UpdateStance(false, seated, false, float.PositiveInfinity);
+            }
+            finally { if (enabled) controller.enabled = true; }
+            BlockiverseRigPlacement.NotifyRelocation(origin.transform);
+            return true;
         }
 
         internal bool HasTrackedHead

@@ -15,9 +15,9 @@ namespace Blockiverse.Networking
                 StationProximity.TryGetStationForBlock(block, out _);
         }
 
-        public UseContext DescribeUse(BlockPosition? target, BlockPosition placement, NpcView? actor = null)
+        public UseContext DescribeUse(BlockPosition? target, BlockPosition placement, NpcView? actor = null, bool? leftHand = null)
         {
-            var held = EquippedItem;
+            var held = leftHand.HasValue ? GetHotbarSlotOrEmpty(LocalInventory, HandSlot(leftHand.Value)) : EquippedItem;
             var world = ResolveWorldOrNull();
             var c = new UseContext
             {
@@ -117,7 +117,7 @@ namespace Blockiverse.Networking
             var decision = UseVerbResolver.Resolve(c);
             requestSentToHost = false;
             var cell = c.Target;
-            int slot = SelectedHotbarSlotIndex;
+            int slot = FocusedSlot;
             switch (decision.Trigger)
             {
                 case UseVerb.Sit:

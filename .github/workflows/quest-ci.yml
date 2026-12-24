@@ -117,6 +117,8 @@ jobs:
         run: |
           python3 scripts/unity/test_unity_results.py
           python3 -B scripts/unity/test_local_gate.py
+          python3 -B scripts/unity/test_quest_review_routes.py
+          python3 -B scripts/unity/review/test_input_review.py
           python3 scripts/unity/review/check_urp_resources.py
           python3 scripts/unity/review/test_urp_resources.py
           python3 scripts/unity/review/test_player_boundary.py

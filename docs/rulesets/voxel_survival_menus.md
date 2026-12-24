@@ -32,10 +32,10 @@ sticks. Trigger and Grip always work the same way on either tracked Touch contro
 | --- | --- |
 | Trigger | Use the Belt item or interact with the target. Select a control on a panel. |
 | Grip | Take the highlighted drop, mine in Survival or break in Creative. On a control it does nothing. |
-| Swing | When enabled, make a physical tool strike. A tool swings in the acting hand. Either bare hand can swing. |
+| Swing | When enabled, make a physical tool strike. A tool swings in its equipped hand. Either bare hand can swing. |
 | Left stick | Walk relative to head direction or aim a teleport. In Walk, click during movement to run until the stick centres. |
 | X and Y | Step backward and forward through the Belt or recent Creative blocks. |
-| Right stick | Turn left or right, or push back to turn around. Scroll the control under either pointer when the stick belongs to that control. |
+| Right stick | Turn left or right, or push back to turn around. Scroll the control under the active pointer when the stick belongs to that control. |
 | Right stick click | Open the wrist menu at one metre. Click again to dismiss it. |
 | A | Jump, stand from a seat or bed, or rise in water or flight. In Creative press again while airborne to start flight. |
 | B | Toggle crouch on land, sink while swimming, descend in flight. Landing while descending ends flight. |
@@ -43,11 +43,12 @@ sticks. Trigger and Grip always work the same way on either tracked Touch contro
 | Left Menu | Open Menu from play, cancel an armed tool, cancel the top dialog, or return to the root of the current stack. |
 | Meta button | Reserved for the system. |
 
-The acting hand holds the single selected item. The last successful world action
-chooses that hand. A refusal, automatic pickup, Belt change, UI action or hover
-keeps the previous hand. Process simultaneous world presses right then left using
-each controller's own aim. Resolve the second action against any new state.
-Replicate the held item for other players. Haptics belong to the initiating hand.
+Start with the preferred controller pointing. Each hand can hold a separate belt
+item. Equipment stays in place when focus moves. Trigger uses food directly in
+either hand. With the active pointer on a domestic animal and its food equipped,
+resolve Feed or Care. The other hand can eat independently. A UI press takes
+priority. A simultaneous transfer cannot interrupt an active press.
+Replicate both held items for other players. Haptics belong to the initiating hand.
 
 In one-controller mode either selected controller has both world actions and the
 Up and Down face buttons. Push vertically to move, horizontally to turn, and fully
@@ -62,19 +63,22 @@ for actions exposed by each world mode.
 ### 2.2 Modal Priority
 
 Input belongs to the top modal, then the active screen. In the world, the wrist
-menu only owns a ray that has entered its interactive area deliberately. A control
+menu accepts a free ray on its interactive surface. A control
 press cannot also use the world. Require release before the same button can act
 after a route change, loss of tracking or suspension. A held stick cannot change
 from scrolling into locomotion without centring.
 
 Use a single pointing system on world objects, wrist, full panels, visits and dialogs.
 
-1. Each tracked hand has one XRI interaction ray. Read its cached physical contact.
+1. Each controller has an XRI interactor. Only the active one points and hovers.
+   Read its cached physical contact once. Trigger or Grip on the other controller
+   switches focus and consumes that press. Release before selecting. A captured
+   control retains ownership until release or cancellation.
    For world actions resolve reachable virtual targets along that same ray and
    follow a transparent surface only when the selected interaction permits it.
    Physical contact with a drop at the palm remains a direct Take action.
 2. Give all interactive documents the common panel layer and input mask. A routed
-   panel owns both interaction rays, so surrounding geometry cannot intercept the
+   panel owns pointer input, so surrounding geometry cannot intercept the
    click. Passive captions, the status band and target labels never receive input.
 3. Render the short tapered guide and a high-contrast dot in the final interaction
    pass. Keep the centre of the same passive dot at the resolved hit. The 18 cm
@@ -183,8 +187,8 @@ keyboard entry or suspended input. A turn-stick click needs no wrist gesture.
 Place the menu beside the raised wrist and hold it still in the world. Use the
 other hand to point. With one controller, or after a turn-stick click, use the
 one-metre pose. Scale the same document by distance and UI scale. It is 445 by
-410 mm at one metre at normal scale. A ray already crossing the targets must
-leave and re-enter before it can select. Dismiss after looking more than 55°
+410 mm at one metre at normal scale. A visible control accepts hover immediately.
+Require release if that hand is already working or holding a press. Dismiss after looking more than 55°
 away for 0.15 s. Require a fresh glance to reopen.
 
 The passive band shows time, day, biome, vitals and the pinned recipe in Survival.
@@ -192,12 +196,18 @@ Creative shows time and flight status. Ten slots occupy two rows. Selecting an
 item leaves the menu open. The three tiles open Pack, Journal and Menu in Survival
 or Blocks, Tools and Menu in Creative. Give the summoning hand a short pulse and cue.
 
-Show Trigger and Grip verbs at the target. Collapse duplicate labels when both
-rays point at the same target. Show mining progress at the work, a valid or
+Keep two distinct optional belt slots. A belt selection equips the pointing hand.
+Pack also offers Left and Right. Equipping an owned slot transfers its reference.
+Switching focus preserves both grips. In gameplay, pressing the right trigger with
+berries in that hand eats one while the left pointer stays on dirt. Mirror this
+for left-hand food. In Pack the same trigger only transfers pointer focus.
+Use Grip to transfer focus without consuming food. A physical tool uses its own
+hand and contact.
+
+Show Trigger and Grip verbs at the target. Show mining progress at the work, a valid or
 crossed placement preview, and the reason for a refusal. Name the required tool
 or station. Warn on downward crossings of 50% and 25% health, food, water or stamina.
-Show a short caption and play a cue. At 25% or below, keep the corresponding
-mark beside the pointer while it has a hit. Keep the playfield clear between events.
+Show a short caption and play a cue. Keep all meters on the wrist. Keep the playfield clear between events.
 
 ### 6.7 Pause Menu
 

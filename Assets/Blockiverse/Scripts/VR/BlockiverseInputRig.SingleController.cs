@@ -32,6 +32,9 @@ namespace Blockiverse.VR
         bool cachedSingleController;
         bool lastSingleController;
         bool waitForUpRelease, waitForDownRelease;
+        bool waitForMoveNeutral, waitForTurnNeutral;
+        bool sampledSticks, moveHeld, turnHeld;
+        bool wasTeleport, wasSmooth, wasPanel, wasWorld;
 
         public bool SingleControllerEnabled => comfortSettings != null && comfortSettings.SingleControllerEnabled;
         public Role ActingHand => SingleControllerEnabled ? GetTurnHand() : actingHand;
@@ -104,14 +107,17 @@ namespace Blockiverse.VR
 
         // A spare may point, click, open the wrist menu and change preferences.
         // Only the selected controller can move or interact with the world.
-        bool CanDrive(Role role) => CanUseHand(role) && !LocomotionSuppressed &&
+        bool MotionBlocked => LocomotionSuppressed || BlockiverseRuntimeState.IsGamePaused ||
+            (PanelOwnsInput && !BeltAvailable);
+
+        bool CanDrive(Role role) => CanUseHand(role) && !MotionBlocked &&
             (!SingleControllerEnabled || role == SingleHand);
 
         Vector2 StickValue(Role role) =>
             (role == Role.Left ? leftButtons.Stick : rightButtons.Stick)?.ReadValue<Vector2>() ?? default;
 
         public bool AllowsTeleport(Role hand) =>
-            hand == GetMoveHand() && CanDrive(hand) && !teleportPush.BlockArc &&
+            !Sitting && hand == GetMoveHand() && CanDrive(hand) && !waitForMoveNeutral && !teleportPush.BlockArc &&
             comfortSettings != null && comfortSettings.LocomotionMode == BlockiverseLocomotionMode.Teleport &&
             (!SingleControllerEnabled || !ScrollOwnsStick && stick.Intent == StickIntent.Move);
 
@@ -121,6 +127,7 @@ namespace Blockiverse.VR
             rightGeneration++;
             sprintActive = crouchHeld = crouchToggled = false;
             waitForUpRelease = waitForDownRelease = false;
+            sampledSticks = waitForMoveNeutral = waitForTurnNeutral = false;
             stick = default;
             turn = default;
             teleportPush = default;
@@ -153,22 +160,60 @@ namespace Blockiverse.VR
         }
 
         internal bool Turning => turnInput.manualValue.sqrMagnitude > .01f;
+
+        // A held stick belongs to its original action. Changing modes while
+        // moving must not start a teleport, a step, a turn or a scroll on exit.
+        void UpdateStickContext(Vector2 movement, Vector2 rotation, bool smooth)
+        {
+            bool teleport = comfortSettings != null && comfortSettings.LocomotionMode == BlockiverseLocomotionMode.Teleport;
+            bool changed = wasPanel != PanelOwnsInput || wasWorld != BlockiverseRuntimeState.AllowWorldInput;
+            if (sampledSticks)
+            {
+                if (changed || wasTeleport != teleport)
+                {
+                    CancelPendingTeleport();
+                    waitForMoveNeutral |= moveHeld;
+                }
+                if (changed || wasSmooth != smooth)
+                    waitForTurnNeutral |= turnHeld;
+            }
+            wasPanel = PanelOwnsInput;
+            wasWorld = BlockiverseRuntimeState.AllowWorldInput;
+            wasTeleport = teleport;
+            wasSmooth = smooth;
+            sampledSticks = true;
+            moveHeld = movement.sqrMagnitude > StickNeutralThreshold * StickNeutralThreshold;
+            turnHeld = rotation.sqrMagnitude > StickNeutralThreshold * StickNeutralThreshold;
+            if (MotionBlocked)
+            {
+                waitForMoveNeutral |= moveHeld;
+                waitForTurnNeutral |= turnHeld;
+            }
+            if (!moveHeld) waitForMoveNeutral = false;
+            if (!turnHeld) waitForTurnNeutral = false;
+        }
+
         void UpdateStickInput()
         {
-            bool canTurn = CanDrive(GetTurnHand());
+            bool smooth = comfortSettings != null && comfortSettings.SmoothTurnEnabled;
+            var movement = StickValue(GetMoveHand());
             var value = StickValue(GetTurnHand());
+            UpdateStickContext(movement, value, smooth);
+            bool canTurn = CanDrive(GetTurnHand()) && !waitForTurnNeutral;
             if (SingleControllerEnabled)
             {
-                stick.Read(value, canTurn, ScrollOwnsStick);
+                stick.Read(value, canTurn && !waitForMoveNeutral, ScrollOwnsStick);
                 moveInput.manualValue = stick.Move;
                 value = stick.Turn;
             }
             else
             {
-                moveInput.manualValue = CanDrive(GetMoveHand()) ? StickValue(GetMoveHand()) : Vector2.zero;
+                moveInput.manualValue = CanDrive(GetMoveHand()) && !waitForMoveNeutral ? movement : Vector2.zero;
             }
-            bool smooth = comfortSettings != null && comfortSettings.SmoothTurnEnabled;
             turnInput.manualValue = turn.Read(value, canTurn && !ScrollOwnsStick, smooth);
+            if (smooth && BlockiverseTrace.Enabled && turnInput.manualValue.x != 0f)
+                BlockiverseTrace.Write("locomotion", "smooth_turn", System.FormattableString.Invariant(
+                    $"{{\"frame\":{Time.frameCount},\"dt\":{Time.deltaTime},\"stick\":{value.x},\"demand\":{turnInput.manualValue.x},\"speed\":{comfortSettings.ContinuousTurnSpeed},\"yaw\":{transform.eulerAngles.y}}}"));
             var step = teleportPush.Read(MoveInput, CanBeginTeleport(comfortSettings) &&
                 (!SingleControllerEnabled || stick.Intent == StickIntent.Move));
             if (step != Vector2.zero) Step(step);

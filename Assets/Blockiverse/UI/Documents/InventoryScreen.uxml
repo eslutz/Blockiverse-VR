@@ -25,6 +25,12 @@
             </engine:VisualElement>
             <engine:Button name="bv-consume" class="hs-button hs-button--primary inv-action" />
             <engine:Button name="bv-wear" class="hs-button hs-button--primary inv-action" />
+            <engine:Button name="bv-equip-left" class="hs-button inv-hand">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.left" /></Bindings>
+            </engine:Button>
+            <engine:Button name="bv-equip-right" class="hs-button inv-hand">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.right" /></Bindings>
+            </engine:Button>
             <engine:Button name="bv-drop-one" class="hs-button inv-action">
                 <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.drop" /></Bindings>
             </engine:Button>

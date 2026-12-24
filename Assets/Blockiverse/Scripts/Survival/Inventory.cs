@@ -25,6 +25,34 @@ namespace Blockiverse.Survival
             HotbarSlotCount = hotbarSlotCount;
         }
 
+        // Hand equipment references belt slots, never a second copy of an item.
+        // Local mutation stamp. Host snapshots carry the authority's stamp separately.
+        public ulong Revision { get; private set; }
+        public bool HasHandSelection { get; private set; }
+        public int LeftSlot { get; private set; } = -1;
+        public int RightSlot { get; private set; } = -1;
+
+        public void RestoreHands(int left, int right)
+        {
+            HasHandSelection = true;
+            LeftSlot = left >= 0 && left < HotbarSlotCount ? left : -1;
+            RightSlot = right >= 0 && right < HotbarSlotCount && right != LeftSlot ? right : -1;
+        }
+
+        public void Equip(bool left, int slot)
+        {
+            if (slot < -1 || slot >= HotbarSlotCount)
+                throw new ArgumentOutOfRangeException(nameof(slot));
+            if (left) RestoreHands(slot, RightSlot);
+            else RestoreHands(LeftSlot == slot ? -1 : LeftSlot, slot);
+        }
+
+        void CopyHands(Inventory source)
+        {
+            RestoreHands(source.LeftSlot, source.RightSlot);
+            HasHandSelection = HotbarSlotCount > 0 && source.HasHandSelection;
+        }
+
         public int SlotCount => slots.Length;
         public int HotbarSlotCount { get; }
 
@@ -38,12 +66,14 @@ namespace Blockiverse.Survival
         {
             ValidateSlotIndex(slotIndex);
             ValidateSlotStack(stack);
+            Revision++;
             slots[slotIndex] = stack;
         }
 
         public void ClearSlot(int slotIndex)
         {
             ValidateSlotIndex(slotIndex);
+            Revision++;
             slots[slotIndex] = ItemStack.Empty;
         }
 
@@ -55,13 +85,23 @@ namespace Blockiverse.Survival
             if (firstSlotIndex == secondSlotIndex)
                 return;
 
+            Revision++;
             (slots[firstSlotIndex], slots[secondSlotIndex]) = (slots[secondSlotIndex], slots[firstSlotIndex]);
+            if (HasHandSelection)
+                RestoreHands(AfterSwap(LeftSlot), AfterSwap(RightSlot));
+            int AfterSwap(int slot)
+            {
+                int next = slot == firstSlotIndex ? secondSlotIndex : slot == secondSlotIndex ? firstSlotIndex : slot;
+                // An empty selected belt cell remains selected when filled from the backpack.
+                return next >= HotbarSlotCount && slots[next].IsEmpty ? slot : next;
+            }
         }
 
-        public ItemStack Add(ItemStack stack) => Add(stack, -1);
+        public ItemStack Add(ItemStack stack) => Add(stack, -1, -1, out _);
 
-        ItemStack Add(ItemStack stack, int reserveEmptySlot)
+        ItemStack Add(ItemStack stack, int reserveEmptySlot, int reserveOther, out int receivedSlot)
         {
+            receivedSlot = -1;
             if (stack.IsEmpty)
                 return ItemStack.Empty;
 
@@ -79,16 +119,20 @@ namespace Blockiverse.Survival
                     continue;
 
                 int moved = Math.Min(available, remaining);
+                if (receivedSlot == -1 && i != reserveEmptySlot && i != reserveOther) receivedSlot = i;
+                Revision++;
                 slots[i] = existing.WithCount(existing.Count + moved);
                 remaining -= moved;
             }
 
             for (int i = 0; i < slots.Length && remaining > 0; i++)
             {
-                if (i == reserveEmptySlot || !slots[i].IsEmpty)
+                if (i == reserveEmptySlot || i == reserveOther || !slots[i].IsEmpty)
                     continue;
 
                 int moved = Math.Min(definition.MaxStackSize, remaining);
+                if (receivedSlot == -1) receivedSlot = i;
+                Revision++;
                 slots[i] = stack.WithCount(moved);
                 remaining -= moved;
             }
@@ -97,15 +141,21 @@ namespace Blockiverse.Survival
         }
 
         // Existing stacks may grow. A reserved empty hand must stay empty.
-        public bool TryAddAll(ItemStack stack, int reserveEmptySlot = -1)
+        public bool TryAddAll(ItemStack stack, int reserveEmptySlot = -1) =>
+            TryAddAll(stack, out _, reserveEmptySlot, -1);
+
+        // A deliberate grab should equip the actual receiving stack, even if the same item
+        // already fills a different belt slot. Merging into a reserved stack leaves it in place.
+        internal bool TryAddAll(ItemStack stack, out int receivedSlot, int reserveEmptySlot, int reserveOther)
         {
+            receivedSlot = -1;
             if (stack.IsEmpty)
                 return true;
 
-            if (GetAvailableCapacity(stack, reserveEmptySlot) < stack.Count)
+            if (GetAvailableCapacity(stack, reserveEmptySlot, reserveOther) < stack.Count)
                 return false;
 
-            Add(stack, reserveEmptySlot);
+            Add(stack, reserveEmptySlot, reserveOther, out receivedSlot);
             return true;
         }
 
@@ -122,6 +172,7 @@ namespace Blockiverse.Survival
                 throw new InvalidOperationException("Cannot split more items than the slot contains.");
 
             var split = existing.WithCount(count);
+            Revision++;
             slots[slotIndex] = existing.Count == count ? ItemStack.Empty : existing.WithCount(existing.Count - count);
             return split;
         }
@@ -142,6 +193,7 @@ namespace Blockiverse.Survival
                     continue;
 
                 int removed = Math.Min(existing.Count, remaining);
+                Revision++;
                 slots[i] = existing.Count == removed ? ItemStack.Empty : existing.WithCount(existing.Count - removed);
                 remaining -= removed;
             }
@@ -175,9 +227,9 @@ namespace Blockiverse.Survival
 
         public int GetAvailableCapacity(ItemId itemId) => GetAvailableCapacity(new ItemStack(itemId, 1));
 
-        public int GetAvailableCapacity(ItemStack incoming) => GetAvailableCapacity(incoming, -1);
+        public int GetAvailableCapacity(ItemStack incoming) => GetAvailableCapacity(incoming, -1, -1);
 
-        int GetAvailableCapacity(ItemStack incoming, int reserveEmptySlot)
+        int GetAvailableCapacity(ItemStack incoming, int reserveEmptySlot, int reserveOther)
         {
             ItemDefinition definition = ValidateNonEmptyKnownItem(incoming.ItemId);
             int capacity = 0;
@@ -187,7 +239,7 @@ namespace Blockiverse.Survival
                 ItemStack stack = slots[i];
                 if (stack.IsEmpty)
                 {
-                    if (i != reserveEmptySlot) capacity += definition.MaxStackSize;
+                    if (i != reserveEmptySlot && i != reserveOther) capacity += definition.MaxStackSize;
                 }
                 else if (stack.CanStackWith(incoming) && stack.Count < definition.MaxStackSize)
                 {
@@ -214,10 +266,24 @@ namespace Blockiverse.Survival
         {
             var copy = new Inventory(registry, SlotCount, hotbarSlotCount ?? HotbarSlotCount);
             Array.Copy(slots, copy.slots, slots.Length);
+            copy.CopyHands(this);
             return copy;
         }
 
-        public void Clear() => Array.Clear(slots, 0, slots.Length);
+        // Transferring every stack empties both grips without changing the player's
+        // belt references. Leaving a world or session clears those references too.
+        public void ClearContents()
+        {
+            Revision++;
+            Array.Clear(slots, 0, slots.Length);
+        }
+
+        public void Clear()
+        {
+            ClearContents();
+            LeftSlot = RightSlot = -1;
+            HasHandSelection = false;
+        }
 
         /// <summary>Restore into the existing instance so HUD and equipment bindings stay valid.
         /// A save with fewer slots clears the tail. Reject occupied overflow before changing any slot.</summary>
@@ -235,7 +301,9 @@ namespace Blockiverse.Survival
             for (int i = 0; i < count; i++)
                 ValidateSlotStack(source.slots[i]);
 
+            Revision++;
             Array.Copy(source.slots, slots, count);
+            CopyHands(source);
             Array.Clear(slots, count, SlotCount - count);
         }
 
@@ -244,7 +312,9 @@ namespace Blockiverse.Survival
             if (!ReferenceEquals(registry, copy.registry) || copy.SlotCount != SlotCount ||
                 copy.HotbarSlotCount != HotbarSlotCount)
                 throw new ArgumentException("Expected a matching inventory.", nameof(copy));
+            Revision++;
             Array.Copy(copy.slots, slots, slots.Length);
+            CopyHands(copy);
         }
 
         public bool TryReplaceSlots(ItemStack[] snapshot)
@@ -258,6 +328,7 @@ namespace Blockiverse.Survival
                     !ItemId.IsValidContentId(stack.ContentId.Value)))
                     return false;
 
+            Revision++;
             Array.Copy(snapshot, slots, slots.Length);
             return true;
         }

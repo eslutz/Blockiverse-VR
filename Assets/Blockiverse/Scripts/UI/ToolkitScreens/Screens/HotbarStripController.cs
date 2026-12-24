@@ -39,7 +39,7 @@ namespace Blockiverse.UI
 
         bool hasHotbar;
 
-        readonly UiBoundAction<string>[] slotActions = new UiBoundAction<string>[SlotCount];
+        readonly UiBoundAction<(string, ItemStack)>[] slotActions = new UiBoundAction<(string, ItemStack)>[SlotCount];
 
         public override string ScreenId => MenuActions.GameplayHudScreen;
 
@@ -182,8 +182,8 @@ namespace Blockiverse.UI
                     PlayFeedback(BlockiverseAudioCue.UiSlot);
                     SelectSlot(slotIndex);
                 });
-                if (Creative) slotActions[i].Bind(RecentId(i));
-                else if (lastValid[i]) slotActions[i].Bind(lastStacks[i].ItemId.Value);
+                if (Creative) slotActions[i].Bind((RecentId(i), default));
+                else if (lastValid[i]) slotActions[i].Bind((null, lastStacks[i]));
             }
         }
 
@@ -308,7 +308,7 @@ namespace Blockiverse.UI
                 if (lastValid[i] && lastStacks[i].Equals(stack))
                     continue;
 
-                slotActions[i]?.Bind(stack.ItemId.Value);
+                slotActions[i]?.Bind((null, stack));
                 lastStacks[i] = stack;
                 lastValid[i] = true;
                 ApplySlot(i, stack);

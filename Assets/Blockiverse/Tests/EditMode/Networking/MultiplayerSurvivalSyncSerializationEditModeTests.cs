@@ -15,6 +15,114 @@ namespace Blockiverse.Tests.Networking.EditMode
 {
     public sealed class MultiplayerSurvivalSyncSerializationEditModeTests
     {
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReorderedSnapshotsPreserveFreshHandChoicesAndAuthoritativeSwaps(bool left)
+        {
+            var root = new GameObject("Selection snapshot ordering");
+            root.SetActive(false);
+            try
+            {
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, null);
+                var receive = typeof(MultiplayerSurvivalSync).GetMethod("ApplyPlayerInventorySnapshot",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(receive, Is.Not.Null);
+                var source = new Inventory();
+                source.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+                source.SetSlot(2, new ItemStack(ItemId.BerryCluster, 3));
+                void Receive(ulong revision, ulong generation, int chosen, int other)
+                {
+                    var writer = new FastBufferWriter(8192, Allocator.Temp);
+                    try
+                    {
+                        writer.WriteValueSafe(revision);
+                        writer.WriteValueSafe(generation);
+                        writer.WriteValueSafe(left ? chosen : other);
+                        writer.WriteValueSafe(left ? other : chosen);
+                        SurvivalSyncWireCodec.WriteInventorySnapshot(ref writer, source);
+                        using var reader = new FastBufferReader(writer, Allocator.Temp);
+                        receive.Invoke(sync, new object[] { reader });
+                    }
+                    finally { writer.Dispose(); }
+                }
+
+                Receive(1, 0, -1, 0);
+                sync.SetHandFocus(!left);
+                sync.EquipHand(left, 2);
+                Receive(1, 0, -1, 0); // This snapshot was queued before the guest chose berries.
+                Assert.That(sync.HandSlot(left), Is.EqualTo(2));
+                Assert.That(sync.FocusedSlot, Is.Zero);
+                source.SwapSlots(0, 1);
+                source.SetSlot(2, new ItemStack(ItemId.BerryCluster, 2));
+                Receive(2, 0, -1, 1);
+                Assert.That(sync.HandSlot(left), Is.EqualTo(2));
+                Assert.That(sync.FocusedSlot, Is.EqualTo(1));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                Receive(2, 1, 2, 1);
+                source.SetSlot(2, new ItemStack(ItemId.BerryCluster, 3));
+                Receive(2, 0, -1, 0); // An older selection at the same inventory revision.
+                Receive(1, 1, 2, 0);  // An older inventory at the same selection generation.
+                Receive(3, 1, 1, 1);  // Invalid dual ownership must reject the entire snapshot.
+                Assert.That(sync.HandSlot(left), Is.EqualTo(2));
+                Assert.That(sync.FocusedSlot, Is.EqualTo(1));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+
+                sync.EquipHand(!left, 2); // Transfer berries away from their earlier hand.
+                Receive(2, 1, 2, 1);
+                Assert.That(sync.HandSlot(left), Is.EqualTo(-1));
+                Assert.That(sync.FocusedSlot, Is.EqualTo(2));
+                source.SetSlot(2, new ItemStack(ItemId.Graystone, 1));
+                Receive(3, 1, -1, 1);
+                Assert.That(sync.FocusedSlot, Is.EqualTo(1), "A pending choice cannot equip a replacement item.");
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.Zero);
+                sync.EquipHand(!left, 4);
+                source.SetSlot(4, new ItemStack(ItemId.WorkPlank, 1));
+                Receive(4, 2, -1, 1);
+                Assert.That(sync.FocusedSlot, Is.EqualTo(4), "Keep a selected belt cell as a backpack transfer fills it.");
+                Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.WorkPlank));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void HostRejectsOldSelectionsAndConflictingReplaysWithoutChangingTheBag()
+        {
+            var root = new GameObject("Host selection ordering");
+            root.SetActive(false);
+            try
+            {
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, null);
+                const ulong guest = 17;
+                var bag = sync.GetInventory(guest);
+                bag.SetSlot(2, new ItemStack(ItemId.BerryCluster, 3));
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var submit = typeof(MultiplayerSurvivalSync).GetMethod("TryAcceptEquipment", flags);
+                var ready = typeof(MultiplayerSurvivalSync).GetField("inventoryReadyClients", flags);
+                Assert.That(submit, Is.Not.Null);
+                Assert.That(ready, Is.Not.Null);
+                bool Accept(ulong generation, int left, int right) =>
+                    (bool)submit.Invoke(sync, new object[] { guest, bag.Revision, generation, left, right });
+                Assert.That(Accept(3, 2, 0), Is.False, "No equipment before an authorized inventory handshake.");
+                ((System.Collections.Generic.HashSet<ulong>)ready.GetValue(sync)).Add(guest);
+                Assert.That(Accept(3, 2, 0), Is.True);
+                Assert.That(Accept(3, 2, 0), Is.True, "Tracking visibility can change without re-equipping.");
+                Assert.That(Accept(2, 0, 2), Is.False);
+                Assert.That(Accept(3, 0, 2), Is.False);
+                Assert.That(Accept(4, 2, 2), Is.False);
+                Assert.That(Accept(4, -2, 1), Is.False, "Legacy sentinels belong only to host snapshots.");
+                Assert.That(Accept(4, bag.HotbarSlotCount, -1), Is.False);
+                Assert.That((bool)submit.Invoke(sync, new object[] { guest, bag.Revision - 1, 4UL, 0, 2 }), Is.False,
+                    "A newer selection alone cannot authorize an old inventory revision.");
+                Assert.That(bag.LeftSlot, Is.EqualTo(2));
+                Assert.That(bag.RightSlot, Is.Zero);
+                Assert.That(bag.CountOf(ItemId.BerryCluster), Is.EqualTo(3));
+                Assert.That(Accept(4, 0, 2), Is.True, "A denied attempt must not consume the generation.");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [Test]
         public void NewWorldClearsTheCreativeStashInventoryCrateAndRecipePin()
         {
@@ -210,6 +318,48 @@ namespace Blockiverse.Tests.Networking.EditMode
                 if (sun != null)
                     Object.DestroyImmediate(sun);
             }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PickupBindsItsReceivingStackWithoutTouchingTheOtherHand(bool left)
+        {
+            var root = new GameObject("Pickup bindings");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings, world,
+                    CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                root.transform.position = new Vector3(2.5f, 2.5f, 2.5f);
+                sync.ConfigureLocalTrackedHead(root.transform);
+                var bag = sync.LocalInventory;
+                var full = new ItemStack(ItemId.BerryCluster, ItemRegistry.Default.Get(ItemId.BerryCluster).MaxStackSize);
+                bag.SetSlot(0, full);
+                sync.SetHandFocus(left);
+                sync.EquipHand(!left, 0);
+                sync.EquipHand(left, 2);
+                var pickup = sync.GroundItems.Spawn(new ItemStack(ItemId.BerryCluster, 1), 2.5f, 2.5f, 3f, 0);
+                Assert.That(sync.TrySubmitPickup(pickup.Id, out bool sent).Accepted, Is.True);
+                Assert.That(sent, Is.False);
+                Assert.That(sync.TrySubmitPickup(pickup.Id, out _).Accepted, Is.False);
+                Assert.That(sync.HandSlot(!left), Is.Zero);
+                Assert.That(sync.FocusedSlot, Is.EqualTo(1));
+                Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
+                Assert.That(bag.GetSlot(0), Is.EqualTo(full));
+                bag.ClearSlot(0);
+                bag.ClearSlot(1);
+                sync.GroundItems.Spawn(new ItemStack(ItemId.Graystone, 1), 2.5f, 2.5f, 3f, 0);
+                sync.CollectNearbyDrops(root.transform.position, 1);
+                Assert.That(bag.GetSlot(0).IsEmpty && bag.GetSlot(1).IsEmpty, Is.True);
+                Assert.That(bag.GetSlot(2).ItemId, Is.EqualTo(ItemId.Graystone));
+            }
+            finally { Object.DestroyImmediate(root); }
         }
 
         [Test]

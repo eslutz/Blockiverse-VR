@@ -266,28 +266,34 @@ namespace Blockiverse.Survival
             if (bestIndex < 0)
                 return false;
 
-            return TryCollect(bestIndex, inventory, out pickedUp);
+            return TryCollect(bestIndex, inventory, out pickedUp, out _, -1, -1);
         }
 
         public bool TryPickup(long id, Inventory inventory, float x, float y, float z, long worldTick,
-            string playerId, out ItemStack pickedUp, int reserveEmptySlot = -1)
+            string playerId, out ItemStack pickedUp, int reserveEmptySlot = -1) =>
+            TryPickup(id, inventory, x, y, z, worldTick, playerId, out pickedUp, out _, reserveEmptySlot, -1);
+
+        public bool TryPickup(long id, Inventory inventory, float x, float y, float z, long worldTick,
+            string playerId, out ItemStack pickedUp, out int receivedSlot, int reserveEmptySlot, int reserveOther)
         {
             pickedUp = ItemStack.Empty;
+            receivedSlot = -1;
             for (int i = 0; i < items.Count; i++)
             {
                 GroundItem item = items[i];
                 if (item.Id == id && !item.IsExpired(worldTick) && !item.IsProtectedFrom(playerId, worldTick) &&
                     item.DistanceSquaredTo(x, y, z) <= PickupRadiusBlocks * PickupRadiusBlocks)
-                    return TryCollect(i, inventory, out pickedUp, reserveEmptySlot);
+                    return TryCollect(i, inventory, out pickedUp, out receivedSlot, reserveEmptySlot, reserveOther);
             }
             return false;
         }
 
-        bool TryCollect(int index, Inventory inventory, out ItemStack pickedUp, int reserveEmptySlot = -1)
+        bool TryCollect(int index, Inventory inventory, out ItemStack pickedUp, out int receivedSlot,
+            int reserveEmptySlot, int reserveOther)
         {
             pickedUp = ItemStack.Empty;
             GroundItem pickup = items[index];
-            if (!inventory.TryAddAll(pickup.Stack, reserveEmptySlot))
+            if (!inventory.TryAddAll(pickup.Stack, out receivedSlot, reserveEmptySlot, reserveOther))
                 return false;
 
             pickedUp = pickup.Stack;

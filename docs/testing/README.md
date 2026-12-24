@@ -12,7 +12,7 @@ See [Grove art and gameplay review](grove-art-review.md) for texture pack
 archives, paired tool views, stereo recording and checks for snow, lights
 and liquids.
 
-Use the [protocol 11 capability table](../architecture/player-capabilities.md)
+Use the [protocol 12 capability table](../architecture/player-capabilities.md)
 for session permissions, control recovery and release verification.
 
 ## C# diagnostics and review receipts
@@ -451,7 +451,7 @@ because Android rejects only a LOWER code, never an equal one.
 
 Match both the application version and the wire protocol on the host and guest.
 A matching `Application.version` alone is insufficient. This revision uses
-protocol 11. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
+protocol 12. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
 
 The scripted entry point is
 `Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`.

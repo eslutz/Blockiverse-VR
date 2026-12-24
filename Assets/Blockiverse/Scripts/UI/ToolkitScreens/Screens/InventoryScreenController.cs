@@ -20,7 +20,8 @@ namespace Blockiverse.UI
         readonly JournalTransferSlots slots = new();
         Label hotbarLabel, needs, itemCount, hint, selectedName;
         VisualElement itemPreview;
-        Button consume, wear, dropOne, close;
+        Button consume, wear, equipLeft, equipRight, dropOne, close;
+        UiBoundAction<(int, ItemStack, ulong)> equipLeftAction, equipRightAction;
         SurvivalVitalsRuntime vitals;
         BlockiverseItemIconLibrary iconLibrary;
         MultiplayerSurvivalSync survivalSync;
@@ -87,25 +88,36 @@ namespace Blockiverse.UI
             itemRegistry = registry ?? ItemRegistry.Default;
             SlotNames.Clear();
             slots.Invalidate();
-            SetSelectedHotbarSlotIndex(targetSelectedHotbarSlotIndex);
+            // Opening a screen is observational. A belt cursor can represent an empty hand.
+            if (IsLiveInventory) OnBeltChanged();
+            else SetSelectedHotbarSlotIndex(targetSelectedHotbarSlotIndex);
+            Refresh();
         }
 
         public void SetSelectedHotbarSlotIndex(int slotIndex)
         {
             if (slotIndex < 0 || (inventory != null && slotIndex >= Math.Max(1, inventory.HotbarSlotCount)))
                 throw new ArgumentOutOfRangeException(nameof(slotIndex));
+            if (IsLiveInventory) survivalSync.SetSelectedHotbarSlot(slotIndex);
+            InspectBeltSlot(slotIndex);
+        }
+
+        void InspectBeltSlot(int slotIndex)
+        {
             backpackSelection = -1;
             selectedHotbarSlotIndex = slotIndex;
-            if (IsLiveInventory) survivalSync.SetSelectedHotbarSlot(slotIndex);
             SelectionChanged?.Invoke(slotIndex);
             Refresh();
         }
 
         void OnBeltChanged()
         {
-            if (!IsLiveInventory || selectedHotbarSlotIndex == survivalSync.SelectedHotbarSlotIndex) return;
-            selectedHotbarSlotIndex = survivalSync.SelectedHotbarSlotIndex;
-            backpackSelection = -1;
+            if (!IsLiveInventory) return;
+            if (selectedHotbarSlotIndex != survivalSync.SelectedHotbarSlotIndex)
+            {
+                selectedHotbarSlotIndex = survivalSync.SelectedHotbarSlotIndex;
+                backpackSelection = -1;
+            }
             Refresh();
         }
 
@@ -134,7 +146,7 @@ namespace Blockiverse.UI
         }
 
         string Intent(int slot, ItemStack stack) => UiText.Get(slot < inventory.HotbarSlotCount
-            ? "ui.pack.equip" : slot == backpackSelection ? "ui.pack.to_belt" : "ui.pack.select");
+            ? "ui.pack.select" : slot == backpackSelection ? "ui.pack.to_belt" : "ui.pack.select");
 
         string PreviewQuantity(ItemStack stack)
         {
@@ -167,6 +179,12 @@ namespace Blockiverse.UI
             wear.style.display = guard > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             wear.text = UiText.Get(worn ? "ui.pack.remove" : "ui.pack.wear");
             wear.SetEnabled(CanAct && guard > 0 && (worn || stack.Durability > 0));
+            bool beltItem = valid && SelectedSlotIndex < inventory.HotbarSlotCount;
+            var key = (SelectedSlotIndex, stack, inventory.Revision);
+            equipLeftAction?.Bind(key);
+            equipRightAction?.Bind(key);
+            equipLeft.SetEnabled(CanAct && beltItem && survivalSync.HandSlot(true) != SelectedSlotIndex);
+            equipRight.SetEnabled(CanAct && beltItem && survivalSync.HandSlot(false) != SelectedSlotIndex);
             dropOne.SetEnabled(CanAct && valid);
         }
 
@@ -219,7 +237,10 @@ namespace Blockiverse.UI
             if (Busy || inventory == null || slot < 0 || slot >= inventory.SlotCount) return;
             statusKey = null;
             if (slot < inventory.HotbarSlotCount)
-                SetSelectedHotbarSlotIndex(slot);
+            {
+                // Inspecting a stack must leave both hands intact until the destination is known.
+                InspectBeltSlot(slot);
+            }
             else if (slot == backpackSelection && !inventory.GetSlot(slot).IsEmpty)
             {
                 MoveToBelt();
@@ -237,15 +258,17 @@ namespace Blockiverse.UI
         {
             if (inventory.HotbarSlotCount == 0 || (survivalSync != null && !CanAct)) return;
             swapDestination = selectedHotbarSlotIndex;
+            int reserved = IsLiveInventory ? survivalSync.OtherHandSlot : -1;
             for (int i = 0; i < inventory.HotbarSlotCount; ++i)
             {
-                if (!inventory.GetSlot(i).IsEmpty) continue;
+                if (i == reserved || !inventory.GetSlot(i).IsEmpty) continue;
                 swapDestination = i;
                 break;
             }
             if (IsLiveInventory)
             {
-                ReportAction(survivalSync.TrySubmitSwapSlots(backpackSelection, swapDestination, out _));
+                ReportAction(survivalSync.TrySubmitSwapSlots(backpackSelection, swapDestination, out _,
+                    equipFromPack: true));
                 return;
             }
             inventory.SwapSlots(backpackSelection, swapDestination);
@@ -256,7 +279,8 @@ namespace Blockiverse.UI
         {
             int destination = swapDestination;
             swapDestination = -1;
-            SetSelectedHotbarSlotIndex(destination);
+            // The transfer committed the original hand. A late reply can only update the cursor.
+            InspectBeltSlot(destination);
             PlayUiFeedback(BlockiverseAudioCue.UiSwap);
         }
 
@@ -265,6 +289,17 @@ namespace Blockiverse.UI
             if (CanAct && !Selected.IsEmpty && itemRegistry.TryGet(Selected.ItemId, out var item) &&
                 item.Kind == ItemKind.Consumable)
                 ReportAction(survivalSync.TrySubmitUseConsumable(out _, SelectedSlotIndex));
+        }
+
+        void EquipLeft() => Equip(true);
+        void EquipRight() => Equip(false);
+
+        public void Equip(bool left)
+        {
+            if (!CanAct || Selected.IsEmpty || SelectedSlotIndex >= inventory.HotbarSlotCount ||
+                !(left ? equipLeftAction : equipRightAction).Matches((SelectedSlotIndex, Selected, inventory.Revision))) return;
+            survivalSync.EquipHand(left, SelectedSlotIndex);
+            Refresh();
         }
 
         public void DropOne()
@@ -338,6 +373,8 @@ namespace Blockiverse.UI
             itemPreview = Require<VisualElement>(root, "bv-item-preview", ref found);
             consume = Require<Button>(root, "bv-consume", ref found);
             wear = Require<Button>(root, "bv-wear", ref found);
+            equipLeft = Require<Button>(root, "bv-equip-left", ref found);
+            equipRight = Require<Button>(root, "bv-equip-right", ref found);
             dropOne = Require<Button>(root, "bv-drop-one", ref found);
             close = Require<Button>(root, "bv-close", ref found);
             lastHunger = lastThirst = -1;
@@ -351,6 +388,9 @@ namespace Blockiverse.UI
             slots.Register(SlotNames, ClickSlot, null, Intent);
             if (consume != null) consume.clicked += UseSelected;
             if (wear != null) wear.clicked += ToggleGuard;
+            if (equipLeft != null) equipLeftAction = new(equipLeft, EquipLeft);
+            if (equipRight != null) equipRightAction = new(equipRight, EquipRight);
+            if (inventory != null) RefreshDetail();
             if (dropOne != null) dropOne.clicked += DropOne;
             if (close != null) close.clicked += SimulateClose;
             if (LocalizationSettings.HasSettings) GameTextTable.Ready += LocaleChanged;
@@ -362,6 +402,9 @@ namespace Blockiverse.UI
             slots.Unregister();
             if (consume != null) consume.clicked -= UseSelected;
             if (wear != null) wear.clicked -= ToggleGuard;
+            equipLeftAction?.Unbind();
+            equipRightAction?.Unbind();
+            equipLeftAction = equipRightAction = null;
             if (dropOne != null) dropOne.clicked -= DropOne;
             if (close != null) close.clicked -= SimulateClose;
             if (LocalizationSettings.HasSettings) GameTextTable.Ready -= LocaleChanged;
@@ -381,7 +424,7 @@ namespace Blockiverse.UI
             slots.Detach();
             hotbarLabel = needs = itemCount = hint = selectedName = null;
             itemPreview = null;
-            consume = wear = dropOne = close = null;
+            consume = wear = equipLeft = equipRight = dropOne = close = null;
         }
 
         protected override void OnShown()

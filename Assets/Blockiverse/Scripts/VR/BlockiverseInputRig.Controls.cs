@@ -8,7 +8,55 @@ namespace Blockiverse.VR
     public sealed partial class BlockiverseInputRig : IControllerContext
     {
         bool allowLeftPanel, allowRightPanel;
+        Collider sharedPanel;
         bool panelOwnsInput;
+        bool waitForPointerRelease;
+        Role? wristPointer;
+        internal System.Func<Role, bool> UseHeldFood { get; set; }
+        internal event System.Action<Role> PointerChanged;
+        public Role PointerHand => SingleControllerEnabled ? UiHand : actingHand;
+
+        public bool CanPoint(Role hand) => CanUseHand(hand) && hand == PointerHand &&
+            !waitForPointerRelease && !Teleporting(Role.Left) && !Teleporting(Role.Right);
+
+        void Focus(Role hand, bool consumePress)
+        {
+            if (SingleControllerEnabled || actingHand == hand) return;
+            actingHand = hand;
+            uiFeedbackHand = hand;
+            waitForPointerRelease = consumePress;
+            leftPress = rightPress = default;
+            PointerChanged?.Invoke(hand);
+        }
+
+        // Keep stick eligibility and direct hand actions independent of pointer focus.
+        // While the transfer press is held the new XRI interactor must not receive it.
+        void UpdatePointerFocus()
+        {
+            if (SingleControllerEnabled)
+            {
+                waitForPointerRelease = false;
+                return;
+            }
+            Role other = OppositeHand(actingHand);
+            var owner = actingHand == Role.Left ? leftButtons : rightButtons;
+            var spare = other == Role.Left ? leftButtons : rightButtons;
+            if (!owner.Working && CanUseHand(actingHand)) waitForPointerRelease = false;
+            if (!CanUseHand(other)) return;
+            if (!IsTrackedOrUnconfigured(actingHand))
+            {
+                Focus(other, spare.Working);
+                return;
+            }
+            if (waitForPointerRelease || wristPointer.HasValue || Teleporting(Role.Left) || Teleporting(Role.Right))
+                return;
+            bool use = spare.Use?.WasPressedThisFrame() == true;
+            if (!use && spare.Take?.WasPressedThisFrame() != true) return;
+            if (use && CanInteract(other) && !BeltAvailable && !allowLeftPanel && !allowRightPanel &&
+                UseHeldFood?.Invoke(other) == true) return;
+            if (!owner.Working) Focus(other, true);
+        }
+
 
         public bool PanelOwnsInput
         {
@@ -17,17 +65,25 @@ namespace Blockiverse.VR
             {
                 if (panelOwnsInput == value) return;
                 panelOwnsInput = value;
-                if (value) allowLeftPanel = allowRightPanel = false;
+                if (value)
+                {
+                    allowLeftPanel = allowRightPanel = false;
+                    sharedPanel = null;
+                    wristPointer = null;
+                }
                 ApplyRayMasks();
             }
         }
 
-        public void SetWorldPanelAccess(bool left, bool right)
+        public void SetWorldPanelAccess(bool left, bool right, Collider surface = null)
         {
             // A panel sharing the world ray cannot claim it during a modal or a transition.
-            if (PanelOwnsInput || (allowLeftPanel == left && allowRightPanel == right)) return;
+            if (PanelOwnsInput) return;
+            if (!left && !right) surface = null;
+            if (allowLeftPanel == left && allowRightPanel == right && sharedPanel == surface) return;
             allowLeftPanel = left;
             allowRightPanel = right;
+            sharedPanel = surface;
             ApplyRayMasks();
         }
 
@@ -42,6 +98,17 @@ namespace Blockiverse.VR
             const int panel = BlockiverseProject.PanelLayerMask;
             if (PanelOwnsInput) return panel;
             bool shared = hand == Role.Left ? allowLeftPanel : allowRightPanel;
+            // A visible control can be in front of the rendered world but
+            // physically overlap it. Choose the input layers from the actual
+            // interactive collider, never the full bounds of its document.
+            // Only XRI supplies a target, hit point, hover or click.
+            if (shared && sharedPanel != null && sharedPanel.enabled && sharedPanel.gameObject.activeInHierarchy &&
+                hand == PointerHand && TryGetInteractionRayPose(hand, out var origin, out var direction))
+            {
+                var ray = hand == Role.Left ? leftInteractionRay : rightInteractionRay;
+                if (sharedPanel.Raycast(new Ray(origin, direction), out _, ray.maxRaycastDistance))
+                    return panel;
+            }
             return GetVoxelInteractionRaycastLayerMask().value | (shared ? panel : 0);
         }
 
@@ -54,6 +121,7 @@ namespace Blockiverse.VR
         struct HandPress
         {
             public int Frame;
+            public uint Generation;
             public bool Use, Take;
             public bool Releasing;
         }
@@ -69,7 +137,9 @@ namespace Blockiverse.VR
         public void BeginWorld()
         {
             // Startup has already resolved the local preference and saved
-            // overrides. The first successful world interaction can change it.
+            // overrides. Focus can then transfer without moving equipment.
+            wristPointer = null;
+            waitForPointerRelease = false;
             actingHand = GetTurnHand();
             uiFeedbackHand = ActingHand;
             leftPress = rightPress = default;
@@ -83,13 +153,8 @@ namespace Blockiverse.VR
         internal Role FeedbackHand => PressingHand ?? ActingHand;
 
 #if UNITY_EDITOR
-        public void SetPreviewHand(Role hand) => DidAct(hand);
+        public void SetPreviewHand(Role hand) => Focus(hand, false);
 #endif
-
-        internal void DidAct(Role hand)
-        {
-            if (!SingleControllerEnabled) actingHand = hand;
-        }
 
         internal void StrikeFeedback(Role hand, bool success) =>
             GetHapticsForRole(hand)?.SendPattern(success
@@ -111,10 +176,11 @@ namespace Blockiverse.VR
         void ReadPress(Role role, in HandActions actions, XRRayInteractor ray, ref HandPress state)
         {
             state.Frame = Time.frameCount;
-            bool tracked = CanUseHand(role);
+            state.Generation = InteractionGeneration(role);
+            bool tracked = CanPoint(role);
             bool ui = RayTargetsUi(ray);
             bool press = actions.Use?.WasPressedThisFrame() == true;
-            if (press && (ui || !BlockiverseRuntimeState.AllowWorldInput) &&
+            if (tracked && press && (ui || !BlockiverseRuntimeState.AllowWorldInput) &&
                 IsTrackedOrUnconfigured(role) && (!SingleControllerEnabled || role == UiHand))
                 uiFeedbackHand = role;
             if (!tracked || ui || !CanInteract(role))
@@ -128,18 +194,46 @@ namespace Blockiverse.VR
             state.Take = !state.Releasing && actions.Take?.WasPressedThisFrame() == true;
         }
 
-        internal void ReadWorldButtons(Role role, out bool use, out bool take)
+        internal void ReadWorldButtons(Role role, in BlockiverseRayDefaults.PointerHit hit, out bool use, out bool take)
         {
             var state = role == Role.Left ? leftPress : rightPress;
-            bool valid = state.Frame == Time.frameCount && CanInteract(role) &&
-                !RayTargetsUi(role == Role.Left ? leftInteractionRay : rightInteractionRay);
+            // ReadPress blocks a surface that closed during dispatch. The resolved
+            // contact also protects a panel that opened since that input sample.
+            bool valid = state.Frame == Time.frameCount && state.Generation == InteractionGeneration(role) &&
+                CanPoint(role) && CanInteract(role) && !hit.OnPanel;
             use = valid && state.Use;
             take = valid && state.Take;
         }
 
-        bool OnPanel => RayTargetsUi(leftInteractionRay) || RayTargetsUi(rightInteractionRay);
-        bool FaceAvailable => CanDrive(GetTurnHand()) && !OnPanel;
+        bool FaceAvailable => CanDrive(GetTurnHand()) && !PanelOwnsInput &&
+            BlockiverseRuntimeState.AllowWorldInput && !BlockiverseKeyboardHandVisibilityController.KeyboardVisible;
         internal bool Resting { get; set; }
+        internal int StandingClearance => heightReset != null ? heightReset.StandingClearance : 2;
+
+        internal bool TrySetSeatPose(Blockiverse.Voxel.BlockPosition cell, bool seated)
+        {
+            if (heightReset == null || !heightReset.TrySetSeatPose(cell, seated, characterController))
+                return false;
+            SetSeated(seated);
+            return true;
+        }
+
+        internal void SetSeated(bool seated)
+        {
+            if (Sitting == seated) return;
+            Sitting = seated;
+            CancelPendingTeleport();
+            teleportPush = default;
+            waitForMoveNeutral |= moveHeld;
+            waitForUpRelease |= cachedPrimaryAction?.IsPressed() == true;
+            waitForDownRelease |= cachedCrouchAction?.IsPressed() == true;
+            moveInput.manualValue = Vector2.zero;
+            sprintActive = crouchHeld = crouchToggled = false;
+            SetJump(false);
+            comfortApplied = false;
+            ApplyComfortSettingsToProviders();
+        }
+
         internal bool StandPressed { get; private set; }
         internal bool UpPressed { get; private set; }
         internal bool UpHeld { get; private set; }
@@ -163,6 +257,14 @@ namespace Blockiverse.VR
             waitForDownRelease = down && (waitForDownRelease || !ready);
             UpPressed = ready && !waitForUpRelease && cachedPrimaryAction?.WasPressedThisFrame() == true;
             StandPressed = UpPressed && (Sitting || Resting);
+            if (Sitting)
+            {
+                // This is the same tracked, handed sample that drives XRI.
+                // Consume the push before a provider can queue any motion.
+                StandPressed |= MoveInputMagnitude > StickNeutralThreshold;
+                moveInput.manualValue = Vector2.zero;
+                if (StandPressed) waitForMoveNeutral |= moveHeld;
+            }
             if (UpPressed) crouchToggled = false;
             if (StandPressed)
             {

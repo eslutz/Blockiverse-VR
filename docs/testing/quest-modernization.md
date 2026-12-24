@@ -71,7 +71,7 @@ state, store submission and physical devices. Issues #337, #316, #320 and #340 w
 ### What the checks establish
 
 - `FieldJournalPlayModeTests` loads the Boot scene and verifies live data,
-  dual pointers, focus, recipe changes, layout at multiple scales, theme
+  wrist input eligibility, focus, recipe changes, layout at multiple scales, theme
   persistence, menu routing, world storage, station use and removal.
   `JournalSlotNames` owns hover and focus separately from selection.
   The [UI decision](../adr/0010-ui-toolkit-runtime-ui.md) describes how this
@@ -380,6 +380,34 @@ without moving the player. The player can aim again as soon as a standing
 capsule fits. `TeleportLandingPlayModeTests` checks the ring of dust at the
 feet, the lifetime, the reduced count and reuse of the same particle slot.
 
+### Alpha 56 locomotion regressions
+
+Run the input fixtures in `BlockiverseInputRigActionPlayModeTests` with
+`ControllerSchemeTests`. Use simulated devices for these checks.
+
+* Arm a teleport on a visible surface. Move the tracked controller behind
+  the head, return it to view with the stick held and then release. Expect
+  no motion. Repeat with a turn away before release, a changed input
+  context and a ceiling inserted between release and XRI body movement.
+  Only a fresh, visible aim and release may land. Check deep water as
+  well as terrain. The water surface and the final body height differ.
+* Separately inject rotation-only tracking and a session interruption.
+  Restore tracking with a held control. Require a tracked neutral sample
+  before a new movement. An out-of-view controller can still be tracked,
+  so the behind-the-head case alone cannot establish recovery.
+* For Smooth, sweep both directions between neutral and full deflection.
+  Verify continuous onset and immediate stop on release. Check actual XRI
+  yaw increments against elapsed time at 45, 60 and 120 degrees per second.
+  Check that Snap still turns once per push and remains the default.
+  Real headset comfort needs separate verification. Keep Snap for the
+  current walkthrough and avoid repeating the uncomfortable test.
+
+The opt-in development trace described below records `locomotion` events
+for aim, release and cancellation. A `smooth_turn` sample records stick
+input, normalized demand, configured speed, frame time and origin yaw
+before XRI movement. Compare each yaw with the next frame. Disable tracing
+before measuring sustained performance.
+
 The first successful two-hand `FocusCycle` replay moved 3.83 m and 7.14 m.
 The later 36-check run matched the selected soil and stone attacks at 0.984
 and 0.990 respectively. It also exposed a gap in the original water checks.
@@ -492,14 +520,64 @@ one XRI interaction ray and a single passive 3D reticle. The guide is
 deliberately short. Compare the **dot** with the resolved hit, including
 when a visible NPC stands between the controller and an active dialog.
 The simulator fixtures in `NpcVisitCardRayClickPlayModeTests` cover real
-trigger presses, both hands, held presses and modal transitions.
+trigger presses, both hands, held presses and modal transitions. Only the
+active hand displays a pointer. Switching hands consumes the transfer
+press. Verify a second press selects the intended target. A held action
+must retain its owner while the other trigger is pressed.
+
+With graphics enabled, `PointerRendering` renders two perspective crops
+using a synthetic 64 mm eye separation, each with and without the reticle.
+It checks the centre, contrast and rim for each eye, and compares the dot
+with the document plane to within one pixel at a 2048-pixel projection.
+Use `BLOCKIVERSE_JOURNAL_PREVIEWS=1` for paired full-view renders under
+`TestResults/Unity/Pointers`. Compare the near wrist while the summoning
+hand moves, the one-metre shortcut and a visit card. A null graphics device
+only checks geometry. Neither case measures binocular comfort on Quest.
+
+Use `BLOCKIVERSE_POINTER_PREVIEWS=1` or `UNITY_TEST_DIAGNOSTIC_LOGS=1`
+to preserve each 96 × 96 eye crop with and without the dot. The session
+folder under `TestResults/Unity/Pointers` includes `samples.jsonl`.
+Each entry records the sample time, frame, hand, eye, image filenames,
+3D document, input and reticle positions, their projections in a synthetic
+2048 × 2048 eye, position differences in millimetres and pixels, and
+measured changed, bright-centre and dark-rim pixel counts. The input
+point is XRI's hit. The render point is the reticle transform. Pixel
+counts come from the crops. Use `--require-stereo` to check both eyes,
+all five moving-wrist samples and the far shortcut for each hand.
+At the far shortcut the test puts a contact capsule in front of the
+interactive surface. The same ray must hit the visible panel, then the
+world after dismissal. The passive status band leaves world access open.
+
+Run `BlockiverseInputRigActionPlayModeTests` and
+`NpcVisitCardRayClickPlayModeTests` in the same graphics-enabled PlayMode
+invocation. The editor records frame numbers, monotonic time and fixture
+observations in `TestResults/Unity/Input/<method>.jsonl`. These samples
+contain test poses, control state and document names. They omit menu text,
+resident dialogue and audio. Preserve the files with the matching NUnit XML
+before running those tests again.
+
+```sh
+python scripts/unity/review/check-input-review.py TestResults/Unity/PlayMode.xml --require-stereo --require-both
+```
+
+Use the XML name from the run. The checker compares each document with the
+Boot scene, confirms a real hit and click on each interactive document, and
+lists the hands observed per document. With `--require-both`, each of the
+18 interactive documents must receive hits and clicks from both hands.
+It checks the four passive documents
+separately. It also compares measured XRI rotation against the frame interval
+while walking and standing at a simulated 72 Hz interval, and reports
+maximum displacement before a valid teleport. Each receipt must belong
+to the matching test time window. When the seat matrix runs separately,
+pass its NUnit XML with `--seat-report`. The summary names both reports
+and still requires the UI and motion receipts to share a session.
 
 | Route | Documents and checks |
 | --- | --- |
 | Start | TitleScreen, ControlsScreen, ComfortSettingsScreen. Read the first labels and adjust a slider. Check the tap and the selected hand. |
 | Saves | NewWorldScreen and LoadWorldScreen. Focus the keyboard. Scroll far enough to recycle a row while pressing it. Release on a different row. Neither save should change. |
 | Sessions | LanMultiplayerScreen, ErrorDialog, ConfirmDialog and WorldLoadingScreen. Exercise an unavailable test server and cancel a confirmation. No press should carry through to gameplay. Loading is passive. |
-| World | HotbarStrip, InventoryScreen, CraftingScreen and NpcJournal. Raise either wrist. Press with the other hand. Scroll, pin a recipe and visit Nell. Check that Leave works even when both pointers hover. |
+| World | HotbarStrip, InventoryScreen, CraftingScreen and NpcJournal. Raise either wrist. Press with the other hand. Scroll, pin a recipe and visit Nell. Transfer focus over Leave. The first press switches hands and the next closes the visit. |
 | Stations | CrateScreen, StationScreen and CatalogScreen. Move one item at a time. Compare world block, dropped item, water and station aim before and after closing a panel. A held trigger cannot activate the world. |
 | Tools and safety | CreativeToolsScreen, PauseScreen and DeathScreen. Cancel a tool without editing. Switch hands, pause, resume and respawn. Check each hand separately and simultaneous inputs. |
 | Passive overlays | GameplayDebug, MiningProgress and StatusToast. Aim through every visible label and subtitle. No collider, hover, shortened reach or intercepted click is allowed. |

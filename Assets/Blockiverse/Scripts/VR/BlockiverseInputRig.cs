@@ -110,7 +110,7 @@ namespace Blockiverse.VR
         public UnityEvent HotbarNextPressed => hotbarNextPressed;
         public UnityEvent HotbarPreviousPressed => hotbarPreviousPressed;
         public bool SprintActive => sprintActive;
-        internal bool Sitting { get; set; }
+        internal bool Sitting { get; private set; }
         public bool CrouchActive => Sitting || crouchToggled;
         // Swimming and flight read Down as a hold, independent of the ground toggle.
         public bool CrouchHeldRaw => crouchHeld;
@@ -122,9 +122,10 @@ namespace Blockiverse.VR
         public TeleportationProvider TeleportationProvider => teleportationProvider;
 
         internal bool CanBeginTeleport(BlockiverseComfortSettings settings) =>
-            isActiveAndEnabled && CanDrive(GetMoveHand()) && !creativeFlightLocomotionActive &&
-            (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld || BeltAvailable) &&
-            settings != null && settings.LocomotionMode == BlockiverseLocomotionMode.Teleport;
+            isActiveAndEnabled && !Sitting && CanDrive(GetMoveHand()) && !creativeFlightLocomotionActive &&
+            !waitForMoveNeutral && (BlockiverseRuntimeState.AllowWorldInput || BeltAvailable) &&
+            settings != null && settings.LocomotionMode == BlockiverseLocomotionMode.Teleport &&
+            !RayTargetsUi(PointerHand == BlockiverseControllerRole.Left ? leftInteractionRay : rightInteractionRay);
 
         void CancelPendingTeleport()
         {
@@ -439,6 +440,8 @@ namespace Blockiverse.VR
             if (WaitingForInput())
                 return;
             UpdateHandEligibility();
+            UpdatePointerFocus();
+            if (sharedPanel != null) ApplyRayMasks();
             UpdateStickInput();
             WireGaitMoveIntent();
             UpdateSprintInput();
@@ -1133,12 +1136,12 @@ namespace Blockiverse.VR
                 ConfigureXriProviderInputs();
 
             bool isGlide = mode == BlockiverseLocomotionMode.Glide;
-            bool locomotionAllowed = !LocomotionSuppressed && !creativeFlightLocomotionActive;
+            bool locomotionAllowed = !Sitting && !LocomotionSuppressed && !creativeFlightLocomotionActive;
 
             if (continuousMoveProvider != null)
             {
                 continuousMoveProvider.moveSpeed = resolvedMoveSpeed;
-                continuousMoveProvider.enabled = !LocomotionSuppressed && (isGlide || flying);
+                continuousMoveProvider.enabled = !Sitting && !LocomotionSuppressed && (isGlide || flying);
             }
 
             if (snapTurnProvider != null)

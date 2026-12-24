@@ -19,14 +19,83 @@ namespace Blockiverse.Tests.PlayMode
     public sealed partial class NpcVisitCardRayClickPlayModeTests
     {
         [UnityTest, Timeout(300000)]
+        public IEnumerator EitherOffhandCanEatOnceOrTransferFocusWithoutActingThroughAMenu() =>
+            WithTrackedHands(false, Role.Right, true, OffhandFood, platform: true);
+
+        IEnumerator OffhandFood(CardVisit right, XRController other)
+        {
+            var left = OtherHand(right, other);
+            var rig = right.Rig;
+            var sync = right.Sync;
+            var bridge = Find<BlockiverseCreativeInputBridge>();
+            var vitals = Find<SurvivalVitalsRuntime>().SurvivalVitals;
+            var pack = Find<InventoryScreenController>();
+            foreach (var holding in new[] { left, right })
+            {
+                bool leftHoldsFood = holding.PressingHand == Role.Left;
+                var active = leftHoldsFood ? right : left;
+                Assert.That(rig.PointerHand, Is.EqualTo(active.PressingHand));
+                var supply = new Inventory(ItemRegistry.Default);
+                supply.SetSlot(0, new ItemStack(ItemId.BerryCluster, 4));
+                supply.SetSlot(1, new ItemStack(ItemId.WorkPlank, 3));
+                supply.Equip(leftHoldsFood, 0);
+                supply.Equip(!leftHoldsFood, 1);
+                sync.RestoreLocalInventory(supply, 1);
+                vitals.RestoreFrom(1, vitals.Max, vitals.Max);
+                yield return null;
+                Assert.That(sync.HoldsConsumable(leftHoldsFood), Is.True);
+
+                Press(holding.Trigger);
+                yield return null;
+                yield return null;
+                yield return null;
+                Assert.That(sync.LocalInventory.GetSlot(0).Count, Is.EqualTo(3), "Eat exactly once.");
+                Assert.That(vitals.Hunger, Is.GreaterThan(1));
+                Assert.That(rig.PointerHand, Is.EqualTo(active.PressingHand));
+                Assert.That(active.Ray.isActiveAndEnabled, Is.True);
+                Assert.That(holding.Ray.isActiveAndEnabled, Is.False);
+                Release(holding.Trigger);
+                yield return null;
+
+                var grip = holding.Device.GetChildControl<ButtonControl>("gripPressed");
+                Press(grip);
+                yield return null;
+                yield return null;
+                Assert.That(rig.PointerHand, Is.EqualTo(holding.PressingHand));
+                Assert.That(holding.Ray.isActiveAndEnabled || active.Ray.isActiveAndEnabled, Is.False);
+                Assert.That(bridge.ReadAim(holding.PressingHand).HitPoint.HasValue, Is.False,
+                    "The handoff cannot acquire a world target while Grip remains down.");
+                Release(grip);
+                yield return AcquirePointer(holding);
+                yield return AcquirePointer(active);
+
+                right.Menu.OpenInventoryScreen();
+                yield return Until(() => pack.AcceptsInput, () => "Pack ready for a pointer handoff");
+                yield return AcquirePointer(holding);
+                Assert.That(pack.AcceptsInput, Is.True);
+                yield return PointAndClick(holding, pack, "bv-close");
+                yield return Until(() => BlockiverseRuntimeState.AllowWorldInput, () => "gameplay after Pack");
+                Assert.That(sync.LocalInventory.GetSlot(0).Count, Is.EqualTo(3));
+                Assert.That(sync.LocalInventory.GetSlot(1).Count, Is.EqualTo(3));
+                Assert.That(sync.HandSlot(leftHoldsFood), Is.Zero);
+                Assert.That(sync.HandSlot(!leftHoldsFood), Is.EqualTo(1));
+            }
+        }
+
+        [UnityTest, Timeout(300000)]
         public IEnumerator SurvivalActionCountsWithRealTriggerAndStickInput() =>
             WithTrackedHands(false, Role.Right, true, SurvivalActions, platform: true);
 
+        [UnityTest, Timeout(300000)]
+        public IEnumerator MirroredSurvivalActionsUseTheOtherHandAtEveryStation() =>
+            WithTrackedHands(false, Role.Left, true, SurvivalActions, platform: true);
+
         // Start each count in the world with all panels closed. Setup and closing the panel
-        // afterwards are outside the measurement. Every menu action below uses an XR trigger.
-        IEnumerator SurvivalActions(CardVisit right, XRController other)
+        // afterwards are outside the measurement. Keep the same hand throughout
+        // a measured operation so no handoff press is hidden inside its count.
+        IEnumerator SurvivalActions(CardVisit first, XRController other)
         {
-            var left = OtherHand(right, other);
+            var second = OtherHand(first, other);
             var manager = Find<CreativeWorldManager>();
             var bridge = Find<BlockiverseCreativeInputBridge>();
             var wrist = Find<HotbarStripController>();
@@ -34,11 +103,11 @@ namespace Blockiverse.Tests.PlayMode
             var craft = Find<CraftingScreenController>();
             var crate = Find<CrateScreenController>();
             var kiln = Find<StationScreenController>();
-            var sync = right.Sync;
-            var rig = right.Rig;
-            var head = right.Head;
+            var sync = first.Sync;
+            var rig = first.Rig;
+            var head = first.Head;
             var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
-            var turn = rig.ActiveTurnHand == Role.Right ? right.Device : other;
+            var turn = rig.ActiveTurnHand == first.PressingHand ? first.Device : other;
             var stick = turn.GetChildControl<ButtonControl>("thumbstickClicked");
             int steps = 0;
             void Begin()
@@ -62,6 +131,7 @@ namespace Blockiverse.Tests.PlayMode
             {
                 yield return Until(() => panel.AcceptsInput && panel.Root.Q(control) != null,
                     () => $"{control} on {panel.name}");
+                Assert.That(rig.PointerHand, Is.EqualTo(hand.PressingHand), control);
                 ++steps;
                 yield return PointAndClick(hand, panel, panel.Root.Q(control));
             }
@@ -83,6 +153,7 @@ namespace Blockiverse.Tests.PlayMode
             IEnumerator Use(CardVisit hand, Vector3 direction, UseVerb expected)
             {
                 var origin = head.position + forward * new Vector3(0, -.15f, .15f);
+                Assert.That(rig.PointerHand, Is.EqualTo(hand.PressingHand), expected.ToString());
                 yield return Aim(hand, origin, direction);
                 var aim = bridge.ReadAim(hand.PressingHand);
                 Assert.That(aim.Decision.Trigger, Is.EqualTo(expected),
@@ -118,7 +189,7 @@ namespace Blockiverse.Tests.PlayMode
             Supply((43, ItemId.ClayLump, 3));
             Begin();
             yield return Launch();
-            yield return Click(left, wrist, "bv-hotbar-slot-7");
+            yield return Click(first, wrist, "bv-hotbar-slot-7");
             Assert.That(sync.SelectedHotbarSlotIndex, Is.EqualTo(7));
             Count("Select any belt slot", 2);
             Press(stick);
@@ -129,111 +200,111 @@ namespace Blockiverse.Tests.PlayMode
 
             Begin();
             yield return Launch();
-            yield return Click(right, wrist, "bv-tile-0");
-            yield return Click(left, bag, "bv-pack-slot-34");
-            yield return Click(right, bag, "bv-pack-slot-34");
+            yield return Click(first, wrist, "bv-tile-0");
+            yield return Click(first, bag, "bv-pack-slot-34");
+            yield return Click(first, bag, "bv-pack-slot-34");
             Assert.That(sync.EquippedItem, Is.EqualTo(new ItemStack(ItemId.ClayLump, 3)));
             Assert.That(sync.LocalInventory.GetSlot(43).IsEmpty, Is.True);
             Count("Hold backpack item", 4);
-            yield return Close(left, bag);
+            yield return Close(second, bag);
 
             Supply((43, ItemId.ClayLump, 3));
             Begin();
-            yield return Use(left, Toward(box), UseVerb.OpenContainer);
+            yield return Use(second, Toward(box), UseVerb.OpenContainer);
             yield return Until(() => crate.AcceptsInput, () => "open crate");
-            yield return PointAt(left, crate, crate.Root.Q("bv-pack-slot-34"));
-            yield return Click(right, crate, "bv-pack-slot-34");
+            yield return PointAt(second, crate, crate.Root.Q("bv-pack-slot-34"));
+            yield return Click(second, crate, "bv-pack-slot-34");
             Assert.That(storage.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.ClayLump, 3)));
             Assert.That(sync.LocalInventory.GetSlot(43).IsEmpty, Is.True);
             Count("Backpack to crate", 2);
-            yield return Close(right, crate);
+            yield return Close(first, crate);
 
             Supply((43, ItemId.ClayLump, 3), (10, ItemId.Embercoal, 2));
             Begin();
-            yield return Use(right, Toward(station), UseVerb.OpenStation);
-            yield return Click(left, kiln, "bv-pack-slot-34");
-            yield return Click(right, kiln, "bv-pack-slot-1");
+            yield return Use(first, Toward(station), UseVerb.OpenStation);
+            yield return Click(first, kiln, "bv-pack-slot-34");
+            yield return Click(first, kiln, "bv-pack-slot-1");
             Assert.That(sync.LocalInventory.GetSlot(43).IsEmpty, Is.True);
             Assert.That(sync.LocalInventory.GetSlot(10).IsEmpty, Is.True);
             Count("Load kiln with two full stacks", 3);
-            yield return Close(left, kiln, "bv-station-close");
+            yield return Close(first, kiln, "bv-station-close");
 
             var vitals = Find<SurvivalVitalsRuntime>().SurvivalVitals;
             vitals.RestoreFrom(1, vitals.Max, vitals.Max);
             Supply((43, ItemId.BerryCluster, 2), (0, ItemId.BerryCluster, 2));
             Begin();
-            yield return Use(right, forward * Vector3.up, UseVerb.Eat);
+            yield return Use(first, forward * Vector3.up, UseVerb.Eat);
             Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
             Assert.That(vitals.Hunger, Is.GreaterThan(1));
             Count("Eat held food", 1);
             vitals.RestoreFrom(1, vitals.Max, vitals.Max);
             Begin();
             yield return Launch();
-            yield return Click(right, wrist, "bv-tile-0");
-            yield return Click(left, bag, "bv-pack-slot-34");
-            yield return Click(right, bag, "bv-consume");
+            yield return Click(first, wrist, "bv-tile-0");
+            yield return Click(first, bag, "bv-pack-slot-34");
+            yield return Click(first, bag, "bv-consume");
             Assert.That(sync.LocalInventory.GetSlot(43).Count, Is.EqualTo(1));
             Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
             Assert.That(vitals.Hunger, Is.GreaterThan(1));
             Count("Eat from backpack", 4);
-            yield return Close(left, bag);
+            yield return Close(first, bag);
 
             Supply((0, ItemId.WorkPlank, 1), (20, ItemId.StoutPole, 1), (43, ItemId.FiberCord, 1));
             Begin();
             // The tabletop spans 11 to 13.9 sixteenths. The centre of the cell is empty.
-            yield return Use(right, Toward(table, .8f), UseVerb.OpenStation);
-            yield return Click(left, craft, "bv-craft-" + ItemId.ReedwoodKnife.Value);
+            yield return Use(first, Toward(table, .8f), UseVerb.OpenStation);
+            yield return Click(first, craft, "bv-craft-" + ItemId.ReedwoodKnife.Value);
             Assert.That(sync.LocalInventory.CountOf(ItemId.ReedwoodKnife), Is.EqualTo(1));
             Count("Craft a knife at a bench", 2);
-            yield return Close(right, craft, "bv-crafting-close");
+            yield return Close(first, craft, "bv-crafting-close");
 
             Supply((1, ItemId.FlintyShingle, 1), (10, ItemId.StoutPole, 1), (30, ItemId.FiberCord, 1));
             Begin();
             yield return Launch();
-            yield return Click(right, wrist, "bv-tile-0");
-            yield return Click(left, bag, "bv-tab-craft");
-            yield return Click(right, craft, "bv-craft-" + ItemId.FlintKnife.Value);
+            yield return Click(first, wrist, "bv-tile-0");
+            yield return Click(first, bag, "bv-tab-craft");
+            yield return Click(first, craft, "bv-craft-" + ItemId.FlintKnife.Value);
             Assert.That(sync.LocalInventory.CountOf(ItemId.FlintKnife), Is.EqualTo(1));
             Count("Craft a knife by hand", 4);
-            yield return Close(left, craft, "bv-crafting-close");
+            yield return Close(second, craft, "bv-crafting-close");
 
             Begin();
             yield return Launch();
-            yield return Click(left, wrist, "bv-tile-0");
-            yield return Click(right, bag, "bv-tab-craft");
-            yield return Click(left, craft, "bv-ready-only");
-            yield return Click(right, craft, "bv-category-5");
+            yield return Click(second, wrist, "bv-tile-0");
+            yield return Click(second, bag, "bv-tab-craft");
+            yield return Click(second, craft, "bv-ready-only");
+            yield return Click(second, craft, "bv-category-5");
             Assert.That(craft.VisibleRecipes.Count, Is.GreaterThan(0));
             foreach (var recipe in craft.VisibleRecipes)
                 Assert.That(recipe.RequiredStation, Is.EqualTo(CraftingStation.ClayKiln));
             Count("Find an unpinned recipe by category", 5);
-            yield return Close(left, craft, "bv-crafting-close");
+            yield return Close(second, craft, "bv-crafting-close");
 
             // Reuse the same list cell between trigger down and up. A stale release must
             // not send the replacement command, including when both actions are available.
             Supply((1, ItemId.BranchwoodLog, 1));
             yield return Launch();
-            yield return Click(right, wrist, "bv-tile-0");
-            yield return Click(left, bag, "bv-tab-craft");
+            yield return Click(second, wrist, "bv-tile-0");
+            yield return Click(second, bag, "bv-tab-craft");
             string oldId = "bv-craft-" + ItemId.WorkPlank.Value;
             string nextId = "bv-craft-" + ItemId.StoneRubble.Value;
             yield return Until(() => craft.Root.Q(oldId) != null, () => "the first recipe");
             var reused = craft.Root.Q<Button>(oldId);
-            yield return PointAt(left, craft, reused);
-            Press(left.Trigger);
+            yield return PointAt(second, craft, reused);
+            Press(second.Trigger);
             yield return null;
             yield return null;
             Supply((1, ItemId.Graystone, 1));
             yield return Until(() => craft.Root.Q(nextId) != null, () => "the replacement recipe");
             Assert.That(craft.Root.Q<Button>(nextId), Is.SameAs(reused));
-            Release(left.Trigger);
+            Release(second.Trigger);
             yield return null;
             yield return null;
             Assert.That(sync.LocalInventory.CountOf(ItemId.Graystone), Is.EqualTo(1));
             Assert.That(sync.LocalInventory.CountOf(ItemId.StoneRubble), Is.Zero);
-            yield return Click(right, craft, nextId);
+            yield return Click(second, craft, nextId);
             Assert.That(sync.LocalInventory.CountOf(ItemId.StoneRubble), Is.EqualTo(4));
-            yield return Close(left, craft, "bv-crafting-close");
+            yield return Close(second, craft, "bv-crafting-close");
         }
     }
 }

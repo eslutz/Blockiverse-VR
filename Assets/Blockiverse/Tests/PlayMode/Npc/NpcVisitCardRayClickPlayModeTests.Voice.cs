@@ -110,6 +110,8 @@ namespace Blockiverse.Tests.PlayMode
                 yield return Begin(left);
                 Press(right.Trigger);
                 yield return null;
+                Assert.That(left.Rig.PointerHand, Is.EqualTo(left.PressingHand));
+                Assert.That(right.Ray.isActiveAndEnabled, Is.False);
                 Release(right.Trigger);
                 yield return null;
                 Assert.That(journal.SyntheticSubmissions, Is.Zero);
@@ -138,8 +140,9 @@ namespace Blockiverse.Tests.PlayMode
                 yield return End(left);
                 yield return Until(() => journal.SyntheticSubmissions == 2, () => "capped turn after release");
                 yield return Begin(right);
-                yield return Click(left, "Mute");
+                yield return Aim(right, right.Head.position - .12f * Vector3.up, right.Head.right);
                 yield return End(right);
+                yield return Click(left, "Mute");
                 Assert.That(Get("Unmute"), Is.Not.Null);
                 Assert.That(journal.SyntheticSubmissions, Is.EqualTo(2));
                 yield return Click(left, "Unmute");

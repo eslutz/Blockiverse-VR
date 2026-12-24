@@ -1,4 +1,5 @@
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using UnityEngine;
 
 namespace Blockiverse.UI
@@ -9,6 +10,7 @@ namespace Blockiverse.UI
     // apply it. Visibility is NOT handled here — the screen controller collapses the
     // document root and its collider (never the UIDocument) — so this component can keep
     // gliding a panel that is mid-hide without fighting the renderer.
+    [DefaultExecutionOrder(BlockiverseRigPlacement.PanelUpdateOrder)]
     public sealed class WorldSpaceUiPlacementController : MonoBehaviour
     {
         // The uGUI menu constants carried over verbatim: these are headset-validated
@@ -41,6 +43,7 @@ namespace Blockiverse.UI
         bool hasWorldFixedPose;
         bool followGliding;
         float appliedUiScale = 1.0f;
+        bool poseChanged;
         Vector3? hudPosition;
         float outsideViewSeconds;
         UiToolkitScreenController screen;
@@ -233,16 +236,25 @@ namespace Blockiverse.UI
             previousRigHeight = followRig != null ? followRig.position.y : 0f;
         }
 
-        void LateUpdate()
+        void Update()
         {
             if (targetLabel || screen != null && !screen.IsVisible) return;
             float uiScale = comfortSettings != null ? comfortSettings.UiScale : 1f;
             if (!Mathf.Approximately(uiScale, appliedUiScale))
                 ApplyScale();
 
-            if (placementMode != BlockiversePanelPlacementMode.LazyFollow)
-                return;
+            if (placementMode == BlockiversePanelPlacementMode.LazyFollow)
+                FollowViewer();
 
+            // With manual transform sync, a glide can otherwise leave the
+            // physical hit at the previous pose for the rendered frame.
+            if (!poseChanged) return;
+            if (screen != null && screen.AcceptsInput) Physics.SyncTransforms();
+            poseChanged = false;
+        }
+
+        void FollowViewer()
+        {
             Transform head = ResolveHeadset();
             if (head == null)
                 return;
@@ -256,7 +268,10 @@ namespace Blockiverse.UI
                 float delta = height - previousRigHeight;
                 previousRigHeight = height;
                 if (delta != 0f)
+                {
                     transform.position += Vector3.up * delta;
+                    poseChanged = true;
+                }
             }
 
             Pose ideal = BlockiversePanelPlacement.FollowTargetPose(
@@ -307,11 +322,13 @@ namespace Blockiverse.UI
                 transform.SetParent(null, worldPositionStays: true);
 
             transform.SetPositionAndRotation(pose.position, pose.rotation);
+            poseChanged = true;
         }
 
         void ApplyScale()
         {
             appliedUiScale = comfortSettings != null ? comfortSettings.UiScale : 1.0f;
+            poseChanged = true;
             transform.localScale = Vector3.one * (BasePanelScale * appliedUiScale);
             if (hudPosition is Vector3 offset)
                 transform.localPosition = new Vector3(offset.x * appliedUiScale, offset.y * appliedUiScale, offset.z);

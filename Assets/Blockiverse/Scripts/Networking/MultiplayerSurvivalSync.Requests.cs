@@ -6,6 +6,12 @@ namespace Blockiverse.Networking
 {
     public sealed partial class MultiplayerSurvivalSync
     {
+        // These commands can bind a different stack, remap existing belt slots or replace
+        // the item in a selected slot. Their result and the accepted hands travel together.
+        static bool CarriesHandSelection(SurvivalCommandKind kind) => kind is
+            SurvivalCommandKind.PickupItem or SurvivalCommandKind.CollectItem or SurvivalCommandKind.SwapSlots or
+            SurvivalCommandKind.UseConsumable or SurvivalCommandKind.FillBucket or SurvivalCommandKind.PourBucket;
+
         // Decode to values first. No inventory lookup, visit change, command reservation or
         // world mutation can happen until all fields and the exact frame length are valid.
         struct Request
@@ -19,6 +25,8 @@ namespace Blockiverse.Networking
             public ItemId Output;
             public CraftingStation Station;
             public bool Crouching;
+            public bool? EquipLeft;
+            public HandSelection Selection;
             public SwingContact Contact;
 
             public static bool TryRead(ref FastBufferReader reader, out Request command)
@@ -29,7 +37,9 @@ namespace Blockiverse.Networking
                 reader.ReadValueSafe(out int kind);
                 command.Kind = (SurvivalCommandKind)kind;
                 command.Slot = -1;
-                return command.Id != 0 && command.ReadPayload(ref reader) && reader.Position == reader.Length;
+                return command.Id != 0 && command.ReadPayload(ref reader) &&
+                    (!CarriesHandSelection(command.Kind) || HandSelection.TryRead(ref reader, out command.Selection)) &&
+                    reader.Position == reader.Length;
             }
 
             bool ReadPayload(ref FastBufferReader reader)
@@ -38,7 +48,8 @@ namespace Blockiverse.Networking
                 {
                     case SurvivalCommandKind.SwapSlots:
                         return SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out Slot, out Expected) &&
-                            SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out SecondSlot, out SecondExpected);
+                            SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out SecondSlot, out SecondExpected) &&
+                            ReadEquipHand(ref reader);
                     case SurvivalCommandKind.RepairTool:
                     case SurvivalCommandKind.UseConsumable:
                     case SurvivalCommandKind.DropItem:
@@ -47,11 +58,9 @@ namespace Blockiverse.Networking
                         return SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out Slot, out Expected);
                     case SurvivalCommandKind.CollectItem:
                     case SurvivalCommandKind.PickupItem:
-                        bool automatic = Kind == SurvivalCommandKind.CollectItem;
-                        if (!reader.TryBeginRead(sizeof(long) + (automatic ? sizeof(int) : 0))) return false;
+                        if (!reader.TryBeginRead(sizeof(long))) return false;
                         reader.ReadValueSafe(out Item);
-                        if (automatic) reader.ReadValueSafe(out Slot);
-                        return Item > 0;
+                        return Item > 0 && ReadEquipHand(ref reader);
                     case SurvivalCommandKind.MiningSwing:
                         return SwingContact.TryRead(ref reader, out Contact);
                     case SurvivalCommandKind.DeathDropInventory:
@@ -116,6 +125,15 @@ namespace Blockiverse.Networking
                         return false;
                 }
             }
+            bool ReadEquipHand(ref FastBufferReader reader)
+            {
+                if (!reader.TryBeginRead(1)) return false;
+                reader.ReadByteSafe(out byte hand);
+                if (hand > 2 || (Kind == SurvivalCommandKind.CollectItem && hand != 0) ||
+                    (Kind == SurvivalCommandKind.PickupItem && hand == 0)) return false;
+                EquipLeft = hand == 0 ? (bool?)null : hand == 1;
+                return true;
+            }
         }
 
         void ExecuteRequest(ulong client, in Request command)
@@ -131,7 +149,8 @@ namespace Blockiverse.Networking
                 case SurvivalCommandKind.CollectItem:
                 case SurvivalCommandKind.PickupItem:
                     ProcessInventoryCommand(client, id, command.Kind, slot, command.SecondSlot,
-                        command.Item, true, expected, command.SecondExpected);
+                        command.Item, true, expected, command.SecondExpected, command.EquipLeft,
+                        command.Selection);
                     break;
                 case SurvivalCommandKind.MiningSwing:
                     ProcessSwing(client, id, command.Contact, true);
@@ -155,16 +174,16 @@ namespace Blockiverse.Networking
                     ProcessHostPlantSeed(client, id, position, slot, true);
                     break;
                 case SurvivalCommandKind.FillBucket:
-                    ProcessHostFillBucket(client, id, position, slot, true);
+                    ProcessHostFillBucket(client, id, position, slot, true, command.Selection);
                     break;
                 case SurvivalCommandKind.PourBucket:
-                    ProcessHostPourBucket(client, id, position, slot, true);
+                    ProcessHostPourBucket(client, id, position, slot, true, command.Selection);
                     break;
                 case SurvivalCommandKind.RepairTool:
                     ProcessHostRepair(client, id, slot, true, expected);
                     break;
                 case SurvivalCommandKind.UseConsumable:
-                    ProcessHostUseConsumable(client, id, slot, true, expected);
+                    ProcessHostUseConsumable(client, id, slot, true, expected, command.Selection);
                     break;
                 case SurvivalCommandKind.DeathDropInventory:
                     ProcessHostDeathDrop(client, id, position, true);

@@ -46,8 +46,13 @@ namespace Blockiverse.Tests.PlayMode
             public int Ticks;
             public WristHand ReadWrist(BlockiverseControllerRole role) =>
                 OneController && role != TurnHand ? default : new WristHand(Pose.identity, Aim, Working, Working);
-            public void SetWorldPanelAccess(bool left, bool right) { LeftReady = left; RightReady = right; }
+            public void SetWorldPanelAccess(bool left, bool right, Collider surface = null)
+            {
+                LeftReady = left;
+                RightReady = right;
+            }
             public void SignalWrist(BlockiverseControllerRole hand) => Ticks++;
+            public void SetWristPointer(BlockiverseControllerRole? hand) { }
         }
 
         static void AssertComfortChoices(VisualElement pageRoot)
@@ -539,13 +544,14 @@ namespace Blockiverse.Tests.PlayMode
             input.Working = false;
             yield return null;
             yield return null;
-            Assert.That(input.RightReady, Is.False, "Releasing on a button is not a new entry.");
+            Assert.That(input.RightReady, Is.True,
+                "The first free sample must target the visible panel without a detour off its edge.");
             var status = wrist.Root.Q("bv-status-band");
             var at = status.worldTransform.MultiplyPoint3x4(status.contentRect.center);
             input.Aim = new Ray(head.position, wrist.transform.TransformPoint(at) - head.position);
             yield return null;
             yield return null;
-            Assert.That(input.RightReady, Is.True, "Moving through a passive band must clear the input area.");
+            Assert.That(input.RightReady, Is.True, "The passive band cannot disarm the eligible hand.");
             input.Aim = through;
             yield return null;
             yield return null;

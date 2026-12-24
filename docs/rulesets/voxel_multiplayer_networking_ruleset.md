@@ -364,7 +364,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 11. Version 11 carries body height, stateful edits and simulation markers. Reject version 10 and earlier before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 12. Version 12 adds two independent belt references, inventory revisions and confirmed seat exits. Retain body height, stateful edits and simulation markers. Reject version 11 and earlier before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
 | `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
@@ -866,11 +866,27 @@ Late joiners receive current ground state. A new session assigns fresh IDs.
 
 Grip requests a deliberate pickup. A separate `CollectItem` request uses the tracked
 head and a 1.5-block radius. The host checks reach, line of sight, owner protection
-and capacity before transferring the entire stack. Reserve an empty selected Belt
-slot during automatic pickup. A dropped stack stays out of its owner's automatic
+and capacity before transferring the entire stack. Automatic pickup reserves both
+hands' empty Belt slots. Deliberate pickup can equip the receiving stack on the
+requesting hand while preserving the other hand. A dropped stack stays out of its owner's automatic
 pickup until the owner leaves the radius. Deliberate recovery remains available.
 The client sends at most one automatic request at a time, at most ten per second.
 No pickup can grant items twice or overwrite the held stack.
+
+Protocol 12 includes the observed inventory revision, selection generation and
+both Belt slot references on pickups, automatic collection, slot swaps, consumable
+use and bucket actions. This lets the host validate the selection even if the
+avatar update arrives later in the same frame. Only successful actions commit the
+accompanying choice. An older generation cannot change either hand. Drinking and
+filling or pouring a bucket keep the vessel in its original slot. The next host
+snapshot acknowledges the accepted generation with the resulting slot references
+and inventory.
+
+Moving a stack from Pack to Belt skips the other hand's reserved empty slot.
+The host swaps the slots and equips the originating hand together. A request
+that would displace the opposite hand fails before moving either stack. The
+screen may highlight the destination on receipt without equipping it again.
+Ordinary slot swaps move existing hand bindings with their stacks.
 
 ---
 

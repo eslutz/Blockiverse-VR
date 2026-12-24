@@ -12,6 +12,7 @@ namespace Blockiverse.Core
         bool WristClick { get; }
         WristHand ReadWrist(Role hand);
         void SignalWrist(Role hand);
+        void SetWristPointer(Role? hand);
     }
 
     public readonly struct WristHand
@@ -30,7 +31,7 @@ namespace Blockiverse.Core
         }
     }
 
-    // World-space UI stays put once summoned. Only the two actual XRI interactors click it.
+    // World-space UI stays put once summoned. The active XRI interactor clicks it.
     public sealed class WristLauncher
     {
         public const float Arm = .60f, Release = .36f, ArmSeconds = .25f, DismissSeconds = .15f;
@@ -140,8 +141,8 @@ namespace Blockiverse.Core
             var directionToPanel = (point - head.position).normalized;
             if (directionToPanel.sqrMagnitude < .5f) directionToPanel = head.forward;
             Size = distance * Mathf.Clamp(scale, .85f, 1.35f);
-            // Shift the panel, not the pointer. If no clear position is available, eligibility
-            // still requires moving off the panel and returning with both buttons released.
+            // Prefer a clear position. If the pointer already crosses the
+            // panel, a free hand may hover immediately without a press.
             for (int step = 0; step < 5; step++)
             {
                 point = head.position + directionToPanel * distance;

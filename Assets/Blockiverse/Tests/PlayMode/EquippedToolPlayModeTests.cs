@@ -18,7 +18,7 @@ using Object = UnityEngine.Object;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class EquippedToolPlayModeTests : InputTestFixture
+    public sealed class EquippedToolPlayModeTests : BlockiverseInputPlayModeFixture
     {
         [UnityTest]
         public IEnumerator SelectedMeshFollowsTheTrackedToolHandAcrossRapidSlotChanges()
@@ -87,13 +87,14 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(pickaxe.localScale, Is.EqualTo(Vector3.one));
 
                 input.SetPreviewHand(BlockiverseControllerRole.Left);
-                yield return Until(() => pickaxe.parent == left, "existing pickaxe moved to left hand", CurrentState);
-                Assert.That(Vector3.Dot(pickaxe.up, left.forward), Is.GreaterThan(.999f));
+                yield return null;
+                Assert.That(pickaxe.parent, Is.SameAs(right), "Focus cannot move the equipped item.");
+                sync.SetHandFocus(true);
                 sync.SetSelectedHotbarSlot(1);
                 yield return null;
                 sync.SetSelectedHotbarSlot(2);
                 yield return Until(() => left.Find("flint_sickle") != null, "sickle after rapid slot switch", CurrentState);
-                Assert.That(right.Find("flint_pickaxe"), Is.Null);
+                Assert.That(right.Find("flint_pickaxe"), Is.SameAs(pickaxe));
                 Assert.That(left.Find("flint_pickaxe"), Is.Null);
                 Assert.That(left.Find("reedwood_axe"), Is.Null);
 
@@ -133,7 +134,10 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(bandage.transform.localPosition.y, Is.InRange(0.115f, 0.13f));
                 Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Negative);
                 input.SetPreviewHand(BlockiverseControllerRole.Right);
-                yield return Until(() => bandage.transform.parent == right, "bandage moved to right hand", CurrentState);
+                sync.EquipHand(false, 2);
+                yield return Until(() => right.Find("field_bandage") != null && left.Find("field_bandage") == null,
+                    "explicit bandage transfer", CurrentState);
+                bandage = right.Find("field_bandage").GetComponent<MeshFilter>();
                 Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Positive);
                 BlockiverseRuntimeState.SetRouterState(true, false);
                 yield return Until(() => !bandage.gameObject.activeInHierarchy, "hidden in menus", CurrentState);

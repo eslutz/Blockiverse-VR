@@ -2050,7 +2050,7 @@ MonoBehaviour:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43764212717928453
-    m_Localized: Turn a wrist toward you and look at it for your Belt, Pack and Menu.
+    m_Localized: Look at your wrist for Pack. Select a belt item and choose Left or Right to equip it.
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928454
@@ -2059,7 +2059,7 @@ MonoBehaviour:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43764212717928455
-    m_Localized: Either hand can use what you hold. Grip starts mining. Press again to stop.
+    m_Localized: Grip switches the pointer. Trigger eats food in either hand during play.
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928457
@@ -2412,7 +2412,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928544
-    m_Localized: Swap sticks also switches the face buttons. Either hand can use Trigger and Grip.
+    m_Localized: Swapping sticks also swaps face buttons. Grip switches the pointer.
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928545

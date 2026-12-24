@@ -638,6 +638,8 @@ namespace Blockiverse.Tests.EditMode
             survivalSync.Configure(null, authority, worldManager, itemRegistry, CraftingRecipeBook.CreateDefault(itemRegistry));
             survivalSync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 3));
             survivalSync.LocalInventory.SetSlot(1, new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(12));
+            survivalSync.EquipHand(true, 1);
+            survivalSync.EquipHand(false, 0);
 
             var dropPosition = new BlockPosition(2, 2, 2);
             SurvivalCommandResult result = survivalSync.TrySubmitDeathDrop(dropPosition, out bool requestSentToHost);
@@ -647,7 +649,12 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(worldManager.World.GetBlock(dropPosition), Is.EqualTo(BlockRegistry.StorageCrate));
             Assert.That(survivalSync.LocalInventory.GetSlot(0).IsEmpty, Is.True);
             Assert.That(survivalSync.LocalInventory.GetSlot(1).IsEmpty, Is.True);
+            Assert.That(survivalSync.HandSlot(true), Is.EqualTo(1));
+            Assert.That(survivalSync.HandSlot(false), Is.Zero);
+            Assert.That(survivalSync.HandItem(true), Is.Null);
+            Assert.That(survivalSync.HandItem(false), Is.Null);
             Assert.That(worldManager.ContainerStore.TryGet(dropPosition, out Inventory deathCache), Is.True);
+            Assert.That(deathCache.HasHandSelection, Is.False);
             Assert.That(deathCache.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 3)));
             Assert.That(deathCache.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(12)));
         }

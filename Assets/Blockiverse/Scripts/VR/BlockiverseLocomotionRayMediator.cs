@@ -2,6 +2,7 @@ using System.Collections;
 using Blockiverse.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace Blockiverse.VR
@@ -14,6 +15,7 @@ namespace Blockiverse.VR
     /// targeting) is disabled while the teleport arc is showing so the trigger cannot also break
     /// blocks or click menus.
     /// </summary>
+    [DefaultExecutionOrder(XRInteractionUpdateOrder.k_LocomotionProviders + 1)]
     public sealed class BlockiverseLocomotionRayMediator : MonoBehaviour
     {
         [SerializeField] BlockiverseInputRig inputRig;
@@ -26,6 +28,14 @@ namespace Blockiverse.VR
         InputAction teleportModeAction;
         Coroutine releaseFrameRoutine;
         bool teleportActive;
+        bool waitForRelease;
+        uint aimGeneration, aimContext;
+        uint CurrentContext => inputRig.TeleportationProvider is BlockiverseTeleportationProvider provider
+            ? provider.Context : 0;
+        bool SameGesture => aimContext == CurrentContext &&
+            aimGeneration == inputRig.InteractionGeneration(hand);
+        int previewFrame = -1, releaseFrame = -1;
+        RaycastHit preview;
 
         public bool TeleportActive => teleportActive;
         public XRRayInteractor InteractionRay => interactionRay;
@@ -48,7 +58,7 @@ namespace Blockiverse.VR
             controllerAnchor = anchor != null ? anchor : controllerAnchor != null ? controllerAnchor : GetComponent<BlockiverseControllerAnchor>();
             hand = controllerRole;
             teleportModeAction = null;
-            SetTeleportActive(false);
+            CancelAim(enableInteractionRay: true);
         }
 
         void OnEnable()
@@ -59,26 +69,77 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
-            CancelReleaseFrameRoutine();
-            SetTeleportActiveImmediate(false, enableInteractionRay: true);
+            CancelAim(enableInteractionRay: true);
         }
 
         // Unregister an aimed teleport immediately. Waiting the usual extra
         // release frame can submit a destination as the user opens system UI.
-        internal void SuspendRays()
+        internal void SuspendRays() => CancelAim(enableInteractionRay: false);
+
+        void CancelAim(bool enableInteractionRay)
         {
+            if (teleportActive) Trace("cancel");
+            waitForRelease |= teleportActive;
+            releaseFrame = previewFrame = -1;
             teleportActive = false;
             CancelReleaseFrameRoutine();
-            SetTeleportActiveImmediate(false, enableInteractionRay: false);
+            SetTeleportActiveImmediate(false, enableInteractionRay);
         }
 
         void Update()
         {
             if (inputRig != null && inputRig.InputSuspended)
                 return;
-            ResolveControllerAnchor();
-            bool shouldAim = IsInTeleportMode() && IsTeleportModeHeld();
-            SetTeleportActive(shouldAim);
+            bool held = IsTeleportModeHeld();
+            if (!held && teleportModeAction?.enabled == true) waitForRelease = false;
+            if (!held && !teleportActive)
+            {
+                SetTeleportActive(false);
+                return;
+            }
+
+            // Losing permission is cancellation, never an XRI select release.
+            // A single-controller stick returns to neutral on a real release,
+            // so only require its Move intent while the button is still held.
+            if (waitForRelease || !CanSubmitAim() || teleportModeAction?.enabled != true ||
+                (held && !inputRig.AllowsTeleport(hand)) ||
+                (teleportActive && !SameGesture))
+            {
+                CancelAim(enableInteractionRay: true);
+                waitForRelease = held;
+                return;
+            }
+            if (!teleportActive)
+            {
+                aimGeneration = inputRig.InteractionGeneration(hand);
+                aimContext = CurrentContext;
+                previewFrame = releaseFrame = -1;
+                Trace("aim");
+            }
+            if (!held) releaseFrame = Time.frameCount;
+            SetTeleportActive(held);
+        }
+
+        void LateUpdate()
+        {
+            // Only a destination selected and presented before the release
+            // frame can be confirmed. XRI may reselect another chunk mid-aim.
+            if (teleportActive && teleportRay != null && teleportRay.hasSelection &&
+                teleportRay.TryGetCurrent3DRaycastHit(out preview))
+                previewFrame = Time.frameCount;
+        }
+
+        internal bool ConfirmRelease(XRRayInteractor ray, RaycastHit hit)
+        {
+            if (ray != teleportRay || releaseFrame != Time.frameCount || previewFrame < 0 ||
+                previewFrame != releaseFrame - 1 || preview.collider != hit.collider ||
+                !CanSubmitAim() || !SameGesture || inputRig.CharacterController == null)
+                return false;
+            float radius = inputRig.CharacterController.radius;
+            bool confirmed = (hit.point - preview.point).sqrMagnitude <= radius * radius;
+            releaseFrame = -1;
+            Trace(confirmed ? "release" : "destination_changed");
+            return confirmed;
         }
 
         void ResolveControllerAnchor()
@@ -87,9 +148,26 @@ namespace Blockiverse.VR
                 controllerAnchor = GetComponent<BlockiverseControllerAnchor>();
         }
 
-        bool IsInTeleportMode()
+        internal bool CanSubmitAim()
         {
-            return inputRig != null && inputRig.CanBeginTeleport(comfortSettings) && inputRig.AllowsTeleport(hand);
+            if (!isActiveAndEnabled || inputRig == null || hand != inputRig.ActiveMoveHand ||
+                !inputRig.CanBeginTeleport(comfortSettings) || !HasUsableRayPose() || teleportRay == null)
+                return false;
+            // A runtime may continue to report full tracking behind the
+            // player. Aiming from behind the head is never a deliberate arc.
+            var head = inputRig.HeadPoseDriver;
+            if (head == null) return true;
+            var origin = teleportRay.rayOriginTransform;
+            if (origin == null) return false;
+            var forward = Vector3.Cross(head.transform.right, Vector3.up);
+            return Vector3.Dot(origin.position - head.transform.position, forward.normalized) >= -.1f;
+        }
+
+        void Trace(string action)
+        {
+            if (BlockiverseTrace.Enabled)
+                BlockiverseTrace.Write("locomotion", action,
+                    $"{{\"hand\":\"{hand}\",\"generation\":{aimGeneration},\"tracked\":{(HasUsableRayPose() ? "true" : "false")},\"previewFrame\":{previewFrame}}}");
         }
 
         bool IsTeleportModeHeld()
@@ -100,8 +178,10 @@ namespace Blockiverse.VR
 
         void ResolveTeleportModeAction()
         {
-            if (teleportModeAction != null || inputRig == null || inputRig.InputActions == null)
+            if (inputRig == null || inputRig.InputActions == null)
                 return;
+            if (teleportModeAction != null && (teleportModeAction.actionMap == null ||
+                teleportModeAction.actionMap.asset == inputRig.InputActions)) return;
 
             string mapName = hand == BlockiverseControllerRole.Left
                 ? BlockiverseInputActionNames.LeftHandMap
@@ -173,7 +253,7 @@ namespace Blockiverse.VR
 
         bool IsActiveInteractionHand()
         {
-            return inputRig == null || !Application.isPlaying || inputRig.CanUseHand(hand);
+            return inputRig == null || !Application.isPlaying || inputRig.CanPoint(hand);
         }
 
         void CancelReleaseFrameRoutine()

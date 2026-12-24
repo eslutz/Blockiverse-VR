@@ -128,7 +128,7 @@ namespace Blockiverse.VR
         public bool TryReadUiPress(BlockiverseControllerRole hand, out bool held)
         {
             held = false;
-            if (!isActiveAndEnabled || !CanUseHand(hand) ||
+            if (!isActiveAndEnabled || !CanPoint(hand) ||
                 !TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.UiPress, out var action) ||
                 !action.enabled) return false;
             held = action.IsPressed();

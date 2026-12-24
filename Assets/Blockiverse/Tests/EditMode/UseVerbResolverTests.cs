@@ -22,6 +22,17 @@ namespace Blockiverse.Tests.EditMode
         static NpcView Actor(NpcKind kind, byte flags = 0, byte light = 0) =>
             new(1, kind, default, NpcAction.Idle, 0, 0, 10, flags, light);
 
+        [Test]
+        public void HeldFoodDoesNotOpenAContainerOrFallThroughOnRefusal()
+        {
+            var c = At(B.Doorleaf, I.BerryCluster);
+            Check(c, UseVerb.Eat, TakeVerb.Mine);
+            c.NoBenefit = true;
+            Check(c, UseVerb.None, TakeVerb.Mine, UseHint.NoBenefit);
+            c.OverUi = true;
+            Check(c, UseVerb.Select, TakeVerb.None);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InputOwnershipPrecedesToolsItemsAndTargets(bool creative)

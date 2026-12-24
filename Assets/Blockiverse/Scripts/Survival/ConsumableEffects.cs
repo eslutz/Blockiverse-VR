@@ -24,6 +24,8 @@ namespace Blockiverse.Survival
         public static bool ReturnsFlask(ItemId item) => item == ItemId.CleanWaterFlask ||
             item == ItemId.SpringStew || item == ItemId.BerryCordial;
 
+        public static bool IsFood(ItemId item) => !item.IsNone && Restores(item).hunger > 0;
+
         static (int hunger, int thirst, int stamina) Restores(ItemId item)
         {
             if (item == ItemId.CleanWaterFlask) return (0, CleanWaterThirstRestore, CleanWaterStaminaRestore);

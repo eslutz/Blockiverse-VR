@@ -13,8 +13,8 @@ using Role = Blockiverse.Core.BlockiverseControllerRole;
 namespace Blockiverse.VR
 {
     /// <summary>
-    /// Each hand samples its own ray. A single Belt, a single mining job and
-    /// host acknowledgements are shared between them.
+    /// The focused hand samples one ray. Both grips address the same belt and
+    /// keep their own items and feedback through delayed host acknowledgements.
     /// </summary>
     public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge, IInteractionAim
     {
@@ -26,7 +26,6 @@ namespace Blockiverse.VR
         [SerializeField] MultiplayerSurvivalSync survivalSync;
         [SerializeField] BlockiverseComfortSettings comfortSettings;
         BlockiverseGroundItemPresenter groundPresenter;
-        SurvivalVitalsRuntime localVitals;
         SceneBinding<CreativeInteractionController> controllerBinding;
         SceneBinding<MultiplayerSurvivalSync> syncBinding;
         SceneBinding<BlockiverseAudioCuePlayer> audioBinding;
@@ -76,7 +75,12 @@ namespace Blockiverse.VR
         void Bind()
         {
             DiscoverDependencies();
-            if (inputRig != null) inputRig.WorldEntered += OnWorldEntered;
+            if (inputRig != null)
+            {
+                inputRig.WorldEntered += OnWorldEntered;
+                inputRig.PointerChanged += FocusChanged;
+                inputRig.UseHeldFood = UseHeldFood;
+            }
             if (survivalSync != null)
             {
                 survivalSync.SwingProgress += OnSwingProgress;
@@ -95,7 +99,11 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
-            if (inputRig != null) inputRig.Sitting = inputRig.Resting = false;
+            if (inputRig != null)
+            {
+                inputRig.SetSeated(false);
+                inputRig.Resting = false;
+            }
             if (interactionController != null) interactionController.HidePreview();
             if (groundPresenter != null) groundPresenter.Hide();
             Unbind();
@@ -103,7 +111,12 @@ namespace Blockiverse.VR
 
         void Unbind()
         {
-            if (inputRig != null) inputRig.WorldEntered -= OnWorldEntered;
+            if (inputRig != null)
+            {
+                inputRig.WorldEntered -= OnWorldEntered;
+                inputRig.PointerChanged -= FocusChanged;
+                inputRig.UseHeldFood = null;
+            }
             if (survivalSync != null)
             {
                 survivalSync.SwingProgress -= OnSwingProgress;
@@ -123,6 +136,26 @@ namespace Blockiverse.VR
             OnWorldEntered();
         }
 
+        void FocusChanged(Role hand)
+        {
+            if (survivalSync != null) survivalSync.SetHandFocus(hand == Role.Left);
+            CancelMining();
+            left.Reset();
+            right.Reset();
+        }
+
+        bool UseHeldFood(Role hand)
+        {
+            bool isLeft = hand == Role.Left;
+            if (!SurvivalInteractionActive || !survivalSync.HoldsConsumable(isLeft)) return false;
+            int slot = survivalSync.HandSlot(isLeft);
+            var press = new Press(inputRig, hand, ++pressOrder, UseVerb.Eat);
+            inputRig.PressingHand = hand;
+            try { Complete(press, survivalSync.TrySubmitUseConsumable(out var sent, slot), sent); }
+            finally { inputRig.PressingHand = null; }
+            return true; // A refused bite cannot fall through to another action.
+        }
+
         void OnWorldEntered()
         {
             left.Reset();
@@ -135,6 +168,8 @@ namespace Blockiverse.VR
 
         void Update()
         {
+            if (inputRig != null && survivalSync != null)
+                survivalSync.SetHandFocus(inputRig.ActingHand == Role.Left);
             ExpireActions();
             UpdateSeat();
             DiscoverInteractionRays();
@@ -166,9 +201,8 @@ namespace Blockiverse.VR
                 interactionController.ShowHandPreviews(right.Aim, left.Aim);
 
             // Publish the mark with the same sample used for actions and previews.
-            var low = survival && localVitals != null ? localVitals.LowVitals : Vital.None;
-            DrawPointer(right, head, low);
-            DrawPointer(left, head, low);
+            DrawPointer(right, head);
+            DrawPointer(left, head);
 #if UNITY_EDITOR || DEBUG
             right.TracePointer(inputRig);
             left.TracePointer(inputRig);
@@ -181,17 +215,17 @@ namespace Blockiverse.VR
                 population.Attend(actor.Id, false, false);
         }
 
-        void DrawPointer(Hand hand, Transform eye, Vital low)
+        void DrawPointer(Hand hand, Transform eye)
         {
             if (hand.Ray == null || !hand.Ray.isActiveAndEnabled || inputRig == null ||
-                !inputRig.CanUseHand(hand.Role) || hand.Aim.HitPoint is not { } point)
+                !inputRig.CanPoint(hand.Role) || hand.Aim.HitPoint is not { } point)
             {
                 hand.Reticle.Hide();
                 return;
             }
             var decision = hand.Aim.Decision;
             bool actionable = decision.Trigger != UseVerb.None || decision.Grip != TakeVerb.None;
-            hand.Reticle.Draw(hand.Ray, hand.Role, eye != null ? eye : hand.Origin, point, low, actionable);
+            hand.Reticle.Draw(hand.Ray, hand.Role, eye != null ? eye : hand.Origin, point, actionable);
         }
 
         void OnDestroy()
@@ -207,7 +241,6 @@ namespace Blockiverse.VR
             DiscoverInteractionRays();
             controllerBinding.Resolve(this, ref interactionController);
             syncBinding.Resolve(this, ref survivalSync);
-            if (survivalSync != null) localVitals = survivalSync.GetComponent<SurvivalVitalsRuntime>();
             populationBinding.Resolve(this, ref population);
             if (comfortSettings == null)
                 comfortSettings = GetComponentInParent<BlockiverseComfortSettings>(true);
@@ -223,6 +256,8 @@ namespace Blockiverse.VR
             if (survivalSync != null)
             {
                 survivalSync.ConfigureLocalCrouchStateProvider(IsCrouching);
+                if (inputRig != null)
+                    survivalSync.ConfigureLocalSeat(() => inputRig.StandingClearance, StandOnFloor);
                 if (inputRig != null && inputRig.HeadPoseDriver != null)
                 {
                     boundHead = inputRig.HeadPoseDriver.transform;

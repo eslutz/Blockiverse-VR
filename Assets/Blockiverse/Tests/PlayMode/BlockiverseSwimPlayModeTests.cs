@@ -347,7 +347,7 @@ namespace Blockiverse.Tests.PlayMode
     // needs InputTestFixture as a base class: rise and sink are the primary verbs of the feature,
     // and asserting on the provider's internal state instead of on real button presses would leave
     // the whole input path -- action resolution, the mode gate, the crouch suppression -- unproven.
-    public sealed class BlockiverseSwimInputPlayModeTests : InputTestFixture
+    public sealed class BlockiverseSwimInputPlayModeTests : BlockiverseInputPlayModeFixture
     {
         const int SettleFrames = 30;
         const int DriveFrames = 60;
@@ -365,7 +365,6 @@ namespace Blockiverse.Tests.PlayMode
         {
             base.Setup();
             Time.captureDeltaTime = 1.0f / 60.0f;
-            BlockiverseRuntimeState.Reset();
         }
 
         [TearDown]
@@ -384,8 +383,33 @@ namespace Blockiverse.Tests.PlayMode
             if (actions != null)
                 Object.DestroyImmediate(actions);
 
-            BlockiverseRuntimeState.Reset();
             base.TearDown();
+        }
+
+        [UnityTest]
+        public IEnumerator HeldRiseDuringPanelDismissalWaitsForReleaseBeforeSwimmingUp()
+        {
+            Gamepad gamepad = InputSystem.AddDevice<Gamepad>();
+            var swim = CreateSubmergedRig(out XROrigin origin);
+            yield return WaitFrames(SettleFrames);
+            Assert.That(swim.IsSwimming, Is.True);
+
+            BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: false);
+            float depth = origin.transform.position.y;
+            Press(gamepad.buttonSouth);
+            yield return WaitFrames(SettleFrames);
+            Assert.That(origin.transform.position.y, Is.EqualTo(depth).Within(.01f));
+            BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
+            yield return WaitFrames(SettleFrames);
+            Assert.That(origin.transform.position.y, Is.EqualTo(depth).Within(.01f),
+                "A press from the closed panel must not start a swim gesture.");
+
+            Release(gamepad.buttonSouth);
+            yield return null;
+            Press(gamepad.buttonSouth);
+            yield return WaitFrames(DriveFrames);
+            Assert.That(origin.transform.position.y - depth, Is.GreaterThan(.3f));
+            Release(gamepad.buttonSouth);
         }
 
         [UnityTest]
@@ -493,6 +517,9 @@ namespace Blockiverse.Tests.PlayMode
             rigObject.transform.position = new Vector3(4.5f, 4.0f, 4.5f);
             Physics.SyncTransforms();
 
+            // The isolated pool has no menu router to enter gameplay after load.
+            // Face buttons are intentionally blocked until this transition.
+            BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
             return rigObject.GetComponent<BlockiverseSwimProvider>();
         }
 

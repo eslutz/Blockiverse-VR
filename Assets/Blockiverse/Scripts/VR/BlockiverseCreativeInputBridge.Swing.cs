@@ -17,7 +17,7 @@ namespace Blockiverse.VR
         float swingVolume;
         uint strokeGroup;
         double nextSwing, swingExpiry;
-        (int slot, string item, bool single, BlockiverseControllerRole role) swingSelection;
+        (int leftSlot, string leftItem, int rightSlot, string rightItem, bool single) swingSelection;
 
         bool SwingEnabled => SurvivalInteractionActive &&
             (comfortSettings == null || comfortSettings.SwingEnabled);
@@ -32,7 +32,7 @@ namespace Blockiverse.VR
 
         void ResetSwings()
         {
-            lastFieldSample = 0;
+            leftStrike = rightStrike = default;
             leftSwing.Reset();
             rightSwing.Reset();
             ClearSwingProgress();
@@ -42,7 +42,6 @@ namespace Blockiverse.VR
         {
             if (group != strokeGroup || swingCell != position || inputRig == null || !SwingEnabled) return;
             Accepted(swingPress);
-            swingSelection.role = inputRig.ActingHand;
         }
 
         void OnSwingProgress(BlockPosition position, uint group, int earned, int required)
@@ -76,8 +75,8 @@ namespace Blockiverse.VR
             }
 
             double now = Time.unscaledTimeAsDouble;
-            var selection = (survivalSync.SelectedHotbarSlotIndex, survivalSync.LocalEquippedItemId,
-                inputRig.SingleControllerEnabled, inputRig.ActingHand);
+            var selection = (survivalSync.HandSlot(true), survivalSync.HandItem(true),
+                survivalSync.HandSlot(false), survivalSync.HandItem(false), inputRig.SingleControllerEnabled);
             if (selection != swingSelection)
             {
                 ResetSwings();
@@ -86,29 +85,34 @@ namespace Blockiverse.VR
             if (swingCell is BlockPosition current && (now >= swingExpiry ||
                 !interactionController.TryGetBlock(current, out var block) || block != swingBlock))
                 ClearSwingProgress();
-            if (SampleFieldGear(now)) return;
-            string tool = survivalSync.LocalEquippedToolId;
-            bool both = survivalSync.EquippedItem.IsEmpty && !inputRig.SingleControllerEnabled;
-            if (!survivalSync.EquippedItem.IsEmpty && tool == null) { ClearSwingProgress(); return; }
-            if ((both || inputRig.ActingHand == BlockiverseControllerRole.Right) && right.Ready)
-                SampleHand(BlockiverseControllerRole.Right, rightSwing, tool, now);
-            else rightSwing.Reset();
-            if ((both || inputRig.ActingHand == BlockiverseControllerRole.Left) && left.Ready)
-                SampleHand(BlockiverseControllerRole.Left, leftSwing, tool, now);
-            else leftSwing.Reset();
+            SampleHand(BlockiverseControllerRole.Right, rightSwing, now);
+            SampleHand(BlockiverseControllerRole.Left, leftSwing, now);
         }
 
-        void SampleHand(BlockiverseControllerRole role, MiningSwing detector, string tool, double now)
+        void SampleHand(BlockiverseControllerRole role, MiningSwing detector, double now)
         {
+            bool left = role == BlockiverseControllerRole.Left;
             var anchor = inputRig.AnchorFor(role);
-            if (anchor == null || !anchor.IsTracked)
+            string tool = survivalSync.HandTool(left);
+            bool eligible = inputRig.CanInteract(role) && anchor != null && anchor.IsTracked &&
+                !inputRig.Teleporting(BlockiverseControllerRole.Left) && !inputRig.Teleporting(BlockiverseControllerRole.Right);
+            int slot = survivalSync.HandSlot(left);
+            if (eligible && slot >= 0 && Blockiverse.Survival.FieldGear.Power(survivalSync.LocalInventory.GetSlot(slot).ItemId) > 0)
+            {
+                detector.Reset();
+                SampleFieldGear(role, anchor.transform, now);
+                return;
+            }
+            if (left) leftStrike = default;
+            else rightStrike = default;
+            if (!eligible || (tool == null && survivalSync.HandItem(left) != null))
             {
                 detector.Reset();
                 return;
             }
             if (!detector.Sample(anchor.transform, tool, now, out var hit) || now < nextSwing ||
                 !interactionController.TryGetBlock(hit.Cell, out var block) || block == BlockRegistry.Air ||
-                !survivalSync.TryEvaluateHarvestWorkSeconds(hit.Cell, out _))
+                !survivalSync.CanSwingAt(hit.Cell, left))
                 return;
 
             Vector3 head = inputRig.HeadPoseDriver.transform.position;
@@ -132,7 +136,6 @@ namespace Blockiverse.VR
                 swingBlock = block;
             }
             swingExpiry = now + 1.25;
-            bool left = role == BlockiverseControllerRole.Left;
             float strength = Mathf.InverseLerp(16, 64, hit.Work);
             swingContact = hit.Point;
             swingVolume = Mathf.Lerp(.5f, 1f, strength);

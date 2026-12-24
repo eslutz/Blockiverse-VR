@@ -45,6 +45,9 @@ namespace Blockiverse.Persistence
         public int SlotCount;
         public int HotbarSlotCount;
         public int SelectedHotbarSlotIndex;
+        public bool HasHandSelection;
+        public int LeftSlot;
+        public int RightSlot;
         public SavedInventorySlot[] Slots;
         public SavedInventorySlot[] SurvivalInventorySnapshot;
     }
@@ -1178,6 +1181,9 @@ namespace Blockiverse.Persistence
                 SlotCount = playerSave.SlotCount,
                 HotbarSlotCount = playerSave.HotbarSlotCount,
                 SelectedHotbarSlotIndex = playerSave.SelectedHotbarSlotIndex,
+                HasHandSelection = playerSave.HasHandSelection,
+                LeftSlot = playerSave.LeftSlot,
+                RightSlot = playerSave.RightSlot,
                 Slots = playerSave.Slots ?? Array.Empty<SavedInventorySlot>(),
                 SurvivalInventorySnapshot = playerSave.SurvivalInventorySnapshot
             };
@@ -1215,6 +1221,9 @@ namespace Blockiverse.Persistence
                         SlotCount = playerSave.SlotCount,
                         HotbarSlotCount = playerSave.HotbarSlotCount,
                         SelectedHotbarSlotIndex = playerSave.SelectedHotbarSlotIndex,
+                        HasHandSelection = playerSave.HasHandSelection,
+                        LeftSlot = playerSave.LeftSlot,
+                        RightSlot = playerSave.RightSlot,
                         Slots = playerSave.Slots ?? Array.Empty<SavedInventorySlot>(),
                         SurvivalInventorySnapshot = playerSave.SurvivalInventorySnapshot
                     }
@@ -1404,6 +1413,9 @@ namespace Blockiverse.Persistence
                 SlotCount = inventory.SlotCount,
                 HotbarSlotCount = inventory.HotbarSlotCount,
                 SelectedHotbarSlotIndex = selectedHotbarSlotIndex,
+                HasHandSelection = inventory.HasHandSelection,
+                LeftSlot = inventory.LeftSlot,
+                RightSlot = inventory.RightSlot,
                 Slots = BuildInventorySlots(inventory, selectedHotbarSlotIndex, capacity),
                 SurvivalInventorySnapshot = survivalSnapshot != null
                     ? BuildInventorySlots(survivalSnapshot, 0, Math.Min(capacity, inventory.SlotCount))
@@ -1949,6 +1961,8 @@ namespace Blockiverse.Persistence
                 inventory.SetSlot(slot.SlotIndex, stack);
             }
 
+            if (savedInventory.HasHandSelection)
+                inventory.RestoreHands(savedInventory.LeftSlot, savedInventory.RightSlot);
             return inventory;
         }
 

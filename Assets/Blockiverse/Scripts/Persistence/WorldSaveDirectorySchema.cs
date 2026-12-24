@@ -64,6 +64,9 @@ namespace Blockiverse.Persistence
         public int SlotCount;
         public int HotbarSlotCount;
         public int SelectedHotbarSlotIndex;
+        public bool HasHandSelection;
+        public int LeftSlot;
+        public int RightSlot;
         public SavedInventorySlot[] Slots;
         public SavedInventorySlot[] SurvivalInventorySnapshot;
         // Player presence: rig position/heading and survival vitals. HasPlayerState guards the

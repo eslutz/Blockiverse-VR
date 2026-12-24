@@ -13,6 +13,42 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class SettlementInteriorTests : INpcEnvironment
     {
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void SeatExitUsesApproachOrDeterministicClearSide(int side)
+        {
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 6401);
+            var seat = new BlockPosition(3, 2, 3);
+            var approach = RestPlace.At(seat, side);
+            var fallback = RestPlace.At(seat, side % 4 + 1);
+            foreach (var block in new[] { B.Bench, B.Stool })
+            {
+                world.SetBlock(seat, block);
+                world.SetBlock(Offset(approach, 0, -1, 0), B.Graystone);
+                world.SetBlock(Offset(fallback, 0, -1, 0), B.Graystone);
+                world.SetBlock(approach, B.Air);
+                world.SetBlock(Offset(approach, 0, 2, 0), B.Graystone);
+                Assert.That(RestPlace.TryStand(world, B.Default, seat, approach, 2, null, out var feet), Is.True);
+                Assert.That(feet, Is.EqualTo(approach));
+                Assert.That(RestPlace.TryStand(world, B.Default, seat, approach, 3, null, out feet), Is.True);
+                Assert.That(feet, Is.EqualTo(fallback), "A tall player must not stand through the ceiling.");
+                Assert.That(RestPlace.TryStand(world, B.Default, seat, approach, 3, p => p == fallback, out _), Is.False);
+                foreach (var obstacle in new[] { B.Bench, B.Stool, B.Table, B.Campfire, B.Graystone })
+                {
+                    world.SetBlock(approach, obstacle);
+                    Assert.That(RestPlace.TryStand(world, B.Default, seat, approach, 2, p => p == fallback, out _),
+                        Is.False, $"Cannot dismount onto {obstacle} or another player's cell.");
+                }
+            }
+            Assert.That(RestPlace.StandClear(world, B.Default, new BlockPosition(-1, 2, 3), 2, null), Is.False);
+            world.SetBlock(seat, B.Air);
+            world.SetBlock(Offset(seat, 0, -1, 0), B.Graystone);
+            Assert.That(RestPlace.TryStand(world, B.Default, seat, approach, 2, p => p == fallback, out var recovery), Is.True);
+            Assert.That(recovery, Is.EqualTo(seat), "The former seat cell is safe only after removal.");
+        }
+
         [TestCase(1, 0)]
         [TestCase(-1, 0)]
         [TestCase(0, 1)]

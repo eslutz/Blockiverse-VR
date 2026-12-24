@@ -35,7 +35,7 @@ namespace Blockiverse.VR
             miningTarget = aim.Context.TakeTarget;
             miningBlock = aim.Context.Solid.Value;
             miningPoint = aim.Point;
-            miningSlot = survivalSync.SelectedHotbarSlotIndex;
+            miningSlot = survivalSync.FocusedSlot;
             miningItem = survivalSync.LocalEquippedItemId;
             miningElapsedSeconds = aimLost = 0f;
             miningRequiredSeconds = Mathf.Max(.001f, aim.Harvest.WorkRequired / (float)MiningFormula.TicksPerSecond);
@@ -50,7 +50,7 @@ namespace Blockiverse.VR
             var hand = For(miningHand);
             if (inputRig == null || !hand.Ready || !inputRig.CanInteract(miningHand) ||
                 inputRig.ActingHand != miningHand || !SurvivalInteractionActive ||
-                survivalSync.SelectedHotbarSlotIndex != miningSlot || survivalSync.LocalEquippedItemId != miningItem)
+                survivalSync.FocusedSlot != miningSlot || survivalSync.LocalEquippedItemId != miningItem)
             {
                 CancelMining();
                 return;
@@ -171,43 +171,30 @@ namespace Blockiverse.VR
 
         BlockPosition? occupiedSeat;
 
+        bool StandOnFloor(BlockPosition feet)
+        {
+            if (inputRig == null || !inputRig.TrySetSeatPose(feet, false)) return false;
+            occupiedSeat = null;
+            return true;
+        }
+
         void UpdateSeat()
         {
             if (inputRig == null) return;
-            var seat = survivalSync != null ? survivalSync.LocalSeat : null;
-            bool resting = survivalSync != null && survivalSync.LocalResting;
-            if (resting && (inputRig.StandPressed || inputRig.UpPressed))
-            {
+            if (survivalSync != null && survivalSync.LocalResting && inputRig.StandPressed)
                 survivalSync.LeaveFurniture();
-                seat = null;
-            }
-            inputRig.Sitting = seat.HasValue;
+
+            // A guest remains seated until the host has reserved a safe exit.
+            var seat = survivalSync != null ? survivalSync.LocalSeat : null;
             inputRig.Resting = survivalSync != null && survivalSync.LocalResting;
-            if (!seat.HasValue) { occupiedSeat = null; return; }
-            var origin = inputRig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
-            if (origin == null || origin.Camera == null) return;
-            var p = seat.Value;
-            var eye = origin.Camera.transform.position;
-            var center = new Vector3(p.X + .5f, p.Y + .5f, p.Z + .5f);
-            if (occupiedSeat == seat)
+            if (!seat.HasValue)
             {
-                // A physical step or locomotion off the seat also stands up.
-                if (Vector3.ProjectOnPlane(eye - center, Vector3.up).sqrMagnitude > .64f)
-                    survivalSync.LeaveFurniture();
+                occupiedSeat = null;
+                inputRig.SetSeated(false);
                 return;
             }
-            // Move the XR origin once. Never animate the tracked head, change
-            // viewing direction, or drag a player back after they step away.
-            var controller = inputRig.CharacterController;
-            bool enabled = controller != null && controller.enabled;
-            if (enabled) controller.enabled = false;
-            try
-            {
-                center.y += origin.CameraInOriginSpaceHeight;
-                if (origin.MoveCameraToWorldLocation(center)) occupiedSeat = seat;
-                else survivalSync.LeaveFurniture();
-            }
-            finally { if (enabled) controller.enabled = true; }
+            if (occupiedSeat != seat && inputRig.TrySetSeatPose(seat.Value, true))
+                occupiedSeat = seat;
         }
     }
 }

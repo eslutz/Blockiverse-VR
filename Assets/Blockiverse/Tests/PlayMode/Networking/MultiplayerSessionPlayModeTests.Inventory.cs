@@ -363,6 +363,120 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(inventory.GetSlot(1).IsEmpty && player.EquippedItem.IsEmpty, Is.True);
                 Assert.That(player.SelectedHotbarSlotIndex, Is.EqualTo(1));
                 Assert.That(server.GroundItems.Count, Is.Zero);
+
+                // Slot 0 holds the tagged plank, 1 is the right hand's selected empty slot,
+                // and automatic collection put the stone in 2.
+                player.SetHandFocus(true);
+                player.EquipHand(true, 2);
+                yield return WaitFor(() => inventory.LeftSlot == 2 && inventory.RightSlot == 1,
+                    "Host did not bind the guest's two hands independently.");
+                var berries = server.GroundItems.Spawn(new ItemStack(ItemId.BerryCluster, 2),
+                    position.x, position.y, position.z + .4f, 0);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 1, "Missing berry pickup.");
+                player.TrySubmitPickup(berries.Id, out sent);
+                Assert.That(sent, Is.True);
+                player.SetHandFocus(false);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.CountOf(ItemId.BerryCluster) == 2, "The guest never received the berries.");
+                Assert.That(inventory.LeftSlot, Is.EqualTo(3));
+                Assert.That(player.HandSlot(true), Is.EqualTo(3));
+                Assert.That(player.FocusedSlot, Is.EqualTo(1), "Receipt of the grab cannot change pointer focus.");
+                Assert.That(player.EquippedItem.IsEmpty, Is.True);
+                Assert.That(inventory.RightSlot, Is.EqualTo(1));
+                player.TrySubmitPickup(berries.Id, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0, "Stale grab was not answered.");
+                Assert.That(player.LastCommandResult.Accepted, Is.False);
+                Assert.That(player.HandSlot(true), Is.EqualTo(3));
+                Assert.That(player.FocusedSlot, Is.EqualTo(1));
+
+                var tool = server.GroundItems.Spawn(ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe),
+                    position.x, position.y, position.z + .4f, 0);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 1 &&
+                    player.VisibleGroundItems[0].Id == tool.Id, "Missing tool pickup.");
+                player.SetHandFocus(true);
+                player.TrySubmitPickup(tool.Id, out sent);
+                Assert.That(sent, Is.True);
+                player.EquipHand(true, 0);
+                player.SetHandFocus(false);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.CountOf(ItemId.FlintPickaxe) == 1 && inventory.LeftSlot == 0,
+                    "The newer equip must win even when the pickup receipt arrives later.");
+                Assert.That(player.HandSlot(true), Is.Zero);
+                Assert.That(player.FocusedSlot, Is.EqualTo(1));
+                Assert.That(inventory.RightSlot, Is.EqualTo(1));
+                Assert.That(inventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                Assert.That(inventory.CountOf(ItemId.FlintPickaxe), Is.EqualTo(1));
+
+                // Equip both hands and grab in the same frame. The command may reach the host
+                // before the avatar's LateUpdate publishes its equipment. The left hand now
+                // owns the empty cell, and the right hand's grab supersedes its earlier choice.
+                var log = server.GroundItems.Spawn(new ItemStack(ItemId.BranchwoodLog, 1),
+                    position.x, position.y, position.z + .4f, 0);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 1 &&
+                    player.VisibleGroundItems[0].Id == log.Id, "Missing log pickup.");
+                player.EquipHand(false, 2);
+                player.EquipHand(true, 1);
+                player.TrySubmitPickup(log.Id, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.CountOf(ItemId.BranchwoodLog) == 1,
+                    "The same-frame grab was not mirrored.");
+                Assert.That(inventory.GetSlot(1).IsEmpty, Is.True, "The other hand's empty slot is reserved.");
+                Assert.That(inventory.LeftSlot, Is.EqualTo(1));
+                Assert.That(player.HandSlot(true), Is.EqualTo(1));
+                Assert.That(player.HandSlot(false), Is.EqualTo(inventory.RightSlot));
+                Assert.That(player.EquippedItem.ItemId, Is.EqualTo(ItemId.BranchwoodLog));
+                Assert.That(inventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(1));
+
+                var fiber = server.GroundItems.Spawn(new ItemStack(ItemId.ReedFiber, 1),
+                    position.x, position.y, position.z + .4f, 0);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 1 &&
+                    player.VisibleGroundItems[0].Id == fiber.Id, "Missing automatic collection item.");
+                player.EquipHand(false, 1);
+                player.EquipHand(true, 6);
+                player.CollectNearbyDrops(position, 3);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.CountOf(ItemId.ReedFiber) == 1, "Automatic collection did not finish.");
+                Assert.That(inventory.LeftSlot, Is.EqualTo(6));
+                Assert.That(inventory.RightSlot, Is.EqualTo(1));
+                Assert.That(inventory.GetSlot(6).IsEmpty && inventory.GetSlot(1).IsEmpty, Is.True);
+                Assert.That(player.HandItem(true), Is.Null);
+                Assert.That(player.HandItem(false), Is.Null);
+
+                player.EquipHand(true, 2);
+                player.TrySubmitSwapSlots(2, 5, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.GetSlot(5).ItemId == ItemId.Graystone,
+                    "The same-frame swap was not mirrored.");
+                Assert.That(inventory.LeftSlot, Is.EqualTo(5));
+                Assert.That(player.HandSlot(true), Is.EqualTo(5));
+                Assert.That(inventory.RightSlot, Is.EqualTo(1));
+                Assert.That(player.FocusedSlot, Is.EqualTo(1));
+
+                player.TrySubmitSwapSlots(2, 12, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.GetSlot(12).ItemId == ItemId.BranchwoodLog,
+                    "The log was not moved into the backpack.");
+                player.TrySubmitSwapSlots(12, 5, out sent, equipFromPack: true);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0, "Denied move went unanswered.");
+                Assert.That(player.LastCommandResult.Accepted, Is.False, "The other hand owns slot 5.");
+                Assert.That(inventory.GetSlot(12).ItemId, Is.EqualTo(ItemId.BranchwoodLog));
+                Assert.That(inventory.GetSlot(5).ItemId, Is.EqualTo(ItemId.Graystone));
+                player.TrySubmitSwapSlots(12, 2, out sent, equipFromPack: true);
+                Assert.That(sent, Is.True);
+                player.SetHandFocus(true);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.GetSlot(2).ItemId == ItemId.BranchwoodLog,
+                    "The log was not moved from Pack to Belt.");
+                Assert.That(inventory.RightSlot, Is.EqualTo(2));
+                Assert.That(player.HandSlot(false), Is.EqualTo(2));
+                Assert.That(player.FocusedSlot, Is.EqualTo(5));
+                Assert.That(player.EquippedItem.ItemId, Is.EqualTo(ItemId.Graystone));
+                Assert.That(inventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(1));
             }
             finally { UnityEngine.Object.Destroy(source); }
         }
