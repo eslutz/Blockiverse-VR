@@ -1,6 +1,42 @@
 # Paired Quest 3 walkthrough
 
-Use **Blockiverse VR** from the Alpha channel on the connected Quest. For the separate development app only, add `-SideBySide` to Start. The walk remembers which app to inspect. Keep the PC awake and accept USB debugging on the headset. Use the [legacy pilot setup](private-voice-pilot.md) only for its separate development app. For a terrain and population retest, create a fresh **Survival** world at the default size with seed **6401**. Give it a new name to keep the last test world.
+Use **Blockiverse VR** from the Alpha channel for the guided review. Start defaults to Alpha. Add `-Review` for the isolated public-code build or `-SideBySide` for the [legacy voice pilot](private-voice-pilot.md). The walk remembers the exact app and process. Stop and restart the walk if the app restarts. Keep the PC awake and accept USB debugging on the headset. For a terrain and population retest, create a fresh **Survival** world with seed **6401**. Give it a new name to keep the last test world.
+
+## Isolated technical review
+
+Build in Git Bash with `bash scripts/unity/build-development-apk.sh Builds/Android/BlockiverseVR-review.apk --review`. The ordinary development APK shares the Alpha ID, so keep that artifact off an enrolled headset. The review command builds without installing or launching. It uses development signing and checks the packaged recordings, resources, public permissions and absence of private dialogue code. Compare the signer fingerprint in the build log and the APK digest against the intended build before installation.
+
+Check `hzdb --version` and `hzdb device list`, one intended USB headset and available storage. Record the installed Alpha and private pilot identities and hashes before and after review. Install only **Blockiverse Review** (`dev.ericslutz.blockiversevr.review`). Stop on an identity or signing mismatch. Keep all existing applications and data intact. Report the actual avatar provider and reserve any account-dependent check that needs the signed Alpha for release.
+
+~~~powershell
+.\scripts\unity\quest-walkthrough.ps1 Status -Review
+.\scripts\unity\quest-walkthrough.ps1 Start -Review
+.\scripts\unity\quest-walkthrough.ps1 Timing
+.\scripts\unity\quest-walkthrough.ps1 Stop
+~~~
+
+Timing shows the latest development performance samples from the selected PID. Use a fresh app session to isolate a route. Keep [hardware measurements](performance/README.md) separate from this rolling log. Review disables casting. The offline command `.\scripts\unity\test-quest-walkthrough.ps1` checks target selection and process changes using simulated responses.
+
+### Unattended renderer and terrain measurements
+
+Keep the headset off the wearer throughout the synthetic route. Launch from a stopped **Blockiverse Review** process. The review build alone includes this driver. It requires a fresh one-use file in that app's private storage and an explicit launch argument. The script leaves a running app alone. The route waits for a focused, running XR display and a tracked headset reporting no wearer. If the device suspends, loses tracking or reports a wearer, discard the interrupted run. Leave all OS power, proximity and tracking settings intact.
+
+~~~powershell
+.\scripts\unity\quest-review-route.ps1 Start
+.\scripts\unity\quest-review-route.ps1 Read
+~~~
+
+Read after the app initializes, then again after about nine minutes plus world loading. For a USB bridge already owned by Android platform tools, pass the installed executable with `-AdbPath` on both commands. The fallback requires exactly one authorized device and explicitly selects USB. It leaves the ADB server and its settings alone. Read only accepts the current run's ID, seed and package. Partial and completed JSON receipts go under `TestResults/Unity/ReviewRoute`. Check the build GUID against the installed review build. The script never casts, takes pictures or opens Alpha or pilot storage.
+
+Each run uses the New World flow with a fresh Survival slot and seed 6401. Measure 60 seconds each at spawn and Wickkeeper Camp, then 60 seconds uphill, 15 seconds at rest and 60 seconds back. The original headset track was not recorded. The synthetic uphill endpoint uses the same deterministic search for a higher dry route with water to the left. Compare the actual coordinates in both receipts. Measure the 15-second approach from Reedwater to the bank and the first and repeat crossings to the [documented meadow](streamed-worlds-alpha.md) and back. Each crossing takes 60 seconds. Finish with 15 seconds at rest. Compare actual column loads and releases for each traversal before calling it cold or cached.
+
+Compare headset model, resolution, refresh rate, foveation, weather, starting phase and view distance. Each leg reports frame intervals, CPU and GPU timings, GC bytes, Unity memory, XR drops, consecutive misses above the 72 Hz budget and terrain queues. A zero sample count or a status of −1 indicates unavailable data. Use separate device metrics for process memory, temperature, clock throttling and compositor behavior. This synthetic path moves the XR origin directly. It cannot establish collision, player control, eye comfort or the terrain a wearer actually saw.
+
+Run the same route separately with `Start -ProfileStages` to record Unity profiler markers. A stage sample is the inclusive CPU duration for a frame in which that marker ran. Keep worker generation separate from main-thread work and avoid summing nested markers. A missing marker or counter has zero samples and is unavailable. Compare three or more matched pairs with `python scripts/unity/compare-quest-review-routes.py --baseline a1.json a2.json a3.json --candidate b1.json b2.json b3.json`. Keep unprofiled and profiled results separate.
+
+### Seat exit regression
+
+In Survival, sit on a bench beside a table and use A to stand. Repeat with the movement stick, including a sustained push. Both must return the standing body to open adjacent ground with no dip, jump, forced turn or continued movement before neutral. Repeat with each height setting after crouching. With every side blocked, stay seated and show a reason. Clear one side and retry. Test a removed seat, delayed guest acknowledgement and two players competing for the same floor cell. The host reserves the floor and clearance until the guest confirms the move or reports failure. In protocol 12 the rest state carries a destination and serial for the offer or a blocked result. Death and disconnect release outstanding reservations.
 
 ## Historical walking route for seed 6401
 
@@ -43,7 +79,7 @@ The human operator watches the mirror. A chat assistant can examine frames sampl
 .\scripts\unity\quest-walkthrough.ps1 Stop
 ~~~
 
-**Frame** checks the active package before and after capture. It saves a numbered still in the session folder under **TestResults/Unity/PairedWalk**. **Sync** checks the pilot filename and ignores all screenshots present at Start or previously imported. It leaves the originals on the Quest. **Note** attaches text to the latest frame by default. **Arms** displays recent development checks for the elbow test. **Stop** ends a cast requested for this walk and keeps the local notes and frames. These commands do not record microphone input, submit a voice request or change the live allowance.
+**Frame** checks the active package and PID before and after capture. It saves a numbered still in the session folder under **TestResults/Unity/PairedWalk**. **Sync** checks the selected package filename and ignores all screenshots present at Start or previously imported. It leaves the originals on the Quest. **Note** attaches text to the latest frame by default. **Arms** displays recent development checks for the elbow test. **Stop** ends a cast requested for this walk and keeps the local notes and frames. These commands do not record microphone input, submit a voice request or change the live allowance.
 
 Open **index.html** in the walk folder to see the numbered screenshots with their notes. Select a frame to see it at full size. Refresh the page after adding more observations. The gallery works offline and reads only the images beside it.
 

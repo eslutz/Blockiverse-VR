@@ -9,14 +9,23 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$PROJECT_ROOT/scripts/unity/editor-path.sh"
 OUTPUT_PATH="${1:-${UNITY_ANDROID_BUILD_OUTPUT:-$PROJECT_ROOT/Builds/Android/BlockiverseVR-development.apk}}"
 build_method=Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid
-if [ "${2:-}" = --private-dialogue-side-by-side ]; then
+if [ "${2:-}" = --review ]; then
+  case "${1:-}" in
+    *-review.apk) build_method=Blockiverse.Editor.BlockiverseBuildSmoke.BuildReviewAndroid ;;
+    *) echo 'Use a separate output ending in -review.apk for public Quest review.' >&2; exit 64 ;;
+  esac
+elif [ "${2:-}" = --private-dialogue-side-by-side ]; then
   case "${1:-}" in
     *-side-private.apk) build_method=Blockiverse.Editor.NpcPilotBuild.BuildSideBySide ;;
     *) echo 'Use a separate output ending in -side-private.apk for a parallel pilot.' >&2; exit 64 ;;
   esac
 elif [ "$#" -gt 1 ]; then
-  echo 'Usage: build-development-apk.sh [output.apk] [--private-dialogue-side-by-side]' >&2
+  echo 'Usage: build-development-apk.sh [output.apk] [--review | --private-dialogue-side-by-side]' >&2
   exit 64
+else
+  case "$OUTPUT_PATH" in
+    -*|*-review.apk|*-private.apk) echo 'Select a build target explicitly after the output path.' >&2; exit 64 ;;
+  esac
 fi
 if [ "$#" -gt 2 ]; then exit 64; fi
 BASE_VERSION_FILE="$PROJECT_ROOT/ProjectSettings/BlockiverseVersion.txt"
@@ -87,3 +96,20 @@ fi
 }
 
 "$UNITY_EDITOR" "${unity_args[@]}"
+
+if [ "${2:-}" = --review ]; then
+  # Run the same recorded-cast and public package checks as the ordinary gate.
+  source_dir="$(dirname "$UNITY_EDITOR")"
+  case "$(uname -s)" in
+    MINGW*|MSYS*) extract="$source_dir/Data/Tools/WebExtract.exe" ;;
+    Darwin) extract="$source_dir/../Tools/WebExtract" ;;
+    *) extract="$source_dir/Data/Tools/WebExtract" ;;
+  esac
+  for py in python3 python; do
+    if "$py" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+      exec "$py" -B "$PROJECT_ROOT/scripts/unity/review/check_resident_builds.py" --ordinary "$OUTPUT_PATH" --web-extract "$extract"
+    fi
+  done
+  echo 'Python 3.10+ required for packaged resource verification.' >&2
+  exit 1
+fi

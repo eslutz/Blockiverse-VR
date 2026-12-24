@@ -12,24 +12,25 @@ namespace Blockiverse.Editor
     // Only the separate, explicitly requested development APK may include a pilot.
     public static class NpcPilotBuild
     {
-        internal static bool Active { get; private set; }
         internal const string Symbol = "BLOCKIVERSE_PRIVATE_DIALOGUE";
         internal const string Package = BlockiverseProject.AndroidApplicationIdentifier + ".voicepilot";
 
-        public static void BuildSideBySide()
-        {
-            if (Active) throw new BuildFailedException("Nested private build.");
-            Active = true;
-            try { BlockiverseBuildSmoke.BuildDevelopmentAndroid(); }
-            finally { Active = false; }
-        }
+        public static void BuildSideBySide() =>
+            BlockiverseBuildSmoke.BuildDevelopmentApk(AndroidApkTarget.VoicePilot);
 
-        public static void VerifyBuildPolicy(string package, bool development, bool pilot, string globalDefines)
+        public static void VerifyBuildPolicy(string package, BuildOptions options, AndroidApkTarget target,
+            string globalDefines, bool customKeystore)
         {
             if (globalDefines.Split(';').Any(symbol => symbol.Trim() is Symbol or "BLOCKIVERSE_ALPHA_DIALOGUE"))
                 throw new BuildFailedException("Remove global dialogue defines. Only the separate development build can enable voice.");
-            if (pilot && !development || package != (pilot ? Package : BlockiverseProject.AndroidApplicationIdentifier))
-                throw new BuildFailedException("The dialogue pilot requires its own development package.");
+            if (globalDefines.Split(';').Any(symbol => symbol.Trim() == BlockiverseBuildSmoke.ReviewSymbol))
+                throw new BuildFailedException("Remove the global review define. Use the isolated review build target.");
+            if (package != BlockiverseBuildSmoke.PackageFor(target))
+                throw new BuildFailedException($"Android package does not match the requested {target} target.");
+            if (target != AndroidApkTarget.Ordinary && (options & BuildOptions.Development) == 0)
+                throw new BuildFailedException("Only the ordinary APK may be released.");
+            if (target == AndroidApkTarget.Review && (customKeystore || (options & BuildOptions.AutoRunPlayer) != 0))
+                throw new BuildFailedException("Review requires development signing and manual installation.");
         }
 
         public static void PrepareManifest(string file, bool pilot)
@@ -62,6 +63,27 @@ namespace Blockiverse.Editor
                 e.SetAttributeValue(android + "value", pilot ? "true" : "false"));
             xml.Save(file);
         }
+
+        // A Gradle export may be reused in either direction. The public review
+        // target and ordinary game always use the same manifest and Java policy.
+        public static void PrepareGradleLibrary(string main, AndroidApkTarget target)
+        {
+            bool pilot = target == AndroidApkTarget.VoicePilot;
+            PrepareManifest(Path.Combine(main, "AndroidManifest.xml"), pilot);
+            foreach (string file in new[] { "ResidentVault.java", "PilotMicrophone.java" })
+            {
+                string source = Path.Combine(main, "java", "dev", "blockiverse", "pilot", file);
+                if (pilot)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(source));
+                    File.Copy(Path.Combine("scripts", "npc_dialogue", "android", file), source, true);
+                }
+                else if (File.Exists(source))
+                {
+                    File.Delete(source);
+                }
+            }
+        }
     }
 
 #if UNITY_ANDROID
@@ -73,30 +95,16 @@ namespace Blockiverse.Editor
         {
             if (report.summary.platform != BuildTarget.Android) return;
             NpcPilotBuild.VerifyBuildPolicy(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android),
-                (report.summary.options & BuildOptions.Development) != 0, NpcPilotBuild.Active,
-                PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android));
+                report.summary.options, BlockiverseBuildSmoke.ActiveTarget,
+                PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android), PlayerSettings.Android.useCustomKeystore);
         }
 
         public void OnPostGenerateGradleAndroidProject(string path)
         {
             var module = new DirectoryInfo(path);
             if (module.Name != "unityLibrary") throw new BuildFailedException("Missing Unity Android library.");
-            string main = Path.Combine(module.FullName, "src", "main");
-            NpcPilotBuild.PrepareManifest(Path.Combine(main, "AndroidManifest.xml"), NpcPilotBuild.Active);
-            foreach (string file in new[] { "ResidentVault.java", "PilotMicrophone.java" })
-            {
-                string source = Path.Combine(main, "java", "dev", "blockiverse", "pilot", file);
-                if (NpcPilotBuild.Active)
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(source));
-                    File.Copy(Path.Combine("scripts", "npc_dialogue", "android", file), source, true);
-                }
-                else if (File.Exists(source))
-                {
-                    // Remove private code when Gradle output is reused for a non-pilot build.
-                    File.Delete(source);
-                }
-            }
+            NpcPilotBuild.PrepareGradleLibrary(Path.Combine(module.FullName, "src", "main"),
+                BlockiverseBuildSmoke.ActiveTarget);
         }
     }
 #endif

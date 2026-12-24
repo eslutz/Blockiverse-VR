@@ -2,10 +2,11 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position=0)]
-    [ValidateSet('Status','Start','Frame','Sync','Note','Arms','Stop')]
+    [ValidateSet('Status','Start','Frame','Sync','Note','Arms','Timing','Stop')]
     [string] $Action,
     [switch] $Cast,
     [switch] $SideBySide,
+    [switch] $Review,
     [ValidateLength(0, 500)]
     [string] $Note,
     [ValidateRange(0, 9999)]
@@ -13,15 +14,25 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$review = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../TestResults/Unity/PairedWalk'))
-$active = Join-Path $review 'active.json'
+$walkRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../TestResults/Unity/PairedWalk'))
+$active = Join-Path $walkRoot 'active.json'
+if ($Review -and $SideBySide) { throw 'Select only one application.' }
+$target = if ($Review) { 'Review' } elseif ($SideBySide) { 'VoicePilot' } else { 'Alpha' }
 if (Test-Path -LiteralPath $active) {
     $current = Get-Content -LiteralPath $active -Raw | ConvertFrom-Json
-    $SideBySide = $null -eq $current.SideBySide -or $current.SideBySide
+    $saved = if ($current.Target) { $current.Target }
+        elseif ($null -eq $current.SideBySide -or $current.SideBySide) { 'VoicePilot' } else { 'Alpha' }
+    if (($Review -or $SideBySide) -and $target -cne $saved) { throw 'A different application has an active walk.' }
+    $target = $saved
 }
 $package = 'dev.ericslutz.blockiversevr'
-if ($SideBySide) { $package += '.voicepilot' }
-$label = if ($SideBySide) { 'Blockiverse Voice Pilot' } else { 'Blockiverse VR Alpha' }
+switch -CaseSensitive ($target) {
+    'Review'     { $package += '.review'; $label = 'Blockiverse Review' }
+    'VoicePilot' { $package += '.voicepilot'; $label = 'Blockiverse Voice Pilot' }
+    'Alpha'      { $label = 'Blockiverse VR Alpha' }
+    default      { throw 'Unknown walkthrough application.' }
+}
+if ($Cast -and $target -eq 'Review') { throw 'Use game-only measurements for review.' }
 $bookmarkPattern = '(?:^|\s)(' + [regex]::Escape($package) + '-\d{8}-\d{6}\.jpg)\s*$'
 if ($Cast -and $Action -ne 'Start') { throw 'Use -Cast with Start only.' }
 if ($Number -and $Action -ne 'Note') { throw 'Use -Number with Note only.' }
@@ -34,13 +45,20 @@ function Invoke-QuestTool {
     return $output
 }
 
-function Test-PilotForeground {
+function Get-ForegroundProcess {
     $front = Invoke-QuestTool @('--json','app','foreground') | ConvertFrom-Json
-    return $front.package -ceq $package
+    if ($front.package -cne $package) { return }
+    $raw = (Invoke-QuestTool @('shell','pidof',$package) | Out-String).Trim()
+    if ($raw -notmatch '^[1-9][0-9]*$') { throw "Expected exactly one $label process." }
+    return [int]$raw
 }
 
-function Assert-PilotForeground {
-    if (!(Test-PilotForeground)) { throw "Open $label on the headset. No frame was saved." }
+function Assert-WalkForeground {
+    $foreground = Get-ForegroundProcess
+    if (!$foreground) { throw "Open $label on the headset." }
+    if (!$session.ProcessId -or $foreground -ne $session.ProcessId -or $session.Package -cne $package) {
+        throw 'The application changed or restarted. Stop this walk and start another.'
+    }
 }
 
 function Test-QuestCasting {
@@ -48,9 +66,9 @@ function Test-QuestCasting {
     return $state.running -eq $true
 }
 
-# Only the pilot's native screenshot names are eligible. Never copy the camera
+# Only the selected app's native screenshot names are eligible. Never copy the camera
 # roll or another app's images. Snapshot the baseline before opening the mirror.
-function Get-PilotBookmarks {
+function Get-WalkBookmarks {
     $listing = Invoke-QuestTool @('files','ls','/sdcard/Oculus/Screenshots')
     foreach ($entry in $listing) {
         if ($entry -cmatch $bookmarkPattern) {
@@ -100,8 +118,11 @@ article p{overflow-wrap:anywhere;margin:.7em 0 0}
 }
 
 if ($Action -eq 'Status') {
+    $foreground = Get-ForegroundProcess
     [pscustomobject]@{
-        PilotInFront = Test-PilotForeground
+        Package = $package
+        ProcessId = $foreground
+        InFront = $null -ne $foreground
         Casting = Test-QuestCasting
         Session = Test-Path -LiteralPath $active
     }
@@ -109,18 +130,19 @@ if ($Action -eq 'Status') {
 }
 if ($Action -eq 'Start') {
     if (Test-Path -LiteralPath $active) { throw 'A walk is open. Stop it before starting another.' }
-    Assert-PilotForeground
+    $foreground = Get-ForegroundProcess
+    if (!$foreground) { throw "Open $label on the headset." }
     if ($Cast -and (Test-QuestCasting)) { throw 'Another cast is running. Close that cast first or omit -Cast.' }
     $before = $null
     try {
-        $before = @(Get-PilotBookmarks)
+        $before = @(Get-WalkBookmarks)
     } catch {
         Write-Warning 'The Quest screenshot folder is unavailable. Use Frame for live marks in this session.'
     }
     $name = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
-    $folder = Join-Path $review $name
+    $folder = Join-Path $walkRoot $name
     $null = New-Item -Path $folder -ItemType Directory -Force
-    $session = [pscustomobject]@{ Folder = $name; Cast = $Cast.IsPresent; SideBySide = $SideBySide.IsPresent }
+    $session = [pscustomobject]@{ Folder = $name; Cast = $Cast.IsPresent; Target = $target; Package = $package; ProcessId = $foreground }
     if ($null -ne $before) {
         $before | Set-Content -LiteralPath (Join-Path $folder 'seen.txt') -Encoding UTF8
         if (!$before.Count) { Set-Content -LiteralPath (Join-Path $folder 'seen.txt') -Value '' -Encoding UTF8 }
@@ -141,7 +163,7 @@ if ($Action -eq 'Start') {
 if (!(Test-Path -LiteralPath $active)) { throw "Run Start in $label first." }
 $session = Get-Content -LiteralPath $active -Raw | ConvertFrom-Json
 if ($session.Folder -notmatch '^\d{8}-\d{6}-\d{3}$') { throw 'Invalid walk folder.' }
-$folder = Join-Path $review $session.Folder
+$folder = Join-Path $walkRoot $session.Folder
 if ($Action -eq 'Stop') {
     if ($session.Cast -and (Test-QuestCasting)) { Invoke-QuestTool @('casting','stop') }
     Add-WalkNote 'Walk ended'
@@ -150,20 +172,28 @@ if ($Action -eq 'Stop') {
     Write-Output "Saved walk in $folder"
     return
 }
-if ($Action -eq 'Arms') {
-    Assert-PilotForeground
-    $lines = Invoke-QuestTool @('adb','logcat','--tag','Unity','--lines','600','--out-format','raw')
-    $lines | Where-Object { $_ -match '^\[ArmCheck\] (left|right) joints=(True|False) bent=(True|False) assisted=(True|False)$' } |
-        Select-Object -Last 4
+if ($Action -in 'Arms','Timing') {
+    Assert-WalkForeground
+    $lines = Invoke-QuestTool @('adb','logcat','--pid',"$($session.ProcessId)",'--tag','Unity','--lines','600','--out-format','raw')
+    Assert-WalkForeground
+    if ($Action -eq 'Arms') {
+        $lines | Where-Object { $_ -match '^\[ArmCheck\] (left|right) joints=(True|False) bent=(True|False) assisted=(True|False)$' } |
+            Select-Object -Last 4
+    } else {
+        $lines | Where-Object {
+            $_ -cmatch '^\[Blockiverse\]\[Performance\] Performance sample (?:[A-Za-z]+=[0-9.,]+ ){5,}[A-Za-z]+=[0-9.,]+$'
+        } | Select-Object -Last 60
+    }
     return
 }
 $frames = @(Get-ChildItem -LiteralPath $folder -Filter '*.jpg' -File | Where-Object { $_.Name -match '^\d{4}\.jpg$' } | Sort-Object Name)
 $last = if ($frames.Count) { [int]$frames[-1].BaseName } else { 0 }
 if ($Action -eq 'Sync') {
+    Assert-WalkForeground
     $seenPath = Join-Path $folder 'seen.txt'
     if (!(Test-Path -LiteralPath $seenPath)) { throw 'No baseline for this walk. Use Frame instead.' }
     $seen = @(Get-Content -LiteralPath $seenPath)
-    $entries = @(Get-PilotBookmarks | Where-Object { $_ -cnotin $seen } | Sort-Object -Unique)
+    $entries = @(Get-WalkBookmarks | Where-Object { $_ -cnotin $seen } | Sort-Object -Unique)
     foreach ($entry in $entries) {
         if (++$last -gt 9999) { throw 'Start a new walk to add more frames.' }
         $to = Join-Path $folder ('{0:D4}.jpg' -f $last)
@@ -184,18 +214,18 @@ if ($Action -eq 'Sync') {
         Write-Output $to
     }
     Save-WalkIndex
-    if (!$entries.Count) { Write-Output 'No new pilot bookmarks.' }
+    if (!$entries.Count) { Write-Output 'No new game bookmarks.' }
     return
 }
 if ($Action -eq 'Frame') {
-    Assert-PilotForeground
+    Assert-WalkForeground
     if ($last -ge 9999) { throw 'Start a new session for more frames.' }
     $Number = $last + 1
     $dest = Join-Path $folder ('{0:D4}.jpg' -f $Number)
     $partial = Join-Path $folder (([Guid]::NewGuid().ToString('N')) + '.jpg')
     try {
         $null = Invoke-QuestTool @('capture','screenshot','--method','metacam','--width','1600','--height','1000','--output',$partial)
-        Assert-PilotForeground
+        Assert-WalkForeground
         if ((Get-Item -LiteralPath $partial).Length -lt 1024) { throw 'No usable image returned.' }
         Move-Item -LiteralPath $partial -Destination $dest
     } finally {

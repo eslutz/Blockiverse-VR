@@ -1,0 +1,79 @@
+# Start one synthetic measurement on the unattended, development-signed review app.
+# Never stop a process, uninstall a package, collect screenshots or read another app.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory, Position=0)]
+    [ValidateSet('Start','Read')]
+    [string] $Action,
+    [string] $AdbPath,
+    [switch] $ProfileStages
+)
+
+$ErrorActionPreference = 'Stop'
+$package = 'dev.ericslutz.blockiversevr.review'
+$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../TestResults/Unity/ReviewRoute'))
+$active = Join-Path $root 'active.txt'
+if ($AdbPath) {
+    $tool = Get-Item -LiteralPath $AdbPath -ErrorAction Stop
+    if ($tool.PSIsContainer -or $tool.Name -ine 'adb.exe') { throw 'Choose the installed adb.exe binary.' }
+    $AdbPath = $tool.FullName
+    $devices = & $AdbPath devices -l
+    $attached = @($devices | Where-Object { $_ -match '\S' -and $_ -notmatch '^List of devices attached' })
+    if ($LASTEXITCODE -ne 0 -or $attached.Count -ne 1 -or $attached[0] -notmatch '^\S+\s+device(\s|$)') {
+        throw 'Exactly one authorized USB device is required.'
+    }
+    $usb = & $AdbPath -d get-state
+    if ($LASTEXITCODE -ne 0 -or $usb -cne 'device') { throw 'The selected target is not available over USB.' }
+}
+
+function Invoke-ReviewShell {
+    param([string[]] $Arguments)
+    $result = if ($AdbPath) { & $AdbPath -d shell @Arguments } else { & hzdb shell @Arguments }
+    if ($LASTEXITCODE -ne 0) { throw "Review device command failed ($LASTEXITCODE)." }
+    ($result | Out-String).Trim()
+}
+
+if ($Action -eq 'Start') {
+    $state = Invoke-ReviewShell @("pidof $package || echo cold")
+    if ($state -cne 'cold') { throw 'Review requires a cold start. The current session has been left alone.' }
+    $resolved = Invoke-ReviewShell @('cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN',
+        '-c','android.intent.category.LAUNCHER','-p',$package)
+    $activity = ($resolved -split '\r?\n')[-1].Trim()
+    if ($activity -cnotin "$package/com.unity3d.player.UnityPlayerActivity","$package/com.unity3d.player.UnityPlayerGameActivity") {
+        throw 'The review launcher activity was not resolved.'
+    }
+    $run = [guid]::NewGuid().ToString('N')
+    $null = New-Item -ItemType Directory -Force -Path $root
+    $null = Invoke-ReviewShell @('run-as',$package,'mkdir','-p','files')
+    $null = Invoke-ReviewShell @('run-as',$package,'touch','files/review-6401.once')
+    $profile = if ($ProfileStages) { 'stages' } else { 'timing' }
+    $response = Invoke-ReviewShell @('am','start','-W','-n',$activity,
+        '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile)
+    if ($response -notmatch '(?m)^Status:\s+ok\s*$' -or $response -match 'Error:|Warning: Activity not started') {
+        throw 'Review startup was not confirmed.'
+    }
+    Set-Content -LiteralPath $active -Value $run -Encoding ASCII
+    return [pscustomobject]@{ Package=$package; Run=$run; Status='launched' }
+}
+
+$run = (Get-Content -Raw -LiteralPath $active).Trim()
+if ($run -cnotmatch '^[a-f0-9]{32}$') { throw 'Invalid local run identifier.' }
+$json = Invoke-ReviewShell @('run-as',$package,'cat','files/review-6401.json')
+$receipt = $json | ConvertFrom-Json
+if ($receipt.run -cne $run -or $receipt.package -cne $package -or $receipt.seed -ne 6401) {
+    throw 'The receipt is stale or belongs to another target.'
+}
+if ($receipt.status -ceq 'complete') {
+    $expected = 'spawn','camp','uphill','recovery','return','frontier-arrival','cold','cold-return','repeat','repeat-return','settle'
+    if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered route segments.' }
+    foreach ($leg in $receipt.legs) {
+        $length = if ($leg.name -in 'recovery','frontier-arrival','settle') { 15 } else { 60 }
+        if ($leg.seconds -lt $length -or $leg.frames -lt 1 -or $leg.intervalMs.samples -ne $leg.frames) {
+            throw "Incomplete segment $($leg.name)."
+        }
+    }
+}
+$file = Join-Path $root "$run.json"
+Set-Content -LiteralPath $file -Value $json -Encoding UTF8
+if ($receipt.status -like 'failed:*') { throw "$($receipt.status) Evidence in $file." }
+[pscustomobject]@{ Package=$package; Run=$run; Status=$receipt.status; Segments=$receipt.legs.Count; File=$file }

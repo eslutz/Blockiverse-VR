@@ -1,0 +1,490 @@
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using Blockiverse.Core;
+using Blockiverse.Gameplay;
+using Blockiverse.Networking;
+using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
+using Unity.Profiling;
+using Unity.XR.CoreUtils;
+using UnityEngine;
+using UnityEngine.Profiling;
+using UnityEngine.UIElements;
+using UnityEngine.XR;
+
+namespace Blockiverse.UI
+{
+    // A synthetic viewer path for measuring the renderer and streamer. It does
+    // not exercise player locomotion, collision or wearer comfort.
+    public sealed class BlockiverseReviewRoute : MonoBehaviour
+    {
+        const int Seed = 6401;
+        const string Package = BlockiverseProject.AndroidApplicationIdentifier + ".review";
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+#endif
+        static void LaunchOnce()
+        {
+            if (!Debug.isDebugBuild || Application.identifier != Package) return;
+            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            using var intent = activity.Call<AndroidJavaObject>("getIntent");
+            if (intent.Call<string>("getStringExtra", "blockiverse_review_route") != "6401") return;
+
+            // An exported Android activity can receive intents from other apps.
+            // Require a fresh, single-use file in the review app's private sandbox too.
+            using var files = activity.Call<AndroidJavaObject>("getFilesDir");
+            string folder = files.Call<string>("getAbsolutePath");
+            string marker = Path.Combine(folder, "review-6401.once");
+            if (!File.Exists(marker)) return;
+            double age = (DateTime.UtcNow - File.GetLastWriteTimeUtc(marker)).TotalSeconds;
+            File.Delete(marker);
+            if (age < 0 || age > 120) return;
+            var route = new GameObject(nameof(BlockiverseReviewRoute)).AddComponent<BlockiverseReviewRoute>();
+            route.receiptPath = Path.Combine(folder, "review-6401.json");
+            route.report.profileStages = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "stages";
+            route.report.run = intent.Call<string>("getStringExtra", "blockiverse_review_run");
+            route.power = activity.Call<AndroidJavaObject>("getSystemService", "power");
+        }
+        [Serializable]
+        sealed class Receipt
+        {
+            public string run, status, utc, package, version, build, device, unity;
+            public bool profileStages;
+            public bool titleReady, worldReady, rigReady;
+            public int startupPauses;
+            public XRState startup, lastBeforePause;
+            public int seed = Seed, viewChunks, eyeWidth, eyeHeight;
+            public float hz, foveation;
+            public List<Leg> legs = new();
+        }
+
+        [Serializable]
+        sealed class Leg
+        {
+            public string name, weather;
+            public Vector2 from, to;
+            public float seconds, fps, phase;
+            public int frames, overBudget, longestMissStreak, dropped = -1, emptyColumnFrames;
+            public int peakVisualQueue, peakColliderQueue, finalColumns, loaded, released;
+            public float lastBusySecond;
+            public long unityAllocatedBytes, managedHeapBytes;
+            public int thermalStatus = -1;
+            public Distribution intervalMs, cpuFrameMs, gpuFrameMs, xrGpuMs, gcBytes;
+            public Stage[] stages;
+        }
+
+        [Serializable]
+        sealed class Stage
+        {
+            public string name;
+            public Distribution cpuMs;
+        }
+
+        // Collect separately from the low-overhead route. A sample is one frame in
+        // which a marker actually ran. Nested markers are inclusive and cannot be
+        // added together. Worker generation is deliberately not main-thread time.
+        sealed class StageRecorders : IDisposable
+        {
+            static readonly string[] Names =
+            {
+                "Blockiverse.Frontier.Demand", "Blockiverse.Frontier.Generate",
+                "Blockiverse.Frontier.Adopt", "Blockiverse.Frontier.Release",
+                "Blockiverse.Frontier.Lighting", "Blockiverse.Frontier.Presentation",
+                "Blockiverse.Frontier.Simulation", "Blockiverse.Lighting.SelectEmitters",
+                "Blockiverse.VoxelWorldRenderer.RebuildDirty",
+                "Blockiverse.ChunkMeshBuilder.Build", "Blockiverse.VoxelWorldRenderer.Upload",
+                "Blockiverse.VoxelWorldRenderer.Cook", "Blockiverse.Npc.Advance", "Blockiverse.Npc.Publish"
+            };
+            readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
+            readonly List<ProfilerRecorderSample> samples = new(8192);
+            readonly float[] duration = new float[8192];
+
+            public void Begin()
+            {
+                for (int i = 0; i < Names.Length; i++)
+                {
+                    if (!counters[i].Valid)
+                        counters[i] = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, Names[i], duration.Length);
+                    else counters[i].Reset();
+                }
+            }
+
+            public Stage[] Finish()
+            {
+                var result = new Stage[Names.Length];
+                for (int i = 0; i < counters.Length; i++)
+                {
+                    result[i] = new Stage { name = Names[i] };
+                    if (!counters[i].Valid) continue;
+                    samples.Clear();
+                    counters[i].CopyTo(samples);
+                    int n = 0;
+                    foreach (var sample in samples)
+                        if (sample.Count > 0 && sample.Value > 0) duration[n++] = sample.Value * 1e-6f;
+                    result[i].cpuMs = Distribution.Read(duration, n);
+                }
+                return result;
+            }
+
+            public void Dispose()
+            {
+                for (int i = 0; i < counters.Length; i++)
+                    if (counters[i].Valid) counters[i].Dispose();
+            }
+        }
+
+        [Serializable]
+        public struct Distribution
+        {
+            public int samples;
+            public float p50, p95, p99, max;
+
+            public static Distribution Read(float[] source, int count)
+            {
+                if (count == 0) return default;
+                Array.Sort(source, 0, count);
+                return new Distribution
+                {
+                    samples = count, p50 = source[(count - 1) / 2],
+                    p95 = source[(count * 95 - 1) / 100], p99 = source[(count * 99 - 1) / 100],
+                    max = source[count - 1]
+                };
+            }
+        }
+
+        // A 60 second segment at up to 120 Hz fits without sample-time growth.
+        readonly float[] frames = new float[8192], cpu = new float[8192], gpu = new float[8192],
+            xrGpu = new float[8192], gc = new float[8192];
+        readonly FrameTiming[] timing = new FrameTiming[1];
+        readonly Receipt report = new();
+        string receiptPath;
+        AndroidJavaObject power;
+        CreativeWorldManager world;
+        VoxelWorldRenderer voxels;
+        XRDisplaySubsystem display;
+        XROrigin origin;
+        IBlockiverseInputRig input;
+        ProfilerRecorder allocations;
+        StageRecorders stages;
+        FrontierGenerator frontier;
+        Vector3 home;
+        Quaternion heading;
+        Leg active;
+        bool driving, interrupted;
+        ulong lastFrameStart;
+
+        // Run unattended only. Do not synthesize a pose or override any
+        // runtime power, proximity, tracking, focus or suspension signal.
+        [Serializable]
+        public struct XRState
+        {
+            public bool focused, running, device, tracked, presenceKnown, worn;
+            public bool Ready => focused && running && device && tracked && presenceKnown && !worn;
+        }
+
+        XRState ReadXR()
+        {
+            var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            return new XRState
+            {
+                focused = Application.isFocused,
+                running = display != null && display.running,
+                device = head.isValid,
+                tracked = head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && tracked,
+                presenceKnown = head.TryGetFeatureValue(CommonUsages.userPresence, out bool worn),
+                worn = worn
+            };
+        }
+
+        bool SafeToDrive() => ReadXR().Ready;
+
+        void Save(string status)
+        {
+            report.status = status;
+            File.WriteAllText(receiptPath, JsonUtility.ToJson(report));
+            Debug.Log($"[ReviewRoute] {status} ({report.legs.Count} segments)");
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused || receiptPath == null) return;
+            if (driving)
+            {
+                interrupted = true;
+                Save("failed: suspended during route");
+            }
+            else if (report.status == "initializing" || report.status == "suspended during startup")
+            {
+                report.lastBeforePause = report.startup;
+                report.startupPauses++;
+                Save("suspended during startup");
+            }
+        }
+
+        IEnumerator Start()
+        {
+            if (receiptPath == null) yield break;
+            report.utc = DateTime.UtcNow.ToString("O");
+            report.build = Application.buildGUID;
+            report.package = Application.identifier;
+            report.version = Application.version;
+            report.device = SystemInfo.deviceModel;
+            report.unity = Application.unityVersion;
+            Save("initializing");
+            var routine = Run();
+            try
+            {
+                while (true)
+                {
+                    bool more;
+                    try { more = routine.MoveNext(); }
+                    catch (Exception error)
+                    {
+                        Save("failed: " + error.GetType().Name + " " + error.Message);
+                        throw;
+                    }
+                    if (!more) break;
+                    yield return null;
+                }
+                Save("complete");
+            }
+            finally
+            {
+                if (allocations.Valid) allocations.Dispose();
+                stages?.Dispose();
+                power?.Dispose();
+                if (driving && origin != null)
+                {
+                    world.FrontierColumnReady -= ColumnLoaded;
+                    world.FrontierColumnReleased -= ColumnReleased;
+                    origin.transform.SetPositionAndRotation(home, heading);
+                    BlockiverseRigPlacement.NotifyRelocation(origin.transform);
+                    input.LocomotionSuppressed = false;
+                }
+                driving = false;
+            }
+        }
+
+        void ColumnLoaded(int x, int z) { if (active != null) active.loaded++; }
+        void ColumnReleased(int x, int z) { if (active != null) active.released++; }
+
+        IEnumerator Run()
+        {
+            yield return null;
+            double deadline = Time.realtimeSinceStartupAsDouble + 60;
+            BlockiverseMenuController menu = null;
+            var displays = new List<XRDisplaySubsystem>();
+            while (true)
+            {
+                if (menu == null) menu = FindAnyObjectByType<BlockiverseMenuController>();
+                if (world == null) world = FindAnyObjectByType<CreativeWorldManager>();
+                if (display == null || !display.running)
+                {
+                    SubsystemManager.GetSubsystems(displays);
+                    display = displays.Find(item => item.running);
+                }
+                report.startup = ReadXR();
+                report.titleReady = menu != null && menu.IsActiveScreen(MenuActions.TitleScreen);
+                report.worldReady = world != null;
+                if (BlockiversePlayerRigAnchor.TryGetRigTransform(out var rig))
+                {
+                    origin = rig.GetComponent<XROrigin>();
+                    input = rig.GetComponent<IBlockiverseInputRig>();
+                }
+                report.rigReady = origin != null && origin.Camera != null && input != null;
+                if (report.titleReady && report.worldReady && report.rigReady && report.startup.Ready) break;
+                if (Time.realtimeSinceStartupAsDouble > deadline)
+                    throw new TimeoutException("Need the title, focused XR display and tracked, unworn headset.");
+                yield return null;
+            }
+            if (menu.ChoosingMovement) menu.DispatchAction(MenuActions.ChooseWalk);
+            menu.DispatchAction(MenuActions.TitleNewWorld);
+            yield return null;
+            var screen = FindAnyObjectByType<NewWorldScreenController>(FindObjectsInactive.Include);
+            while (screen == null || screen.Root?.Q<TextField>("bv-name-field") == null ||
+                screen.Root.Q<TextField>("bv-seed-field") == null)
+            {
+                if (Time.realtimeSinceStartupAsDouble > deadline) throw new TimeoutException("New World screen.");
+                if (screen == null) screen = FindAnyObjectByType<NewWorldScreenController>(FindObjectsInactive.Include);
+                yield return null;
+            }
+            var form = screen.Root;
+            form.Q<TextField>("bv-name-field").value = "Review 6401";
+            form.Q<TextField>("bv-seed-field").value = "6401";
+            if (menu.PendingNewWorldConfig?.Seed != Seed || menu.PendingNewWorldConfig.IsCreativeMode)
+                throw new InvalidOperationException("Survival seed was not accepted.");
+            menu.DispatchAction(MenuActions.NewWorldCreate);
+            deadline = Time.realtimeSinceStartupAsDouble + 180;
+            while (!BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld)
+            {
+                if (Time.realtimeSinceStartupAsDouble > deadline) throw new TimeoutException("World startup.");
+                yield return null;
+            }
+            if (world.World == null || world.Settings.Seed != Seed || world.World.Bounds.Width != 384 ||
+                world.GameMode != WorldGameMode.Survival || world.Sites == null || world.Frontier == null)
+                throw new InvalidOperationException("Unexpected world.");
+            if (!SafeToDrive()) throw new InvalidOperationException("XR no longer ready.");
+            report.hz = display.TryGetDisplayRefreshRate(out var hz) ? hz : -1;
+            report.foveation = display.foveatedRenderingLevel;
+            report.eyeWidth = XRSettings.eyeTextureWidth;
+            report.eyeHeight = XRSettings.eyeTextureHeight;
+            report.viewChunks = world.Frontier.ViewChunks;
+            voxels = world.GetComponent<BlockiverseWorldPresentation>().Renderer;
+            frontier = new FrontierGenerator(Seed, world.World.Bounds.Height);
+            home = origin.transform.position;
+            heading = origin.transform.rotation;
+            input.LocomotionSuppressed = true;
+            driving = true;
+            world.FrontierColumnReady += ColumnLoaded;
+            world.FrontierColumnReleased += ColumnReleased;
+            if (report.profileStages) stages = new StageRecorders();
+            allocations = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
+
+            var spawn = new Vector2(192, 192);
+            var camp = new Vector2(180, 216);
+            var uphill = Uphill(world.Sites, camp);
+            var landing = new Vector2(362, 194);
+            var bank = new Vector2(385, 191);
+            var meadow = new Vector2(609, 182);
+            // Warm the running seed before taking the stationary sample. Leave the
+            // outlying terrain cold until the first trip across the frontier.
+            double readyAt = Time.realtimeSinceStartupAsDouble + 15;
+            while (Time.realtimeSinceStartupAsDouble < readyAt)
+            {
+                if (interrupted || !SafeToDrive() ||
+                    !BlockiverseRuntimeState.AllowWorldInput || !input.LocomotionSuppressed)
+                    throw new InvalidOperationException("Warm-up interrupted.");
+                Position(spawn);
+                yield return null;
+            }
+            foreach (var leg in new (string name, Vector2 from, Vector2 to, int seconds)[]
+            {
+                ("spawn", spawn, spawn, 60), ("camp", camp, camp, 60),
+                ("uphill", camp, uphill, 60), ("recovery", uphill, uphill, 15),
+                ("return", uphill, camp, 60),
+                ("frontier-arrival", landing, bank, 15),
+                ("cold", bank, meadow, 60), ("cold-return", meadow, bank, 60),
+                ("repeat", bank, meadow, 60), ("repeat-return", meadow, bank, 60),
+                ("settle", bank, bank, 15)
+            })
+            {
+                var segment = Measure(leg.name, leg.from, leg.to, leg.seconds);
+                while (segment.MoveNext()) yield return null;
+            }
+        }
+
+        // Seed 6401 has no recorded head track. Pick a reproducible uphill
+        // transect of 60 seconds at normal walking speed. Prefer an early
+        // shoreline on the left and dry ground along the route.
+        public static Vector2 Uphill(WorldSites sites, Vector2 camp)
+        {
+            int best = int.MinValue;
+            Vector2 end = camp;
+            for (int degrees = 0; degrees < 360; degrees += 15)
+            {
+                float angle = degrees * Mathf.Deg2Rad;
+                var forward = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+                var left = new Vector2(-forward.y, forward.x);
+                var target = camp + 108 * forward;
+                int rise = Ground(target) - Ground(camp);
+                if (rise <= 0) continue;
+                int score = rise;
+                for (int d = 4; d <= 108; d += 4)
+                {
+                    var point = camp + d * forward;
+                    if (Ground(point) < WorldConstants.SeaLevel) score -= 5;
+                    if (d <= 32 && Ground(point + left * 12) < WorldConstants.SeaLevel) score += 3;
+                }
+                if (score <= best) continue;
+                best = score;
+                end = target;
+            }
+            if (end == camp) throw new InvalidOperationException("No uphill endpoint.");
+            return end;
+            int Ground(Vector2 p) => sites.SurfaceY(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y));
+        }
+
+        bool Position(Vector2 point)
+        {
+            int x = Mathf.RoundToInt(point.x), z = Mathf.RoundToInt(point.y);
+            int surface = x < world.World.Bounds.Width ? world.Sites.SurfaceY(x, z) : frontier.SurfaceY(x, z);
+            int feet = Mathf.Max(surface, WorldConstants.SeaLevel) + 1;
+            if (!origin.MoveCameraToWorldLocation(new Vector3(point.x + .5f,
+                feet + BlockiverseComfortSettings.FixedStandingEyeHeight, point.y + .5f)))
+                throw new InvalidOperationException("XR origin rejected the route pose.");
+            return world.World.Contains(new BlockPosition(x, feet, z));
+        }
+
+        IEnumerator Measure(string name, Vector2 from, Vector2 to, int seconds)
+        {
+            Save("running: " + name);
+            if (!SafeToDrive()) throw new InvalidOperationException("Headset no longer clear for automated measurement.");
+            Vector2 direction = from == to ? Vector2.up : (to - from).normalized;
+            origin.MatchOriginUpCameraForward(Vector3.up, new Vector3(direction.x, 0, direction.y));
+            Position(from);
+            for (int i = 0; i < 5; i++) yield return null; // Let receipt writes and the timing pipeline flush.
+            active = new Leg { name = name, from = from, to = to, weather = world.CurrentWeatherState,
+                phase = world.WorldTimeClock.NormalizedTime };
+            int c = 0, g = 0, xg = 0, a = 0, streak = 0;
+            stages?.Begin();
+            double started = Time.realtimeSinceStartupAsDouble;
+            double elapsed;
+            do
+            {
+                FrameTimingManager.CaptureFrameTimings();
+                yield return null;
+                elapsed = Time.realtimeSinceStartupAsDouble - started;
+                if (interrupted || !SafeToDrive() ||
+                    !BlockiverseRuntimeState.AllowWorldInput || !input.LocomotionSuppressed)
+                    throw new InvalidOperationException("Route interrupted.");
+                if (active.frames == frames.Length) throw new InvalidOperationException("Sample capacity exceeded.");
+                float interval = Time.unscaledDeltaTime * 1000f;
+                frames[active.frames++] = interval;
+                if (interval > 1000f / 72)
+                {
+                    active.overBudget++;
+                    active.longestMissStreak = Math.Max(active.longestMissStreak, ++streak);
+                }
+                else streak = 0;
+                if (FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].frameStartTimestamp > lastFrameStart)
+                {
+                    lastFrameStart = timing[0].frameStartTimestamp;
+                    if (timing[0].cpuFrameTime > 0) cpu[c++] = (float)timing[0].cpuFrameTime;
+                    if (timing[0].gpuFrameTime > 0) gpu[g++] = (float)timing[0].gpuFrameTime;
+                }
+                if (display.TryGetAppGPUTimeLastFrame(out float secondsGpu) && secondsGpu > 0)
+                    xrGpu[xg++] = secondsGpu * 1000;
+                // XRDisplaySubsystem reports drops since the previous update.
+                if (display.TryGetDroppedFrameCount(out int drops) && drops >= 0)
+                    active.dropped = Math.Max(0, active.dropped) + drops;
+                if (allocations.Valid && allocations.Count > 0) gc[a++] = allocations.LastValue;
+                int visuals = voxels.PendingVisualRebuildCount;
+                int colliders = voxels.PendingColliderRebuildCount;
+                active.peakVisualQueue = Math.Max(active.peakVisualQueue, visuals);
+                active.peakColliderQueue = Math.Max(active.peakColliderQueue, colliders);
+                if (visuals + colliders > 0 || world.Frontier.Busy) active.lastBusySecond = (float)elapsed;
+                if (!Position(Vector2.Lerp(from, to, (float)(elapsed / seconds)))) active.emptyColumnFrames++;
+            } while (elapsed < seconds);
+            active.seconds = (float)elapsed;
+            active.fps = active.frames / active.seconds;
+            active.intervalMs = Distribution.Read(frames, active.frames);
+            active.cpuFrameMs = Distribution.Read(cpu, c);
+            active.gpuFrameMs = Distribution.Read(gpu, g);
+            active.xrGpuMs = Distribution.Read(xrGpu, xg);
+            active.gcBytes = Distribution.Read(gc, a);
+            active.stages = stages?.Finish();
+            active.unityAllocatedBytes = Profiler.GetTotalAllocatedMemoryLong();
+            active.managedHeapBytes = Profiler.GetMonoUsedSizeLong();
+            active.finalColumns = world.World.FrontierColumnCount;
+            if (power != null) active.thermalStatus = power.Call<int>("getCurrentThermalStatus");
+            report.legs.Add(active);
+            active = null;
+        }
+    }
+}
+#endif

@@ -2,10 +2,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Xml.Linq;
 using Blockiverse.Core;
 using Blockiverse.Editor;
 using Blockiverse.Survival;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Compilation;
 
@@ -32,23 +34,108 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void PilotRequiresDedicatedDevelopmentIdentityAndNeverGlobalDefines()
+        public void ReviewOnlyDrivesTheFocusedTrackedAndExplicitlyUnwornDisplay()
+        {
+            for (int mask = 0; mask < 64; mask++)
+            {
+                var sample = new UI.BlockiverseReviewRoute.XRState
+                {
+                    focused = (mask & 1) != 0, running = (mask & 2) != 0, device = (mask & 4) != 0,
+                    tracked = (mask & 8) != 0, presenceKnown = (mask & 16) != 0, worn = (mask & 32) != 0
+                };
+                Assert.That(sample.Ready, Is.EqualTo(mask == 31), $"XR signal mask {mask}");
+            }
+        }
+
+        [Test]
+        public void IsolatedRoutePrefersDryUphillGroundAndReportsOnlyCollectedSamples()
+        {
+            var heights = Enumerable.Repeat(65, 384 * 384).ToArray();
+            heights[180 + 324 * 384] = 78;
+            var sites = new WorldGen.WorldSites(384, heights);
+            var end = UI.BlockiverseReviewRoute.Uphill(sites, new UnityEngine.Vector2(180, 216));
+            Assert.That(end, Is.EqualTo(new UnityEngine.Vector2(180, 324)));
+            float[] samples = { 40, 10, 15, 16, 20, 800 };
+            var stats = UI.BlockiverseReviewRoute.Distribution.Read(samples, 5);
+            Assert.That(stats.samples, Is.EqualTo(5));
+            Assert.That(stats.p50, Is.EqualTo(16));
+            Assert.That(stats.p95, Is.EqualTo(40));
+            Assert.That(stats.max, Is.EqualTo(40));
+            Assert.That(UI.BlockiverseReviewRoute.Distribution.Read(samples, 0).samples, Is.Zero);
+        }
+
+        [Test]
+        public void AndroidBuildTargetsHaveExclusivePackagesAndSideBuildsRequireDevelopment()
         {
             const string ordinary = BlockiverseProject.AndroidApplicationIdentifier;
-            const string pilot = ordinary + ".voicepilot";
-            NpcPilotBuild.VerifyBuildPolicy(ordinary, false, false, "");
-            NpcPilotBuild.VerifyBuildPolicy(ordinary, true, false, "ANOTHER_DEFINE");
-            NpcPilotBuild.VerifyBuildPolicy(pilot, true, true, "");
-            Assert.Throws<BuildFailedException>(() => NpcPilotBuild.VerifyBuildPolicy(pilot, false, true, ""));
-            Assert.Throws<BuildFailedException>(() => NpcPilotBuild.VerifyBuildPolicy(pilot, true, false, ""));
-            Assert.Throws<BuildFailedException>(() => NpcPilotBuild.VerifyBuildPolicy(ordinary, true, true, ""));
-            foreach (var flag in new[] { "BLOCKIVERSE_ALPHA_DIALOGUE", "BLOCKIVERSE_PRIVATE_DIALOGUE" })
+            var packages = new Dictionary<AndroidApkTarget, string>
+            {
+                [AndroidApkTarget.Ordinary] = ordinary,
+                [AndroidApkTarget.Review] = ordinary + ".review",
+                [AndroidApkTarget.VoicePilot] = ordinary + ".voicepilot"
+            };
+            const BuildOptions dev = BuildOptions.Development;
+            NpcPilotBuild.VerifyBuildPolicy(ordinary, BuildOptions.None, AndroidApkTarget.Ordinary, "", true);
+            foreach (var (target, package) in packages)
+            {
+                NpcPilotBuild.VerifyBuildPolicy(package, dev, target, "ANOTHER_DEFINE", false);
+                foreach (var other in packages.Values.Append(ordinary + ".personaplexpilot"))
+                    if (other != package)
+                        Assert.Throws<BuildFailedException>(() =>
+                            NpcPilotBuild.VerifyBuildPolicy(other, dev, target, "", false));
+                if (target != AndroidApkTarget.Ordinary)
+                    Assert.Throws<BuildFailedException>(() =>
+                        NpcPilotBuild.VerifyBuildPolicy(package, BuildOptions.None, target, "", false));
+                foreach (var flag in new[] { "BLOCKIVERSE_ALPHA_DIALOGUE", "BLOCKIVERSE_PRIVATE_DIALOGUE", "BLOCKIVERSE_REVIEW_ROUTE" })
+                    Assert.Throws<BuildFailedException>(() =>
+                        NpcPilotBuild.VerifyBuildPolicy(package, dev, target, "GAME; " + flag + ";XR", false));
+            }
+            string review = packages[AndroidApkTarget.Review];
+            Assert.Throws<BuildFailedException>(() =>
+                NpcPilotBuild.VerifyBuildPolicy(review, dev, AndroidApkTarget.Review, "", true));
+            Assert.Throws<BuildFailedException>(() =>
+                NpcPilotBuild.VerifyBuildPolicy(review, dev | BuildOptions.AutoRunPlayer, AndroidApkTarget.Review, "", false));
+            BlockiverseBuildSmoke.VerifyOutputTarget("game-review.apk", AndroidApkTarget.Review);
+            foreach (string suffix in new[] { "-development.apk", "-local-private.apk", "-side-private.apk", "-release.apk" })
                 Assert.Throws<BuildFailedException>(() =>
-                    NpcPilotBuild.VerifyBuildPolicy(ordinary, false, false, "GAME; " + flag + ";XR"));
+                    BlockiverseBuildSmoke.VerifyOutputTarget("game" + suffix, AndroidApkTarget.Review));
+            Assert.Throws<BuildFailedException>(() =>
+                BlockiverseBuildSmoke.VerifyOutputTarget("game-REVIEW.apk", AndroidApkTarget.Ordinary));
+        }
+
+        [Test]
+        public void CachedGradleProjectKeepsOnlyPilotCodeInPilotBuild()
+        {
+            var root = Directory.CreateDirectory(Path.Combine("Temp", System.Guid.NewGuid().ToString("N")));
+            try
+            {
+                XNamespace android = "http://schemas.android.com/apk/res/android";
+                XNamespace tools = "http://schemas.android.com/tools";
+                string manifest = Path.Combine(root.FullName, "AndroidManifest.xml");
+                File.WriteAllText(manifest, $"<manifest xmlns:android='{android}'><application/></manifest>");
+                foreach (var target in new[] { AndroidApkTarget.Ordinary, AndroidApkTarget.Review,
+                    AndroidApkTarget.VoicePilot, AndroidApkTarget.Review, AndroidApkTarget.Ordinary,
+                    AndroidApkTarget.VoicePilot, AndroidApkTarget.Ordinary })
+                {
+                    NpcPilotBuild.PrepareGradleLibrary(root.FullName, target);
+                    bool voice = target == AndroidApkTarget.VoicePilot;
+                    var xml = XDocument.Load(manifest);
+                    foreach (string tag in new[] { "uses-permission", "uses-feature" })
+                        Assert.That((string)xml.Descendants(tag).Single().Attribute(tools + "node"),
+                            Is.EqualTo(voice ? null : "remove"));
+                    Assert.That((string)xml.Descendants("meta-data").Single().Attribute(android + "value"),
+                        Is.EqualTo(voice ? "true" : "false"));
+                    foreach (string name in new[] { "ResidentVault.java", "PilotMicrophone.java" })
+                        Assert.That(File.Exists(Path.Combine(root.FullName, "java", "dev", "blockiverse", "pilot", name)),
+                            Is.EqualTo(voice));
+                }
+            }
+            finally { root.Delete(true); }
         }
 
         [TestCase("clean", true)]
         [TestCase("package", false)]
+        [TestCase("route", false)]
         [TestCase("missing", false)]
         [TestCase("vault", false)]
         [TestCase("invitation", false)]
@@ -77,6 +164,7 @@ namespace Blockiverse.Tests.EditMode
                                 "invitation" => "NpcStoryInvite",
                                 "relay" => "https://127.0.0.1:8746/v1/talk",
                                 "provider" => "api.openai.com",
+                                "route" => "BlockiverseReviewRoute",
                                 _ => ""
                             }));
                     Add("classes.dex", "normal");
@@ -85,8 +173,33 @@ namespace Blockiverse.Tests.EditMode
                 }
                 string id = BlockiverseProject.AndroidApplicationIdentifier + (mutation == "package" ? ".voicepilot" : "");
                 string badging = $"package: name='{id}' versionName='0.1.0-alpha.run43.1.123abcd'";
-                if (valid) AndroidApkValidation.VerifyResidentPackage(path, badging, false);
-                else Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyResidentPackage(path, badging, false));
+                string review = $"package: name='{id}.review' versionName='0.1.0'\napplication-label:'Blockiverse Review'\n";
+                if (valid)
+                {
+                    AndroidApkValidation.VerifyResidentPackage(path, badging, AndroidApkTarget.Ordinary);
+                    Assert.Throws<BuildFailedException>(() =>
+                        AndroidApkValidation.VerifyResidentPackage(path, review, AndroidApkTarget.Review));
+                    Assert.Throws<BuildFailedException>(() =>
+                        AndroidApkValidation.VerifyResidentPackage(path, badging, AndroidApkTarget.Review));
+                    Assert.Throws<BuildFailedException>(() =>
+                        AndroidApkValidation.VerifyResidentPackage(path, review.Replace("Blockiverse Review", "Blockiverse"),
+                            AndroidApkTarget.Review));
+                    Assert.Throws<BuildFailedException>(() =>
+                        AndroidApkValidation.VerifyResidentPackage(path, review, AndroidApkTarget.Ordinary));
+                }
+                else
+                {
+                    Assert.Throws<BuildFailedException>(() =>
+                        AndroidApkValidation.VerifyResidentPackage(path, badging, AndroidApkTarget.Ordinary));
+                    if (mutation == "route")
+                    {
+                        AndroidApkValidation.VerifyResidentPackage(path, review, AndroidApkTarget.Review);
+                        Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyResidentPackage(
+                            path, $"package: name='{id}.voicepilot' versionName='0.1.0'", AndroidApkTarget.VoicePilot));
+                    }
+                    else Assert.Throws<BuildFailedException>(() =>
+                        AndroidApkValidation.VerifyResidentPackage(path, review, AndroidApkTarget.Review));
+                }
             }
             finally { File.Delete(path); }
         }

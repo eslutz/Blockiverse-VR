@@ -13,6 +13,8 @@ using UnityEngine.XR.Management;
 
 namespace Blockiverse.Editor
 {
+    public enum AndroidApkTarget { Ordinary, Review, VoicePilot }
+
     public static class BlockiverseBuildSmoke
     {
         const string BuildOutputArgument = "-blockiverseBuildOutput";
@@ -21,6 +23,9 @@ namespace Blockiverse.Editor
         const string BuildVersionCodeArgument = "-blockiverseBuildVersionCode";
         const string SigningConfigPathArgument = "-blockiverseSigningConfigPath";
         const string DefaultBuildOutputPath = "Builds/Android/BlockiverseVR-development.apk";
+        const string DefaultReviewBuildOutputPath = "Builds/Android/BlockiverseVR-review.apk";
+        internal const string ReviewLabel = "Blockiverse Review";
+        internal const string ReviewSymbol = "BLOCKIVERSE_REVIEW_ROUTE";
         const string DefaultReleaseBuildOutputPath = "Builds/Android/BlockiverseVR-release.apk";
         const string DefaultLinuxServerOutputPath = "Builds/LinuxServer/BlockiverseServer";
         const string BaseVersionFilePath = "ProjectSettings/BlockiverseVersion.txt";
@@ -31,6 +36,7 @@ namespace Blockiverse.Editor
         public static void BuildAndInstallAndroid()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultBuildOutputPath;
+            VerifyOutputTarget(outputPath, AndroidApkTarget.Ordinary);
             string outputDirectory = Path.GetDirectoryName(outputPath);
 
             if (!string.IsNullOrEmpty(outputDirectory))
@@ -66,9 +72,36 @@ namespace Blockiverse.Editor
         }
 
         [MenuItem("Blockiverse/Build/Development Android APK")]
-        public static void BuildDevelopmentAndroid()
+        public static void BuildDevelopmentAndroid() => BuildDevelopmentApk(AndroidApkTarget.Ordinary);
+
+        [MenuItem("Blockiverse/Build/Review Android APK")]
+        public static void BuildReviewAndroid() => BuildDevelopmentApk(AndroidApkTarget.Review);
+
+        static AndroidApkTarget? developmentTarget;
+        internal static AndroidApkTarget ActiveTarget => developmentTarget ?? AndroidApkTarget.Ordinary;
+
+        internal static string PackageFor(AndroidApkTarget target) => target switch
         {
-            string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultBuildOutputPath;
+            AndroidApkTarget.Ordinary => BlockiverseProject.AndroidApplicationIdentifier,
+            AndroidApkTarget.Review => BlockiverseProject.AndroidApplicationIdentifier + ".review",
+            AndroidApkTarget.VoicePilot => NpcPilotBuild.Package,
+            _ => throw new BuildFailedException("Unknown Android application target.")
+        };
+
+        public static void VerifyOutputTarget(string path, AndroidApkTarget target)
+        {
+            bool review = path.EndsWith("-review.apk", StringComparison.OrdinalIgnoreCase);
+            bool pilot = path.EndsWith("-private.apk", StringComparison.OrdinalIgnoreCase);
+            if (review != (target == AndroidApkTarget.Review) || pilot != (target == AndroidApkTarget.VoicePilot))
+                throw new BuildFailedException("Keep review, private and ordinary APK outputs separate.");
+        }
+
+        internal static void BuildDevelopmentApk(AndroidApkTarget target)
+        {
+            if (developmentTarget.HasValue) throw new BuildFailedException("Nested Android development build.");
+            string outputPath = GetArgumentValue(BuildOutputArgument) ??
+                (target == AndroidApkTarget.Review ? DefaultReviewBuildOutputPath : DefaultBuildOutputPath);
+            VerifyOutputTarget(outputPath, target);
             string outputDirectory = Path.GetDirectoryName(outputPath);
 
             if (!string.IsNullOrEmpty(outputDirectory))
@@ -76,12 +109,17 @@ namespace Blockiverse.Editor
 
             BlockiverseProjectBootstrapper.Run();
             using var playerSettings = PreservePlayerBuildSettings(BuildTarget.Android);
+            using var resetTarget = new DisposableAction(() => developmentTarget = null);
+            developmentTarget = target;
             ConfigureAndroidVersion(allowLocalDevelopmentDefaults: true, requireExplicitVersion: false);
-            // Give a USB tester a separate sandbox without replacing their signed Alpha.
-            if (NpcPilotBuild.Active)
-            {
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, NpcPilotBuild.Package);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageFor(target));
+            if (target == AndroidApkTarget.VoicePilot)
                 PlayerSettings.productName = "Blockiverse Voice Pilot";
+            if (target == AndroidApkTarget.Review)
+            {
+                PlayerSettings.productName = ReviewLabel;
+                PlayerSettings.Android.useCustomKeystore = false;
+                PlayerSettings.enableFrameTimingStats = true;
             }
 
             var options = new BuildPlayerOptions
@@ -91,7 +129,12 @@ namespace Blockiverse.Editor
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
                 options = BuildOptions.Development | BuildOptions.CompressWithLz4,
-                extraScriptingDefines = NpcPilotBuild.Active ? new[] { NpcPilotBuild.Symbol } : Array.Empty<string>()
+                extraScriptingDefines = target switch
+                {
+                    AndroidApkTarget.VoicePilot => new[] { NpcPilotBuild.Symbol },
+                    AndroidApkTarget.Review => new[] { ReviewSymbol },
+                    _ => Array.Empty<string>()
+                }
             };
             if (Array.Exists(Environment.GetCommandLineArgs(), value =>
                     string.Equals(value, CleanBuildArgument, StringComparison.OrdinalIgnoreCase)))
@@ -109,7 +152,7 @@ namespace Blockiverse.Editor
                     throw new InvalidOperationException(
                         $"Android development build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
-                AndroidApkValidation.Verify(outputPath, NpcPilotBuild.Active);
+                AndroidApkValidation.Verify(outputPath, target);
                 ReportBuildResults(summary);
             }
         }
@@ -118,6 +161,7 @@ namespace Blockiverse.Editor
         public static void BuildReleaseAndroid()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultReleaseBuildOutputPath;
+            VerifyOutputTarget(outputPath, AndroidApkTarget.Ordinary);
             string outputDirectory = Path.GetDirectoryName(outputPath);
 
             if (!string.IsNullOrEmpty(outputDirectory))
@@ -308,9 +352,11 @@ namespace Blockiverse.Editor
             var ids = new GlobalObjectId[preloads.Length];
             GlobalObjectId.GetGlobalObjectIdsSlow(preloads, ids);
             string product = PlayerSettings.productName;
+            bool timings = PlayerSettings.enableFrameTimingStats;
             string androidId = target == BuildTarget.Android ? PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) : null;
             string version = PlayerSettings.bundleVersion;
             int androidCode = target == BuildTarget.Android ? PlayerSettings.Android.bundleVersionCode : 0;
+            bool customKey = target == BuildTarget.Android && PlayerSettings.Android.useCustomKeystore;
 
             return new DisposableAction(() =>
             {
@@ -318,10 +364,14 @@ namespace Blockiverse.Editor
                     PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, androidId);
                 if (PlayerSettings.productName != product)
                     PlayerSettings.productName = product;
+                if (PlayerSettings.enableFrameTimingStats != timings)
+                    PlayerSettings.enableFrameTimingStats = timings;
                 if (PlayerSettings.bundleVersion != version)
                     PlayerSettings.bundleVersion = version;
                 if (target == BuildTarget.Android && PlayerSettings.Android.bundleVersionCode != androidCode)
                     PlayerSettings.Android.bundleVersionCode = androidCode;
+                if (target == BuildTarget.Android && PlayerSettings.Android.useCustomKeystore != customKey)
+                    PlayerSettings.Android.useCustomKeystore = customKey;
 
                 var restored = new UnityEngine.Object[ids.Length];
                 GlobalObjectId.GlobalObjectIdentifiersToObjectsSlow(ids, restored);

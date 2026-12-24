@@ -1037,6 +1037,8 @@ namespace Blockiverse.Tests.EditMode
 
             string source = File.ReadAllText(AndroidActivityTitleRuntimePath);
             StringAssert.Contains("RuntimeInitializeOnLoadMethod", source);
+            StringAssert.Contains("AndroidApplication.InvokeOnUIThread", source);
+            StringAssert.Contains("Application.productName", source);
             StringAssert.Contains("setTitle", source);
             StringAssert.Contains("ActivityManager$TaskDescription", source);
             StringAssert.Contains("setTaskDescription", source);
