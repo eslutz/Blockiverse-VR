@@ -16,6 +16,7 @@ namespace Blockiverse.Gameplay
         // Topmost block that stops light DEAD (LightTransmission == 0). Leaves are excluded, which
         // is what lets a canopy shade without blacking out.
         readonly int[] highestOpaqueY;
+        readonly int[] weatherSurface;
         // Lowest transmitting block above highestOpaqueY, i.e. where the canopy stops. Cells below
         // it are beneath the WHOLE canopy, so the cached column product is exactly their answer and
         // no walk is needed. int.MinValue when the column has no canopy.
@@ -30,6 +31,7 @@ namespace Blockiverse.Gameplay
         {
             public readonly int[] Blocker = new int[256], Opaque = new int[256], LowestCanopy = new int[256];
             public readonly float[] Transmittance = new float[256];
+            public readonly int[] WeatherSurface = new int[256];
         }
         readonly System.Collections.Generic.Dictionary<long, Profile> frontier = new();
         static long Key(int cx, int cz) => (long)cx << 32 | (uint)cz;
@@ -82,6 +84,7 @@ namespace Blockiverse.Gameplay
             int columns = world.Bounds.Width * world.Bounds.Depth;
             highestBlockerY = new int[columns];
             highestOpaqueY = new int[columns];
+            weatherSurface = new int[columns];
             lowestCanopyY = new int[columns];
             canopyTransmittance = new float[columns];
             Rebuild();
@@ -270,11 +273,33 @@ namespace Blockiverse.Gameplay
         }
 
         // One pass per column, computing every value together so they cannot disagree.
+        // Rain stops on the first exposed surface, including transparent cover.
+        // Keep this in the existing column scan so edits and streaming invalidate
+        // it at the same time as lighting, without physics queries per particle.
+        public static bool CatchesPrecipitation(BlockDefinition block) =>
+            block.HasGroundCollider || block.Id == BlockRegistry.Leafmoss ||
+            block.Id == BlockRegistry.ClearpaneGlass || block.Id == BlockRegistry.Frostglass ||
+            block.Category == BlockCategory.Fluid;
+
+        // Column lookup handles the full drop path except inside the first
+        // occupied voxel. There a flowing liquid can expose part of its cell
+        // to rain, and a level change need not change the block ID.
+        public bool StopsPrecipitation(float x, float y, float z)
+        {
+            int columnX = (int)Math.Floor(x), columnZ = (int)Math.Floor(z);
+            int index = Locate(columnX, columnZ, out var profile);
+            if (index < 0) return true;
+            int top = (profile?.WeatherSurface ?? weatherSurface)[index];
+            if (top < 0 || y >= top + 1f) return false;
+            return y < top || y < FluidSurface.WorldY(world, new BlockPosition(columnX, top, columnZ), x, z);
+        }
+
         void ScanColumn(int x, int z)
         {
             if (!world.Contains(new BlockPosition(x, 0, z))) return;
             int top = -1;
             int opaqueTop = -1;
+            int surface = -1;
             int lowestCanopy = int.MaxValue;
             float transmittance = 1.0f;
 
@@ -282,6 +307,8 @@ namespace Blockiverse.Gameplay
             {
                 BlockDefinition definition = registry.Get(world.GetBlock(new BlockPosition(x, y, z)));
 
+                if (surface < 0 && definition.IsRenderable && CatchesPrecipitation(definition))
+                    surface = y;
                 if (!definition.IsRenderable || !definition.BlocksLight)
                     continue;
 
@@ -299,6 +326,9 @@ namespace Blockiverse.Gameplay
                 transmittance *= definition.LightTransmission;
             }
 
+            int index = Locate(x, z, out var profile);
+            if (index >= 0)
+                (profile?.WeatherSurface ?? weatherSurface)[index] = surface;
             Write(x, z, top, opaqueTop, lowestCanopy == int.MaxValue ? int.MinValue : lowestCanopy, transmittance);
         }
 

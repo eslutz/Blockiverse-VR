@@ -15,8 +15,7 @@ namespace Blockiverse.VR
         // Body in fluid, head under. Gravity is locked off and the swim provider owns vertical.
         Swimming = 2,
 
-        // Body in fluid, head in air: treading water. Same ownership as Swimming -- the difference
-        // matters to the underwater view, not to the motion.
+        // Body in fluid, head in air. A motionless arrival can tread briefly here.
         Surfaced = 3
     }
 
@@ -32,6 +31,9 @@ namespace Blockiverse.VR
         public const float VerticalAccelerationMetersPerSecondSquared = 6.0f;
 
         public const float SwimSpeedFactor = .55f;
+        public const float SwimSprintFactor = 1.4f;
+        public const float PassiveDescentMetersPerSecond = .10f;
+        public const float SurfaceArrivalSeconds = 1.5f;
 
         // Wading is walking through shallow water; the rulesets give no basis for slowing it.
         public const float WadeSpeedFactor = 1.00f;
@@ -43,10 +45,7 @@ namespace Blockiverse.VR
         public const float EmberflowRiseSpeedMetersPerSecond = 0.7f;
         public const float EmberflowSpeedFactor = 0.5f;
 
-        // Wider than the underwater view's own hysteresis because passive sink means a surfaced
-        // player re-crosses the line every time they stop holding rise. At 0.35 m/s a 2 x 0.06 m
-        // band is a 0.34 s round trip, longer than the 0.25 s fog fade, so tapping the water line
-        // reads as a slow pulse and can never strobe.
+        // Same thresholds as the physical eye sample and underwater view.
         public const float SubmersionHysteresisMeters = FluidSubmersion.EyeHysteresisMeters;
 
 
@@ -119,7 +118,7 @@ namespace Blockiverse.VR
         public static float RiseSpeedFor(FluidFamily family) =>
             family == FluidFamily.Emberflow ? EmberflowRiseSpeedMetersPerSecond : RiseSpeedMetersPerSecond;
 
-        public static float HorizontalSpeedFactor(SwimState state, FluidFamily family)
+        public static float HorizontalSpeedFactor(SwimState state, FluidFamily family, bool sprintHeld = false)
         {
             if (state == SwimState.Dry)
                 return 1.0f;
@@ -127,11 +126,11 @@ namespace Blockiverse.VR
             if (state == SwimState.Wading)
                 return WadeSpeedFactor;
 
-            return family == FluidFamily.Emberflow ? SwimSpeedFactor * EmberflowSpeedFactor : SwimSpeedFactor;
+            if (family == FluidFamily.Emberflow) return SwimSpeedFactor * EmberflowSpeedFactor;
+            return sprintHeld ? SwimSpeedFactor * SwimSprintFactor : SwimSpeedFactor;
         }
 
-        // Carry an unsupported entry into the water. Once immersed, a swimmer
-        // at rest stays at the same depth without corrective button presses.
+        // Carry an unsupported entry into the water before the slow drift.
         public static float ResolveVerticalTarget(
             bool riseHeld,
             bool sinkHeld,
@@ -144,7 +143,8 @@ namespace Blockiverse.VR
             if (sinkHeld)
                 return -SinkSpeedFor(family);
 
-            return bodySubmerged ? 0f : -NaturalDescentSpeedFor(family);
+            if (!bodySubmerged) return -NaturalDescentSpeedFor(family);
+            return FluidBlocks.IsWater(family) ? -PassiveDescentMetersPerSecond : 0f;
         }
 
         /// <summary>
@@ -294,19 +294,5 @@ namespace Blockiverse.VR
                 ? VerticalAccelerationMetersPerSecondSquared
                 : EntryFallAccelerationMetersPerSecondSquared;
 
-        // Whether the head is under the water line, with hysteresis: entering needs the eye a full
-        // band below the surface and leaving needs it a full band above, so a head bobbing exactly
-        // at the line cannot flip state twice in a frame.
-        public static bool ResolveHeadSubmerged(
-            bool currentlySubmerged,
-            float headWorldY,
-            float surfaceWorldY)
-        {
-            float threshold = currentlySubmerged
-                ? surfaceWorldY + SubmersionHysteresisMeters
-                : surfaceWorldY - SubmersionHysteresisMeters;
-
-            return headWorldY < threshold;
-        }
     }
 }

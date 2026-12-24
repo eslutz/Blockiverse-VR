@@ -134,6 +134,28 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OpeningANonPausingPanelPreservesLiveAndScheduledThunder()
+        {
+            var (controller, _) = CreateController();
+            controller.QueueThunder(0f);
+            yield return null;
+            var voice = PlayingThunder().Single();
+            controller.QueueThunder(120f);
+            BlockiverseRuntimeState.SetRouterState(false, false);
+            yield return null;
+            Assert.That(controller.PendingThunderCount, Is.EqualTo(1));
+            Assert.That(voice.isPlaying, Is.True);
+            BlockiverseRuntimeState.SetRouterState(true, false);
+            yield return null;
+            Assert.That(controller.PendingThunderCount, Is.Zero);
+            Assert.That(voice.isPlaying, Is.False);
+            BlockiverseRuntimeState.SetRouterState(false, false);
+            controller.QueueThunder(0f);
+            yield return null;
+            Assert.That(PlayingThunder(), Has.Length.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator PausingCancelsInFlightThunder()
         {
             var (controller, played) = CreateController();

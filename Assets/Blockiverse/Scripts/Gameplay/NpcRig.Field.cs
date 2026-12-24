@@ -30,26 +30,23 @@ namespace Blockiverse.Gameplay
                 return;
             }
             float phase = posingTravel ? stridePhase : time * 7.9f;
-            float step = walking ? Mathf.Sin(phase) : 0;
+            float weight = posingTravel ? strideWeight : walking ? 1 : 0;
+            float step = weight * Mathf.Sin(phase);
             float talking = action == NpcAction.Talk ? Mathf.SmoothStep(0, 1, age * 4) : 0;
             float work = action == NpcAction.Work ? .53f + .47f * Mathf.Sin(time * 3.1f) : 0;
             float cheer = action == NpcAction.Celebrate ? Mathf.Sin(Mathf.Clamp01(age) * Mathf.PI) : 0;
             float rest = action == NpcAction.Rest ? 1 : 0;
             float voice = talking * (.53f + .27f * Mathf.Sin(19.8f * time) + .2f * Mathf.Sin(26.1f * time));
-            float lift = walking ? Mathf.Cos(phase) : 0;
             float sway = .95f * Mathf.Sin(time * 1.17f);
             Rotate(Joint.Back, .83f * breath + 4 * work + 4 * rest, step * 4 + 6 * work, .51f * sway);
             Rotate(Joint.Head, 1.4f * breath + 10 * work + 7 * rest + 2 * talking * Mathf.Sin(5 * time),
                 sway * (walking ? 2 : 6) - 14 * work, -1.3f * sway - 2 * talking);
             Rotate(Joint.Jaw, 1.19f * voice);
-            Rotate(Joint.LeftLeg, step * 13);
-            Rotate(Joint.RightLeg, -step * 13);
-            Rotate(Joint.LeftFoot, Mathf.Max(0, -lift) * 9);
-            Rotate(Joint.RightFoot, Mathf.Max(0, lift) * 9);
-            Rotate(Joint.LeftAnkle, -step * 9);
-            Rotate(Joint.RightAnkle, step * 9);
+            var offset = Vector3.down * (weight * .012f + .028f * step * step);
+            joints[(int)Joint.Root].localPosition = offset;
+            Plant(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, 0, offset, phase, weight * LegReach(kind), 0, true);
+            Plant(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, 0, offset, phase + Mathf.PI, weight * LegReach(kind), 0, true);
             if (action == NpcAction.Sit) PoseSeated(Mathf.SmoothStep(0, 1, age * 3.6f));
-            else joints[(int)Joint.Root].localPosition = Vector3.zero;
             Rotate(Joint.LeftArm, -14 * step - 14 * talking - 9 * work, -6 * talking, -1 - 15 * talking - 52 * cheer);
             Rotate(Joint.LeftHand, -4 - 34 * talking - 23 * work - 7 * breath * talking - 52 * cheer);
             Rotate(Joint.LeftWrist, 2 * sway + 12 * talking, -45 * talking);

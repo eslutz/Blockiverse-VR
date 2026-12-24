@@ -547,6 +547,72 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BothRainStreamsShareNightLightingAndMeetTheActualFlowSurface()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: true);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            var world = manager.World;
+            var stream = new BlockPosition(7, 5, 7);
+            var levels = new System.Collections.Generic.Dictionary<BlockPosition, int> { [stream] = 1 };
+            world.SetBlock(stream, BlockRegistry.FreshwaterFlow);
+            world.BindFlowLevels(levels);
+            var cycle = lightingObject.GetComponent<BlockiverseLightingCycleController>();
+            cycle.Clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .75f, 0f);
+            var material = new Material(Shader.Find("Sprites/Default"));
+            try
+            {
+                cameraObject.AddComponent<BlockiverseVfxPool>().ConfigureParticleMaterial(material);
+                worldlessObject = new GameObject("Rain at night");
+                var volume = worldlessObject.AddComponent<BlockiverseWeatherVolume>();
+                volume.Configure(cameraObject.transform, material, null, null);
+                volume.BindColumns(manager.SkyLight, cycle);
+                volume.SetPrecipitation(PrecipitationKind.Rain, 1f);
+                var rain = worldlessObject.GetComponent<ParticleSystem>();
+                var sampler = worldlessObject.transform.Find("Weather Splash Sampler").GetComponent<ParticleSystem>();
+                var streams = new[] { rain, sampler };
+                foreach (var system in streams)
+                {
+                    var emission = system.emission;
+                    emission.enabled = false;
+                }
+                yield return null;
+                yield return null;
+                // In the upper, dry part of a flow cell, both visible drops
+                // survive and receive the same open-sky night illumination.
+                foreach (var system in streams)
+                    system.Emit(new ParticleSystem.EmitParams
+                    {
+                        position = new Vector3(7.5f, 5.5f, 7.5f), velocity = Vector3.zero, startLifetime = 2f
+                    }, 1);
+                yield return null;
+                yield return null;
+                var live = new ParticleSystem.Particle[2];
+                var expected = cycle.Medium.ParticleTint(rain.main.startColor.color, 1f, false);
+                Assert.That(expected.b, Is.LessThan(180));
+                foreach (var system in streams)
+                {
+                    Assert.That(system.GetParticles(live), Is.EqualTo(1));
+                    Assert.That(live[0].startColor, Is.EqualTo(expected));
+                }
+                Assert.That(view.RippleCount, Is.Zero);
+
+                // Raise the surface without replacing the block. Only the
+                // collision sample should emit a ring and both drops expire.
+                levels[stream] = FluidBlocks.FlowDistance(FluidFamily.Freshwater) - 1;
+                world.NotifyFlowLevelChanged(stream);
+                yield return null;
+                yield return null;
+                foreach (var system in streams) Assert.That(system.particleCount, Is.Zero);
+                Assert.That(view.RippleCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.Destroy(material);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SampledRainAndWadingRingsRespectWaterShelterComfortAndWorldTeardown()
         {
             BlockiverseRuntimeState.SetRouterState(false, true);
@@ -783,6 +849,82 @@ namespace Blockiverse.Tests.PlayMode
 
         // Synthetic, parallel desktop cameras at a fixed separation. Optical checks on an
         // actual headset remain separate, including single-pass stereo and lens distortion.
+        [UnityTest]
+        public IEnumerator StereoSurfaceSequenceSeparatesLeafShadowsFromWoodGrainAndHeadMotion()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null ||
+                System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") != "1")
+                yield break;
+
+            CreateFixture(withLightingCycle: true);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            LoadWaterFreeWorld(manager);
+            var world = manager.World;
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 1, z), BlockRegistry.Graystone);
+            for (int x = 5; x < 11; x++)
+            {
+                world.SetBlock(new BlockPosition(x, 6, 7), x < 8 ? BlockRegistry.Leafmoss : BlockRegistry.BranchwoodLog);
+                world.SetBlock(new BlockPosition(x, 2, 10), BlockRegistry.WorkPlank);
+            }
+            world.SetBlock(new BlockPosition(7, 2, 9), BlockRegistry.Doorleaf);
+            world.SetBlock(new BlockPosition(7, 3, 9), BlockRegistry.DoorleafUpper);
+            var pillow = new BlockPosition(8, 2, 8);
+            Assert.That(Furniture.TryPartner(pillow, BlockRegistry.WoodenBed, out var foot, out var second), Is.True);
+            world.SetBlock(pillow, BlockRegistry.WoodenBed);
+            world.SetBlock(foot, second);
+            var clock = lightingObject.GetComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .25f, 0f);
+            var camera = cameraObject.GetComponent<Camera>();
+            var head = new Vector3(8, 3.65f, 4);
+            MoveEyeTo(head);
+            camera.transform.rotation = Quaternion.Euler(16f, 0f, 0f);
+            camera.fieldOfView = 70;
+            camera.aspect = 1;
+            var renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(managerObject);
+            renderer.Configure(world, BlockRegistry.Default, null, -1);
+            yield return null;
+            yield return null;
+            var report = new System.Text.StringBuilder("trial,frame,eye,patch,meanAbsChange8bit,maxChange8bit,range8bit\n");
+            foreach (var trial in new[] { "Still", "Sun", "View" })
+            {
+                var previous = new Color32[2][];
+                for (int frame = 0; frame < 12; frame++)
+                {
+                    clock.SetNormalizedTime(.25f + (trial == "Sun" ? frame * .00008f : 0f));
+                    camera.transform.rotation = Quaternion.Euler(16f, trial == "View" ? frame * .09f : 0f, 0);
+                    yield return null;
+                    ReadStereoPair(camera, head, $"Surface-{trial}-{frame:D2}", (eye, rgb, size) =>
+                    {
+                        int side = eye == "Left" ? 0 : 1;
+                        foreach (var (patch, x0, y0) in new[] { ("Leaf", 48, 48), ("Trunk", 142, 48), ("Wood", 96, 116) })
+                        {
+                            int total = 0, peak = 0, low = 255, high = 0;
+                            for (int y = y0; y < y0 + 48; y++)
+                            for (int x = x0; x < x0 + 64; x++)
+                            {
+                                int index = y * size + x;
+                                int value = rgb[index].g;
+                                low = Mathf.Min(low, value);
+                                high = Mathf.Max(high, value);
+                                int difference = previous[side] == null ? 0 : Mathf.Abs(previous[side][index].g - value);
+                                total += difference;
+                                peak = Mathf.Max(peak, difference);
+                            }
+                            report.AppendLine(System.FormattableString.Invariant(
+                                $"{trial},{frame},{eye},{patch},{total / 3072f:F4},{peak},{high - low}"));
+                            if (trial == "Still" && frame > 1)
+                                Assert.That(peak, Is.LessThanOrEqualTo(1), "Fixed exposure and eye pose must not oscillate.");
+                            if (patch == "Wood") Assert.That(high - low, Is.GreaterThan(5), "Missing test geometry.");
+                        }
+                        previous[side] = rgb;
+                    });
+                }
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Surface.csv"), report.ToString());
+        }
+
         static void ReadStereoPair(Camera camera, Vector3 head, string saveName, System.Action<string, Color32[], int> read)
         {
             const int size = 256;

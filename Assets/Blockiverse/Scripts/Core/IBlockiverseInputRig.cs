@@ -32,6 +32,7 @@ namespace Blockiverse.Core
     {
         bool LocomotionSuppressed { get; set; }
         bool InputSuspended { get; }
+        bool HasTrackedHead { get; }
         bool CreativeFlightLocomotionActive { get; }
         void RestoreCreativeFlight(bool flying);
         bool IsUiPressHeld { get; }

@@ -100,7 +100,7 @@ namespace Blockiverse.Networking
         const int MutationResultMessageBytes = 128;
         const int ResyncRequestMessageBytes = 16;
         public const int WorldSnapshotHeaderBytes = 16 * sizeof(int) + EnvironmentSnapshotBytes;
-        public const int EnvironmentSnapshotBytes = 28;
+        public const int EnvironmentSnapshotBytes = 28 + 2 * sizeof(int) + sizeof(double);
         public const float EnvironmentResyncIntervalSeconds = 5.0f;
         const int SnapshotHeaderBytes = WorldSnapshotHeaderBytes;
         // The wire format is 3 ints of position plus 1 int of block id.
@@ -332,8 +332,15 @@ namespace Blockiverse.Networking
                 uint weatherRngState,
                 long worldTimeTicks,
                 float normalizedPhase = WorldTimeClock.DefaultStartNormalizedTime,
-                float timeScale = 1f)
+                float timeScale = 1f,
+                WorldCalendar calendar = WorldCalendar.Dawn, double fraction = 0,
+                WorldDifficulty difficulty = WorldDifficulty.Normal)
             {
+                Difficulty = difficulty;
+                Calendar = new CalendarState
+                {
+                    Kind = calendar, Fraction = fraction, HasControls = true, Phase = normalizedPhase, Scale = timeScale
+                };
                 NormalizedPhase = normalizedPhase;
                 TimeScale = timeScale;
                 WeatherState = weatherState;
@@ -348,6 +355,8 @@ namespace Blockiverse.Networking
             public long WorldTimeTicks { get; }
             public float NormalizedPhase { get; }
             public float TimeScale { get; }
+            public CalendarState Calendar { get; }
+            public WorldDifficulty Difficulty { get; }
         }
 
         public void Configure(BlockiverseNetworkSession targetSession, IMultiplayerWorldContext targetWorldManager)
@@ -1767,14 +1776,24 @@ namespace Blockiverse.Networking
             return new EnvironmentSnapshotState(weather.State, weather.Ticks, weather.RngState,
                 clock != null ? clock.TotalElapsedTicks : 0L,
                 clock != null ? clock.NormalizedTime : WorldTimeClock.DefaultStartNormalizedTime,
-                clock != null ? clock.TimeScale : 1f);
+                clock != null ? clock.TimeScale : 1f,
+                clock != null ? clock.Calendar : WorldCalendar.Dawn, clock != null ? clock.Fraction : 0,
+                worldManager.World?.Difficulty ?? WorldDifficulty.Normal);
         }
 
         void ApplyClockControls(EnvironmentSnapshotState snapshot)
         {
+            if (worldManager.World != null) worldManager.World.Difficulty = snapshot.Difficulty;
             WorldTimeClock clock = worldManager.WorldTimeClock;
-            if (clock != null)
-                clock.ApplyHostControls(snapshot.NormalizedPhase, snapshot.TimeScale, snapshot.WorldTimeTicks);
+            if (clock == null) return;
+            if (clock.Calendar != snapshot.Calendar.Kind)
+            {
+                clock.RestoreCalendar(snapshot.Calendar, snapshot.WorldTimeTicks);
+                if (worldManager.World != null) worldManager.World.Calendar = snapshot.Calendar.Kind;
+            }
+            else
+                clock.ApplyHostControls(snapshot.NormalizedPhase, snapshot.TimeScale,
+                    snapshot.WorldTimeTicks, snapshot.Calendar.Fraction);
         }
 
         void HandleEnvironmentSnapshotMessage(ulong senderClientId, FastBufferReader reader)
@@ -1819,7 +1838,19 @@ namespace Blockiverse.Networking
             WorldTimeClock clock = worldManager.WorldTimeClock;
             if (clock != null && AppliedGenerationSnapshotCount > 0)
             {
+                if (clock.Calendar != snapshot.Calendar.Kind)
+                {
+                    // An environment correction alone cannot retime growth markers.
+                    needsSimulationResync = true;
+                    hasHostGenerationSnapshotForSession = false;
+                    RequestWorldResync();
+                    return false;
+                }
                 long difference = snapshot.WorldTimeTicks - clock.TotalElapsedTicks;
+                // The reliable rest stream supplies the exact first/end pair for
+                // each accelerated batch. A periodic clock packet must not turn
+                // any pending sleep ticks into ordinary activity.
+                if (clock.Sleeping && difference > 0) return true;
                 // Normally the guest can wait out a small lead. When the host freezes
                 // it will never catch up. Rebuild the authoritative markers instead of
                 // rewinding ticks in-place and running growth or fluid events twice.
@@ -2362,7 +2393,7 @@ namespace Blockiverse.Networking
 
             if ((gameMode != (int)WorldGameMode.Survival && gameMode != (int)WorldGameMode.Creative) ||
                 generationPreset < 0 ||
-                generationPreset > (int)CreativeWorldGenerationPreset.SurvivalSpacedVegetation ||
+                generationPreset > (int)CreativeWorldGenerationPreset.SurvivalGradedSettlements ||
                 !WorldBounds.FitsRuntimeBudget(width, height, depth) ||
                 chunkSize <= 0 || chunkSize > WorldConstants.ChunkSize ||
                 groundHeight < 1 ||
@@ -2406,6 +2437,9 @@ namespace Blockiverse.Networking
             writer.WriteValueSafe(snapshot.WorldTimeTicks);
             writer.WriteValueSafe(snapshot.NormalizedPhase);
             writer.WriteValueSafe(snapshot.TimeScale);
+            writer.WriteValueSafe((int)snapshot.Calendar.Kind);
+            writer.WriteValueSafe(snapshot.Calendar.Fraction);
+            writer.WriteValueSafe((int)snapshot.Difficulty);
         }
 
         public static bool TryReadEnvironmentSnapshot(ref FastBufferReader reader, out EnvironmentSnapshotState snapshot)
@@ -2421,12 +2455,15 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out long worldTimeTicks);
             reader.ReadValueSafe(out float phase);
             reader.ReadValueSafe(out float scale);
+            reader.ReadValueSafe(out int calendar);
+            reader.ReadValueSafe(out double fraction);
+            reader.ReadValueSafe(out int difficulty);
 
-            if (weatherState < 0 ||
+            if (difficulty < 0 || difficulty > (int)WorldDifficulty.Hard ||
+                weatherState < 0 ||
                 weatherState > (int)WeatherState.Fog ||
                 weatherTicks < 0 ||
-                worldTimeTicks < 0 || !float.IsFinite(phase) || phase < 0 || phase >= 1 ||
-                !float.IsFinite(scale) || scale < 0)
+                worldTimeTicks < 0)
             {
                 return false;
             }
@@ -2437,8 +2474,10 @@ namespace Blockiverse.Networking
                 weatherRngState,
                 worldTimeTicks,
                 phase,
-                scale);
-            return true;
+                scale, (WorldCalendar)calendar, fraction, (WorldDifficulty)difficulty);
+            if (snapshot.Calendar.IsValid) return true;
+            snapshot = default;
+            return false;
         }
 
         static ChunkDelta ReadMutationDelta(ref FastBufferReader reader, out ulong requestingClientId, out uint requestId)

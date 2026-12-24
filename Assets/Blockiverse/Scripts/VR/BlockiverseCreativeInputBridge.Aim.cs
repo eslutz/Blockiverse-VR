@@ -22,6 +22,7 @@ namespace Blockiverse.VR
             public XRRayInteractor Ray;
             public InteractionAim Aim;
             public bool Ready;
+            public FoodApproach Approach;
             public int HeldSlot;
             public ulong InventoryRevision;
             public readonly PointerReticle Reticle = new();
@@ -37,6 +38,7 @@ namespace Blockiverse.VR
             public void Reset()
             {
                 Aim = default;
+                Approach = default;
                 Ready = false;
                 cachedHarvest = default;
                 Reticle.Hide();

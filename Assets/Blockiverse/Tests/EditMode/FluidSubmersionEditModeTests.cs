@@ -5,6 +5,23 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class FluidSubmersionEditModeTests
     {
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        public void EyeProbesUsePhysicalHeightAndSeparateEntryFromExit(FluidFamily family)
+        {
+            var world = CreateWorldWithFluidColumn(family, 1, 6);
+            bool Sample(float y, bool wasUnder) =>
+                FluidSubmersion.TrySampleEye(world, 4.5f, y, 4.5f, wasUnder, out var sample) && sample == family;
+            Assert.That(Sample(6.97f, false), Is.False);
+            Assert.That(Sample(6.93f, false), Is.True);
+            Assert.That(Sample(7.03f, true), Is.True);
+            Assert.That(Sample(7.07f, true), Is.False);
+            world.SetBlock(new BlockPosition(4, 7, 4), BlockRegistry.MeadowTurf);
+            Assert.That(Sample(6.93f, false), Is.True);
+            Assert.That(Sample(7.07f, true), Is.False);
+            Assert.That(FluidSubmersion.TrySampleEye(world, 5.5f, 4, 4.5f, true, out _), Is.False);
+        }
+
         [Test]
         public void AColumnOfWaterReportsFeetBodyAndHeadSubmerged()
         {

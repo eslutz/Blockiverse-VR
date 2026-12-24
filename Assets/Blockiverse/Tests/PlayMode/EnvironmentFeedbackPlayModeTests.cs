@@ -133,6 +133,49 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator RainAndSnowStayOutsideThroughRoofEditsAndListenerMovement()
+        {
+            var settings = new WorldGenerationSettings(16, 16, 16, 4, 6401, 1, new BlockPosition(4, 2, 4));
+            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            world.BlockChanged += change => sky.ApplyChange(change, out _, out _);
+            var roof = new BlockPosition(4, 6, 4);
+            var volume = host.AddComponent<BlockiverseWeatherVolume>();
+            volume.Configure(viewer.transform, material, null, null);
+            volume.BindColumns(sky);
+            var ps = volume.GetComponent<ParticleSystem>();
+            var buffer = new ParticleSystem.Particle[BlockiverseWeatherVolume.MaxLiveParticles];
+            foreach (var kind in new[] { PrecipitationKind.Rain, PrecipitationKind.Snow })
+            {
+                volume.SetPrecipitation(kind, 1f);
+                yield return null;
+                foreach (var cover in new[] { BlockRegistry.ClearpaneGlass, BlockRegistry.Air, BlockRegistry.WorkPlank })
+                {
+                    world.SetBlock(roof, cover);
+                    foreach (int x in new[] { 4, 6 })
+                    {
+                        viewer.transform.position = new Vector3(x + .5f, 3f, 4.5f);
+                        ps.Clear();
+                        foreach (float at in new[] { 4.5f, 6.5f })
+                            ps.Emit(new ParticleSystem.EmitParams { position = new Vector3(at, 3, 4.5f),
+                                velocity = Vector3.zero, startLifetime = 2 }, 1);
+                        yield return null;
+                        int count = ps.GetParticles(buffer);
+                        bool inside = false, outside = false;
+                        for (int i = 0; i < count; i++)
+                        {
+                            if (buffer[i].position.y > 4 || buffer[i].remainingLifetime <= 0f) continue;
+                            inside |= Mathf.FloorToInt(buffer[i].position.x) == 4;
+                            outside |= Mathf.FloorToInt(buffer[i].position.x) == 6;
+                        }
+                        Assert.That(outside, Is.True, "The exterior stays visible even from under cover.");
+                        Assert.That(inside, Is.EqualTo(cover == BlockRegistry.Air));
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WindDrivesBothRainSystemsAndSnowNeverEmitsRainCollisions()
         {
             var volume = host.AddComponent<BlockiverseWeatherVolume>();
@@ -682,7 +725,54 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator RainCrossfadesAlongsideAnchoredFireAndMenuCancelsBothSides()
+        public IEnumerator WallMufflesSpatialLoopsAndShotsAndReopeningRestoresTheOriginalMix()
+        {
+            Time.captureDeltaTime = 0;
+            if (Camera.main == null)
+            {
+                viewer.tag = "MainCamera";
+                viewer.AddComponent<Camera>().enabled = true;
+            }
+            var ear = Camera.main.transform;
+            var audio = host.AddComponent<BlockiverseAudioCuePlayer>();
+            clip = AudioClip.Create("wall mix", 80000, 1, 8000, false);
+            audio.ConfigureClip(BlockiverseAudioCue.CampfireLoop, clip);
+            audio.ConfigureClip(BlockiverseAudioCue.ContainerOpen, clip);
+            var origin = ear.position;
+            var target = origin + Vector3.forward * 3f;
+            audio.StartLoopAt(BlockiverseAudioCue.CampfireLoop, target);
+            audio.PlayCueAt(BlockiverseAudioCue.ContainerOpen, target + Vector3.right * .2f);
+            yield return new WaitForSecondsRealtime(.35f);
+            var emitters = Object.FindObjectsByType<AudioSource>()
+                .Where(s => s.clip == clip && s.spatialBlend == 1f).ToArray();
+            Assert.That(emitters.Length, Is.EqualTo(2));
+            var dry = emitters.Select(s => s.volume).ToArray();
+            var door = host.AddComponent<BoxCollider>();
+            door.gameObject.layer = BlockiverseProject.InteractionLayerIndex;
+            door.center = origin + Vector3.forward * 1.5f;
+            door.size = new Vector3(2f, 2f, .25f);
+            Physics.SyncTransforms();
+            yield return new WaitForSecondsRealtime(.55f);
+            for (int i = 0; i < emitters.Length; ++i)
+            {
+                var source = emitters[i];
+                Assert.That(source.volume, Is.InRange(.45f * dry[i], .6f * dry[i]));
+                Assert.That(source.volume, Is.GreaterThan(0f));
+                Assert.That(source.GetComponent<AudioLowPassFilter>().cutoffFrequency, Is.LessThan(2500f));
+                Assert.That(source.spatialBlend, Is.EqualTo(1f));
+            }
+            door.enabled = false;
+            yield return new WaitForSecondsRealtime(.55f);
+            for (int i = 0; i < emitters.Length; ++i)
+            {
+                Assert.That(emitters[i].volume, Is.EqualTo(dry[i]).Within(.001f));
+                Assert.That(emitters[i].GetComponent<AudioLowPassFilter>().enabled, Is.False);
+            }
+            Assert.That(SpatialSoundObstruction.QueriesLastFrame, Is.LessThanOrEqualTo(SpatialSoundObstruction.MaxQueries));
+        }
+
+        [UnityTest]
+        public IEnumerator RainAndFireKeepTheirSourcesWhenPanelsOwnInputUntilTheWorldCloses()
         {
             // Exercise the normal real-time fade outside fixed-rate recording.
             Time.captureDeltaTime = 0f;
@@ -726,11 +816,20 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(audio.IsLoopActive(BlockiverseAudioCue.RainHeavyLoop), Is.False);
             Assert.That(drizzle.mute, Is.False);
             Assert.That(fireSource.mute, Is.False);
+            // Pack, Craft, Journal, visits and wrist views own input, not the running world.
+            for (int i = 0; i < 30; ++i)
+            {
+                BlockiverseRuntimeState.SetRouterState(false, i % 2 == 1);
+                yield return null;
+                Assert.That(fireSource.clip, Is.SameAs(clip), "A non-pausing panel released the spatial loop.");
+                Assert.That(drizzle.clip, Is.SameAs(clip), "A non-pausing panel emptied the rain loop.");
+                Assert.That(audio.ActiveLoopCount, Is.EqualTo(2));
+            }
             Assert.That(fireSource.transform.position, Is.EqualTo(fire));
             feedback.SendMessage("UpdatePrecipitationLoop", Rain(.8f));
             feedback.QueueThunder(34f);
             Assert.That(audio.ActiveLoopCount, Is.EqualTo(3));
-            BlockiverseRuntimeState.SetRouterState(true, false);
+            BlockiverseRuntimeState.SetRouterState(true, false, inTitleWorld: true);
             yield return null;
             Assert.That(audio.ActiveLoopCount, Is.Zero);
             Assert.That(feedback.PendingThunderCount, Is.Zero);

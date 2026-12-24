@@ -78,6 +78,23 @@ namespace Blockiverse.UI
             return true;
         }
 
+        // A grip hint shares the item's stereo depth. A small vertical offset
+        // clears the fingers without pushing the label toward the camera.
+        internal float PlaceHeldHint(Transform label, Vector3 contact)
+        {
+            var head = ResolveHeadset();
+            if (head == null) return 0;
+            var delta = contact - head.position;
+            float depth = Vector3.Dot(delta, head.forward);
+            if (depth <= .23f) return 0;
+            float facing = depth / delta.magnitude;
+            if (facing <= .64f) return 0;
+            float scale = comfortSettings != null ? comfortSettings.UiScale : 1f;
+            label.SetPositionAndRotation(contact + head.up * .08f, head.rotation);
+            label.localScale = Vector3.one * (depth * .073f * scale);
+            return Mathf.InverseLerp(.23f, .33f, depth) * Mathf.InverseLerp(.64f, .84f, facing);
+        }
+
         internal void ConfigureCaption(Transform head)
         {
             abovePanel = false;

@@ -16,11 +16,16 @@ namespace Blockiverse.Gameplay
             public MeshRenderer renderer;
             public float placed;
             public Vector3 ground;
+            public Quaternion resting;
         }
 
         readonly Grip[] grips = new Grip[2];
         bool setDown;
         Vector3 surface;
+        bool reclined, bedTransition;
+        float bedProgress, startProgress;
+        Vector3 bedAnchor, approachAnchor;
+        Quaternion bedRotation, approachRotation;
 
         void ClearGrips()
         {
@@ -62,6 +67,7 @@ namespace Blockiverse.Gameplay
         void ResolveFurniture(NpcView actor, VoxelWorld world, ref Vector3 point, ref Quaternion rotation)
         {
             setDown = false;
+            reclined = false;
             if (world == null || actor.Furniture == 0 || actor.Action is not (NpcAction.Sleep or NpcAction.Sit)) return;
             var p = RestPlace.At(actor.Feet, actor.Furniture & 15);
             bool sleep = actor.Action == NpcAction.Sleep;
@@ -70,11 +76,14 @@ namespace Blockiverse.Gameplay
             if (sleep)
             {
                 bool roll = world.GetBlock(p) == BlockRegistry.Bedroll;
-                point.y += roll ? .29f : .73f;
+                reclined = true;
+                // The mattress and bedroll in the fixture mesh end at 8.6 and
+                // 3 sixteenths. Support the spine just above that surface.
+                point.y += (roll ? 3 : 8.6f) / 16f + .113f;
                 float height = NpcCatalog.Get(actor.Kind).Height * (actor.Young ? .62f : 1);
                 // Anchor the head at the pillow, including for shorter residents.
-                point.z += roll ? height * .5f : height - .36f;
-                rotation = Quaternion.Euler(-90, 0, 0);
+                point.z += roll ? .44f - height : height - .33f;
+                rotation = Quaternion.Euler(0, roll ? 180 : 0, 0) * Quaternion.Euler(-90, 0, 0);
             }
             int side = actor.Furniture >> 4;
             var desk = RestPlace.At(actor.Feet, side);
@@ -83,6 +92,101 @@ namespace Blockiverse.Gameplay
             if (side == 0 ? id != BlockRegistry.Air : !Furniture.IsSurface(id)) return;
             surface = new Vector3(desk.X + .5f, desk.Y + (side == 0 ? .01f : id == BlockRegistry.Table ? .79f : .95f), desk.Z + .5f);
             setDown = true;
+        }
+
+        void BeginBedMotion(bool immediate, bool wasReclined)
+        {
+            if (reclined)
+            {
+                bedAnchor = to;
+                bedRotation = look;
+            }
+            if (immediate)
+            {
+                bedProgress = reclined ? 1 : 0;
+                bedTransition = false;
+                foreach (var g in grips)
+                    if (g != null) g.placed = setDown ? 1 : 0;
+                return;
+            }
+            if (!reclined && !wasReclined && !bedTransition) return;
+            // A changed destination while waking still starts at the current
+            // mattress pose, never at a fully upright pose through the headboard.
+            if (!bedTransition || !reclined)
+            {
+                approachAnchor = reclined ? from : to;
+                approachRotation = reclined ? Root.rotation : look;
+            }
+            startProgress = bedProgress;
+            bedTransition = true;
+            moveTime = Mathf.Max(.12f, (reclined ? .76f : .48f) *
+                (reclined ? 1 - startProgress : startProgress));
+        }
+
+        void MoveToBedEdge(float t)
+        {
+            bedProgress = Mathf.Lerp(startProgress, reclined ? 1 : 0, t);
+            float sit = Mathf.SmoothStep(0, 1, bedProgress / .46f);
+            float lie = Mathf.SmoothStep(0, 1, (bedProgress - .46f) / .54f);
+            Quaternion upright = bedRotation * Quaternion.Euler(90, 0, 0);
+            Quaternion facing = Quaternion.Slerp(approachRotation, upright, sit);
+            Quaternion pose = Quaternion.Slerp(facing, bedRotation, lie);
+            // Pivot around the pelvis so the upper body stays inside the clear
+            // volume between the headboard and foot of the bed.
+            Vector3 hip = Vector3.up * (rig.Pivots[(int)Joint.LeftLeg].y * Root.localScale.x);
+            Vector3 pelvis = bedAnchor + bedRotation * hip;
+            Vector3 edge = Vector3.ProjectOnPlane(approachAnchor - pelvis, Vector3.up);
+            pelvis += Vector3.ClampMagnitude(edge, .25f) * (1 - lie);
+            Vector3 point = Vector3.Lerp(approachAnchor, pelvis - pose * hip, sit);
+            Root.SetPositionAndRotation(point, pose);
+            if (t >= 1) bedTransition = false;
+        }
+
+        void PoseReclining(float progress)
+        {
+            float sit = Mathf.SmoothStep(0, 1, progress / .46f);
+            float lie = Mathf.SmoothStep(0, 1, (progress - .46f) / .54f);
+            float bend = 86 * sit * (1 - lie);
+            joints[(int)Joint.Root].localPosition = Vector3.zero;
+            Rotate(Joint.LeftLeg, -bend, -3 * sit);
+            Rotate(Joint.RightLeg, -bend, 3 * sit);
+            Rotate(Joint.LeftFoot, bend);
+            Rotate(Joint.RightFoot, bend);
+            Rotate(Joint.LeftAnkle);
+            Rotate(Joint.RightAnkle);
+            Rotate(Joint.Back);
+            Rotate(Joint.Trim);
+            Rotate(Joint.Head, 4 * lie, 7 * lie);
+            RelaxArm(true, 0, sit);
+            RelaxArm(false, 0, sit);
+            joints[(int)Joint.Eyes].localScale = new Vector3(1, Mathf.Lerp(1, .04f, lie), 1);
+        }
+
+        // Authored carrying, resting-on-hip and tool poses have different bind
+        // directions. Solve in the parent's space to keep both forearms relaxed.
+        void RelaxArm(bool left, float swing, float weight)
+        {
+            var arm = left ? Joint.LeftArm : Joint.RightArm;
+            var elbow = left ? Joint.LeftHand : Joint.RightHand;
+            var wrist = left ? Joint.LeftWrist : Joint.RightWrist;
+            var bind = rig.Pivots;
+            var down = new Vector3(left ? -.08f : .08f, -1, 0);
+            var upper = Quaternion.Euler(swing, 0, 0) *
+                Quaternion.FromToRotation(bind[(int)elbow] - bind[(int)arm], down);
+            var lower = Quaternion.Euler(swing - 9, 0, 0) *
+                Quaternion.FromToRotation(bind[(int)wrist] - bind[(int)elbow], Vector3.down);
+            var a = joints[(int)arm];
+            var b = joints[(int)elbow];
+            a.localRotation = Quaternion.Slerp(a.localRotation, upper, weight);
+            b.localRotation = Quaternion.Slerp(b.localRotation, Quaternion.Inverse(upper) * lower, weight);
+            joints[(int)wrist].localRotation = Quaternion.Slerp(joints[(int)wrist].localRotation,
+                Quaternion.Inverse(lower), weight);
+        }
+
+        void FinishPose(float delta, float age)
+        {
+            AnimateGrips(delta);
+            AnimateImplements(age);
         }
 
         void AnimateGrips(float delta)
@@ -94,7 +198,11 @@ namespace Blockiverse.Gameplay
                 if (setDown)
                 {
                     var bounds = g.filter.sharedMesh.bounds;
-                    g.ground = surface + new Vector3((i == 0 ? .16f : -.16f) - bounds.center.x, -bounds.min.y, -bounds.center.z);
+                    bool longTool = bounds.size.y > 1.8f * Mathf.Max(bounds.size.x, bounds.size.z);
+                    g.resting = longTool ? Quaternion.Euler(0, 0, 90) : Quaternion.identity;
+                    float support = longTool ? bounds.extents.x : bounds.extents.y;
+                    g.ground = surface + new Vector3(longTool ? 0 : i == 0 ? .16f : -.16f, support,
+                        longTool ? i == 0 ? .16f : -.16f : 0) - g.resting * bounds.center;
                 }
                 g.placed = Mathf.MoveTowards(g.placed, setDown ? 1 : 0, delta * 2.8f);
                 float t = Mathf.SmoothStep(0, 1, g.placed);
@@ -102,7 +210,7 @@ namespace Blockiverse.Gameplay
                     ReachForProp(g.wrist, g.ground, 4 * t * (1 - t));
                 var arc = Vector3.up * (.48f * t * (1 - t));
                 g.filter.transform.SetPositionAndRotation(Vector3.Lerp(g.wrist.position, g.ground, t) + arc,
-                    Quaternion.Slerp(g.wrist.rotation, Quaternion.identity, t));
+                    Quaternion.Slerp(g.wrist.rotation, g.resting, t));
             }
         }
 

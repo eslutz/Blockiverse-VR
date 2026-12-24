@@ -284,7 +284,7 @@ namespace Blockiverse.UI
 
         void ShowSubtitle(string message)
         {
-            ShowRest(message);
+            ShowTimedStatus(message, StatusSeverity.Info);
             if (pendingText == message && activeSeverity == StatusSeverity.Info)
                 pendingSubtitleKey = feedback.LastToastKey;
         }
@@ -296,10 +296,16 @@ namespace Blockiverse.UI
             ApplyDisplay();
         }
 
-        void ShowRest(string message) => ShowTimedStatus(message, StatusSeverity.Info);
+        void ShowRest(RestNotice notice) => ShowTimedStatus(AimText.Rest(notice), StatusSeverity.Info);
 
         void Warn(VitalWarning warning)
         {
+            if (((warning.Half | warning.Quarter) & Vital.Air) != 0)
+            {
+                ShowTimedStatus(UiText.Get(warning.Critical ? "ui.warning.airCritical" : "ui.warning.airLow"),
+                    warning.Critical ? StatusSeverity.Critical : StatusSeverity.Refused);
+                return;
+            }
             string message = FormatWarning(warning.Quarter, "ui.warning.quarter");
             string half = FormatWarning(warning.Half, "ui.warning.half");
             if (message.Length == 0) message = half;

@@ -159,7 +159,8 @@ namespace Blockiverse.Tests.PlayMode
                 Expect();
                 Send(slot, ClickEvent.GetPooled());
                 Expect("ui_slot");
-                Send(bag.Root.Q("bv-drop-one"), NavigationSubmitEvent.GetPooled());
+                Send(bag.Root.Q("bv-drop"), NavigationSubmitEvent.GetPooled());
+                Send(bag.Root.Q("bv-confirm-transfer"), NavigationSubmitEvent.GetPooled());
                 Expect("ui_swap");
                 Send(bag.Root.Q("bv-close"), NavigationSubmitEvent.GetPooled());
                 Expect("inventory_close");

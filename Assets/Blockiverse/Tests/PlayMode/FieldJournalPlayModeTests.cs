@@ -292,7 +292,7 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     Assert.That(title.Root.ClassListContains("journal-dark"), Is.EqualTo(useDark));
                     CapturePanel(theme + "-Title", title);
-                    sync.RecipePin.Pin(ItemId.Glowwick, RecipePinSource.Crafting);
+                    sync.RecipePin.Pin(ItemId.Glowwick);
                     menu.EnterGameplay();
                     Assert.That(hud.GetComponent<Collider>().enabled, Is.False);
                     wristInput.Click = true;
@@ -357,14 +357,14 @@ namespace Blockiverse.Tests.PlayMode
                         "The belt retained the closed menu's ray highlight.");
                     var wear = bag.Root.Q<Label>("bv-item-count");
                     Assert.That(wear.text, Is.EqualTo("Durability 90 / 90"));
-                Assert.That(InPanel(wear, bag.Root).Overlaps(InPanel(bag.Root.Q("bv-drop-one"), bag.Root)), Is.False);
+                Assert.That(InPanel(wear, bag.Root).Overlaps(InPanel(bag.Root.Q("bv-drop"), bag.Root)), Is.False);
                 VerifyPackGrid(bag.Root, "bv-slot-");
                     CapturePanel(theme + "-Inventory", bag);
                 bag.ClickSlot(Inventory.DefaultHotbarSlotCount);
                     var source = bag.Root.Q("bv-pack-slot-1");
                     Dispatch(source, PointerEnterEvent.GetPooled());
                 Assert.That(bag.Root.Q<Label>("bv-slot-name").text, Does.StartWith(ItemRegistry.Default.Get(ItemId.StoutPole).Name));
-                Assert.That(bag.Root.Q<Label>("bv-slot-name").text, Does.Contain("Move to Belt"));
+                Assert.That(bag.Root.Q<Label>("bv-slot-name").text, Does.Contain("Select"));
                     yield return null;
                 CapturePanel(theme + "-PackSelect", bag);
                     Dispatch(source, PointerLeaveEvent.GetPooled());
@@ -461,12 +461,35 @@ namespace Blockiverse.Tests.PlayMode
                     }
                     foreach (ItemId output in new[] { ItemId.WorkPlank, ItemId.Glowwick, ItemId.BellowsForge })
                     {
-                        sync.RecipePin.Pin(output, RecipePinSource.Crafting);
+                        sync.RecipePin.Pin(output);
                         yield return null;
                         Assert.That(hud.Root.Q<Label>("bv-pin").text, Is.Not.Empty);
                     }
                     CapturePanel("Wrist-" + Mathf.RoundToInt(next * 100f), hud);
                 }
+
+                sync.RecipePin.Clear();
+                sync.LocalInventory.SetSlot(5, new ItemStack(ItemId.WorkPlank, 4));
+                sync.RecipePin.Pin(ItemId.BuildTable);
+                sync.RecipePin.Pin(ItemId.StorageCrate);
+                yield return null;
+                var show = hud.Root.Q<Button>("bv-pins-show");
+                Assert.That(show.text, Is.EqualTo("Pins (2)"));
+                Assert.That(hud.Root.Q<Label>("bv-pin").text, Does.Contain("16 "));
+                Dispatch(show, NavigationSubmitEvent.GetPooled());
+                var list = hud.Root.Q<ListView>("bv-pins-list");
+                for (int i = 0; i < 8 && list.resolvedStyle.height < 1f; ++i) yield return null;
+                Assert.That(list.resolvedStyle.height, Is.GreaterThan(0));
+                list.ScrollToItem(-1);
+                yield return null;
+                yield return null;
+                CapturePanel("Wrist-Pins", hud);
+                var remove = list.Q<Button>("bv-unpin-" + ItemId.StorageCrate.Value);
+                Assert.That(remove, Is.Not.Null);
+                Dispatch(remove, NavigationSubmitEvent.GetPooled());
+                yield return null;
+                Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.BuildTable }));
+                Assert.That(show.text, Is.EqualTo("Pins (1)"));
             }
             finally
             {
@@ -884,7 +907,7 @@ namespace Blockiverse.Tests.PlayMode
                 string id = ItemId.StorageCrate.Value;
                 for (int frame = 0; frame < 12 && journal.Root.Q("bv-pin-" + id) == null; ++frame) yield return null;
                 Dispatch(journal.Root.Q<Button>("bv-pin-" + id), NavigationSubmitEvent.GetPooled());
-                Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.StorageCrate));
+                Assert.That(sync.RecipePin.Contains(ItemId.StorageCrate), Is.True);
                 manager.World.SetBlock(table, BlockRegistry.Air);
                 var stale = sync.TrySubmitCraft(ItemId.StorageCrate, CraftingStation.BuildTable, out _);
                 Assert.That(stale.Accepted, Is.False);
@@ -899,7 +922,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(make.enabledSelf, Is.True);
                 Dispatch(make, NavigationSubmitEvent.GetPooled());
                 yield return null;
-                Assert.That(sync.RecipePin.HasPin, Is.False);
+                Assert.That(sync.RecipePin.Contains(ItemId.StorageCrate), Is.True);
                 Assert.That(sync.LocalInventory.CountOf(ItemId.StorageCrate), Is.EqualTo(1));
                 menu.CloseCraftingScreen();
                 Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
@@ -1284,7 +1307,7 @@ namespace Blockiverse.Tests.PlayMode
                     Dispatch(station.Root.Q("bv-station-pin"), NavigationSubmitEvent.GetPooled());
                     yield return null;
                     yield return null;
-                    Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.MirrorPane));
+                    Assert.That(sync.RecipePin.Contains(ItemId.MirrorPane), Is.True);
                     Assert.That(station.Root.Q("bv-station-progress").style.width.value.value, Is.InRange(40f, 69f));
                     Assert.That(station.Root.Q<Label>("bv-station-progress-label").text, Does.Contain("Smelting"));
                     Assert.That(station.Root.Q<Button>("bv-station-output").enabledSelf, Is.False);
@@ -1297,7 +1320,8 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(station.Root.Q<Label>("bv-slot-name").text, Does.StartWith("Mirror Pane"));
                     Dispatch(station.Root.Q("bv-station-output"), ClickEvent.GetPooled());
                     Assert.That(sync.LocalInventory.CountOf(ItemId.MirrorPane), Is.EqualTo(1));
-                    Assert.That(sync.RecipePin.PinnedOutputId.IsNone, Is.True);
+                    Assert.That(sync.RecipePin.Contains(ItemId.MirrorPane), Is.True);
+                    sync.RecipePin.Unpin(ItemId.MirrorPane);
                     Assert.That(station.Root.Q<Label>("bv-slot-name").text, Is.Empty);
                     Dispatch(station.Root.Q("bv-transfer-slot-2"), PointerEnterEvent.GetPooled());
                     Assert.That(station.Root.Q<Label>("bv-slot-name").text, Is.Not.Empty);

@@ -157,12 +157,15 @@ namespace Blockiverse.Persistence
         public int Hunger;
         public int Thirst;
         public int Stamina;
+        public SurvivalVitalsProgress Progress;
     }
 
     // Optional world-sim state saved alongside the core world: full weather-machine position,
     // player presence/vitals, vegetation/farming simulation queues, and timed-station contents.
     public sealed class WorldSaveExtras
     {
+        public CalendarState Calendar = CalendarState.NewWorld;
+        public string ProfileScope;
         public Npc.NpcSave Population;
         public int WeatherTicksInState;
         public uint WeatherRngState = 1u;
@@ -180,6 +183,8 @@ namespace Blockiverse.Persistence
     [Serializable]
     public sealed class WorldSaveData
     {
+        public CalendarState Calendar;
+        public string ProfileScope;
         public Npc.NpcSave Population;
         public int SchemaVersion;
         public string WorldName;
@@ -328,7 +333,7 @@ namespace Blockiverse.Persistence
 
         static bool SupportedTerrain(VxlwManifest manifest) =>
             manifest.TerrainRevision == TerrainRevision.Original ||
-            (manifest.TerrainRevision == TerrainRevision.SpacedVegetation &&
+            (manifest.TerrainRevision is TerrainRevision.SpacedVegetation or TerrainRevision.GradedSettlements &&
              WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder);
 
         // Settable so a dedicated server can save more often than an in-headset host: an
@@ -537,6 +542,8 @@ namespace Blockiverse.Persistence
                 throw new ArgumentException("Unsupported world mode and terrain preset.", nameof(request));
             string textureSet = request.TextureSet;
             WorldSaveExtras extras = request.Extras;
+            if (extras != null && !extras.Calendar.IsValid)
+                throw new ArgumentException("Unsupported world calendar.", nameof(request));
             IReadOnlyList<WorldSavePlayerInventory> additionalPlayerInventories = request.AdditionalPlayerInventories;
 
             if (world == null)
@@ -604,7 +611,7 @@ namespace Blockiverse.Persistence
                 $"Saved world save file={sanitizedPath} world={snapshot.WorldName} schema={CurrentSchemaVersion} dimensions={snapshot.Width}x{snapshot.Height}x{snapshot.Depth} changedBlocks={snapshot.ChangedBlocks.Length} inventorySlots={snapshot.PlayerSave.SlotCount} occupiedInventorySlots={snapshot.OccupiedInventorySlots}");
         }
 
-        void WriteGeneration(WorldSaveSnapshot snapshot, string stage, string createdAt)
+        void WriteGeneration(WorldSaveSnapshot snapshot, string stage, string createdAt, string oldScope)
         {
             BlockRegistry blockRegistry = BlockRegistry.Default;
             string blockHash = ComputeBlockRegistryHash(blockRegistry);
@@ -617,6 +624,8 @@ namespace Blockiverse.Persistence
                 SchemaVersion = CurrentSchemaVersion,
                 SaveFormatVersion = SaveFormatVersion,
                 WorldName = snapshot.WorldName,
+                ProfileScope = Guid.TryParseExact(snapshot.Extras?.ProfileScope, "N", out Guid scope) && scope != Guid.Empty
+                    ? scope.ToString("N") : oldScope ?? Guid.NewGuid().ToString("N"),
                 Seed = snapshot.Seed,
                 FrontierLimit = WorldBounds.FrontierLimit,
                 Width = snapshot.Width,
@@ -652,6 +661,7 @@ namespace Blockiverse.Persistence
             var environment = new VxlwEnvironment
             {
                 WorldTimeTicks = snapshot.WorldTimeTicks,
+                Calendar = snapshot.Extras?.Calendar ?? CalendarState.NewWorld,
                 WeatherState = snapshot.WeatherState,
                 WeatherTicksInState = snapshot.Extras?.WeatherTicksInState ?? 0,
                 WeatherRngState = snapshot.Extras?.WeatherRngState ?? 1u
@@ -794,6 +804,8 @@ namespace Blockiverse.Persistence
                 EnsurePlayerInventoryDefaults(ref sharedCrateInventory);
 
             VxlwEnvironment environment = LoadEnvironmentState(path);
+            if (environment != null && !environment.Calendar.IsValid)
+                return FailedLoad(path, "Unsupported world calendar. Create a new world.");
             SavedContainer[] containers = LoadContainerFile(path);
             VxlwSimulationFile simulation = LoadSimulationFile(path);
             if (manifest.Population == "active" && simulation?.Population == null)
@@ -807,6 +819,7 @@ namespace Blockiverse.Persistence
             {
                 SchemaVersion = CurrentSchemaVersion,
                 WorldName = manifest.WorldName,
+                ProfileScope = ProfileScope(manifest, path),
                 Width = manifest.Width,
                 Height = manifest.Height,
                 Depth = manifest.Depth,
@@ -816,6 +829,7 @@ namespace Blockiverse.Persistence
                 PlayerInventory = playerInventory,
                 WeatherState = environment?.WeatherState,
                 WorldTimeTicks = environment?.WorldTimeTicks ?? 0L,
+                Calendar = environment?.Calendar ?? default,
                 WeatherTicksInState = environment?.WeatherTicksInState ?? 0,
                 WeatherRngState = environment?.WeatherRngState ?? 1u,
                 GameMode = !string.IsNullOrEmpty(manifest.GameMode) ? manifest.GameMode : "survival",
@@ -1172,7 +1186,8 @@ namespace Blockiverse.Persistence
                     Health = playerSave.Health,
                     Hunger = playerSave.Hunger,
                     Thirst = playerSave.Thirst,
-                    Stamina = playerSave.Stamina
+                    Stamina = playerSave.Stamina,
+                    Progress = playerSave.Progress
                 };
             }
 
@@ -1429,7 +1444,8 @@ namespace Blockiverse.Persistence
                 Health = playerState?.Health ?? 0,
                 Hunger = playerState?.Hunger ?? 0,
                 Thirst = playerState?.Thirst ?? 0,
-                Stamina = playerState?.Stamina ?? 0
+                Stamina = playerState?.Stamina ?? 0,
+                Progress = playerState?.Progress ?? default
             };
         }
 
@@ -1548,6 +1564,8 @@ namespace Blockiverse.Persistence
 
             return new WorldSaveExtras
             {
+                Calendar = extras.Calendar,
+                ProfileScope = extras.ProfileScope,
                 WeatherTicksInState = extras.WeatherTicksInState,
                 WeatherRngState = extras.WeatherRngState,
                 HasSpawnPosition = extras.HasSpawnPosition,
@@ -1757,7 +1775,8 @@ namespace Blockiverse.Persistence
                 Health = playerState.Health,
                 Hunger = playerState.Hunger,
                 Thirst = playerState.Thirst,
-                Stamina = playerState.Stamina
+                Stamina = playerState.Stamina,
+                Progress = playerState.Progress
             };
         }
 
@@ -2064,16 +2083,32 @@ namespace Blockiverse.Persistence
              manifest.FrontierLimit != WorldBounds.FrontierLimit) ||
             (manifest.Population == "active" && manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint);
 
-        static string GetExistingCreatedAtUtc(string dirPath)
+        // Existing worlds have no random scope. Use the stable creation instant
+        // and world attributes until the next normal save records this value.
+        // Never repair files while listing or loading.
+        static string ProfileScope(VxlwManifest manifest, string path)
         {
+            if (Guid.TryParseExact(manifest.ProfileScope, "N", out var scope) && scope != Guid.Empty)
+                return scope.ToString("N");
+            if (!DateTime.TryParse(manifest.CreatedAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind,
+                    out var created))
+                created = Directory.GetCreationTimeUtc(path);
+            return new Guid(manifest.Seed, (short)manifest.Width, (short)manifest.Depth,
+                BitConverter.GetBytes(created.ToUniversalTime().Ticks)).ToString("N");
+        }
+
+        static string GetExistingCreatedAtUtc(string dirPath, TerrainRevision revision, out string oldScope)
+        {
+            oldScope = null;
             string manifestPath = Path.Combine(dirPath, "manifest.json");
             if (!File.Exists(manifestPath))
                 return null;
             RejectLink(manifestPath);
             VxlwManifest existing = JsonUtility.FromJson<VxlwManifest>(ReadSmallJson(manifestPath));
             if (existing == null || existing.SchemaVersion != CurrentSchemaVersion ||
-                !SupportedTerrain(existing) || RequiresFreshWorld(existing))
+                existing.TerrainRevision != revision || !SupportedTerrain(existing) || RequiresFreshWorld(existing))
                 throw new IOException(IncompatibleMap);
+            oldScope = ProfileScope(existing, dirPath);
             return string.IsNullOrWhiteSpace(existing.CreatedAtUtc) ? null : existing.CreatedAtUtc;
         }
 

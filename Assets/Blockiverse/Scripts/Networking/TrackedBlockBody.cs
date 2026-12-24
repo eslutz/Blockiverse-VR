@@ -9,7 +9,7 @@ namespace Blockiverse.Networking
     /// </summary>
     public sealed class TrackedBlockBody : MonoBehaviour
     {
-        const int BoxCount = 15;
+        const int BoxCount = 17;
         const int VerticesPerBox = 6 * 4;
         const int Shades = 4;
         enum Swatch { Amber, Jacket, Trousers, Leather, Eyes, Scarf }
@@ -111,6 +111,8 @@ namespace Blockiverse.Networking
             Box(body.Torso, Swatch.Jacket);
             Box(body.LeftArm, Swatch.Jacket);
             Box(body.RightArm, Swatch.Jacket);
+            Box(body.LeftForearm, Swatch.Jacket);
+            Box(body.RightForearm, Swatch.Jacket);
             Box(body.LeftHand, Swatch.Amber);
             Box(body.RightHand, Swatch.Amber);
             Box(body.LeftLeg, Swatch.Trousers);

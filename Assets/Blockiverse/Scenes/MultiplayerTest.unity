@@ -849,8 +849,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 0.9993024, g: 0.949414, b: 0.81968373, a: 1}
-  m_Intensity: 1.1489303
+  m_Color: {r: 0.42059314, g: 0.46329823, b: 0.55733556, a: 1}
+  m_Intensity: 0.26157615
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -912,7 +912,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1797789706}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.6157043, y: -0.19942349, z: 0.16497746, w: 0.74425864}
+  m_LocalRotation: {x: 0.1511041, y: -0.25563255, z: 0.04048822, w: 0.9540337}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -951,8 +951,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d4c1b06c5557474d9423efdec259c87, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.WorldTimeClock
-  dayLengthSeconds: 1200
-  normalizedTime: 0.22
+  dayLengthSeconds: 1920
+  normalizedTime: 0.05
   timeScale: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

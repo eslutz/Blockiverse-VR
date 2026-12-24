@@ -47,7 +47,9 @@ namespace Blockiverse.VR
                     return false;
                 // Direct requests and short ground steps have no ray. A destroyed
                 // source must never silently turn an aimed request into a step.
-                if (ReferenceEquals(source, null)) return true;
+                if (ReferenceEquals(source, null))
+                    return rig.CharacterController == null ||
+                        VoxelTeleportationArea.HasClearance(rig.CharacterController, destination);
                 if (source == null || !source.CanSubmitAim() || surface.collider == null) return false;
                 var probe = new Ray(surface.point + Vector3.up * .02f, Vector3.down);
                 return surface.collider.Raycast(probe, out var hit, .04f) &&

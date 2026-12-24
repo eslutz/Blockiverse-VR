@@ -41,6 +41,46 @@ namespace Blockiverse.Gameplay
             return Quaternion.LookRotation(broad ? Vector3.down : Vector3.right, Vector3.forward);
         }
 
+        // Socket and bite are model-local. Placement, hand labels and the
+        // gesture all follow this same point even as a tracked grip rolls.
+        public readonly struct Grip
+        {
+            public readonly Vector3 Socket;
+            public readonly Vector3? Bite;
+            public readonly Pose Local;
+            public readonly float Scale;
+            public Grip(Vector3 socket, Vector3 fingers, Quaternion rotation, float scale, Vector3? bite = null)
+            {
+                Socket = socket;
+                Bite = bite;
+                Scale = scale;
+                Local = new Pose(fingers - rotation * (socket * scale), rotation);
+            }
+        }
+
+        public static Grip GripFor(string id, bool left, Bounds bounds, bool prefab, float artworkScale = 1f)
+        {
+            if (prefab) return new Grip(default, default, ToolGripRotation(id), 1f);
+            if (id == "glowwick")
+                return new Grip(Vector3.down * (BlockWidth * .22f), default, ToolGripRotation(id), GripScale(BlockRegistry.Glowwick));
+            if (id == "lumen_lamp")
+                return new Grip(Vector3.up * (LanternHandleHeight / GripScale(BlockRegistry.LumenLamp)), default,
+                    Quaternion.identity, GripScale(BlockRegistry.LumenLamp));
+
+            ItemRegistry.Default.TryGetByCanonicalId(id, out var item);
+            bool block = item != null && UsesBlockGeometry(item);
+            float side = left ? -1 : 1;
+            // Hold the lower third between the fingers, rather than balancing
+            // a fixed-size image above the proxy palm. Sprite fallbacks have
+            // their own authored size and the same physical grip.
+            var socket = bounds.center - Vector3.up * (bounds.extents.y * (block ? .65f : .5f));
+            var fingers = new Vector3(side * .006f, .017f, .021f);
+            Vector3? bite = item != null && ConsumableEffects.IsFood(item.Id)
+                ? bounds.center + Vector3.up * (bounds.extents.y * .54f) : null;
+            var rotation = block ? Quaternion.Euler(2f, side * 19f, 0f) : Quaternion.Euler(18f, side * 30f, 0f);
+            return new Grip(socket, fingers, rotation, artworkScale, bite);
+        }
+
         public static bool UsesBlockGeometry(ItemDefinition item)
         {
             if (!item.BlockId.HasValue)

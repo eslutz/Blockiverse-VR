@@ -3380,11 +3380,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433483063318
-  - m_Id: 43778899157270528
-    m_Key: ui.pack.again
-    m_Metadata:
-      m_Items:
-      - rid: 7453110433937620992
   - m_Id: 43778899224379392
     m_Key: ui.pack.all
     m_Metadata:
@@ -3415,11 +3410,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433937620998
-  - m_Id: 43778899224379398
-    m_Key: ui.pack.drop
-    m_Metadata:
-      m_Items:
-      - rid: 7453110433937620999
   - m_Id: 43778899224379399
     m_Key: ui.pack.eat
     m_Metadata:
@@ -3520,11 +3510,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433937621019
-  - m_Id: 43778899224379419
-    m_Key: ui.pack.to_belt
-    m_Metadata:
-      m_Items:
-      - rid: 7453110433937621020
   - m_Id: 43778899224379420
     m_Key: ui.pack.unusable
     m_Metadata:
@@ -3695,6 +3680,221 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110434316419089
+  - m_Id: 44726587621195776
+    m_Key: ui.held.food
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271360
+  - m_Id: 44726587654750208
+    m_Key: ui.hint.carrying
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271361
+  - m_Id: 44726587654750209
+    m_Key: ui.hint.idle
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271362
+  - m_Id: 44726587654750210
+    m_Key: ui.hint.sitting
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271363
+  - m_Id: 44726587654750211
+    m_Key: ui.hint.sleeping
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271364
+  - m_Id: 44726587654750212
+    m_Key: ui.hint.speaking
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271365
+  - m_Id: 44726587654750213
+    m_Key: ui.hint.walking
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271366
+  - m_Id: 44726587654750214
+    m_Key: ui.hint.watching
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271367
+  - m_Id: 44726587654750215
+    m_Key: ui.pins.back
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271368
+  - m_Id: 44726587654750216
+    m_Key: ui.pins.count
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271369
+  - m_Id: 44726587654750217
+    m_Key: ui.pins.total
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271370
+  - m_Id: 44726587654750218
+    m_Key: ui.rest.awake
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271371
+  - m_Id: 44726587654750219
+    m_Key: ui.rest.blocked
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271372
+  - m_Id: 44726587654750220
+    m_Key: ui.rest.danger
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271373
+  - m_Id: 44726587654750221
+    m_Key: ui.rest.day
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271374
+  - m_Id: 44726587654750222
+    m_Key: ui.rest.not_ready
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271375
+  - m_Id: 44726587654750223
+    m_Key: ui.rest.obstructed
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271376
+  - m_Id: 44726587654750224
+    m_Key: ui.rest.seated
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271377
+  - m_Id: 44726587654750225
+    m_Key: ui.rest.sleeping
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271378
+  - m_Id: 44726587654750226
+    m_Key: ui.rest.waiting
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271379
+  - m_Id: 44726587654750227
+    m_Key: ui.warning.airCritical
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271380
+  - m_Id: 44726587654750228
+    m_Key: ui.warning.airLow
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271381
+  - m_Id: 44726587654750229
+    m_Key: ui.wrist.breath
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493168271382
+  - m_Id: 44727926233317376
+    m_Key: ui.pack.backpack
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895296
+  - m_Id: 44727926266871808
+    m_Key: ui.pack.belt_name
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895297
+  - m_Id: 44727926266871809
+    m_Key: ui.pack.cancel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895298
+  - m_Id: 44727926266871810
+    m_Key: ui.pack.choose
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895299
+  - m_Id: 44727926266871811
+    m_Key: ui.pack.choose_count
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895300
+  - m_Id: 44727926266871812
+    m_Key: ui.pack.decrease
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895301
+  - m_Id: 44727926266871813
+    m_Key: ui.pack.destination
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895302
+  - m_Id: 44727926266871814
+    m_Key: ui.pack.drop_all
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895303
+  - m_Id: 44727926266871815
+    m_Key: ui.pack.drop_count
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895304
+  - m_Id: 44727926266871816
+    m_Key: ui.pack.drop_start
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895305
+  - m_Id: 44727926266871817
+    m_Key: ui.pack.increase
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895306
+  - m_Id: 44727926266871818
+    m_Key: ui.pack.left
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895307
+  - m_Id: 44727926266871819
+    m_Key: ui.pack.merge
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895308
+  - m_Id: 44727926266871820
+    m_Key: ui.pack.move
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895309
+  - m_Id: 44727926266871821
+    m_Key: ui.pack.preview
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895310
+  - m_Id: 44727926266871822
+    m_Key: ui.pack.quantity
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895311
+  - m_Id: 44727926266871823
+    m_Key: ui.pack.refused
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895312
+  - m_Id: 44727926266871824
+    m_Key: ui.pack.right
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895313
+  - m_Id: 44727926266871825
+    m_Key: ui.pack.split
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895314
+  - m_Id: 44727926266871826
+    m_Key: ui.pack.swap
+    m_Metadata:
+      m_Items:
+      - rid: 7453110493251895315
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -6398,10 +6598,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest wrist \xB7 air"
-    - rid: 7453110433937620992
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: "Quest pack \xB7 again"
     - rid: 7453110433937620993
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -6426,10 +6622,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest pack \xB7 deposit"
-    - rid: 7453110433937620999
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: "Quest pack \xB7 drop"
     - rid: 7453110433937621000
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -6510,10 +6702,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest pack \xB7 take here"
-    - rid: 7453110433937621020
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: "Quest pack \xB7 to belt"
     - rid: 7453110433937621021
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -6650,3 +6838,175 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest tools \xB7 whole"
+    - rid: 7453110493168271360
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Held item \xB7 eating gesture"
+    - rid: 7453110493168271361
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current worker activity
+    - rid: 7453110493168271362
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current worker activity
+    - rid: 7453110493168271363
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current worker activity
+    - rid: 7453110493168271364
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current worker activity
+    - rid: 7453110493168271365
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current worker activity
+    - rid: 7453110493168271366
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current worker activity
+    - rid: 7453110493168271367
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current worker activity
+    - rid: 7453110493168271368
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Wrist \xB7 return from pinned recipes"
+    - rid: 7453110493168271369
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Wrist \xB7 list of pinned recipes"
+    - rid: 7453110493168271370
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Wrist \xB7 shared ingredient shortage"
+    - rid: 7453110493168271371
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 awake"
+    - rid: 7453110493168271372
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 exit blocked"
+    - rid: 7453110493168271373
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 interrupted or refused"
+    - rid: 7453110493168271374
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 daylight"
+    - rid: 7453110493168271375
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 unavailable"
+    - rid: 7453110493168271376
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 blocked furniture"
+    - rid: 7453110493168271377
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 seated"
+    - rid: 7453110493168271378
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 advancing time"
+    - rid: 7453110493168271379
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Rest \xB7 waiting for players"
+    - rid: 7453110493168271380
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 critical air"
+    - rid: 7453110493168271381
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 low air"
+    - rid: 7453110493168271382
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 remaining air"
+    - rid: 7453110493251895296
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 slot location"
+    - rid: 7453110493251895297
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 slot location"
+    - rid: 7453110493251895298
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 discard quantity or move"
+    - rid: 7453110493251895299
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 preview a move"
+    - rid: 7453110493251895300
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 quantity hint"
+    - rid: 7453110493251895301
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 decrement"
+    - rid: 7453110493251895302
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 hovered slot while moving"
+    - rid: 7453110493251895303
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 confirm entire stack"
+    - rid: 7453110493251895304
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 confirm exact quantity"
+    - rid: 7453110493251895305
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 open quantity selector"
+    - rid: 7453110493251895306
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 increment"
+    - rid: 7453110493251895307
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 held by left controller"
+    - rid: 7453110493251895308
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 add to matching stack"
+    - rid: 7453110493251895309
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 relocate a stack"
+    - rid: 7453110493251895310
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 transfer preview"
+    - rid: 7453110493251895311
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 chosen quantity out of total"
+    - rid: 7453110493251895312
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 refusal"
+    - rid: 7453110493251895313
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 held by right controller"
+    - rid: 7453110493251895314
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 relocate part of a stack"
+    - rid: 7453110493251895315
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Pack \xB7 exchange stacks"

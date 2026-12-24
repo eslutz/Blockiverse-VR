@@ -68,6 +68,7 @@ namespace Blockiverse.Tests.PlayMode
         // throws, so the finally block in ClickLeave does not run on those paths. TearDown runs
         // on every path and must put back the process-wide focus gate for the tests that follow.
         Action restore;
+        LanMultiplayerScreenController ownedLan;
 
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
@@ -143,7 +144,8 @@ namespace Blockiverse.Tests.PlayMode
 
             var menu = Find<BlockiverseMenuController>();
             var world = Find<CreativeWorldManager>();
-            var sync = Find<MultiplayerSurvivalSync>();
+            var sync = world.SurvivalSession;
+            Assert.That(sync, Is.Not.Null, "Boot must bind its own inventory and population to the loaded terrain.");
             var rig = Find<BlockiverseInputRig>();
             var journal = Find<NpcJournalController>();
             var panelInput = Find<PanelInputConfiguration>();
@@ -369,7 +371,10 @@ namespace Blockiverse.Tests.PlayMode
                 while ((!sync.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell) || Find<NpcWorldPresenter>().VisibleCount == 0) &&
                        Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 visit.Resident = sync.VisibleNpcs.FirstOrDefault(n => n.Kind == NpcKind.Nell);
-                Assert.That(visit.Resident.Id, Is.Positive, "Setup: the host should publish a nearby wickkeeper.");
+                Assert.That(visit.Resident.Id, Is.Positive,
+                    $"Setup: the host should publish a nearby wickkeeper. Visible={sync.VisibleNpcs.Count}, " +
+                    $"head={visit.Head.position}, seed={world.World.Seed}, mode={sync.CurrentMode}, " +
+                    $"screen={menu.Router.ActiveScreen.ScreenId}, running={BlockiverseRuntimeState.WorldRunning}.");
 
                 yield return OpenVisit(visit);
                 Assert.That(visit.OpenFailure, Is.Null, "Visit precondition failed: " + visit.OpenFailure + ".");
@@ -745,6 +750,20 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTearDown]
-        public IEnumerator CleanUpPoseDrivers() => BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+        public IEnumerator CleanUpPoseDrivers()
+        {
+            // A nested coroutine assertion can abandon FrontEndMenus without
+            // entering its finally. A live NGO host survives a single-scene load.
+            var lan = ownedLan;
+            ownedLan = null;
+            if (lan != null && lan.Session != null)
+            {
+                var manager = lan.Session.NetworkManager;
+                if (manager != null && !manager.ShutdownInProgress) lan.StopSession();
+                yield return Until(() => manager == null || !manager.IsListening && !manager.ShutdownInProgress,
+                    () => "the visit fixture's LAN host to drain before the next Boot");
+            }
+            yield return BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+        }
     }
 }

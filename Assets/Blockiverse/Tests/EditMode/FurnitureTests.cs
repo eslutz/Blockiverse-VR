@@ -3,6 +3,7 @@ using Blockiverse.Gameplay;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using NUnit.Framework;
+using UnityEngine;
 using B = Blockiverse.Voxel.BlockRegistry;
 
 namespace Blockiverse.Tests.EditMode
@@ -95,6 +96,73 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(mesh.Vertices.Max(v => v.x), Is.LessThan(1.25f), "Clear the doorway centre and keep the panel along the hinge.");
             Assert.That(authority.TryCommit(new BlockMutationRequest(0, anchor, id, open)).Accepted, Is.True);
             Assert.That(world.GetBlock(other), Is.EqualTo(closed));
+        }
+
+        [Test]
+        public void ThreeLeavesKeepOutsideHingesAndRepairAfterRemovingOne()
+        {
+            var world = World();
+            var a = new BlockPosition(2, 1, 2);
+            var b = new BlockPosition(3, 1, 2);
+            var c = new BlockPosition(4, 1, 2);
+            var host = BlockMutationAuthority.CreateHost(world, B.Default);
+            foreach (var p in new[] { a, b, c })
+                Assert.That(host.TryCommit(new BlockMutationRequest(0, p, B.DoorleafOpen)).Accepted);
+            Assert.That(Furniture.DoorHinge(world, B.Default, a).X, Is.EqualTo(-1));
+            Assert.That(Furniture.DoorHinge(world, B.Default, c).X, Is.EqualTo(1));
+            Assert.That(host.TryCommit(new BlockMutationRequest(0, a, B.Air)).Accepted);
+            Assert.That(Furniture.DoorHinge(world, B.Default, b).X, Is.EqualTo(-1));
+            Assert.That(Furniture.DoorHinge(world, B.Default, c).X, Is.EqualTo(1));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void PairedLeavesFoldToOuterJambsAndKeepTheAisleClear(bool alongZ)
+        {
+            var world = World();
+            var a = new BlockPosition(1, 1, 1);
+            var b = a + new BlockPosition(alongZ ? 0 : 1, 0, alongZ ? 1 : 0);
+            var host = BlockMutationAuthority.CreateHost(world, B.Default);
+            foreach (var p in new[] { a, b })
+                Assert.That(host.TryCommit(new BlockMutationRequest(0, p, B.Doorleaf)).Accepted);
+            foreach (var p in new[] { a, b })
+                Assert.That(host.TryCommit(new BlockMutationRequest(0, p, B.DoorleafOpen, B.Doorleaf)).Accepted);
+            var mesh = ChunkMeshBuilder.Build(world, B.Default, default);
+            var edges = mesh.Vertices.Select(p => alongZ ? p.z : p.x).ToArray();
+            Assert.That(edges, Has.Some.LessThan(1.25f));
+            Assert.That(edges, Has.Some.GreaterThan(2.75f));
+            Assert.That(edges.All(edge => edge < 1.25f || edge > 2.75f), Is.True);
+        }
+
+        [Test]
+        public void WoodworkNeverPaintsTheSameOutwardAreaTwice()
+        {
+            var world = World();
+            var cell = new BlockPosition(2, 2, 2);
+            foreach (var def in B.Default.All.Where(def => Furniture.IsWoodwork(def.Id)))
+            {
+                world.SetBlock(cell, def.Id, false);
+                var v = ChunkMeshBuilder.Build(world, B.Default, default).Vertices;
+                Assert.That(v.Count % 4, Is.Zero);
+                // The six axis-aligned faces of each timber are emitted as
+                // quads. Adjacent edges and opposite-facing joins are legal.
+                for (int a = 0; a < v.Count; a += 4)
+                for (int b = 0; b < a; b += 4)
+                {
+                    if (Vector3.Dot(Normal(a), Normal(b)) < .999f) continue;
+                    var min = Vector3.Max(Vector3.Min(v[a], v[a + 2]), Vector3.Min(v[b], v[b + 2]));
+                    var max = Vector3.Min(Vector3.Max(v[a], v[a + 2]), Vector3.Max(v[b], v[b + 2]));
+                    var size = max - min;
+                    const float epsilon = .00001f;
+                    int widths = 0;
+                    for (int axis = 0; axis < 3; axis++)
+                        if (size[axis] > epsilon) widths++;
+                        else if (size[axis] < -epsilon) { widths = -1; break; }
+                    if (widths == 2)
+                        Assert.Fail($"{def.Name} faces {a / 4} and {b / 4} overlap at {min} to {max}.");
+                }
+                Vector3 Normal(int i) => Vector3.Cross(v[i + 1] - v[i], v[i + 2] - v[i]).normalized;
+            }
         }
 
         [Test]

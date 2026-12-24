@@ -1,15 +1,95 @@
 using System.Collections;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Npc;
+using Blockiverse.Voxel;
 using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace Blockiverse.Tests.PlayMode
 {
     public sealed class TeleportLandingPlayModeTests
     {
+        public sealed class OtherPlayer : MonoBehaviour, ITeleportOccupancy
+        {
+            public PlayerCapsule? Body { get; set; }
+            public bool Occupied(in PlayerCapsule destination) =>
+                Body is { } other && destination.Intersects(other);
+        }
+
+        [UnityTest]
+        public IEnumerator LandingChecksTheSameActorPlayerAndLoadedSurfaceAfterPreview()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            var rig = new GameObject("Aim");
+            var slab = new GameObject("Ground") { layer = BlockiverseProject.InteractionLayerIndex };
+            var resident = new GameObject("Tuftback");
+            try
+            {
+                var eye = new GameObject("Eye");
+                eye.transform.SetParent(rig.transform, false);
+                eye.AddComponent<Camera>().fieldOfView = 95f;
+                var body = rig.AddComponent<CharacterController>();
+                BlockiverseInputRig.ConfigureCharacterController(body);
+                var other = rig.AddComponent<OtherPlayer>();
+                var ray = rig.AddComponent<XRRayInteractor>();
+                var ground = slab.AddComponent<BoxCollider>();
+                ground.size = new Vector3(10, 1, 10);
+                slab.transform.position = new Vector3(4, .5f, 4);
+                var target = slab.AddComponent<VoxelChunkTarget>();
+                target.Configure(new VoxelWorld(new WorldBounds(16, 8, 16), 8, 77));
+                var point = new Vector3(4.5f, 1, 4.5f);
+                rig.transform.position = point - Vector3.forward * 3;
+                Physics.SyncTransforms();
+                Assert.That(ground.Raycast(new Ray(point + Vector3.up, Vector3.down), out var hit, 2), Is.True);
+                foreach (float height in new[] { .8f, 1.1f, 1.7f, 2.1f })
+                {
+                    eye.transform.localPosition = Vector3.up * height;
+                    eye.transform.LookAt(point);
+                    Assert.That(VoxelTeleportationArea.TryAimLanding(ray, hit, out var landing), Is.True);
+                    Assert.That(Vector3.Distance(point, landing), Is.LessThan(.001f));
+                }
+                other.Body = new PlayerCapsule(point.x + .5f, 1, point.z, PlayerCapsule.CrouchHeight);
+                Assert.That(VoxelTeleportationArea.TryAimLanding(ray, hit, out _), Is.False, "Player crossed");
+                other.Body = new PlayerCapsule(point.x + .65f, 1, point.z, PlayerCapsule.StandingHeight);
+                Assert.That(VoxelTeleportationArea.TryAimLanding(ray, hit, out _), Is.True, "Adjacent player");
+                resident.transform.position = point;
+                var contact = NpcContactBody.Attach(resident.transform);
+                contact.Bind(new NpcView(1, NpcKind.Tuftback, default, NpcAction.Walk, 0, 0, 1, 0));
+                Physics.SyncTransforms();
+                Assert.That(VoxelTeleportationArea.TryAimLanding(ray, hit, out _), Is.False, "Actor crossed");
+                resident.SetActive(false);
+                Assert.That(VoxelTeleportationArea.TryAimLanding(ray, hit, out _), Is.True, "Actor moved away");
+                target.Configure(null);
+                Assert.That(VoxelTeleportationArea.TryAimLanding(ray, hit, out _), Is.False, "Unloaded");
+                target.Configure(new VoxelWorld(new WorldBounds(16, 8, 16), 8, 77));
+                hit.normal = Vector3.right;
+                Assert.That(VoxelTeleportationArea.TryAimLanding(ray, hit, out _), Is.False, "Vertical face");
+            }
+            finally
+            {
+                Object.DestroyImmediate(resident);
+                Object.DestroyImmediate(slab);
+                Object.DestroyImmediate(rig);
+            }
+        }
+
+        [TestCase(.8f)]
+        [TestCase(1.1f)]
+        [TestCase(1.7f)]
+        [TestCase(2.1f)]
+        public void LevelProjectileReachesVisibleGroundWithAClearBend(float height)
+        {
+            float time = Mathf.Sqrt(2 * height / BlockiverseRayDefaults.TeleportAcceleration);
+            float reach = time * BlockiverseRayDefaults.TeleportSpeed;
+            float midHeight = height - .5f * BlockiverseRayDefaults.TeleportAcceleration * time * time * .25f;
+            Assert.That(reach, Is.InRange(3f, 5.1f));
+            Assert.That(midHeight - height / 2, Is.GreaterThan(.18f));
+        }
+
         [UnityTest]
         public IEnumerator AStepChecksHeightHeadroomAndInterveningWalls()
         {

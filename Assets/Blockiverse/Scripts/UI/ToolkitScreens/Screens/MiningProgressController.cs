@@ -28,6 +28,8 @@ namespace Blockiverse.UI
         bool refresh;
         string panel;
         bool visiting;
+        UIDocument heldHint, sourceDocument;
+        Label heldText;
 
         protected override bool OnAttach(VisualElement root)
         {
@@ -59,11 +61,18 @@ namespace Blockiverse.UI
             if (ring != null) ring.generateVisualContent -= PaintRing;
         }
 
-        protected override void OnHidden() => Clear();
+        protected override void OnHidden()
+        {
+            Clear();
+            HideHeldHint();
+        }
 
         protected override void OnDetach()
         {
             Clear();
+            if (heldHint != null) Destroy(heldHint.gameObject);
+            heldHint = null;
+            heldText = null;
             box = verbs = trigger = grip = progress = ring = null;
             title = use = take = reason = percent = instruction = null;
         }
@@ -79,12 +88,69 @@ namespace Blockiverse.UI
 
         protected void LateUpdate()
         {
-            if (!IsVisible || !IsBound || placement == null || Host?.PointerSource == null) return;
+            if (!IsVisible || !IsBound || placement == null || Host?.PointerSource == null)
+            {
+                HideHeldHint();
+                return;
+            }
             var source = Host.PointerSource;
             var aim = source.ReadAim(Hand);
+            PresentHeldHint(aim.FoodContact);
             var other = source.ReadAim(ControllerScheme.Opposite(Hand));
             Present(aim, other, Time.unscaledTime, MenuController?.Router?.ActiveScreen.ScreenId,
                 MenuController != null && MenuController.VisitActive);
+        }
+
+        void HideHeldHint()
+        {
+            if (heldText?.parent != null) heldText.parent.style.display = DisplayStyle.None;
+        }
+
+        // A passive world-space label needs its own transform because the
+        // target may be several metres away. Reuse the existing panel, styles
+        // and hand lifecycle. No collider, ray, input callbacks or screen.
+        void PresentHeldHint(Vector3? point)
+        {
+            if (!point.HasValue)
+            {
+                HideHeldHint();
+                return;
+            }
+            if (sourceDocument == null) sourceDocument = GetComponent<UIDocument>();
+            if (heldHint == null)
+            {
+                var view = new GameObject("Held food hint") { layer = gameObject.layer };
+                view.SetActive(false);
+                view.transform.SetParent(transform.parent, false);
+                heldHint = view.AddComponent<UIDocument>();
+                heldHint.panelSettings = sourceDocument.panelSettings;
+                heldHint.worldSpaceSizeMode = WorldSpaceSizeMode.Fixed;
+                heldHint.worldSpaceSize = new Vector2(420, 60);
+                heldHint.pivotReferenceSize = PivotReferenceSize.Layout;
+                heldHint.pivot = Pivot.Center;
+                view.SetActive(true);
+            }
+            var root = heldHint.rootVisualElement;
+            if (root == null) return;
+            if (heldText == null || heldText.parent != root)
+            {
+                var sheets = sourceDocument.rootVisualElement.styleSheets;
+                for (int i = 0; i < sheets.count; i++) root.styleSheets.Add(sheets[i]);
+                root.pickingMode = PickingMode.Ignore;
+                root.AddToClassList("mp-target");
+                heldText = new Label { name = "bv-held-food", pickingMode = PickingMode.Ignore };
+                heldText.AddToClassList("mp-small");
+                root.Add(heldText);
+                HideHeldHint();
+            }
+            float alpha = placement.PlaceHeldHint(heldHint.transform, point.Value);
+            if (alpha <= 0) { HideHeldHint(); return; }
+            if (root.style.display.value != DisplayStyle.Flex)
+            {
+                heldText.text = UiText.Get("ui.held.food", ("action", UiText.Get(ControllerScheme.Trigger.LabelKey)));
+                root.style.display = DisplayStyle.Flex;
+            }
+            root.style.opacity = alpha;
         }
 
         internal void Present(in InteractionAim aim, in InteractionAim other, float now,
@@ -94,7 +160,9 @@ namespace Blockiverse.UI
             var coach = MenuController?.Controls?.Coach;
             Lesson? next = coach != null && coach.Target == Hand ? coach.Showing : null;
             bool mine = aim.Contact.HasValue;
-            if (!aim.Visible || shared && (mine == other.Contact.HasValue ? Hand == Role.Left : !mine) ||
+            bool foodOnly = aim.Decision.Trigger == UseVerb.Eat && !aim.HitPoint.HasValue &&
+                aim.Decision.Grip == TakeVerb.None;
+            if (!aim.Visible || foodOnly || shared && (mine == other.Contact.HasValue ? Hand == Role.Left : !mine) ||
                 !next.HasValue && AimText.Plain(aim) && InteractionLearning.Quiet)
             {
                 if (previous.Visible) Clear();
@@ -118,7 +186,7 @@ namespace Blockiverse.UI
                 previous.Decision.Hint != aim.Decision.Hint || c.SelectedBlock != old.SelectedBlock ||
                 c.Held.ItemId != old.Held.ItemId || c.Actor?.Hp != old.Actor?.Hp ||
                 c.Garden?.Destination != old.Garden?.Destination || c.Garden?.Kind != old.Garden?.Kind ||
-                c.Solid != old.Solid || c.Resting != old.Resting || previous.Pickup != aim.Pickup;
+                c.Solid != old.Solid || c.Resting != old.Resting || c.Rest != old.Rest || previous.Pickup != aim.Pickup;
             previous = aim;
             panel = activePanel;
             visiting = inVisit;
@@ -165,18 +233,22 @@ namespace Blockiverse.UI
 
         void Describe(in InteractionAim aim)
         {
-            if (!string.IsNullOrEmpty(aim.Response))
+            var response = aim.Response;
+            if (string.IsNullOrEmpty(response) && aim.Decision.Trigger is UseVerb.Sit or UseVerb.Sleep &&
+                aim.Context.Rest != RestOutcome.Available)
+                response = AimText.Rest(new RestNotice(aim.Context.Rest, aim.Context.Target));
+            if (!string.IsNullOrEmpty(response))
             {
                 Show(trigger, false);
                 Show(grip, false);
                 Show(reason, true);
-                reason.text = aim.Response;
+                reason.text = response;
                 reason.EnableInClassList("mp-small", reason.text.Length > 22);
                 return;
             }
             string a = AimText.Use(aim);
             string b = AimText.Take(aim);
-            bool none = a.Length + b.Length == 0;
+            bool none = a.Length + b.Length == 0 && aim.Decision.Trigger != UseVerb.Eat;
             Show(trigger, a.Length > 0);
             Show(grip, b.Length > 0);
             Show(reason, none);

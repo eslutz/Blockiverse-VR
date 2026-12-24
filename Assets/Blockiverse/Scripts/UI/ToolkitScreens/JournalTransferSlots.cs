@@ -195,7 +195,7 @@ namespace Blockiverse.UI
         }
 
         public void DrawPack(Inventory inventory, ItemRegistry items, BlockiverseItemIconLibrary library,
-            bool enabled, int held, int selected = -1, int worn = -1)
+            bool enabled, int held, int selected = -1, int worn = -1, int destination = -1)
         {
             registry = items ?? ItemRegistry.Default;
             beltCount = inventory?.HotbarSlotCount ?? Belt;
@@ -209,6 +209,7 @@ namespace Blockiverse.UI
                 cell.Bind(stack, slot, selected);
                 Draw(cell, stack, library, enabled && valid);
                 cell.Button.EnableInClassList("hs-button--selected", valid && (slot == held || slot == selected));
+                cell.Button.EnableInClassList("pack-slot--destination", valid && slot == destination);
                 cell.Button.EnableInClassList("pack-slot--worn", valid && slot == worn && !stack.IsEmpty);
             }
         }

@@ -32,6 +32,11 @@ namespace Blockiverse.VR
         bool subscribed;
         bool subscribedToSurvival;
         bool subscribedToVitals;
+        int contactFrame = -1;
+        uint contactGeneration;
+        Role contactHand;
+        bool activation;
+        int leftClickFrame = -1, rightClickFrame = -1;
 
         public event Action UiTickRequested;
         public event Action UiClickRequested;
@@ -67,7 +72,7 @@ namespace Blockiverse.VR
         public void PlayUiTick()
         {
             UiTickRequested?.Invoke();
-            SendPattern(BlockiverseHapticPattern.UiTick, ui: true);
+            SendPattern(BlockiverseHapticPattern.UiTick, recipient: inputRig?.UiFeedbackHand);
         }
 
         public void PlayCraftResult(bool succeeded) =>
@@ -76,7 +81,41 @@ namespace Blockiverse.VR
         public void PlayUiClick()
         {
             UiClickRequested?.Invoke();
-            SendPattern(BlockiverseHapticPattern.UiClick, ui: true);
+            SendPattern(BlockiverseHapticPattern.UiClick, ui: true, click: true);
+        }
+
+        // Toolkit dispatches Leave and Enter separately. Resolve them once
+        // after dispatch, giving the screen's own activation cue precedence.
+        public void QueueUiContact(bool activated)
+        {
+            if (!isActiveAndEnabled || inputRig == null || !inputRig.CanPoint(inputRig.PointerHand)) return;
+            Role hand = inputRig.PointerHand;
+            if (contactFrame != Time.frameCount || hand != contactHand) activation = false;
+            contactFrame = Time.frameCount;
+            contactHand = hand;
+            contactGeneration = inputRig.InteractionGeneration(hand);
+            activation |= activated;
+        }
+
+        void LateUpdate()
+        {
+            if (contactFrame < 0) return;
+            int frame = contactFrame;
+            contactFrame = -1;
+            if (inputRig == null || !inputRig.CanDeliver(contactHand, contactGeneration) ||
+                !inputRig.CanPoint(contactHand) || ClickAt(contactHand) >= frame) return;
+            if (activation) UiClickRequested?.Invoke();
+            else UiTickRequested?.Invoke();
+            SendPattern(activation ? BlockiverseHapticPattern.UiClick : BlockiverseHapticPattern.UiTick,
+                recipient: contactHand, click: activation);
+        }
+
+        int ClickAt(Role hand) => hand == Role.Left ? leftClickFrame : rightClickFrame;
+
+        void MarkClick(Role hand)
+        {
+            if (hand == Role.Left) leftClickFrame = Time.frameCount;
+            else rightClickFrame = Time.frameCount;
         }
 
         void OnEnable()
@@ -87,6 +126,7 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
+            contactFrame = leftClickFrame = rightClickFrame = -1;
             Unsubscribe();
         }
 
@@ -185,7 +225,14 @@ namespace Blockiverse.VR
 
         // Screens may emit feedback from the reply even if the command has
         // no world pattern. Keep the origin until every listener has returned.
-        void RememberCommand(uint id, SurvivalCommandKind _) => Remember(commands, id);
+        void RememberCommand(uint id, SurvivalCommandKind _)
+        {
+            Remember(commands, id);
+            // A command owns the completion cue, even when the reply takes
+            // several frames. Avoid a speculative click on top of that result.
+            if (contactFrame == Time.frameCount && activation && commands.TryGetValue(id, out var origin) &&
+                origin.hand == contactHand) contactFrame = -1;
+        }
 
         void Remember(Dictionary<uint, (Role hand, uint generation)> pending, uint id)
         {
@@ -209,7 +256,8 @@ namespace Blockiverse.VR
         void OnSurvivalCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
             if (result.Accepted && PatternFor(result.CommandKind) is { } pattern)
-                SendPattern(pattern, requestId: result.RequestId);
+                SendPattern(pattern, requestId: result.RequestId,
+                    click: result.CommandKind is SurvivalCommandKind.DropItem or SurvivalCommandKind.UseConsumable);
         }
 
         void OnEditFeedback(uint id, bool accepted, BlockChange change)
@@ -252,7 +300,8 @@ namespace Blockiverse.VR
             SendPattern(BlockiverseHapticPattern.PlayerDeath);
         }
 
-        void SendPattern(BlockiverseHapticPattern pattern, bool ui = false, Role? recipient = null, uint requestId = 0)
+        void SendPattern(BlockiverseHapticPattern pattern, bool ui = false, Role? recipient = null,
+            uint requestId = 0, bool click = false)
         {
             if (!isActiveAndEnabled || (inputRig != null && inputRig.InputSuspended))
                 return;
@@ -263,9 +312,15 @@ namespace Blockiverse.VR
                     !inputRig.CanDeliver(origin.hand, origin.generation)) return;
                 recipient = origin.hand;
             }
+            Role? role = recipient ?? (ui && inputRig != null ? inputRig.UiFeedbackHand : null);
+            if (role.HasValue && inputRig != null)
+            {
+                if (!inputRig.CanUseHand(role.Value)) return;
+                if (click && ui && requestId == 0 && ClickAt(role.Value) == Time.frameCount) return;
+                if (click || ui) MarkClick(role.Value);
+            }
             PatternRequested?.Invoke(pattern);
 
-            Role? role = recipient ?? (ui && inputRig != null ? inputRig.UiFeedbackHand : null);
             BlockiverseControllerHaptics receiver = role.HasValue && inputRig != null
                 ? role.Value == Role.Left ? inputRig.LeftControllerHaptics : inputRig.RightControllerHaptics
                 : DominantHandHaptics;

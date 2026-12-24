@@ -24,6 +24,7 @@ namespace Blockiverse.VR
         BlockiverseItemIconLibrary icons;
         BlockiverseNetworkAvatarRig remoteRig;
         HandView left, right;
+        BlockiverseHandLightDriver receiver;
 
         public BlockiverseControllerAnchor ToolHand => inputRig != null ? inputRig.ToolHandAnchor : null;
 
@@ -41,6 +42,9 @@ namespace Blockiverse.VR
                 presenter = rig.gameObject.AddComponent<BlockiverseEquippedToolPresenter>();
 
             presenter.remoteRig = rig;
+            if (!rig.TryGetComponent(out presenter.receiver))
+                presenter.receiver = rig.gameObject.AddComponent<BlockiverseHandLightDriver>();
+            presenter.receiver.Configure(rig, null);
             presenter.enabled = true;
             rig.RigDespawned -= presenter.HideDespawnedPlayer;
             rig.RigDespawned += presenter.HideDespawnedPlayer;
@@ -54,6 +58,7 @@ namespace Blockiverse.VR
 
         void Awake()
         {
+            receiver = GetComponentInParent<BlockiverseHandLightDriver>();
             left = new HandView(this, true);
             right = new HandView(this, false);
             inputRig = GetComponent<BlockiverseInputRig>();
@@ -101,6 +106,9 @@ namespace Blockiverse.VR
                 view.UpdateLightGrip();
             }
         }
+
+        internal bool TryFoodContact(bool isLeft, string equipped, out Vector3 contact) =>
+            (isLeft ? left : right).TryFoodContact(equipped, out contact);
 
         void OnDestroy()
         {
@@ -235,38 +243,44 @@ namespace Blockiverse.VR
                 AttachAtGrip();
             }
 
+            Vector3? bite;
+
+            public bool TryFoodContact(string equipped, out Vector3 contact)
+            {
+                contact = default;
+                if (!visible || instance == null || !instance.activeInHierarchy || selectedId != equipped ||
+                    bite is not { } point) return false;
+                contact = instance.transform.TransformPoint(point);
+                return true;
+            }
+
             void AttachAtGrip()
             {
+                if (owner.receiver == null) owner.receiver = owner.GetComponentInParent<BlockiverseHandLightDriver>();
+                if (owner.receiver != null)
+                    owner.receiver.BindHeld(LeftGrip, instance.GetComponentInChildren<Renderer>(true));
                 instance.SetActive(visible);
                 attached = true;
                 waitingForArtwork = false;
                 instance.transform.SetParent(grip, false);
-                if (selectedId == "glowwick" || selectedId == "lumen_lamp")
-                {
-                    portable = selectedId == "glowwick" ? BlockRegistry.Glowwick : BlockRegistry.LumenLamp;
-                    instance.transform.localScale = Vector3.one * HeldItemGeometry.GripScale(portable);
-                    if (portable == BlockRegistry.Glowwick)
-                    {
-                        instance.transform.SetLocalPositionAndRotation(
-                            Vector3.forward * (HeldItemGeometry.TorchLength * .22f),
-                            HeldItemGeometry.ToolGripRotation(selectedId));
-                    }
-                    UpdateLightGrip();
-                    return;
-                }
+                Bounds bounds = default;
+                float artworkScale = 1f;
                 if (!loadedToolPrefab)
                 {
-                    // The fallback palm extends 80 mm above the grip. Rest the base of
-                    // the art there and turn its readable face toward the player.
-                    bool block = BlockiverseItemIconLibrary.IsHeldBlock(selectedId);
-                    float sign = LeftGrip ? -1f : 1f;
-                    instance.transform.SetLocalPositionAndRotation(
-                        block ? new Vector3(0f, 0.141f, 0.028f) : new Vector3(0f, 0.122f, 0.038f),
-                        block ? Quaternion.Euler(2f, sign * 19f, 0f) : Quaternion.Euler(18f, sign * 30f, 0f));
-                    return;
+                    if (instance.TryGetComponent<MeshFilter>(out var filter)) bounds = filter.sharedMesh.bounds;
+                    else if (instance.TryGetComponent<SpriteRenderer>(out var sprite))
+                    {
+                        bounds = sprite.sprite.bounds;
+                        artworkScale = instance.transform.localScale.x;
+                    }
                 }
-                instance.transform.SetLocalPositionAndRotation(Vector3.zero, HeldItemGeometry.ToolGripRotation(selectedId));
-                instance.transform.localScale = Vector3.one;
+                var profile = HeldItemGeometry.GripFor(selectedId, LeftGrip, bounds, loadedToolPrefab, artworkScale);
+                bite = profile.Bite;
+                instance.transform.localScale = Vector3.one * profile.Scale;
+                instance.transform.SetLocalPositionAndRotation(profile.Local.position, profile.Local.rotation);
+                portable = selectedId == "glowwick" ? BlockRegistry.Glowwick :
+                    selectedId == "lumen_lamp" ? BlockRegistry.LumenLamp : BlockRegistry.Air;
+                UpdateLightGrip();
             }
 
             public void UpdateLightGrip()
@@ -291,6 +305,7 @@ namespace Blockiverse.VR
             {
                 if (portable != BlockRegistry.Air && owner.lights != null && instance != null)
                     owner.lights.PutAway(instance.transform);
+                if (owner.receiver != null) owner.receiver.BindHeld(LeftGrip, null);
                 portable = BlockRegistry.Air;
                 attached = false;
                 loadedToolPrefab = false;

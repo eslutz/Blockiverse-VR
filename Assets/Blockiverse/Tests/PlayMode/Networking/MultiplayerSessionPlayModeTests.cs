@@ -231,7 +231,17 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 client.LocalInventory.SetSlot(0, logs);
                 bool Answered(SurvivalCommandResult request) => !client.LastCommandResult.PendingHostValidation &&
                     client.LastCommandResult.RequestId == request.RequestId;
-                var drop = client.TrySubmitDropOne(0, out bool sent);
+                // Equal stack contents do not confer the host revision. A stale guest
+                // must receive a correction before acting on freshly supplied stock.
+                var received = client.Diagnostics.ReceivedInventorySnapshotCount;
+                var stale = client.TrySubmitDropOne(0, out bool sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => Answered(stale) && client.Diagnostics.ReceivedInventorySnapshotCount > received,
+                    "Host did not refresh the stale revision.");
+                Assert.That(client.LastCommandResult.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InvalidTransfer));
+                Assert.That(inventory.GetSlot(0), Is.EqualTo(logs));
+                Assert.That(server.GroundItems.Count, Is.Zero);
+                var drop = client.TrySubmitDropOne(0, out sent);
                 Assert.That(sent, Is.True);
                 yield return WaitFor(() => Answered(drop), "Initial drop unanswered.");
                 Assert.That(client.LastCommandResult.Accepted, Is.True, client.LastCommandResult.FailureReason.ToString());
@@ -3222,7 +3232,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Host did not lock the selected recipe.");
 
             Assert.That(CraftingRecipeBook.Default.TryGetByOutput(ItemId.FiredBrick, out var brick), Is.True);
-            clientSurvivalSync.RecipePin.Pin(ItemId.FiredBrick, RecipePinSource.SmeltingStation);
+            clientSurvivalSync.RecipePin.Pin(ItemId.FiredBrick);
             yield return WaitFor(() => clientSurvivalSync.RecipeContext(brick).Model?.IsActive == true &&
                 clientSurvivalSync.PendingCommandRequestCount == 0, "Guest missed the active batch.");
             clientSurvivalSync.CloseStation(kilnPosition);
@@ -3250,7 +3260,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 6 &&
                       clientInventoryOnHost.CountOf(ItemId.FiredBrick) == 1 &&
                       clientSurvivalSync.LocalInventory.CountOf(ItemId.FiredBrick) == 1 &&
-                      !clientSurvivalSync.RecipePin.HasPin,
+                      clientSurvivalSync.RecipePin.Contains(ItemId.FiredBrick),
                 "Station collect did not deliver the output to the client inventory.");
 
             Assert.That(hostStation.Output.IsEmpty, Is.True);

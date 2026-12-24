@@ -35,6 +35,8 @@ namespace Blockiverse.Networking
         const string ShadowTorsoName = "Shadow Torso";
         const string ShadowLeftArmName = "Shadow Left Arm";
         const string ShadowRightArmName = "Shadow Right Arm";
+        const string ShadowLeftForearmName = "Shadow Left Forearm";
+        const string ShadowRightForearmName = "Shadow Right Forearm";
         const string ShadowLeftHandName = "Shadow Left Hand";
         const string ShadowRightHandName = "Shadow Right Hand";
         const string ShadowLeftLegName = "Shadow Left Leg";
@@ -79,6 +81,8 @@ namespace Blockiverse.Networking
         Transform shadowTorso;
         Transform shadowLeftArm;
         Transform shadowRightArm;
+        Transform shadowLeftForearm;
+        Transform shadowRightForearm;
         Transform shadowLeftHand;
         Transform shadowRightHand;
         Transform shadowLeftLeg;
@@ -148,6 +152,15 @@ namespace Blockiverse.Networking
         public Transform FallbackRoot => fallbackRoot;
         public Transform TrackingRoot => rootTrackingSource;
         public Transform HeadAnchor => headAnchor;
+        // A single skinned avatar can have both hands in the same draw. The
+        // provider consumes one exposure while separate held meshes retain both.
+        public float GripExposure { get; private set; } = 1f;
+
+        public void SetGripExposure(float sky, float local)
+        {
+            GripExposure = Mathf.Clamp(sky + 2f * local, .1f, 2f);
+        }
+
         public Transform LeftHandAnchor => leftHandAnchor;
         public Transform RightHandAnchor => rightHandAnchor;
         public Transform ShadowBodyRoot => shadowBodyRoot;
@@ -619,18 +632,21 @@ namespace Blockiverse.Networking
             return new PlayerCapsule(head.x, feet, head.z, Mathf.Max(height, head.y - feet));
         }
 
-        internal bool RemoteBodyOccupies(BlockPosition cell, bool crouching)
+        internal bool RemoteBodyOccupies(BlockPosition cell, bool crouching) =>
+            RemoteCapsule(crouching)?.Intersects(cell) == true;
+
+        internal PlayerCapsule? RemoteCapsule(bool crouching)
         {
             // Protect the last accepted pose even while packets are delayed. Rendering
             // interpolates, and a placement request must never shrink this body.
             if (!hasRemotePose)
-                return false;
+                return null;
             AvatarPose pose = targetRemotePose;
             Vector3 head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;
             float feet = pose.RootPosition.y;
             float height = remoteBodyHeight > 0f ? remoteBodyHeight :
                 crouching ? PlayerCapsule.CrouchHeight : PlayerCapsule.StandingHeight;
-            return new PlayerCapsule(head.x, feet, head.z, Mathf.Max(height, head.y - feet)).Intersects(cell);
+            return new PlayerCapsule(head.x, feet, head.z, Mathf.Max(height, head.y - feet));
         }
 
         public static bool TryResolvePlayerHeadWorldPosition(NetworkObject playerObject, out Vector3 position)
@@ -831,6 +847,8 @@ namespace Blockiverse.Networking
             shadowTorso = EnsureShadowPart(shadowTorso, ShadowTorsoName);
             shadowLeftArm = EnsureShadowPart(shadowLeftArm, ShadowLeftArmName);
             shadowRightArm = EnsureShadowPart(shadowRightArm, ShadowRightArmName);
+            shadowLeftForearm = EnsureShadowPart(shadowLeftForearm, ShadowLeftForearmName);
+            shadowRightForearm = EnsureShadowPart(shadowRightForearm, ShadowRightForearmName);
             shadowLeftHand = EnsureShadowPart(shadowLeftHand, ShadowLeftHandName);
             shadowRightHand = EnsureShadowPart(shadowRightHand, ShadowRightHandName);
             shadowLeftLeg = EnsureShadowPart(shadowLeftLeg, ShadowLeftLegName);
@@ -872,6 +890,8 @@ namespace Blockiverse.Networking
             ApplyShadowPart(shadowTorso, layout.Torso);
             ApplyShadowPart(shadowLeftArm, layout.LeftArm);
             ApplyShadowPart(shadowRightArm, layout.RightArm);
+            ApplyShadowPart(shadowLeftForearm, layout.LeftForearm);
+            ApplyShadowPart(shadowRightForearm, layout.RightForearm);
             ApplyShadowPart(shadowLeftHand, layout.LeftHand);
             ApplyShadowPart(shadowRightHand, layout.RightHand);
             ApplyShadowPart(shadowLeftLeg, layout.LeftLeg);
@@ -1105,6 +1125,13 @@ namespace Blockiverse.Networking
             {
                 name = "Blockiverse Fallback Proxy Avatar",
             };
+            // URP needs the keyword on the shared material before the grip's
+            // property block can supply the local light reflected by the palm.
+            if (material.HasProperty("_EmissionColor"))
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", Color.black);
+            }
             ApplyFallbackMaterialColor(material, color);
             return material;
         }

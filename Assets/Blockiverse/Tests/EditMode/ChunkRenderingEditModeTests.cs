@@ -665,7 +665,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(atlas, Is.Not.Null, $"Atlas texture for set '{setId}' must exist at {path}");
                 Assert.That(atlas.width, Is.EqualTo(BlockVisualAtlas.AtlasWidthPixels), $"Atlas '{setId}' width mismatch.");
                 Assert.That(atlas.height, Is.EqualTo(BlockVisualAtlas.AtlasHeightPixels), $"Atlas '{setId}' height mismatch.");
-                Assert.That(atlas.filterMode, Is.EqualTo(FilterMode.Point), $"Atlas '{setId}' must be point-filtered.");
+                Assert.That(atlas.filterMode, Is.EqualTo(FilterMode.Trilinear), $"Atlas '{setId}' must blend adjacent mip levels.");
 
                 TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 Assert.That(importer, Is.Not.Null);

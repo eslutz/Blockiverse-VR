@@ -1,4 +1,5 @@
 using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
 using NUnit.Framework;
 
 namespace Blockiverse.Tests.EditMode
@@ -9,6 +10,36 @@ namespace Blockiverse.Tests.EditMode
     public sealed class FluidLedgeEditModeTests
     {
         const int GroundY = 3;
+
+        [Test]
+        public void WickkeeperTrailCrossingsKeepWaterAtTheWaterTableOrHaveRealSupport()
+        {
+            var registry = BlockRegistry.Default;
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(384, 128, 384, 16, 6401);
+            var preset = new SurvivalTerrainPreset(registry, settings);
+            var world = preset.GenerateNewWorld();
+            int wet = 0, supports = 0;
+            foreach (var trail in preset.Sites.Trails)
+            foreach (var feet in trail)
+            {
+                var deck = new BlockPosition(feet.X, feet.Y - 1, feet.Z);
+                if (deck.Y != WorldConstants.SeaLevel || world.GetBlock(deck) != BlockRegistry.WorkPlank) continue;
+                var below = new BlockPosition(feet.X, deck.Y - 1, feet.Z);
+                var id = world.GetBlock(below);
+                if (FluidBlocks.TryGetFamily(id, out var family) && FluidBlocks.IsWater(family))
+                {
+                    Assert.That(FluidSurface.CoveredCorner(world, registry, below.X, below.Y, below.Z, family), Is.True);
+                    ++wet;
+                }
+                else
+                {
+                    Assert.That(registry.Get(id).IsSolid, Is.True, $"Void beneath deck at {deck}.");
+                    ++supports;
+                }
+            }
+            Assert.That(wet, Is.Positive);
+            Assert.That(supports, Is.Positive);
+        }
 
         static (VoxelWorld world, BlockRegistry registry) CreatePool()
         {
@@ -40,6 +71,24 @@ namespace Blockiverse.Tests.EditMode
                 FluidLedge.TryResolveClimbOut(world, registry, new BlockPosition(8, 6, 8), 1, 0, out _),
                 Is.False,
                 "Mid-lake there is nothing to climb onto -- water is not solid ground.");
+        }
+
+        [Test]
+        public void ADeckSpanningMixedWaterIsClimbableWithoutReplacingEitherVolume()
+        {
+            var (world, registry) = CreatePool();
+            var swimmer = new BlockPosition(8, 6, 8);
+            var belowDeck = new BlockPosition(9, 6, 8);
+            var deck = new BlockPosition(9, 7, 8);
+            world.SetBlock(belowDeck, BlockRegistry.Brine);
+            Assert.That(FluidLedge.TryResolveClimbOut(world, registry, swimmer, 1, 0, out _), Is.False);
+            world.SetBlock(deck, BlockRegistry.WorkPlank);
+            Assert.That(FluidLedge.TryResolveClimbOut(world, registry, swimmer, 1, 0, out var landing), Is.True);
+            Assert.That(landing, Is.EqualTo(new BlockPosition(9, 8, 8)));
+            Assert.That(world.GetBlock(belowDeck), Is.EqualTo(BlockRegistry.Brine));
+            Assert.That(world.GetBlock(swimmer), Is.EqualTo(BlockRegistry.Freshwater));
+            Assert.That(FluidSurface.CoveredCorner(world, registry, 9, 6, 8, FluidFamily.Freshwater), Is.True);
+            Assert.That(FluidSurface.CoveredCorner(world, registry, 8, 6, 8, FluidFamily.Freshwater), Is.False);
         }
 
         [Test]

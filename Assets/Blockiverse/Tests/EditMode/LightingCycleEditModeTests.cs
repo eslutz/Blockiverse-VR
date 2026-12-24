@@ -11,6 +11,100 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class LightingCycleEditModeTests
     {
+        [TestCase(BlockiverseProject.BootScenePath)]
+        [TestCase(BlockiverseProject.MultiplayerTestScenePath)]
+        [TestCase(BlockiverseProject.ServerScenePath)]
+        public void AuthoredWorldScenesStartWithTheSameCalendar(string path)
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene(path);
+            try
+            {
+                var clocks = new List<WorldTimeClock>();
+                foreach (var root in scene.GetRootGameObjects())
+                    clocks.AddRange(root.GetComponentsInChildren<WorldTimeClock>(true));
+                Assert.That(clocks.Count, Is.EqualTo(1), path);
+                var clock = clocks[0];
+                Assert.That(clock.DayLengthSeconds, Is.EqualTo(1920f), path);
+                Assert.That(clock.NormalizedTime, Is.EqualTo(WorldTimeClock.DefaultStartNormalizedTime), path);
+                clock.AdvanceRuntime(1200f);
+                Assert.That(clock.NormalizedTime, Is.EqualTo(WorldTimeClock.NightStartNormalizedTime).Within(.0001f), path);
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        [Test]
+        public void DawnCalendarRoundTripsEveryTickAndKeepsSleepOnTheSameTimeline()
+        {
+            for (int tick = 0; tick < SimulationTime.TicksPerDay; tick++)
+            {
+                float phase = SimulationTime.SolarPhase(tick);
+                if (WorldConstants.IsDay(phase) != (tick < 24000) || SimulationTime.SolarTick(phase) != tick)
+                    Assert.Fail($"Calendar mismatch at tick {tick}, phase {phase}.");
+            }
+            Assert.That(SimulationTime.SolarPhase(9600), Is.EqualTo(.25f));
+            Assert.That(SimulationTime.SolarPhase(29760), Is.EqualTo(.75f));
+            var owner = new GameObject("Dawn clock");
+            try
+            {
+                var clock = owner.AddComponent<WorldTimeClock>();
+                clock.ResetForWorld(0);
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.05f));
+                Assert.That(clock.DayLengthSeconds, Is.EqualTo(1920f));
+                clock.AdvanceRuntime(1200f);
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(24000));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.55f));
+                int charged = 0;
+                clock.Ticked += ticks => { if (clock.AdvancingSleep) charged += ticks; };
+                Assert.That(clock.AdvanceSleep(5000, stillSleeping: () => charged < 1234), Is.EqualTo(1234));
+                Assert.That(clock.AdvancingSleep, Is.False);
+                Assert.That(clock.AdvanceSleep(14400), Is.EqualTo(14400 - 1234));
+                Assert.That(charged, Is.EqualTo(14400));
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(38400));
+                Assert.That(clock.DayIndex, Is.EqualTo(1));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.05f));
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
+        [Test]
+        public void SolarJumpsFreezeAndLegacyCalendarRestoresPreserveElapsedProgress()
+        {
+            var owner = new GameObject("Saved clock");
+            try
+            {
+                var clock = owner.AddComponent<WorldTimeClock>();
+                clock.ResetForWorld(8L * SimulationTime.TicksPerDay + 23999);
+                clock.AdvanceRuntime(.025f);
+                Assert.That(clock.Fraction, Is.EqualTo(.5d).Within(.0001d));
+                Assert.That(WorldTimeClock.IsDay(clock.NormalizedTime), Is.True);
+                long savedTick = clock.TotalElapsedTicks;
+                clock.SetNormalizedTime(.75f);
+                clock.SetTimeScale(0);
+                var saved = clock.CaptureCalendar();
+                clock.ResetForWorld(0);
+                clock.RestoreCalendar(saved, savedTick);
+                clock.AdvanceRuntime(60);
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(savedTick));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.75f));
+                Assert.That(clock.Fraction, Is.EqualTo(.5d).Within(.0001d));
+                clock.SetTimeScale(1f);
+                clock.AdvanceRuntime(.025f);
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(savedTick + 1));
+                Assert.That(clock.DayIndex, Is.EqualTo(8));
+                clock.RestoreCalendar(default, 30000);
+                Assert.That(clock.Calendar, Is.EqualTo(WorldCalendar.Legacy));
+                Assert.That(clock.DayIndex, Is.EqualTo(1));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.47f).Within(.00001f));
+                clock.ResetForWorld(0);
+                Assert.That(clock.Calendar, Is.EqualTo(WorldCalendar.Dawn));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.05f));
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
         [Test]
         public void WorldTimeClockWrapsNormalizedTime()
         {

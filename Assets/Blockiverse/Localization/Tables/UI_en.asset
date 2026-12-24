@@ -2811,8 +2811,8 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
-  - m_Id: 43778899157270528
-    m_Localized: Press again to move to your Belt
+  - m_Id: 44727926266871808
+    m_Localized: Belt
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379392
@@ -2840,8 +2840,8 @@ MonoBehaviour:
     m_Localized: Trigger to add a stack
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379398
-    m_Localized: Drop 1
+  - m_Id: 44727926233317376
+    m_Localized: Backpack
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379399
@@ -2927,8 +2927,8 @@ MonoBehaviour:
     m_Localized: Trigger to take a stack
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379419
-    m_Localized: Move to Belt
+  - m_Id: 44727926266871809
+    m_Localized: Cancel
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379420
@@ -3070,6 +3070,174 @@ MonoBehaviour:
     m_Localized: Include both parts of doors and beds.
     m_Metadata:
       m_Items: []
+  - m_Id: 44726587621195776
+    m_Localized: '{action} or bring to mouth'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44726587654750208
+    m_Localized: Carrying supplies
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750209
+    m_Localized: Waiting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750210
+    m_Localized: Sitting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750211
+    m_Localized: Sleeping
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750212
+    m_Localized: Talking
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750213
+    m_Localized: Walking
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750214
+    m_Localized: Watching
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750215
+    m_Localized: Back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750216
+    m_Localized: Pins ({count})
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44726587654750217
+    m_Localized: Still needed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750218
+    m_Localized: Awake
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750219
+    m_Localized: Clear space to stand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750220
+    m_Localized: Danger nearby. Stay awake.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750221
+    m_Localized: Sleep after nightfall
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750222
+    m_Localized: Cannot rest right now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750223
+    m_Localized: Clear the space around it
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750224
+    m_Localized: "Seated \xB7 Move to stand"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750225
+    m_Localized: "{count} of {active} sleeping \xB7 Resting until dawn"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44726587654750226
+    m_Localized: "{count} of {active} sleeping \xB7 Waiting for others"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44726587654750227
+    m_Localized: "Air down to 10% \xB7 Surface now"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750228
+    m_Localized: "Air down to 25% \xB7 Swim up for air"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750229
+    m_Localized: Air  {percent}%
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44727926266871810
+    m_Localized: Choose a destination in your Backpack or Belt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871811
+    m_Localized: Choose a quantity, then confirm the drop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871812
+    m_Localized: Decrease quantity
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871813
+    m_Localized: Destination
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871814
+    m_Localized: Drop All
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871815
+    m_Localized: Drop {count}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44727926266871816
+    m_Localized: Drop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871817
+    m_Localized: Increase quantity
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871818
+    m_Localized: Equip Left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871819
+    m_Localized: Merge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871820
+    m_Localized: Move
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871821
+    m_Localized: '{action} {count} into {area} slot {slot}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44727926266871822
+    m_Localized: '{count} / {total}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44727926266871823
+    m_Localized: This stack does not fit. Choose another slot.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871824
+    m_Localized: Equip Right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871825
+    m_Localized: Split
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871826
+    m_Localized: Swap
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
@@ -3129,3 +3297,11 @@ MonoBehaviour:
         - id: 43781549537968128
         - id: 43781549537968135
         - id: 43784961398751242
+        - id: 44726587621195776
+        - id: 44726587654750216
+        - id: 44726587654750225
+        - id: 44726587654750226
+        - id: 44726587654750229
+        - id: 44727926266871815
+        - id: 44727926266871821
+        - id: 44727926266871822

@@ -88,6 +88,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 screen.Bind(CraftingRecipeBook.Default, client.LocalInventory);
                 screen.SetVisible(true, true);
                 var message = screen.Root.Q<Label>("bv-crafting-status");
+                Assert.That(client.WorldProfileScope, Is.EqualTo(server.WorldProfileScope));
+                client.RecipePin.Pin(ItemId.WorkPlank);
+                client.RecipePin.Pin(ItemId.BuildTable);
                 int confirmed = 0;
                 screen.CraftingChanged += () => confirmed++;
                 Assert.That(screen.CanCraft(ItemId.WorkPlank), Is.True);
@@ -108,12 +111,17 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(message.ClassListContains("hs-status--confirmed"), Is.True);
                 Assert.That(screen.CanCraft(ItemId.WorkPlank), Is.True);
                 Assert.That(server.Diagnostics.AcceptedCraftCount, Is.EqualTo(1));
+                Assert.That(client.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.WorkPlank, ItemId.BuildTable }));
+                Assert.That(server.RecipePin.HasPin, Is.False);
                 screen.SetVisible(false, false);
                 guest.StopSession();
                 yield return WaitFor(() => !guest.NetworkManager.IsListening, "Guest failed to disconnect.");
                 Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
                 yield return WaitFor(() => guest.NetworkManager.IsConnectedClient &&
                     guest.LocalClientId != guestId && guest.HasInitialClientState, "Guest did not reconnect.");
+                yield return WaitFor(() => client.HasHostInventorySnapshotForSession, "No inventory on reconnect.");
+                Assert.That(client.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.WorkPlank, ItemId.BuildTable }));
+                client.RecipePin.Clear();
                 screen.SetVisible(true, true);
                 Assert.That(message.text, Is.Empty);
                 screen.TryCraftByOutput(ItemId.WorkPlank);
@@ -200,6 +208,17 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "A stale content tag was not reconciled.");
                 Assert.That(client.LastCommandResult.Accepted, Is.False);
                 Assert.That(backing.GetSlot(last), Is.EqualTo(stack));
+
+                // Changing a different slot supersedes the old container snapshot
+                // even when the requested stack is still byte-for-byte identical.
+                backing.SetSlot(1, new ItemStack(ItemId.WorkPlank, 2));
+                client.TrySubmitContainerWithdraw(target, last, stack, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0 && mirror.GetSlot(1).Count == 2,
+                    "A stale container revision was not refreshed.");
+                Assert.That(client.LastCommandResult.Accepted, Is.False);
+                Assert.That(backing.GetSlot(last), Is.EqualTo(stack));
+                backing.ClearSlot(1);
 
                 // The host takes it while the guest's old page is still visible.
                 Assert.That(server.TrySubmitContainerWithdraw(target, last, stack, out _).Accepted, Is.True);
@@ -477,6 +496,35 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(player.FocusedSlot, Is.EqualTo(5));
                 Assert.That(player.EquippedItem.ItemId, Is.EqualTo(ItemId.Graystone));
                 Assert.That(inventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(1));
+
+                var supply = server.GroundItems.Spawn(new ItemStack(ItemId.ResinKnot, 4),
+                    position.x, position.y, position.z + .4f, 0);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 1, "Missing quantity fixture.");
+                player.TrySubmitPickup(supply.Id, out sent);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.EquippedItem.ItemId == ItemId.ResinKnot, "Missing resin stack.");
+                int slot = player.FocusedSlot;
+                player.TrySubmitMove(slot, 43, 2, out sent);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.GetSlot(43).Count == 2, "Backpack split was not mirrored.");
+                Assert.That(player.FocusedSlot, Is.EqualTo(slot));
+                player.TrySubmitMove(43, slot, 2, out sent);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.EquippedItem.Count == 4, "Belt merge was not mirrored.");
+                player.TrySubmitDrop(slot, 3, out sent);
+                player.TrySubmitDrop(slot, 3, out _);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.VisibleGroundItems.Count == 1, "A quantity drop was not mirrored.");
+                Assert.That(player.EquippedItem.Count, Is.EqualTo(1));
+                Assert.That(server.GroundItems.Count, Is.EqualTo(1));
+                Assert.That(server.GroundItems.Items[0].Stack.Count, Is.EqualTo(3));
+                long token = player.VisibleGroundItems[0].Id;
+                player.TrySubmitPickup(token, out _);
+                player.TrySubmitPickup(token, out _);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.LocalInventory.CountOf(ItemId.ResinKnot) == 4, "Quantity pickup was not conserved.");
+                Assert.That(inventory.CountOf(ItemId.ResinKnot), Is.EqualTo(4));
+                Assert.That(server.GroundItems.Count, Is.Zero);
             }
             finally { UnityEngine.Object.Destroy(source); }
         }

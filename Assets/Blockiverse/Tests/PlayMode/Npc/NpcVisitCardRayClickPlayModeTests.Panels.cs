@@ -117,7 +117,7 @@ namespace Blockiverse.Tests.PlayMode
                 () => "the full list of recipes to lay out");
             var recipe = craft.VisibleRecipes[0].Output.ItemId;
             yield return PointAndClick(player, craft, list.Q<Button>("bv-pin-" + recipe.Value));
-            Assert.That(player.Sync.RecipePin.PinnedOutputId, Is.EqualTo(recipe));
+            Assert.That(player.Sync.RecipePin.Contains(recipe), Is.True);
             Assert.That(craft.VisibleRecipes[0].Output.ItemId, Is.EqualTo(recipe));
 
             var turn = rig.ActiveTurnHand == player.PressingHand ? player.Device : other;
@@ -368,7 +368,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return OpenVisit(second);
             Assert.That(second.OpenFailure, Is.Null);
             menu.RequestConfirm("Still here?", "Yes", "Cancel", ok => accepted = ok);
-            Find<SurvivalVitalsRuntime>().Vitals.ApplyDamage(1);
+            sync.GetComponent<SurvivalVitalsRuntime>().Vitals.ApplyDamage(1);
             yield return Until(() => menu.Router.AllowWorldInput, () => "visit dismissed by damage");
             Assert.That(accepted, Is.False);
             Assert.That(confirm.IsVisible, Is.False);

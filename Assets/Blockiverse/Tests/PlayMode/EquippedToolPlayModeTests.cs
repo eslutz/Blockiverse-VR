@@ -20,6 +20,21 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class EquippedToolPlayModeTests : BlockiverseInputPlayModeFixture
     {
+        [Test]
+        public void GripSocketsSurviveHandRotationAndMirrorWithoutMovingTheTrackedGrip()
+        {
+            var bounds = new Bounds(Vector3.zero, new Vector3(.14f, .14f, .03f));
+            foreach (string item in new[] { "berry_cluster", "resin_knot", "branchwood_log", "glowwick", "lumen_lamp", "flint_pickaxe" })
+            foreach (bool left in new[] { false, true })
+            foreach (var rotation in new[] { Quaternion.identity, Quaternion.Euler(20, 89, -58), Quaternion.Euler(145, -8, 123) })
+            {
+                var profile = HeldItemGeometry.GripFor(item, left, bounds, item == "flint_pickaxe");
+                var contact = rotation * (profile.Local.position + profile.Local.rotation * (profile.Socket * profile.Scale));
+                Assert.That(contact.magnitude, Is.LessThan(.035f), item);
+                Assert.That(profile.Bite.HasValue, Is.EqualTo(item == "berry_cluster"), item);
+            }
+        }
+
         [UnityTest]
         public IEnumerator SelectedMeshFollowsTheTrackedToolHandAcrossRapidSlotChanges()
         {
@@ -125,13 +140,22 @@ namespace Blockiverse.Tests.PlayMode
                 var block = left.Find("branchwood_log").GetComponent<MeshFilter>();
                 Assert.That(block, Is.Not.Null);
                 Assert.That(block.sharedMesh.bounds.size.x, Is.InRange(0.1f, 0.2f));
-                Assert.That(block.transform.localPosition.y - block.sharedMesh.bounds.extents.y, Is.InRange(0.06f, 0.08f));
+                void CheckSocket(MeshFilter displayed, bool isLeft)
+                {
+                    var artwork = displayed.transform;
+                    var socket = HeldItemGeometry.GripFor(artwork.name, isLeft, displayed.sharedMesh.bounds, false);
+                    var fingers = artwork.TransformPoint(socket.Socket);
+                    Assert.That(Vector3.Distance(artwork.parent.position, fingers), Is.LessThan(.035f),
+                        "The model's grip point belongs inside the fingers.");
+                    Assert.That(artwork.parent.Cast<Transform>().Count(child => child.name == artwork.name), Is.EqualTo(1));
+                }
+                CheckSocket(block, true);
                 inventory.SetSlot(2, new ItemStack(ItemId.FieldBandage, 1));
                 yield return Until(() => left.Find("field_bandage") != null, "held consumable", CurrentState);
                 var bandage = left.Find("field_bandage").GetComponent<MeshFilter>();
                 Assert.That(bandage, Is.Not.Null);
                 Assert.That(bandage.sharedMesh.bounds.size.z, Is.GreaterThan(0.01f));
-                Assert.That(bandage.transform.localPosition.y, Is.InRange(0.115f, 0.13f));
+                CheckSocket(bandage, true);
                 Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Negative);
                 input.SetPreviewHand(BlockiverseControllerRole.Right);
                 sync.EquipHand(false, 2);
@@ -139,6 +163,7 @@ namespace Blockiverse.Tests.PlayMode
                     "explicit bandage transfer", CurrentState);
                 bandage = right.Find("field_bandage").GetComponent<MeshFilter>();
                 Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Positive);
+                CheckSocket(bandage, false);
                 BlockiverseRuntimeState.SetRouterState(true, false);
                 yield return Until(() => !bandage.gameObject.activeInHierarchy, "hidden in menus", CurrentState);
             }

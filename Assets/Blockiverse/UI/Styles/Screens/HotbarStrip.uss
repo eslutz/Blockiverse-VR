@@ -38,3 +38,16 @@
 .hb-row .hb-slot:hover { border-color: var(--hs-focus); background-color: var(--hs-hover); }
 .hb-row .hb-slot--selected { translate: 0 0; }
 .hb-closed, .hb-slot__count--hidden, .hb-strip--hidden { display: none; }
+
+.hb-has-pins .hb-tiles .hb-tile { width: 101px; min-width: 0; font-size: 21px; }
+#bv-pins-show, .hb-pins-panel { display: none; }
+.hb-has-pins #bv-pins-show { display: flex; }
+.hb-pins-open .hb-tiles { height: 270px; }
+.hb-pins-open .hb-tiles .hb-tile, .hb-pins-open #bv-pins-show, .hb-pins-open .hb-strip, .hb-pins-open .hb-name-row { display: none; }
+.hb-pins-open .hb-pins-panel { display: flex; width: 100%; height: 100%; padding: 6px; }
+.hb-pins-list { flex-grow: 1; }
+.hb-pins-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.hb-pins-copy { flex-grow: 1; flex-shrink: 1; }
+.hb-pins-copy Label { color: var(--hs-ink); font-size: 19px; margin: 0; padding: 0; }
+.hb-pins-detail { white-space: normal; }
+.hb-pins-panel .hb-pins-action { height: 46px; min-height: 46px; min-width: 85px; padding: 0 8px; margin: 2px; font-size: 19px; }

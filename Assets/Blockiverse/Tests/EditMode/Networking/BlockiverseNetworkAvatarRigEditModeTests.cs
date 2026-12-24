@@ -101,8 +101,8 @@ namespace Blockiverse.Tests.Networking.EditMode
 
             Assert.That(avatarRig.ShadowBodyRoot, Is.Not.Null, "The shadow body must exist alongside the proxy.");
             Renderer[] shadowRenderers = avatarRig.ShadowBodyRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
-            Assert.That(shadowRenderers, Has.Length.EqualTo(8),
-                "Head, torso, two arms, two hands, two legs.");
+            Assert.That(shadowRenderers, Has.Length.EqualTo(10),
+                "Head, torso, four arm segments, two hands, two legs.");
             Assert.That(
                 shadowRenderers,
                 Has.All.Matches<Renderer>(renderer =>

@@ -352,7 +352,7 @@ namespace Blockiverse.Tests.EditMode
 
             int skyBranch = shader.IndexOf("#if defined(_BLOCKIVERSE_SKY)", System.StringComparison.Ordinal);
             int endOfBranch = shader.IndexOf("#endif", skyBranch, System.StringComparison.Ordinal);
-            int firstSample = shader.IndexOf("SAMPLE_TEXTURE2D(_BaseMap", System.StringComparison.Ordinal);
+            int firstSample = shader.IndexOf("SampleSurfaceTexture(TEXTURE2D_ARGS(_BaseMap", System.StringComparison.Ordinal);
 
             Assert.That(skyBranch, Is.GreaterThan(-1));
             Assert.That(endOfBranch, Is.GreaterThan(skyBranch));

@@ -17,6 +17,9 @@ namespace Blockiverse.Gameplay
         readonly GameObject root;
         readonly Mesh mesh;
         readonly List<Vector3> vertices = new(9000);
+        readonly List<Vector2> shade = new(9000);
+        readonly List<int> bedEnds = new();
+        int nextLight;
         readonly List<Color32> paint = new(9000);
         readonly List<int> indices = new(27000);
         // Only the aquatic portions of the shared mesh can bend. Keep their
@@ -49,9 +52,30 @@ namespace Blockiverse.Gameplay
             renderer.sharedMaterial = material;
         }
 
-        public void Refresh(uint revision, IReadOnlyList<GardenView> beds, WorldSites sites)
+        public void Refresh(uint revision, IReadOnlyList<GardenView> beds, WorldSites sites, CreativeWorldManager world = null)
         {
-            if (shown == revision) return;
+            if (shown == revision && bedEnds.Count == beds.Count)
+            {
+                // Recheck a bounded slice after edits without rebuilding the garden.
+                if (world == null || beds.Count == 0) return;
+                bool changed = false;
+                for (int k = 0; k < Mathf.Min(8, beds.Count); k++)
+                {
+                    int index = nextLight;
+                    nextLight = (nextLight + 1) % beds.Count;
+                    int first = index == 0 ? 0 : bedEnds[index - 1];
+                    if (first == bedEnds[index]) continue;
+                    var lighting = Sample(beds[index].Floor, world);
+                    if (shade[first] == lighting) continue;
+                    for (int j = first; j < bedEnds[index]; j++) shade[j] = lighting;
+                    changed = true;
+                }
+                if (changed) mesh.SetUVs(1, shade);
+                return;
+            }
+            shade.Clear();
+            bedEnds.Clear();
+            nextLight = 0;
             shown = revision;
             fronds.Clear();
             current.Clear();
@@ -81,11 +105,15 @@ namespace Blockiverse.Gameplay
                 }
                 if (v.Pegged) Peg(p + X * .32f - Z * .27f);
                 if (v.Compost) Bud(p, .3f, .045f, 0x774531);
+                bedEnds.Add(vertices.Count);
+                var lighting = Sample(v.Floor, world);
+                while (shade.Count < vertices.Count) shade.Add(lighting);
             }
             mesh.Clear();
             mesh.indexFormat = vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             mesh.SetVertices(vertices);
             mesh.SetColors(paint);
+            mesh.SetUVs(1, shade);
             mesh.SetTriangles(indices, 0);
             mesh.RecalculateNormals();
             if (fronds.Count > 0)
@@ -96,6 +124,13 @@ namespace Blockiverse.Gameplay
                 mesh.bounds = bounds;
             }
             root.SetActive(true);
+        }
+
+        static Vector2 Sample(BlockPosition floor, CreativeWorldManager world)
+        {
+            if (world == null) return Vector2.zero;
+            var local = world.PresentationLight(new BlockPosition(floor.X, floor.Y + 1, floor.Z));
+            return new Vector2(1f - local.x, local.y);
         }
 
         // The same water cell can contain both a bed and a swimming actor.

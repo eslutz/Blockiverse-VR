@@ -460,8 +460,8 @@ namespace Blockiverse.Tests.PlayMode
                 FieldJournalPlayModeTests.CapturePanel("NPC-06-Guide-Light", journal);
                 Click(journal.Root, "Pin");
                 yield return null;
-                Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.SpringStew));
-                Assert.That(sync.RecipePin.Source, Is.EqualTo(RecipePinSource.Campfire));
+                Assert.That(sync.RecipePin.Contains(ItemId.SpringStew), Is.True);
+                Assert.That(CraftingRecipeBook.Default.GetByOutput(ItemId.SpringStew).RequiredStation, Is.EqualTo(CraftingStation.Campfire));
                 Click(journal.Root, "Related");
                 yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Anchor Cress Clipping"));

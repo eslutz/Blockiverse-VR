@@ -12,7 +12,7 @@ namespace Blockiverse.Gameplay
             LightingCycleEvaluator.Evaluate(.25f), 1f);
 
         public readonly Vector3 DiffuseFloor;
-        readonly float scatteredLight;
+        public readonly float ScatteredLight;
 
         public WorldMediumSample(LightingCycleState cycle, float weatherFactor)
         {
@@ -23,14 +23,23 @@ namespace Blockiverse.Gameplay
             // through twilight, then ease it out as the sun takes over.
             float night = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.55f, .95f, day));
             DiffuseFloor = new Vector3(.029f, .038f, .052f) * (night * Mathf.Lerp(.85f, 1f, weather));
-            scatteredLight = Mathf.Lerp(.14f, 1f, day * weather);
+            ScatteredLight = Mathf.Lerp(.14f, 1f, day * weather);
+        }
+
+        // Particles use unlit, premultiplied artwork. Apply the receiver's
+        // exposure once to its authored tint, never to a previous frame's result.
+        public Color32 ParticleTint(Color tint, float exposure, bool impact)
+        {
+            float incoming = Mathf.Clamp01(exposure) * ScatteredLight;
+            float brightness = Mathf.Lerp(impact ? .12f : .32f, 1f, incoming);
+            return new Color(tint.r * brightness, tint.g * brightness, tint.b * brightness, tint.a);
         }
 
         public Color WaterColor(FluidFamily family)
         {
             Color color = BlockiverseWaterView.FogColorFor(family);
             return family == FluidFamily.Emberflow
-                ? color : LightingCycleEvaluator.ScaleRadiance(color, scatteredLight);
+                ? color : LightingCycleEvaluator.ScaleRadiance(color, ScatteredLight);
         }
 
         public Vector4 WaterParameters(FluidFamily family)

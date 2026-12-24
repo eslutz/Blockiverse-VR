@@ -15,6 +15,7 @@ using UnityEngine.InputSystem.XR;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Movement;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
@@ -1097,6 +1098,7 @@ namespace Blockiverse.Tests.PlayMode
                 var settings = root.AddComponent<BlockiverseFeedbackSettings>();
                 settings.HapticIntensity = .5f;
                 var impulses = new List<BlockiverseControllerRole>();
+                var completion = BlockiverseHapticPattern.BlockBreak.Scale(settings.HapticIntensity);
                 foreach (var hand in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
                 {
                     var child = new GameObject(hand.ToString());
@@ -1105,7 +1107,9 @@ namespace Blockiverse.Tests.PlayMode
                     haptic.Configure(hand);
                     haptic.ImpulseRequested += pattern =>
                     {
-                        if (Mathf.Approximately(pattern.Amplitude, .3f)) impulses.Add(hand);
+                        if (Mathf.Approximately(pattern.Amplitude, completion.Amplitude) &&
+                            Mathf.Approximately(pattern.DurationSeconds, completion.DurationSeconds))
+                            impulses.Add(hand);
                     };
                 }
                 var ui = root.AddComponent<BlockiverseInteractionHaptics>();
@@ -1217,6 +1221,71 @@ namespace Blockiverse.Tests.PlayMode
                 InputSystem.RemoveDevice(pad);
                 InputSystem.RemoveDevice(left);
                 InputSystem.RemoveDevice(right);
+                BlockiverseRuntimeState.Reset();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ToolkitContactCoalescesCrossingsAndPrioritizesOneActivationOnTheCorrectHand()
+        {
+            GameObject root = CreateXrOrigin(out _);
+            var actions = CreateTestActions();
+            try
+            {
+                var settings = root.AddComponent<BlockiverseFeedbackSettings>();
+                settings.HapticIntensity = 1;
+                var recorded = new List<(BlockiverseControllerRole, BlockiverseHapticPattern)>();
+                foreach (var hand in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
+                {
+                    var child = new GameObject(hand.ToString());
+                    child.transform.SetParent(root.transform, false);
+                    var driver = child.AddComponent<BlockiverseControllerHaptics>();
+                    driver.Configure(hand);
+                    driver.ImpulseRequested += pattern => recorded.Add((hand, pattern));
+                }
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                var ui = root.AddComponent<BlockiverseInteractionHaptics>();
+                BlockiverseRuntimeState.SetRouterState(false, false);
+                yield return null;
+                foreach (var hand in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
+                {
+#if UNITY_EDITOR
+                    rig.SetPreviewHand(hand);
+#endif
+                    recorded.Clear();
+                    ui.QueueUiContact(false);
+                    ui.QueueUiContact(false);
+                    yield return null;
+                    yield return null;
+                    yield return null;
+                    Assert.That(recorded, Is.EqualTo(new[] { (hand, BlockiverseHapticPattern.UiTick) }));
+                    recorded.Clear();
+                    ui.QueueUiContact(false);
+                    ui.QueueUiContact(true);
+                    ui.PlayUiClick();
+                    ui.PlayUiClick();
+                    ui.QueueUiContact(false);
+                    yield return null;
+                    Assert.That(recorded, Is.EqualTo(new[] { (hand, BlockiverseHapticPattern.UiClick) }));
+                    recorded.Clear();
+                    settings.HapticIntensity = 0;
+                    ui.QueueUiContact(false);
+                    yield return null;
+                    ui.QueueUiContact(true);
+                    yield return null;
+                    Assert.That(recorded, Is.Empty);
+                    settings.HapticIntensity = 1;
+                }
+                ui.QueueUiContact(false);
+                rig.SetSessionAvailability(false, true, true);
+                yield return null;
+                Assert.That(recorded, Is.Empty, "Cancelled generation");
+            }
+            finally
+            {
+                DestroyRigImmediate(root);
+                Object.DestroyImmediate(actions);
                 BlockiverseRuntimeState.Reset();
             }
         }
@@ -1336,8 +1405,13 @@ namespace Blockiverse.Tests.PlayMode
                 rig.ConfigureLocomotion(teleport, turn, null, move, mediator, transformer, settings);
                 var rays = CreateRayMediator(rigObject, "Left Controller", BlockiverseControllerRole.Left,
                     rig, settings, out _, out _);
-                rig.RepairRuntimeTracking();
                 var arc = rays.TeleportRay;
+                arc.gameObject.AddComponent<LineRenderer>();
+                var guide = arc.gameObject.AddComponent<XRInteractorLineVisual>();
+                var rejection = new GameObject("Blocked surface");
+                rejection.transform.SetParent(arc.transform, false);
+                guide.blockedReticle = rejection;
+                rig.RepairRuntimeTracking();
                 int landings = 0;
                 teleport.locomotionEnded += _ => landings++;
                 BlockiverseRuntimeState.SetRouterState(false, true);
@@ -1395,11 +1469,15 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(hit.collider.gameObject, Is.EqualTo(next.gameObject));
                 Assert.That(arc.IsHovering(next), Is.False, "Do not advertise an obstructed landing.");
                 Assert.That(arc.hasSelection, Is.False, "Insufficient headroom.");
+                Assert.That(rejection.activeInHierarchy, Is.True, "A blocked marker is needed even without a hover.");
+                Assert.That(guide.widthCurve.Evaluate(.55f), Is.Zero.Within(.001f));
                 Assert.That(landings, Is.Zero, "Losing a valid target is not a release.");
                 roof.SetActive(false);
                 yield return null;
                 yield return null;
                 Assert.That(arc.IsSelecting(next), Is.True, "A cleared destination can be selected again.");
+                Assert.That(rejection.activeSelf, Is.False);
+                Assert.That(guide.widthCurve.Evaluate(.55f), Is.GreaterThan(0));
 
                 var wall = new GameObject("Vertical voxel face") { layer = BlockiverseProject.InteractionLayerIndex };
                 wall.transform.SetParent(terrain.transform, false);
@@ -1412,6 +1490,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
                 Assert.That(hit.collider.gameObject, Is.EqualTo(wall));
                 Assert.That(arc.IsHovering(side) || arc.hasSelection, Is.False, "Cannot stand on a wall.");
+                Assert.That(rejection.activeInHierarchy, Is.True);
                 Release(pad.leftShoulder);
                 yield return null;
                 yield return null;
@@ -1492,12 +1571,14 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTest]
         public IEnumerator DeepWaterTeleportArrivesTreadingWithoutAnInvoluntaryDive()
         {
+            float previousInterval = Time.captureDeltaTime;
             GameObject rigObject = SwimRigFixture.CreateXrOrigin(out XROrigin origin);
             InputActionAsset actions = CreateTestActions();
             Gamepad pad = InputSystem.AddDevice<Gamepad>();
             GameObject terrain = new("Pool rim") { layer = BlockiverseProject.InteractionLayerIndex };
             try
             {
+                Time.captureDeltaTime = 1f / 72f;
                 SwimRigFixture.CreateWorldWithADeepPool(terrain);
                 var world = terrain.GetComponent<CreativeWorldManager>();
                 terrain.AddComponent<VoxelChunkTarget>().Configure(world.World);
@@ -1558,9 +1639,18 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                 }
                 Assert.That(rig.SwimProvider.VerticalVelocity, Is.Zero.Within(.01f));
+                // A comfortable landing must not leave the swimmer suspended
+                // forever. After settling, a second of idle drift is 10 cm.
+                for (int i = 0; i < 36; i++) yield return null;
+                float settledHeight = origin.transform.position.y;
+                for (int i = 0; i < 72; i++) yield return null;
+                Assert.That(rig.SwimProvider.VerticalVelocity, Is.EqualTo(-.10f).Within(.01f));
+                Assert.That(origin.transform.position.y, Is.EqualTo(settledHeight - .10f).Within(.015f));
+                Assert.That(rig.SwimProvider.State, Is.EqualTo(SwimState.Surfaced));
             }
             finally
             {
+                Time.captureDeltaTime = previousInterval;
                 Object.DestroyImmediate(terrain);
                 DestroyRigImmediate(rigObject);
                 Object.DestroyImmediate(actions);

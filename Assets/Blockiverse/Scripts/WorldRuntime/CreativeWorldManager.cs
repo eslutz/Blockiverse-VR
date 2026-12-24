@@ -43,6 +43,7 @@ namespace Blockiverse.Gameplay
         // Environment sync values received before the services existed (message-ordering safety net).
         WeatherSyncState? pendingWeatherSync;
         long? pendingWorldTimeTicks;
+        CalendarState? pendingCalendar;
         // Per-block container contents (structure loot crates). Built from generation loot, then
         // overridden by any saved contents on load.
         ContainerInventoryStore containerStore;
@@ -258,7 +259,12 @@ namespace Blockiverse.Gameplay
                 pendingWorldTimeTicks = totalElapsedTicks;
                 return;
             }
-            worldTimeClock.RestoreElapsedTicks(totalElapsedTicks);
+            if (pendingCalendar is CalendarState calendar)
+            {
+                worldTimeClock.RestoreCalendar(calendar, totalElapsedTicks);
+                pendingCalendar = null;
+            }
+            else worldTimeClock.RestoreElapsedTicks(totalElapsedTicks);
 
             // When the clock is restored AFTER the fluid sim was configured (save load applies
             // the world first, then restores time), resume the sim from the restored tick — the
@@ -279,6 +285,8 @@ namespace Blockiverse.Gameplay
                 throw new ArgumentNullException(nameof(extras));
 
             WeatherSyncState weather = GetWeatherSyncState();
+            extras.Calendar = worldTimeClock != null ? worldTimeClock.CaptureCalendar() : new CalendarState
+                { Kind = World?.Calendar ?? WorldCalendar.Dawn };
             extras.WeatherTicksInState = weather.Ticks;
             extras.WeatherRngState = weather.RngState;
 
@@ -341,6 +349,14 @@ namespace Blockiverse.Gameplay
         {
             if (data == null)
                 throw new ArgumentNullException(nameof(data));
+            if (!data.Calendar.IsValid) throw new ArgumentException("Invalid calendar.", nameof(data));
+            pendingCalendar = data.Calendar;
+            if (World != null)
+            {
+                World.Calendar = data.Calendar.Kind;
+                World.Difficulty = Enum.TryParse(data.Difficulty, true, out WorldDifficulty difficulty) &&
+                    Enum.IsDefined(typeof(WorldDifficulty), difficulty) ? difficulty : WorldDifficulty.Normal;
+            }
 
             WeatherState weatherState = WeatherState.Clear;
             if (!string.IsNullOrEmpty(data.WeatherState))
@@ -582,7 +598,11 @@ namespace Blockiverse.Gameplay
             }
 
             worldTimeClock.ResetForWorld(pendingWorldTimeTicks ?? 0L);
+            if (pendingWorldTimeTicks.HasValue && pendingCalendar.HasValue)
+                worldTimeClock.RestoreCalendar(pendingCalendar.Value, pendingWorldTimeTicks.Value);
+            pendingCalendar = null;
             pendingWorldTimeTicks = null;
+            World.Calendar = worldTimeClock.Calendar;
 
             fluidFlowService = new FluidFlowService();
             fluidFlowService.Configure(World, settings != null ? settings.Seed : World.Seed, CurrentWorldTick);
@@ -631,7 +651,7 @@ namespace Blockiverse.Gameplay
             if (b == BlockRegistry.Air && FarmingService.IsBerrybushStage(change.PreviousBlock))
                 farmingService?.OnBlockHarvested(change.PreviousBlock, change.Position);
             else if (b == BlockRegistry.Air && IsWildRegrowthPlant(change.PreviousBlock))
-                vegetationService?.MarkWildHarvest(change.PreviousBlock, change.Position, CurrentWorldTick);
+                vegetationService?.MarkWildHarvest(change.PreviousBlock, change.Position, CurrentWorldTick, World.Calendar);
 
             // A container block that is removed (broken, or replaced by a loaded save delta): deposit
             // its contents into the active player inventory (best effort) then drop the store entry so

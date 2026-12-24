@@ -173,7 +173,8 @@ namespace Blockiverse.Tests.Networking.EditMode
                 WeatherState.Thunderstorm,
                 weatherTicks: 1234,
                 weatherRngState: 0x00C0FFEEu,
-                worldTimeTicks: 987654L, normalizedPhase: .83f, timeScale: 0f);
+                worldTimeTicks: 987654L, normalizedPhase: .83f, timeScale: 0f,
+                calendar: WorldCalendar.Legacy, fraction: .625d, difficulty: WorldDifficulty.Hard);
 
             var writer = new FastBufferWriter(MultiplayerChunkAuthoritySync.EnvironmentSnapshotBytes, Allocator.Temp);
             try
@@ -193,6 +194,9 @@ namespace Blockiverse.Tests.Networking.EditMode
                     Assert.That(actual.WorldTimeTicks, Is.EqualTo(expected.WorldTimeTicks));
                     Assert.That(actual.NormalizedPhase, Is.EqualTo(.83f));
                     Assert.That(actual.TimeScale, Is.Zero);
+                    Assert.That(actual.Calendar.Kind, Is.EqualTo(expected.Calendar.Kind));
+                    Assert.That(actual.Calendar.Fraction, Is.EqualTo(expected.Calendar.Fraction));
+                    Assert.That(actual.Difficulty, Is.EqualTo(expected.Difficulty));
                     Assert.That(MultiplayerChunkAuthoritySync.EnvironmentResyncIntervalSeconds, Is.InRange(1.0f, 10.0f));
                 }
                 finally

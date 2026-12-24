@@ -79,6 +79,7 @@ namespace Blockiverse.Tests.EditMode
             public void RestoreCreativeFlight(bool flying) => CreativeFlightLocomotionActive = flying;
             public bool CanUseSupportWrist => false;
             public bool InputSuspended { get; set; }
+            public bool HasTrackedHead => !InputSuspended;
             public bool IsUiPressHeld { get; set; }
             public UnityEngine.Events.UnityEvent MenuPressed { get; } = new();
             public UnityEngine.Events.UnityEvent ScreensPressed { get; } = new();

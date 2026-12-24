@@ -148,7 +148,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return Click(left, "Unmute");
                 yield return Click(right, "I agree");
                 yield return Begin(right);
-                Find<SurvivalVitalsRuntime>().Vitals.ApplyDamage(1);
+                sync.GetComponent<SurvivalVitalsRuntime>().Vitals.ApplyDamage(1);
                 yield return Until(() => !journal.IsVisible, () => "damage to close the card");
                 yield return End(right);
                 Assert.That(journal.SyntheticSubmissions, Is.EqualTo(2));

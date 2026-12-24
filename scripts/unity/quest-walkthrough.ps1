@@ -177,7 +177,7 @@ if ($Action -in 'Arms','Timing') {
     $lines = Invoke-QuestTool @('adb','logcat','--pid',"$($session.ProcessId)",'--tag','Unity','--lines','600','--out-format','raw')
     Assert-WalkForeground
     if ($Action -eq 'Arms') {
-        $lines | Where-Object { $_ -match '^\[ArmCheck\] (left|right) joints=(True|False) bent=(True|False) assisted=(True|False)$' } |
+        $lines | Where-Object { $_ -match '^\[ArmCheck\] (left|right) joints=(True|False) bent=(True|False) detached=(True|False)$' } |
             Select-Object -Last 4
     } else {
         $lines | Where-Object {

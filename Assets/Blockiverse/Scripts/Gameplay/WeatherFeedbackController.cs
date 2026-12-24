@@ -91,6 +91,7 @@ namespace Blockiverse.Gameplay
         bool reduced;
         bool flashAllowed;
         bool wasInGameplay;
+        bool paused;
         BlockiverseAudioCue? activePrecipitationLoop;
         BlockiverseAudioCue? activeAmbienceLoop;
         EnvironmentDynamicsController subscribedEnvironmentDynamics;
@@ -166,8 +167,7 @@ namespace Blockiverse.Gameplay
 
         void Update()
         {
-            // A paused game can freeze scaled time before the next environment poll.
-            if (!BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused)
+            if (BlockiverseRuntimeState.InTitleWorld)
             {
                 // A clap can still be playing after the last queued arrival.
                 if (wasInGameplay || activeWorld != null || pendingThunder.Count != 0 || flashAllowed)
@@ -181,6 +181,16 @@ namespace Blockiverse.Gameplay
             if (activeWorld != null && (worldManager == null || activeWorld != worldManager.World ||
                 viewer == null || !viewer.gameObject.activeInHierarchy))
                 StopLoops();
+
+            if (BlockiverseRuntimeState.IsGamePaused)
+            {
+                // Retain continuous sources and particle positions. A delayed
+                // strike cannot play out of context after the player resumes.
+                if (!paused) CancelTransients();
+                paused = true;
+                return;
+            }
+            paused = false;
 
             if (Time.time >= nextPollTime)
             {
@@ -474,7 +484,7 @@ namespace Blockiverse.Gameplay
         {
             if (change.PreviousBlock != BlockRegistry.Emberflow || change.NewBlock != BlockRegistry.BlackBasalt ||
                 viewer == null || activeWorld == null || worldManager == null || worldManager.World != activeWorld ||
-                !BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused ||
+                !BlockiverseRuntimeState.WorldRunning ||
                 exposure.IsSubmerged || Time.time < nextQuench)
                 return;
             var cell = change.Position;
@@ -494,7 +504,7 @@ namespace Blockiverse.Gameplay
 
         void OnLightningStruck(BlockPosition strike)
         {
-            if (!BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused ||
+            if (!BlockiverseRuntimeState.WorldRunning ||
                 !TryGetHeadTransform(out Transform head))
                 return;
             DiscoverDependencies();
@@ -539,7 +549,7 @@ namespace Blockiverse.Gameplay
         public void QueueThunder(float distance)
         {
             if (!float.IsFinite(distance) || distance >= BlockiverseThunderScheduling.SilenceDistanceBlocks ||
-                !isActiveAndEnabled || !BlockiverseRuntimeState.AllowWorldInput)
+                !isActiveAndEnabled || !BlockiverseRuntimeState.WorldRunning)
                 return;
             if (pendingThunder.Count >= MaxPendingThunder)
                 pendingThunder.RemoveAt(0);
@@ -585,7 +595,7 @@ namespace Blockiverse.Gameplay
 
         void UpdateWeatherVolume()
         {
-            if (!HasVisuals || !exposure.IsOpen)
+            if (!HasVisuals || exposure.IsSubmerged)
             {
                 if (weatherVolume != null)
                     weatherVolume.StopImmediately();
@@ -602,10 +612,13 @@ namespace Blockiverse.Gameplay
                     pool != null ? pool.RainSprite : null, pool != null ? pool.SnowSprite : null);
             }
             if (weatherVolume != null)
+            {
+                weatherVolume.BindColumns(worldManager.SkyLight, lightingCycle);
                 weatherVolume.SetPrecipitation(local.Precipitation, local.PrecipitationIntensity, reduced,
                     .35f + 2.15f * local.StormIntensity);
+            }
 
-            if (local.Weather == WeatherState.Fog && !reduced && Time.time >= nextFogVfxTime)
+            if (exposure.IsOpen && local.Weather == WeatherState.Fog && !reduced && Time.time >= nextFogVfxTime)
             {
                 nextFogVfxTime = Time.time + FogVfxIntervalSeconds;
                 Vector3 point = viewer.position + new Vector3(Random.Range(-4f, 4f), Random.Range(.5f, 3f), Random.Range(-4f, 4f));
@@ -650,16 +663,29 @@ namespace Blockiverse.Gameplay
                 audioCuePlayer.PlayCue(BlockiverseAudioCue.ThunderFar, exposure.OutdoorVolume * .52f);
         }
 
+        void CancelTransients()
+        {
+            CancelFlash();
+            pendingThunder.Clear();
+            if (audioCuePlayer == null) return;
+            audioCuePlayer.StopThunder();
+            audioCuePlayer.StopQuench();
+        }
+
         void StopLoops()
         {
+            paused = false;
             cascades.Stop(audioCuePlayer);
             if (weatherVolume != null)
+            {
                 weatherVolume.StopImmediately();
+                weatherVolume.BindColumns(null);
+            }
             if (atmosphere != null)
                 atmosphere.StopImmediately();
             if (lightingCycle != null)
                 lightingCycle.SetLocalWeather(1f, 0f);
-            CancelFlash();
+            CancelTransients();
             if (vfxCuePlayer != null && vfxCuePlayer.Pool != null)
                 vfxCuePlayer.Pool.StopEnvironment();
 
@@ -668,10 +694,7 @@ namespace Blockiverse.Gameplay
                 // Include the outgoing voices of a crossfade.
                 foreach (var cue in EnvironmentLoops)
                     audioCuePlayer.StopLoop(cue);
-                audioCuePlayer.StopThunder();
-                audioCuePlayer.StopQuench();
             }
-            pendingThunder.Clear();
             lastWeatherState = WeatherState.Clear;
             activePrecipitationLoop = activeAmbienceLoop = null;
             exposure = default;

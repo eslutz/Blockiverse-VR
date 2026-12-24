@@ -376,7 +376,6 @@ namespace Blockiverse.UI
 
             if (result.Succeeded)
             {
-                localPin?.OnRecipeCrafted(recipe.Output.ItemId);
                 CraftingChanged?.Invoke();
             }
             Refresh();
@@ -478,11 +477,12 @@ namespace Blockiverse.UI
             rows.Clear();
             unavailable.Clear();
             if (recipeBook == null || inventory == null) return;
-            var pinned = Pin?.PinnedOutputId ?? ItemId.None;
-            if (!pinned.IsNone && recipeBook.TryGetByOutput(pinned, out var first)) rows.Add(first);
+            if (Pin != null)
+                foreach (var output in Pin.Outputs)
+                    if (recipeBook.TryGetByOutput(output, out var recipe)) rows.Add(recipe);
             foreach (var recipe in recipeBook.All)
             {
-                if (recipe.Output.ItemId == pinned || category.HasValue && recipe.RequiredStation != category) continue;
+                if (Pin?.Contains(recipe.Output.ItemId) == true || category.HasValue && recipe.RequiredStation != category) continue;
                 if (Preview(recipe).Succeeded) rows.Add(recipe);
                 else if (!readyOnly) unavailable.Add(recipe);
             }

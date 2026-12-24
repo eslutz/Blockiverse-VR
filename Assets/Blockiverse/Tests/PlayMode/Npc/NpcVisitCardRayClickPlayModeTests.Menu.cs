@@ -6,6 +6,7 @@ using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Persistence;
 using Blockiverse.UI;
+using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem.Controls;
@@ -72,7 +73,7 @@ namespace Blockiverse.Tests.PlayMode
             var title = Find<TitleScreenController>();
             var create = Find<NewWorldScreenController>();
             var lan = Find<LanMultiplayerScreenController>();
-            var runtime = Find<SurvivalVitalsRuntime>();
+            var runtime = first.Sync.GetComponent<SurvivalVitalsRuntime>();
             var needs = runtime.SurvivalVitals;
             needs.RestoreFrom(1, 1, needs.Max);
             yield return null;
@@ -138,14 +139,27 @@ namespace Blockiverse.Tests.PlayMode
             first.Menu.ShowLanMultiplayerScreen();
             yield return Until(() => lan.AcceptsInput, () => "LAN after changing slots");
             var network = lan.Session;
+            Assert.That(network.GetComponent<MultiplayerSurvivalSync>(), Is.SameAs(first.Sync));
             const string local = BlockiverseNetworkConfig.DefaultAddress;
             network.Configure(new BlockiverseNetworkConfig(local, local, network.Config.Port));
-            Assert.That(network.StartHost(), Is.True, network.LastDisconnectReason);
+            ownedLan = lan;
             try
             {
+                // Use the production preparation path. Opening a transport
+                // alone does not guarantee the new world's meshes are ready.
+                lan.StartLanHost();
+                Assert.That(first.Menu.IsActiveScreen(MenuActions.WorldLoadingScreen), Is.True);
+                var view = network.GetComponent<MultiplayerChunkAuthoritySync>();
+                double deadline = Time.realtimeSinceStartupAsDouble + 45;
+                while (!network.NetworkManager.IsHost && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
                 lan.RefreshStatus();
+                Assert.That(network.NetworkManager.IsHost, Is.True, network.LastDisconnectReason);
+                while (view.InitialViewPending && network.NetworkManager.IsHost &&
+                       Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(view.InitialViewPending, Is.False, "LAN host initial mesh did not complete.");
                 yield return Until(() => network.NetworkManager.IsHost && first.Menu.IsActiveScreen(MenuActions.GameplayHudScreen),
-                    () => "local host in gameplay");
+                    () => $"local host in gameplay, got {first.Menu.Router.ActiveScreen.ScreenId} ({network.CurrentState})");
                 runtime.SurvivalVitals.RestoreFrom(1, 1, runtime.SurvivalVitals.Max);
             }
             finally
@@ -154,6 +168,7 @@ namespace Blockiverse.Tests.PlayMode
             }
             yield return Until(() => !network.NetworkManager.IsListening &&
                 !network.NetworkManager.ShutdownInProgress && title.AcceptsInput, () => "title after host disconnect");
+            ownedLan = null;
             yield return Until(() => !transition.IsTransitioning, () => "title pose after host disconnect");
             yield return Choose(title, commands, MenuActions.TitleSettings, second, first);
             yield return Until(() => settings.AcceptsInput, () => "settings after host disconnect");
@@ -199,7 +214,30 @@ namespace Blockiverse.Tests.PlayMode
 
             yield return PointAndClick(player, menu, "bv-action-3");
             yield return Until(() => settings.AcceptsInput, () => "settings");
-            yield return PointAndClick(player, settings, "bv-setting-sound");
+            var feedback = rig.GetComponent<BlockiverseInteractionHaptics>();
+            int ticks = 0, clicks = 0;
+            void Cue(BlockiverseHapticPattern pattern)
+            {
+                if (pattern.Equals(BlockiverseHapticPattern.UiTick)) ticks++;
+                if (pattern.Equals(BlockiverseHapticPattern.UiClick)) clicks++;
+            }
+            feedback.PatternRequested += Cue;
+            try
+            {
+                yield return PointAt(player, settings, settings.Root.Q("bv-setting-close"));
+                yield return null;
+                ticks = clicks = 0;
+                yield return PointAt(player, settings, settings.Root.Q("bv-setting-sound"));
+                yield return null;
+                Assert.That(ticks, Is.GreaterThan(0), $"Missing hover feedback for {hand}");
+                int crossed = ticks;
+                for (int i = 0; i < 8; ++i) yield return null;
+                Assert.That(ticks, Is.EqualTo(crossed), "A stationary pointer must be quiet.");
+                yield return PointAndClick(player, settings, "bv-setting-sound");
+                yield return null;
+                Assert.That(clicks, Is.EqualTo(1), $"One click, one pulse for {hand}");
+            }
+            finally { feedback.PatternRequested -= Cue; }
             Assert.That(settings.Root.Q("bv-preferences-sound").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
             yield return PointAndClick(player, settings, "bv-setting-play");
             yield return PointAndClick(player, settings, "bv-setting-close");

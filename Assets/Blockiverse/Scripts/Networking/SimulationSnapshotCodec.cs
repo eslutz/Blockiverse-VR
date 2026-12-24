@@ -130,6 +130,7 @@ namespace Blockiverse.Networking
                 WeatherState = environment.WeatherState.ToString(),
                 WeatherTicksInState = environment.WeatherTicks,
                 WeatherRngState = environment.WeatherRngState,
+                Calendar = environment.Calendar,
                 WorldTimeTicks = environment.WorldTimeTicks
             };
     }

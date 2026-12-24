@@ -73,6 +73,7 @@ namespace Blockiverse.Tests.EditMode
                 ["side"] = "left", ["up"] = "A", ["down"] = "B", ["previous"] = "X", ["next"] = "Y",
                 ["amount"] = 75, ["detail"] = "Ready", ["tool"] = "Knife", ["material"] = "Steel",
                 ["original"] = "Stone", ["replacement"] = "Sand",
+                ["active"] = 4, ["percent"] = 85, ["area"] = "Backpack", ["total"] = 12,
             };
 
             foreach (StringTableEntry entry in table.Values.Where(e => e.IsSmart))

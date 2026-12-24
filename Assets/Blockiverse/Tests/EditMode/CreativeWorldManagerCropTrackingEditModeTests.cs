@@ -36,7 +36,7 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 WorldTimeClock clock = clockObject.AddComponent<WorldTimeClock>();
-                clock.Configure(dayLengthSeconds: 1200.0f, startNormalizedTime: 0.25f, timeScale: 1.0f);
+                clock.Configure(dayLengthSeconds: WorldTimeClock.DefaultDayLengthSeconds, startNormalizedTime: 0.25f, timeScale: 1.0f);
 
                 CreativeWorldManager manager = worldObject.AddComponent<CreativeWorldManager>();
                 blockMaterial = CreateBlockAtlasMaterial(out atlasTexture);
@@ -125,7 +125,7 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 WorldTimeClock clock = clockObject.AddComponent<WorldTimeClock>();
-                clock.Configure(dayLengthSeconds: 1200.0f, startNormalizedTime: 0.25f, timeScale: 1.0f);
+                clock.Configure(dayLengthSeconds: WorldTimeClock.DefaultDayLengthSeconds, startNormalizedTime: 0.25f, timeScale: 1.0f);
 
                 CreativeWorldManager manager = worldObject.AddComponent<CreativeWorldManager>();
                 blockMaterial = CreateBlockAtlasMaterial(out atlasTexture);
@@ -237,7 +237,7 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 WorldTimeClock clock = clockObject.AddComponent<WorldTimeClock>();
-                clock.Configure(dayLengthSeconds: 1200.0f, startNormalizedTime: 0.25f, timeScale: 1.0f);
+                clock.Configure(dayLengthSeconds: WorldTimeClock.DefaultDayLengthSeconds, startNormalizedTime: 0.25f, timeScale: 1.0f);
 
                 CreativeWorldManager manager = worldObject.AddComponent<CreativeWorldManager>();
                 blockMaterial = CreateBlockAtlasMaterial(out atlasTexture);
@@ -300,7 +300,7 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 WorldTimeClock clock = clockObject.AddComponent<WorldTimeClock>();
-                clock.Configure(dayLengthSeconds: 1200.0f, startNormalizedTime: 0.25f, timeScale: 1.0f);
+                clock.Configure(dayLengthSeconds: WorldTimeClock.DefaultDayLengthSeconds, startNormalizedTime: 0.25f, timeScale: 1.0f);
 
                 BlockRegistry registry = BlockRegistry.CreateDefault();
                 var settings = new WorldGenerationSettings(

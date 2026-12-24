@@ -66,6 +66,14 @@ namespace Blockiverse.UI
             UseHint.NeedsStriker => UiText.Get("ui.hint.needs_striker"),
             UseHint.Recovering => UiText.Get("ui.hint.recovering"),
             UseHint.Working => UiText.Get("ui.hint.working"),
+            UseHint.Sleeping => UiText.Get("ui.hint.sleeping"),
+            UseHint.Sitting => UiText.Get("ui.hint.sitting"),
+            UseHint.Resting => UiText.Get("ui.aim.rest"),
+            UseHint.Walking => UiText.Get("ui.hint.walking"),
+            UseHint.Carrying => UiText.Get("ui.hint.carrying"),
+            UseHint.Watching => UiText.Get("ui.hint.watching"),
+            UseHint.Speaking => UiText.Get("ui.hint.speaking"),
+            UseHint.Idle => UiText.Get("ui.hint.idle"),
             UseHint.HostileNear => UiText.Get("ui.hint.hostile_near"),
             UseHint.EmptyHandDrinks => UiText.Get("ui.hint.empty_hand_drinks"),
             UseHint.NoBenefit => UiText.Get("ui.hint.no_benefit"),
@@ -113,6 +121,22 @@ namespace Blockiverse.UI
             SurvivalCommandFailureReason.DeathDropCooldown => UiText.Get("ui.refused.death_drop_cooldown"),
             SurvivalCommandFailureReason.NoConsumableBenefit => UiText.Get("ui.refused.no_consumable_benefit"),
             _ => UiText.Get("ui.aim.failure")
+        };
+
+        public static string Rest(RestNotice notice) => notice.Outcome switch
+        {
+            RestOutcome.TooFar => UiText.Get("ui.hint.move_closer"),
+            RestOutcome.Occupied => UiText.Get("ui.hint.occupied"),
+            RestOutcome.Obstructed => UiText.Get("ui.rest.obstructed"),
+            RestOutcome.Daytime => UiText.Get("ui.rest.day"),
+            RestOutcome.Unsafe => UiText.Get("ui.rest.danger"),
+            RestOutcome.StandFirst => UiText.Get("ui.hint.stand_first"),
+            RestOutcome.Seated => UiText.Get("ui.rest.seated"),
+            RestOutcome.Waiting => UiText.Get("ui.rest.waiting", ("count", notice.Sleepers), ("active", notice.Active)),
+            RestOutcome.Sleeping => UiText.Get("ui.rest.sleeping", ("count", notice.Sleepers), ("active", notice.Active)),
+            RestOutcome.Awake => UiText.Get("ui.rest.awake"),
+            RestOutcome.StandBlocked => UiText.Get("ui.rest.blocked"),
+            _ => UiText.Get("ui.rest.not_ready")
         };
 
         public static string Target(in InteractionAim aim, string panel = null, bool visiting = false)
@@ -189,7 +213,9 @@ namespace Blockiverse.UI
             string text = Trigger(verb);
             if (verb == UseVerb.Place) return UiText.Get("ui.aim.place",
                 ("name", Block(aim.Context.SelectedBlock)));
-            if (verb is UseVerb.Eat or UseVerb.Drink && (aim.Context.Block.HasValue || aim.Context.Actor.HasValue))
+            // Food always acts on the held stack, never on the distant target.
+            if (verb == UseVerb.Eat) return string.Empty;
+            if (verb == UseVerb.Drink && (aim.Context.Block.HasValue || aim.Context.Actor.HasValue))
                 return UiText.Get("ui.aim.use", ("action", text), ("name", Item(aim.Context.Held.ItemId)));
             return text;
         }

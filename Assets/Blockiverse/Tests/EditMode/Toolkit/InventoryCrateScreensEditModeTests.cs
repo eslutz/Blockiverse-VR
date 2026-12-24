@@ -159,8 +159,9 @@ namespace Blockiverse.Tests.EditMode
             controller.Refresh();
             Assert.That(detail.text, Is.EqualTo("Durability 9 / 48"));
             controller.ClickSlot(10);
-            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(1));
+            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(10), "Inspection must not move a stack.");
             Assert.That(detail.text, Is.EqualTo("Durability 9 / 48"));
+            controller.ClickSlot(1);
             inventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 3));
             controller.Refresh();
             Assert.That(detail.text, Is.EqualTo("x3"));
@@ -203,27 +204,50 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void RepeatingTheSelectionSwapsWithTheHeldStackWhenTheBeltIsFull()
+        public void PackMovesNeedConfirmationAndPreviewMergesSplitsAndSwaps()
         {
-            ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
-            var inventory = new Inventory(itemRegistry);
+            var sync = CreateSurvivalSync();
+            var inventory = sync.LocalInventory;
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
             for (int i = 1; i < 10; ++i)
                 inventory.SetSlot(i, new ItemStack(ItemId.WorkPlank, 1));
             inventory.SetSlot(10, new ItemStack(ItemId.FieldBandage, 2));
             InventoryScreenController controller = CreateAttachedController(out VisualElement root);
 
-            controller.Bind(inventory, itemRegistry, targetSelectedHotbarSlotIndex: 0);
+            controller.ConfigureSurvivalSync(sync);
+            sync.EquipHand(false, 0);
             controller.ClickSlot(Inventory.DefaultHotbarSlotCount);
             Assert.That(inventory.GetSlot(0).ItemId, Is.EqualTo(ItemId.BranchwoodLog),
                 "Choosing a source only previews it.");
-            Assert.That(root.Q("bv-swap"), Is.Null);
             controller.ClickSlot(10);
+            Assert.That(inventory.GetSlot(0).ItemId, Is.EqualTo(ItemId.BranchwoodLog));
+            Assert.That(root.Q<Button>("bv-equip-left").enabledSelf, Is.False, "No empty belt slot.");
+            var confirm = root.Q<Button>("bv-confirm-transfer");
+            controller.BeginMove();
+            controller.ClickSlot(0);
+            Assert.That(confirm.text, Is.EqualTo("Swap"));
+            Assert.That(inventory.GetSlot(0).ItemId, Is.EqualTo(ItemId.BranchwoodLog));
+            controller.ConfirmTransfer();
+            Assert.That(sync.HandSlot(false), Is.EqualTo(-1));
             Assert.That(inventory.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.FieldBandage, 2)));
             Assert.That(inventory.GetSlot(10), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 1)));
             Assert.That(root.Q<Label>("bv-pack-slot-1-label").text,
                 Is.EqualTo("x1"),
                 "The visible slot must repaint the swapped-in stack.");
+            controller.BeginSplit();
+            controller.ClickSlot(1);
+            Assert.That(confirm.enabledSelf, Is.False, "Cannot split into another item.");
+            controller.ClickSlot(43);
+            Assert.That(confirm.text, Is.EqualTo("Split"));
+            controller.ConfirmTransfer();
+            Assert.That(inventory.GetSlot(43).Count, Is.EqualTo(1));
+            controller.BeginMove();
+            controller.ClickSlot(0);
+            Assert.That(confirm.text, Is.EqualTo("Merge"));
+            controller.ConfirmTransfer();
+            Assert.That(inventory.GetSlot(43).IsEmpty, Is.True);
+            Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(2));
+            Assert.That(inventory.CountOf(ItemId.FieldBandage), Is.EqualTo(2));
         }
 
         [Test]
@@ -324,6 +348,40 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void DropPreviewResetsOnCancelReplacementAndEmptySelection()
+        {
+            var sync = CreateSurvivalSync();
+            sync.LocalInventory.SetSlot(3, new ItemStack(ItemId.WorkPlank, 4));
+            var controller = CreateAttachedController(out var root);
+            controller.ConfigureSurvivalSync(sync);
+            var confirm = root.Q<Button>("bv-confirm-transfer");
+            controller.ClickSlot(3);
+            controller.BeginDrop();
+            controller.ClickSlot(3);
+            Assert.That(confirm.text, Is.EqualTo("Drop 2"));
+            controller.Adjust(99);
+            Assert.That(confirm.text, Is.EqualTo("Drop All"));
+            controller.Adjust(-1);
+            Assert.That(confirm.text, Is.EqualTo("Drop 3"));
+            controller.CancelTransfer();
+            Assert.That(sync.LocalInventory.GetSlot(3).Count, Is.EqualTo(4));
+            controller.BeginDrop();
+            Assert.That(confirm.text, Is.EqualTo("Drop 1"));
+            sync.LocalInventory.SetSlot(3, new ItemStack(ItemId.Graystone, 3));
+            controller.ConfirmTransfer();
+            Assert.That(sync.LocalInventory.GetSlot(3).Count, Is.EqualTo(3));
+            Assert.That(confirm.enabledSelf, Is.False);
+            controller.BeginDrop();
+            sync.LocalInventory.ClearSlot(3);
+            controller.Refresh();
+            Assert.That(confirm.enabledSelf, Is.False);
+            Assert.That(confirm.text, Is.Empty);
+            Assert.That(root.Q<Label>("bv-quantity").text, Is.Empty);
+            foreach (var name in new[] { "bv-drop", "bv-split", "bv-move", "bv-equip-left", "bv-equip-right" })
+                Assert.That(root.Q<Button>(name).enabledSelf, Is.False, name);
+        }
+
+        [Test]
         public void PackTransferPreservesTheOtherHandsEmptySlot()
         {
             var sync = CreateSurvivalSync();
@@ -340,7 +398,7 @@ namespace Blockiverse.Tests.EditMode
                 sync.RestoreLocalInventory(supply, 2);
                 controller.ClickSlot(0);
                 controller.ClickSlot(11);
-                controller.ClickSlot(11);
+                controller.Equip(left);
                 Assert.That(sync.LastCommandResult.Accepted, Is.True);
                 Assert.That(sync.HandSlot(left), Is.EqualTo(1));
                 Assert.That(sync.HandSlot(!left), Is.Zero);
@@ -368,7 +426,7 @@ namespace Blockiverse.Tests.EditMode
             controller.ClickSlot(11);
             Assert.That(controller.SelectedSlotIndex, Is.EqualTo(11));
             Assert.That(sync.EquippedItem, Is.EqualTo(tool));
-            Assert.That(root.Q<Button>("bv-drop-one").enabledSelf, Is.True);
+            Assert.That(root.Q<Button>("bv-drop").enabledSelf, Is.True);
             Assert.That(root.Q<Button>("bv-consume").text, Is.EqualTo("Use"));
             int consumed = 0;
             sync.ConsumableConsumed += _ => consumed++;
@@ -377,6 +435,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sync.EquippedItem, Is.EqualTo(tool));
             Assert.That(sync.LocalInventory.GetSlot(11).Count, Is.EqualTo(1));
             controller.ClickSlot(11);
+            controller.Equip(false);
             Assert.That(sync.LastCommandResult.CommandKind, Is.EqualTo(SurvivalCommandKind.SwapSlots));
             Assert.That(sync.SelectedHotbarSlotIndex, Is.Zero, "The first free Belt slot receives the stack.");
             Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.FieldBandage));
@@ -419,11 +478,11 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseAudioCuePlayer audioCuePlayer = CreateCuePlayer();
             BlockiverseInteractionHaptics haptics = CreateHaptics();
             var playedCues = new List<BlockiverseAudioCue>();
-            int uiTicks = 0;
+            int clicks = 0;
 
             audioCuePlayer.ConfigureClip(BlockiverseAudioCue.UiSlot, CreateClip("ui_slot"));
             audioCuePlayer.CuePlayed += (cue, _) => playedCues.Add(cue);
-            haptics.UiTickRequested += () => uiTicks++;
+            haptics.UiClickRequested += () => clicks++;
 
             controller.ConfigureFeedback(audioCuePlayer, haptics);
             controller.Bind(inventory, itemRegistry);
@@ -431,7 +490,7 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(controller.SelectedHotbarSlotIndex, Is.EqualTo(1));
             Assert.That(playedCues, Is.EqualTo(new[] { BlockiverseAudioCue.UiSlot }));
-            Assert.That(uiTicks, Is.EqualTo(1));
+            Assert.That(clicks, Is.EqualTo(1));
         }
 
         [Test]

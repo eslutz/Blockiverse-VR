@@ -18,7 +18,8 @@ namespace Blockiverse.Networking
         // Serialized in the late join header. Existing IDs always reconstruct their original baseline.
         SurvivalLite = 0,
         FlatCreative = 1,
-        SurvivalSpacedVegetation = 2
+        SurvivalSpacedVegetation = 2,
+        SurvivalGradedSettlements = 3
     }
 
     public readonly struct WeatherSyncState

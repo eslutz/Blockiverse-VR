@@ -63,7 +63,8 @@ namespace Blockiverse.Gameplay
         public void Attend(NpcKind kind, Vector3 viewer, float time, float age, NpcMood mood,
             bool hearing, bool thinking, float delta)
         {
-            Converse(kind, viewer, time, age, mood, "still", NpcMouthPose.Rest, delta);
+            if (view.Action == NpcAction.Sleep) return;
+            PoseConversation(kind, viewer, time, age, mood, "still", NpcMouthPose.Rest);
             float onset = Mathf.SmoothStep(0, 1, age / .32f);
             float glance = thinking ? onset * (1 - Mathf.SmoothStep(0, 1, (age - .55f) / .65f)) : 0;
             float cycle = Mathf.Repeat(age, 3.7f + ((int)kind % 5) * .23f);
@@ -81,6 +82,7 @@ namespace Blockiverse.Gameplay
             }
             else if (hearing && mood is not (NpcMood.Hurt or NpcMood.Angry or NpcMood.Uneasy))
                 Shape(3, .16f * nod);
+            FinishPose(delta, age);
         }
 
         public void CloseMouth()
@@ -93,16 +95,27 @@ namespace Blockiverse.Gameplay
         public void Converse(NpcKind kind, Vector3 listener, float time, float age,
             NpcMood mood, string gesture, NpcMouthPose mouth, float delta)
         {
-            Vector3 aim = listener - HeadPosition;
+            PoseConversation(kind, listener, time, age, mood, gesture, mouth);
+            FinishPose(delta, age);
+        }
+
+        void PoseConversation(NpcKind kind, Vector3 listener, float time, float age,
+            NpcMood mood, string gesture, NpcMouthPose mouth)
+        {
+            // Move owns root motion. Derive gaze from the neutral pivot, never
+            // last frame's already-animated head or a second root rotation.
+            Vector3 aim = listener - Root.TransformPoint(rig.Pivots[(int)Joint.Head]);
             Vector3 flat = new Vector3(aim.x, 0, aim.z);
-            // Seated and sleeping speakers keep the furniture's orientation.
             bool seated = view.Action is NpcAction.Sit or NpcAction.Sleep;
-            if (flat.sqrMagnitude > .01f && !seated)
-                Root.rotation = Quaternion.RotateTowards(Root.rotation, Quaternion.LookRotation(flat), 200 * delta);
-            Pose(kind, seated ? view.Action : gesture == "still" ? NpcAction.Idle : NpcAction.Talk, time, age, false);
+            posingTravel = distanceDriven;
+            Pose(kind, seated ? view.Action : gesture == "still" ? view.Action : NpcAction.Talk, time, age, moveWalking);
+            posingTravel = false;
+            if (view.Action == NpcAction.Sleep) return;
             var local = Root.InverseTransformDirection(aim);
-            float yaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -31, 31);
-            float pitch = Mathf.Clamp(-Mathf.Atan2(local.y, flat.magnitude) * Mathf.Rad2Deg, -16, 18);
+            // Ignore sub-degree tracking and breathing noise near straight
+            // ahead. Subtract the dead band continuously on either side.
+            float yaw = Mathf.Clamp(Mathf.MoveTowards(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, 0, .6f), -31, 31);
+            float pitch = Mathf.Clamp(Mathf.MoveTowards(-Mathf.Atan2(local.y, flat.magnitude) * Mathf.Rad2Deg, 0, .6f), -16, 18);
             float beat = Mathf.Sin(Mathf.PI * Mathf.Clamp01(age / 1.12f));
             float lean = 0, tip = 0;
             switch (gesture)

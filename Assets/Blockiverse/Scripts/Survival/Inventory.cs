@@ -2,6 +2,8 @@ using System;
 
 namespace Blockiverse.Survival
 {
+    public enum InventoryMove { Refused, Move, Split, Merge, Swap }
+
     public sealed class Inventory
     {
         public const int DefaultSlotCount = 44;
@@ -75,6 +77,53 @@ namespace Blockiverse.Survival
             ValidateSlotIndex(slotIndex);
             Revision++;
             slots[slotIndex] = ItemStack.Empty;
+        }
+
+        // The UI preview and the authority use the same all-or-nothing operation.
+        // A partial stack may only be placed into an empty or compatible destination.
+        public InventoryMove PreviewMove(int source, int destination, int count)
+        {
+            if ((uint)source >= slots.Length || (uint)destination >= slots.Length ||
+                source == destination || count < 1 || slots[source].Count < count)
+                return InventoryMove.Refused;
+            var from = slots[source];
+            var to = slots[destination];
+            if (to.IsEmpty) return count == from.Count ? InventoryMove.Move : InventoryMove.Split;
+            if (to.CanStackWith(from))
+                return count <= registry.Get(from.ItemId).MaxStackSize - to.Count
+                    ? InventoryMove.Merge : InventoryMove.Refused;
+            return count == from.Count ? InventoryMove.Swap : InventoryMove.Refused;
+        }
+
+        public InventoryMove Move(int source, int destination, int count)
+        {
+            var action = PreviewMove(source, destination, count);
+            if (action == InventoryMove.Refused) return action;
+            if (action is InventoryMove.Move or InventoryMove.Swap)
+            {
+                SwapSlots(source, destination);
+                return action;
+            }
+
+            var from = slots[source];
+            slots[destination] = from.WithCount(slots[destination].Count + count);
+            slots[source] = from.Count == count ? ItemStack.Empty : from.WithCount(from.Count - count);
+            Revision++;
+            if (slots[source].IsEmpty && HasHandSelection)
+            {
+                // A full merge follows the source unless the other hand
+                // already holds the destination. Never duplicate a binding.
+                RestoreHands(AfterMerge(LeftSlot, RightSlot), AfterMerge(RightSlot, LeftSlot));
+                int AfterMerge(int slot, int other) => slot != source ? slot
+                    : other == destination ? -1 : destination;
+            }
+            return action;
+        }
+
+        public void ReleaseEmptyHand(int slot)
+        {
+            if (HasHandSelection && GetSlot(slot).IsEmpty)
+                RestoreHands(LeftSlot == slot ? -1 : LeftSlot, RightSlot == slot ? -1 : RightSlot);
         }
 
         public void SwapSlots(int firstSlotIndex, int secondSlotIndex)

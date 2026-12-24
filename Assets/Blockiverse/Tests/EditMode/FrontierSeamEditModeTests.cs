@@ -18,6 +18,95 @@ namespace Blockiverse.Tests.EditMode
 
         static VoxelWorld CoreWorld() => new VoxelWorld(new WorldBounds(64, 128, 64), 16, Seed);
 
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void GroundThenTrunkThenCrossColumnCrownPublishAcrossBudgetedGuestAndHostFrames(
+            bool guest, bool crownFirst)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 32, 16), 16, Seed) { SimulatesFrontier = !guest };
+            var owner = new GameObject("Tree publication");
+            var viewer = new GameObject("Viewer in canopy layer");
+            var atlas = new Texture2D(BlockVisualAtlas.AtlasWidthPixels, BlockVisualAtlas.AtlasHeightPixels,
+                TextureFormat.RGBA32, false) { name = BlockVisualAtlas.AuthoredAtlasName };
+            var material = new Material(Shader.Find("Sprites/Default")) { mainTexture = atlas };
+            try
+            {
+                viewer.transform.position = new Vector3(-15.5f, 18f, 8.5f);
+                var renderer = owner.AddComponent<VoxelWorldRenderer>();
+                renderer.VisualRebuildBudget = renderer.ColliderRebuildBudget = 1;
+                renderer.Configure(world, BlockRegistry.Default, material, -1,
+                    deferInitialRebuild: true, localViewer: viewer.transform);
+                var ground = new ChunkCoordinate(-2, 0, 0);
+                var trunk = new ChunkCoordinate(-2, 1, 0);
+                var crown = new ChunkCoordinate(-1, 1, 0);
+                var baseCell = new BlockPosition(-17, 15, 8);
+                long retired = 0;
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    foreach (int x in crownFirst ? new[] { -1, -2 } : new[] { -2, -1 })
+                    {
+                        world.LoadFrontierColumn(x, 0);
+                        if (x == -2)
+                        {
+                            world.SetBlock(baseCell, BlockRegistry.MeadowTurf, false);
+                            world.SetBlock(new BlockPosition(-17, 16, 8), BlockRegistry.BranchwoodLog, false);
+                            world.SetBlock(new BlockPosition(-17, 17, 8), BlockRegistry.Leafmoss, false);
+                        }
+                        else world.SetBlock(new BlockPosition(-16, 17, 8), BlockRegistry.Leafmoss, false);
+                        renderer.FrontierColumnLoaded(x, 0);
+                    }
+                    Assert.That(renderer.ChunkRevisions(crown).generation, Is.GreaterThan(retired));
+                    int frames = 0;
+                    while (renderer.PendingVisualRebuildCount != 0 || renderer.PendingColliderRebuildCount != 0)
+                    {
+                        Assert.That(++frames, Is.LessThan(16));
+                        int pending = renderer.PendingVisualRebuildCount;
+                        renderer.RebuildDirty();
+                        Assert.That(pending - renderer.PendingVisualRebuildCount, Is.LessThanOrEqualTo(1));
+                        var soil = renderer.ChunkRevisions(ground);
+                        var tree = renderer.ChunkRevisions(trunk);
+                        var leaves = renderer.ChunkRevisions(crown);
+                        Assert.That(soil.generation, Is.EqualTo(tree.generation));
+                        if (tree.visual != 0)
+                        {
+                            Assert.That(soil.visual, Is.GreaterThan(0).And.LessThan(tree.visual));
+                            Assert.That(soil.solid, Is.EqualTo(soil.visual));
+                        }
+                        if (leaves.visual != 0)
+                        {
+                            Assert.That(tree.visual, Is.GreaterThan(0).And.LessThan(leaves.visual));
+                            Assert.That(owner.transform.Find("Chunk -2,0,0").GetComponent<MeshCollider>().sharedMesh,
+                                Is.Not.Null);
+                        }
+                    }
+                    long first = renderer.ChunkRevisions(crown).visual;
+                    Assert.That(first, Is.GreaterThan(0));
+                    world.SetBlock(baseCell, BlockRegistry.Graystone);
+                    renderer.RebuildDirty();
+                    Assert.That(renderer.ChunkRevisions(crown).visual, Is.EqualTo(first),
+                        "The last complete crown remains until its updated footing can publish.");
+                    Assert.That(owner.transform.Find("Chunk -1,1,0").GetComponent<MeshRenderer>().enabled, Is.True);
+                    retired = renderer.ChunkRevisions(crown).generation;
+                    foreach (int x in new[] { -1, -2 })
+                    {
+                        world.UnloadFrontierColumn(x, 0);
+                        renderer.FrontierColumnUnloaded(x, 0);
+                    }
+                    Assert.That(renderer.ChunkRevisions(crown).generation, Is.Zero);
+                    Assert.That(renderer.ChunkRevisions(ground).solid, Is.Zero);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(viewer);
+                Object.DestroyImmediate(material);
+                Object.DestroyImmediate(atlas);
+            }
+        }
+
         [TestCase(383, false)]
         [TestCase(383, true)]
         [TestCase(-1, false)]

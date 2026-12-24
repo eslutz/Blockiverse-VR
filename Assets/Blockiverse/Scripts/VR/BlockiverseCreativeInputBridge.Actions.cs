@@ -211,6 +211,7 @@ namespace Blockiverse.VR
                     if (hand.HeldSlot < 0 || hand.HeldSlot != survivalSync.HandSlot(hand.Role == Role.Left) ||
                         hand.InventoryRevision != survivalSync.LocalInventory.Revision ||
                         survivalSync.LocalInventory.GetSlot(hand.HeldSlot) != c.Held) return;
+                    InvalidateFoodApproach();
                     Complete(press, survivalSync.TrySubmitUseConsumable(out var consumed, hand.HeldSlot), consumed);
                     return;
             }

@@ -84,7 +84,11 @@ namespace Blockiverse.Gameplay
                     }
                     break;
                 case NpcKind.Kate:
-                    // Keep the left glove planted on the hip through a stride.
+                    // The glove returns to its authored hip pose at rest.
+                    Rotate(Joint.LeftArm);
+                    Rotate(Joint.LeftHand);
+                    Rotate(Joint.LeftWrist);
+                    if (weight > 0) RelaxArm(true, 19 * step, weight);
                     turn += 24 * watch * Mathf.Sin(time * 1.69f);
                     // Tip her head toward the smile, then meet the player's
                     // gaze. Ease out of the pose when scanning or warning.

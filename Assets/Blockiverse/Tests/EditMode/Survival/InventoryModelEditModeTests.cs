@@ -219,6 +219,35 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
+        public void MovePreservesStockAndEquipmentAcrossBeltAndPack()
+        {
+            var bag = new Inventory();
+            var stack = new ItemStack(ItemId.WorkPlank, 5, ItemId.ClayLump);
+            bag.SetSlot(0, stack);
+            bag.SetSlot(1, new ItemStack(ItemId.BerryCluster, 1));
+            bag.RestoreHands(0, 1);
+            Assert.That(bag.Move(0, 1, 5), Is.EqualTo(InventoryMove.Swap));
+            Assert.That((bag.LeftSlot, bag.RightSlot), Is.EqualTo((1, 0)));
+            Assert.That(bag.Move(1, 2, 2), Is.EqualTo(InventoryMove.Split));
+            Assert.That(bag.LeftSlot, Is.EqualTo(1));
+            Assert.That(bag.GetSlot(2).ContentId, Is.EqualTo(ItemId.ClayLump));
+            var revision = bag.Revision;
+            foreach (var amount in new[] { -1, 0, 4, int.MaxValue })
+                Assert.That(bag.Move(1, 2, amount), Is.EqualTo(InventoryMove.Refused));
+            Assert.That(bag.Move(1, 0, 1), Is.EqualTo(InventoryMove.Refused));
+            Assert.That(bag.Move(1, 1, 3), Is.EqualTo(InventoryMove.Refused));
+            Assert.That(bag.Revision, Is.EqualTo(revision));
+            Assert.That(bag.Move(1, 2, 3), Is.EqualTo(InventoryMove.Merge));
+            Assert.That(bag.LeftSlot, Is.EqualTo(2));
+            Assert.That(bag.GetSlot(2), Is.EqualTo(stack));
+            Assert.That(bag.Move(2, 43, 5), Is.EqualTo(InventoryMove.Move));
+            Assert.That((bag.LeftSlot, bag.RightSlot), Is.EqualTo((-1, 0)));
+            Assert.That(bag.Move(43, 11, 5), Is.EqualTo(InventoryMove.Move));
+            Assert.That(bag.GetSlot(11), Is.EqualTo(stack));
+            Assert.That(bag.CountOf(ItemId.WorkPlank), Is.EqualTo(5));
+        }
+
+        [Test]
         public void SwapSlotsExchangesStacksWithoutChangingCounts()
         {
             var inventory = new Inventory(ItemRegistry.CreateDefault(), slotCount: 4, hotbarSlotCount: 2);

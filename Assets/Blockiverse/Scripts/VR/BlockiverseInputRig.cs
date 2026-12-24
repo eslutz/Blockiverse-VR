@@ -110,6 +110,7 @@ namespace Blockiverse.VR
         public UnityEvent HotbarNextPressed => hotbarNextPressed;
         public UnityEvent HotbarPreviousPressed => hotbarPreviousPressed;
         public bool SprintActive => sprintActive;
+        public bool HasTrackedHead => !InputSuspended && heightReset != null && heightReset.HasTrackedHead;
         internal bool Sitting { get; private set; }
         public bool CrouchActive => Sitting || crouchToggled;
         // Swimming and flight read Down as a hold, independent of the ground toggle.
@@ -1081,7 +1082,7 @@ namespace Blockiverse.VR
             bool flying = CreativeFlightLocomotionActive;
             float swimSpeedFactor = BlockiverseSwimMotion.HorizontalSpeedFactor(
                 swimProvider != null ? swimProvider.State : SwimState.Dry,
-                swimProvider != null ? swimProvider.Family : default);
+                swimProvider != null ? swimProvider.Family : default, sprintHeld: swimming && sprintActive);
             float resolvedMoveSpeed = ResolveHorizontalMoveSpeed(moveSpeed, sprintActive && !swimming, flying) * swimSpeedFactor;
             float continuousTurnSpeed = comfortSettings != null
                 ? comfortSettings.ContinuousTurnSpeed

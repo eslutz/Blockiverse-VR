@@ -12,11 +12,16 @@
     flex-grow: 1;
     flex-shrink: 1;
 }
-.inv-hand {
-    min-width: 110px;
+.inv-actions .hs-button {
     margin-left: 8px;
+    padding-left: 9px;
+    padding-right: 9px;
+    flex-shrink: 0;
 }
-.inv-action {
-    min-width: 165px;
-    margin-left: 12px;
+.inv-hand { min-width: 144px; }
+.inv-action { min-width: 92px; }
+.inv-confirm { min-width: 160px; }
+.inv-number {
+    min-width: 105px;
+    -unity-text-align: middle-center;
 }

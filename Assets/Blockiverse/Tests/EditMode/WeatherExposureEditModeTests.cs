@@ -21,6 +21,32 @@ namespace Blockiverse.Tests.EditMode
 
         WeatherExposure Sample() => WeatherExposure.Sample(world, Head);
 
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        public void RainMeetsTheLiveSlopeInsteadOfTheTopOfAFlowCell(FluidFamily family)
+        {
+            var cell = Head;
+            var levels = new System.Collections.Generic.Dictionary<BlockPosition, int> { [cell] = 1 };
+            world.BindFlowLevels(levels);
+            world.SetBlock(cell, FluidBlocks.FlowOf(family));
+            world.SetBlock(new BlockPosition(cell.X + 1, cell.Y, cell.Z), FluidBlocks.SourceOf(family));
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            world.BlockChanged += change => sky.ApplyChange(change, out _, out _);
+            float x = cell.X + .1f, z = cell.Z + .5f;
+            float surface = FluidSurface.WorldY(world, cell, x, z);
+            Assert.That(surface, Is.LessThan(cell.Y + .5f));
+            Assert.That(sky.StopsPrecipitation(x, surface + .01f, z), Is.False);
+            Assert.That(sky.StopsPrecipitation(x, surface - .01f, z), Is.True);
+            Assert.That(sky.StopsPrecipitation(cell.X + .9f, surface + .01f, z), Is.True);
+            world.SetBlock(Roof, BlockRegistry.ClearpaneGlass);
+            Assert.That(sky.StopsPrecipitation(x, surface + .01f, z), Is.True);
+            world.SetBlock(Roof, BlockRegistry.Air);
+            Assert.That(sky.StopsPrecipitation(x, surface + .01f, z), Is.False);
+            levels[cell] = FluidBlocks.FlowDistance(family) - 1;
+            world.NotifyFlowLevelChanged(cell);
+            Assert.That(sky.StopsPrecipitation(x, surface + .01f, z), Is.True);
+        }
+
         [Test]
         public void ExposureRespondsToRealCoverAndAnOpenSideOfACave()
         {

@@ -32,7 +32,7 @@ function hzdb {
         '--json casting status' { return '{"running":false}' }
         'files ls /sdcard/Oculus/Screenshots' { return }
         'adb logcat --pid 6423 --tag Unity --lines 600 --out-format raw' {
-            return @('Other application data', $sample, '[ArmCheck] left joints=True bent=True assisted=False')
+            return @('Other application data', $sample, '[ArmCheck] left joints=True bent=True detached=False')
         }
         default { throw "Unexpected command: $args" }
     }

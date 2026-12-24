@@ -21,7 +21,7 @@ namespace Blockiverse.UI
                 ? survivalSync.RecipeContext(recipe, availableStations).Model : null;
             var ready = new RecipeReadiness(recipe, inventory, EffectiveStationFor(recipe), model);
             ((RecipeRow)element).Bind(ready,
-                Pin?.PinnedOutputId == recipe.Output.ItemId, AwaitingHost, inventory, itemRegistry, iconLibrary);
+                Pin?.Contains(recipe.Output.ItemId) == true, AwaitingHost, inventory, itemRegistry, iconLibrary);
         }
 
         CraftingResult Preview(CraftingRecipe recipe) =>
@@ -33,8 +33,8 @@ namespace Blockiverse.UI
         {
             if (Pin == null || !Pin.TryToggleRecipe(output)) return;
             Refresh();
-            if (Pin.HasPin) ScrollToTop();
-            PlayFeedback(Pin.HasPin ? BlockiverseAudioCue.UiPin : BlockiverseAudioCue.UiUnpin);
+            if (Pin.Contains(output)) ScrollToTop();
+            PlayFeedback(Pin.Contains(output) ? BlockiverseAudioCue.UiPin : BlockiverseAudioCue.UiUnpin);
         }
 
         // ListView owns a small pool of these rows. The actions use the bound recipe,

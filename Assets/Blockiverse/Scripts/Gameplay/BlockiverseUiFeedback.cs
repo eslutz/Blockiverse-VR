@@ -23,7 +23,7 @@ namespace Blockiverse.Gameplay
             if (cue is BlockiverseAudioCue.CraftSuccess or BlockiverseAudioCue.CraftFail)
                 interactionHaptics.PlayCraftResult(cue == BlockiverseAudioCue.CraftSuccess);
             else
-                interactionHaptics.PlayUiTick();
+                interactionHaptics.PlayUiClick();
         }
 
         public static void Resolve(

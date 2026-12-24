@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Blockiverse.Persistence;
 using Blockiverse.Gameplay;
 using Blockiverse.Voxel;
@@ -16,6 +17,56 @@ namespace Blockiverse.Tests.EditMode
         const int Seed = 6401;
 
         static VoxelWorld CoreWorld() => new VoxelWorld(new WorldBounds(64, 128, 64), 16, Seed);
+
+        // Exercise the production generator, but choose the exact frame when
+        // the worker starts, including late jobs from a world just retired.
+        sealed class ControlledJobs : TaskScheduler
+        {
+            readonly List<Task> tasks = new();
+            protected override void QueueTask(Task task) => tasks.Add(task);
+            protected override IEnumerable<Task> GetScheduledTasks() => tasks;
+            protected override bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued) => false;
+            public void Finish(int index)
+            {
+                var task = tasks[index];
+                tasks.RemoveAt(index);
+                TryExecuteTask(task);
+                Assert.That(task.IsCanceled || task.Status == TaskStatus.RanToCompletion, Is.True);
+            }
+        }
+
+        [Test]
+        public void ADelayedRetiredJobCannotReplaceTheReturningColumnsLatestEdits()
+        {
+            var world = CoreWorld();
+            var jobs = new ControlledJobs();
+            var streamer = new FrontierStreamer(world, Seed, jobs) { ViewChunks = 0 };
+            var focus = new BlockPosition(-8, 100, 8);
+            int publications = 0;
+            streamer.ColumnLoaded += (_, _) => publications++;
+            streamer.Update(focus);
+            streamer.UnloadAll();
+            streamer.Update(focus);
+            jobs.Finish(1);
+            Assert.That(streamer.Update(focus), Is.EqualTo(1));
+            for (int x = -16; x < 0; ++x)
+            for (int z = 0; z < 16; ++z)
+                world.SetBlock(new BlockPosition(x, focus.Y, z), BlockRegistry.Graystone);
+            jobs.Finish(0);
+            Assert.That(streamer.Update(focus), Is.Zero);
+            Assert.That(publications, Is.EqualTo(1));
+            streamer.Update(Array.Empty<BlockPosition>(), FrontierStreamer.IdleGraceSeconds);
+            Assert.That(world.FrontierColumnCount, Is.Zero);
+            streamer.Update(focus);
+            jobs.Finish(0);
+            // A host edit can arrive after generation but before adoption.
+            world.RecordUnloadedChange(focus, BlockRegistry.Glowwick);
+            Assert.That(streamer.Update(focus), Is.EqualTo(1));
+            Assert.That(world.GetBlock(focus), Is.EqualTo(BlockRegistry.Glowwick));
+            Assert.That(world.GetBlock(new BlockPosition(-1, focus.Y, 15)), Is.EqualTo(BlockRegistry.Graystone));
+            Assert.That(publications, Is.EqualTo(2));
+            streamer.UnloadAll();
+        }
 
         [Test]
         public void TerrainPumpsShareActualWorkTimeAcrossCallsAndAllMakeProgress()
@@ -112,7 +163,8 @@ namespace Blockiverse.Tests.EditMode
         public void ObsoleteColumnsNeverPublishAfterFocusChangesOrTeardown()
         {
             var world = CoreWorld();
-            var streamer = new FrontierStreamer(world, Seed) { ViewChunks = 0 };
+            var jobs = new ControlledJobs();
+            var streamer = new FrontierStreamer(world, Seed, jobs) { ViewChunks = 0 };
             var visited = new List<(int, int)>();
             streamer.ColumnLoaded += (x, z) => visited.Add((x, z));
             var oldFocus = new[] { new BlockPosition(-40, 70, 30) };
@@ -128,19 +180,16 @@ namespace Blockiverse.Tests.EditMode
             streamer.UnloadAll();
             Assert.That(streamer.Busy, Is.False);
             streamer.Update(oldFocus, 0, budget);
-            for (int i = 0; i < 2000 && !streamer.AwaitingAdoption; i++)
-                System.Threading.Thread.Sleep(1);
+            jobs.Finish(0);
+            jobs.Finish(0);
             Assert.That(streamer.AwaitingAdoption, Is.True);
             Assert.That(streamer.Update(oldFocus, 0, budget), Is.Zero);
             Assert.That(streamer.AwaitingAdoption, Is.True, "Budget rejection must preserve completed work.");
             streamer.Update(newFocus, 0, budget);
             Assert.That(world.FrontierColumnCount, Is.Zero);
-            for (int i = 0; i < 2000 && visited.Count == 0; i++)
-            {
-                budget.BeginFrame(i + 2);
-                streamer.Update(newFocus, 0, budget);
-                System.Threading.Thread.Sleep(1);
-            }
+            jobs.Finish(0);
+            budget.BeginFrame(2);
+            streamer.Update(newFocus, 0, budget);
             CollectionAssert.AreEqual(new[] { (6, 0) }, visited);
             Assert.That(world.Contains(oldFocus[0]), Is.False);
             Assert.That(world.GetBlock(new BlockPosition(100, 0, 8)), Is.EqualTo(BlockRegistry.Deepmantle));

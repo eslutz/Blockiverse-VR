@@ -33,14 +33,11 @@ namespace Blockiverse.Gameplay
             if (!resize) return;
             // Parent scaling already accounts for juveniles. Exclude tails,
             // wing tips and held equipment from the solid volume.
-            float height = NpcCatalog.Get(next.Kind).Height;
-            if (next.Action == NpcAction.Sit) height -= .35f;
-            bool human = next.Kind.Named() || next.Kind.Worker();
-            bool longBody = !human && next.Kind.Motion() == NpcMotion.Walk && height >= .68f;
-            shape.direction = longBody ? 2 : 1;
-            shape.center = Vector3.up * (height * (longBody ? .52f : .5f));
-            shape.radius = human ? .276f : Mathf.Clamp(height * (longBody ? .36f : .44f), .105f, .43f);
-            shape.height = longBody ? Mathf.Clamp(height * 1.04f, .72f, 1.47f) : height;
+            var body = new NpcFootprint(next.Kind, next.Action);
+            shape.direction = body.Horizontal ? 2 : 1;
+            shape.center = new Vector3(0, body.Height * (body.Horizontal ? .52f : .5f), body.Forward);
+            shape.radius = body.Radius;
+            shape.height = body.Horizontal ? body.Length : body.Height;
         }
     }
 }

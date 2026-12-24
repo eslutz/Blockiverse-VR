@@ -11,6 +11,9 @@ namespace Blockiverse.VR
     {
         public const float PointerLineWidthMeters = 0.01f;
         public const float PointerMinimumLineLengthMeters = 0.75f;
+        public const float TeleportSpeed = 8.5f;
+        public const float TeleportAcceleration = 12f;
+        public const int TeleportSamples = 32;
         public const int DefaultXriInteractionLayerMask = 1;
 
         public readonly struct PointerHit
@@ -97,6 +100,11 @@ namespace Blockiverse.VR
 
             ConfigureCommonRay(ray, rayOrigin, raycastMask);
             ray.lineType = XRRayInteractor.LineType.ProjectileCurve;
+            // A level waist-high aim lands around 3.5 m out. A raised aim
+            // reaches across a clearing without resembling the straight ray.
+            ray.velocity = TeleportSpeed;
+            ray.acceleration = TeleportAcceleration;
+            ray.sampleFrequency = TeleportSamples;
             // The same stick enables this ray and selects. Its press edge can
             // precede the first valid hit. Track the current chunk while held.
             ray.selectActionTrigger = XRBaseInputInteractor.InputTriggerType.State;
@@ -157,6 +165,37 @@ namespace Blockiverse.VR
 
         public const float PointerLength = .18f;
 
+        internal static readonly Color BlockedTint = new(1f, .34f, .13f);
+        internal static readonly AnimationCurve AllowedWidth = AnimationCurve.Linear(0, .6f, 1, .35f);
+        internal static readonly AnimationCurve InterruptedWidth = new(
+            new Keyframe(0, .6f), new Keyframe(.46f, .55f), new Keyframe(.5f, 0),
+            new Keyframe(.6f, 0), new Keyframe(.64f, .5f), new Keyframe(.76f, .45f),
+            new Keyframe(.8f, 0), new Keyframe(.9f, 0), new Keyframe(.94f, .42f), new Keyframe(1, .35f));
+
+        public static void StyleTeleport(XRInteractorLineVisual visual)
+        {
+            if (visual == null) return;
+            visual.widthCurve = AllowedWidth;
+            visual.stopLineAtSelection = false;
+            visual.treatSelectionAsValidState = false;
+            visual.setLineColorGradient = true;
+            visual.validColorGradient = Tint(Color.white);
+            visual.invalidColorGradient = visual.blockedColorGradient = Tint(BlockedTint);
+            if (!Application.isPlaying) return;
+            if (visual.reticle != null && visual.reticle.TryGetComponent<LineRenderer>(out var ring))
+                SetPointerTint(ring, Color.white);
+            if (visual.blockedReticle != null && visual.blockedReticle.TryGetComponent<LineRenderer>(out var cross))
+                SetPointerTint(cross, BlockedTint);
+
+            static Gradient Tint(Color color)
+            {
+                var gradient = new Gradient();
+                gradient.SetKeys(new[] { new GradientColorKey(color, 0), new GradientColorKey(color, 1) },
+                    new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, 1) });
+                return gradient;
+            }
+        }
+
         public static void StylePointer(XRRayInteractor ray)
         {
             if (!ray.TryGetComponent<XRInteractorLineVisual>(out var visual) ||
@@ -177,6 +216,11 @@ namespace Blockiverse.VR
         internal static void SetPointerTint(Renderer renderer, Color color)
         {
             var properties = new MaterialPropertyBlock();
+            SetPointerTint(renderer, color, properties);
+        }
+
+        internal static void SetPointerTint(Renderer renderer, Color color, MaterialPropertyBlock properties)
+        {
             renderer.GetPropertyBlock(properties);
             properties.SetColor("_BaseColor", color);
             properties.SetColor("_Color", color);

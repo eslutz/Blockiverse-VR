@@ -134,6 +134,11 @@ namespace Blockiverse.Gameplay
             pendingColliderRebuilds.Count + pendingFluidColliderRebuilds.Count + pendingFoliageColliderRebuilds.Count;
         public int PendingVisualRebuildCount => rebuildQueue?.Count ?? 0;
 
+        // Zero means unpublished. The solid revision advances only after the
+        // corresponding cook (or immediately if the layer needs no collision).
+        public (long generation, long visual, long solid) ChunkRevisions(ChunkCoordinate chunk) =>
+            rebuildQueue?.Revisions(chunk) ?? default;
+
         // Maximum MeshCollider rebakes performed per RebuildDirty call and per frame.
         public int ColliderRebuildBudget { get; set; } = DefaultColliderRebuildBudget;
         public int VisualRebuildBudget { get; set; } = DefaultVisualRebuildBudget;
@@ -294,9 +299,15 @@ namespace Blockiverse.Gameplay
                         var chunk = new ChunkCoordinate(x, y, z);
                         if (!world.Contains(new BlockPosition(x * world.ChunkSize, y * world.ChunkSize, z * world.ChunkSize)))
                             continue;
-                        // Claim the chunk out of the dirty queue so the later incremental drain
-                        // does not rebuild it a second time.
-                        rebuildQueue.ClearDirty(chunk);
+                        // Include only supports of the landing area. These can
+                        // cross the edge of the eager bake under a tree crown.
+                        while (rebuildQueue.TakeSupport(chunk, out var support))
+                        {
+                            RebuildChunk(support);
+                            bakedChunks++;
+                        }
+                        if (!rebuildQueue.ClearDirty(chunk) && rebuildQueue.Revisions(chunk).visual != 0)
+                            continue;
                         RebuildChunk(chunk);
                         bakedChunks++;
                     }
@@ -377,6 +388,7 @@ namespace Blockiverse.Gameplay
             if (world.IsChunkEmpty(chunk))
             {
                 ReleaseChunkObject(chunk);
+                rebuildQueue.Published(chunk, false);
                 return 0;
             }
 
@@ -395,6 +407,7 @@ namespace Blockiverse.Gameplay
             if (meshData.FaceCount == 0 && fluidData.FaceCount == 0 && foliageData.FaceCount == 0)
             {
                 ReleaseChunkObject(chunk);
+                rebuildQueue.Published(chunk, false);
                 return 0;
             }
 
@@ -423,7 +436,8 @@ namespace Blockiverse.Gameplay
             // Still queue when the collider holds stale geometry that must be cleared (e.g. the
             // last solid block in the chunk was mined out, leaving only fluid behind).
             MeshCollider solidCollider = chunkObject.GetComponent<MeshCollider>();
-            if (meshData.FaceCount > 0 || (solidCollider != null && solidCollider.sharedMesh != null))
+            bool needsCook = meshData.FaceCount > 0 || (solidCollider != null && solidCollider.sharedMesh != null);
+            if (needsCook)
                 pendingColliderRebuilds.Enqueue(chunk);
             else
                 pendingColliderRebuilds.Remove(chunk);
@@ -440,6 +454,7 @@ namespace Blockiverse.Gameplay
                 fluidData.TriangleCount + foliageData.TriangleCount;
             chunkTriangleCounts[chunk] = triangleCount;
             totalTriangleCount += triangleCount - previousTriangleCount;
+            rebuildQueue.Published(chunk, needsCook);
 
             return triangleCount;
         }
@@ -675,6 +690,7 @@ namespace Blockiverse.Gameplay
                 rebuildQueue?.ClearDirty(chunk);
                 ReleaseChunkObject(chunk);
             }
+            rebuildQueue?.ForgetColumn(chunkX, chunkZ);
             // Neighbours still loaded were meshed with their shared faces culled against this
             // column, and may carry light from its emitters. Rebuild them against what remains;
             // MarkColumn skips this column now that it is gone.
@@ -785,13 +801,14 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        static void CookNext(ChunkWorkQueue queue, Dictionary<ChunkCoordinate, GameObject> targets,
+        void CookNext(ChunkWorkQueue queue, Dictionary<ChunkCoordinate, GameObject> targets,
             Dictionary<ChunkCoordinate, Mesh> collisionMeshes = null, ChunkCoordinate? focus = null)
         {
             var chunk = queue.Dequeue(focus);
             if (!targets.TryGetValue(chunk, out var target) || target == null) return;
             var mesh = collisionMeshes == null ? target.GetComponent<MeshFilter>().sharedMesh : collisionMeshes[chunk];
             AssignColliderMesh(target.GetComponent<MeshCollider>(), mesh);
+            if (queue == pendingColliderRebuilds) rebuildQueue.Cooked(chunk);
         }
 
         // A chunk renderer carries one material normally, two when the chunk holds leaves (submesh

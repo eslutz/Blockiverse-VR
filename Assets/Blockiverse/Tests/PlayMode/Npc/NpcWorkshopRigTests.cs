@@ -1,6 +1,7 @@
 using System.Collections;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
+using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -9,6 +10,156 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class NpcWorkshopRigTests
     {
+        [Test]
+        public void WalkingAnimalClearanceEnclosesAllAuthoredLongitudinalBounds()
+        {
+            foreach (NpcKind kind in System.Enum.GetValues(typeof(NpcKind)))
+            {
+                if (NpcCatalog.Get(kind).Family != NpcFamily.Land) continue;
+                var shape = new NpcFootprint(kind, NpcAction.Idle);
+                for (int lod = 0; lod < 3; lod++)
+                {
+                    var bounds = new NpcRigArt(kind, 0, lod).Mesh.bounds;
+                    float half = shape.Horizontal ? shape.Length * .5f : .5f;
+                    Assert.That(bounds.min.z, Is.GreaterThanOrEqualTo(shape.Forward - half), $"{kind} rear LOD {lod}");
+                    Assert.That(bounds.max.z, Is.LessThanOrEqualTo(shape.Forward + half), $"{kind} front LOD {lod}");
+                }
+            }
+        }
+
+        [TestCase(NpcKind.Nell)]
+        [TestCase(NpcKind.Lamptender)]
+        public void ResidentsReachTheBedBeforeRecliningAndHoverLeavesGroundedPropsStill(NpcKind kind)
+        {
+            var actor = new NpcRig(null);
+            try
+            {
+                actor.SetModel(new NpcRigArt(kind, 0, 0));
+                var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 77);
+                var approach = new BlockPosition(2, 1, 3);
+                world.SetBlock(new BlockPosition(3, 1, 3), BlockRegistry.WoodenBed);
+                world.SetBlock(new BlockPosition(3, 1, 4), BlockRegistry.WoodenBedFoot);
+                var awake = new NpcView(1, kind, approach, NpcAction.Idle, 2, 0, 10, 0);
+                var asleep = new NpcView(1, kind, approach, NpcAction.Sleep, 2, 0, 10, 0, furniture: 2);
+                actor.UpdateView(awake, 0, world, 0);
+                actor.UpdateView(asleep, 1, world, 20);
+                for (int i = 0; i <= 60; ++i)
+                {
+                    actor.Animate(1 + i / 60f, 1 / 60f);
+                    if (i < 15) Assert.That(actor.Root.up.y, Is.GreaterThan(.99f));
+                    Assert.That(actor.HeadPosition.z, Is.GreaterThan(3.14f), $"Headboard at frame {i}");
+                }
+                Assert.That(actor.Root.position.y, Is.EqualTo(1.65f).Within(.015f));
+                Assert.That(Vector3.Dot(actor.Root.up, Vector3.back), Is.GreaterThan(.99f));
+                var bones = actor.Skin.bones;
+                foreach (var joint in new[] { NpcRigArt.Joint.LeftWrist, NpcRigArt.Joint.RightWrist })
+                    Assert.That(bones[(int)joint].position.y, Is.LessThan(actor.Root.position.y + .26f));
+                var prop = actor.Root.GetComponentInChildren<MeshRenderer>();
+                Assert.That(prop, Is.Not.Null);
+                Assert.That(prop.bounds.min.y, Is.EqualTo(1.01f).Within(.01f));
+                if (kind == NpcKind.Lamptender)
+                    Assert.That(prop.bounds.size.y, Is.LessThan(Mathf.Max(prop.bounds.size.x, prop.bounds.size.z)));
+                var point = prop.bounds.center;
+                var head = actor.HeadPosition;
+                actor.Attend(kind, actor.Root.position + Vector3.right, 2.1f, .5f, NpcMood.Angry, true, true, .02f);
+                Assert.That(actor.HeadPosition, Is.EqualTo(head));
+                Assert.That(prop.bounds.center, Is.EqualTo(point));
+                actor.UpdateView(awake, 3, world, 60);
+                actor.Animate(3.2f, .2f);
+                Assert.That(actor.Root.position.x, Is.GreaterThan(3f), "Should rise before leaving the bed");
+                actor.Animate(3.6f, .4f);
+                Assert.That(actor.Root.up.y, Is.GreaterThan(.99f));
+                Assert.That(actor.Root.position.x, Is.EqualTo(2.5f).Within(.01f));
+                Assert.That(prop.transform.localPosition.sqrMagnitude, Is.LessThan(.00001f));
+            }
+            finally { Object.Destroy(actor.Root.gameObject); }
+        }
+
+        [Test]
+        public void TalkTopicsHoverAndLeaveKeepFeetPlantedAndSeatedPropsOnTheSurface()
+        {
+            var actor = new NpcRig(null);
+            try
+            {
+                const NpcKind kind = NpcKind.Nell;
+                actor.SetModel(new NpcRigArt(kind, 0, 0));
+                var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 77);
+                var feet = new BlockPosition(2, 1, 2);
+                world.SetBlock(new BlockPosition(3, 1, 2), BlockRegistry.Bench);
+                var viewer = new Vector3(4, 2.4f, 3);
+                foreach (bool seated in new[] { false, true })
+                {
+                    byte furniture = seated ? (byte)2 : (byte)0;
+                    var normal = new NpcView(1, kind, feet, seated ? NpcAction.Sit : NpcAction.Idle,
+                        0, 0, 10, 0, furniture: furniture);
+                    actor.UpdateView(normal, 0, world, 0);
+                    actor.Animate(1, 1);
+                    var root = actor.Root.position;
+                    var rotation = actor.Root.rotation;
+                    var prop = actor.Root.GetComponentInChildren<MeshRenderer>();
+                    var anchor = prop.bounds.center;
+                    for (int i = 0; i < 90; ++i)
+                    {
+                        float t = 1 + i / 72f;
+                        bool talking = i >= 25 && i < 65;
+                        var sample = talking && !seated ? new NpcView(1, kind, feet, NpcAction.Talk, 2, 0, 10, 0) : normal;
+                        actor.UpdateView(sample, t, world, 20 + i / 4);
+                        actor.Move(t, 1 / 72f);
+                        if (talking)
+                            actor.Converse(kind, viewer, t, .4f, NpcMood.Grateful,
+                                i < 45 ? "nod" : "wave", .7f, 1 / 72f);
+                        else if (i < 25)
+                            actor.Attend(kind, viewer, t, .4f, NpcMood.Calm, true, false, 1 / 72f);
+                        else actor.PoseBody(t, 1 / 72f);
+                        Assert.That(actor.Root.position, Is.EqualTo(root));
+                        Assert.That(Quaternion.Angle(rotation, actor.Root.rotation), Is.LessThan(.01f));
+                        if (seated) Assert.That(Vector3.Distance(anchor, prop.bounds.center), Is.LessThan(.001f));
+                    }
+                    TestContext.Progress.WriteLine($"Talk feet={feet} displayed={root} aim={viewer} seated={seated} " +
+                        $"prop={prop.transform.parent.name} anchor={anchor} hz=72 frames=90");
+                }
+            }
+            finally { Object.Destroy(actor.Root.gameObject); }
+        }
+
+        [Test]
+        public void KateSwingsBothArmsAndTracksAuthoritativeCadenceAcrossRepeatedSamples()
+        {
+            var actor = new NpcRig(null);
+            try
+            {
+                const NpcKind kind = NpcKind.Kate;
+                actor.SetModel(new NpcRigArt(kind, 0, 0));
+                NpcView Step(int z) => new(1, kind, new BlockPosition(3, 1, z), NpcAction.Walk, 0, 0, 10, 0);
+                actor.UpdateView(Step(1), 0, sampleTick: 0);
+                actor.UpdateView(Step(2), .6f, sampleTick: 12);
+                actor.Animate(1.2f, .6f);
+                var bones = actor.Skin.bones;
+                var left = bones[(int)NpcRigArt.Joint.LeftArm];
+                var right = bones[(int)NpcRigArt.Joint.RightArm];
+                var arms = Vector2.zero;
+                var startLeft = left.localRotation;
+                var startRight = right.localRotation;
+                int contacts = 0;
+                for (int i = 0; i <= 36; i++)
+                {
+                    float t = 1.2f + i / 60f;
+                    actor.UpdateView(Step(3), t, sampleTick: 24);
+                    actor.Animate(t, 1 / 60f);
+                    if (actor.StepContact) contacts++;
+                    arms.x = Mathf.Max(arms.x, Quaternion.Angle(startLeft, left.localRotation));
+                    arms.y = Mathf.Max(arms.y, Quaternion.Angle(startRight, right.localRotation));
+                    Assert.That(actor.Root.position.z, Is.EqualTo(2.5f + i / 36f).Within(.001f));
+                }
+                Assert.That(arms.x, Is.GreaterThan(10));
+                Assert.That(arms.y, Is.GreaterThan(10));
+                Assert.That(contacts, Is.EqualTo(2));
+                TestContext.Progress.WriteLine($"Kate cell={Step(3).Feet} root={actor.Root.position} gait=1.67m/s " +
+                    $"age=0.6s arms={arms} contacts={contacts}");
+            }
+            finally { Object.Destroy(actor.Root.gameObject); }
+        }
+
         [TestCase(NpcKind.Bram, NpcRigArt.Joint.RightWrist, "Flint mallet")]
         [TestCase(NpcKind.Clara, NpcRigArt.Joint.LeftWrist, "Glass tongs")]
         public void PhysicalToolsFollowTheFreeWristAndRecycle(NpcKind kind, NpcRigArt.Joint hand, string name)

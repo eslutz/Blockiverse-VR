@@ -167,6 +167,8 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            showPins.clicked += OpenPins;
+            backFromPins.clicked += ClosePins;
             tiles[0].clicked += FirstTile;
             tiles[1].clicked += SecondTile;
             tiles[2].clicked += MenuTile;
@@ -189,6 +191,8 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            if (showPins != null) showPins.clicked -= OpenPins;
+            if (backFromPins != null) backFromPins.clicked -= ClosePins;
             if (tiles[0] != null) tiles[0].clicked -= FirstTile;
             if (tiles[1] != null) tiles[1].clicked -= SecondTile;
             if (tiles[2] != null) tiles[2].clicked -= MenuTile;

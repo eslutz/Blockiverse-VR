@@ -8,7 +8,9 @@ using Blockiverse.Voxel;
 using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -19,6 +21,124 @@ namespace Blockiverse.Tests.PlayMode
     public sealed partial class NpcVisitCardRayClickPlayModeTests
     {
         [UnityTest, Timeout(300000)]
+        public IEnumerator BothHandsEatOnceOnDeliberateApproachAndNeverThroughTrackingLossOrPanels() =>
+            WithTrackedHands(false, Role.Right, true, MouthGesture, platform: true);
+
+        IEnumerator MouthGesture(CardVisit right, XRController other)
+        {
+            var left = OtherHand(right, other);
+            var bridge = Find<BlockiverseCreativeInputBridge>();
+            var vitals = right.Sync.GetComponent<SurvivalVitalsRuntime>().SurvivalVitals;
+            var head = right.Rig.HeadPoseDriver;
+            var originalTracking = head.trackingStateInput;
+            // Keep the desktop head position fixed. Give the pose driver a
+            // synthetic 6DoF validity channel independent of either controller.
+            var hmd = InputSystem.AddDevice<XRHMD>();
+            InputState.Change(hmd.deviceRotation, Quaternion.identity);
+            InputState.Change(hmd.devicePosition, right.Head.localPosition);
+            var tracking = new InputAction(type: InputActionType.PassThrough, binding: "<XRHMD>/trackingState");
+            tracking.Enable();
+            var previousRestore = restore;
+            restore = () =>
+            {
+                head.trackingStateInput = originalTracking;
+                tracking.Dispose();
+                InputSystem.RemoveDevice(hmd);
+                previousRestore();
+            };
+            head.trackingStateInput = new InputActionProperty(tracking);
+            Press(hmd.isTracked);
+            InputState.Change(hmd.trackingState, 3);
+            foreach (var holding in new[] { left, right })
+            {
+                bool leftHand = holding.PressingHand == Role.Left;
+                var supply = new Inventory(ItemRegistry.Default);
+                supply.SetSlot(0, new ItemStack(ItemId.BerryCluster, 6));
+                supply.SetSlot(1, new ItemStack(ItemId.WorkPlank, 3));
+                supply.Equip(leftHand, 0);
+                supply.Equip(!leftHand, 1);
+                right.Sync.RestoreLocalInventory(supply, 1);
+                vitals.RestoreFrom(1, vitals.Max, vitals.Max);
+                int Count() => right.Sync.LocalInventory.GetSlot(0).Count;
+                Vector3? Food() => bridge.ReadAim(holding.PressingHand).FoodContact;
+                void Reach(bool near)
+                {
+                    var offset = near ? new Vector3(0, -.13f, .05f) : new Vector3(leftHand ? -.16f : .16f, -.2f, .45f);
+                    SetGripPose(holding, right.Head.TransformPoint(offset), right.Head.rotation);
+                }
+                var freeHand = leftHand ? right : left;
+                SetGripPose(freeHand, right.Head.TransformPoint(new Vector3(leftHand ? .35f : -.35f, -.45f, .2f)), right.Head.rotation);
+                Reach(false);
+                yield return Until(() => Food().HasValue, () => $"a tracked food contact on {holding.PressingHand}, " +
+                    $"gate={right.Sync.CanEatHeldFood(leftHand)}, panel={right.Rig.PanelOwnsInput}, " +
+                    $"belt={right.Rig.BeltAvailable}, slot={right.Sync.HandSlot(leftHand)}");
+                yield return null;
+                UIDocument hint = null;
+                foreach (var doc in Object.FindObjectsByType<UIDocument>())
+                {
+                    var label = doc.rootVisualElement?.Q<Label>("bv-held-food");
+                    if (label == null || label.parent.style.display.value != DisplayStyle.Flex) continue;
+                    Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));
+                    Assert.That(label.text, Is.Not.Empty);
+                    hint = doc;
+                    break;
+                }
+                Assert.That(hint, Is.Not.Null);
+                Assert.That(hint.GetComponent<Collider>(), Is.Null);
+                Assert.That(Vector3.Dot(hint.transform.position - Food().Value, right.Head.forward), Is.EqualTo(0).Within(.003f));
+                Reach(true);
+                yield return null;
+                Reach(false);
+                yield return null;
+                yield return null;
+                Assert.That(Count(), Is.EqualTo(6), "A brush is not a deliberate bite.");
+                Reach(true);
+                string State() => $"{holding.PressingHand}, contact={Food()}, count={Count()}, " +
+                    $"gate={right.Sync.CanEatHeldFood(leftHand)}, panel={right.Rig.PanelOwnsInput}, " +
+                    $"belt={right.Rig.BeltAvailable}, slot={right.Sync.HandSlot(leftHand)}, " +
+                    $"hand={right.Head.InverseTransformPoint(holding.Hand.position)}, hunger={vitals.Hunger}";
+                yield return Until(() => Count() == 5, () => $"one bite from {State()}");
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(Count(), Is.EqualTo(5), "Dwell must disarm until withdrawal.");
+                Assert.That(vitals.Hunger, Is.GreaterThan(1));
+                Assert.That(right.Rig.PointerHand, Is.EqualTo(Role.Right));
+
+                Reach(false);
+                yield return null;
+                yield return null;
+                Reach(true);
+                Press(holding.Trigger);
+                yield return null;
+                Release(holding.Trigger);
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(Count(), Is.EqualTo(4), "Trigger takes priority over the gesture.");
+                Reach(false);
+                yield return null;
+                yield return null;
+                InputState.Change(holding.Device.trackingState, 2);
+                Reach(true);
+                yield return null;
+                yield return null;
+                InputState.Change(holding.Device.trackingState, 3);
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(Count(), Is.EqualTo(4), "Tracking recovery cannot arm at the mouth.");
+
+                Reach(false);
+                yield return null;
+                yield return null;
+                right.Menu.OpenInventoryScreen();
+                yield return Until(() => Find<InventoryScreenController>().AcceptsInput, () => "Pack to suppress a gesture");
+                Reach(true);
+                yield return new WaitForSecondsRealtime(.5f);
+                Assert.That(Count(), Is.EqualTo(4));
+                Assert.That(Food(), Is.Null);
+                yield return PointAndClick(right, Find<InventoryScreenController>(), "bv-close");
+                yield return Until(() => BlockiverseRuntimeState.AllowWorldInput, () => "gameplay after Pack");
+                Reach(false);
+            }
+        }
+
+        [UnityTest, Timeout(300000)]
         public IEnumerator EitherOffhandCanEatOnceOrTransferFocusWithoutActingThroughAMenu() =>
             WithTrackedHands(false, Role.Right, true, OffhandFood, platform: true);
 
@@ -28,7 +148,7 @@ namespace Blockiverse.Tests.PlayMode
             var rig = right.Rig;
             var sync = right.Sync;
             var bridge = Find<BlockiverseCreativeInputBridge>();
-            var vitals = Find<SurvivalVitalsRuntime>().SurvivalVitals;
+            var vitals = right.Sync.GetComponent<SurvivalVitalsRuntime>().SurvivalVitals;
             var pack = Find<InventoryScreenController>();
             foreach (var holding in new[] { left, right })
             {
@@ -202,7 +322,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return Launch();
             yield return Click(first, wrist, "bv-tile-0");
             yield return Click(first, bag, "bv-pack-slot-34");
-            yield return Click(first, bag, "bv-pack-slot-34");
+            yield return Click(first, bag, first.PressingHand == Role.Left ? "bv-equip-left" : "bv-equip-right");
             Assert.That(sync.EquippedItem, Is.EqualTo(new ItemStack(ItemId.ClayLump, 3)));
             Assert.That(sync.LocalInventory.GetSlot(43).IsEmpty, Is.True);
             Count("Hold backpack item", 4);
@@ -229,7 +349,7 @@ namespace Blockiverse.Tests.PlayMode
             Count("Load kiln with two full stacks", 3);
             yield return Close(first, kiln, "bv-station-close");
 
-            var vitals = Find<SurvivalVitalsRuntime>().SurvivalVitals;
+            var vitals = sync.GetComponent<SurvivalVitalsRuntime>().SurvivalVitals;
             vitals.RestoreFrom(1, vitals.Max, vitals.Max);
             Supply((43, ItemId.BerryCluster, 2), (0, ItemId.BerryCluster, 2));
             Begin();

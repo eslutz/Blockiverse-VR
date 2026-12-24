@@ -1,4 +1,5 @@
 using Blockiverse.Core;
+using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using UnityEngine;
 
@@ -131,7 +132,50 @@ namespace Blockiverse.Gameplay
         public float SplashSamplerRate => samplerTargetRate;
 
         BlockiverseWaterView water;
-        ParticleSystem.Particle[] sampleBuffer;
+        ParticleSystem.Particle[] buffer;
+        VoxelSkyLightMap columns;
+        BlockiverseLightingCycleController cycle;
+        enum Layer { Falling, CollisionSample, Impact }
+
+        public void BindColumns(VoxelSkyLightMap map, BlockiverseLightingCycleController lighting = null)
+        {
+            columns = map;
+            cycle = lighting;
+        }
+
+        // The sparse collision sampler also draws its drops. Apply the same
+        // light and shelter rules to both streams in one pass per system.
+        void ProcessParticles(ParticleSystem system, Layer layer)
+        {
+            bool sample = layer == Layer.CollisionSample;
+            bool impact = layer == Layer.Impact;
+            if (columns == null && (!sample || water == null)) return;
+            if (system == null || system.particleCount == 0) return;
+            buffer ??= new ParticleSystem.Particle[MaxLiveParticles];
+            int count = system.GetParticles(buffer);
+            bool changed = false;
+            var medium = cycle != null ? cycle.Medium : WorldMediumSample.Daylight;
+            Color tint = system.main.startColor.color;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 p = buffer[i].position;
+                if ((sample && water != null && water.EmitSurfaceContact(p, rain: true)) ||
+                    (!impact && columns != null && columns.StopsPrecipitation(p.x, p.y, p.z)))
+                {
+                    buffer[i].remainingLifetime = -1f;
+                    changed = true;
+                    continue;
+                }
+                if (columns == null) continue;
+                var cell = new BlockPosition(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y + .02f), Mathf.FloorToInt(p.z));
+                Color32 lit = medium.ParticleTint(tint, columns.SkyTransmittance(cell), impact);
+                Color32 previous = buffer[i].startColor;
+                if (previous.r == lit.r && previous.g == lit.g && previous.b == lit.b && previous.a == lit.a) continue;
+                buffer[i].startColor = lit;
+                changed = true;
+            }
+            if (changed) system.SetParticles(buffer, count);
+        }
 
         public void SetViewer(Transform target)
         {
@@ -231,6 +275,9 @@ namespace Blockiverse.Gameplay
                 return;
             }
 
+            ProcessParticles(particles, Layer.Falling);
+            ProcessParticles(splashParticles, Layer.Impact);
+
             // Starting snow must never wake the rain collision sampler.
             if (!particles.isPlaying)
                 particles.Play(withChildren: false);
@@ -250,25 +297,8 @@ namespace Blockiverse.Gameplay
                 else if (!samplerShouldPlay && samplerParticles.isPlaying)
                     samplerParticles.Stop(withChildren: false, ParticleSystemStopBehavior.StopEmitting);
 
-                if (water != null && samplerParticles.particleCount > 0)
-                    CatchWaterImpacts();
+                ProcessParticles(samplerParticles, Layer.CollisionSample);
             }
-        }
-
-        void CatchWaterImpacts()
-        {
-            sampleBuffer ??= new ParticleSystem.Particle[MaxLiveSplashes];
-            int count = samplerParticles.GetParticles(sampleBuffer);
-            bool changed = false;
-            for (int i = 0; i < count; i++)
-            {
-                if (!water.EmitSurfaceContact(sampleBuffer[i].position, rain: true))
-                    continue;
-                sampleBuffer[i].remainingLifetime = -1f;
-                changed = true;
-            }
-            if (changed)
-                samplerParticles.SetParticles(sampleBuffer, count);
         }
 
         void ApplyKind(PrecipitationKind kind, float intensity)

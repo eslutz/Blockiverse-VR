@@ -2058,10 +2058,18 @@ namespace Blockiverse.Tests.EditMode
             {
                 WeatherTicksInState = 432,
                 WeatherRngState = 48879u,
+                Calendar = new CalendarState
+                {
+                    Kind = WorldCalendar.Legacy, HasControls = true, Phase = .93f, Scale = 0, Fraction = .625d
+                },
                 PlayerState = new SavedPlayerState
                 {
                     PositionX = 12.5f, PositionY = 33f, PositionZ = 64.25f, YawDegrees = 90f,
-                    Health = 73, Hunger = 41, Thirst = 28, Stamina = 66
+                    Health = 73, Hunger = 41, Thirst = 28, Stamina = 66,
+                    Progress = new SurvivalVitalsProgress
+                    {
+                        Recorded = true, AirTicks = 36, AirCapacity = 900, HungerQuarters = 119, ThirstQuarters = 2121
+                    }
                 },
                 Saplings = new[] { new VxlwSaplingProgress { X = 1, Y = 2, Z = 3, AccumulatedTicks = 600 } },
                 WildRegrowth = new[] { new VxlwWildRegrowthMarker { CanonicalId = "thornbrush", X = 4, Y = 5, Z = 6, RegrowAfterTick = 48000, AttemptsLeft = 3 } },
@@ -2101,6 +2109,8 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(data.PlayerState.Hunger, Is.EqualTo(41));
                 Assert.That(data.PlayerState.Thirst, Is.EqualTo(28));
                 Assert.That(data.PlayerState.Stamina, Is.EqualTo(66));
+                Assert.That(data.PlayerState.Progress, Is.EqualTo(extras.PlayerState.Progress));
+                Assert.That(data.Calendar, Is.EqualTo(extras.Calendar));
 
                 Assert.That(data.Saplings, Has.Length.EqualTo(1));
                 Assert.That(data.Saplings[0].X, Is.EqualTo(1));

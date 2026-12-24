@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Survival;
@@ -11,7 +12,7 @@ using Role = Blockiverse.Core.BlockiverseControllerRole;
 
 namespace Blockiverse.UI
 {
-    // The status band and the thirteen targets share one world-space document.
+    // The passive status band, launcher and pin details share one world-space document.
     public sealed partial class HotbarStripController
     {
         readonly WristLauncher launcher = new();
@@ -29,6 +30,7 @@ namespace Blockiverse.UI
         CreativeHotbar blocks;
         VisualElement popup, vitalsBand;
         Label clock, pin, flight;
+        int lastAirPercent = -1;
         JournalSymbol sun;
         float refreshAt;
         int lastMinute = -1, lastBiome = -1;
@@ -59,6 +61,18 @@ namespace Blockiverse.UI
             clock = Require<Label>(root, "bv-day-time", ref found);
             sun = Require<JournalSymbol>(root, "bv-day-symbol", ref found);
             pin = Require<Label>(root, "bv-pin", ref found);
+            showPins = Require<Button>(root, "bv-pins-show", ref found);
+            backFromPins = Require<Button>(root, "bv-pins-back", ref found);
+            pinList = Require<ListView>(root, "bv-pins-list", ref found);
+            if (pinList != null)
+            {
+                pinList.selectionType = SelectionType.None;
+                pinList.fixedItemHeight = 70;
+                pinList.virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight;
+                pinList.makeItem = () => new PinLine(this);
+                pinList.bindItem = (element, index) => ((PinLine)element).Bind(pinLines[index]);
+                pinList.itemsSource = pinLines;
+            }
             for (int i = 0; i < 4; i++)
             {
                 values[i] = Require<Label>(root, $"bv-value-{i}", ref found);
@@ -78,6 +92,7 @@ namespace Blockiverse.UI
 
         void Dismiss()
         {
+            ClosePins();
             Source?.SetWristPointer(null);
             launcher.Close();
             popup?.AddToClassList("hb-closed");
@@ -146,14 +161,8 @@ namespace Blockiverse.UI
                 RefreshPin();
             }
             if (!creative && survivalSync != null && survivalSync.RecipePin.HasPin &&
-                (pinRevision != survivalSync.StationRevision || Time.unscaledTime >= nextPinScan) &&
-                CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var pinned))
-            {
-                var context = survivalSync.RecipeContext(pinned);
-                if (context != pinContext) WritePin(pinned, context);
-                pinRevision = survivalSync.StationRevision;
-                nextPinScan = Time.unscaledTime + CraftingScreenController.StationScanIntervalSeconds;
-            }
+                (pinRevision != survivalSync.StationRevision || Time.unscaledTime >= nextPinScan))
+                UpdatePins(false);
             tiles[1].SetEnabled(creative ? MenuController.CanOpenTools : survivalSync != null && survivalSync.Journal != null);
             if (creative)
                 flight.text = MenuController.Flying
@@ -173,25 +182,33 @@ namespace Blockiverse.UI
             if (time == null || world.World == null) { clock.text = string.Empty; return; }
             var position = CreativeInteractionController.ToBlockPosition(head.position);
             int biome = world.BiomeIndexAt(position.X, position.Z);
-            long day = time.TotalElapsedTicks / WorldConstants.TicksPerDay + 1;
+            long day = time.DayIndex + 1;
             int minutes = WorldTimeClock.ClockMinutes(time.NormalizedTime);
-            if (lastDay == day && lastMinute == minutes && lastBiome == biome) return;
+            var breath = creative || vitals == null ? null : vitals.SurvivalVitalsView;
+            int air = breath != null && breath.AirTicks < breath.AirCapacity
+                ? Mathf.CeilToInt(100f * breath.AirTicks / breath.AirCapacity) : -1;
+            if (lastDay == day && lastMinute == minutes && lastBiome == biome && lastAirPercent == air) return;
+            lastAirPercent = air;
             lastDay = day;
             lastMinute = minutes;
             lastBiome = biome;
-            SetReading(time.TotalElapsedTicks, time.NormalizedTime,
-                creative ? null : SurvivalBiomeResolver.CanonicalIdForBiomeIndex(biome));
+            SetDayReading(day, time.NormalizedTime,
+                creative ? null : SurvivalBiomeResolver.CanonicalIdForBiomeIndex(biome), air);
         }
 
         public void SetReading(long elapsed, float normalized, string location)
+            => SetDayReading(elapsed / WorldConstants.TicksPerDay + 1, normalized, location);
+
+        void SetDayReading(long day, float normalized, string location, int air = -1)
         {
-            long day = elapsed / WorldConstants.TicksPerDay + 1;
             int minutes = WorldTimeClock.ClockMinutes(normalized);
             string stamp = $"{minutes / 60:00}:{minutes % 60:00}";
-            clock.text = string.IsNullOrEmpty(location)
+            clock.text = air < 0 && string.IsNullOrEmpty(location)
                 ? UiText.Get("ui.journal.day", ("day", day), ("time", stamp))
                 : UiText.Get("ui.journal.day_biome", ("day", day), ("time", stamp),
-                    ("biome", BlockiverseLocalization.DisplayNameForCanonicalId(location)));
+                    ("biome", air < 0 ? BlockiverseLocalization.DisplayNameForCanonicalId(location) :
+                        UiText.Get("ui.wrist.breath", ("percent", air))));
+            clock.EnableInClassList("hb-low", air >= 0 && air <= 25);
             sun.Symbol = WorldTimeClock.IsDay(normalized) ? JournalSymbol.Mark.Sun : JournalSymbol.Mark.Moon;
         }
 
@@ -209,25 +226,132 @@ namespace Blockiverse.UI
         public static string FormatVital(int count, bool urgent) =>
             (urgent ? "!" : "") + UiText.Get("ui.journal.vital", ("count", count));
 
-        (CraftingStation Nearby, SmeltingStationModel Model, int Version) pinContext;
+        Button showPins, backFromPins;
+        ListView pinList;
+        bool pinsOpen;
+        readonly List<RecipePinRequirement> demand = new();
+        readonly List<(ItemId Output, string Title, string Detail)> pinLines = new();
+        readonly List<(CraftingStation Nearby, SmeltingStationModel Model, int Version)> pinContexts = new();
         int pinRevision;
         float nextPinScan;
 
-        void RefreshPin()
+        sealed class PinLine : VisualElement
         {
-            if (pin == null || !launcher.Open) return;
-            pin.text = string.Empty;
-            if (Creative || inventory == null || survivalSync == null || !survivalSync.RecipePin.HasPin ||
-                !CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var recipe)) return;
-            WritePin(recipe, survivalSync.RecipeContext(recipe));
-            pinRevision = survivalSync.StationRevision;
-            nextPinScan = Time.unscaledTime + CraftingScreenController.StationScanIntervalSeconds;
+            readonly Label title = new(), detail = new();
+            readonly Button unpin = new();
+            readonly UiBoundAction<ItemId> action;
+            ItemId output;
+
+            internal PinLine(HotbarStripController owner)
+            {
+                AddToClassList("hb-pins-row");
+                var copy = new VisualElement { pickingMode = PickingMode.Ignore };
+                copy.AddToClassList("hb-pins-copy");
+                title.AddToClassList("hs-semibold");
+                detail.AddToClassList("hb-pins-detail");
+                copy.Add(title);
+                copy.Add(detail);
+                Add(copy);
+                unpin.AddToClassList("hs-button");
+                unpin.AddToClassList("hb-pins-action");
+                Add(unpin);
+                action = new(unpin, () => owner.Unpin(output));
+            }
+
+            internal void Bind((ItemId Output, string Title, string Detail) line)
+            {
+                output = line.Output;
+                action.Bind(output);
+                title.text = line.Title;
+                detail.text = line.Detail;
+                unpin.name = "bv-unpin-" + output.Value;
+                unpin.text = UiText.Get("ui.journal.unpin");
+                unpin.style.display = output.IsNone ? DisplayStyle.None : DisplayStyle.Flex;
+            }
         }
 
-        void WritePin(CraftingRecipe recipe, (CraftingStation Nearby, SmeltingStationModel Model, int Version) context)
+        void Unpin(ItemId output)
         {
-            pinContext = context;
-            pin.text = PinSummary(inventory, recipe, itemRegistry, pinContext.Nearby, pinContext.Model);
+            if (launcher.Open && pinsOpen && survivalSync != null && survivalSync.RecipePin.Unpin(output))
+                PlayFeedback(BlockiverseAudioCue.UiUnpin);
+        }
+
+        void OpenPins()
+        {
+            if (!launcher.Open || survivalSync == null || !survivalSync.RecipePin.HasPin) return;
+            pinsOpen = true;
+            popup.AddToClassList("hb-pins-open");
+            RefreshPin();
+            RefreshInputCollider();
+        }
+
+        void ClosePins()
+        {
+            if (!pinsOpen) return;
+            pinsOpen = false;
+            popup?.RemoveFromClassList("hb-pins-open");
+            RefreshInputCollider();
+        }
+
+        void RefreshPin() => UpdatePins(true);
+
+        void UpdatePins(bool force)
+        {
+            if (pin == null || !launcher.Open) return;
+            if (Creative || inventory == null || survivalSync == null || !survivalSync.RecipePin.HasPin)
+            {
+                pin.text = string.Empty;
+                popup.RemoveFromClassList("hb-has-pins");
+                ClosePins();
+                return;
+            }
+            var pins = survivalSync.RecipePin;
+            var outputs = pins.Outputs;
+            pinRevision = survivalSync.StationRevision;
+            nextPinScan = Time.unscaledTime + CraftingScreenController.StationScanIntervalSeconds;
+            if (pinContexts.Count != outputs.Count)
+            {
+                pinContexts.Clear();
+                for (int i = 0; i < outputs.Count; i++) pinContexts.Add(default);
+                force = true;
+            }
+
+            CraftingStationSet? nearby = null;
+            if (world != null && world.World != null && survivalSync.RecipeOrigin is { } origin)
+                nearby = StationProximity.ScanNearby(world.World, origin);
+            for (int i = 0; i < outputs.Count; i++)
+            {
+                var context = survivalSync.RecipeContext(CraftingRecipeBook.Default.GetByOutput(outputs[i]), nearby);
+                force |= pinContexts[i] != context;
+                pinContexts[i] = context;
+            }
+            if (!force) return;
+
+            popup.AddToClassList("hb-has-pins");
+            showPins.text = UiText.Get("ui.pins.count", ("count", outputs.Count));
+            backFromPins.text = UiText.Get("ui.pins.back");
+            pins.GetRequirements(inventory, demand, pinContexts);
+            string summary = string.Empty;
+            pinLines.Clear();
+            foreach (var entry in demand)
+            {
+                if (entry.IsSatisfied) continue;
+                string line = $"{entry.Needed - entry.Have} {itemRegistry.Get(entry.ItemId).Name}";
+                if (pinsOpen) pinLines.Add((ItemId.None, line, string.Empty));
+                if (summary.Length < 20) summary += (summary.Length == 0 ? "" : ", ") + line;
+            }
+            if (pinLines.Count > 0) pinLines.Insert(0, (ItemId.None, UiText.Get("ui.pins.total"), string.Empty));
+            string first = string.Empty;
+            for (int i = 0; i < (pinsOpen ? outputs.Count : 1); i++)
+            {
+                var recipe = CraftingRecipeBook.Default.GetByOutput(outputs[i]);
+                var context = pinContexts[i];
+                var detail = PinSummary(inventory, recipe, itemRegistry, context.Nearby, context.Model);
+                if (i == 0) first = detail;
+                if (pinsOpen) pinLines.Add((outputs[i], itemRegistry.Get(outputs[i]).Name, detail));
+            }
+            pin.text = outputs.Count > 1 && summary.Length != 0 ? UiText.Get("ui.wrist.needs", ("items", summary)) : first;
+            if (pinsOpen) pinList.RefreshItems();
         }
 
         public static string PinSummary(Inventory inventory, CraftingRecipe recipe, ItemRegistry itemRegistry,

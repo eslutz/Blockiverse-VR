@@ -1,9 +1,11 @@
 using System.Collections;
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 
 namespace Blockiverse.VR
 {
@@ -36,6 +38,10 @@ namespace Blockiverse.VR
             aimGeneration == inputRig.InteractionGeneration(hand);
         int previewFrame = -1, releaseFrame = -1;
         RaycastHit preview;
+        XRInteractorLineVisual arc;
+        LineRenderer guide;
+        MaterialPropertyBlock tint;
+        bool? allowed;
 
         public bool TeleportActive => teleportActive;
         public XRRayInteractor InteractionRay => interactionRay;
@@ -55,6 +61,14 @@ namespace Blockiverse.VR
             comfortSettings = settings;
             interactionRay = interaction;
             teleportRay = teleport;
+            arc = teleport != null ? teleport.GetComponent<XRInteractorLineVisual>() : null;
+            guide = teleport != null ? teleport.GetComponent<LineRenderer>() : null;
+            allowed = null;
+            if (Application.isPlaying && arc != null)
+            {
+                BlockiverseRayDefaults.StyleTeleport(arc);
+                tint ??= new MaterialPropertyBlock();
+            }
             controllerAnchor = anchor != null ? anchor : controllerAnchor != null ? controllerAnchor : GetComponent<BlockiverseControllerAnchor>();
             hand = controllerRole;
             teleportModeAction = null;
@@ -124,9 +138,34 @@ namespace Blockiverse.VR
         {
             // Only a destination selected and presented before the release
             // frame can be confirmed. XRI may reselect another chunk mid-aim.
-            if (teleportActive && teleportRay != null && teleportRay.hasSelection &&
-                teleportRay.TryGetCurrent3DRaycastHit(out preview))
-                previewFrame = Time.frameCount;
+            if (!teleportActive || teleportRay == null) return;
+            bool contact = teleportRay.TryGetCurrent3DRaycastHit(out preview);
+            bool valid = contact && teleportRay.hasSelection &&
+                VoxelTeleportationArea.TryAimLanding(teleportRay, preview, out _);
+            previewFrame = valid ? Time.frameCount : -1;
+            if (arc == null) return;
+            if (allowed != valid)
+            {
+                allowed = valid;
+                arc.widthCurve = valid ? BlockiverseRayDefaults.AllowedWidth : BlockiverseRayDefaults.InterruptedWidth;
+                if (guide != null)
+                    BlockiverseRayDefaults.SetPointerTint(guide, valid ? Color.white : BlockiverseRayDefaults.BlockedTint, tint);
+            }
+            // XRI normally reserves its blocked reticle for hoverable targets.
+            // Trees and bodies correctly reject hover. Reuse the same marker
+            // at the rejected contact without adding a selectable surface.
+            var blocked = arc.blockedReticle;
+            if (blocked == null) return;
+            bool show = !valid && contact;
+            if (show)
+            {
+                var up = preview.normal;
+                var along = Vector3.ProjectOnPlane(teleportRay.rayOriginTransform.forward, up);
+                if (along.sqrMagnitude < .001f)
+                    along = Vector3.ProjectOnPlane(teleportRay.rayOriginTransform.up, up);
+                blocked.transform.SetPositionAndRotation(preview.point + .017f * up, Quaternion.LookRotation(along, up));
+            }
+            if (blocked.activeSelf != show) blocked.SetActive(show);
         }
 
         internal bool ConfirmRelease(XRRayInteractor ray, RaycastHit hit)
@@ -232,6 +271,8 @@ namespace Blockiverse.VR
             bool hasTrackedPose = HasUsableRayPose();
             bool showTeleportRay = active && hasTrackedPose;
             bool showInteractionRay = enableInteractionRay && hasTrackedPose && IsActiveInteractionHand();
+            if (!showTeleportRay && arc != null && arc.blockedReticle != null && arc.blockedReticle.activeSelf)
+                arc.blockedReticle.SetActive(false);
 
             if (teleportRay != null && teleportRay.gameObject.activeSelf != showTeleportRay)
                 teleportRay.gameObject.SetActive(showTeleportRay);

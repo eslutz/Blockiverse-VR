@@ -83,6 +83,7 @@ namespace Blockiverse.Gameplay
             skyFlashElapsed = FlashTrackingWindowSeconds;
         }
 
+        public WorldMediumSample Medium { get; private set; } = WorldMediumSample.Daylight;
         public WorldTimeClock Clock => worldTimeClock;
         public Light SunLight => sunLight;
 
@@ -159,11 +160,7 @@ namespace Blockiverse.Gameplay
             if (clock == null)
                 return EnvironmentLightComputer.FullMoonLightLevel;
 
-            // Keyed off the canonical 24000-tick day rather than the clock's configurable
-            // dayLengthSeconds, so the phase matches the save file and the host's snapshot even
-            // when a world runs a non-default day length.
-            return EnvironmentLightComputer.MoonPhaseIndexForDay(
-                clock.TotalElapsedTicks / WorldConstants.TicksPerDay);
+            return EnvironmentLightComputer.MoonPhaseIndexForDay(clock.DayIndex);
         }
 
         public void ApplyCurrentLighting() => ApplyLighting(animateWeather: false);
@@ -499,6 +496,7 @@ namespace Blockiverse.Gameplay
             if (!Application.isPlaying)
                 return;
 
+            Medium = sample;
             if (waterView != null) waterView.SetEnvironment(sample);
             var air = weatherFogColor.linear;
             Shader.SetGlobalVector(DiffuseFloorId, sample.DiffuseFloor);

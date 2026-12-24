@@ -12,6 +12,13 @@ namespace Blockiverse.Gameplay
         bool ConfirmRelease(XRRayInteractor ray, RaycastHit hit);
     }
 
+    // A remote avatar may not have a local collider. The network bridge
+    // supplies the same accepted body volume used for remote edits.
+    public interface ITeleportOccupancy
+    {
+        bool Occupied(in PlayerCapsule destination);
+    }
+
     // A mesh collider represents an entire chunk, including ceilings and
     // vertical faces. A hit alone does not mean a body fits there.
     [DisallowMultipleComponent]
@@ -91,14 +98,16 @@ namespace Blockiverse.Gameplay
                 hit.normal.y < Mathf.Cos(body.slopeLimit * Mathf.Deg2Rad))
                 return false;
 
-            // Match XRI's upright CharacterController. Water and walk-through
-            // vegetation are valid landing sites. Only solid terrain blocks us.
+            // Match XRI's upright CharacterController. Never accept a stale
+            // collider from a column unloaded during a held teleport.
             float radius = body.radius;
-            if (hit.collider == null)
+            if (hit.collider == null || !hit.collider.enabled || !hit.collider.gameObject.activeInHierarchy ||
+                hit.collider.TryGetComponent<NpcContactBody>(out _))
                 return false;
+            var target = hit.collider.GetComponentInParent<VoxelChunkTarget>();
+            if (target != null && !target.TryGetHitBlock(hit, out _)) return false;
             if (hit.collider.gameObject.layer == BlockiverseProject.FluidLayerIndex)
             {
-                var target = hit.collider.GetComponentInParent<VoxelChunkTarget>();
                 var head = BlockiverseRigPlacement.ResolveHeadCamera(body.transform);
                 if (target == null || head == null || !target.TryGetHitBlock(hit, out var surface) ||
                     !FluidSubmersion.TryGetLandingBaseY(target.World, surface, landing.x, landing.z,
@@ -106,6 +115,15 @@ namespace Blockiverse.Gameplay
                         out landing.y))
                     return false;
             }
+            return HasClearance(body, landing);
+        }
+
+        public static bool HasClearance(CharacterController body, Vector3 landing)
+        {
+            if (body == null || !body.enabled) return false;
+            if (body.TryGetComponent<ITeleportOccupancy>(out var people) &&
+                people.Occupied(new PlayerCapsule(landing.x, landing.y, landing.z, body.height))) return false;
+            float radius = body.radius;
             var feet = landing + Vector3.up * body.skinWidth;
             return !Physics.CheckCapsule(
                 feet + Vector3.up * radius,

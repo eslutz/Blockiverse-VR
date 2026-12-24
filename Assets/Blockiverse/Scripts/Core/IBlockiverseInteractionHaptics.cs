@@ -4,6 +4,7 @@ namespace Blockiverse.Core
     {
         void PlayUiTick();
         void PlayUiClick();
+        void QueueUiContact(bool activated);
         void PlayCraftResult(bool succeeded);
     }
 }

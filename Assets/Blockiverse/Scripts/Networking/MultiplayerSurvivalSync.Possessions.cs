@@ -325,7 +325,9 @@ namespace Blockiverse.Networking
             SurvivalCommandKind commandKind,
             int sourceSlot,
             ItemStack expected,
-            bool sendResponse)
+            bool sendResponse,
+            ulong revision = 0,
+            HandSelection selection = default)
         {
             ReceivedCrateTransferRequestCount++;
 
@@ -343,20 +345,17 @@ namespace Blockiverse.Networking
             bool deposit = commandKind == SurvivalCommandKind.SharedCrateDeposit;
             if (!deposit && commandKind != SurvivalCommandKind.SharedCrateWithdraw)
                 return Reject(SurvivalCommandFailureReason.InvalidTransfer);
-            SurvivalCommandFailureReason failure = InventoryTransfer.Move(ResolveItemRegistry(), GetInventory(clientId),
-                SharedCrateInventory, deposit, sourceSlot, expected);
+            var failure = TransferStack(clientId, SharedCrateInventory, deposit, sourceSlot, expected, sendResponse,
+                revision, selection);
             if (failure != SurvivalCommandFailureReason.None)
             {
                 if (sendResponse)
                 {
-                    if (deposit)
-                        SendInventorySnapshot(clientId);
-                    else
-                        SendSharedCrateSnapshot(clientId);
+                    SendInventorySnapshot(clientId);
+                    SendSharedCrateSnapshot(clientId);
                 }
                 return Reject(failure);
             }
-            if (deposit) population?.MoveWornGuard(PopulationKey(clientId), sourceSlot);
             SurvivalCommandResult result = SurvivalCommandResult.Accept(commandKind, requestId, expected);
             AcceptedCrateTransferCount++;
             SendInventorySnapshot(clientId);

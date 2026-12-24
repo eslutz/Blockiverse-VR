@@ -700,6 +700,15 @@ namespace Blockiverse.Tests.PlayMode
                 rigObject.transform.position = new Vector3(3.5f, 3.5f, 3.5f);
                 var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
                 settings.SwingEnabled = true;
+                var handNode = new GameObject("Mining hand");
+                handNode.transform.SetParent(rigObject.transform, false);
+                var haptics = handNode.AddComponent<BlockiverseControllerHaptics>();
+                haptics.Configure(BlockiverseControllerRole.Right);
+                var impacts = new System.Collections.Generic.List<float>();
+                haptics.ImpulseRequested += pulse =>
+                {
+                    if (pulse.Equals(BlockiverseHapticPattern.MiningImpact)) impacts.Add(Time.time);
+                };
                 var rig = rigObject.AddComponent<BlockiverseInputRig>();
                 rig.Configure(actions);
                 var rayObject = new GameObject("Mining test ray");
@@ -731,6 +740,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 yield return null;
                 Assert.That(progress, Is.GreaterThan(0));
+                Assert.That(impacts.Count, Is.EqualTo(1), "First progress earns one impact.");
                 Release(gamepad.rightShoulder);
                 rayObject.transform.rotation = Quaternion.Euler(0, 90, 0);
                 yield return null;
@@ -738,6 +748,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return new WaitForSeconds(.26f);
                 Assert.That(bridge.HarvestTarget.HasValue, Is.False);
                 Assert.That(clears, Is.EqualTo(1));
+                Assert.That(impacts.Count, Is.EqualTo(1), "No extra impact after losing the target.");
                 rayObject.transform.rotation = Quaternion.identity;
                 yield return null;
                 yield return null;
@@ -769,6 +780,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
 
                 sync.SetSelectedHotbarSlot(0);
+                impacts.Clear();
                 Press(gamepad.rightShoulder);
                 float limit = Time.realtimeSinceStartup + 8f;
                 while (world.GetBlock(position) != BlockRegistry.Air && Time.realtimeSinceStartup < limit)
@@ -776,6 +788,9 @@ namespace Blockiverse.Tests.PlayMode
                 Release(gamepad.rightShoulder);
                 Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.Air));
                 Assert.That(sync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(logs + 1));
+                Assert.That(impacts, Is.Not.Empty);
+                for (int i = 1; i < impacts.Count; i++)
+                    Assert.That(impacts[i] - impacts[i - 1], Is.GreaterThanOrEqualTo(.395f));
             }
             finally
             {

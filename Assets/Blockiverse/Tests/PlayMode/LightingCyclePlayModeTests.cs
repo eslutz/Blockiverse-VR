@@ -235,6 +235,24 @@ namespace Blockiverse.Tests.PlayMode
                 yield return new WaitForSecondsRealtime(0.65f);
                 Assert.That(driver.LeftHandLight, Is.EqualTo(driver.RightHandLight).Within(0.01f));
                 Assert.That(driver.LeftHandLight, Is.GreaterThan(0.5f));
+
+                // Off-axis emitters were invisible to the six-ray hand probe.
+                // Compare both grips, and remove the light without changing worlds.
+                var room = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                var lamp = new BlockPosition(10, 9, 10);
+                room.SetBlock(lamp, BlockRegistry.LumenLamp, trackChange: false);
+                manager.InitializeGeneratedWorld(registry, settings, room, CreativeWorldGenerationPreset.FlatCreative);
+                rig.RightHandAnchor.position = new Vector3(8.5f, 8.5f, 8.5f);
+                yield return new WaitForSecondsRealtime(.55f);
+                foreach (var anchor in new[] { rig.LeftHandAnchor, rig.RightHandAnchor })
+                {
+                    anchor.GetComponentInChildren<Renderer>(true).GetPropertyBlock(props);
+                    Assert.That(props.GetColor("_EmissionColor").b, Is.GreaterThan(.001f));
+                }
+                manager.InitializeGeneratedWorld(registry, settings, outside, CreativeWorldGenerationPreset.FlatCreative);
+                yield return new WaitForSecondsRealtime(.65f);
+                hand.GetPropertyBlock(props);
+                Assert.That(props.GetColor("_EmissionColor").b, Is.LessThan(.001f));
             }
             finally
             {

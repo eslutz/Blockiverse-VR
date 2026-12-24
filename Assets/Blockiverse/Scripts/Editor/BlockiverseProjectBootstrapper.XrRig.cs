@@ -379,7 +379,7 @@ namespace Blockiverse.Editor
             teleportRay.uiPressInput = MakeUnusedButtonReader(teleportRay.uiPressInput, "UI Press");
             teleportRay.uiScrollInput = MakeVector2Reader(teleportRay.uiScrollInput, "UI Scroll", null);
             ConfigureLineVisual(teleportRayObject, pointerMaterial);
-            ConfigureLandingRing(teleportRayObject, pointerMaterial);
+            ConfigureLandingMarkers(teleportRayObject, pointerMaterial);
             teleportRayObject.SetActive(false);
             EditorUtility.SetDirty(teleportRay);
 
@@ -392,17 +392,17 @@ namespace Blockiverse.Editor
 
         // XRI positions and hides this child with the actual valid hit. One
         // world-space footprint shows the space the player needs on arrival.
-        static void ConfigureLandingRing(GameObject arc, Material pointerMaterial)
+        static void ConfigureLandingMarkers(GameObject arc, Material pointerMaterial)
         {
             var marker = EnsureChild(arc.transform, "Landing Ring");
             marker.layer = arc.layer;
             marker.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             marker.SetActive(false);
             var ring = EnsureComponent<LineRenderer>(marker);
-            BlockiverseRayDefaults.ConfigureLineVisual(ring, null, pointerMaterial, PointerLineColor);
+            BlockiverseRayDefaults.ConfigureLineVisual(ring, null, pointerMaterial, Color.white);
             ring.useWorldSpace = false;
             ring.loop = true;
-            ring.startWidth = ring.endWidth = .032f;
+            ring.startWidth = ring.endWidth = .019f;
             ring.positionCount = 32;
             for (int i = 0; i < ring.positionCount; ++i)
             {
@@ -413,8 +413,27 @@ namespace Blockiverse.Editor
             }
             var line = arc.GetComponent<XRInteractorLineVisual>();
             line.reticle = marker;
+            var blocked = EnsureChild(arc.transform, "Blocked Landing");
+            blocked.layer = arc.layer;
+            blocked.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            blocked.SetActive(false);
+            var cross = EnsureComponent<LineRenderer>(blocked);
+            BlockiverseRayDefaults.ConfigureLineVisual(cross, null, pointerMaterial, Color.white);
+            cross.useWorldSpace = cross.loop = false;
+            cross.startWidth = cross.endWidth = .022f;
+            cross.positionCount = 5;
+            // Two crossed diagonals with a retraced half stroke, no extra
+            // material, collider or independent targeting surface.
+            cross.SetPositions(new[]
+            {
+                new Vector3(-.11f, 0, -.11f), new Vector3(.11f, 0, .11f), Vector3.zero,
+                new Vector3(.11f, 0, -.11f), new Vector3(-.11f, 0, .11f)
+            });
+            line.blockedReticle = blocked;
+            BlockiverseRayDefaults.StyleTeleport(line);
             EditorUtility.SetDirty(line);
             EditorUtility.SetDirty(ring);
+            EditorUtility.SetDirty(cross);
         }
 
         static void ConfigureLineVisual(GameObject rayObject, Material pointerMaterial)
@@ -533,10 +552,7 @@ namespace Blockiverse.Editor
             Transform leftHand = cameraOffset != null ? cameraOffset.Find("Left Controller") : null;
             Transform rightHand = cameraOffset != null ? cameraOffset.Find("Right Controller") : null;
 
-            // Lights the first-person hands from the voxel world's own light, because their
-            // material is unlit and nothing else would give them brightness. Lives on the rig
-            // rather than beside the hands: the avatar rig is in Networking, which cannot reach
-            // VoxelLightSampler in Gameplay.
+            // Apply voxel sky and local lamp probes to the tracked hands and held meshes.
             BlockiverseHandLightDriver handLight = EnsureComponent<BlockiverseHandLightDriver>(rig);
             handLight.Configure(avatarRig, null);
             EditorUtility.SetDirty(handLight);

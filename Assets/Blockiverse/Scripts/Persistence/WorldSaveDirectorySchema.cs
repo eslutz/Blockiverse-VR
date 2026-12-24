@@ -1,5 +1,6 @@
 using System;
 using Blockiverse.Survival;
+using Blockiverse.Core;
 using Blockiverse.Voxel;
 
 namespace Blockiverse.Persistence
@@ -10,6 +11,7 @@ namespace Blockiverse.Persistence
         public int SchemaVersion;
         public string SaveFormatVersion;
         public string WorldName;
+        public string ProfileScope; // opaque id only, never private profile contents
         public int Seed;
         public int Width;
         public int Height;
@@ -49,6 +51,7 @@ namespace Blockiverse.Persistence
     public sealed class VxlwEnvironment
     {
         public long WorldTimeTicks;
+        public CalendarState Calendar;
         public string WeatherState;
         // Full weather-machine position: ticks accumulated in the current state plus the RNG
         // position, so a loaded world resumes the exact weather timeline instead of restarting it.
@@ -81,6 +84,7 @@ namespace Blockiverse.Persistence
         public int Hunger;
         public int Thirst;
         public int Stamina;
+        public SurvivalVitalsProgress Progress;
     }
 
     [Serializable]

@@ -126,7 +126,7 @@ namespace Blockiverse.Persistence
             bool initial = !Directory.Exists(root);
             Directory.CreateDirectory(root);
             if (initial) Boundary("create root");
-            string createdAt = GetExistingCreatedAtUtc(root);
+            string createdAt = GetExistingCreatedAtUtc(root, snapshot.TerrainRevision, out var oldScope);
             string tx = Path.Combine(root, TransactionFolder);
             string next = Path.Combine(tx, "next");
             string prior = Path.Combine(tx, "prior");
@@ -161,7 +161,7 @@ namespace Blockiverse.Persistence
                 MovePart(regions + ".bak", regions);
 
             writer = this;
-            try { WriteGeneration(snapshot, next, createdAt); }
+            try { WriteGeneration(snapshot, next, createdAt, oldScope); }
             finally { writer = null; }
             using var scope = PublishMarker.Auto();
             var digests = new Dictionary<string, string>();

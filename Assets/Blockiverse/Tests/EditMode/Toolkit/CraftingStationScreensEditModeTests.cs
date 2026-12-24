@@ -206,7 +206,7 @@ namespace Blockiverse.Tests.EditMode
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
             controller.ConfigureSurvivalSync(sync);
             controller.Bind(CraftingRecipeBook.Default, inventory);
-            sync.RecipePin.Pin(ItemId.WorkPlank, RecipePinSource.Crafting);
+            sync.RecipePin.Pin(ItemId.WorkPlank);
             int changes = 0;
             controller.CraftingChanged += () => changes++;
 

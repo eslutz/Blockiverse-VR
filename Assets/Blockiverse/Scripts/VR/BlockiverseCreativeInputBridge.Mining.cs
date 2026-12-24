@@ -13,6 +13,7 @@ namespace Blockiverse.VR
         const float MineHitCueIntervalSeconds = .4f;
         const float AimGrace = .2f;
         Role miningHand;
+        uint miningGeneration;
         int miningSlot;
         string miningItem;
         bool mining, tunnelling;
@@ -32,6 +33,7 @@ namespace Blockiverse.VR
             CancelMining();
             mining = inputRig.Mining = true;
             miningHand = hand.Role;
+            miningGeneration = inputRig.InteractionGeneration(miningHand);
             miningTarget = aim.Context.TakeTarget;
             miningBlock = aim.Context.Solid.Value;
             miningPoint = aim.Point;
@@ -48,7 +50,8 @@ namespace Blockiverse.VR
         {
             if (!mining && !tunnelling) return;
             var hand = For(miningHand);
-            if (inputRig == null || !hand.Ready || !inputRig.CanInteract(miningHand) ||
+            if (inputRig == null || !hand.Ready || !inputRig.CanDeliver(miningHand, miningGeneration) ||
+                !inputRig.CanInteract(miningHand) ||
                 inputRig.ActingHand != miningHand || !SurvivalInteractionActive ||
                 survivalSync.FocusedSlot != miningSlot || survivalSync.LocalEquippedItemId != miningItem)
             {
@@ -85,7 +88,7 @@ namespace Blockiverse.VR
             RaiseMiningProgress();
             if (miningElapsedSeconds < miningRequiredSeconds)
             {
-                if (Time.time >= nextMineCueTime)
+                if (Time.deltaTime > 0 && Time.time >= nextMineCueTime)
                 {
                     nextMineCueTime = Time.time + MineHitCueIntervalSeconds;
                     PlayMineStrikeFeedback();
@@ -144,6 +147,8 @@ namespace Blockiverse.VR
 
         void PlayMineStrikeFeedback()
         {
+            var haptics = miningHand == Role.Left ? inputRig.LeftControllerHaptics : inputRig.RightControllerHaptics;
+            haptics?.SendPattern(BlockiverseHapticPattern.MiningImpact);
             audioBinding.Resolve(this, ref audioCuePlayer);
             vfxBinding.Resolve(this, ref vfxCuePlayer);
 
@@ -185,7 +190,7 @@ namespace Blockiverse.VR
                 survivalSync.LeaveFurniture();
 
             // A guest remains seated until the host has reserved a safe exit.
-            var seat = survivalSync != null ? survivalSync.LocalSeat : null;
+            var seat = survivalSync != null ? survivalSync.LocalSeat ?? survivalSync.LocalBed : null;
             inputRig.Resting = survivalSync != null && survivalSync.LocalResting;
             if (!seat.HasValue)
             {

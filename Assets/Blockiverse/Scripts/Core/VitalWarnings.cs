@@ -3,7 +3,7 @@ using System;
 namespace Blockiverse.Core
 {
     [Flags]
-    public enum Vital { None = 0, Health = 1, Food = 2, Water = 4, Stamina = 8 }
+    public enum Vital { None = 0, Health = 1, Food = 2, Water = 4, Stamina = 8, Air = 16 }
 
     public readonly struct VitalWarning
     {

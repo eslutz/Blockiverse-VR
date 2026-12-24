@@ -279,6 +279,7 @@ namespace Blockiverse.Networking
                 if (survivalSync != null)
                 {
                     survivalSync.RestorePopulation(result.Data.Population);
+                    survivalSync.RestoreWorldProfile(result.Data.ProfileScope);
                     survivalSync.RestoreGroundItems(result.Data.GroundItems);
                     survivalSync.RestoreStationStates(WorldSaveStateMapper.FromSavedStations(result.Data.Stations));
                     survivalSync.RestoreLocalInventory(
@@ -500,6 +501,7 @@ namespace Blockiverse.Networking
 
             if (survivalSync != null)
             {
+                extras.ProfileScope = survivalSync.WorldProfileScope;
                 extras.Population = survivalSync.ExportPopulation();
                 extras.GroundItems = survivalSync.ExportGroundItems();
                 extras.Stations = WorldSaveStateMapper.ToSavedStations(survivalSync.ExportStationStates());

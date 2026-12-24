@@ -44,6 +44,9 @@ namespace Blockiverse.Networking
             c.OutsideReach |= headTracked && !IsBlockWithinInteractionReach(head, at);
             c.OutsideStationReach = headTracked && !StationProximity.IsWithinRadius(ToBlockPosition(head), at);
 
+            if (Furniture.IsBed(block) || Furniture.IsSeat(block))
+                c.Rest = CheckRest(ResolveLocalClientId(), at, out _);
+
             if (world.Contains(placement))
             {
                 var existing = world.GetBlock(placement);
@@ -120,6 +123,7 @@ namespace Blockiverse.Networking
             int slot = FocusedSlot;
             switch (decision.Trigger)
             {
+                case UseVerb.None when c.Rest == RestOutcome.TooFar:
                 case UseVerb.Sit:
                 case UseVerb.Sleep:
                     return SubmitRest(cell, out requestSentToHost);

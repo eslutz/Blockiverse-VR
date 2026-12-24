@@ -63,7 +63,9 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(night.WaterColor(FluidFamily.Emberflow),
                 Is.EqualTo(WorldMediumSample.Daylight.WaterColor(FluidFamily.Emberflow)));
             var shader = File.ReadAllText(VoxelShaderPath);
-            StringAssert.Contains("max(SampleSH(normalWS), floorLight) * bakedSky", shader);
+            var surface = File.ReadAllText("Assets/Blockiverse/Shaders/BlockiverseSurfaceLighting.hlsl");
+            StringAssert.Contains("max(SampleSH(normalWS), floorLight)", surface);
+            StringAssert.Contains("SurfaceAmbient(normalWS) * bakedSky", shader);
             StringAssert.Contains("GetCameraPositionWS() - positionInputs.positionWS", shader);
             StringAssert.Contains("waterT * airT", shader);
         }
@@ -194,10 +196,8 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void PlacingASolidBlockOnALakeLeavesEveryFluidVertexOnTheVoxelGrid()
         {
-            // Two same-family water cells, one capped by a placed block. The capped cell keeps its
-            // full height and emits no top face; the open one is masked. Nothing moves on the CPU
-            // at all -- the dip is purely a shader displacement -- so no slit can open around a
-            // block placed on the water surface.
+            // Two same-family water cells. The common rim stays against the
+            // underside of the solid while the exposed edge can still dip.
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 15);
             world.SetBlock(new BlockPosition(4, 2, 4), BlockRegistry.Freshwater, trackChange: false);
@@ -215,8 +215,112 @@ namespace Blockiverse.Tests.EditMode
 
             List<Vector2> masked = MaskedQuadData(fluid, topPlaneY: 3.0f).ToList();
 
-            Assert.That(masked.Count, Is.EqualTo(4),
-                "Exactly one of the two cells has open sky, so exactly one masked top quad exists.");
+            Assert.That(masked.Count, Is.EqualTo(2));
+            for (int i = 0; i < fluid.Vertices.Count; i++)
+                if (fluid.FluidVertexData[i].x > 0)
+                    Assert.That(fluid.Vertices[i].x, Is.EqualTo(4f), "Only the open edge can dip.");
+        }
+
+        [TestCase(false, 0)]
+        [TestCase(true, 0)]
+        [TestCase(false, 1)]
+        [TestCase(true, 2)]
+        public void BothSidesOfMixedWaterContactEmitOnlyTheExposedStep(bool reverse, int step)
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
+            var left = reverse ? FluidFamily.Brine : FluidFamily.Freshwater;
+            var right = reverse ? FluidFamily.Freshwater : FluidFamily.Brine;
+            for (int y = 1; y <= 3 + step; y++)
+            {
+                if (y <= 3) world.SetBlock(new BlockPosition(15, y, 4), FluidBlocks.SourceOf(left));
+                world.SetBlock(new BlockPosition(16, y, 4), FluidBlocks.SourceOf(right));
+            }
+            float exposed = 0;
+            int moving = 0;
+            foreach (int cx in reverse ? new[] { 1, 0 } : new[] { 0, 1 })
+            {
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(cx, 0, 0), out var mesh);
+                var family = cx == 0 ? left : right;
+                for (int i = 0; i < mesh.Vertices.Count; ++i)
+                {
+                    var point = mesh.Vertices[i];
+                    Assert.That(mesh.FluidVertexData[i].y, Is.EqualTo((float)family));
+                    if (point.x == 16 && point.y == 4 && mesh.FluidVertexData[i].x > 0) moving++;
+                }
+                for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                {
+                    var a = mesh.Vertices[mesh.Triangles[i]];
+                    var b = mesh.Vertices[mesh.Triangles[i + 1]];
+                    var c = mesh.Vertices[mesh.Triangles[i + 2]];
+                    if (a.x != 16 || b.x != 16 || c.x != 16) continue;
+                    Assert.That(Mathf.Min(a.y, b.y, c.y), Is.GreaterThanOrEqualTo(4f));
+                    exposed += Vector3.Cross(b - a, c - a).magnitude * .5f;
+                }
+            }
+            Assert.That(exposed, Is.EqualTo((float)step));
+            Assert.That(moving, Is.EqualTo(4), "Two paired corners share wave displacement across the join.");
+        }
+
+        [Test]
+        public void MixedShallowFlowsMeetAtTheirTallerNormalizedHeightWithoutCreatingASource()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
+            var left = new BlockPosition(15, 2, 4);
+            var right = new BlockPosition(16, 2, 4);
+            world.SetBlock(left, BlockRegistry.FreshwaterFlow);
+            world.SetBlock(right, BlockRegistry.BrineFlow);
+            world.BindFlowLevels(new Dictionary<BlockPosition, int> { [left] = 2, [right] = 2 });
+            float seam = 2f + 2.5f / 6.5f;
+            Assert.That(FluidSurface.WorldY(world, left, 16f, 4.5f), Is.EqualTo(seam).Within(.00001f));
+            Assert.That(FluidSurface.WorldY(world, right, 16f, 4.5f), Is.EqualTo(seam).Within(.00001f));
+            foreach (int x in new[] { 0, 1 })
+            {
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(x, 0, 0), out var mesh);
+                Assert.That(mesh.FaceCount, Is.EqualTo(5));
+                Assert.That(mesh.Vertices.Where(p => p.x == 16 && p.y > 2)
+                    .All(p => Mathf.Abs(p.y - seam) < .00001f), Is.True);
+            }
+        }
+
+        [Test]
+        public void DeckEditRebuildsTheCrossChunkContactAndReleasesItsWaveMask()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 32, 16), 16, 6401);
+            var deck = new BlockPosition(16, 16, 4);
+            world.SetBlock(new BlockPosition(15, 15, 4), BlockRegistry.Freshwater);
+            world.SetBlock(new BlockPosition(16, 15, 4), BlockRegistry.Brine);
+            var registry = BlockRegistry.Default;
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, registry));
+            foreach (var block in new[] { BlockRegistry.WorkPlank, BlockRegistry.Air })
+            {
+                world.SetBlock(deck, block);
+                var updates = queue.DrainDirtyChunks();
+                var open = new ChunkCoordinate(0, 0, 0);
+                Assert.That(updates, Does.Contain(open));
+                Assert.That(updates, Does.Contain(new ChunkCoordinate(1, 0, 0)));
+                ChunkMeshBuilder.Build(world, registry, open, out var mesh);
+                Assert.That(MaskedQuadData(mesh, 16f).Count(), Is.EqualTo(block == BlockRegistry.Air ? 4 : 2));
+                Assert.That(world.GetBlock(new BlockPosition(16, 15, 4)), Is.EqualTo(BlockRegistry.Brine));
+            }
+            queue.Detach();
+        }
+
+        [Test]
+        public void UnloadedWaterNeighborRestoresItsOuterWallUntilTheColumnReturns()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            world.SetBlock(new BlockPosition(0, 4, 7), BlockRegistry.Freshwater);
+            foreach (bool loaded in new[] { false, true, false, true })
+            {
+                if (loaded)
+                {
+                    world.LoadFrontierColumn(-1, 0);
+                    world.SetBlock(new BlockPosition(-1, 4, 7), BlockRegistry.Brine, false);
+                }
+                else if (world.HasFrontier) world.UnloadFrontierColumn(-1, 0);
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(0, 0, 0), out var mesh);
+                Assert.That(mesh.FaceCount, Is.EqualTo(loaded ? 5 : 6));
+            }
         }
 
         [Test]

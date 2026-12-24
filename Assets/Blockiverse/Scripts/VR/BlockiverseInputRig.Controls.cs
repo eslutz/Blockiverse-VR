@@ -173,6 +173,13 @@ namespace Blockiverse.VR
             BlockiverseRuntimeState.AllowWorldInput && !Teleporting(hand) && !PanelOwnsInput &&
             !BlockiverseKeyboardHandVisibilityController.KeyboardVisible;
 
+        internal bool CanApproachMouth(Role hand) =>
+            CanInteract(hand) && !BeltAvailable && !wristPointer.HasValue && !allowLeftPanel && !allowRightPanel &&
+            !waitForPointerRelease && !Teleporting(OppositeHand(hand)) && !Resting &&
+            !leftButtons.Working && !rightButtons.Working &&
+            leftButtons.Use?.WasPressedThisFrame() != true && rightButtons.Use?.WasPressedThisFrame() != true &&
+            BlockiverseControllerAnchor.HasTrackedPose(HeadPoseDriver) && IsTracked(AnchorFor(hand));
+
         void ReadPress(Role role, in HandActions actions, XRRayInteractor ray, ref HandPress state)
         {
             state.Frame = Time.frameCount;
@@ -282,12 +289,17 @@ namespace Blockiverse.VR
 
         void UpdateSprintInput()
         {
+            bool swim = SwimLocomotionActive;
+            if (lastSwimming != swim) sprintActive = false;
             if (!CanDrive(GetMoveHand()) || MoveInputMagnitude <= StickNeutralThreshold ||
+                swim && !HasTrackedHead || BlockiverseRuntimeState.IsGamePaused ||
                 !CreativeFlightLocomotionActive && comfortSettings != null &&
                 comfortSettings.LocomotionMode == BlockiverseLocomotionMode.Teleport)
                 sprintActive = false;
             else if (SingleControllerEnabled)
                 sprintActive = stick.Running;
+            else if (swim)
+                sprintActive = cachedSprintAction?.IsPressed() == true;
             else if (cachedSprintAction?.WasPressedThisFrame() == true)
                 sprintActive = true;
         }

@@ -99,6 +99,12 @@ namespace Blockiverse.UI
 
         protected void PlayUiFeedback(BlockiverseAudioCue cue)
         {
+            var owner = FeedbackOwner();
+            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue, owner: owner);
+        }
+
+        Component FeedbackOwner()
+        {
             var menu = MenuController;
             if (!ReferenceEquals(feedbackOwner, menu))
             {
@@ -109,8 +115,7 @@ namespace Blockiverse.UI
                     interactionHaptics = null;
                 }
             }
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue,
-                owner: menu != null ? menu : this);
+            return menu != null ? menu : this;
         }
 
         // Child Awake can precede host Awake, and HUD panels move under the camera or wrist.
@@ -457,6 +462,29 @@ namespace Blockiverse.UI
             if (MenuController != null) MenuController.Scroll.Out(this, evt.pointerId);
         }
 
+        // Toolkit sends Enter/Leave to each crossed ancestor. Observe the
+        // actual enabled control only, ignoring labels and decorative children.
+        static bool IsControl(VisualElement target) => target is Button or Toggle or Slider or SliderInt or
+            TextField or DropdownField or RepeatButton;
+
+        void OnControlEnter(PointerEnterEvent evt) => Contact(evt.target as VisualElement, false);
+        void OnControlLeave(PointerLeaveEvent evt) => Contact(evt.target as VisualElement, false);
+        void OnControlClick(ClickEvent evt)
+        {
+            if (evt.pointerId < 0) return;
+            var target = evt.target as VisualElement;
+            while (target != null && !IsControl(target)) target = target.parent;
+            Contact(target, true);
+        }
+
+        void Contact(VisualElement control, bool activated)
+        {
+            if (!acceptsInput || !AcceptsInputNow || !IsControl(control) || !control.enabledInHierarchy) return;
+            var owner = FeedbackOwner();
+            BlockiverseUiFeedback.Resolve(ref audioCuePlayer, ref interactionHaptics, owner);
+            interactionHaptics?.QueueUiContact(activated);
+        }
+
 #if UNITY_EDITOR || DEBUG
         void TraceDown(PointerDownEvent evt) =>
             PointerDiagnostics.Surface("down", ScreenId, evt.pointerId, evt.target as VisualElement);
@@ -476,6 +504,9 @@ namespace Blockiverse.UI
             documentRoot.RegisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
             documentRoot.RegisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<PointerEnterEvent>(OnControlEnter, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<PointerLeaveEvent>(OnControlLeave, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<ClickEvent>(OnControlClick, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<FocusInEvent>(OnFieldFocusIn);
             documentRoot.RegisterCallback<FocusOutEvent>(OnFieldFocusOut);
             foreach (TextField field in documentRoot.Query<TextField>().Build())
@@ -529,6 +560,9 @@ namespace Blockiverse.UI
 #endif
                 documentRoot.UnregisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<PointerEnterEvent>(OnControlEnter, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<PointerLeaveEvent>(OnControlLeave, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<ClickEvent>(OnControlClick, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
                 documentRoot.UnregisterCallback<FocusInEvent>(OnFieldFocusIn);
                 documentRoot.UnregisterCallback<FocusOutEvent>(OnFieldFocusOut);

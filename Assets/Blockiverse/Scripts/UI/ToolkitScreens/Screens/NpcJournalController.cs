@@ -592,7 +592,7 @@ namespace Blockiverse.UI
             var sites = world?.Sites;
             bool harbour = sites != null && sites.HasTown(WorldSites.Reedwater);
             string site = NpcWhereabouts.DailySite(kind, world?.WorldTimeClock?.NormalizedTime ?? .25f, harbour,
-                world?.WorldTimeClock?.TotalElapsedTicks ?? 0);
+                world?.WorldTimeClock?.TotalElapsedTicks ?? 0, world?.WorldTimeClock?.Calendar ?? Blockiverse.Voxel.WorldCalendar.Dawn);
             if (sites == null || !sites.TryFind(site, out var feet)) return guide.people[kind.ProfileIndex()].location;
             string name = site switch
             {

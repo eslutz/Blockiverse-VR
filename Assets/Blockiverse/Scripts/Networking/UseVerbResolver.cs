@@ -18,7 +18,8 @@ namespace Blockiverse.Networking
     {
         None, PanelOpen, MoveCloser, Retreating, NeedsStriker, Recovering, Working,
         HostileNear, EmptyHandDrinks, NoBenefit, NeedsWater, CannotPlace,
-        StandFirst, Growing, NeedsTool, RestoreWater, Occupied, AlreadyFed
+        StandFirst, Growing, NeedsTool, RestoreWater, Occupied, AlreadyFed,
+        Sleeping, Sitting, Resting, Walking, Carrying, Watching, Speaking, Idle
     }
 
     // The caller snapshots one hand, including occlusion and reach. No scene
@@ -30,6 +31,7 @@ namespace Blockiverse.Networking
         public BlockPosition Target, TakeTarget, Placement;
         public BlockId? Block, Solid, SelectedBlock;
         public bool CanPlace, EmptyCell, SpaceAbove, WaterAvailable, WaterInFront;
+        public RestOutcome Rest;
         public bool Resting, OutsideStationReach, NoBenefit, Mining, CannotMine;
         public long Drop;
         public NpcView? Actor;
@@ -86,7 +88,18 @@ namespace Blockiverse.Networking
                 var kind = actor.Kind;
                 if (c.OutsideReach || c.DistanceSquared > 9)
                     hint = UseHint.MoveCloser;
-                else if (kind.Worker()) hint = UseHint.Working;
+                else if (kind.Worker()) hint = actor.Action switch
+                {
+                    NpcAction.Sleep => UseHint.Sleeping,
+                    NpcAction.Sit => UseHint.Sitting,
+                    NpcAction.Rest => UseHint.Resting,
+                    NpcAction.Walk or NpcAction.Guide or NpcAction.Follow => UseHint.Walking,
+                    NpcAction.Carry => UseHint.Carrying,
+                    NpcAction.Watch or NpcAction.Guard or NpcAction.Warn => UseHint.Watching,
+                    NpcAction.Talk => UseHint.Speaking,
+                    NpcAction.Work or NpcAction.Sweep or NpcAction.Fish or NpcAction.Dig => UseHint.Working,
+                    _ => UseHint.Idle
+                };
                 else if (kind.Hostile())
                 {
                     switch (StrikeRules.Check(true, c.Fleeing, actor.Action, actor.Light,

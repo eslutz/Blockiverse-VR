@@ -52,26 +52,33 @@ namespace Blockiverse.Networking
         }
 
         public SurvivalCommandResult TrySubmitSwapSlots(int first, int second, out bool sent, bool equipFromPack = false) =>
-            SubmitInventoryCommand(SurvivalCommandKind.SwapSlots, first, second, 0, out sent,
-                equipFromPack ? focusLeft : (bool?)null);
+            TrySubmitMove(first, second, LocalStack(first).Count, out sent, equipFromPack ? focusLeft : (bool?)null);
 
-        public SurvivalCommandResult TrySubmitDropOne(int slot, out bool sent) =>
-            SubmitInventoryCommand(SurvivalCommandKind.DropItem, slot, 0, 0, out sent);
+        public SurvivalCommandResult TrySubmitMove(int source, int destination, int count, out bool sent,
+            bool? equipLeft = null) =>
+            SubmitInventoryCommand(SurvivalCommandKind.SwapSlots, source, destination, 0, out sent, equipLeft, count);
+
+        public SurvivalCommandResult TrySubmitDropOne(int slot, out bool sent) => TrySubmitDrop(slot, 1, out sent);
+
+        public SurvivalCommandResult TrySubmitDrop(int slot, int count, out bool sent) =>
+            SubmitInventoryCommand(SurvivalCommandKind.DropItem, slot, 0, 0, out sent, count: count);
 
         public SurvivalCommandResult TrySubmitPickup(long id, out bool sent) =>
             SubmitInventoryCommand(SurvivalCommandKind.PickupItem, -1, 0, id, out sent, focusLeft);
 
         SurvivalCommandResult SubmitInventoryCommand(SurvivalCommandKind kind, int slot, int other, long id, out bool sent,
-            bool? equipLeft = null)
+            bool? equipLeft = null, int count = 0)
         {
             sent = false;
             if (!IsActiveClientOnly())
                 return CompleteLocalCommand(ProcessInventoryCommand(ResolveLocalClientId(), 0, kind, slot, other,
-                    id, false, equipLeft: equipLeft));
+                    id, false, equipLeft: equipLeft, count: count));
 
             if (chunkAuthoritySync != null && !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
                 return LastCommandResult = SurvivalCommandResult.Reject(kind, SurvivalCommandFailureReason.AwaitingHostWorldSnapshot);
 
+            var expected = LocalStack(slot);
+            var destination = LocalStack(other);
             uint requestId = AllocateCommandRequestId();
             sent = SendCommandRequest(kind, requestId, (ref FastBufferWriter writer) =>
             {
@@ -79,9 +86,10 @@ namespace Blockiverse.Networking
                     writer.WriteValueSafe(id);
                 else
                 {
-                    WriteLocalSlot(ref writer, slot);
+                    SurvivalSyncWireCodec.WriteExpectedSlot(ref writer, slot, expected);
                     if (kind == SurvivalCommandKind.SwapSlots)
-                        WriteLocalSlot(ref writer, other);
+                        SurvivalSyncWireCodec.WriteExpectedSlot(ref writer, other, destination);
+                    writer.WriteValueSafe(count);
                 }
                 if (kind != SurvivalCommandKind.DropItem)
                     writer.WriteByteSafe((byte)(!equipLeft.HasValue ? 0 : equipLeft.Value ? 1 : 2));
@@ -90,16 +98,17 @@ namespace Blockiverse.Networking
                 : RejectPendingCommandLimit(kind, requestId);
         }
 
+        ItemStack LocalStack(int slot) =>
+            (uint)slot < LocalInventory.SlotCount ? LocalInventory.GetSlot(slot) : ItemStack.Empty;
+
         void WriteLocalSlot(ref FastBufferWriter writer, int slot)
         {
-            Inventory inventory = LocalInventory;
-            ItemStack stack = slot >= 0 && slot < inventory.SlotCount ? inventory.GetSlot(slot) : ItemStack.Empty;
-            SurvivalSyncWireCodec.WriteExpectedSlot(ref writer, slot, stack);
+            SurvivalSyncWireCodec.WriteExpectedSlot(ref writer, slot, LocalStack(slot));
         }
 
         SurvivalCommandResult ProcessInventoryCommand(ulong clientId, uint requestId, SurvivalCommandKind kind,
             int slot, int other, long id, bool sendResponse, ItemStack expected = default, ItemStack expectedOther = default,
-            bool? equipLeft = null, HandSelection selection = default)
+            bool? equipLeft = null, HandSelection selection = default, int count = 0)
         {
             if (TryRejectCommand(clientId, requestId, kind, sendResponse, out var denied))
                 return denied;
@@ -117,7 +126,12 @@ namespace Blockiverse.Networking
             if (sendResponse && CarriesHandSelection(kind))
             {
                 var state = CheckEquipment(clientId, inventory, selection);
-                if (state == SelectionState.Invalid) return Reject(SurvivalCommandFailureReason.InvalidTransfer);
+                if (state == SelectionState.Invalid ||
+                    (state == SelectionState.Superseded && kind is SurvivalCommandKind.DropItem or SurvivalCommandKind.SwapSlots))
+                {
+                    SendInventorySnapshot(clientId);
+                    return Reject(SurvivalCommandFailureReason.InvalidTransfer);
+                }
                 applySelection = state == SelectionState.Current;
             }
             if (!automatic && kind != SurvivalCommandKind.PickupItem && (slot < 0 || slot >= inventory.SlotCount ||
@@ -131,20 +145,25 @@ namespace Blockiverse.Networking
                     (sendResponse && !MatchesSnapshot(clientId, inventory.GetSlot(other), expectedOther)))
                     return Reject(SurvivalCommandFailureReason.InvalidTransfer);
 
-                moved = inventory.GetSlot(slot);
+                if (inventory.PreviewMove(slot, other, count) == InventoryMove.Refused)
+                    return Reject(SurvivalCommandFailureReason.InvalidTransfer);
+                moved = inventory.GetSlot(slot).WithCount(count);
                 if (equipLeft.HasValue)
                 {
                     int reserved = sendResponse
                         ? (equipLeft.Value ? selection.Right : selection.Left)
                         : HandSlot(!equipLeft.Value);
                     if ((sendResponse && !applySelection) || moved.IsEmpty || slot < inventory.HotbarSlotCount ||
-                        other >= inventory.HotbarSlotCount || other == reserved)
+                        other >= inventory.HotbarSlotCount || other == reserved || !inventory.GetSlot(other).IsEmpty ||
+                        count != inventory.GetSlot(slot).Count)
                         return Reject(SurvivalCommandFailureReason.InvalidTransfer);
                 }
                 if (applySelection) CommitEquipment(clientId, inventory, selection);
-                inventory.SwapSlots(slot, other);
+                else if (!sendResponse && !inventory.HasHandSelection) inventory.Equip(focusLeft, selectedHotbarSlotIndex);
+                var action = inventory.Move(slot, other, count);
                 if (equipLeft.HasValue) inventory.Equip(equipLeft.Value, other);
-                population?.MoveWornGuard(PopulationKey(clientId), slot, other);
+                if (action is InventoryMove.Move or InventoryMove.Swap)
+                    population?.MoveWornGuard(PopulationKey(clientId), slot, other);
                 if (!sendResponse && inventory.HasHandSelection) RefreshHandSelection();
             }
             else
@@ -158,7 +177,7 @@ namespace Blockiverse.Networking
 
                 if (kind == SurvivalCommandKind.DropItem)
                 {
-                    if (inventory.GetSlot(slot).IsEmpty)
+                    if (count < 1 || inventory.GetSlot(slot).Count < count)
                         return Reject(SurvivalCommandFailureReason.InvalidTransfer);
 
                     // Stay in reach for a seated player and never spawn on the far side of a wall.
@@ -169,13 +188,17 @@ namespace Blockiverse.Networking
                     if (!ClearPickupPath(origin, point))
                         return Reject(SurvivalCommandFailureReason.OutOfReach);
 
-                    if (!GroundItems.TrySpawn(inventory.GetSlot(slot).WithCount(1),
-                    point.x, point.y, point.z, tick, owner, out var dropped))
+                    if (!GroundItems.TrySpawn(inventory.GetSlot(slot).WithCount(count),
+                        point.x, point.y, point.z, tick, owner, out var dropped))
                         return Reject(SurvivalCommandFailureReason.InventoryFull);
-                moved = inventory.SplitSlot(slot, 1);
-                if (inventory.GetSlot(slot).IsEmpty)
-                    population?.MoveWornGuard(PopulationKey(clientId), slot);
-                ownDrops[dropped.Id] = clientId;
+                    if (applySelection) CommitEquipment(clientId, inventory, selection);
+                    else if (!sendResponse && !inventory.HasHandSelection) inventory.Equip(focusLeft, selectedHotbarSlotIndex);
+                    moved = inventory.SplitSlot(slot, count);
+                    inventory.ReleaseEmptyHand(slot);
+                    if (inventory.GetSlot(slot).IsEmpty)
+                        population?.MoveWornGuard(PopulationKey(clientId), slot);
+                    ownDrops[dropped.Id] = clientId;
+                    if (!sendResponse) RefreshHandSelection();
                 }
                 else if (kind == SurvivalCommandKind.PickupItem || automatic)
                 {

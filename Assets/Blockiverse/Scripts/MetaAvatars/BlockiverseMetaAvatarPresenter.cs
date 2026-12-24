@@ -125,6 +125,8 @@ namespace Blockiverse.MetaAvatars
             {
                 fallbackRig.ConfigureFallbackProxy(true);
                 fallbackRig.SetMetaAvatarAvailable(avatarReady);
+                if (avatarReady && ActiveProvider is MetaHorizonAvatarProvider horizon)
+                    horizon.SetLocalExposure(fallbackRig.GripExposure);
             }
 
             // The presenter owns entity visibility (via view flags, never the GameObject:

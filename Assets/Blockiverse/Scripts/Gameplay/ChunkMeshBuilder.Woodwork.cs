@@ -13,7 +13,7 @@ namespace Blockiverse.Gameplay
             {
                 if (Furniture.IsDoor(id))
                 {
-                    DrawPanel(id, support.Z != 0);
+                    DrawPanel(id, support);
                     return;
                 }
 
@@ -38,9 +38,11 @@ namespace Blockiverse.Gameplay
                     bool head = id == B.WoodenBed;
                     for (int x = 1; x <= 13; x += 12)
                         Box(oak, x, 0, head ? .5f : 13.5f, 2, head ? 12 : 8, 2);
-                    Box(dark, .75f, 4, 0, 14.5f, 2, 16);
+                    // Butt the frame rails together. The mattress sits inside the
+                    // posts so their long outer edges do not share a plane.
+                    Box(dark, .75f, 4, 0, 14.5f, 1, 16);
                     Box(board, 1.5f, 5, 0, 13, 1.6f, 16);
-                    Box(B.Bedroll, 1, 6.6f, head ? 2 : 0, 14, 2, head ? 14 : 15);
+                    Box(B.Bedroll, 1.25f, 6.6f, head ? 2 : 0, 13.5f, 2, head ? 14 : 15);
                     if (head)
                     {
                         Box(board, 3, 6, .75f, 10, 5.5f, 1.5f);
@@ -82,15 +84,20 @@ namespace Blockiverse.Gameplay
                 }
             }
 
-            void DrawPanel(BlockId id, bool alongZ)
+            void DrawPanel(BlockId id, BlockPosition hinge)
             {
                 bool open = Furniture.IsOpen(id);
                 bool hatch = Furniture.IsHatch(id);
                 bool upper = Furniture.IsUpper(id);
-                bool acrossZ = alongZ != open;
+                bool acrossZ = (hinge.Z != 0) != open;
+                bool high = !hatch && (hinge.X > 0 || hinge.Z > 0);
                 var mesh = this;
                 void Rail(BlockId tile, float x, float y, float inset, float width, float height, float depth)
                 {
+                    // Closed leaves mirror their handles. Once open the same
+                    // hinge mirrors the panel thickness against the outer jamb.
+                    if (high && open) inset = 16 - inset - depth;
+                    else if (high) x = 16 - x - width;
                     if (hatch && !open)
                         mesh.Box(tile, x, 13 + inset, y, width, depth, height);
                     else if (acrossZ)
@@ -99,12 +106,16 @@ namespace Blockiverse.Gameplay
                         mesh.Box(tile, x, y, inset, width, height, depth);
                 }
                 // Stiles, raised panels, forged straps and a double-sided handle.
-                Rail(B.WorkPlank, 0, 0, 1, 16, 16, 1.5f);
+                // Infill ends at the stiles and cross rails. Continuing through
+                // them would draw two different grains at the same depth.
+                Rail(B.WorkPlank, 1.75f, 0, 1, 12.5f, 2, 1.5f);
+                Rail(B.WorkPlank, 1.75f, 3.5f, 1, 12.5f, 9, 1.5f);
+                Rail(B.WorkPlank, 1.75f, 14, 1, 12.5f, 2, 1.5f);
                 Rail(B.BranchwoodLog, 0, 0, .75f, 1.75f, 16, 2);
                 Rail(B.BranchwoodLog, 14.25f, 0, .75f, 1.75f, 16, 2);
                 Rail(B.SmoothBranchwood, 1.75f, 2, .75f, 12.5f, 1.5f, 2);
                 Rail(B.SmoothBranchwood, 1.75f, 12.5f, .75f, 12.5f, 1.5f, 2);
-                Rail(B.DarkSlate, 0, upper ? 12.75f : 2.25f, .5f, 5, 1, 2.5f);
+                Rail(B.DarkSlate, .25f, upper ? 12.75f : 2.25f, .5f, 4.75f, 1, 2.5f);
                 if (!upper)
                     Rail(B.CharredLog, 12, hatch ? 7 : 13.5f, .1f, 1.5f, 1.5f, hatch ? 2.85f : 3.3f);
             }

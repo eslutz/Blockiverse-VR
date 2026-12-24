@@ -15,13 +15,29 @@ namespace Blockiverse.Gameplay
         NpcNavigation npcLightRays;
         readonly List<BlockPosition> npcLightSources = new(48);
 
+        // The renderer uses the same sky gate and signed lamp pool as a terrain
+        // face. Keep the two separate so moving the sun cannot dim a nearby fire.
+        // Called on Unity's main thread only. No per-probe list or material.
+        public UnityEngine.Vector2 PresentationLight(BlockPosition cell)
+        {
+            if (World == null || Registry == null || !World.Contains(cell))
+                return new UnityEngine.Vector2(1f, 0f);
+
+            float sky = VoxelLightSampler.SampleSkyExposure(World, Registry, cell, skyLight: SkyLight);
+            const int r = VoxelLightSampler.MaxEmitterReachDistance;
+            npcLightSources.Clear();
+            Emitters.CollectInRange(Offset(cell, -r, -r, -r), Offset(cell, r, r, r), npcLightSources);
+            VoxelLightSampler.SampleEmitterReach(World, Registry, cell, default, npcLightSources, out float pool);
+            return new UnityEngine.Vector2(sky, pool);
+        }
+
         // Unlike the crop sampler, encounters take the clock and weather into
         // account. No dependence on render distance, camera or the visible light cap.
         public int LightAt(BlockPosition feet)
         {
             if (World == null || !World.Contains(feet)) return 15;
             float time = worldTimeClock != null ? worldTimeClock.NormalizedTime : 0.25f;
-            long day = (worldTimeClock != null ? worldTimeClock.TotalElapsedTicks : 0) / WorldConstants.TicksPerDay;
+            long day = worldTimeClock != null ? worldTimeClock.DayIndex : 0;
             TryEvaluateEnvironment(feet.Y, out var weather);
             int ambient = EnvironmentLightComputer.GetAmbientLight(time, EnvironmentLightComputer.MoonPhaseIndexForDay(day),
                 weather.CloudCoverage, weather.PrecipitationIntensity, weather.StormIntensity);

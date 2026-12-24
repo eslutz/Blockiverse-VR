@@ -17,6 +17,7 @@ namespace Blockiverse.Gameplay
             public NpcContactBody body;
             public NpcView state;
             public int lod;
+            public float refreshLightAt;
             public bool audible;
             public float nextPose, posedAt;
             public long sample;
@@ -106,7 +107,7 @@ namespace Blockiverse.Gameplay
 
         public void Attend(int actor, bool speechDetected, bool waiting)
         {
-            if (!actors.TryGetValue(actor, out var person)) return;
+            if (!actors.TryGetValue(actor, out var person) || person.state.Action == NpcAction.Sleep) return;
             int frame = Time.frameCount;
             if (person.attentionFrame == frame && !speechDetected && !waiting) return;
             if (person.hearing != speechDetected || person.thinking != waiting || person.attentionFrame < frame - 1)
@@ -159,16 +160,14 @@ namespace Blockiverse.Gameplay
                 if (actor.nextPose <= clock && (entry.Key != speaker || waitingForLine))
                 {
                     float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
-                    actor.rig.PoseBody(clock, Mathf.Max(clock - actor.posedAt, Time.deltaTime));
+                    float poseDelta = Mathf.Max(clock - actor.posedAt, Time.deltaTime);
                     actor.posedAt = clock;
-                    if (actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null)
-                    {
-                        var mood = sync.Journal.Feelings(actor.state.Kind).mood;
-                        if (actor.attentionFrame == Time.frameCount)
-                            actor.rig.Attend(actor.state.Kind, viewer.transform.position, clock, clock - actor.attentionStart,
-                                mood, actor.hearing, actor.thinking, Time.deltaTime);
-                        else actor.rig.Express(mood);
-                    }
+                    NpcMood? mood = actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null &&
+                        actor.state.Action != NpcAction.Sleep ? sync.Journal.Feelings(actor.state.Kind).mood : null;
+                    if (actor.attentionFrame == Time.frameCount && mood.HasValue)
+                        actor.rig.Attend(actor.state.Kind, viewer.transform.position, clock, clock - actor.attentionStart,
+                            mood.Value, actor.hearing, actor.thinking, poseDelta);
+                    else actor.rig.PoseBody(clock, poseDelta, mood);
                     // Preserve fractional cadence through ordinary frame jitter.
                     actor.nextPose = actor.nextPose > 0 && actor.nextPose + interval > clock
                         ? actor.nextPose + interval : clock + interval;
@@ -217,7 +216,7 @@ namespace Blockiverse.Gameplay
             if (markerMaterial != null && (gardens != null || sync.VisibleBeds.Count != 0))
             {
                 gardens ??= new GardenPresentation(transform, markerMaterial);
-                gardens.Refresh(sync.GardenRevision, sync.VisibleBeds, world.Sites);
+                gardens.Refresh(sync.GardenRevision, sync.VisibleBeds, world.Sites, world);
             }
             for (int i = 0; i < views.Count; i++)
             {
@@ -276,13 +275,20 @@ namespace Blockiverse.Gameplay
                     else if (actor.audible && audioField != null) audioField.Silence(state.Id);
                     actor.audible = audible;
                 }
-                actor.rig.UpdateView(state, clock, world.World);
+                actor.rig.UpdateView(state, clock, world.World, sync.ActorSample);
 #if ENABLE_PROFILER
                 if (actor.rig.Corrected) corrections.Value++;
 #endif
                 actor.body.Bind(state);
-                if (actor.state.Id != state.Id || actor.state.Light != state.Light)
-                    actor.rig.SetLight(.16f + .84f * state.Light / 15f);
+                // Perception has its own discrete darkness threshold. Rendering
+                // must use current URP daylight and separately occluded local pools.
+                if (actor.state.Id != state.Id || actor.state.Light != state.Light ||
+                    !actor.state.Feet.Equals(state.Feet) || clock >= actor.refreshLightAt)
+                {
+                    Vector2 local = world.PresentationLight(state.Feet);
+                    actor.rig.SetLight(local.x, local.y);
+                    actor.refreshLightAt = clock + .65f + (i % 5) * .08f;
+                }
                 actor.state = state;
                 actor.sample = sample;
             }

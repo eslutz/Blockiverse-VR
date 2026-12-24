@@ -124,7 +124,7 @@ namespace Blockiverse.Tests.EditMode
             var c = new UseContext { Actor = Actor(NpcKind.Nell), Held = Holding(I.FieldBandage) };
             Check(c, UseVerb.Visit, TakeVerb.None);
             c.Actor = Actor(NpcKind.Porter);
-            Check(c, UseVerb.Bandage, TakeVerb.None, UseHint.Working);
+            Check(c, UseVerb.Bandage, TakeVerb.None, UseHint.Idle);
             c.Actor = Actor(NpcKind.Siftfoot);
             Check(c, UseVerb.Identify, TakeVerb.None);
             c.Actor = Actor(NpcKind.Tuftback);
@@ -159,6 +159,22 @@ namespace Blockiverse.Tests.EditMode
                 c.OutsideReach = true;
                 Check(c, UseVerb.None, TakeVerb.None, UseHint.MoveCloser);
             }
+        }
+
+        [TestCase(NpcAction.Sleep, UseHint.Sleeping)]
+        [TestCase(NpcAction.Sit, UseHint.Sitting)]
+        [TestCase(NpcAction.Rest, UseHint.Resting)]
+        [TestCase(NpcAction.Walk, UseHint.Walking)]
+        [TestCase(NpcAction.Carry, UseHint.Carrying)]
+        [TestCase(NpcAction.Work, UseHint.Working)]
+        [TestCase(NpcAction.Talk, UseHint.Speaking)]
+        public void WorkerRoleCannotReplaceCurrentActivity(NpcAction action, UseHint hint)
+        {
+            var c = new UseContext
+            {
+                Actor = new NpcView(1, NpcKind.Lamptender, default, action, 0, 0, 10, 0)
+            };
+            Check(c, UseVerb.None, TakeVerb.None, hint);
         }
 
         [Test]

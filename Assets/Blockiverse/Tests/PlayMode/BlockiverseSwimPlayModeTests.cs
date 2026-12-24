@@ -62,7 +62,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ASubmergedPlayerHoldsDepthWithoutInputOrIdleVignette()
+        public IEnumerator ASubmergedPlayerDescendsSlowlyUntilSupportedAndPausesWithoutDrift()
         {
             BlockiverseSwimProvider swim = CreateSubmergedRig(out XROrigin origin, out GravityProvider gravity);
 
@@ -78,13 +78,22 @@ namespace Blockiverse.Tests.PlayMode
 
             yield return WaitFrames(60);
 
-            Assert.That(swim.VignetteEngaged, Is.False);
-            Assert.That(origin.transform.position.y, Is.EqualTo(startY).Within(.02f));
+            Assert.That(swim.VignetteEngaged, Is.True);
+            Assert.That(origin.transform.position.y, Is.EqualTo(startY - .1f).Within(.02f));
+            BlockiverseRuntimeState.SetRouterState(true, false);
+            yield return WaitFrames(4);
+            float paused = origin.transform.position.y;
+            yield return WaitFrames(20);
+            Assert.That(origin.transform.position.y, Is.EqualTo(paused).Within(.005f));
+            Assert.That(swim.GravityLockHeld, Is.True);
+            BlockiverseRuntimeState.SetRouterState(false, true);
 
+            origin.transform.position = new Vector3(4.5f, 1.12f, 4.5f);
+            Physics.SyncTransforms();
             yield return WaitFrames(120);
 
-            Assert.That(origin.transform.position.y, Is.EqualTo(startY).Within(0.02f),
-                "A swimmer should stay level until a deliberate movement.");
+            Assert.That(origin.transform.position.y, Is.InRange(.94f, 1.13f),
+                "The constrained XR body must stop at the floor.");
         }
 
         [UnityTest]
@@ -185,16 +194,9 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTest]
         public IEnumerator AHeadHeldAtTheWaterLineDoesNotStrobeBetweenSwimmingAndSurfaced()
         {
-            // Guards the WIRING, not the helper. BlockiverseSwimMotion.ResolveHeadSubmerged was
-            // written for this, tested thoroughly, and then never called by anything -- so the raw
-            // cell lookup flipped Swimming/Surfaced every frame for a head resting at the surface.
-            // A unit test of the helper passes either way; only driving the provider catches it
-            // going unused again.
+            // Drive the real provider through the physical eye sample.
             BlockiverseSwimProvider swim = CreateSubmergedRig(out XROrigin origin, out GravityProvider gravity);
             BlockiverseInputRig inputRig = rigObject.GetComponent<BlockiverseInputRig>();
-
-            // Depth held exactly, so any state change is the water line being re-crossed rather
-            // than the player actually moving through it.
 
             yield return WaitFrames(SettleFrames);
 
@@ -218,6 +220,11 @@ namespace Blockiverse.Tests.PlayMode
 
             for (int frame = 0; frame < 120; frame++)
             {
+                // Alternate across the raw cell edge while staying inside
+                // the physical hysteresis band, compensating for passive drift.
+                float goal = waterLineY + (frame % 2 == 0 ? .015f : -.015f);
+                origin.transform.position += Vector3.up * (goal - head.position.y);
+                Physics.SyncTransforms();
                 yield return null;
 
                 if (swim.State != settled)
@@ -231,7 +238,7 @@ namespace Blockiverse.Tests.PlayMode
                 "a head at the water line is still in the water whichever side of the band it sits");
             Assert.That(changes, Is.LessThanOrEqualTo(1),
                 $"two seconds at the water line produced {changes} state changes; the head sample is " +
-                "not going through ResolveHeadSubmerged, so Swimming/Surfaced is strobing again");
+                "not going through the eye probe, so Swimming/Surfaced is strobing again");
         }
 
         [UnityTest]
@@ -398,10 +405,10 @@ namespace Blockiverse.Tests.PlayMode
             float depth = origin.transform.position.y;
             Press(gamepad.buttonSouth);
             yield return WaitFrames(SettleFrames);
-            Assert.That(origin.transform.position.y, Is.EqualTo(depth).Within(.01f));
+            Assert.That(origin.transform.position.y, Is.InRange(depth - .06f, depth + .01f));
             BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
             yield return WaitFrames(SettleFrames);
-            Assert.That(origin.transform.position.y, Is.EqualTo(depth).Within(.01f),
+            Assert.That(origin.transform.position.y, Is.InRange(depth - .11f, depth + .01f),
                 "A press from the closed panel must not start a swim gesture.");
 
             Release(gamepad.buttonSouth);
@@ -410,6 +417,53 @@ namespace Blockiverse.Tests.PlayMode
             yield return WaitFrames(DriveFrames);
             Assert.That(origin.transform.position.y - depth, Is.GreaterThan(.3f));
             Release(gamepad.buttonSouth);
+        }
+
+        [UnityTest]
+        public IEnumerator SwimSprintFollowsTheMoveHandOnlyWhileHeld()
+        {
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var swim = CreateSubmergedRig(out _);
+            var rig = rigObject.GetComponent<BlockiverseInputRig>();
+            var movement = rigObject.GetComponent<ContinuousMoveProvider>();
+            rig.ComfortSettings.LocomotionMode = BlockiverseLocomotionMode.Glide;
+            foreach (bool swap in new[] { false, true })
+            {
+                rig.ComfortSettings.SwapSticks = swap;
+                yield return WaitFrames(SettleFrames);
+                Assert.That(swim.IsSwimming, Is.True);
+                var stick = swap ? pad.rightStick : pad.leftStick;
+                var sprint = swap ? pad.rightStickButton : pad.leftStickButton;
+                Set(stick, Vector2.up);
+                yield return WaitFrames(3);
+                float speed = movement.moveSpeed;
+                Press(sprint);
+                yield return WaitFrames(3);
+                Assert.That(movement.moveSpeed, Is.EqualTo(speed * 1.4f).Within(.001f));
+                Release(sprint);
+                yield return WaitFrames(3);
+                Assert.That(movement.moveSpeed, Is.EqualTo(speed).Within(.001f));
+                Set(stick, Vector2.zero);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DivingCancelsSurfaceArrivalAndReleasesIntoGentleDescent()
+        {
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var swim = CreateSubmergedRig(out var origin);
+            origin.transform.position = new Vector3(4.5f, 7.8f, 4.5f);
+            Physics.SyncTransforms();
+            yield return WaitFrames(SettleFrames);
+            Assert.That(swim.State, Is.EqualTo(SwimState.Surfaced));
+            Assert.That(swim.VerticalVelocity, Is.Zero.Within(.01f));
+            float landed = origin.transform.position.y;
+            Press(pad.buttonEast);
+            yield return WaitFrames(12);
+            Assert.That(origin.transform.position.y, Is.LessThan(landed - .04f));
+            Release(pad.buttonEast);
+            yield return WaitFrames(20);
+            Assert.That(swim.VerticalVelocity, Is.EqualTo(-.10f).Within(.01f));
         }
 
         [UnityTest]
@@ -531,6 +585,7 @@ namespace Blockiverse.Tests.PlayMode
             var asset = ScriptableObject.CreateInstance<InputActionAsset>();
 
             InputActionMap leftHand = asset.AddActionMap(BlockiverseInputActionNames.LeftHandMap);
+            leftHand.AddAction(BlockiverseInputActionNames.Sprint, InputActionType.Button, "<Gamepad>/leftStickPress");
             leftHand.AddAction(
                 BlockiverseInputActionNames.Move,
                 InputActionType.PassThrough,
@@ -540,6 +595,7 @@ namespace Blockiverse.Tests.PlayMode
             // The dominant hand defaults to Right, so this is the map both swim inputs resolve
             // through: rise on Primary Button, descend on Crouch.
             InputActionMap rightHand = asset.AddActionMap(BlockiverseInputActionNames.RightHandMap);
+            rightHand.AddAction(BlockiverseInputActionNames.Sprint, InputActionType.Button, "<Gamepad>/rightStickPress");
             rightHand.AddAction(
                 BlockiverseInputActionNames.Move,
                 InputActionType.PassThrough,

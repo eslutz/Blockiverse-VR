@@ -48,10 +48,15 @@
                     <bv:JournalSymbol name="bv-icon-1" symbol="Journal" class="hb-glyph" picking-mode="Ignore" />
                     <engine:Label name="bv-tile-text-1" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
                 </engine:Button>
+                <engine:Button name="bv-pins-show" class="hs-button hb-tile" />
                 <engine:Button name="bv-tile-2" class="hs-button hb-tile">
                     <bv:JournalSymbol name="bv-icon-2" symbol="Menu" class="hb-glyph" picking-mode="Ignore" />
                     <engine:Label name="bv-tile-text-2" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
                 </engine:Button>
+                <engine:VisualElement name="bv-pins-panel" class="hs-paper hb-pins-panel" picking-mode="Ignore">
+                    <engine:Button name="bv-pins-back" class="hs-button hb-pins-action" />
+                    <engine:ListView name="bv-pins-list" class="hb-pins-list" />
+                </engine:VisualElement>
             </engine:VisualElement>
             <engine:VisualElement class="hb-name-row" picking-mode="Ignore">
                 <engine:Label name="bv-slot-name" class="hs-slot-name hb-name" picking-mode="Ignore" />

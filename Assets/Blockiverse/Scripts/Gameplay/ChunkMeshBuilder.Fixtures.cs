@@ -29,12 +29,7 @@ namespace Blockiverse.Gameplay
             }
             // Both panels take their alignment from the same pair of jambs.
             if (Furniture.IsDoor(light) && !Furniture.IsHatch(light))
-            {
-                cell = Furniture.Anchor(cell, light);
-                int x = (Solid(new BlockPosition(-1, 0, 0)) ? 1 : 0) + (Solid(new BlockPosition(1, 0, 0)) ? 1 : 0);
-                int z = (Solid(new BlockPosition(0, 0, -1)) ? 1 : 0) + (Solid(new BlockPosition(0, 0, 1)) ? 1 : 0);
-                return z > x ? new BlockPosition(0, 0, 1) : default;
-            }
+                return Furniture.DoorHinge(world, registry, Furniture.Anchor(cell, light));
             if (light != BlockRegistry.Glowwick && light != BlockRegistry.LumenLamp) return default;
             bool Solid(BlockPosition offset)
             {

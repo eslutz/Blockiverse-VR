@@ -12,10 +12,12 @@ namespace Blockiverse.Gameplay
         public readonly SkinnedMeshRenderer Skin;
         readonly Transform[] joints = new Transform[(int)Joint.Count];
         readonly MaterialPropertyBlock properties = new();
+        static readonly int LocalPool = Shader.PropertyToID("_LocalPool");
         static readonly int Exposure = Shader.PropertyToID("_Exposure");
         Vector3 from, to;
         Quaternion look;
         float movedAt, moveTime, actedAt, unfoldUntil;
+        long lastStep = -1;
         const float WingUnfoldSeconds = .4f;
         bool initialized, takingOff;
         // Render-only travel state. Never move the authority cell to produce a pose.
@@ -57,6 +59,9 @@ namespace Blockiverse.Gameplay
         public void ReturnToPool()
         {
             initialized = takingOff = false;
+            lastStep = -1;
+            bedTransition = reclined = false;
+            bedProgress = 0;
             stridePhase = strideWeight = bow = bank = 0;
             StepContact = posingTravel = false;
             ashore = false;
@@ -100,16 +105,17 @@ namespace Blockiverse.Gameplay
             Skin.localBounds = bounds;
         }
 
-        public void SetLight(float level)
+        public void SetLight(float level, float pool = 0f)
         {
             properties.SetFloat(Exposure, Mathf.Clamp01(level));
+            properties.SetFloat(LocalPool, pool);
             Skin.SetPropertyBlock(properties);
             foreach (var grip in grips)
                 if (grip != null && grip.renderer != null) grip.renderer.SetPropertyBlock(properties);
             if (workshopRenderer != null) workshopRenderer.SetPropertyBlock(properties);
         }
 
-        public void UpdateView(NpcView next, float time, VoxelWorld world = null)
+        public void UpdateView(NpcView next, float time, VoxelWorld world = null, long sampleTick = -1)
         {
             Corrected = false;
             bool first = !initialized || view.Id != next.Id || view.Kind != next.Kind;
@@ -123,9 +129,13 @@ namespace Blockiverse.Gameplay
             }
             float height = next.Feet.Y + HabitatHeight(next, world);
             var target = new Vector3(next.Feet.X + .5f, height, next.Feet.Z + .5f);
-            look = Quaternion.Euler(0, next.Facing * 45, 0);
+            // A planted speaker turns the neck and torso. A gaze sample cannot
+            // move its feet, including when the speaker is facing a nearby door.
+            if (first || next.Action != NpcAction.Talk || next.Feet != view.Feet || reclined)
+                look = Quaternion.Euler(0, next.Facing * 45, 0);
+            bool wasReclined = reclined;
             ResolveFurniture(next, world, ref target, ref look);
-            if (first || target != to)
+            if (first || target != to || wasReclined != reclined)
             {
                 takingOff = unfoldUntil > time && view.Action == NpcAction.Rest;
                 from = Root.position;
@@ -150,8 +160,21 @@ namespace Blockiverse.Gameplay
                         _ when next.Kind.Worker() || next.Kind.Animal() && next.Kind.Motion() == NpcMotion.Walk => .6f,
                         _ => moveTime
                     };
+                // Repeated samples and same-tick journal updates do not restart
+                // a step. Measure cadence between distinct authoritative cells,
+                // ignoring long idle intervals and skipped snapshot bursts.
+                bool striding = next.Kind.Named() || next.Kind.Worker();
+                if (striding && !first && next.Feet != view.Feet && !wasReclined && !reclined)
+                {
+                    long ticks = sampleTick - lastStep;
+                    if (lastStep >= 0 && ticks is >= 4 and <= 16)
+                        moveTime = (float)ticks / SimulationTime.TicksPerSecond;
+                    lastStep = sampleTick;
+                }
+                else lastStep = -1;
                 Corrected = !first && (to - from).sqrMagnitude > 36;
                 if (first || Corrected) Root.position = from = to;
+                BeginBedMotion(first || Corrected, wasReclined);
             }
             if (first)
             {
@@ -182,6 +205,14 @@ namespace Blockiverse.Gameplay
             bool pads = view.Kind.Animal() && (view.Kind.Motion() == NpcMotion.Walk || ashore) &&
                 view.Kind != NpcKind.GloamSnail;
             bool moving = t < 1 && from != to;
+            if (bedTransition)
+            {
+                MoveToBedEdge(t);
+                strideWeight = 0;
+                StepContact = moveWalking = false;
+                distanceDriven = true;
+                return;
+            }
             // Keep some velocity through each step instead of freezing on the grid.
             float fraction = pads ? t - Mathf.Sin(t * 2 * Mathf.PI) * .027f : t;
             Vector3 point = Vector3.Lerp(from, to, fraction);
@@ -218,7 +249,8 @@ namespace Blockiverse.Gameplay
                 StepContact = distance > 0 && Mathf.Floor((phase - Mathf.PI / 2) / period) !=
                     Mathf.Floor((stridePhase - Mathf.PI / 2) / period);
                 stridePhase = Mathf.Repeat(phase, 2 * Mathf.PI);
-                strideWeight = Mathf.MoveTowards(strideWeight, moving ? 1 : 0, delta * 7);
+                float weight = person && delta > 0 ? Mathf.Clamp01(distance / (1.35f * delta)) : 1;
+                strideWeight = Mathf.MoveTowards(strideWeight, moving ? weight : 0, delta * 7);
                 bow = Mathf.MoveTowards(bow, view.Action == NpcAction.Graze && !moving ? 1 : 0, delta * 2.5f);
             }
             // Step up before the foot reaches the riser, step down after clearing it.
@@ -227,7 +259,6 @@ namespace Blockiverse.Gameplay
             // Keep planted feet on the floor. Other creatures already have
             // a local gait, wing beat or swimming stroke on their skeleton.
             if (view.Kind == NpcKind.Siftfoot) point.y += lift * .16f;
-            else if (view.Kind.Named() || view.Kind.Worker()) point.y += lift * .035f;
             float speed = flying ? 205 : pads ? 275 : 540;
             Root.SetPositionAndRotation(point, Quaternion.RotateTowards(Root.rotation, look, delta * speed));
             distanceDriven = pads || person;
@@ -235,15 +266,15 @@ namespace Blockiverse.Gameplay
         }
 
         // Joint posing can run below the frame rate for distant rigs.
-        public void PoseBody(float time, float delta)
+        public void PoseBody(float time, float delta, NpcMood? mood = null)
         {
             bool unfolding = time < unfoldUntil;
             posingTravel = distanceDriven;
             Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + PhaseOffset(view.Id),
                 unfolding ? unfoldUntil - time : time - actedAt, moveWalking);
             posingTravel = false;
-            AnimateGrips(delta);
-            AnimateImplements(time - actedAt);
+            if (mood.HasValue && view.Action != NpcAction.Sleep) Express(mood.Value);
+            FinishPose(delta, time - actedAt);
         }
 
         // Desynchronises neighbouring rigs. Keep the offset small: a raw id times
@@ -265,21 +296,19 @@ namespace Blockiverse.Gameplay
             ResetExpression();
             PoseFieldModel(kind, action, time, age, walking);
             if (kind.Animal() || kind.Hostile()) return;
-            if (action == NpcAction.Sleep || action == NpcAction.Sit)
+            if (action == NpcAction.Sleep || bedTransition)
             {
-                bool asleep = action == NpcAction.Sleep;
-                // Override work and greeting gestures after both resident pose paths.
-                Rotate(Joint.LeftArm, asleep ? 0 : -19, 0, -6);
-                Rotate(Joint.RightArm, asleep ? 0 : -21, 0, 6);
-                Rotate(Joint.LeftHand, asleep ? -5 : -57, 0, 8);
-                Rotate(Joint.RightHand, asleep ? -7 : -54, 0, -8);
+                PoseReclining(bedTransition ? bedProgress : 1);
+                return;
+            }
+            if (action == NpcAction.Sit)
+            {
+                Rotate(Joint.LeftArm, -19, 0, -6);
+                Rotate(Joint.RightArm, -21, 0, 6);
+                Rotate(Joint.LeftHand, -57, 0, 8);
+                Rotate(Joint.RightHand, -54, 0, -8);
                 Rotate(Joint.LeftWrist);
                 Rotate(Joint.RightWrist);
-                if (asleep)
-                {
-                    Rotate(Joint.Head, 4, 12);
-                    joints[(int)Joint.Eyes].localScale = new Vector3(1, .04f, 1);
-                }
             }
             PoseActivity(action, time, age, walking);
         }

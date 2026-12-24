@@ -16,8 +16,12 @@ namespace Blockiverse.VR
     /// The focused hand samples one ray. Both grips address the same belt and
     /// keep their own items and feedback through delayed host acknowledgements.
     /// </summary>
-    public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge, IInteractionAim
+    public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge,
+        IInteractionAim, ITeleportOccupancy
     {
+        bool ITeleportOccupancy.Occupied(in PlayerCapsule destination) =>
+            survivalSync != null && survivalSync.IntersectsOtherPlayer(destination);
+
         [SerializeField] BlockiverseInputRig inputRig;
         [SerializeField] XRRayInteractor interactionRay;
         [SerializeField] XRRayInteractor leftInteractionRay;
@@ -26,6 +30,8 @@ namespace Blockiverse.VR
         [SerializeField] MultiplayerSurvivalSync survivalSync;
         [SerializeField] BlockiverseComfortSettings comfortSettings;
         BlockiverseGroundItemPresenter groundPresenter;
+        BlockiverseEquippedToolPresenter equippedPresenter;
+        int lastFoodFrame = -1;
         SceneBinding<CreativeInteractionController> controllerBinding;
         SceneBinding<MultiplayerSurvivalSync> syncBinding;
         SceneBinding<BlockiverseAudioCuePlayer> audioBinding;
@@ -77,6 +83,7 @@ namespace Blockiverse.VR
             DiscoverDependencies();
             if (inputRig != null)
             {
+                inputRig.TryGetComponent(out equippedPresenter);
                 inputRig.WorldEntered += OnWorldEntered;
                 inputRig.PointerChanged += FocusChanged;
                 inputRig.UseHeldFood = UseHeldFood;
@@ -148,12 +155,73 @@ namespace Blockiverse.VR
         {
             bool isLeft = hand == Role.Left;
             if (!SurvivalInteractionActive || !survivalSync.HoldsConsumable(isLeft)) return false;
+            InvalidateFoodApproach();
             int slot = survivalSync.HandSlot(isLeft);
             var press = new Press(inputRig, hand, ++pressOrder, UseVerb.Eat);
             inputRig.PressingHand = hand;
             try { Complete(press, survivalSync.TrySubmitUseConsumable(out var sent, slot), sent); }
             finally { inputRig.PressingHand = null; }
             return true; // A refused bite cannot fall through to another action.
+        }
+
+        void InvalidateFoodApproach()
+        {
+            lastFoodFrame = Time.frameCount;
+            left.Approach = right.Approach = default;
+        }
+
+        // The slot, stack and tracking generation belong to one approach.
+        // Equipping near the face or returning from UI never starts a dwell.
+        internal struct FoodApproach
+        {
+            public const float Dwell = .35f;
+            int slot;
+            ulong revision;
+            uint generation;
+            float start, previous;
+            bool armed, dwelling;
+
+            public bool Step(float distance, float now, int selected, ulong current, uint tracking)
+            {
+                if (selected != slot || current != revision || generation != tracking ||
+                    now - previous > .25f || !float.IsFinite(distance)) this = default;
+                previous = now;
+                slot = selected;
+                revision = current;
+                generation = tracking;
+                if (distance >= .23f) armed = true;
+                if (!armed || !float.IsFinite(distance) || distance > .12f)
+                {
+                    dwelling = false;
+                    return false;
+                }
+                if (!dwelling)
+                {
+                    dwelling = true;
+                    start = now;
+                }
+                if (now - start < Dwell) return false;
+                this = default;
+                return true;
+            }
+        }
+
+        void ApproachMouth(Hand hand, Transform head)
+        {
+            bool isLeft = hand.Role == Role.Left;
+            if (head == null || equippedPresenter == null || !SurvivalInteractionActive ||
+                !inputRig.CanApproachMouth(hand.Role) || lastFoodFrame == Time.frameCount ||
+                !survivalSync.CanEatHeldFood(isLeft) ||
+                !equippedPresenter.TryFoodContact(isLeft, survivalSync.HandItem(isLeft), out var contact))
+            {
+                hand.Approach = default;
+                return;
+            }
+            var mouth = head.TransformPoint(new Vector3(0, -.09f, .065f));
+            if (hand.Approach.Step(Vector3.Distance(contact, mouth), Time.unscaledTime, survivalSync.HandSlot(isLeft),
+                survivalSync.LocalInventory.Revision, inputRig.InteractionGeneration(hand.Role)))
+                UseHeldFood(hand.Role);
+            else hand.Aim.FoodContact = contact;
         }
 
         void OnWorldEntered()
@@ -181,6 +249,10 @@ namespace Blockiverse.VR
             // The left hand must observe that result, including on the same frame.
             ReadHand(right, head, items);
             ReadHand(left, head, items);
+            // Dispatch explicit presses first, so one action cannot also
+            // complete a mouth gesture on the same input sample.
+            ApproachMouth(right, head);
+            ApproachMouth(left, head);
             if (population != null && BlockiverseRuntimeState.AllowWorldInput)
             {
                 Attend(right.Aim);

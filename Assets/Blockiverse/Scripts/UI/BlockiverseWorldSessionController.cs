@@ -529,6 +529,7 @@ namespace Blockiverse.UI
 
             if (survivalSync != null)
             {
+                extras.ProfileScope = survivalSync.WorldProfileScope;
                 extras.Population = survivalSync.ExportPopulation();
                 extras.GroundItems = survivalSync.ExportGroundItems();
                 extras.Stations = WorldSaveStateMapper.ToSavedStations(survivalSync.ExportStationStates());
@@ -698,7 +699,7 @@ namespace Blockiverse.UI
                 info.Manifest.Seed.ToString(CultureInfo.InvariantCulture),
                 info.Manifest.GameMode,
                 info.Manifest.Difficulty,
-                dayCount: (int)Math.Min(int.MaxValue - 1L, info.WorldTimeTicks / SimulationTime.TicksPerDay) + 1,
+                dayCount: (int)Math.Min(int.MaxValue - 1L, info.WorldTimeTicks / SimulationTime.DayTicks(info.Calendar.Kind)) + 1,
                 lastPlayedUtc: ParseUtc(info.Manifest.ModifiedAtUtc),
                 createdUtc: ParseUtc(info.Manifest.CreatedAtUtc),
                 slotId: Path.GetFileName(info.Path), requiresNewWorld: !info.Compatible);
@@ -1112,6 +1113,7 @@ namespace Blockiverse.UI
             if (survivalSync == null)
                 return;
 
+            survivalSync.RestoreWorldProfile(data.ProfileScope);
             Inventory loaded = result.CreateInventory();
             int selectedHotbarSlot = data.PlayerInventory != null ? data.PlayerInventory.SelectedHotbarSlotIndex : 0;
             survivalSync.RestoreLocalInventory(loaded, selectedHotbarSlot);

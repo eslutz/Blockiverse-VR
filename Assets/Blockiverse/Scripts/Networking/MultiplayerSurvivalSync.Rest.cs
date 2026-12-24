@@ -10,13 +10,34 @@ using UnityEngine;
 
 namespace Blockiverse.Networking
 {
+    // Rest notices stay free of UI text in the simulation and on the wire.
+    public enum RestOutcome : byte
+    {
+        Available, TooFar, Occupied, Obstructed, Daytime, Unsafe, StandFirst, NotReady,
+        Seated, Waiting, Sleeping, Awake, StandBlocked
+    }
+
+    public readonly struct RestNotice
+    {
+        public readonly RestOutcome Outcome;
+        public readonly BlockPosition Target;
+        public readonly int Sleepers, Active;
+        public RestNotice(RestOutcome outcome, BlockPosition target, int sleepers = 0, int active = 0)
+        {
+            Outcome = outcome;
+            Target = target;
+            Sleepers = sleepers;
+            Active = active;
+        }
+    }
+
     public sealed partial class MultiplayerSurvivalSync
     {
         const string RestRequest = "Blockiverse.Rest.Request";
         const string RestUpdate = "Blockiverse.Rest.State";
         const int SleepBatch = 96;
         enum RestOp : byte { Sit, Leave, Died, Ready, Ack, Stood, ExitFailed }
-        const byte ExitOffered = 5, ExitBlocked = 6;
+        const byte RestReply = 3, ExitOffered = 5, ExitBlocked = 6;
 
         readonly struct SeatExit
         {
@@ -62,7 +83,13 @@ namespace Blockiverse.Networking
         int lastSleeping, lastActive;
         public bool LocalResting { get; private set; }
         public BlockPosition? LocalSeat { get; private set; }
-        public event Action<string> RestFeedback;
+        public BlockPosition? LocalBed { get; private set; }
+        BlockPosition? LocalFurniture => LocalSeat ?? LocalBed;
+        public event Action<RestNotice> RestFeedback;
+        long nextRestRequest, pendingRestRequest;
+        double pendingRestDeadline;
+        BlockPosition pendingRestTarget;
+        readonly Dictionary<ulong, long> latestRestRequests = new();
         public event Action<bool> RestRequestFinished;
 
         public void ConfigureLocalSeat(Func<int> clearance, Func<BlockPosition, bool> place)
@@ -81,6 +108,7 @@ namespace Blockiverse.Networking
         void ForgetRest(ulong id)
         {
             if (resting.Remove(id) | readyToRest.Remove(id) | respawning.Remove(id)) restDirty = true;
+            latestRestRequests.Remove(id);
             awaitingSleepAck.Remove(id);
             seatExits.Remove(id);
             blockedExits.Remove(id);
@@ -91,7 +119,7 @@ namespace Blockiverse.Networking
             if (worldManager != null && worldManager.WorldTimeClock != null) worldManager.WorldTimeClock.Sleeping = false;
             // A network shutdown can leave the rig in a still-loaded world.
             // Recover using this world's geometry, never the next world's spawn.
-            if (leavingSession && LocalSeat is { } seat && worldManager != null &&
+            if (leavingSession && LocalFurniture is { } seat && worldManager != null &&
                 worldManager.World != null && worldManager.World == populationWorld &&
                 !BlockiverseRuntimeState.InTitleWorld)
             {
@@ -99,7 +127,9 @@ namespace Blockiverse.Networking
                 if (RestPlace.TryStand(worldManager.World, worldManager.Registry, seat, seat, LocalClearance,
                     cell => SeatObstructed(id, cell), out var feet)) TryPlaceStanding(feet);
             }
-            LocalSeat = null;
+            LocalSeat = LocalBed = null;
+            latestRestRequests.Clear();
+            pendingRestRequest = 0;
             seatExits.Clear();
             blockedExits.Clear();
             standRequested = false;
@@ -116,8 +146,8 @@ namespace Blockiverse.Networking
         public void LeaveFurniture()
         {
             if (!LocalResting || standRequested) return;
-            standRequested = LocalSeat.HasValue;
-            if (!RestCommand(RestOp.Leave, LocalSeat.GetValueOrDefault(), LocalClearance))
+            standRequested = LocalFurniture.HasValue;
+            if (!RestCommand(RestOp.Leave, LocalFurniture.GetValueOrDefault(), LocalClearance))
                 standRequested = false;
         }
 
@@ -130,7 +160,7 @@ namespace Blockiverse.Networking
         {
             // Re-read both height and terrain on delivery. A headset can move,
             // or a floor can disappear, while a reliable message is in flight.
-            if (!LocalSeat.HasValue || !RestPlace.StandClear(worldManager.World, worldManager.Registry,
+            if (!LocalFurniture.HasValue || !RestPlace.StandClear(worldManager.World, worldManager.Registry,
                 feet, LocalClearance, cell => SeatObstructed(ResolveLocalClientId(), cell))) return false;
             return standOnFloor == null || standOnFloor(feet);
         }
@@ -138,6 +168,13 @@ namespace Blockiverse.Networking
         bool RequestStand(ulong id, Claim claim, int clearance)
         {
             if (seatExits.ContainsKey(id)) return true;
+            // A blocked or in-flight stand still reserves the furniture but
+            // cannot cast a vote for sleep or receive another accelerated batch.
+            if (claim.Sleeping)
+            {
+                resting[id] = new Claim(claim.Place, false, claim.Head);
+                restDirty = true;
+            }
             if (!RestPlace.TryStand(worldManager.World, worldManager.Registry, claim.Place, ToBlockPosition(claim.Head),
                 clearance, cell => SeatObstructed(id, cell), out var feet))
                 return FinishStand(id, false);
@@ -171,7 +208,7 @@ namespace Blockiverse.Networking
         void StandBlocked()
         {
             standRequested = false;
-            RestFeedback?.Invoke("Can't stand here. Check tracking and clear the floor beside the seat, then try again.");
+            RestFeedback?.Invoke(new RestNotice(RestOutcome.StandBlocked, LocalFurniture.GetValueOrDefault()));
         }
 
         public void SetAwaitingRespawn(bool dead) => RestCommand(dead ? RestOp.Died : RestOp.Ready);
@@ -179,7 +216,13 @@ namespace Blockiverse.Networking
         SurvivalCommandResult SubmitRest(BlockPosition target, out bool sent)
         {
             sent = IsActiveClientOnly();
-            bool accepted = RestCommand(RestOp.Sit, target);
+            if (sent && pendingRestRequest != 0 && HostCommandTimeSeconds < pendingRestDeadline)
+                return SurvivalCommandResult.Reject(SurvivalCommandKind.None, SurvivalCommandFailureReason.PendingRequestLimitReached, 0);
+            pendingRestRequest = ++nextRestRequest;
+            pendingRestTarget = target;
+            pendingRestDeadline = HostCommandTimeSeconds + PendingCommandRequestTimeoutSeconds;
+            bool accepted = RestCommand(RestOp.Sit, target, pendingRestRequest);
+            if (!accepted && pendingRestRequest != 0) CompleteRestRequest(target, pendingRestRequest, RestOutcome.NotReady);
             if (!accepted) return SurvivalCommandResult.Reject(SurvivalCommandKind.None, SurvivalCommandFailureReason.OutOfReach, 0);
             return sent ? SurvivalCommandResult.RequestSent(SurvivalCommandKind.None, 0) :
                 SurvivalCommandResult.Accept(SurvivalCommandKind.None, requestId: 0);
@@ -211,8 +254,13 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out int y);
             r.ReadValueSafe(out int z);
             r.ReadValueSafe(out long tick);
-            if (seed != worldManager.World.Seed || op > (byte)RestOp.ExitFailed ||
-                op == (byte)RestOp.Sit && !hostCommandRateLimiter.TryConsume(id, HostCommandTimeSeconds)) return;
+            if (seed != worldManager.World.Seed || op > (byte)RestOp.ExitFailed) return;
+            if (op == (byte)RestOp.Sit)
+            {
+                if (tick <= 0 || latestRestRequests.TryGetValue(id, out var previous) && tick <= previous ||
+                    !hostCommandRateLimiter.TryConsume(id, HostCommandTimeSeconds)) return;
+                latestRestRequests[id] = tick;
+            }
             ApplyRest(id, (RestOp)op, new BlockPosition(x, y, z), tick);
         }
 
@@ -223,9 +271,9 @@ namespace Blockiverse.Networking
                 if (!seatExits.TryGetValue(id, out var exit) || exit.Serial != tick || exit.Feet != p) return false;
                 return FinishStand(id, op == RestOp.Stood);
             }
-            if (op == RestOp.Leave && resting.TryGetValue(id, out var seat) && !seat.Sleeping)
+            if (op == RestOp.Leave)
             {
-                if (p != seat.Place || tick is < 2 or > 3) return false;
+                if (!resting.TryGetValue(id, out var seat) || p != seat.Place || tick is < 2 or > 3) return false;
                 return RequestStand(id, seat, (int)tick);
             }
             if (op == RestOp.Ack)
@@ -235,16 +283,10 @@ namespace Blockiverse.Networking
             }
             if (op == RestOp.Sit)
             {
-                if (!TryClaim(id, p, out var claim))
-                {
-                    PublishRest(id, rejected: true);
-                    return false;
-                }
-                if (claim.Sleeping && population?.SleepThreatened() == true)
-                {
-                    PublishRest(id, threatened: true);
-                    return false;
-                }
+                var outcome = CheckRest(id, p, out var claim);
+                if (id == ResolveLocalClientId()) CompleteRestRequest(p, tick, outcome);
+                else SendRest(id, RestReply, p, -1, tick, outcome);
+                if (outcome != RestOutcome.Available) return false;
                 resting[id] = claim;
             }
             else
@@ -261,26 +303,59 @@ namespace Blockiverse.Networking
                 }
             }
             restDirty = true;
-            if (id == ResolveLocalClientId()) PublishRest(id);
+            // The next coordinator step will publish the actual count.
+            // A solo request must still place the body this frame.
+            if (id == ResolveLocalClientId())
+            {
+                if (resting.TryGetValue(id, out var place) && place.Sleeping)
+                    ApplyLocalRest(2, place.Place, 0, 0);
+                else PublishRest(id);
+            }
             return true;
         }
 
-        bool TryClaim(ulong id, BlockPosition p, out Claim claim)
+        // The local snapshot gives immediate feedback. The host always runs
+        // the same checks against the current terrain and claims at commit.
+        RestOutcome CheckRest(ulong id, BlockPosition p, out Claim claim)
         {
             claim = default;
             var world = worldManager.World;
-            if (respawning.Contains(id) || resting.ContainsKey(id) || !world.Contains(p) ||
-                !WithinStationReach(id, p) || !TryResolveClientWorldPosition(id, out var head) ||
-                !NpcNavigation.Clear(world, worldManager.Registry, ToBlockPosition(head), p)) return false;
+            if (respawning.Contains(id)) return RestOutcome.NotReady;
+            if (resting.ContainsKey(id) || id == ResolveLocalClientId() && LocalResting)
+                return RestOutcome.StandFirst;
+            if (!world.Contains(p) || !WithinStationReach(id, p) || !TryResolveClientWorldPosition(id, out var head))
+                return RestOutcome.TooFar;
             var block = world.GetBlock(p);
             bool bed = Furniture.IsBed(block);
-            if (bed && (worldManager.WorldTimeClock == null ||
-                WorldTimeClock.IsDay(worldManager.WorldTimeClock.NormalizedTime))) return false;
+            if (!bed && !Furniture.IsSeat(block)) return RestOutcome.Obstructed;
             var place = Furniture.Anchor(p, block);
-            if (PlayerUsing(place) || population?.ResidentUsing(place) == true || !RestPlace.Usable(world, place, bed) ||
-                bed && population?.ReservedInnBed(place, PopulationKey(id)) == true) return false;
+            if (PlayerUsing(place) || population?.ResidentUsing(place) == true ||
+                bed && population?.ReservedInnBed(place, PopulationKey(id)) == true)
+                return RestOutcome.Occupied;
+            if (!NpcNavigation.Clear(world, worldManager.Registry, ToBlockPosition(head), p) ||
+                !RestPlace.Usable(world, place, bed)) return RestOutcome.Obstructed;
+            if (bed)
+            {
+                int clearance = id == ResolveLocalClientId() ? LocalClearance : 2;
+                // Reject an enclosed bed. Moving actors are rechecked when
+                // standing. Never allocate an occupancy delegate on hover.
+                if (!RestPlace.TryStand(world, worldManager.Registry, place, ToBlockPosition(head),
+                    clearance, null, out _)) return RestOutcome.Obstructed;
+                var clock = worldManager.WorldTimeClock;
+                if (clock == null || clock.TimeScale <= 0) return RestOutcome.NotReady;
+                if (WorldTimeClock.IsDay(clock.NormalizedTime)) return RestOutcome.Daytime;
+                if (population?.SleepThreatened() == true) return RestOutcome.Unsafe;
+            }
             claim = new Claim(place, bed, head);
-            return true;
+            return RestOutcome.Available;
+        }
+
+        void CompleteRestRequest(BlockPosition target, long serial, RestOutcome outcome)
+        {
+            if (serial <= 0 || serial != pendingRestRequest || target != pendingRestTarget) return;
+            pendingRestRequest = 0;
+            RestRequestFinished?.Invoke(outcome == RestOutcome.Available);
+            if (outcome != RestOutcome.Available) RestFeedback?.Invoke(new RestNotice(outcome, target));
         }
 
         bool Active(ulong id) => !respawning.Contains(id) && CanShareInventoryWith(id) &&
@@ -307,7 +382,13 @@ namespace Blockiverse.Networking
         {
             foreach (var pair in resting)
                 if (pair.Value.Sleeping) threatenedSleepers.Add(pair.Key);
-            foreach (var id in threatenedSleepers) resting.Remove(id);
+            // Keep the bed reserved while the client receives its final tick
+            // range and the host prepares a safe upright exit.
+            foreach (var id in threatenedSleepers)
+            {
+                var claim = resting[id];
+                resting[id] = new Claim(claim.Place, false, claim.Head);
+            }
             lastSleeping = 0;
             restDirty = true;
         }
@@ -323,6 +404,8 @@ namespace Blockiverse.Networking
             }
             if (IsActiveClientOnly())
             {
+                if (pendingRestRequest != 0 && HostCommandTimeSeconds >= pendingRestDeadline)
+                    CompleteRestRequest(pendingRestTarget, pendingRestRequest, RestOutcome.NotReady);
                 if (!announcedReady && ReadyForNpcs) announcedReady = RestCommand(RestOp.Ready);
                 if (clock.Sleeping && HostCommandTimeSeconds > peerDeadline) clock.Sleeping = false;
                 return;
@@ -343,17 +426,16 @@ namespace Blockiverse.Networking
                 if (!Active(pair.Key) || c.Sleeping && (day || clock.TimeScale <= 0) ||
                     !RestPlace.Usable(worldManager.World, c.Place, c.Sleeping) ||
                     !TryResolveClientWorldPosition(pair.Key, out var head) ||
-                    (c.Sleeping ? (head - c.Head).sqrMagnitude > 1.0f :
-                        !IsBlockWithinInteractionReach(head, c.Place) ||
-                        (head - c.Head).sqrMagnitude > .64f &&
-                        Vector3.ProjectOnPlane(head - new Vector3(c.Place.X + .5f, 0, c.Place.Z + .5f), Vector3.up).sqrMagnitude > .64f))
+                    !IsBlockWithinInteractionReach(head, c.Place) ||
+                    (head - c.Head).sqrMagnitude > .64f &&
+                    Vector3.ProjectOnPlane(head - new Vector3(c.Place.X + .5f, 0, c.Place.Z + .5f), Vector3.up).sqrMagnitude > .64f)
                     restScratch.Add(pair.Key);
                 else if (c.Sleeping) sleeping++;
             }
             foreach (var id in restScratch)
             {
                 var claim = resting[id];
-                if (!claim.Sleeping && Active(id))
+                if (Active(id))
                 {
                     if (!blockedExits.Contains(id))
                         RequestStand(id, claim, id == ResolveLocalClientId() ? LocalClearance : 2);
@@ -382,7 +464,8 @@ namespace Blockiverse.Networking
                 restScratch.Clear();
                 foreach (var pair in resting)
                     if (pair.Value.Sleeping) restScratch.Add(pair.Key);
-                foreach (var id in restScratch) resting.Remove(id);
+                foreach (var id in restScratch)
+                    RequestStand(id, resting[id], id == ResolveLocalClientId() ? LocalClearance : 2);
                 awaitingSleepAck.Clear();
                 lastSleeping = 0;
                 restDirty = true;
@@ -394,11 +477,14 @@ namespace Blockiverse.Networking
                 awaitingSleepAck.Clear();
                 restDirty = true;
             }
-            bool batch = consensus && !BlockiverseRuntimeState.IsGamePaused && awaitingSleepAck.Count == 0;
+            // Present entry and the agreed count before advancing, including
+            // when one batch would otherwise carry the party past dawn.
+            bool entered = consensus && !clock.Sleeping;
+            if (entered) clock.Sleeping = true;
+            bool batch = consensus && !entered && !BlockiverseRuntimeState.IsGamePaused && awaitingSleepAck.Count == 0;
             long first = clock.TotalElapsedTicks;
             if (batch)
             {
-                clock.Sleeping = true;
                 restDirty = false;
                 long sample = populationTick;
                 clock.AdvanceSleep(SleepBatch, stillSleeping: continueSleep ??= StillSleeping);
@@ -432,11 +518,11 @@ namespace Blockiverse.Networking
             }
         }
 
-        void PublishRest(ulong id, bool rejected = false, long first = -1, bool threatened = false)
+        void PublishRest(ulong id, long first = -1, bool threatened = false)
         {
             if (seatExits.ContainsKey(id)) return;
             bool used = resting.TryGetValue(id, out var c);
-            byte state = (byte)(threatened ? 4 : rejected ? 3 : !used ? 0 : c.Sleeping ? 2 : 1);
+            byte state = (byte)(threatened ? 4 : !used ? 0 : c.Sleeping ? 2 : 1);
             if (id == ResolveLocalClientId())
             {
                 ApplyLocalRest(state, c.Place, lastSleeping, lastActive);
@@ -445,9 +531,10 @@ namespace Blockiverse.Networking
             SendRest(id, state, c.Place, first, sentThrough);
         }
 
-        void SendRest(ulong id, byte state, BlockPosition place, long first, long end)
+        void SendRest(ulong id, byte state, BlockPosition place, long first, long end,
+            RestOutcome outcome = RestOutcome.Available)
         {
-            using var w = new FastBufferWriter(41, Allocator.Temp);
+            using var w = new FastBufferWriter(42, Allocator.Temp);
             w.WriteValueSafe(worldManager.World.Seed);
             w.WriteByteSafe(state);
             w.WriteValueSafe(place.X);
@@ -457,12 +544,13 @@ namespace Blockiverse.Networking
             w.WriteValueSafe(lastActive);
             w.WriteValueSafe(first);
             w.WriteValueSafe(end);
+            w.WriteByteSafe((byte)outcome);
             ResolveNetworkManager().CustomMessagingManager.SendNamedMessage(RestUpdate, id, w);
         }
 
         void ReceiveRestUpdate(ulong sender, FastBufferReader r)
         {
-            if (!IsMessageFromHost(sender) || !ReadyForNpcs || r.Length - r.Position != 41) return;
+            if (!IsMessageFromHost(sender) || !ReadyForNpcs || r.Length - r.Position != 42) return;
             r.ReadValueSafe(out int seed);
             r.ReadByteSafe(out byte state);
             r.ReadValueSafe(out int x);
@@ -474,44 +562,68 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out long end);
             var clock = worldManager.WorldTimeClock;
             if (worldManager.World.Seed != seed || state > ExitBlocked || clock == null) return;
-            if (state == ExitBlocked) { StandBlocked(); return; }
+            r.ReadByteSafe(out byte outcome);
+            if (state == RestReply)
+            {
+                if (outcome <= (byte)RestOutcome.NotReady)
+                    CompleteRestRequest(new BlockPosition(x, y, z), end, (RestOutcome)outcome);
+                return;
+            }
+            if (state == ExitBlocked)
+            {
+                clock.Sleeping = false;
+                StandBlocked();
+                return;
+            }
             if (state == ExitOffered)
             {
                 var feet = new BlockPosition(x, y, z);
                 bool moved = TryPlaceStanding(feet);
-                if (moved) ApplyLocalRest(0, default, count, active);
+                if (moved)
+                {
+                    clock.Sleeping = false;
+                    ApplyLocalRest(0, default, count, active);
+                }
                 RestCommand(moved ? RestOp.Stood : RestOp.ExitFailed, feet, end);
                 return;
             }
             ApplyLocalRest(state, new BlockPosition(x, y, z), count, active);
-            if (first < 0) { clock.Sleeping = false; return; }
+            if (first < 0)
+            {
+                clock.Sleeping = state == 2 && active > 0 && count == active;
+                if (clock.Sleeping) peerDeadline = HostCommandTimeSeconds + 6;
+                return;
+            }
             if (end <= first || end - first > SleepBatch || first > clock.TotalElapsedTicks + SleepBatch) return;
             clock.Sleeping = true;
             peerDeadline = HostCommandTimeSeconds + 6;
-            clock.AdvanceSleep(2 * SleepBatch, end);
+            // A lagging peer can still owe ordinary daytime ticks. Charge those
+            // before the discounted sleep interval, once per absolute tick.
+            if (first > clock.TotalElapsedTicks)
+                clock.FollowHostTicks((int)(first - clock.TotalElapsedTicks));
+            clock.AdvanceSleep(SleepBatch, end);
             if (clock.TotalElapsedTicks >= end) RestCommand(RestOp.Ack, tick: end);
         }
 
         int shownSleep, shownActive;
         void ApplyLocalRest(byte state, BlockPosition p, int count, int active)
         {
-            if (state == 4)
-            {
-                RestRequestFinished?.Invoke(false);
-                RestFeedback?.Invoke("A hostile is nearby. Find safety before sleeping.");
-                state = 0;
-            }
-            if (state is 1 or 2 or 3) RestRequestFinished?.Invoke(state != 3);
-            if (state == 3) { RestFeedback?.Invoke("Use a free seat or a clear bed at night within reach."); return; }
+            var previousBed = LocalBed;
             bool changed = LocalResting != (state > 0) || count != shownSleep || active != shownActive;
             LocalResting = state > 0;
-            LocalSeat = state == 1 ? p : null;
-            if (!LocalSeat.HasValue) standRequested = false;
+            LocalSeat = state is 1 or 4 ? p : null;
+            LocalBed = state == 2 ? p : null;
+            if (!LocalResting) standRequested = false;
             shownSleep = count;
             shownActive = active;
-            if (!changed || !LocalResting) return;
-            if (state == 1) RestFeedback?.Invoke("Seated. Press A or use the move stick to stand.");
-            else if (count > 0) RestFeedback?.Invoke($"{count} of {active} sleeping. Press Up to wake.");
+            if (state == 4)
+                RestFeedback?.Invoke(new RestNotice(RestOutcome.Unsafe, p));
+            else if (previousBed.HasValue && !LocalBed.HasValue)
+                RestFeedback?.Invoke(new RestNotice(RestOutcome.Awake, previousBed.Value));
+            else if (changed && state == 1)
+                RestFeedback?.Invoke(new RestNotice(RestOutcome.Seated, p));
+            else if (changed && state == 2 && count > 0)
+                RestFeedback?.Invoke(new RestNotice(count < active ? RestOutcome.Waiting : RestOutcome.Sleeping, p, count, active));
         }
     }
 }

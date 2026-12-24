@@ -26,14 +26,30 @@
             <engine:Button name="bv-consume" class="hs-button hs-button--primary inv-action" />
             <engine:Button name="bv-wear" class="hs-button hs-button--primary inv-action" />
             <engine:Button name="bv-equip-left" class="hs-button inv-hand">
-                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.left" /></Bindings>
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.left" /></Bindings>
             </engine:Button>
             <engine:Button name="bv-equip-right" class="hs-button inv-hand">
-                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.right" /></Bindings>
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.right" /></Bindings>
             </engine:Button>
-            <engine:Button name="bv-drop-one" class="hs-button inv-action">
-                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.drop" /></Bindings>
+            <engine:Button name="bv-move" class="hs-button inv-action">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.move" /></Bindings>
             </engine:Button>
+            <engine:Button name="bv-split" class="hs-button inv-action">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.split" /></Bindings>
+            </engine:Button>
+            <engine:Button name="bv-drop" class="hs-button inv-action">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.drop_start" /></Bindings>
+            </engine:Button>
+            <engine:Button name="bv-less" class="hs-button inv-action" />
+            <engine:Label name="bv-quantity" class="hs-body inv-number" picking-mode="Ignore" />
+            <engine:Button name="bv-more" class="hs-button inv-action" />
+            <engine:Button name="bv-all" class="hs-button inv-action">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.all" /></Bindings>
+            </engine:Button>
+            <engine:Button name="bv-cancel-transfer" class="hs-button inv-action">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.cancel" /></Bindings>
+            </engine:Button>
+            <engine:Button name="bv-confirm-transfer" class="hs-button hs-button--primary inv-confirm" />
         </engine:VisualElement>
     </engine:VisualElement>
 </engine:UXML>

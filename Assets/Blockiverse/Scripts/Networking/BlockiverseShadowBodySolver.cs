@@ -20,7 +20,7 @@ namespace Blockiverse.Networking
     }
 
     /// <summary>
-    /// The full eight-part block body: head, torso, two arms, two hands, two legs.
+    /// Block body with upper arms and forearms joined at inferred elbows.
     /// </summary>
     public readonly struct ShadowBodyLayout
     {
@@ -28,6 +28,8 @@ namespace Blockiverse.Networking
         public readonly ShadowBodyPart Torso;
         public readonly ShadowBodyPart LeftArm;
         public readonly ShadowBodyPart RightArm;
+        public readonly ShadowBodyPart LeftForearm;
+        public readonly ShadowBodyPart RightForearm;
         public readonly ShadowBodyPart LeftHand;
         public readonly ShadowBodyPart RightHand;
         public readonly ShadowBodyPart LeftLeg;
@@ -38,6 +40,8 @@ namespace Blockiverse.Networking
             ShadowBodyPart torso,
             ShadowBodyPart leftArm,
             ShadowBodyPart rightArm,
+            ShadowBodyPart leftForearm,
+            ShadowBodyPart rightForearm,
             ShadowBodyPart leftHand,
             ShadowBodyPart rightHand,
             ShadowBodyPart leftLeg,
@@ -47,6 +51,8 @@ namespace Blockiverse.Networking
             Torso = torso;
             LeftArm = leftArm;
             RightArm = rightArm;
+            LeftForearm = leftForearm;
+            RightForearm = rightForearm;
             LeftHand = leftHand;
             RightHand = rightHand;
             LeftLeg = leftLeg;
@@ -137,11 +143,15 @@ namespace Blockiverse.Networking
             Vector3 rightShoulder = headXZ + new Vector3(0.0f, neckY - ShoulderDropMeters, 0.0f)
                 + yaw * new Vector3(ShoulderHalfSpanMeters, 0.0f, 0.0f);
 
+            var leftElbow = Elbow(leftShoulder, leftHand.position, yaw * Vector3.left);
+            var rightElbow = Elbow(rightShoulder, rightHand.position, yaw * Vector3.right);
             return new ShadowBodyLayout(
                 head: new ShadowBodyPart(head.position, head.rotation, HeadScale),
                 torso: torso,
-                leftArm: BuildArm(leftShoulder, leftHand.position),
-                rightArm: BuildArm(rightShoulder, rightHand.position),
+                leftArm: BuildArm(leftShoulder, leftElbow),
+                rightArm: BuildArm(rightShoulder, rightElbow),
+                leftForearm: BuildArm(leftElbow, leftHand.position),
+                rightForearm: BuildArm(rightElbow, rightHand.position),
                 leftHand: new ShadowBodyPart(leftHand.position, leftHand.rotation, HandScale),
                 rightHand: new ShadowBodyPart(rightHand.position, rightHand.rotation, HandScale),
                 leftLeg: leftLeg,
@@ -154,6 +164,21 @@ namespace Blockiverse.Networking
                 + new Vector3(0.0f, hipY - legHeight * 0.5f, 0.0f)
                 + yaw * new Vector3(sideOffset, 0.0f, 0.0f);
             return new ShadowBodyPart(centre, yaw, new Vector3(LegThicknessMeters, legHeight, LegThicknessMeters));
+        }
+
+        // The block model has no Animator or wrist bones. In tracking
+        // metres its two equal links bend down and out as the grip comes
+        // in. Head elevation changes the shoulder, never the arm length.
+        // Keep the grip exact at full extension and fade out the bend at
+        // the pole singularity rather than snapping to a different plane.
+        static Vector3 Elbow(Vector3 shoulder, Vector3 grip, Vector3 outside)
+        {
+            const float length = .34f;
+            var axis = grip - shoulder;
+            var midpoint = (shoulder + grip) * .5f;
+            float lift = Mathf.Sqrt(Mathf.Max(0, length * length - axis.sqrMagnitude * .25f));
+            var pole = Vector3.ProjectOnPlane(Vector3.down + outside * .56f, axis);
+            return midpoint + pole * (lift / Mathf.Max(.15f, pole.magnitude));
         }
 
         static ShadowBodyPart BuildArm(Vector3 shoulder, Vector3 hand)

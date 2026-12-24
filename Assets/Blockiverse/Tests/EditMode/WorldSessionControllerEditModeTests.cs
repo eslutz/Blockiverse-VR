@@ -581,6 +581,42 @@ namespace Blockiverse.Tests.EditMode
                 Path.Combine(tempRoot, "Home.vxlworld") }), "The corrupt slot must stay untouched.");
         }
 
+        [TestCase(null)]
+        [TestCase("invalid")]
+        [TestCase("00000000000000000000000000000000")]
+        public void WorldProfileScopeSurvivesLegacyLoadResaveAndRenameWhileCopiesAreIndependent(string legacy)
+        {
+            tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-profiles-" + System.Guid.NewGuid().ToString("N"));
+            string source = Path.Combine(tempRoot, "Home.vxlworld");
+            string duplicate = Path.Combine(tempRoot, "Copy.vxlworld");
+            string renamed = Path.Combine(tempRoot, "River.vxlworld");
+            var service = new WorldSaveService();
+            var world = CreateFlatBuilderWorld(seed: 6104);
+            void Save() => service.Save(source, "Home", world, gameMode: "creative", worldPreset: "flat_builder");
+            Save();
+            var first = service.Load(source).Data.ProfileScope;
+            Assert.That(System.Guid.ParseExact(first, "N"), Is.Not.EqualTo(System.Guid.Empty));
+            Save();
+            Assert.That(service.Load(source).Data.ProfileScope, Is.EqualTo(first));
+            string file = Path.Combine(source, "manifest.json");
+            string original = File.ReadAllText(file);
+            string old = legacy != null ? original.Replace(first, legacy) :
+                System.Text.RegularExpressions.Regex.Replace(original, @"""ProfileScope""\s*:\s*""[^""]*""\s*,", "");
+            Assert.That(old, Is.Not.EqualTo(original));
+            File.WriteAllText(file, old);
+            var scope = service.Load(source).Data.ProfileScope;
+            Assert.That(System.Guid.ParseExact(scope, "N"), Is.Not.EqualTo(System.Guid.Empty));
+            Assert.That(service.Load(source).Data.ProfileScope, Is.EqualTo(scope));
+            Assert.That(WorldSaveService.EnumerateSaves(tempRoot), Has.Count.EqualTo(1));
+            Assert.That(File.ReadAllText(file), Is.EqualTo(old));
+            Save();
+            Assert.That(service.Load(source).Data.ProfileScope, Is.EqualTo(scope));
+            Assert.That(WorldSaveService.TryDuplicateSave(source, duplicate, "Copy"), Is.True);
+            Assert.That(service.Load(duplicate).Data.ProfileScope, Is.Not.EqualTo(scope));
+            Assert.That(WorldSaveService.TryRenameSave(source, renamed, "River"), Is.True);
+            Assert.That(service.Load(renamed).Data.ProfileScope, Is.EqualTo(scope));
+        }
+
         [Test]
         public void WorldSaveSlotServiceSanitizesDirectoriesButPreservesDisplayNames()
         {

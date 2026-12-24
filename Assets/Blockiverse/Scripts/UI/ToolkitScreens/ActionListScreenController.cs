@@ -134,7 +134,7 @@ namespace Blockiverse.UI
                     if (session != null)
                         worldName = session.CurrentWorldName;
                     mode = sync.CurrentMode == PlayerModeState.Creative ? "creative" : "survival";
-                    day = manager.WorldTimeClock.TotalElapsedTicks / SimulationTime.TicksPerDay + 1;
+                    day = manager.WorldTimeClock.DayIndex + 1;
                 }
             }
 

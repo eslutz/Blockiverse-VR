@@ -141,6 +141,22 @@ namespace Blockiverse.MetaAvatars
 #endif
         }
 
+        static readonly int Exposure = Shader.PropertyToID("u_Exposure");
+        BlockiverseMetaAvatarEntity litEntity;
+        float appliedExposure;
+
+        // Use the Style 2 entity material API. The SDK owns its property blocks
+        // (including skinning data) and reapplies these values on LOD switches.
+        internal void SetLocalExposure(float value)
+        {
+            if (avatarEntity == null || avatarEntity.Material == null) return;
+            if (litEntity == avatarEntity && Mathf.Abs(appliedExposure - value) < .015f) return;
+            avatarEntity.Material.SetFloat(Exposure, value);
+            avatarEntity.ApplyMaterial();
+            litEntity = avatarEntity;
+            appliedExposure = value;
+        }
+
         public void TickProvider()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR

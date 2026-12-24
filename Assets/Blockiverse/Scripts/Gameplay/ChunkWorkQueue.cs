@@ -17,7 +17,7 @@ namespace Blockiverse.Gameplay
         public int Count => pending.Count;
         public bool HasPriority => priority.Count > 0;
 
-        public void Enqueue(ChunkCoordinate chunk, bool prioritize = false)
+        public bool Enqueue(ChunkCoordinate chunk, bool prioritize = false)
         {
             if (pending.TryGetValue(chunk, out var existing))
             {
@@ -26,12 +26,13 @@ namespace Blockiverse.Gameplay
                     regular.Remove(existing);
                     priority.AddLast(existing);
                 }
-                return;
+                return false;
             }
             var node = pool.Get();
             node.Value = chunk;
             pending.Add(chunk, node);
             (prioritize ? priority : regular).AddLast(node);
+            return true;
         }
 
         public bool Remove(ChunkCoordinate chunk)
@@ -47,24 +48,29 @@ namespace Blockiverse.Gameplay
         // Null on a reserved FIFO turn keeps old work moving under repeated edits.
         public ChunkCoordinate Dequeue(ChunkCoordinate? viewer = null)
         {
+            var chunk = Peek(viewer);
+            Remove(chunk);
+            return chunk;
+        }
+
+        public ChunkCoordinate Peek(ChunkCoordinate? viewer)
+        {
             if (viewer is ChunkCoordinate eye)
             {
-                if (Remove(eye)) return eye;
+                if (pending.ContainsKey(eye)) return eye;
                 var floor = new ChunkCoordinate(eye.X, eye.Y - 1, eye.Z);
-                if (Remove(floor)) return floor;
+                if (pending.ContainsKey(floor)) return floor;
                 for (int y = eye.Y - 1; y <= eye.Y + 1; y++)
                 for (int z = eye.Z - 1; z <= eye.Z + 1; z++)
                 for (int x = eye.X - 1; x <= eye.X + 1; x++)
                 {
                     if (x == eye.X && z == eye.Z && y <= eye.Y) continue;
                     var nearby = new ChunkCoordinate(x, y, z);
-                    if (Remove(nearby)) return nearby;
+                    if (pending.ContainsKey(nearby)) return nearby;
                 }
             }
             var source = HasPriority ? priority : regular;
-            var chunk = source.First.Value;
-            Remove(chunk);
-            return chunk;
+            return source.First.Value;
         }
 
         public void Clear()

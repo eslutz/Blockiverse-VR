@@ -123,7 +123,7 @@ namespace Blockiverse.Gameplay
 
         void UpdateBubbles()
         {
-            if (!EyeUnderwater || !BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused)
+            if (!EyeUnderwater || !BlockiverseRuntimeState.WorldRunning)
             {
                 if (bubbleVolume != null)
                     bubbleVolume.StopImmediately();
@@ -143,7 +143,7 @@ namespace Blockiverse.Gameplay
 
         public void EmitStroke()
         {
-            if (EyeUnderwater && bubbleVolume != null && BlockiverseRuntimeState.AllowWorldInput)
+            if (EyeUnderwater && bubbleVolume != null && BlockiverseRuntimeState.WorldRunning)
                 bubbleVolume.Stroke();
             else
                 EmitEntrySplash();
@@ -157,8 +157,7 @@ namespace Blockiverse.Gameplay
             EmitSurfaceContact(new Vector3(bounds.center.x, bounds.min.y + .1f, bounds.center.z));
         }
 
-        bool CanShowRipples => !EyeUnderwater && !BlockiverseRuntimeState.IsGamePaused &&
-            BlockiverseRuntimeState.AllowWorldInput && (feedback == null || !feedback.ReduceEffects);
+        bool CanShowRipples => !EyeUnderwater && BlockiverseRuntimeState.WorldRunning && (feedback == null || !feedback.ReduceEffects);
 
         // Return true even for molten or sheltered cells. A drop is spent
         // when it hits fluid and must never make a second splash on the bed.
@@ -247,11 +246,8 @@ namespace Blockiverse.Gameplay
             // it reads as air. Biasing the other way overlaps the two thresholds instead of
             // separating them, which turns a head bobbing at the waterline into a screen-wide
             // strobe -- the opposite of what the hysteresis is for.
-            float bias = EyeUnderwater ? -SubmergeHysteresisMeters : SubmergeHysteresisMeters;
             Vector3 eye = headCamera.transform.position;
-            eye.y += bias;
-
-            if (!worldManager.TryGetFluidFamilyAt(eye, out FluidFamily family))
+            if (!FluidSubmersion.TrySampleEye(worldManager.World, eye.x, eye.y, eye.z, EyeUnderwater, out FluidFamily family))
                 return 0.0f;
 
             SubmergedFamily = family;

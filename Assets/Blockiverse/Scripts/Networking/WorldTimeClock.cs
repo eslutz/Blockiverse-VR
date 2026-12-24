@@ -1,16 +1,15 @@
 using System;
 using Blockiverse.Core;
 using UnityEngine;
+using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 
 namespace Blockiverse.Networking
 {
     public sealed class WorldTimeClock : MonoBehaviour
     {
-        // Canonical day length: 1 game day = 24000 ticks = 20 real minutes (1200 s) at 20 ticks/second.
-        // See docs/rulesets/voxel_world_environment_effects.md §2.
-        public const float DefaultDayLengthSeconds = 1200.0f;
-        public const float DefaultStartNormalizedTime = 0.22f;
+        public const float DefaultDayLengthSeconds = (float)SimulationTime.TicksPerDay / SimulationTime.TicksPerSecond;
+        public const float DefaultStartNormalizedTime = SimulationTime.Dawn;
 
         // The daylight window over NormalizedTime, shared by the presentation layers (ambience,
         // music), the survival night-cold threshold, and the §6.2 night temperature modifier so
@@ -39,13 +38,15 @@ namespace Blockiverse.Networking
         double tickAccumulator;
         double replicaLead;
         long totalElapsedTicks;
-        float startNormalizedOffset = DefaultStartNormalizedTime;
+        double startOffsetTicks;
+        float initialDaySeconds;
         float initialPhase;
         float initialScale;
         bool configured;
 
         public event Action<int> Ticked;
         internal bool Sleeping { get; set; }
+        public bool AdvancingSleep { get; private set; }
 
         // Sleep advances the same absolute ticks as ordinary play. Jumping
         // the clock would bypass weather draws, crops, station heat and fluids.
@@ -60,9 +61,11 @@ namespace Blockiverse.Networking
                     timeScale > 0 && (stillSleeping == null || stillSleeping())))
             {
                 totalElapsedTicks++;
-                normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
+                normalizedTime = CurrentPhase();
                 elapsed++;
-                Ticked?.Invoke(1);
+                AdvancingSleep = true;
+                try { Ticked?.Invoke(1); }
+                finally { AdvancingSleep = false; }
             }
             return elapsed;
         }
@@ -73,14 +76,21 @@ namespace Blockiverse.Networking
         public long TotalElapsedTicks => totalElapsedTicks;
         internal uint ControlRevision { get; private set; }
 
-        float ElapsedPhase
+        public WorldCalendar Calendar { get; private set; } = WorldCalendar.Dawn;
+        public long DayIndex => totalElapsedTicks / SimulationTime.DayTicks(Calendar);
+        public double Fraction => tickAccumulator;
+        public CalendarState CaptureCalendar() => new()
         {
-            get
-            {
-                double ticksPerDay = (double)dayLengthSeconds * WorldConstants.TicksPerSecond;
-                return (float)(((totalElapsedTicks % ticksPerDay) + tickAccumulator) / ticksPerDay);
-            }
-        }
+            Kind = Calendar, Fraction = tickAccumulator, HasControls = true,
+            Phase = normalizedTime, Scale = timeScale
+        };
+
+        double Cycle => (double)dayLengthSeconds * WorldConstants.TicksPerSecond;
+        double PhaseTicks(float phase) => Calendar == WorldCalendar.Dawn
+            ? SimulationTime.SolarTick(phase) : phase * Cycle;
+        float CurrentPhase(double advance = 0) => Calendar == WorldCalendar.Dawn
+            ? SimulationTime.SolarPhase(totalElapsedTicks, startOffsetTicks + tickAccumulator + advance)
+            : Normalize((float)((totalElapsedTicks % Cycle + tickAccumulator + startOffsetTicks + advance) / Cycle));
 
         void Awake() => EnsureConfigured();
 
@@ -93,13 +103,16 @@ namespace Blockiverse.Networking
         public void Configure(float dayLengthSeconds, float startNormalizedTime, float timeScale)
         {
             this.dayLengthSeconds = float.IsFinite(dayLengthSeconds) ? Mathf.Max(0.001f, dayLengthSeconds) : DefaultDayLengthSeconds;
+            initialDaySeconds = this.dayLengthSeconds;
+            Calendar = this.dayLengthSeconds == DefaultDayLengthSeconds ? WorldCalendar.Dawn : WorldCalendar.Legacy;
             initialPhase = float.IsFinite(startNormalizedTime) ? Normalize(startNormalizedTime) : DefaultStartNormalizedTime;
             initialScale = float.IsFinite(timeScale) ? Mathf.Max(0, timeScale) : 1f;
             configured = true;
             totalElapsedTicks = 0;
             replicaLead = 0;
             tickAccumulator = 0;
-            normalizedTime = startNormalizedOffset = initialPhase;
+            normalizedTime = initialPhase;
+            startOffsetTicks = PhaseTicks(initialPhase);
             this.timeScale = initialScale;
         }
 
@@ -108,7 +121,9 @@ namespace Blockiverse.Networking
         {
             Sleeping = false;
             EnsureConfigured();
-            startNormalizedOffset = initialPhase;
+            dayLengthSeconds = initialDaySeconds;
+            Calendar = initialDaySeconds == DefaultDayLengthSeconds ? WorldCalendar.Dawn : WorldCalendar.Legacy;
+            startOffsetTicks = PhaseTicks(initialPhase);
             timeScale = initialScale;
             RestoreElapsedTicks(ticks);
         }
@@ -119,7 +134,23 @@ namespace Blockiverse.Networking
             totalElapsedTicks = Math.Max(0L, ticks);
             replicaLead = 0;
             tickAccumulator = 0;
-            normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
+            normalizedTime = CurrentPhase();
+        }
+
+        public void RestoreCalendar(CalendarState saved, long ticks)
+        {
+            if (!saved.IsValid) throw new ArgumentOutOfRangeException(nameof(saved));
+            EnsureConfigured();
+            Calendar = saved.Kind;
+            timeScale = initialScale;
+            dayLengthSeconds = (float)SimulationTime.DayTicks(Calendar) / SimulationTime.TicksPerSecond;
+            startOffsetTicks = PhaseTicks(Calendar == WorldCalendar.Legacy ? SimulationTime.LegacyStart : SimulationTime.Dawn);
+            RestoreElapsedTicks(ticks);
+            tickAccumulator = saved.Fraction;
+            if (saved.HasControls)
+                ApplyHostControls(saved.Phase, saved.Scale, ticks, saved.Fraction);
+            else
+                normalizedTime = CurrentPhase();
         }
 
         // Creative time jumps preserve simulation ticks, including the partial tick.
@@ -129,7 +160,7 @@ namespace Blockiverse.Networking
                 return;
             EnsureConfigured();
             normalizedTime = Normalize(value);
-            startNormalizedOffset = Normalize(normalizedTime - ElapsedPhase);
+            startOffsetTicks = PhaseTicks(normalizedTime) - totalElapsedTicks % Cycle - tickAccumulator;
             ControlRevision++;
         }
 
@@ -144,21 +175,20 @@ namespace Blockiverse.Networking
 
         // A phase is meaningful at its source tick. Late arrival must not reset the
         // initial configuration used by ResetForWorld or replay simulation ticks.
-        internal void ApplyHostControls(float phase, float scale, long effectiveTick)
+        internal void ApplyHostControls(float phase, float scale, long effectiveTick, double fraction = 0)
         {
             EnsureConfigured();
             timeScale = scale;
-            double ticksPerDay = (double)dayLengthSeconds * WorldConstants.TicksPerSecond;
-            double advance = scale == 0 ? 0 : (totalElapsedTicks - effectiveTick) / ticksPerDay;
-            normalizedTime = Normalize((float)(phase + advance));
-            startNormalizedOffset = Normalize(normalizedTime - ElapsedPhase);
+            tickAccumulator = fraction;
+            startOffsetTicks = PhaseTicks(phase) - (scale == 0 ? totalElapsedTicks : effectiveTick) % Cycle - fraction;
+            normalizedTime = CurrentPhase();
         }
 
         public void Tick(float deltaSeconds)
         {
             EnsureConfigured();
             if (!Mathf.Approximately(timeScale, 0.0f))
-                SetNormalizedTime(normalizedTime + deltaSeconds * timeScale / dayLengthSeconds);
+                SetNormalizedTime(CurrentPhase((double)deltaSeconds * timeScale * WorldConstants.TicksPerSecond));
         }
 
         public void AdvanceRuntime(float deltaSeconds)
@@ -198,7 +228,7 @@ namespace Blockiverse.Networking
         void AdvanceTimeline(int elapsed)
         {
             totalElapsedTicks += elapsed;
-            normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
+            normalizedTime = CurrentPhase();
             if (elapsed > 0)
                 Ticked?.Invoke(elapsed);
         }

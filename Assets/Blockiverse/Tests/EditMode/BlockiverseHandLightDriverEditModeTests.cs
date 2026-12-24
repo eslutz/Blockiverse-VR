@@ -8,10 +8,26 @@ using UnityEngine;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // The hands are the only lit thing in the game that is not on the voxel shader, so they are the
-    // only thing that ignores caves. These pin the tint that replaces that missing gate.
+    // The grip, garden and particle paths share the terrain's world-light terms.
     public sealed class BlockiverseHandLightDriverEditModeTests
     {
+        [Test]
+        public void ImpactsFollowTheWeatherAndSkyWithoutDimmingTheirAlphaTwice()
+        {
+            Color authored = new Color(.78f, .88f, 1, .55f);
+            var noon = WorldMediumSample.Daylight;
+            var night = new WorldMediumSample(LightingCycleEvaluator.Evaluate(.75f), .8f);
+            var clear = noon.ParticleTint(authored, 1f, true);
+            var shade = noon.ParticleTint(authored, .25f, true);
+            var dark = night.ParticleTint(authored, .25f, true);
+            var streak = night.ParticleTint(authored, .25f, false);
+            Assert.That(clear.b, Is.GreaterThan(shade.b));
+            Assert.That(shade.b, Is.GreaterThan(dark.b));
+            Assert.That(streak.b, Is.GreaterThan(dark.b));
+            Assert.That(dark.a, Is.EqualTo(clear.a));
+            Assert.That(dark, Is.EqualTo(night.ParticleTint(authored, .25f, true)));
+        }
+
         [Test]
         public void EveryPlayerSeesTheSameHandColour()
         {

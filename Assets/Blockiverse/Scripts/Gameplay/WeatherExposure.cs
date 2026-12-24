@@ -116,8 +116,8 @@ namespace Blockiverse.Gameplay
                      block == BlockRegistry.Frostglass;
             if (block == BlockRegistry.Air)
                 return false;
-            return porous || FluidBlocks.IsFluid(block) ||
-                (BlockRegistry.Default.TryGet(block, out var definition) && definition.HasGroundCollider);
+            return BlockRegistry.Default.TryGet(block, out var definition) &&
+                VoxelSkyLightMap.CatchesPrecipitation(definition);
         }
     }
 }

@@ -281,7 +281,7 @@ namespace Blockiverse.Networking
         const string InventoryReadyMessage = "Blockiverse.Survival.InventoryReady";
         const string PlayerHelloMessage = "Blockiverse.Survival.PlayerHello";
         const string PlayerCrouchStateMessage = "Blockiverse.Survival.PlayerCrouchState";
-        const int CommandRequestMessageBytes = sizeof(uint) + sizeof(int) + sizeof(byte) + InventoryHeaderBytes +
+        const int CommandRequestMessageBytes = sizeof(uint) + 2 * sizeof(int) + sizeof(byte) + InventoryHeaderBytes +
             2 * SurvivalSyncWireCodec.MaxSlotBytes;
 
         /// <summary>Maximum unanswered survival commands before new ones are refused (ruleset §14).</summary>
@@ -306,7 +306,7 @@ namespace Blockiverse.Networking
         public const float PendingCommandRequestTimeoutSeconds = 5.0f;
         const int CommandResultMessageBytes = 64 + 2 * SurvivalSyncWireCodec.MaxSlotBytes;
         const int InventoryHeaderBytes = 2 * sizeof(ulong) + 2 * sizeof(int);
-        const int InventorySnapshotMessageBytes = 8 + InventoryHeaderBytes + Inventory.DefaultSlotCount * SurvivalSyncWireCodec.MaxSlotBytes;
+        const int InventorySnapshotMessageBytes = 16 + 8 + InventoryHeaderBytes + Inventory.DefaultSlotCount * SurvivalSyncWireCodec.MaxSlotBytes;
         const int PlayerHelloMessageBytes = 192;
         const int PlayerCrouchStateMessageBytes = 1;
         static readonly NetworkDelivery InventorySnapshotDelivery = NetworkDelivery.ReliableFragmentedSequenced;
@@ -518,24 +518,65 @@ namespace Blockiverse.Networking
         public event Action<uint, SurvivalCommandKind> CommandSubmitted;
         public event Action<uint> CommandRetired;
 
-        /// <summary>
-        /// The single pinned recipe (voxel_survival_menus §6.10a).
-        ///
-        /// ⚠ CLIENT-LOCAL AND SESSION-ONLY — a deliberate second carve-out from this class's
-        /// host-authoritative contract, alongside vitals. Everything else here is replication:
-        /// clients send requests and mirror host snapshots. The pin is not. It MUST NEVER enter a
-        /// survival command, a sync snapshot, or the save file.
-        ///
-        /// Stated explicitly because a client-local field living inside the replication component
-        /// reads like an oversight, and "fixing" the inconsistency would put a HUD convenience on
-        /// the wire and into the player save for no gain — a pin changes no world state, so
-        /// host authority buys nothing.
-        ///
-        /// It lives here because this component is generated unconditionally into the Boot scene
-        /// (BlockiverseProjectBootstrapper.Scenes.cs), so it exists in single-player too, and it
-        /// already owns local survival state and the inventory-change events the HUD refreshes on.
-        /// </summary>
+        // The opaque world scope is stable across autosaves and reconnects.
+        // Pin contents stay in the active player's private profile. They are
+        // never serialized into a world save, LAN command or inventory reply.
         public RecipePinState RecipePin { get; } = new(CraftingRecipeBook.Default);
+        // Netcode serializes this fixed 16-byte value as a single unmanaged
+        // field. Guid itself is not one of its primitive overloads.
+        struct ProfileId : INetworkSerializeByMemcpy
+        {
+            public Guid Value;
+        }
+
+        Guid profileScope = Guid.NewGuid();
+        string pinPreference;
+        public string WorldProfileScope => profileScope.ToString("N");
+        public string GuestProfileKey { get; private set; }
+        public event Action<string> GuestProfileChanged;
+
+        public void RestoreWorldProfile(string scope)
+        {
+            if (!Guid.TryParseExact(scope, "N", out var parsed) || parsed == Guid.Empty)
+                parsed = Guid.NewGuid();
+            BindProfile(parsed);
+        }
+
+        void BindProfile(Guid scope, bool guest = false)
+        {
+            if (pinPreference != null && profileScope == scope) return;
+            ReleaseProfile();
+            profileScope = scope;
+#if !UNITY_SERVER
+            pinPreference = "Blockiverse.RecipePins." + BlockiverseReconnectIdentity.LocalPlayerId + "." + WorldProfileScope;
+            RecipePin.Restore(BlockiversePlayerStorage.GetString(pinPreference));
+            RecipePin.PinnedRecipeChanged += SavePins;
+            if (guest)
+            {
+                GuestProfileKey = BlockiverseReconnectIdentity.LocalPlayerId + "." + WorldProfileScope;
+                GuestProfileChanged?.Invoke(GuestProfileKey);
+            }
+#endif
+        }
+
+        void SavePins()
+        {
+            if (RecipePin.HasPin) BlockiversePlayerStorage.SetString(pinPreference, RecipePin.Capture());
+            else BlockiversePlayerStorage.DeleteKey(pinPreference);
+        }
+
+        void ReleaseProfile()
+        {
+            if (GuestProfileKey != null)
+            {
+                GuestProfileKey = null;
+                GuestProfileChanged?.Invoke(null);
+            }
+            RecipePin.PinnedRecipeChanged -= SavePins;
+            if (pinPreference != null) BlockiversePlayerStorage.Save();
+            pinPreference = null;
+            RecipePin.Clear();
+        }
 
         // Identifies only the reply currently being delivered, including UI opened
         // by that reply. Preserve the caller when a listener issues a local command.
@@ -563,14 +604,6 @@ namespace Blockiverse.Networking
             // Pack needs a message. Manual pickups retain all feedback.
             if (result.CommandKind == SurvivalCommandKind.CollectItem &&
                 !FinishCollection(result)) return;
-            // Auto-unpin (§6.10a): crafting the pinned recipe is the tracked goal completing.
-            // Hooked here rather than in TrySubmitCraft because a client's craft is only ACCEPTED
-            // later, when the host's result arrives — and this is the one path both the
-            // host/single-player and deferred-client completions funnel through.
-            if (result.Accepted && (result.CommandKind == SurvivalCommandKind.CraftRecipe ||
-                                    result.CommandKind == SurvivalCommandKind.StationCollectOutput))
-                RecipePin.OnRecipeCrafted(result.Item.ItemId);
-
             if (result.Accepted && result.CommandKind == SurvivalCommandKind.StationOpen &&
                 stationModels.TryGetValue(position, out SmeltingStationModel model))
                 StationOpenRequested?.Invoke(position, model.StationType);
@@ -780,6 +813,14 @@ namespace Blockiverse.Networking
             ResolveEquippedDefinition(ResolveLocalClientId(), HandSlot(left)) is { Kind: ItemKind.Consumable } item &&
             ConsumableEffects.IsFood(item.Id);
 
+        public bool CanEatHeldFood(bool left)
+        {
+            if (!Capabilities.CanConsume || !HoldsConsumable(left)) return false;
+            foreach (var pending in pendingCommandRequests)
+                if (pending.Value.kind == SurvivalCommandKind.UseConsumable) return false;
+            return localConsumableCheck == null || localConsumableCheck(LocalInventory.GetSlot(HandSlot(left)).ItemId);
+        }
+
         public string HandItem(bool left) => ResolveEquippedItemId(ResolveLocalClientId(), HandSlot(left));
 
         public void SetSelectedHotbarSlot(int slotIndex) => SelectedHotbarSlotIndex = slotIndex;
@@ -877,7 +918,7 @@ namespace Blockiverse.Networking
 
         public void LeaveWorld()
         {
-            RecipePin.Clear();
+            ReleaseProfile();
             ApplyPlayerMode(PlayerModeState.Survival);
         }
 
@@ -945,7 +986,7 @@ namespace Blockiverse.Networking
 
             RestorePopulation(null);
             swings.Clear();
-            RecipePin.Clear();
+            BindProfile(Guid.NewGuid());
             ClearContainerViews();
             RestoreGroundItems(null);
             RestoreStationStates(null);
@@ -1109,7 +1150,7 @@ namespace Blockiverse.Networking
                 itemRegistry,
                 BlockHarvestRuleSet.CreateDefault(itemRegistry));
             groundItems = new GroundItemStore(itemRegistry);
-            RecipePin.Clear();
+            ReleaseProfile();
             ResetGroundView();
             inventoriesByClientId.Clear();
             playerIdentityKeysByClientId.Clear();
@@ -1751,8 +1792,10 @@ namespace Blockiverse.Networking
                 return LastCommandResult = SurvivalCommandResult.Reject(kind, SurvivalCommandFailureReason.AwaitingHostWorldSnapshot);
 
             uint requestId = AllocateCommandRequestId();
+            ulong revision = hostSharedRevision;
             sent = SendCommandRequest(kind, requestId, (ref FastBufferWriter writer) =>
             {
+                writer.WriteValueSafe(revision);
                 SurvivalSyncWireCodec.WriteExpectedSlot(ref writer, slot, expected);
             });
             return sent ? LastCommandResult = SurvivalCommandResult.RequestSent(kind, requestId)
@@ -1785,6 +1828,22 @@ namespace Blockiverse.Networking
 
         internal bool AnyPlayerOccupies(BlockPosition position) =>
             IsBlockOccupiedByPlayer(position, ResolveLocalClientId(), ResolveLocalCrouchActive());
+
+        // Spawned player objects are present on guests too. Use the accepted
+        // remote pose, not interpolation, throughout preview and release.
+        public bool IntersectsOtherPlayer(in PlayerCapsule destination)
+        {
+            var manager = ResolveNetworkManagerOrNull();
+            if (manager == null || !manager.IsListening || manager.SpawnManager == null) return false;
+            foreach (var player in manager.SpawnManager.SpawnedObjectsList)
+            {
+                if (player == null || !player.IsPlayerObject || player.IsLocalPlayer ||
+                    !player.TryGetComponent<BlockiverseNetworkAvatarRig>(out var rig)) continue;
+                bool crouching = TryResolveKnownClientCrouch(player.OwnerClientId, out bool state) && state;
+                if (rig.RemoteCapsule(crouching) is { } other && destination.Intersects(other)) return true;
+            }
+            return false;
+        }
 
         bool IsBlockOccupiedByPlayer(BlockPosition targetPosition, ulong fallbackClientId, bool fallbackCrouching,
             ulong? exceptPlayer = null)
@@ -2005,7 +2064,11 @@ namespace Blockiverse.Networking
 
         void ApplyPlayerInventorySnapshot(FastBufferReader reader)
         {
-            if (!HandSelection.TryRead(ref reader, out var selection)) return;
+            if (!reader.TryBeginRead(16)) return;
+            reader.ReadValueSafe(out ProfileId key);
+            Guid scope = key.Value;
+            if (scope == Guid.Empty || HasHostInventorySnapshotForSession && scope != profileScope ||
+                !HandSelection.TryRead(ref reader, out var selection)) return;
             ulong revision = selection.Revision, acknowledged = selection.Generation;
             int left = selection.Left, right = selection.Right;
             bool legacy = left == -2 && right == -2;
@@ -2033,6 +2096,7 @@ namespace Blockiverse.Networking
                 }
                 else SelectedHotbarSlotIndex = reconnectSlot;
             }
+            if (!HasHostInventorySnapshotForSession) BindProfile(scope, guest: true);
             HasHostInventorySnapshotForSession = true;
             ReceivedInventorySnapshotCount++;
             LocalInventoryChanged?.Invoke();
@@ -2043,8 +2107,12 @@ namespace Blockiverse.Networking
             if (!IsMessageFromHost(senderClientId))
                 return;
 
-            if (!SurvivalSyncWireCodec.ApplyInventorySnapshot(SharedCrateInventory, ref reader))
+            if (!reader.TryBeginRead(sizeof(ulong))) return;
+            reader.ReadValueSafe(out ulong revision);
+            if (revision < hostSharedRevision ||
+                !SurvivalSyncWireCodec.ApplyInventorySnapshot(SharedCrateInventory, ref reader))
                 return;
+            hostSharedRevision = revision;
             ReceivedSharedCrateSnapshotCount++;
             SharedCrateChanged?.Invoke();
         }
@@ -2122,6 +2190,7 @@ namespace Blockiverse.Networking
             {
                 var bag = GetInventory(clientId);
                 acceptedSelections.TryGetValue(clientId, out ulong acknowledged);
+                writer.WriteValueSafe(new ProfileId { Value = profileScope });
                 // -2 denotes a legacy player, -1 denotes an explicitly empty hand.
                 new HandSelection(bag.Revision, acknowledged, bag.HasHandSelection ? bag.LeftSlot : -2,
                     bag.HasHandSelection ? bag.RightSlot : -2).Write(ref writer);
@@ -2158,6 +2227,7 @@ namespace Blockiverse.Networking
 
             try
             {
+                writer.WriteValueSafe(SharedCrateInventory.Revision);
                 SurvivalSyncWireCodec.WriteInventorySnapshot(ref writer, SharedCrateInventory);
                 networkManager.CustomMessagingManager.SendNamedMessage(
                     SharedCrateSnapshotMessage,
@@ -2342,6 +2412,7 @@ namespace Blockiverse.Networking
             inventoryReadyClients.Clear();
             acceptedSelections.Clear();
             SelectionGeneration = acknowledgedSelection = hostInventoryRevision = 0;
+            hostSharedRevision = hostContainerRevision = 0;
             pendingLeft = pendingRight = default;
             sentHello = false;
             HasHostInventorySnapshotForSession = false;
@@ -2351,7 +2422,7 @@ namespace Blockiverse.Networking
         {
             localCreativeLight = null;
             modeSwitch.SwitchToSurvival(LocalInventory);
-            RecipePin.Clear();
+            ReleaseProfile();
             inventoriesByClientId.Clear();
             playerIdentityKeysByClientId.Clear();
             ClearPopulationSession();

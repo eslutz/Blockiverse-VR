@@ -34,6 +34,9 @@ namespace Blockiverse.Core
 
         public static bool InTitleWorld { get; private set; }
 
+        // A panel can own both hands while the world keeps running.
+        public static bool WorldRunning => !InTitleWorld && !IsGamePaused;
+
         public static void SetRouterState(bool isGamePaused, bool allowWorldInput, bool inTitleWorld = false)
         {
             current = null;

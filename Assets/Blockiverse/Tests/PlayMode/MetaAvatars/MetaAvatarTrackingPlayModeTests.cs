@@ -38,6 +38,21 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(manager.HasUsableTracking, Is.True);
                 Assert.That(tracking.GetRawInputTrackingState(out var pose), Is.True);
                 Assert.That(pose.leftControllerActive && pose.rightControllerActive, Is.True);
+                root.transform.SetPositionAndRotation(new Vector3(8, 2, -3), Quaternion.Euler(0, 73, 0));
+                root.transform.localScale = Vector3.one * 1.2f;
+                foreach (float eye in new[] { 1.1f, 1.7f })
+                foreach (var offset in new[] { new Vector3(.2f, -.22f, .78f), new Vector3(.07f, -.09f, .1f),
+                    new Vector3(.22f, -.75f, .06f), new Vector3(.32f, -.4f, .31f) })
+                {
+                    head.localPosition = Vector3.up * eye;
+                    gripL.localPosition = head.localPosition + Vector3.Reflect(offset, Vector3.right);
+                    gripR.localPosition = head.localPosition + offset;
+                    gripR.localRotation = Quaternion.Euler(39, -61, 92);
+                    Assert.That(tracking.GetRawInputTrackingState(out pose), Is.True);
+                    Assert.That(Vector3.Distance(pose.rightController.position, gripR.localPosition), Is.LessThan(.0001f));
+                    Assert.That(Vector3.Distance(pose.leftController.position, gripL.localPosition), Is.LessThan(.0001f));
+                    Assert.That(Quaternion.Angle(pose.rightController.orientation, gripR.localRotation), Is.LessThan(.1f));
+                }
                 InputState.Change(left.trackingState, 2); // Rotation alone is an incomplete grip.
                 Assert.That(tracking.GetRawInputTrackingState(out pose), Is.True);
                 Assert.That(pose.leftControllerActive || pose.leftControllerVisible, Is.False);

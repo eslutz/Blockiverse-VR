@@ -15,6 +15,39 @@ namespace Blockiverse.Tests.Networking.EditMode
 {
     public sealed class MultiplayerSurvivalSyncSerializationEditModeTests
     {
+        [Test]
+        public void LocalPinsSurviveReentryAndStayPrivateToTheirWorld()
+        {
+            var root = new GameObject("Pin profile");
+            root.SetActive(false);
+            try
+            {
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, null);
+                var first = System.Guid.NewGuid().ToString("N");
+                var second = System.Guid.NewGuid().ToString("N");
+                sync.RestoreWorldProfile(first);
+                sync.RecipePin.Pin(ItemId.StorageCrate);
+                sync.RecipePin.Pin(ItemId.BuildTable);
+                sync.LeaveWorld();
+                Assert.That(sync.RecipePin.HasPin, Is.False);
+                sync.RestoreWorldProfile(second);
+                Assert.That(sync.RecipePin.HasPin, Is.False);
+                sync.RecipePin.Pin(ItemId.FiberCord);
+                sync.RestoreWorldProfile(first);
+                Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.StorageCrate, ItemId.BuildTable }));
+                sync.RecipePin.Unpin(ItemId.StorageCrate);
+                sync.RestoreWorldProfile(second);
+                Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.FiberCord }));
+                sync.RecipePin.Clear();
+                sync.RestoreWorldProfile(first);
+                Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.BuildTable }));
+                sync.RecipePin.Clear();
+                sync.LeaveWorld();
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void ReorderedSnapshotsPreserveFreshHandChoicesAndAuthoritativeSwaps(bool left)
@@ -36,6 +69,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                     var writer = new FastBufferWriter(8192, Allocator.Temp);
                     try
                     {
+                        writer.WriteBytesSafe(System.Guid.ParseExact(sync.WorldProfileScope, "N").ToByteArray());
                         writer.WriteValueSafe(revision);
                         writer.WriteValueSafe(generation);
                         writer.WriteValueSafe(left ? chosen : other);
@@ -136,7 +170,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.Configure(null, null, manager);
                 sync.LocalInventory.SetSlot(2, new ItemStack(ItemId.ReedFiber, 1));
                 sync.SharedCrateInventory.SetSlot(1, new ItemStack(ItemId.WorkPlank, 5));
-                sync.RecipePin.Pin(ItemId.FiberCord, RecipePinSource.Crafting);
+                sync.RecipePin.Pin(ItemId.FiberCord);
                 sync.SetSelectedHotbarSlot(2);
                 sync.AcceptWorldMode();
                 Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
@@ -260,6 +294,23 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.ConfigureLocalTrackedHead(camera.transform);
                 var item = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(17);
                 Inventory inventory = sync.LocalInventory;
+                inventory.SetSlot(0, new ItemStack(ItemId.ReedFiber, 4));
+                sync.EquipHand(false, 0);
+                Assert.That(sync.TrySubmitDrop(0, 5, out _).Accepted, Is.False);
+                Assert.That(sync.TrySubmitDrop(0, 0, out _).Accepted, Is.False);
+                Assert.That(sync.VisibleGroundItems, Is.Empty);
+                Assert.That(sync.TrySubmitDrop(0, 3, out _).Accepted, Is.True);
+                Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(1));
+                Assert.That(sync.HandSlot(false), Is.Zero);
+                Assert.That(sync.ExportGroundItems()[0].Stack.Count, Is.EqualTo(3));
+                var partial = sync.VisibleGroundItems[0].Id;
+                Assert.That(sync.TrySubmitPickup(partial, out _).Accepted, Is.True);
+                Assert.That(sync.TrySubmitPickup(partial, out _).Accepted, Is.False);
+                Assert.That(inventory.CountOf(ItemId.ReedFiber), Is.EqualTo(4));
+                Assert.That(sync.TrySubmitDrop(0, 4, out _).Accepted, Is.True);
+                Assert.That(sync.HandSlot(false), Is.EqualTo(-1));
+                Assert.That(sync.ExportGroundItems()[0].Stack.Count, Is.EqualTo(4));
+                sync.RestoreGroundItems(null);
                 inventory.SetSlot(12, item);
                 Assert.That(sync.TrySubmitSwapSlots(12, -1, out _).Accepted, Is.False);
                 Assert.That(sync.TrySubmitSwapSlots(12, 4, out _).Accepted, Is.True);

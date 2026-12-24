@@ -298,6 +298,9 @@ namespace Blockiverse.Networking
                 populationWorld == null || !populationWorld.Contains(ToBlockPosition(head.position))) return false;
             var feet = FeetBelow(populationWorld, ToBlockPosition(head.position));
             bool local = id == ResolveLocalClientId();
+            PlayerCapsule? capsule = local
+                ? BlockiverseNetworkAvatarRig.LocalCapsule(head.position, localBody, ResolveLocalCrouchActive())
+                : (PlayerCapsule?)null;
             var bag = GetInventory(id);
             bool IsLight(int index) => index >= 0 && index < bag.HotbarSlotCount &&
                 (bag.GetSlot(index).ItemId == ItemId.Glowwick || bag.GetSlot(index).ItemId == ItemId.LumenLamp);
@@ -320,6 +323,7 @@ namespace Blockiverse.Networking
                 var manager = ResolveNetworkManagerOrNull();
                 if (manager == null || !manager.ConnectedClients.TryGetValue(id, out var client) || client.PlayerObject == null ||
                     !client.PlayerObject.TryGetComponent<BlockiverseNetworkAvatarRig>(out var rig)) return false;
+                capsule = rig.RemoteCapsule(TryResolveKnownClientCrouch(id, out var crouching) && crouching);
                 tracked = rig.TryEquippedPose(out slot, out grip);
                 bool secondary = strikeLeft.HasValue && strikeLeft.Value != rig.EquippedToolIsLeft;
                 if (tracked && !secondary) equipped = slot;
@@ -366,7 +370,7 @@ namespace Blockiverse.Networking
             if (trackMotion) previousHead[id] = head.position;
             var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
             player = new NpcPlayer(PopulationKey(id), feet, bag, equipped, forward.x, forward.z, socket, emission, moving,
-                local && AdultSoloAvailable);
+                local && AdultSoloAvailable, capsule);
             return true;
         }
 

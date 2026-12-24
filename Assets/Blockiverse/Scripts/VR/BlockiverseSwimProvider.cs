@@ -47,6 +47,7 @@ namespace Blockiverse.VR
         bool registeredAsGravityController;
         bool vignetteEngaged;
         float verticalVelocity;
+        float surfaceArrivalRemaining;
         bool justTeleported;
 
         // Null means "use the controller's own defaults", which BlockiverseVignetteSettingsDriver
@@ -174,6 +175,8 @@ namespace Blockiverse.VR
             UpdateVignette(false);
             SetState(SwimState.Dry);
             verticalVelocity = 0.0f;
+            surfaceArrivalRemaining = 0f;
+            justTeleported = false;
             headSubmergedHeld = false;
 
             if (gaitCycle != null)
@@ -192,6 +195,15 @@ namespace Blockiverse.VR
         void Update()
         {
             ResolveDependencies();
+            if (BlockiverseRuntimeState.IsGamePaused || inputRig != null && !inputRig.HasTrackedHead)
+            {
+                // Keep the gravity lock on a suspended swimmer. Releasing it
+                // would let XRI integrate free fall from a stale pose.
+                verticalVelocity = 0f;
+                UpdateVignette(false);
+                if (locomotionState == LocomotionState.Moving) TryEndLocomotion();
+                return;
+            }
             bool teleported = justTeleported;
             justTeleported = false;
 
@@ -239,11 +251,17 @@ namespace Blockiverse.VR
             if (TryClimbOut())
                 return;
 
-            float target = BlockiverseSwimMotion.ResolveVerticalTarget(
-                riseHeld: ReadRiseHeld(),
-                sinkHeld: ReadSinkHeld(),
-                bodySubmerged: Submersion.BodySubmerged,
-                family: Submersion.Family);
+            // A settled arrival with the head in air gives the player time
+            // to orient before drifting. Never arrest a fall or delay input.
+            bool rise = ReadRiseHeld(), sink = ReadSinkHeld();
+            if (State != SwimState.Surfaced || !Submersion.BodySubmerged || rise || sink)
+                surfaceArrivalRemaining = 0f;
+            else if ((teleported || !wasSwimming) && verticalVelocity == 0f)
+                surfaceArrivalRemaining = BlockiverseSwimMotion.SurfaceArrivalSeconds;
+
+            float target = surfaceArrivalRemaining > 0f ? 0f :
+                BlockiverseSwimMotion.ResolveVerticalTarget(rise, sink, Submersion.BodySubmerged, Submersion.Family);
+            surfaceArrivalRemaining = Mathf.Max(0f, surfaceArrivalRemaining - Time.deltaTime);
 
             // Stop the rise at the water line rather than at the player's feet. Without this the
             // ascent runs until the FEET clear the fluid, which leaves the head over a metre above
@@ -272,9 +290,10 @@ namespace Blockiverse.VR
             // failure queues motion on the entry frame and never again -- the player drifts a
             // couple of millimetres and then hangs there. GravityProvider has the same shape:
             // ask to start, then check the state.
-            // Neutral buoyancy with no input is genuinely not moving: ending locomotion there keeps
-            // "Moving" meaning what it says, and stops the vignette engaging around a swimmer who
-            // is holding perfectly still.
+            // A supported floor stops passive drift and the vignette together.
+            if (verticalVelocity < 0f && inputRig != null && inputRig.CharacterController != null &&
+                inputRig.CharacterController.isGrounded)
+                verticalVelocity = 0f;
             if (Mathf.Approximately(verticalVelocity, 0.0f))
             {
                 UpdateVignette(false);
@@ -433,6 +452,7 @@ namespace Blockiverse.VR
                 SetState(SwimState.Dry);
 
             verticalVelocity = 0.0f;
+            surfaceArrivalRemaining = 0f;
             headSubmergedHeld = false;
             ReleaseGravityLock();
             UpdateVignette(false);
@@ -452,10 +472,7 @@ namespace Blockiverse.VR
                 return sampled;
             }
 
-            bool headSubmerged = sampled.HeadSubmerged
-                ? BlockiverseSwimMotion.ResolveHeadSubmerged(headSubmergedHeld, eye.y, sampled.SurfaceY)
-                : headSubmergedHeld && worldManager.TryGetFluidFamilyAt(
-                    eye - Vector3.up * FluidSubmersion.EyeHysteresisMeters, out _);
+            bool headSubmerged = FluidSubmersion.TrySampleEye(World, eye.x, eye.y, eye.z, headSubmergedHeld, out _);
             headSubmergedHeld = headSubmerged;
 
             if (headSubmerged == sampled.HeadSubmerged)

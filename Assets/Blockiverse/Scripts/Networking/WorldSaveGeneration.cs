@@ -82,6 +82,8 @@ namespace Blockiverse.Networking
                     return GenerateSurvival(registry, settings, newWorld: false, TerrainRevision.Original);
                 case CreativeWorldGenerationPreset.SurvivalSpacedVegetation:
                     return GenerateSurvival(registry, settings, newWorld: false, TerrainRevision.SpacedVegetation);
+                case CreativeWorldGenerationPreset.SurvivalGradedSettlements:
+                    return GenerateSurvival(registry, settings, newWorld: false, TerrainRevision.GradedSettlements);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(preset));
             }
@@ -89,13 +91,17 @@ namespace Blockiverse.Networking
 
         static GeneratedCreativeWorld GenerateSurvival(
             BlockRegistry registry, WorldGenerationSettings settings, bool newWorld,
-            TerrainRevision revision = TerrainRevision.SpacedVegetation)
+            TerrainRevision revision = TerrainRevision.GradedSettlements)
         {
             var terrain = new SurvivalTerrainPreset(registry, settings);
             VoxelWorld world = newWorld ? terrain.GenerateNewWorld() : terrain.Generate(revision);
-            var preset = world.TerrainRevision == TerrainRevision.SpacedVegetation
-                ? CreativeWorldGenerationPreset.SurvivalSpacedVegetation
-                : CreativeWorldGenerationPreset.SurvivalLite;
+            var preset = world.TerrainRevision switch
+            {
+                TerrainRevision.Original => CreativeWorldGenerationPreset.SurvivalLite,
+                TerrainRevision.SpacedVegetation => CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                TerrainRevision.GradedSettlements => CreativeWorldGenerationPreset.SurvivalGradedSettlements,
+                _ => throw new ArgumentOutOfRangeException(nameof(revision))
+            };
             return new GeneratedCreativeWorld(registry, settings, world, preset, terrain.ContainerLoot, terrain.Sites);
         }
 

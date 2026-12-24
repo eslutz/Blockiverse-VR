@@ -26,6 +26,7 @@ namespace Blockiverse.Gameplay
 
         readonly VoxelWorld world;
         readonly int generationSeed;
+        readonly TaskScheduler scheduler;
         ColumnBuilder worker, immediate;
         CancellationTokenSource cancellation;
         bool releaseFirst;
@@ -48,9 +49,10 @@ namespace Blockiverse.Gameplay
         static readonly Unity.Profiling.ProfilerMarker BuildMarker = new("Blockiverse.Frontier.Generate");
         static readonly Unity.Profiling.ProfilerMarker ReleaseMarker = new("Blockiverse.Frontier.Release");
 
-        public FrontierStreamer(VoxelWorld world, int seed)
+        public FrontierStreamer(VoxelWorld world, int seed, TaskScheduler scheduler = null)
         {
             this.world = world ?? throw new ArgumentNullException(nameof(world));
+            this.scheduler = scheduler ?? TaskScheduler.Default;
             if (world.ChunkSize != Edge) throw new ArgumentException("Frontier columns need 16-block chunks.", nameof(world));
             generationSeed = seed;
             centerX = world.Bounds.Width / 2;
@@ -59,7 +61,11 @@ namespace Blockiverse.Gameplay
 
         public int ViewChunks { get; set; } = DefaultViewChunks;
         public bool Busy => job != null;
-        public bool AwaitingAdoption => job != null && job.Status == TaskStatus.RanToCompletion;
+        // A worker can finish between the last cancellation check and returning
+        // its scratch column. Even a quick return to the same coordinate must
+        // not revive a generation cancelled on the preceding turn.
+        public bool AwaitingAdoption => job != null && job.Status == TaskStatus.RanToCompletion &&
+            !cancellation.IsCancellationRequested;
 
         public event Action<int, int> ColumnLoaded;
         public event Action<int, int> ColumnUnloaded;
@@ -153,7 +159,8 @@ namespace Blockiverse.Gameplay
                 cancellation = new CancellationTokenSource();
                 var token = cancellation.Token;
                 var builder = worker ??= new ColumnBuilder(world, generationSeed);
-                job = Task.Run(() => builder.Build(cx, cz, token), token);
+                job = Task.Factory.StartNew(() => builder.Build(cx, cz, token), token,
+                    TaskCreationOptions.DenyChildAttach, scheduler);
             }
             return loaded;
         }

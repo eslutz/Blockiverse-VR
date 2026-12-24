@@ -409,11 +409,12 @@ namespace Blockiverse.Gameplay
                                 bool wallFootFollowsSurface =
                                     face != TopFaceIndex &&
                                     face != BottomFaceIndex &&
-                                    HasSameFamilySurfaceBelow(world, registry, neighbor, fluidFamily);
+                                    SharesSurfaceBelow(world, neighbor, fluidFamily) &&
+                                    SharesSurfaceBelow(world, position, fluidFamily);
 
                                 AddFluidFace(
                                     fluidVertices, fluidTriangles, fluidUvs, fluidColors, fluidVertexData,
-                                    world, position, face, definition.Id, vertexColor, fluidFamily, wallFootFollowsSurface);
+                                    world, registry, position, face, definition.Id, vertexColor, fluidFamily, wallFootFollowsSurface);
                                 fluidFaceCount++;
                             }
                             else if (definition.Id == BlockRegistry.ClearpaneGlass)
@@ -462,11 +463,9 @@ namespace Blockiverse.Gameplay
                 waterContact: waterContact.Count == 0 ? null : waterContact);
         }
 
-        // True when the cell under this face's (non-fluid) neighbour is the same fluid family. That
-        // cell's top face is an emitted, displaced surface at exactly the height of our wall's foot
-        // and at exactly the same x/z, so both dip by the same amount and the seam stays closed.
-        static bool HasSameFamilySurfaceBelow(
-            VoxelWorld world, BlockRegistry registry, BlockPosition neighbor, FluidFamily family)
+        // The wall foot follows the lower surface only over a continuous
+        // volume. A waterfall lip standing on solid rock stays planted.
+        static bool SharesSurfaceBelow(VoxelWorld world, BlockPosition neighbor, FluidFamily family)
         {
             BlockPosition below = neighbor + NeighborOffsets[BottomFaceIndex];
 
@@ -474,7 +473,7 @@ namespace Blockiverse.Gameplay
                 return false;
 
             return FluidBlocks.TryGetFamily(world.GetBlock(below), out FluidFamily belowFamily) &&
-                   belowFamily == family;
+                   FluidBlocks.SharesSurface(belowFamily, family);
         }
 
         static bool ShouldRenderFace(
@@ -500,12 +499,12 @@ namespace Blockiverse.Gameplay
                 return layer > BlockRegistry.SnowDepth(neighborDefinition.Id) && !neighborDefinition.OccludesFaces;
             }
 
-            // Adjacent cells of the same fluid family (source or flowing) merge into one volume —
-            // internal faces between them would otherwise z-fight inside every lake and stream.
+            // At a shared elevation both water cells sample the same rim.
+            // Higher layers still emit their exposed faces above the step.
             if (current.Category == BlockCategory.Fluid &&
                 FluidBlocks.TryGetFamily(current.Id, out FluidFamily currentFamily) &&
                 FluidBlocks.TryGetFamily(neighborDefinition.Id, out FluidFamily neighborFamily) &&
-                currentFamily == neighborFamily)
+                FluidBlocks.SharesSurface(currentFamily, neighborFamily))
             {
                 return false;
             }
@@ -544,6 +543,7 @@ namespace Blockiverse.Gameplay
             List<Color> colors,
             List<Vector2> fluidVertexData,
             VoxelWorld world,
+            BlockRegistry registry,
             BlockPosition position,
             int faceIndex,
             BlockId blockId,
@@ -560,14 +560,15 @@ namespace Blockiverse.Gameplay
 
             for (int i = 0; i < 4; i++)
             {
-                // The whole top face moves; on a side wall only the foot moves, and only when it
-                // is standing on a neighbouring surface that moves with it.
                 bool footVertex = FaceVertices[faceIndex, i].y == 0.0f;
                 bool masked = topFace || (wallFootFollowsSurface && footVertex);
+                int index = vertices.Count - 4 + i;
+                var p = vertices[index];
+                if (masked && FluidSurface.CoveredCorner(world, registry, (int)p.x,
+                    topFace ? position.Y : position.Y - 1, (int)p.z, family))
+                    masked = false;
                 if (slope && !footVertex)
                 {
-                    int index = vertices.Count - 4 + i;
-                    var p = vertices[index];
                     p.y = position.Y + FluidSurface.Corner(world, (int)p.x, position.Y, (int)p.z, family);
                     vertices[index] = p;
                 }
@@ -869,6 +870,18 @@ namespace Blockiverse.Gameplay
         readonly VoxelEmitterIndex emitters;
         readonly ChunkWorkQueue dirtyChunks = new();
         readonly List<ChunkCoordinate> drainSnapshot = new();
+        // The same coordinate can leave and re-enter view many times. One
+        // generation owns all layer revisions until that column is retired.
+        struct Layer
+        {
+            public long Requested, Visual, Solid;
+        }
+        readonly Dictionary<(int x, int z), (long generation, Layer[] layers)> columns = new();
+        long revision;
+        static readonly Predicate<BlockId> Trunk = id => id == BlockRegistry.BranchwoodLog;
+        static readonly Predicate<BlockId> Canopy = id => id == BlockRegistry.Leafmoss;
+        static readonly Predicate<BlockId> Vegetation = id =>
+            BlockRegistry.Default.TryGet(id, out var definition) && definition.Category == BlockCategory.Organic;
 
         public ChunkRebuildQueue(VoxelWorld world, VoxelSkyLightMap skyLight = null, VoxelEmitterIndex emitters = null)
         {
@@ -912,16 +925,119 @@ namespace Blockiverse.Gameplay
             MarkBox(p, radius, low, p.Y + 1, radius);
         }
 
-        public void MarkDirty(ChunkCoordinate chunk) => dirtyChunks.Enqueue(chunk);
-        internal void MarkInitial(ChunkCoordinate chunk) => dirtyChunks.Enqueue(chunk, prioritize: true);
+        ref Layer State(ChunkCoordinate chunk)
+        {
+            var key = (chunk.X, chunk.Z);
+            if (!columns.TryGetValue(key, out var column))
+            {
+                column = (++revision, new Layer[(world.Bounds.Height + world.ChunkSize - 1) / world.ChunkSize]);
+                columns.Add(key, column);
+            }
+            return ref column.layers[chunk.Y];
+        }
+
+        public void MarkDirty(ChunkCoordinate chunk) => Request(chunk, false);
+        internal void MarkInitial(ChunkCoordinate chunk) => Request(chunk, true);
+        void Request(ChunkCoordinate chunk, bool initial)
+        {
+            if (dirtyChunks.Enqueue(chunk, initial)) State(chunk).Requested = ++revision;
+        }
+
+        internal void ForgetColumn(int x, int z) => columns.Remove((x, z));
+        internal void Published(ChunkCoordinate chunk, bool awaitingCook)
+        {
+            ref Layer layer = ref State(chunk);
+            layer.Visual = ++revision;
+            if (!awaitingCook) layer.Solid = layer.Visual;
+        }
+
+        internal void Cooked(ChunkCoordinate chunk)
+        {
+            ref Layer layer = ref State(chunk);
+            layer.Solid = layer.Visual;
+        }
+
+        internal (long generation, long visual, long solid) Revisions(ChunkCoordinate chunk)
+        {
+            if (!columns.TryGetValue((chunk.X, chunk.Z), out var column) ||
+                (uint)chunk.Y >= column.layers.Length) return default;
+            var layer = column.layers[chunk.Y];
+            return (column.generation, layer.Visual, layer.Solid);
+        }
         internal bool HasInitialMeshes => dirtyChunks.HasPriority;
 
         // Drops a single chunk from the dirty set without rebuilding it. The eager spawn-region
         // bake uses this to claim its chunks so the later incremental drain does not rebuild them
         // again. Returns true if the chunk was queued.
-        public bool ClearDirty(ChunkCoordinate chunk) => dirtyChunks.Remove(chunk);
+        public bool ClearDirty(ChunkCoordinate chunk)
+        {
+            if (!dirtyChunks.Remove(chunk)) return false;
+            State(chunk).Requested = 0;
+            return true;
+        }
 
-        internal ChunkCoordinate TakeNext(ChunkCoordinate? viewer) => dirtyChunks.Dequeue(viewer);
+        bool NeedsUpload(ChunkCoordinate chunk, long requested)
+        {
+            if (chunk.Y < 0 || !columns.TryGetValue((chunk.X, chunk.Z), out var column)) return false;
+            var layer = column.layers[chunk.Y];
+            return layer.Requested != 0 && layer.Visual < requested;
+        }
+
+        // Select exactly one upload. Keep the old mesh in service and the
+        // dependent in its original FIFO position while its support is built.
+        // A support uploaded since this request satisfies it even if a later
+        // lighting edit immediately dirtied that support again.
+        ChunkCoordinate SupportFirst(ChunkCoordinate chunk, long requested)
+        {
+            while (world.ChunkPaletteMatches(chunk, Vegetation))
+            {
+                var below = new ChunkCoordinate(chunk.X, chunk.Y - 1, chunk.Z);
+                if (NeedsUpload(below, requested))
+                {
+                    chunk = below;
+                    continue;
+                }
+                if (!world.ChunkPaletteMatches(chunk, Canopy)) break;
+                bool trunk = world.ChunkPaletteMatches(chunk, Trunk);
+                var support = chunk;
+                // A crown can cross either axis, including both at once.
+                // Secure every neighbouring root layer before showing it.
+                // Only crown-only chunks wait on a trunk at the same height,
+                // so two trees with overlapping crowns cannot deadlock.
+                for (int z = chunk.Z - 1; z <= chunk.Z + 1; z++)
+                for (int x = chunk.X - 1; x <= chunk.X + 1; x++)
+                {
+                    if (x == chunk.X && z == chunk.Z) continue;
+                    var next = new ChunkCoordinate(x, chunk.Y, z);
+                    var ground = new ChunkCoordinate(x, chunk.Y - 1, z);
+                    bool rootPending = NeedsUpload(ground, requested);
+                    bool trunkPending = !trunk && NeedsUpload(next, requested);
+                    if (!rootPending && !trunkPending) continue;
+                    bool hasTrunk = world.ChunkPaletteMatches(next, Trunk);
+                    if (rootPending && (hasTrunk || world.ChunkPaletteMatches(ground, Trunk)))
+                        support = ground;
+                    else if (trunkPending && hasTrunk && support.Y == chunk.Y)
+                        support = next;
+                }
+                if (support.Equals(chunk)) break;
+                chunk = support;
+            }
+            return chunk;
+        }
+
+        internal ChunkCoordinate TakeNext(ChunkCoordinate? viewer)
+        {
+            var next = dirtyChunks.Peek(viewer);
+            var ready = SupportFirst(next, State(next).Requested);
+            ClearDirty(ready);
+            return ready;
+        }
+
+        internal bool TakeSupport(ChunkCoordinate chunk, out ChunkCoordinate support)
+        {
+            support = SupportFirst(chunk, State(chunk).Requested);
+            return !support.Equals(chunk) && ClearDirty(support);
+        }
 
         public IReadOnlyCollection<ChunkCoordinate> DrainDirtyChunks()
         {
@@ -951,7 +1067,7 @@ namespace Blockiverse.Gameplay
                 return 0;
 
             while (destination.Count < maxCount && dirtyChunks.Count > 0)
-                destination.Add(dirtyChunks.Dequeue());
+                destination.Add(TakeNext(null));
             return destination.Count;
         }
 
@@ -985,6 +1101,12 @@ namespace Blockiverse.Gameplay
             BlockDefinition after = skyLight.Registry.Get(change.NewBlock);
             if (before.Category == BlockCategory.Fluid || after.Category == BlockCategory.Fluid)
                 MarkFluidSurface(p);
+            else if (before.OccludesFaces != after.OccludesFaces && p.Y > 0)
+            {
+                var below = new BlockPosition(p.X, p.Y - 1, p.Z);
+                if (FluidBlocks.IsFluid(world.GetBlock(below)))
+                    MarkBox(below, 1, below.Y, p.Y, 1);
+            }
 
             bool passabilityChanged = VoxelLightSampler.IsLightPassable(before) != VoxelLightSampler.IsLightPassable(after);
             if (passabilityChanged || before.LightTransmission != after.LightTransmission)
