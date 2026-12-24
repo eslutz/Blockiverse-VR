@@ -121,8 +121,15 @@ namespace Blockiverse.VR
             comfortSettings != null && comfortSettings.LocomotionMode == BlockiverseLocomotionMode.Teleport &&
             (!SingleControllerEnabled || !ScrollOwnsStick && stick.Intent == StickIntent.Move);
 
-        void ResetControllerState()
+        void ResetControllerState(bool requireRelease = true)
         {
+            // Changing the world, session or hand mapping ends the previous gesture.
+            // Only the initial action binding may accept an already-held control.
+            if (requireRelease)
+            {
+                CancelPendingTeleport();
+                leftNeedsRelease = rightNeedsRelease = true;
+            }
             leftGeneration++;
             rightGeneration++;
             sprintActive = crouchHeld = crouchToggled = false;

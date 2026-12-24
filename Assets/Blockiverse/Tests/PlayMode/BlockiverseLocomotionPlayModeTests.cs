@@ -1953,6 +1953,34 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
 
+                    // Respawn replaces the Death root without toggling LocomotionSuppressed.
+                    // A held input must not cross BeginWorld even on the very first frame.
+                    BlockiverseRuntimeState.SetRouterState(true, false);
+                    if (!single) Set(pad.rightStick, Vector2.right);
+                    yield return null;
+                    rig.BeginWorld();
+                    BlockiverseRuntimeState.SetRouterState(false, true);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero),
+                        "Respawn must not inherit movement from the previous life.");
+                    if (!single)
+                    {
+                        Assert.That(turn.rightHandTurnInput.ReadValue(), Is.EqualTo(Vector2.zero),
+                            "Respawn must not inherit a held turn.");
+                        Set(pad.rightStick, Vector2.zero);
+                    }
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    if (!single) Set(pad.rightStick, Vector2.right);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+                    if (!single)
+                    {
+                        Assert.That(turn.rightHandTurnInput.ReadValue().x, Is.GreaterThan(.8f));
+                        Set(pad.rightStick, Vector2.zero);
+                    }
+
                     settings.LocomotionMode = BlockiverseLocomotionMode.Teleport;
                     yield return null;
                     Assert.That(rig.AllowsTeleport(BlockiverseControllerRole.Left), Is.False,

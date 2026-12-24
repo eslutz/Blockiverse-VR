@@ -418,7 +418,6 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
-            CancelPendingTeleport();
             ResetControllerState();
             UnsubscribeLocomotionFeedback();
             inputActions?.Disable();
@@ -482,13 +481,7 @@ namespace Blockiverse.VR
                 return;
             }
 
-            if (cachedActionAsset != null)
-            {
-                // A held input cannot transfer to a newly selected role or hand.
-                leftNeedsRelease = rightNeedsRelease = true;
-                CancelPendingTeleport();
-            }
-            ResetControllerState();
+            ResetControllerState(requireRelease: cachedActionAsset != null);
             cachedSingleController = SingleControllerEnabled;
             cachedActionAsset = inputActions;
             cachedTurnHand = turnHand;

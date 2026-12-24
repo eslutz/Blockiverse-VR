@@ -70,10 +70,6 @@ namespace Blockiverse.VR
                 return;
 
             InputSuspended = true;
-            CancelPendingTeleport();
-            // A controller can disappear while the session is suspended. Its
-            // untracked zeroes must never count as a physical release.
-            leftNeedsRelease = rightNeedsRelease = true;
             leftControllerHaptics?.StopActiveImpulse();
             rightControllerHaptics?.StopActiveImpulse();
             ResetControllerState();
