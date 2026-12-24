@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Networking;
+using Blockiverse.Persistence;
 using Blockiverse.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -76,6 +78,22 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(needs.Hunger, Is.LessThanOrEqualTo(1));
             Assert.That(needs.Thirst, Is.LessThanOrEqualTo(1));
+            // Reload an actual second slot with low needs. The synthetic picker rows
+            // exercise recycling, but cannot verify restored data or a session exit.
+            var sessions = Find<BlockiverseWorldSessionController>();
+            string original = sessions.CurrentSavePath;
+            var copy = WorldSaveSlotService.AllocateSavePath(System.IO.Path.GetDirectoryName(original), "Low needs");
+            var world = Find<CreativeWorldManager>();
+            new WorldSaveService().Save(new WorldSaveRequest(copy.path, copy.worldName, world.World)
+            {
+                Inventory = first.Sync.BuildPersistedInventory(),
+                Extras = new WorldSaveExtras
+                {
+                    PlayerState = runtime.BuildPlayerSaveState(),
+                    HasSpawnPosition = true,
+                    SpawnPosition = world.SpawnPosition
+                }
+            });
             var health = runtime.Vitals;
             health.ApplyDamage(health.CurrentHealth);
             yield return Until(() => death.AcceptsInput, () => "death menu");
@@ -100,6 +118,47 @@ namespace Blockiverse.Tests.PlayMode
             yield return PointAt(second, lan, lan.Root.Q<Button>("bv-lan-close"));
             yield return PointAndClick(first, lan, "bv-lan-close");
             yield return Until(() => title.AcceptsInput, () => "title after closing LAN");
+
+            Assert.That(sessions.LoadSave(copy.path), Is.True);
+            Assert.That(sessions.CurrentSavePath, Is.EqualTo(copy.path).And.Not.EqualTo(original));
+            Assert.That(runtime.SurvivalVitals.Hunger, Is.LessThanOrEqualTo(1));
+            Assert.That(runtime.SurvivalVitals.Thirst, Is.LessThanOrEqualTo(1));
+            // The restored pose is applied during the fade, after LoadSave returns.
+            var transition = first.Rig.GetComponent<BlockiverseComfortTransition>();
+            yield return Until(() => !transition.IsTransitioning && BlockiverseRuntimeState.AllowWorldInput,
+                () => "restored slot pose");
+            first.Menu.OnMenuPressed();
+            var pause = Find<PauseScreenController>();
+            yield return Until(() => pause.AcceptsInput, () => "pause after loading a different slot");
+            var resume = pause.Root.Query<Button>().ToList().First(button => button.enabledInHierarchy);
+            yield return PointAt(first, pause, resume);
+            yield return PointAt(second, pause, resume);
+
+            Assert.That(sessions.TrySuspendActiveSessionForMultiplayer(out string reason), Is.True, reason);
+            first.Menu.ShowLanMultiplayerScreen();
+            yield return Until(() => lan.AcceptsInput, () => "LAN after changing slots");
+            var network = lan.Session;
+            const string local = BlockiverseNetworkConfig.DefaultAddress;
+            network.Configure(new BlockiverseNetworkConfig(local, local, network.Config.Port));
+            Assert.That(network.StartHost(), Is.True, network.LastDisconnectReason);
+            try
+            {
+                lan.RefreshStatus();
+                yield return Until(() => network.NetworkManager.IsHost && first.Menu.IsActiveScreen(MenuActions.GameplayHudScreen),
+                    () => "local host in gameplay");
+                runtime.SurvivalVitals.RestoreFrom(1, 1, runtime.SurvivalVitals.Max);
+            }
+            finally
+            {
+                lan.StopSession();
+            }
+            yield return Until(() => !network.NetworkManager.IsListening &&
+                !network.NetworkManager.ShutdownInProgress && title.AcceptsInput, () => "title after host disconnect");
+            yield return Until(() => !transition.IsTransitioning, () => "title pose after host disconnect");
+            yield return Choose(title, commands, MenuActions.TitleSettings, second, first);
+            yield return Until(() => settings.AcceptsInput, () => "settings after host disconnect");
+            yield return PointAt(first, settings, settings.Root.Q<Button>("bv-setting-close"));
+            yield return PointAndClick(second, settings, "bv-setting-close");
 
             // A saved world can shift every button below Continue. Follow the action's current label.
             IEnumerator Choose(ActionListScreenController panel, IEnumerable<MenuAction> actions,
