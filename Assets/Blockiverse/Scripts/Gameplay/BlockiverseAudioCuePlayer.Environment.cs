@@ -26,6 +26,7 @@ namespace Blockiverse.Gameplay
             {
                 if (Source == null)
                     return;
+                SpatialSoundObstruction.ResetChannel(Source);
                 Source.Stop();
                 Source.clip = null;
                 if (Filter != null)
@@ -144,6 +145,7 @@ namespace Blockiverse.Gameplay
             else
             {
                 source.transform.localPosition = Vector3.zero;
+                SpatialSoundObstruction.ResetChannel(source);
                 source.spatialBlend = 0f;
             }
 
@@ -156,7 +158,8 @@ namespace Blockiverse.Gameplay
             if (start || !fade)
                 voice.Level = fade && Application.isPlaying ? 0f : level;
             if (cutoff < OpenCutoffHz && voice.Filter == null)
-                voice.Filter = source.gameObject.AddComponent<AudioLowPassFilter>();
+                voice.Filter = source.TryGetComponent(out AudioLowPassFilter existing)
+                    ? existing : source.gameObject.AddComponent<AudioLowPassFilter>();
             if (start)
                 voice.CurrentCutoff = cutoff;
 
@@ -219,11 +222,7 @@ namespace Blockiverse.Gameplay
                 // must not turn the filter back on after reaching open sky.
                 voice.CurrentCutoff = Mathf.MoveTowards(voice.CurrentCutoff, voice.Cutoff,
                     elapsed * OpenCutoffHz / LoopFadeSeconds);
-                bool enabled = voice.CurrentCutoff < OpenCutoffHz;
-                if (voice.Filter.enabled != enabled)
-                    voice.Filter.enabled = enabled;
-                if (enabled)
-                    voice.Filter.cutoffFrequency = voice.CurrentCutoff;
+                SpatialSoundObstruction.SetCutoff(voice.Source, voice.Filter, voice.CurrentCutoff);
             }
 
             float level = ResolveVolume(cue, voice.Level);
@@ -243,7 +242,7 @@ namespace Blockiverse.Gameplay
             bool silent = !(level > 0f);
             if (source.mute != silent)
                 source.mute = silent;
-            source.volume = silent ? 0f : level;
+            SpatialSoundObstruction.SetGain(source, silent ? 0f : level);
         }
 
         // Thunder and swimming must be cancellable without cutting off the
@@ -297,6 +296,7 @@ namespace Blockiverse.Gameplay
                 emberPop = CreateSource("Emberflow pop", WorldAudioRoot);
                 ConfigureSpatial(emberPop, MaxDistanceFor(BlockiverseAudioCue.EmberPop));
             }
+            SpatialSoundObstruction.ResetChannel(emberPop);
             emberPopScale = scale;
             emberPop.transform.position = position;
             emberPop.clip = clip;
@@ -313,6 +313,7 @@ namespace Blockiverse.Gameplay
                 quench = CreateSource("Emberflow quench", WorldAudioRoot);
                 ConfigureSpatial(quench, MaxDistanceFor(BlockiverseAudioCue.Quench));
             }
+            SpatialSoundObstruction.ResetChannel(quench);
             quench.transform.position = position;
             quench.clip = clip;
             SetLevel(quench, level * .62f);

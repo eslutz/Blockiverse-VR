@@ -515,6 +515,16 @@ namespace Blockiverse.Gameplay
             }
         }
 
+        SceneBinding<CreativeWorldManager> acousticBinding;
+        CreativeWorldManager acousticWorld;
+
+        void LateUpdate()
+        {
+            acousticBinding.Resolve(this, ref acousticWorld);
+            Camera viewer = BlockiverseWorldPresentation.ResolveLocalViewer(acousticWorld);
+            SpatialSoundObstruction.Tick(viewer != null ? viewer.transform : null, Time.unscaledDeltaTime);
+        }
+
         void RefreshSpatialShots()
         {
             for (int i = 0; i < worldSpaceSources.Length; i++)
@@ -885,6 +895,7 @@ namespace Blockiverse.Gameplay
         internal static void ConfigureSpatial(AudioSource source, float maxDistance, float minDistance = 1f,
             int priority = 128)
         {
+            SpatialSoundObstruction.Register(source);
             source.spatialBlend = 1f;
             source.priority = priority;
             source.rolloffMode = AudioRolloffMode.Linear;
@@ -935,6 +946,7 @@ namespace Blockiverse.Gameplay
                 source.Stop();
             source.transform.position = position;
             ConfigureSpatial(source, MaxDistanceFor(cue));
+            SpatialSoundObstruction.ResetChannel(source);
             source.clip = clip;
             SetLevel(source, level);
             source.Play();

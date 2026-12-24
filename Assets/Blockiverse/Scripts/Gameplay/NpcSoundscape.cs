@@ -160,7 +160,8 @@ namespace Blockiverse.Gameplay
             voice.transform.position = position;
             BlockiverseAudioCuePlayer.ConfigureSpatial(voice, ReactionRange(view.Kind, view.Action), 1.5f,
                 urgent ? 16 : 155);
-            voice.volume = volume * emitter.gain;
+            SpatialSoundObstruction.ResetChannel(voice);
+            SpatialSoundObstruction.SetGain(voice, volume * emitter.gain);
             voice.pitch = (view.Young ? 1.19f : 1f) + ((view.Id + (int)now) % 9 - 4) * .014f;
             BeginCue(ref emitter);
         }
@@ -230,7 +231,8 @@ namespace Blockiverse.Gameplay
             var voice = emitter.source;
             voice.transform.position = foot;
             BlockiverseAudioCuePlayer.ConfigureSpatial(voice, FootfallRange, 1.5f, 185);
-            voice.volume = volume * emitter.gain;
+            SpatialSoundObstruction.ResetChannel(voice);
+            SpatialSoundObstruction.SetGain(voice, volume * emitter.gain);
             voice.pitch = Mathf.Lerp(1.61f, 1.03f, size) + ((int)(Time.time * 23) % 5 - 2) * .033f;
             voice.clip = clip;
             voice.Play();
@@ -255,7 +257,7 @@ namespace Blockiverse.Gameplay
             {
                 ref var v = ref voices[i];
                 if (v.source == null || v.actor == 0) continue;
-                v.source.volume = Gain(v.category) * v.gain;
+                SpatialSoundObstruction.SetGain(v.source, Gain(v.category) * v.gain);
                 if (v.asset != null && v.source.clip == null) BeginCue(ref v);
                 else if (!v.source.isPlaying && !AudioListener.pause) Release(ref v);
                 warning |= v.warning && v.source.clip != null && v.source.volume > 0f;

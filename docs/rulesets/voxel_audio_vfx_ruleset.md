@@ -103,8 +103,17 @@ environment and navigation sounds while retaining Music and Dialogue.
 
 Sample the listener's exposure and current biome every 0.2 seconds. Adjust the
 existing loop as cover and intensity change. Crossfade different recordings and
-retire the outgoing voice. Pause, blocking menus and world changes cancel pending
-thunder, water motion, quench sounds and environmental loops even at zero timescale.
+retire the outgoing voice. Keep spatial fire, wind, rain and water alive when
+a panel takes input. A simulation pause can hold scheduling. Return to title
+and replacement of the world release the old loops and pending events.
+
+Spatial emitters use Unity distance attenuation and panning. Trace up to four
+paths per rendered frame through the current solid voxel colliders. Recheck
+stationary paths when the listener stays put, including closed and reopened
+doors. Blend obstruction over 120 ms, retaining at least 52% of the source
+gain and a 1,750 Hz low pass. Speech and urgent calls retain at least 76%
+and 4,200 Hz. Apply the more restrictive of a listener filter and a source
+filter once. Keep UI, music and listener-relative beds outside this pass.
 Mute All or a zero master must silence game audio. On restore, play the current
 environment and never replay an impact missed during mute.
 
@@ -707,7 +716,9 @@ Prewarm particle pools on scene load.
 Never allocate new materials per effect event.
 Use shared materials with per-instance property blocks where possible.
 Cull effects outside audible/visible range.
-Stop weather effects when player is sheltered or underground unless needed audibly.
+Shelter changes the local mix. Clip rain and snow at each column's first
+exposed surface. A roof above the listener must leave the exterior visible.
+Only unload the volume when leaving the world or stopping the effect.
 ```
 
 ---
