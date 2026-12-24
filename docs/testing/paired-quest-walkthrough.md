@@ -58,6 +58,21 @@ The [interactive test map](../../TestResults/Unity/QuestReview-20261216/After/Ma
 | H | 138, 78 | Mossroot village center. Follow workers and test collision. |
 | I | 159, 39 | Take the trail to lower Z, then turn toward higher X at Z 39 to reach Glassway. Compare the market with Mossroot. |
 
+## Physical checks for rest and held items
+
+- At A, note which avatar provider draws the arms. Compare relaxed, extended,
+  bent and thumb-near-lip poses on both sides, standing and seated. Compare
+  the grip and virtual wrist from the same angle. Elbows are estimated. Desktop
+  solver fixtures cannot establish a correct fit on the wearer.
+- At B, inspect a single held resin knot, a block, a light and a tool. Rotate
+  each hand. A food hint belongs beside the held item. Bring food near the
+  mouth once and hold it there. Expect one serving, with no second use before
+  withdrawal. Repeat with a menu open, where no serving should be consumed.
+- At C, compare the daytime prompt with a clear bed at night. Watch the
+  bedside transition, number sleeping and wake cue. Verify one dawn advance
+  and a collision-free exit with head orientation preserved. Keep hostile
+  checks in the separate walkthrough.
+
 ## Share a view
 
 Run these commands from the repository root in PowerShell. The wearer should be in the game before the operator begins. Use only one connected development headset.
@@ -89,7 +104,7 @@ Open **index.html** in the walk folder to see the numbered screenshots with thei
 | --- | --- | --- |
 | 01 · Pasture | Watch an adult and a young Tuftback graze. Walk behind them, then crouch and view from the side. | Look for visible ground through the wool. Check planted hooves, turns and spatial footsteps. Turn World down and back up. |
 | 02 · Shore | Walk along the graded edge, watch a fixed post against the water, then swim under the surface. | Check for a dry trench below sea level. Watch the waterline for several seconds from both sides. |
-| 03 · Arms | With both controllers tracked, start with hands at rest. Reach forward, bend both elbows toward the chest, turn palms and repeat for 15 seconds. | Compare the mirror with the intended motion. Check Arms before and after. The flags report available joints, an observed bend and reach assistance. A bent flag alone cannot establish a comfortable pose. |
+| 03 · Arms | With both controllers tracked, start with hands at rest. Reach forward, bend both elbows toward the chest, turn palms and repeat for 15 seconds. | Compare the mirror with the intended motion. Check Arms before and after. Record the active provider and height mode. Compare full reach, hands down and thumb near lips while seated and standing. Flags report SDK joints, an observed bend and persistent wrist separation from the tracked grip. A proxy has no measured elbows. A bent flag alone cannot establish a comfortable pose. |
 | 04 · Glass | Walk past a window from straight on and at a slant. | Check that scenery remains visible behind the pane and its rim. |
 | 05 · Village | Visit the work areas, follow two villagers and return at another time of day. Walk toward a villager, then a large animal. | Count local workers separately from named residents. Check different looks, errands, handoffs, spacing and collision. Check both the normal Survival view and the optional pointer. |
 | 06 · Finds and sky | Inspect a resin knot, stones and the shore. Watch birds while standing still and then turn and walk. | Look for shaped resources, birds appearing in open view, hard turns or wing beats without gliding. |
@@ -124,7 +139,7 @@ Keep recordings and microphone input off unless separately authorized.
    open a crate, transfer a stack, craft by hand and at a bench. Change a
    selection with one hand while the other holds a press. Check item counts.
 6. Try each controller alone. Reach Menu and Settings through the wrist, reset
-   tips and resume. Check Teleport, Walk, run, jump, crouch, neutral buoyancy,
+   tips and resume. Check Teleport, Walk, run, jump, crouch, gentle descent,
    bank exit and Creative flight. Cancel an armed tool. Undo and redo a block.
    Repeat with swapped sticks. Watch for accidental movement after scrolling.
 7. Open Menu during a save and check completion from Settings. Resume after

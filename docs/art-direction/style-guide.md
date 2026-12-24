@@ -33,8 +33,11 @@ Missing or incorrectly wired block atlases should fail validation instead of sil
 
 This pass is intentionally functional and VR-readable:
 
-- 16x16 source tiles
-- Point-filtered pixels
+- 32×32 source tiles with an eight-pixel extended border
+- Flat pixel interiors at magnification, with trilinear mip transitions for
+  the world atlas and inventory artwork. Match sampling on installed packs.
+  Reapply the import policy with `python scripts/art/generate-art-assets.py --refresh-sampling`.
+  This preserves source images and asset identities.
 - High block-to-block contrast in VR
 - Distinct color families for grass, soil, stone, wood, leaves, glass, ores, crafted blocks, and light sources
 - Original names and visual motifs only

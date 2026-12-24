@@ -30,7 +30,8 @@
 - [ ] Comfort rating in the listing matches in-app behavior.
 - [ ] Verify the first-run Teleport or Walk choice, default snap turn, optional
       smooth turning, both stick layouts, seated height reset and recentering.
-- [ ] Check neutral buoyancy, assisted bank exit, flight, landing and shading.
+- [ ] Check gentle swim descent, held swim sprint, assisted bank exit, flight,
+      landing and shading. Verify air warnings and damage in automation.
 
 ## Tracking & input
 

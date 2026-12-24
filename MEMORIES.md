@@ -15,11 +15,18 @@ sample. Keep matched timing and actual device stereo verification open.
 Reserve one integration PR for all priorities. Obtain final approval of the
 reviewed changes before merging or publishing.
 
+Protocol 12 also carries inventory revisions, rest decisions, terrain and
+calendar identity. Preserve compatible older terrain and linear-clock
+worlds on their original bases. Fresh Survival uses the new jambs and
+headers, a 20-minute day and 12-minute night. Keep recipe pins private
+to each player and world until unpinned. See the [regression map](docs/alpha56-walkthrough.md)
+and [environment checks](docs/testing/alpha56-environment.md).
+
 Either hand may own the one active pointer. A switch press only transfers
 focus. In gameplay a food-holding hand can use its item without taking
 focus. See the [controls](docs/rulesets/voxel_survival_menus.md).
 Only active control surfaces may capture rays. Raise either wrist or click
-the turn stick for the Belt, status, pin and destinations. Menu saves solo
+the turn stick for the Belt, status, pins and destinations. Menu saves solo
 and host worlds. Pack, Journal and in-person visits keep time running.
 Leave closes a visit. A relationship change needs a separate confirmation.
 

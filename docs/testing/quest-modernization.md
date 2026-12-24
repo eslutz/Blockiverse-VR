@@ -382,6 +382,15 @@ feet, the lifetime, the reduced count and reuse of the same particle slot.
 
 ### Alpha 56 locomotion regressions
 
+For **A56-50**, run `TeleportLandingPlayModeTests`, `BlockiverseRigPrefabTests` and
+`HeldTeleportCanAcquireAndChangeTerrainThenLandOnRelease`. Check both move-hand
+assignments. The XRI projectile uses 8.5 m/s, 12 m/s² and 32 samples. Aim at
+level ground, a vertical face, an animal and a low overhang. Only a valid
+destination gets the body-radius ring. An invalid contact gets a broken line
+and a cross. Move a player onto the destination and unload a previously valid
+surface before release. Neither case may move the player. On cancellation the
+entire guide disappears.
+
 Run the input fixtures in `BlockiverseInputRigActionPlayModeTests` with
 `ControllerSchemeTests`. Use simulated devices for these checks.
 
@@ -439,6 +448,15 @@ and passive sinking, in that order. The 13 checks passed on December 13.
 
 ### Feedback and height reset
 
+For **A56-37**, run `ToolkitContactCoalescesCrossingsAndPrioritizesOneActivationOnTheCorrectHand`
+and both single-controller Settings walks. Check that a button crossing
+produces a short tick, hovering stays quiet and one click gives one stronger
+pulse. `GripStartsMiningWithSwingEnabledAndCancelsAfterAimGraceOrSlotChange`
+checks progress impacts at least 400 ms apart while work advances. A successful
+harvest gives a distinct completion pulse. Verify both hands on a headset at
+ordinary, reduced and disabled intensity. Keep subjective strength separate
+from impulses recorded before device delivery.
+
 `TeleportSnapAndUiRespectOneHapticIntensityAndOnlyTheChosenController`
 observes impulses just before the XR device call. It checks a two-hand landing,
 a left-only snap, landing and click at quarter strength, disabled haptics, zero
@@ -470,7 +488,7 @@ the floor. Report unexpected offset changes in metres.
 **BV-03.** The shared `PlayerCapsule` tests each unit cell against a
 vertical segment with a 0.3 m radius. A tangent support face is legal.
 The host protects the last accepted body while the player is connected.
-Protocol 11 sends body height with the owner pose. A crouch request cannot
+Protocol 12 sends body height with the owner pose. A crouch request cannot
 clear space while the accepted pose still has its head there.
 
 Run `CapsuleProtectsPartialCellsWithoutBlockingClearCornersOrSupportingFloor`

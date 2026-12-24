@@ -9,7 +9,7 @@ covers Unity UI Toolkit, XR Interaction Toolkit (XRI) and the generated Boot sce
 
 Give the player an unobstructed view while walking. Use physical objects, brief
 target labels, a wrist menu, a caption line and stationary panels. The Belt, clock,
-vitals and recipe pin live on the wrist. Do not create a permanent overlay for them.
+vitals and recipe pins live on the wrist. Do not create a permanent overlay for them.
 Preserve old HUD pose preferences on disk and ignore them at runtime.
 
 ### 1.1 Field Journal on Quest
@@ -191,18 +191,25 @@ one-metre pose. Scale the same document by distance and UI scale. It is 445 by
 Require release if that hand is already working or holding a press. Dismiss after looking more than 55°
 away for 0.15 s. Require a fresh glance to reopen.
 
-The passive band shows time, day, biome, vitals and the pinned recipe in Survival.
+The passive band shows time, day, biome, vitals and a compact pin summary in Survival.
 Creative shows time and flight status. Ten slots occupy two rows. Selecting an
 item leaves the menu open. The three tiles open Pack, Journal and Menu in Survival
 or Blocks, Tools and Menu in Creative. Give the summoning hand a short pulse and cue.
 
 Keep two distinct optional belt slots. A belt selection equips the pointing hand.
-Pack also offers Left and Right. Equipping an owned slot transfers its reference.
+Pack also offers Equip Left and Equip Right. Equipping an owned slot transfers its reference.
 Switching focus preserves both grips. In gameplay, pressing the right trigger with
 berries in that hand eats one while the left pointer stays on dirt. Mirror this
 for left-hand food. In Pack the same trigger only transfers pointer focus.
 Use Grip to transfer focus without consuming food. A physical tool uses its own
 hand and contact.
+
+Each equipped stack has one model bound to a tracked grip. A food hint sits
+beside the edible contact point at that depth. It has no collider or input
+target. Either hand can bring edible food from at least 23 cm away to within
+12 cm of the mouth for 350 ms. Withdraw before another bite. Menu ownership,
+tracking loss, changing equipment, a pending use or pressing Trigger cancels
+the approach. Trigger and gesture use the same inventory and vitals command.
 
 Show Trigger and Grip verbs at the target. Show mining progress at the work, a valid or
 crossed placement preview, and the reason for a refusal. Name the required tool
@@ -218,11 +225,18 @@ even when a subpage was open at completion. Guests see that the host saves.
 
 ### 6.8 Inventory Menu
 
-Show all 44 player slots together, including the ten Belt positions. A Belt press
-selects the held item. Press a backpack stack to select it. Press it again to
-equip it in the first empty Belt slot or exchange it with the held item if the
-Belt is full. Show eligible actions on the selection, including consuming,
-wearing or removing guard gear and dropping items. Gear follows a moved stack.
+Show all 44 player slots together, including ten Belt positions. Choose a stack
+to inspect it. Equip Left or Equip Right moves a backpack stack to an empty
+Belt position, respecting the other hand. A full Belt requires a deliberate swap.
+Move or Split selects the source. Choose the destination, inspect the proposed
+move, merge or swap and confirm. A partial stack cannot displace another item.
+Hands follow stacks reordered on the Belt and release stacks moved to the
+backpack or removed. Worn guard gear follows its stack.
+
+Drop opens a quantity picker. Use minus, plus or All, then confirm Drop N or
+Drop All. Pressing the source again only increments a quantity during quantity
+selection. Cancelling, closing Pack or changing the inventory voids the preview.
+A drop produces one recoverable stack with the chosen count and contents.
 
 ### 6.9 Item details
 
@@ -238,11 +252,15 @@ Craft once per press, rechecking the inventory, station and output capacity.
 Timed recipes direct the player to the matching station. Show a repair action
 first near a Mend Bench. Keep the list scrollable with either pointer.
 
-### 6.10a Recipe pin
+### 6.10a Recipe pins
 
-Pin or unpin a recipe in Craft or on its Guide page. Use one shared pin. Keep
-it first in Craft and summarize it on the wrist. Update counts with the inventory
-and clear the pin when the recipe is made. Pinning never consumes ingredients.
+Pin any number of recipes in Craft or Guide. Unpin one at a time from either
+surface or the wrist list. Crafting or collecting leaves every pin intact.
+Pins are private to the local player and world. The list follows insertion
+order and survives reconnects. Open Pins on the wrist to scroll through recipe
+readiness and total shortages. Combine quantities before subtracting each
+available stack once. For example, with four Work Planks, a Build Table and a
+Storage Crate together still need sixteen. A station requirement consumes no item.
 
 ### 6.11 Container Menu
 

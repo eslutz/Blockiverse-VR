@@ -58,6 +58,59 @@ independent duplicate-and-load test passed. The pointer fixture creates its
 second slot directly so a duplication error cannot mask pointer behavior.
 Retain the first result and check operation and error code if it recurs.
 
+## P2 implementation and regression map
+
+All ranks use the same public build. Find each named test in the NUnit results
+or source. The status column below separates implementation from physical
+acceptance. Keep device timing and user observations open until measured.
+The [world and effects checks](testing/alpha56-environment.md) and
+[settlement scenarios](testing/living-settlements.md) describe the comparisons.
+
+| Rank | Owner and changed behavior | Regression and control | Still to verify on hardware |
+| --- | --- | --- | --- |
+| 8 | Publish ground before dependent vegetation, including neighboring crowns, on host and guest. | GroundThenTrunkThenCrossColumnCrownPublishAcrossBudgetedGuestAndHostFrames and a retired job returning after edits | Uphill, return and crossing overhead |
+| 9 | Water simulation and contact meshes distinguish fluid continuity, actual drops and supporting decks. | ExcavatedBankAtADeepSourceFillsAcrossTheChunkSeamAndSurvivesRestore, BothSidesOfMixedWaterContactEmitOnlyTheExposedStep and neighbor unload | Shore, submerged seam and a real waterfall |
+| 10 | Version settlement entrances and headers. Derive mirrored hinges from jambs for mesh and navigation. | EveryHomeHasAnEntranceAndReachableIndoorFurniture and PairedLeavesFoldToOuterJambsAndKeepTheAisleClear. Keep older generation identities. | Walk the revised entrances |
+| 11 | Reserve clearance for bodies and player positions. Treat movable furniture as an obstacle. | RestoredTuftbackTurnsClearOfTheWallAndReservesBothEnds, blocked aisles and LamptenderWaitsOrFindsAnotherApproachWithoutReversingRepeatedly | Crowded doorways and a newly placed crate |
+| 12 | Distinguish actual duty from profession. Present locomotion, attention, rest and props independently. | WorkerRoleCannotReplaceCurrentActivity, TalkTopicsHoverAndLeaveKeepFeetPlantedAndSeatedPropsOnTheSurface and ResidentsReachTheBedBeforeRecliningAndHoverLeavesGroundedPropsStill | Cloth, props and step timing at camp |
+| 13 | Authoritative rest results explain rejection. Show progress without forcing a head pose. | PlayerSeatUseRequiresClearanceAndReleasesOnRemoval, SoloSleepStopsWhenInterruptedAndReachesTheFirstDawnTick and SleepWaitsForLateGuestAndWakingPlayerAndReplaysEveryTick | Bed transition. Reserve danger for the separate walkthrough. |
+| 14 | Align shared grip sockets and elbows to tracked hands. Keep the use hint near its item and consume once per deliberate approach. | BothElbowsBendAtTheFaceAndExtendToTheTrackedGripInEitherHeightMode and BothHandsEatOnceOnDeliberateApproachAndNeverThroughTrackingLossOrPanels | Arm reach and comfort on both avatar providers |
+| 15 | Keep environmental effects running during non-pausing panels. Shelter is local to each precipitation path. | RainAndFireKeepTheirSourcesWhenPanelsOwnInputUntilTheWorldCloses and RainAndSnowStayOutsideThroughRoofEditsAndListenerMovement | Doorway crossing and close/reopen continuity |
+| 16 | Sample sky, emitters and weather at the receiver, including each grip, wildlife, plant beds and impacts. | HandLightFollowsItsOwnAnchorRestoresPropertyBlocksAndLeavesTheOldCave and ImpactsFollowTheWeatherAndSkyWithoutDimmingTheirAlphaTwice | Moving splash brightness, fur, plants and account-backed hands |
+| 17 | Filter textures in their native mip chains, bound atlas gradients and avoid overlapping fixture faces. | WoodworkNeverPaintsTheSameOutwardAreaTwice, paired wood and stone captures and source pan sweeps | Centered wood, icon lines and peripheral detail at matched foveation |
+| 18 | Filter cutout shadow coverage while preserving holes. Keep receiver shadows independent of surface waves. | StereoSurfaceSequenceSeparatesLeafShadowsFromWoodGrainAndHeadMotion, with fixed, sun and view controls | Tree and seabed motion |
+| 19 | Use a bounded obstruction pass for spatial sources with Unity low-pass filtering and independent dry gain. | WallMufflesSpatialLoopsAndShotsAndReopeningRestoresTheOriginalMix. Clear path and both source types are controls. | Door, speech, rain and directional audibility |
+| 20 | New dawn calendar and difficulty rates use authoritative elapsed ticks, including reduced drain while asleep. | AuthoredWorldScenesStartWithTheSameCalendar, DawnCalendarRoundTripsEveryTickAndKeepsSleepOnTheSameTimeline and IdleRatesAndAirWarningsAreExactAcrossBatches | Perceived pacing in an ordinary session |
+| 21 | Use tracked immersion for air, gentle descent and held swim sprint. | ASubmergedPlayerDescendsSlowlyUntilSupportedAndPausesWithoutDrift, SwimSprintFollowsTheMoveHandOnlyWhileHeld and SurfacingCancelsPendingDamageAndRefillsAirProgressively | Visibility of warning cues and water exit |
+| 22 | Private world profiles store independent pins until explicitly removed. Shared ingredients count once. | LocalPinsSurviveReentryAndStayPrivateToTheirWorld, CombinedDemandUsesOnePileAndDoesNotChargeForStandingAtATable and independent removal | Legibility with multiple targets |
+| 23 | Commit versioned inventory moves and explicit drop quantities. Keep equipment attached to its item. | PackMovesNeedConfirmationAndPreviewMergesSplitsAndSwaps, DropPreviewResetsOnCancelReplacementAndEmptySelection and NetworkedBackpackDropPickupAndLateJoinShareOneHostOwnedStack | Reachability and simultaneous input |
+| 24 | One XRI projectile and landing decision supplies the marker, blocked state and release check. | LevelProjectileReachesVisibleGroundWithAClearBend and LandingChecksTheSameActorPlayerAndLoadedSurfaceAfterPreview | Arc readability and marker contrast |
+| 25 | Coalesce contact and activation per controller, with progress and completion pulses. | ToolkitContactCoalescesCrossingsAndPrioritizesOneActivationOnTheCorrectHand and GripStartsMiningWithSwingEnabledAndCancelsAfterAimGraceOrSlotChange | Pulse strength, duration and comfort |
+
+## P2 performance check
+
+Use the licensed desktop Editor for each of the two 64-actor fixtures.
+Take the median of three independent p95 values, with 160 measured steps
+per run. The columns compare the first implementation with cached floor
+eligibility and early pruning, then the shared live vertical span lookup.
+The latter reads support, feet and head together, including at chunk edges.
+Do not cache occupied cells, permissions or a moving player's position.
+
+| Host step at light level | Initial p95 ms | Pruned p95 ms | Live span p95 ms |
+| --- | ---: | ---: | ---: |
+| Fixed route, 15 | 0.5494 | 0.4022 | 0.3371 |
+| Fixed route, 2 | 0.2289 | 0.1820 | 0.1495 |
+| Full population, 15 | 0.739 | 0.551 | 0.454 |
+| Full population, 2 | 0.672 | 0.456 | 0.394 |
+
+The fixed route recorded zero allocated bytes and the full population recorded
+zero allocation events during all three final samples. These are isolated host
+steps. Neither whole-frame latency nor device performance can be inferred.
+A separate four-day model replay on seeds 123, 42, 6401, 56502658 and -1926648
+completed 148 batches and 12 handoffs per seed, including eight batches from
+Ben. Keep obstructed approaches, failed yields and births at occupied homes in
+the route fixtures.
+
 ## Findings
 
 | Priority | Rank | ID | Observation | Required result | Status |
@@ -73,49 +126,49 @@ Retain the first result and check operation and error code if it recurs.
 | P1 | 6 | A56-66 | Seabed visibility inversion | A nearby feature remains readable as the viewer approaches at fixed light, with no sudden blackout at the surface or unreasonable clarity through deep water from above. | Synthetic pass, device open |
 | P1 | 7 | A56-33 | Single active pointer | Exactly one ray, reticle, hover and target prompt when pointing is eligible. Transfer consumes the switch press. No hover-dependent change to jump or crouch and no click-through. | Automated checks passed |
 | P1 | 7 | A56-34 | Independent held actions | Mirror the berry example. Verify two distinct equipped slots, either trigger, Grip transfer, swing ownership and hand-specific feedback. No lost or duplicated items or late focus changes. | Automated checks passed, second headset open |
-| P2 | 8 | A56-60 | Trees before terrain | Per-frame assertions never show vegetation before its supporting surface. No new collision gap or timing regression along the uphill route. Temporary pop-in was reported, with intact ground at the player. | Open |
-| P2 | 9 | A56-03 | Shoreline hole | A fed, reachable hole fills according to flow rules after the bank is mined. An obstructed hole stays dry. No perpetual falling sheet over an empty fed cell. | Open |
-| P2 | 9 | A56-12 | Water under paths | Verify cross-sections under supported decking and next to embankments. No exposed void, false green strip or leak through a solid. | Open |
-| P2 | 9 | A56-61 | Brine and freshwater wall | Equal levels have no internal curtain above or below water. A real height difference exposes only the difference. Waves and distinct water types remain legible. | Open |
-| P2 | 10 | A56-05 | Missing headers | Enclose all intended door openings including the three reported positions. A traveler with the largest supported bounds can still get through from uphill. | Open |
-| P2 | 10 | A56-06 | Same-handed door pairs | Open leaves fold toward opposite outer jambs. Center clearance, hit tests and pathfinding agree before and after save and replay. | Open |
-| P2 | 10 | A56-13 | Too many entrances | Each opening serves an actual route. The compact camp room no longer has four independent entryways. Every registered destination retains an approach. | Open |
-| P2 | 11 | A56-07 | Short-step pacing | The lamptender reaches work, selects a valid alternative or waits with a reason. No repeated two-cell oscillation for the same duty. | Open |
-| P2 | 11 | A56-21 | Animal clipping at a wall | Check standing bounds, turn and recovery on both sides of a wall and after reload. No body intrusion and a reachable exit when one exists. | Open |
-| P2 | 11 | A56-46 | Nell mounting a crate | Place a crate mid-route with its screen open and closed. Nell walks around it or waits without repeated up/down transitions. | Open |
-| P2 | 11 | A56-47 | Walking through the player | Hold a player still at the doorway. The resident yields or replans while inventory is open. Releasing the route restores progress. | Open |
-| P2 | 12 | A56-04 | Talk jitter | Nell’s planted feet and root remain stable through hover, Talk, topic changes and Leave. Correct head focus still works and the panel stays steady. | Open |
-| P2 | 12 | A56-27 | Working while resting | A seated or sleeping worker reports the actual activity. A role title cannot override it. Waking through a valid interaction updates state once. | Open |
-| P2 | 12 | A56-28 | Pose and prop alignment | Kate walks through a doorway without gliding or rigid arms. Nell and the lamptender settle on the mattress without floating or crossing the headboard. Hair, scarf, hands, lantern and tools stay attached or supported, including on hover. | Open |
-| P2 | 13 | A56-30 | Bed rejection and invisible transition | Each invalid condition gives the correct reason. One of one and all active sleepers reach dawn once with visible entry and exit, preserved simulation ticks and consistent wake state. | Open |
-| P2 | 14 | A56-24 | Floating held items | Berries, resin, block, light and tool sit against the fingers across hand rotations. Counts update without duplicate meshes. | Open |
-| P2 | 14 | A56-25 | Distant eat hint | An eat action follows its edible item while the other pointer can describe the terrain. The hint cannot capture a click. | Open |
-| P2 | 14 | A56-26 | Hand-to-mouth use | One deliberate gesture consumes one serving through the same inventory and vitals path as Trigger. No bite on panel use, repeated dwell, accidental brush or simultaneous trigger. | Open |
-| P2 | 14 | A56-58 | Short arms and elbow mismatch | Compare full extension, thumb near lip, hands down and bent reach in both height modes. Hands reach their tracked grips and elbows flex plausibly without rigid stretching or pose jumps. | Open |
-| P2 | 15 | A56-38 | Panels interrupt fire and rain | Fire, crackle, rain streaks and rain audio continue with awake residents. Closing a non-pausing panel creates no new loop and no empty interval before drops reach the player. | Open |
-| P2 | 15 | A56-57 | Shelter reverses precipitation | Rain outdoors remains visible through the open doorway while inside. The sheltered floor stays dry from both viewpoints. Remove and replace roof blocks and verify the affected area updates. | Open |
-| P2 | 16 | A56-09 | Animals at night | Non-emissive fur responds to shelter and darkness consistently with the adjacent ground. | Open |
-| P2 | 16 | A56-10 | Plants at night | Ordinary leaves and stems darken with adjacent surfaces while intentional emissive details remain recognizable. | Open |
-| P2 | 16 | A56-11 | Dark indoor hands | Both hands and held items brighten when entering a lit room at night and darken continuously on leaving. | Open |
-| P2 | 16 | A56-22 | Bright rain and splashes | Streaks stay readable. Impacts in shade lose the glowing contrast against nearby terrain. Verify moving splashes directly since the still is inconclusive. | Open |
-| P2 | 17 | A56-14 | Centered wooden edges | Door and bed outlines stay stable while centered, stationary and unhighlighted. Adjacent wall edges retain their clarity. | Open |
-| P2 | 17 | A56-15 | Peripheral terrain | Move the same terrain patch between center and periphery at fixed distance, in both eyes. Resolve edge shimmer without hiding detail or losing the performance budget. | Open |
-| P2 | 17 | A56-18 | Menu icons | Title block, pause campfire and Craft icon lines stabilize across panel scales. Recipe text stays sharp. | Open |
-| P2 | 17 | A56-19 | Plank textures | Check the interior grain away from silhouettes under oblique and direct views. Eliminate sampling crawl without bleeding between atlas tiles. | Open |
-| P2 | 18 | A56-39 | Tree shadows flicker | Static leaves and sun produce a stable edge on land. Slow sun travel produces continuous motion with no repeated jumps. | Open |
-| P2 | 18 | A56-65 | Seabed shadow ripples | A fixed seabed shadow is stable with wave effects isolated. Intentional surface motion remains visible and no longer drives false flickering on the floor. | Open |
-| P2 | 19 | A56-20 | Sound through obstructions | A wall audibly reduces and muffles a campfire and a second class of sound without silence or loss of direction. Opening a door restores the clear signal without clicks. | Open |
-| P2 | 20 | A56-36 | Short days and nights | A fresh standard world starts at dawn. At normal speed the first dusk occurs after 1,200 seconds and the next dawn after 1,920. The server, connected clients, labels and restored save agree within one simulation tick. | Open |
-| P2 | 20 | A56-49 | Frequent hunger and thirst interruptions | From full at idle, each meter reaches zero on the specified difficulty tick, independent of frame batching. Sleep, reconnect and pause never apply a second charge. Preserve existing food and water gains. | Open |
-| P2 | 21 | A56-62 | Neutral buoyancy | Submerged idle motion descends slowly and consistently. A deliberate ascent wins immediately and a resting player cannot sink through the terrain. | Open |
-| P2 | 21 | A56-63 | Swim sprint | Travel increases only while Sprint is held, returns to normal on release and clears when reaching land or losing input. | Open |
-| P2 | 21 | A56-55 | Missing underwater air | Exact air duration is 60/45/30 seconds on Easy/Normal/Hard. Both warnings precede damage. No damage with air remaining, during paused time or after recovery. | Open |
-| P2 | 22 | A56-40 | Automatic unpin | Unavailable, failed and successful crafting leave the pin in place through reload until the player explicitly removes it. | Open |
-| P2 | 22 | A56-41 | Only one pin | The table and crate coexist across Craft, Guide and wrist. Unpin either independently. Four owned planks reduce combined demand only once. | Open |
-| P2 | 23 | A56-42 | Free organization | Move both directions between Pack and belt, reorder, merge, split and swap. Preserve equipped item identity and the tested two-pole crate round trip. | Open |
-| P2 | 23 | A56-43 | Fixed Drop 1 | Select four, reduce to three, confirm once and retain one. Test Drop All, cancellation and empty slots. Exactly the selected quantity reaches the ground and can be picked up once. | Open |
-| P2 | 24 | A56-50 | Straight blue teleport and ambiguous rejection | The arc is visually distinct from ordinary aiming. Players can distinguish blocked and valid positions without relying on color. The target never disagrees with the landing decision. | Open |
-| P2 | 25 | A56-37 | Weak or missing haptics | Both controllers give perceptible boundary, click, progress and completion cues in the correct hand. No stationary buzzing, doubled click or vibration when disabled. | Open |
+| P2 | 8 | A56-60 | Trees before terrain | Per-frame assertions never show vegetation before its supporting surface. No new collision gap or timing regression along the uphill route. Temporary pop-in was reported, with intact ground at the player. | Implemented, see rank checks |
+| P2 | 9 | A56-03 | Shoreline hole | A fed, reachable hole fills according to flow rules after the bank is mined. An obstructed hole stays dry. No perpetual falling sheet over an empty fed cell. | Implemented, see rank checks |
+| P2 | 9 | A56-12 | Water under paths | Verify cross-sections under supported decking and next to embankments. No exposed void, false green strip or leak through a solid. | Implemented, see rank checks |
+| P2 | 9 | A56-61 | Brine and freshwater wall | Equal levels have no internal curtain above or below water. A real height difference exposes only the difference. Waves and distinct water types remain legible. | Implemented, see rank checks |
+| P2 | 10 | A56-05 | Missing headers | Enclose all intended door openings including the three reported positions. A traveler with the largest supported bounds can still get through from uphill. | Implemented, see rank checks |
+| P2 | 10 | A56-06 | Same-handed door pairs | Open leaves fold toward opposite outer jambs. Center clearance, hit tests and pathfinding agree before and after save and replay. | Implemented, see rank checks |
+| P2 | 10 | A56-13 | Too many entrances | Each opening serves an actual route. The compact camp room no longer has four independent entryways. Every registered destination retains an approach. | Implemented, see rank checks |
+| P2 | 11 | A56-07 | Short-step pacing | The lamptender reaches work, selects a valid alternative or waits with a reason. No repeated two-cell oscillation for the same duty. | Implemented, see rank checks |
+| P2 | 11 | A56-21 | Animal clipping at a wall | Check standing bounds, turn and recovery on both sides of a wall and after reload. No body intrusion and a reachable exit when one exists. | Implemented, see rank checks |
+| P2 | 11 | A56-46 | Nell mounting a crate | Place a crate mid-route with its screen open and closed. Nell walks around it or waits without repeated up/down transitions. | Implemented, see rank checks |
+| P2 | 11 | A56-47 | Walking through the player | Hold a player still at the doorway. The resident yields or replans while inventory is open. Releasing the route restores progress. | Implemented, see rank checks |
+| P2 | 12 | A56-04 | Talk jitter | Nell’s planted feet and root remain stable through hover, Talk, topic changes and Leave. Correct head focus still works and the panel stays steady. | Implemented, see rank checks |
+| P2 | 12 | A56-27 | Working while resting | A seated or sleeping worker reports the actual activity. A role title cannot override it. Waking through a valid interaction updates state once. | Implemented, see rank checks |
+| P2 | 12 | A56-28 | Pose and prop alignment | Kate walks through a doorway without gliding or rigid arms. Nell and the lamptender settle on the mattress without floating or crossing the headboard. Hair, scarf, hands, lantern and tools stay attached or supported, including on hover. | Implemented, see rank checks |
+| P2 | 13 | A56-30 | Bed rejection and invisible transition | Each invalid condition gives the correct reason. One of one and all active sleepers reach dawn once with visible entry and exit, preserved simulation ticks and consistent wake state. | Implemented, see rank checks |
+| P2 | 14 | A56-24 | Floating held items | Berries, resin, block, light and tool sit against the fingers across hand rotations. Counts update without duplicate meshes. | Implemented, see rank checks |
+| P2 | 14 | A56-25 | Distant eat hint | An eat action follows its edible item while the other pointer can describe the terrain. The hint cannot capture a click. | Implemented, see rank checks |
+| P2 | 14 | A56-26 | Hand-to-mouth use | One deliberate gesture consumes one serving through the same inventory and vitals path as Trigger. No bite on panel use, repeated dwell, accidental brush or simultaneous trigger. | Implemented, see rank checks |
+| P2 | 14 | A56-58 | Short arms and elbow mismatch | Compare full extension, thumb near lip, hands down and bent reach in both height modes. Hands reach their tracked grips and elbows flex plausibly without rigid stretching or pose jumps. | Implemented, see rank checks |
+| P2 | 15 | A56-38 | Panels interrupt fire and rain | Fire, crackle, rain streaks and rain audio continue with awake residents. Closing a non-pausing panel creates no new loop and no empty interval before drops reach the player. | Implemented, see rank checks |
+| P2 | 15 | A56-57 | Shelter reverses precipitation | Rain outdoors remains visible through the open doorway while inside. The sheltered floor stays dry from both viewpoints. Remove and replace roof blocks and verify the affected area updates. | Implemented, see rank checks |
+| P2 | 16 | A56-09 | Animals at night | Non-emissive fur responds to shelter and darkness consistently with the adjacent ground. | Implemented, see rank checks |
+| P2 | 16 | A56-10 | Plants at night | Ordinary leaves and stems darken with adjacent surfaces while intentional emissive details remain recognizable. | Implemented, see rank checks |
+| P2 | 16 | A56-11 | Dark indoor hands | Both hands and held items brighten when entering a lit room at night and darken continuously on leaving. | Implemented, see rank checks |
+| P2 | 16 | A56-22 | Bright rain and splashes | Streaks stay readable. Impacts in shade lose the glowing contrast against nearby terrain. Verify moving splashes directly since the still is inconclusive. | Implemented, see rank checks |
+| P2 | 17 | A56-14 | Centered wooden edges | Door and bed outlines stay stable while centered, stationary and unhighlighted. Adjacent wall edges retain their clarity. | Implemented, see rank checks |
+| P2 | 17 | A56-15 | Peripheral terrain | Move the same terrain patch between center and periphery at fixed distance, in both eyes. Resolve edge shimmer without hiding detail or losing the performance budget. | Implemented, see rank checks |
+| P2 | 17 | A56-18 | Menu icons | Title block, pause campfire and Craft icon lines stabilize across panel scales. Recipe text stays sharp. | Implemented, see rank checks |
+| P2 | 17 | A56-19 | Plank textures | Check the interior grain away from silhouettes under oblique and direct views. Eliminate sampling crawl without bleeding between atlas tiles. | Implemented, see rank checks |
+| P2 | 18 | A56-39 | Tree shadows flicker | Static leaves and sun produce a stable edge on land. Slow sun travel produces continuous motion with no repeated jumps. | Implemented, see rank checks |
+| P2 | 18 | A56-65 | Seabed shadow ripples | A fixed seabed shadow is stable with wave effects isolated. Intentional surface motion remains visible and no longer drives false flickering on the floor. | Implemented, see rank checks |
+| P2 | 19 | A56-20 | Sound through obstructions | A wall audibly reduces and muffles a campfire and a second class of sound without silence or loss of direction. Opening a door restores the clear signal without clicks. | Implemented, see rank checks |
+| P2 | 20 | A56-36 | Short days and nights | A fresh standard world starts at dawn. At normal speed the first dusk occurs after 1,200 seconds and the next dawn after 1,920. The server, connected clients, labels and restored save agree within one simulation tick. | Implemented, see rank checks |
+| P2 | 20 | A56-49 | Frequent hunger and thirst interruptions | From full at idle, each meter reaches zero on the specified difficulty tick, independent of frame batching. Sleep, reconnect and pause never apply a second charge. Preserve existing food and water gains. | Implemented, see rank checks |
+| P2 | 21 | A56-62 | Neutral buoyancy | Submerged idle motion descends slowly and consistently. A deliberate ascent wins immediately and a resting player cannot sink through the terrain. | Implemented, see rank checks |
+| P2 | 21 | A56-63 | Swim sprint | Travel increases only while Sprint is held, returns to normal on release and clears when reaching land or losing input. | Implemented, see rank checks |
+| P2 | 21 | A56-55 | Missing underwater air | Exact air duration is 60/45/30 seconds on Easy/Normal/Hard. Both warnings precede damage. No damage with air remaining, during paused time or after recovery. | Implemented, see rank checks |
+| P2 | 22 | A56-40 | Automatic unpin | Unavailable, failed and successful crafting leave the pin in place through reload until the player explicitly removes it. | Implemented, see rank checks |
+| P2 | 22 | A56-41 | Only one pin | The table and crate coexist across Craft, Guide and wrist. Unpin either independently. Four owned planks reduce combined demand only once. | Implemented, see rank checks |
+| P2 | 23 | A56-42 | Free organization | Move both directions between Pack and belt, reorder, merge, split and swap. Preserve equipped item identity and the tested two-pole crate round trip. | Implemented, see rank checks |
+| P2 | 23 | A56-43 | Fixed Drop 1 | Select four, reduce to three, confirm once and retain one. Test Drop All, cancellation and empty slots. Exactly the selected quantity reaches the ground and can be picked up once. | Implemented, see rank checks |
+| P2 | 24 | A56-50 | Straight blue teleport and ambiguous rejection | The arc is visually distinct from ordinary aiming. Players can distinguish blocked and valid positions without relying on color. The target never disagrees with the landing decision. | Implemented, see rank checks |
+| P2 | 25 | A56-37 | Weak or missing haptics | Both controllers give perceptible boundary, click, progress and completion cues in the correct hand. No stationary buzzing, doubled click or vibration when disabled. | Implemented, see rank checks |
 | P3 | 26 | A56-16 | New World too wide | Mode selectors form a compact group within comfortable view. Expanded options and the keyboard remain usable at the largest text size. | Open |
 | P3 | 26 | A56-17 | Scrollbar clipped | The complete handle is visible on both sides and can be dragged to each end. Journal and a second scrollable document match. | Open |
 | P3 | 26 | A56-53 | Inconsistent tabs | Play and Sound sit together as tabs with a clear selected state and Close at far right. All other multi-view menus follow the same rule. | Open |

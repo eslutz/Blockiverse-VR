@@ -442,8 +442,11 @@ The host snapshot header must include:
   "weatherTicks": 0,
   "weatherRngState": 1,
   "worldTimeTicks": 0,
-  "normalizedPhase": 0.22,
-  "timeScale": 1
+  "normalizedPhase": 0.05,
+  "timeScale": 1,
+  "calendar": 1,
+  "fraction": 0,
+  "difficulty": 0
 }
 ```
 
@@ -456,14 +459,24 @@ Canonical world presets:
 
 ### Host world metadata (wire header)
 
-The fixed 92-byte header includes the world's `spawnPosition`, a `snapshotId`, the
+The fixed 108-byte header includes the world's `spawnPosition`, a `snapshotId`, the
 `batchCount` and a separate `gameMode` (0 Creative, 1 Survival). A preset supplies terrain.
 Only the accepted generation sets the guest's mode, so a cancelled or stale generation
 cannot change permissions. Reject unsupported modes and headers of the wrong length.
 The host captures the effective tick, normalized day phase, scale (zero freezes), weather, time in weather, weather random
 generator state and simulation marker count with the same block sequence. The save
-format remains at schema 1. Host clock edits send the same environment fields on the next
-update. Loading another world resets these overrides. Each peer resolves texture packs locally.
+format remains at schema 1. The protocol 12 environment payload occupies 44 bytes.
+It adds a 32-bit calendar (0 legacy, 1 dawn), a double-precision fractional tick in
+`[0, 1)` and a 32-bit difficulty (0 normal, 1 easy, 2 hard). Reject unknown values.
+Host clock edits send these fields on the next update. Loading a world restores
+that world's overrides. Each peer resolves texture packs locally.
+
+Guest needs and breath are private to the local player and world profile.
+Reconnection restores partial progress without charging offline time. The
+clock corrects ordinary missed ticks before replaying a sleep interval. Each
+accelerated tick contributes one quarter of ordinary hunger and thirst.
+The reliable rest sequence governs sleep ticks while periodic clock corrections
+wait. Guest inventory changes continue to require host acknowledgement.
 
 ### Late-join snapshot
 
@@ -874,15 +887,28 @@ The client sends at most one automatic request at a time, at most ten per second
 No pickup can grant items twice or overwrite the held stack.
 
 Protocol 12 includes the observed inventory revision, selection generation and
-both Belt slot references on pickups, automatic collection, slot swaps, consumable
-use and bucket actions. This lets the host validate the selection even if the
+both Belt slot references on pickups, automatic collection, slot moves, drops,
+placed and shared storage transfers, consumable use and bucket actions. This lets the host validate the selection even if the
 avatar update arrives later in the same frame. Only successful actions commit the
 accompanying choice. An older generation cannot change either hand. Drinking and
 filling or pouring a bucket keep the vessel in its original slot. The next host
 snapshot acknowledges the accepted generation with the resulting slot references
 and inventory.
 
-Moving a stack from Pack to Belt skips the other hand's reserved empty slot.
+The private inventory snapshot starts with an opaque 16-byte world identifier.
+This same identifier persists in the optional schema 1 manifest field ProfileScope.
+A rename retains it and a duplicate gets a fresh identifier. Only the local profile
+holds pinned output IDs, keyed by player and world. No peer receives another
+player's recipe list.
+
+A slot move carries the observed source, destination and exact quantity. A
+drop carries the source and quantity. The authority compares full stacks,
+including contents and durability, and checks capacity before mutation. A
+placed container transfer must match both its open visit and authoritative
+storage revision. Shared has a revision too. A stale view receives fresh
+inventory and storage snapshots. Accepted deposits release the empty hand.
+
+Explicit Equip from Pack skips the other hand's reserved empty slot.
 The host swaps the slots and equips the originating hand together. A request
 that would displace the opposite hand fails before moving either stack. The
 screen may highlight the destination on receipt without equipping it again.
@@ -1053,7 +1079,7 @@ If Blockiverse later adds in-app voice, this document must be updated before imp
 | Client mutation request | 128 bytes |
 | Host mutation delta broadcast | 160 bytes |
 | Host rejection/result response | 128 bytes |
-| Late-join snapshot header | 92 bytes |
+| Late-join snapshot header | 108 bytes |
 | Late-join snapshot batch | 16-byte header and up to 4,000 bytes of block or simulation records |
 | Fallback avatar pose | ~50 bytes per player per send (30 Hz), plus tracking byte and 4-byte height on owner submissions |
 | LAN discovery beacon | <512 bytes, once per second while hosting |

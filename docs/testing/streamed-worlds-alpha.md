@@ -293,3 +293,29 @@ should get clearer. Look for a pop on crossing and for seams at shallows,
 steep banks, overhangs and mixed water. Compare GPU timings for the same
 route before and after the optical change. A model test cannot establish
 headset legibility, stereo comfort or sustained frame rate.
+
+### Column and water contact checks
+
+Run `FrontierStreamerEditModeTests` and `FrontierSeamEditModeTests`. The
+controlled task scheduler can complete a retired job last. The renderer test
+limits each pump to one upload and one cook and observes
+`VoxelWorldRenderer.ChunkRevisions` for the ground, trunk and canopy across
+two columns. Generation changes after retirement. A zero visual revision
+indicates an unpublished layer. Matching solid and visual revisions mean
+its solid collision has caught up. Check the same ordering on the uphill
+route as the supporting column leaves and re-enters view. Keep the paired
+Quest timing run separate.
+
+Run `FluidFlowServiceEditModeTests`, `WaterRenderingEditModeTests` and
+`FluidLedgeEditModeTests` together. On a bank beside stacked permanent
+sources, mining opens a one-square-metre side until the next fluid step.
+Freshwater feeds a level-seven cell and brine feeds level five. The internal
+side should disappear. A sealed cavity stays dry and an open vertical drop
+still pours straight down. Compare the same cells on a restored peer.
+
+At a trail crossing on seed 6401, inspect from both sides of the waterline.
+Where water reaches the underside of a deck the common rim holds still as
+the open edge dips. Above an actual pier or soil the solid occupies that
+space. Between fresh and briny water check equal surfaces, a height step
+and a submerged view. Only the exposed step should have vertical triangles.
+Both liquids retain their own color, flow cadence and gameplay identity.

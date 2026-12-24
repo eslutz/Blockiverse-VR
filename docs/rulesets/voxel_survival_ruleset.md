@@ -121,14 +121,15 @@ type DropRule = {
 ### 1.4 Difficulty Model
 
 World creation offers `easy` / `normal` / `hard` (`SurvivalDifficultyProfile`, selected per-world and
-persisted; the New World and multiplayer host-world flows both configure vitals from it). Every
-number below is a multiplier or offset against the Normal baseline in §1.5; Normal is exactly that
-baseline, unchanged.
+persisted per world). The host includes the selected difficulty with the
+calendar. Each peer integrates its own needs once per world tick. Rates use
+20 ticks per real second at normal speed.
 
 | Effect | Easy | Normal | Hard |
 |---|---:|---:|---:|
-| Hunger drain rate | ×0.5 (half speed) | ×1 | ×2 |
-| Thirst drain rate | ×0.5 (half speed) | ×1 | ×2 |
+| Hunger ticks per point | 1,080 (90 min full) | 720 (60 min full) | 480 (40 min full) |
+| Thirst ticks per point | 720 (60 min full) | 540 (45 min full) | 360 (30 min full) |
+| Submerged air | 1,200 ticks (60 s) | 900 ticks (45 s) | 600 ticks (30 s) |
 | Stamina regen rate | ×1 | ×1 | ×1 |
 | Starvation damage interval | ×2 (half as often) | ×1 | ×0.5 |
 | Starvation damage per interval | ×1 | ×1 | ×2 |
@@ -147,14 +148,21 @@ hazard's base damage value, so the same hazard table in §12 applies at every di
 ### 1.5 Baseline (Normal) Vitals Constants
 
 ```ts
-hungerTicksPerPoint = 240;                    // 12 sec per hunger point at 20 ticks/sec
-thirstTicksPerPoint = 180;                    // 9 sec per thirst point
+hungerTicksPerPoint = 720;                    // 36 sec per hunger point at 20 ticks/sec
+thirstTicksPerPoint = 540;                    // 27 sec per thirst point
 staminaRegenTicksPerPoint = 20;               // 1 sec per stamina point
 starvationDamageIntervalTicks = 600;          // 30 sec between starvation ticks
 starvationDamagePerInterval = 2;
 environmentExposureDamageIntervalTicks = 600; // 30 sec between exposure ticks (§5.6 cold gate)
 environmentExposureDamagePerInterval = 1;
 ```
+
+Walking, sprinting, hand crafting and open inventory panels use the same
+elapsed-time needs rates as idle play. An actual pause contributes zero.
+Accelerated sleep charges hunger and thirst at one quarter rate. At Normal,
+14,400 sleep ticks cost 5 food and 6⅔ water. Whole quarter-tick residuals
+survive interruption, saves and guest reconnect. Weather, hazards, air and
+workstations keep normal tick counts.
 
 ---
 
@@ -456,16 +464,30 @@ blocked landing, a stale surface or a landing that puts the eyes within 6 cm
 of the water or lower. Walking off a ledge or falling into water still carries
 the normal entry momentum.
 
-**Swimming uses neutral buoyancy.** Entry momentum decays toward zero.
-Releasing both vertical controls leaves the player at the resulting depth.
-There is no breath or drowning meter.
+**Swimming and breath.** An arrival already at rest with the torso in water
+and eyes above it treads for 1.5 seconds before gentle descent. Rising,
+diving or putting the eyes underwater ends that interval immediately.
+Walking and falling entries keep their momentum as it decays toward gentle descent.
+Rise and descend override drift. The XR body constraint keeps the swimmer
+above the seabed. Sprint uses the held move-hand input while swimming.
+The single-controller layout retains its full-forward run gesture.
 
 | Verb | Input | Freshwater / brine | Emberflow |
 |---|---|---:|---:|
-| Hold depth | No input after entry settles | 0 m/s | 0 m/s |
+| Drift | No input after entry settles | 0.10 m/s down | 0 m/s |
 | Descend | Down held | 1.2 m/s | 0.6 m/s |
 | Rise | Up held | 1.0 m/s | 0.7 m/s |
 | Horizontal | move stick | ×0.55 of walking | ×0.275 of walking |
+| Swim faster | move stick and hold Sprint | ×1.4 of swimming | No change |
+
+In Survival a tracked head 6 cm beneath freshwater or brine starts consuming
+air. The surface transition uses the same 6 cm exit margin as swimming and
+the underwater view. Pausing or losing head tracking suspends air changes.
+At 25% and 10% air, the normal vital-warning channel supplies sound and a
+temporary caption. Wrist status shows remaining air until full. After air
+reaches zero, each further 40 submerged ticks cost 2 health. Surfacing
+immediately cancels pending damage and restores six air ticks per tick.
+Respawns start full. Creative has no air damage.
 
 Emberflow slows motion in every direction and deals heat damage (§5.4).
 Both locomotion modes support rise and descent. In water the face buttons
@@ -709,7 +731,7 @@ Closing a station ends transfer access immediately. A guest can still see
 the status of their last closed batch while in reach. The host sends
 content changes and drops that view when the batch empties, the station
 disappears, another visit replaces it or the guest disconnects. Reopen
-the station to collect. A timed pin clears on successful collection.
+the station to collect. Timed recipes remain pinned until explicitly unpinned.
 
 ---
 

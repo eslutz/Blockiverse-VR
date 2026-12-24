@@ -26,22 +26,24 @@ The base game runs at `20 ticks/second`.
 ```ts
 TICKS_PER_SECOND = 20;
 TICKS_PER_MINUTE = 1200;
-TICKS_PER_DAY = 24000;        // 20 real minutes
+TICKS_PER_DAY = 38400;        // 32 real minutes in new worlds
 DAYS_PER_SEASON = 12;         // Optional seasonal layer
 WORLD_SEA_LEVEL = 64;        // 128-tall world; see WorldConstants.SeaLevel
 MAX_LIGHT_LEVEL = 15;
 MIN_LIGHT_LEVEL = 0;
 ```
 
-Recommended time scale:
+New worlds start at dawn. All durations below use normal speed.
 
 | Game Time | Real Time |
 |---:|---:|
 | 1 game tick | 1/20 second |
-| 1 game hour | 50 seconds |
-| 1 game day | 20 minutes |
-| 1 game season | 4 hours |
-| 1 game year, if seasons enabled | 16 hours |
+| 1 solar hour | 100 seconds in daylight, 60 seconds at night |
+| Dawn to dusk | 20 minutes |
+| Dusk to next dawn | 12 minutes |
+| 1 game day | 32 minutes |
+| 1 game season, if enabled | 6 hours 24 minutes |
+| 1 game year, if enabled | 25 hours 36 minutes |
 
 ---
 
@@ -51,7 +53,7 @@ Recommended time scale:
 type EnvironmentState = {
   worldTimeTicks: number;
   dayIndex: number;
-  timeOfDayTicks: number;          // 0..23999
+  timeOfDayTicks: number;          // 0..38399 in new worlds
   normalizedTimeOfDay: number;     // 0.0..1.0
 
   dayPhase: DayPhase;
@@ -118,30 +120,30 @@ type PrecipitationType = "NONE" | "RAIN" | "SNOW";
 worldTimeTicks += deltaTicks;
 dayIndex = floor(worldTimeTicks / TICKS_PER_DAY);
 timeOfDayTicks = worldTimeTicks % TICKS_PER_DAY;
-normalizedTimeOfDay = timeOfDayTicks / TICKS_PER_DAY;
+normalizedTimeOfDay = timeOfDayTicks < 24000
+  ? 0.05 + timeOfDayTicks / 48000
+  : (0.55 + (timeOfDayTicks - 24000) / 28800) % 1;
 ```
+
+This is the unmodified Dawn calendar. The save and host snapshot keep
+elapsed whole ticks, fractional progress, solar phase and scale together.
+Manual time jumps use the inverse solar mapping to change the phase offset
+while preserving elapsed simulation time. A zero scale freezes the clock.
+Older schema-1 slots without a calendar use the original 24,000-tick linear
+cycle starting at phase 0.22. Restoring one keeps that calendar on resave.
+
+Sapling and crop checks use 20 intervals per game day. Berry recovery takes
+two game days. Wild regrowth and alternate patrol days use the saved calendar.
+Resident workshop and relationship quotas renew at dawn. Weather durations,
+including 1,200-tick thunderstorm segments, remain measured in elapsed ticks.
+The same applies to conversations, station processing, fluids and hazards.
 
 ### 4.2 Day phases
 
-| Phase | Tick Range | Normalized Range | Description |
-|---|---:|---:|---|
-| Pre-Dawn | `22000–23999` | `0.916–0.999` | Coldest part of the day; light slowly increases near the end |
-| Dawn | `0–1999` | `0.000–0.083` | Sunrise; warm tint; light ramps up |
-| Day | `2000–9999` | `0.083–0.416` | Brightest outdoor light |
-| Dusk | `10000–11999` | `0.416–0.499` | Sunset; orange tint; light ramps down |
-| Night | `12000–21999` | `0.500–0.916` | Dark sky; moonlight and artificial light dominate |
-
-Implementation:
-
-```ts
-function getDayPhase(timeOfDayTicks) {
-  if (timeOfDayTicks < 2000) return "DAWN";
-  if (timeOfDayTicks < 10000) return "DAY";
-  if (timeOfDayTicks < 12000) return "DUSK";
-  if (timeOfDayTicks < 22000) return "NIGHT";
-  return "PRE_DAWN";
-}
-```
+Gameplay daylight occupies solar phases `[0.05, 0.55)`. Night covers
+the remaining phases, including the wrap at 1. In a fresh world noon is
+tick 9,600, dusk is 24,000 and midnight is 29,760. The next dawn starts a
+new day at 38,400. The light interpolation bands below operate in solar phase.
 
 ### 4.3 Outdoor sky light by time
 
@@ -153,27 +155,19 @@ Sky light uses the `0–15` light scale.
 | Day | `15` |
 | Dusk | Interpolate from `15` to `5` |
 | Night | Moon-dependent, usually `1–4` |
-| Pre-Dawn | Interpolate from night value to `5` during final 1000 ticks |
+| Pre-Dawn | Interpolate from night value to `5` through phase 1 |
 
 ```ts
 function lerp(a, b, t) {
   return a + (b - a) * clamp01(t);
 }
 
-function getBaseSkyLight(timeOfDayTicks, moonLight) {
-  if (timeOfDayTicks < 2000) {
-    return round(lerp(5, 15, timeOfDayTicks / 2000));
-  }
-  if (timeOfDayTicks < 10000) {
-    return 15;
-  }
-  if (timeOfDayTicks < 12000) {
-    return round(lerp(15, 5, (timeOfDayTicks - 10000) / 2000));
-  }
-  if (timeOfDayTicks < 22000) {
-    return moonLight;
-  }
-  return round(lerp(moonLight, 5, (timeOfDayTicks - 22000) / 2000));
+function getBaseSkyLight(phase, moonLight) {
+  if (phase < 0.083) return round(lerp(5, 15, phase / 0.083));
+  if (phase < 0.416) return 15;
+  if (phase < 0.500) return round(lerp(15, 5, (phase - 0.416) / 0.084));
+  if (phase < 0.916) return moonLight;
+  return round(lerp(moonLight, 5, (phase - 0.916) / 0.084));
 }
 ```
 
@@ -309,6 +303,18 @@ Minimums:
 | Day, thunderstorm | 8 |
 | Full-moon clear night | 4 |
 | New-moon storm night | 0 |
+
+### Moving receivers and garden lighting
+
+Use the ambient probe, the outdoor floor and the directional light at
+current world time. Sample sky exposure and the strongest visible local
+lamp separately. A lamp can illuminate a receiver under a roof after sunset.
+The clock-independent crop light value and the encounter darkness thresholds
+stay in the simulation. Preserve intentionally luminous plant and animal
+details. Garden beds share one mesh with per-bed lighting, refreshed in
+bounded groups. Held models sample each grip. A continuous Meta avatar mesh
+uses the entity's supported material exposure, with an independent setting
+per avatar. Precipitation scales the original particle tint at its own column.
 
 ### 5.5 Rendered shadow occlusion (presentation, not simulation)
 
@@ -1635,7 +1641,7 @@ Do not save transient render-only values such as current raindrop particles, thu
 ```json
 {
   "time": {
-    "ticksPerDay": 24000,
+    "ticksPerDay": 38400,
     "startTimeOfDayTicks": 1000,
     "enableMoonPhases": true,
     "enableSeasons": false

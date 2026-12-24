@@ -233,7 +233,7 @@ type SaveManifest = {
   gameMode: "survival" | "creative";
   worldSeed: string;
   worldPreset: "survival_terrain" | "flat_builder";
-  terrainRevision?: 0 | 1;         // 1 for new Survival terrain
+  terrainRevision?: 0 | 1 | 2;     // 2 for newly generated Survival terrain
   population: "empty" | "active";  // required in this build
   environmentPreset: "normal" | "clear_builder" | "storm_test" | "winter_test";
   textureSet: string;               // texture TOKEN -- see 5.1. Local only, never on the wire.
@@ -277,7 +277,7 @@ Example:
   "gameMode": "survival",
   "worldSeed": "1384750923847509238",
   "worldPreset": "survival_terrain",
-  "terrainRevision": 1,
+  "terrainRevision": 2,
   "population": "active",
   "environmentPreset": "normal",
   "spawn": { "x": 8, "y": 70, "z": -12 },
