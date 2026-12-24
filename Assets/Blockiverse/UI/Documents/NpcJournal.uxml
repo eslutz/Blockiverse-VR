@@ -13,7 +13,7 @@
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.people" />
                 </Bindings>
             </engine:Label>
-            <engine:VisualElement name="bv-npc-tabs" class="npc-row" picking-mode="Ignore" />
+            <engine:ToggleButtonGroup name="bv-npc-tabs" class="hs-tabs" allow-empty-selection="false" is-multiple-selection="false" />
             <engine:Button name="bv-close" class="hs-button" text="Close">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" />

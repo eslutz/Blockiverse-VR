@@ -2346,7 +2346,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928528
-    m_Localized: Reset height
+    m_Localized: Recalibrate Height
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928529
@@ -2910,21 +2910,20 @@ MonoBehaviour:
     m_Localized: Select
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379415
-    m_Localized: Store stack
+  - m_Id: 44751443356106755
+    m_Localized: Make space for the finished items.
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379416
-    m_Localized: Trigger to store in {name}
+  - m_Id: 44751443356106754
+    m_Localized: You need more materials for these recipes.
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 43778899224379417
     m_Localized: Take stack
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379418
-    m_Localized: Trigger to take a stack
+  - m_Id: 44751443356106753
+    m_Localized: Load the ingredients at the station
     m_Metadata:
       m_Items: []
   - m_Id: 44727926266871809
@@ -2952,10 +2951,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
-  - m_Id: 43781549537968129
-    m_Localized: "Materials  \xB7  Have / Need"
+  - m_Id: 44751443356106752
+    m_Localized: "Add {count} \xD7 {name} as fuel"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110224232382464
   - m_Id: 43781549537968130
     m_Localized: All recipes
     m_Metadata:
@@ -2981,8 +2981,8 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
-  - m_Id: 43781549537968136
-    m_Localized: Nothing to make here yet. Turn off Can make now to see the materials you need.
+  - m_Id: 44751443322552320
+    m_Localized: No recipes match this filter.
     m_Metadata:
       m_Items: []
   - m_Id: 43781549537968137
@@ -3238,6 +3238,110 @@ MonoBehaviour:
     m_Localized: Swap
     m_Metadata:
       m_Items: []
+  - m_Id: 44751443356106756
+    m_Localized: A batch is in progress.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106757
+    m_Localized: Need {items}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44751443356106758
+    m_Localized: Show all recipes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106759
+    m_Localized: Choose this recipe at the station
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106760
+    m_Localized: Move closer to the required station.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106761
+    m_Localized: Use the station to start a batch.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106762
+    m_Localized: Recalibrate Height sets your current posture to standard eye level. Comfort shading dims the edges while you move.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106763
+    m_Localized: Restore eye offset reapplies the standard height above your device origin. Comfort shading dims the edges while you move.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301056
+    m_Localized: Restore eye offset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301057
+    m_Localized: Move Items
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301058
+    m_Localized: Slot {slot} selected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44751443360301059
+    m_Localized: "Store {count} \xD7 {name}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44751443360301060
+    m_Localized: "Take {count} \xD7 {name}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44751443360301061
+    m_Localized: Blizzard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301062
+    m_Localized: Clear
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301063
+    m_Localized: Fog
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301064
+    m_Localized: Heavy Rain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301065
+    m_Localized: Heavy Snow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301066
+    m_Localized: Light Rain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301067
+    m_Localized: Light Snow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301068
+    m_Localized: Overcast
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301069
+    m_Localized: Partly Cloudy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301070
+    m_Localized: Thunderstorm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301071
+    m_Localized: Daytime
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301072
+    m_Localized: Night
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
@@ -3293,7 +3397,7 @@ MonoBehaviour:
         - id: 43778899224379394
         - id: 43778899224379405
         - id: 43778899224379409
-        - id: 43778899224379416
+        - id: 44751443356106752
         - id: 43781549537968128
         - id: 43781549537968135
         - id: 43784961398751242
@@ -3305,3 +3409,7 @@ MonoBehaviour:
         - id: 44727926266871815
         - id: 44727926266871821
         - id: 44727926266871822
+        - id: 44751443356106757
+        - id: 44751443360301058
+        - id: 44751443360301059
+        - id: 44751443360301060

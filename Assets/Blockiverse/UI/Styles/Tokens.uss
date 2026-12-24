@@ -36,6 +36,10 @@
     /* Buttons use a quarter of the standard target height inside the paper edge. */
     --hs-control-radius: 16px;
     --hs-edge-width: 2px;
+    --hs-control-edge: 4px;
+    --hs-form-width: 760px;
+    --hs-scroll-gutter: 36px;
+    --hs-scroll-thumb: 26px;
     --hs-space-1: 4px;
     --hs-space-2: 8px;
     --hs-space-3: 16px;

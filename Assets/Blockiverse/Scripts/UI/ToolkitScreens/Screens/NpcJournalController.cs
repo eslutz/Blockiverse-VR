@@ -66,6 +66,7 @@ namespace Blockiverse.UI
     {
         enum Page { People, Wildlife, Tasks, Memories, Guide }
         Page page;
+        readonly Dictionary<Page, (int Index, bool Bonds, int Connection, Vector2 List, Vector2 Notes)> bookmarks = new();
         int index, focus, nearbyId;
         long observed;
         byte nearbyFlags;
@@ -78,7 +79,8 @@ namespace Blockiverse.UI
         MultiplayerSurvivalSync sync;
         CreativeWorldManager world;
         Button close;
-        VisualElement tabs, options;
+        VisualElement options;
+        ToggleButtonGroup tabs;
         // Styles attached to the rows built at runtime inside bv-npc-list.
         const string PagerClass = "npc-pager";
         const string SearchResultClass = "npc-search-result";
@@ -102,7 +104,7 @@ namespace Blockiverse.UI
             meetingStatus = Require<Label>(root, "bv-visit-status", ref found);
             if (meetingText != null) meetingText.enableRichText = false;
             close = Require<Button>(root, "bv-close", ref found);
-            tabs = Require<VisualElement>(root, "bv-npc-tabs", ref found);
+            tabs = Require<ToggleButtonGroup>(root, "bv-npc-tabs", ref found);
             list = Require<ScrollView>(root, "bv-npc-list", ref found);
             notes = Require<ScrollView>(root, "bv-npc-notes", ref found);
             heading = Require<Label>(root, "bv-npc-heading", ref found);
@@ -144,7 +146,8 @@ namespace Blockiverse.UI
         protected override void OnDetach()
         {
             close = null;
-            tabs = options = null;
+            tabs = null;
+            options = null;
             list = notes = null;
             heading = caption = body = reply = null;
             portrait = null;
@@ -220,6 +223,7 @@ namespace Blockiverse.UI
         protected override void OnShown()
         {
             Unbind();
+            bookmarks.Clear();
             // Wildlife and a vanished focus can also open the unpaused People route.
 #if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (MenuController != null && MenuController.ViewingNpcMemories)
@@ -429,6 +433,30 @@ namespace Blockiverse.UI
             return b;
         }
 
+        // Keep selection, search results and scroll offsets while switching
+        // tabs. An explicit search, list choice or link still opens its own entry.
+        void SwitchTab(Page next, int first = 0)
+        {
+            if (page == next) return;
+            bookmarks[page] = (index, connections, connectionPage, list.scrollOffset, notes.scrollOffset);
+            if (!bookmarks.TryGetValue(next, out var saved))
+            {
+                if (next == Page.Guide) OpenGuide();
+                else Select(next, first);
+                return;
+            }
+            Select(next, saved.Index);
+            connections = saved.Bonds;
+            connectionPage = saved.Connection;
+            notes.schedule.Execute(() =>
+            {
+                if (page != next || !IsVisible || index != saved.Index ||
+                    !bookmarks.ContainsKey(next)) return;
+                list.scrollOffset = saved.List;
+                notes.scrollOffset = saved.Notes;
+            });
+        }
+
         void Select(Page next, int entry)
         {
             CancelStory();
@@ -498,10 +526,12 @@ namespace Blockiverse.UI
                 return;
             }
 #endif
-            Choice(tabs, "People", () => Select(Page.People, (int)NpcCatalog.Residents[0]), page == Page.People);
-            Choice(tabs, "Wildlife", () => Select(Page.Wildlife, (int)NpcKind.Tuftback), page == Page.Wildlife);
-            Choice(tabs, "Tasks", () => Select(Page.Tasks, 0), page == Page.Tasks);
-            Choice(tabs, "Guide", OpenGuide, page == Page.Guide);
+            Choice(tabs, "People", () => SwitchTab(Page.People, (int)NpcCatalog.Residents[0]), page == Page.People);
+            Choice(tabs, "Wildlife", () => SwitchTab(Page.Wildlife, (int)NpcKind.Tuftback), page == Page.Wildlife);
+            Choice(tabs, "Tasks", () => SwitchTab(Page.Tasks), page == Page.Tasks);
+            Choice(tabs, "Guide", () => SwitchTab(Page.Guide), page == Page.Guide);
+            int tab = page switch { Page.People => 0, Page.Wildlife => 1, Page.Tasks => 2, _ => 3 };
+            tabs.SetValueWithoutNotify(new ToggleButtonGroupState(1UL << tab, 4));
             portrait.image = null;
             portrait.style.display = DisplayStyle.None;
             reply.text = line ?? string.Empty;

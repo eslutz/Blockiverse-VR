@@ -14,6 +14,10 @@ namespace Blockiverse.UI
         public void Over(UiToolkitScreenController owner, int pointer, VisualElement target)
         {
             Out(owner, pointer);
+            // A ScrollView's thumb is itself a Slider. Stick movement over
+            // its gutter scrolls that view. Ordinary sliders retain drag ownership.
+            var scroller = target?.GetFirstAncestorOfType<Scroller>();
+            if (scroller != null) target = scroller;
             while (target != null && target is not (ScrollView or Slider or SliderInt))
                 target = target.parent;
             if (target != null)

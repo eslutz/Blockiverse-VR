@@ -2,7 +2,7 @@
     <engine:VisualElement name="bv-screen-root" class="hs-screen pack-screen">
         <engine:VisualElement name="bv-header" class="pack-row pack-heading" picking-mode="Ignore">
             <engine:Label name="bv-title" class="pack-title" picking-mode="Ignore"><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.wrist.pack" /></Bindings></engine:Label>
-            <engine:VisualElement name="bv-pack-tabs" class="hs-pack-tabs" picking-mode="Ignore" />
+            <engine:ToggleButtonGroup name="bv-pack-tabs" class="hs-tabs" allow-empty-selection="false" is-multiple-selection="false" />
             <engine:Button name="bv-close" class="hs-button pack-close">
                 <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" /></Bindings>
             </engine:Button>

@@ -325,6 +325,7 @@ namespace Blockiverse.UI
                     awaitingRelease = true;
                     acceptsInput = false;
                 }
+                if (controller is PackScreenController pack) pack.PrepareRoute(activeId);
                 controller.SetVisible(visible, acceptsInput);
             }
 

@@ -382,6 +382,38 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void PointingWithTheOtherHandKeepsTheInspectedItemAndTransfer()
+        {
+            var sync = CreateSurvivalSync();
+            var controller = CreateAttachedController(out var root);
+            var supply = new Inventory();
+            supply.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+            supply.SetSlot(4, new ItemStack(ItemId.BerryCluster, 2));
+            supply.SetSlot(11, new ItemStack(ItemId.WorkPlank, 4));
+            supply.Equip(false, 2);
+            supply.Equip(true, 4);
+            sync.SetHandFocus(false);
+            sync.RestoreLocalInventory(supply, 2);
+            controller.ConfigureSurvivalSync(sync);
+            controller.ClickSlot(11);
+            controller.BeginDrop();
+            controller.Adjust(2);
+            var confirm = root.Q<Button>("bv-confirm-transfer");
+            Assert.That(confirm.text, Is.EqualTo("Drop 3"));
+            foreach (bool left in new[] { true, false })
+            {
+                sync.SetHandFocus(left);
+                Assert.That(sync.SelectedHotbarSlotIndex, Is.EqualTo(left ? 4 : 2));
+                Assert.That(controller.SelectedSlotIndex, Is.EqualTo(11));
+                Assert.That(confirm.text, Is.EqualTo("Drop 3"));
+                Assert.That(confirm.enabledSelf, Is.True);
+            }
+            sync.SetSelectedHotbarSlot(6);
+            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(6), "A real Belt change still moves the footer.");
+            Assert.That(sync.LocalInventory.GetSlot(11).Count, Is.EqualTo(4));
+        }
+
+        [Test]
         public void PackTransferPreservesTheOtherHandsEmptySlot()
         {
             var sync = CreateSurvivalSync();
@@ -610,11 +642,13 @@ namespace Blockiverse.Tests.EditMode
 
             // The title and deposit labels render through UiText against requested keys, so
             // asserting the resolution keeps this test tracking the central table addition.
-            Assert.That(root.Q<Label>("bv-title").text, Is.EqualTo(UiText.Get("ui.generated.crate.title")));
+            Assert.That(root.Q<Label>("bv-title").text, Is.EqualTo("Move Items"));
+            Assert.That(root.Q<Label>("bv-take").text, Is.EqualTo(UiText.Get("ui.generated.crate.title")));
+            Assert.That(root.Q<Label>("bv-belt-heading"), Is.Not.Null);
             Assert.That(root.Q<Label>("bv-title").text, Is.Not.Empty,
                 "A do-nothing controller would leave the title blank.");
             Assert.That(root.Q("bv-deposit"), Is.Null);
-            Assert.That(root.Q<Label>("bv-store").text, Does.Contain(root.Q<Label>("bv-title").text));
+            Assert.That(root.Q<Label>("bv-store").text, Is.EqualTo("Backpack"));
 
             bool previous = LogAssert.ignoreFailingMessages;
             LogAssert.ignoreFailingMessages = true;

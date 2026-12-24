@@ -36,6 +36,7 @@ namespace Blockiverse.UI
         ItemRegistry itemRegistry = ItemRegistry.Default;
         int selectedHotbarSlotIndex;
         int backpackSelection = -1;
+        bool pointerLeft;
         int swapDestination = -1;
         int lastHunger = -1, lastThirst = -1;
         float nextNeedsRefresh, clearStatusAt, guardDeadline;
@@ -81,6 +82,7 @@ namespace Blockiverse.UI
             }
             survivalSync = sync;
             if (survivalSync == null) return;
+            pointerLeft = survivalSync.FocusIsLeft;
             survivalSync.LocalInventoryChanged += OnInventoryChanged;
             survivalSync.LocalHotbarSelectionChanged += OnBeltChanged;
             survivalSync.CommandFeedback += OnHostReply;
@@ -121,7 +123,11 @@ namespace Blockiverse.UI
         void OnBeltChanged()
         {
             if (!IsLiveInventory) return;
-            if (selectedHotbarSlotIndex != survivalSync.SelectedHotbarSlotIndex)
+            // Pointing with the other hand changes which Belt slot is held. It is not
+            // a choice in Pack, so keep the inspected item and any transfer in progress.
+            bool pointerChanged = pointerLeft != survivalSync.FocusIsLeft;
+            pointerLeft = survivalSync.FocusIsLeft;
+            if (!pointerChanged && selectedHotbarSlotIndex != survivalSync.SelectedHotbarSlotIndex)
             {
                 selectedHotbarSlotIndex = survivalSync.SelectedHotbarSlotIndex;
                 backpackSelection = -1;

@@ -1,5 +1,7 @@
 using System.Collections;
+using Blockiverse.Core;
 using Blockiverse.UI;
+using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -54,6 +56,38 @@ namespace Blockiverse.Tests.PlayMode
             using var release = PointerUpEvent.GetPooled();
             release.target = name;
             name.SendEvent(release);
+        }
+
+        [UnityTest]
+        public IEnumerator ExpandedWorldFieldsKeepKeyboardFocusAtLargestScale()
+        {
+            var comfort = Object.FindAnyObjectByType<BlockiverseComfortSettings>();
+            var persistence = Object.FindAnyObjectByType<BlockiverseSettingsPersistence>();
+            float before = comfort.UiScale;
+            bool persist = persistence != null && persistence.enabled;
+            if (persistence != null) persistence.enabled = false;
+            try
+            {
+                comfort.UiScale = BlockiverseComfortSettings.MaxUiScale;
+                foreach (TextField field in new[] { seed, name })
+                {
+                    field.Focus();
+                    yield return null;
+                    yield return null;
+                    Assert.That(Focused(field), Is.True, field.name);
+                    var viewport = field.GetFirstAncestorOfType<ScrollView>().contentViewport;
+                    var box = PanelLayout.In(viewport, field);
+                    Assert.That(box.width, Is.InRange(200f, 760.5f), field.name);
+                    Assert.That(box.height, Is.GreaterThanOrEqualTo(64f), field.name);
+                    Assert.That(box.xMin, Is.GreaterThanOrEqualTo(-.5f), field.name);
+                    Assert.That(box.xMax, Is.LessThanOrEqualTo(viewport.layout.width + .5f), field.name);
+                }
+            }
+            finally
+            {
+                comfort.UiScale = before;
+                if (persistence != null) persistence.enabled = persist;
+            }
         }
 
         [UnityTest]

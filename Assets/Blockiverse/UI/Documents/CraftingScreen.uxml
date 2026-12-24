@@ -2,7 +2,7 @@
     <engine:VisualElement name="bv-screen-root" class="hs-screen pack-screen">
         <engine:VisualElement name="bv-crafting-header" class="pack-row pack-heading" picking-mode="Ignore">
             <engine:Label name="bv-crafting-title" class="pack-title craft-heading" picking-mode="Ignore" />
-            <engine:VisualElement name="bv-pack-tabs" class="hs-pack-tabs" picking-mode="Ignore" />
+            <engine:ToggleButtonGroup name="bv-pack-tabs" class="hs-tabs" allow-empty-selection="false" is-multiple-selection="false" />
             <engine:Button name="bv-ready-only" class="hs-button craft-filter" />
             <engine:Button name="bv-crafting-close" class="hs-button pack-close">
                 <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" /></Bindings>
@@ -22,12 +22,14 @@
             <engine:Button name="bv-repair" class="hs-button hs-button--primary" />
         </engine:VisualElement>
         <engine:ListView name="bv-recipes" class="craft-list" />
-        <engine:Label name="bv-empty-recipes" class="hs-body craft-empty" picking-mode="Ignore" />
+        <engine:VisualElement name="bv-craft-help" class="craft-help" picking-mode="Ignore">
+            <engine:Label name="bv-empty-recipes" class="hs-body craft-empty" picking-mode="Ignore" />
+            <engine:Button name="bv-show-all" class="hs-button hs-button--primary">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.craft.show_all" /></Bindings>
+            </engine:Button>
+        </engine:VisualElement>
         <engine:VisualElement class="pack-row craft-receipt" picking-mode="Ignore">
             <engine:Label name="bv-crafting-status" class="hs-body" picking-mode="Ignore" />
-            <engine:Label class="hs-caption" picking-mode="Ignore">
-                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.craft.counts" /></Bindings>
-            </engine:Label>
         </engine:VisualElement>
     </engine:VisualElement>
 </engine:UXML>

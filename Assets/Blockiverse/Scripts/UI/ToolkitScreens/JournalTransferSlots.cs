@@ -42,6 +42,7 @@ namespace Blockiverse.UI
         ItemRegistry registry;
         Action<int> select, take;
         Func<int, ItemStack, string> action;
+        Func<bool, ItemStack, string> transfer;
         int beltCount = Belt;
         bool showDestinations;
         public void ShowDestinations(bool show) => showDestinations = show;
@@ -125,11 +126,12 @@ namespace Blockiverse.UI
         }
 
         public void Register(JournalSlotNames names, Action<int> packSlot, Action<int> storageSlot,
-            Func<int, ItemStack, string> packAction)
+            Func<int, ItemStack, string> packAction, Func<bool, ItemStack, string> transferHint = null)
         {
             select = packSlot;
             take = storageSlot;
             action = packAction;
+            transfer = transferHint;
             names.Bind(tooltip, Description);
             activeNames = names;
             for (int i = 0; i < cells.Length; i++) RegisterCell(i);
@@ -156,6 +158,7 @@ namespace Blockiverse.UI
             }
             select = take = null;
             action = null;
+            transfer = null;
         }
 
         public void Detach()
@@ -189,6 +192,7 @@ namespace Blockiverse.UI
                 return cells[index].Button.ClassListContains("pack-slot--destination")
                     ? UiText.Get("ui.pack.put_here") : UiText.Get("ui.pack.cancel_choice");
             if (stack.IsEmpty || !registry.TryGet(stack.ItemId, out var item)) return string.Empty;
+            if (transfer != null) return transfer(index >= Capacity, stack);
             string verb = index >= Capacity ? UiText.Get("ui.pack.take") : action?.Invoke(Index(index), stack);
             return string.IsNullOrEmpty(verb) ? item.Name : UiText.Get("ui.pack.intent", ("name", item.Name),
                 ("action", verb));

@@ -45,6 +45,23 @@ namespace Blockiverse.VR
 
         public void ResetHeight() => ApplyStandingEyeHeight(DefaultStandingEyeHeight);
 
+        public HeightRecovery Recovery
+        {
+            get
+            {
+                if (origin == null) return HeightRecovery.None;
+                if (settings == null || !settings.RealPlayerHeightEnabled) return HeightRecovery.Recalibrate;
+                float tracked = origin.Camera != null ? origin.Camera.transform.localPosition.y : 0f;
+                return TracksFloor(tracked) ? HeightRecovery.None : HeightRecovery.RestoreOffset;
+            }
+        }
+
+        bool TracksFloor(float tracked) =>
+            origin.CurrentTrackingOriginMode == TrackingOriginModeFlags.Floor ||
+            (origin.CurrentTrackingOriginMode == TrackingOriginModeFlags.Unknown &&
+                (origin.RequestedTrackingOriginMode == XROrigin.TrackingOriginMode.Floor ||
+                 origin.RequestedTrackingOriginMode == XROrigin.TrackingOriginMode.NotSpecified && tracked > 0f));
+
         public void ApplyStandingEyeHeight(float standingEyeHeight)
         {
             requestedEyeHeight = standingEyeHeight;
@@ -122,10 +139,7 @@ namespace Blockiverse.VR
                 return;
 
             float tracked = origin.Camera.transform.localPosition.y;
-            bool floor = origin.CurrentTrackingOriginMode == TrackingOriginModeFlags.Floor ||
-                (origin.CurrentTrackingOriginMode == TrackingOriginModeFlags.Unknown &&
-                    (origin.RequestedTrackingOriginMode == XROrigin.TrackingOriginMode.Floor ||
-                     origin.RequestedTrackingOriginMode == XROrigin.TrackingOriginMode.NotSpecified && tracked > 0f));
+            bool floor = TracksFloor(tracked);
             if (!float.IsFinite(tracked) || (floor && tracked <= 0f))
                 return;
 

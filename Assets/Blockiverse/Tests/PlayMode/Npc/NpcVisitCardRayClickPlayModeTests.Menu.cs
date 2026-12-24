@@ -19,6 +19,155 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed partial class NpcVisitCardRayClickPlayModeTests
     {
+        [UnityTest, Timeout(300000)]
+        public IEnumerator AllDocumentLayoutsAtEveryScaleAndTheme() =>
+            WithTrackedHands(false, Role.Right, true, MeasureDocuments, platform: true);
+
+        // Keep the generated documents and their real panel sizes. The coverage sweep
+        // measures layout without activating a route (or starting LAN discovery).
+        // PointAndClick records the interactive geometry of the live routes separately.
+        IEnumerator MeasureDocuments(CardVisit player, XRController other)
+        {
+            var comfort = Find<BlockiverseComfortSettings>();
+            var prefs = Find<BlockiverseSettingsPersistence>();
+            var host = Find<UiToolkitMenuHost>();
+            bool persist = prefs != null && prefs.enabled, original = comfort.DarkJournal;
+            float originalScale = comfort.UiScale;
+            if (prefs != null) prefs.enabled = false;
+            try
+            {
+                player.Menu.OnMenuPressed();
+                yield return Until(() => Find<PauseScreenController>().AcceptsInput, () => "pause before layout sweep");
+                var names = new HashSet<string>();
+                foreach (var (_, page) in host.Screens)
+                {
+                    var doc = page.GetComponent<UIDocument>();
+                    var name = doc.visualTreeAsset.name;
+                    Assert.That(page.IsBound, Is.True, name);
+                    var root = page.Root;
+                    var display = root.style.display;
+                    bool wasActive = page.AcceptsInput;
+                    names.Add(name);
+                    try
+                    {
+                        foreach (bool dark in new[] { false, true })
+                        foreach (float scale in new[] { BlockiverseComfortSettings.MinUiScale, 1f, BlockiverseComfortSettings.MaxUiScale })
+                        {
+                            comfort.DarkJournal = dark;
+                            comfort.UiScale = scale;
+                            root.style.display = DisplayStyle.Flex;
+                            yield return null;
+                            yield return null;
+                            var bounds = PanelLayout.In(page.GetComponent<UIDocument>().rootVisualElement, root);
+                            Assert.That(page.AcceptsInput, Is.EqualTo(wasActive), name);
+                            Assert.That(root.ClassListContains("journal-dark"), Is.EqualTo(dark), name);
+                            Assert.That(bounds.width, Is.GreaterThan(0), name);
+                            Assert.That(bounds.height, Is.GreaterThan(0), name);
+                            int controls = 0, labels = 0;
+                            foreach (var text in root.Query<TextElement>().Build())
+                            {
+                                if (!(text.layout.width > 0 && text.layout.height > 0)) continue;
+                                if (text is Button) controls++;
+                                else if (!string.IsNullOrEmpty(text.text)) labels++;
+                            }
+                            RecordInput("layout", "document",
+                                $"{{\"document\":\"{name}\",\"dark\":{(dark ? 1 : 0)},\"scale\":{scale},\"x\":{bounds.x},\"y\":{bounds.y},\"width\":{bounds.width},\"height\":{bounds.height},\"buttons\":{controls},\"text\":{labels}}}");
+                        }
+                    }
+                    finally { root.style.display = display; }
+                }
+                Assert.That(names.Count, Is.EqualTo(22), "Review every newly registered document in the layout sweep.");
+            }
+            finally
+            {
+                comfort.UiScale = originalScale;
+                comfort.DarkJournal = original;
+                if (prefs != null) prefs.enabled = persist;
+            }
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator SettingsKeepBoundsAcrossRayHoverFocusAndPress() =>
+            WithTrackedHands(false, Role.Right, true, StableSettings, platform: true);
+
+        IEnumerator StableSettings(CardVisit player, XRController other)
+        {
+            var comfort = Find<BlockiverseComfortSettings>();
+            var prefs = Find<BlockiverseSettingsPersistence>();
+            var settings = Find<ComfortSettingsScreenController>();
+            bool persist = prefs != null && prefs.enabled, original = comfort.DarkJournal;
+            float originalScale = comfort.UiScale;
+            if (prefs != null) prefs.enabled = false;
+            try
+            {
+                player.Menu.OnMenuPressed();
+                player.Menu.DispatchAction(MenuActions.PauseSettings);
+                yield return Until(() => settings.AcceptsInput, () => "Settings in a live tracked session");
+                var root = settings.Root;
+                var play = root.Q<Button>("bv-setting-play");
+                var sound = root.Q<Button>("bv-setting-sound");
+                var close = root.Q<Button>("bv-setting-close");
+                foreach (bool dark in new[] { false, true })
+                foreach (float scale in new[] { BlockiverseComfortSettings.MinUiScale, 1f, BlockiverseComfortSettings.MaxUiScale })
+                {
+                    comfort.UiScale = scale;
+                    comfort.DarkJournal = dark;
+                    yield return null;
+                    yield return null;
+                    Assert.That(root.Q<ToggleButtonGroup>("bv-settings-tabs").isMultipleSelection, Is.False);
+                    Assert.That(play.ClassListContains("hs-button--selected"), Is.True);
+                    Rect Bounds(VisualElement part) => PanelLayout.In(root, part);
+                    Assert.That(Bounds(sound).xMin - Bounds(play).xMax, Is.InRange(-1f, 20f));
+                    Assert.That(Bounds(close).xMin, Is.GreaterThan(Bounds(sound).xMax));
+                    Assert.That(Bounds(close).xMax, Is.GreaterThan(root.layout.width * .9f), "Close belongs at the far right.");
+                    foreach (var key in new[] { "move", "controllers", "height", "pace", "turn" })
+                    {
+                        var target = root.Q<Button>("bv-setting-" + key);
+                        var label = root.Q<Label>("bv-name-" + key);
+                        var value = root.Q<Label>("bv-value-" + key);
+                        Rect bounds = Bounds(target), title = Bounds(label), detail = Bounds(value);
+                        void Check(string phase)
+                        {
+                            var name = $"[PanelBounds] {target.name} {scale:F2} dark={dark} {phase}";
+                            var box = Bounds(target);
+                            var text = Bounds(label);
+                            var data = Bounds(value);
+                            RecordInput("layout", phase,
+                                $"{{\"document\":\"ComfortSettingsScreen\",\"control\":\"{key}\",\"dark\":{(dark ? 1 : 0)},\"scale\":{scale},\"target\":[{box.x},{box.y},{box.width},{box.height}],\"label\":[{text.x},{text.y},{text.width},{text.height}],\"value\":[{data.x},{data.y},{data.width},{data.height}]}}");
+                            Assert.That(box, Is.EqualTo(bounds), name);
+                            Assert.That(text, Is.EqualTo(title), name);
+                            Assert.That(data, Is.EqualTo(detail), name);
+                            Assert.That(title.xMax, Is.LessThanOrEqualTo(detail.xMin + .5f), name);
+                        }
+
+                        Check("rest");
+                        yield return PointAt(player, settings, target);
+                        yield return null;
+                        Check("hover");
+                        target.Focus();
+                        yield return null;
+                        Check("focus");
+                        Press(player.Trigger);
+                        yield return null;
+                        yield return null;
+                        Check("press");
+                        // Release away from the original control to preserve settings.
+                        yield return PointAt(player, settings, play);
+                        Release(player.Trigger);
+                        yield return null;
+                        yield return null;
+                        Check("release");
+                    }
+                }
+            }
+            finally
+            {
+                comfort.UiScale = originalScale;
+                comfort.DarkJournal = original;
+                if (prefs != null) prefs.enabled = persist;
+            }
+        }
+
         [UnityTest, Timeout(240000)]
         public IEnumerator LeftControllerAloneOpensAndResumesFromSettings() =>
             WithTrackedHands(false, Role.Left, false, OneControllerMenu, platform: true);

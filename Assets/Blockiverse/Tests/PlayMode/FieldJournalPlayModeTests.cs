@@ -137,7 +137,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 yield return null;
                 var first = title.Root.Q<Button>("bv-action-0");
-                var before = InPanel(first, title.Root).center;
+                var before = PanelLayout.In(title.Root, first).center;
                 var label = title.Root.Q<Label>("bv-status");
                 Assert.That(label.text, Is.Empty);
                 Report(true);
@@ -147,7 +147,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(label.text, Is.EqualTo(message));
                 Assert.That(label.layout.yMax, Is.LessThanOrEqualTo(title.Root.Q("bv-header").contentRect.yMax + 1f));
                 Assert.That(first.enabledInHierarchy, Is.True);
-                Assert.That(Vector2.Distance(before, InPanel(first, title.Root).center), Is.LessThan(1f));
+                Assert.That(Vector2.Distance(before, PanelLayout.In(title.Root, first).center), Is.LessThan(1f));
                 menu.SetTitleStatus("Save failed");
                 Report(false);
                 Report(true);
@@ -214,14 +214,14 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     yield return null;
                     var resume = pause.Root.Q<Button>("bv-action-0");
-                    var target = InPanel(resume, pause.Root).center;
+                    var target = PanelLayout.In(pause.Root, resume).center;
                     menu.SetPauseStatus("Game saved.");
                     yield return null;
                     yield return null;
                     var status = pause.Root.Q<Label>("bv-status");
                     Assert.That(pause.IsVisible, Is.True);
                     Assert.That(status.text, Is.EqualTo("Game saved."));
-                    Assert.That(Vector2.Distance(target, InPanel(resume, pause.Root).center), Is.LessThan(1f),
+                    Assert.That(Vector2.Distance(target, PanelLayout.In(pause.Root, resume).center), Is.LessThan(1f),
                         "Save confirmation must not move the live pointer targets.");
                     Assert.That(status.resolvedStyle.fontSize,
                         Is.GreaterThanOrEqualTo(pause.Root.Q<Label>("bv-summary").resolvedStyle.fontSize));
@@ -307,7 +307,7 @@ namespace Blockiverse.Tests.PlayMode
                     Label tip = hud.Root.Q<Label>("bv-slot-name");
                     Assert.That(tip.text, Is.Empty);
                     Assert.That(slot.ClassListContains("hb-slot--selected"), Is.True);
-                    Vector2 rest = InPanel(slot, hud.Root).center;
+                    Vector2 rest = PanelLayout.In(hud.Root, slot).center;
                     var mining = Find<MiningProgressController>();
                     Assert.That(mining.GetComponent<Collider>(), Is.Null);
                     Assert.That(mining.IsShowingTarget, Is.False, "No aim must leave the view clear.");
@@ -318,12 +318,12 @@ namespace Blockiverse.Tests.PlayMode
                     Dispatch(slot, PointerEnterEvent.GetPooled());
                     Assert.That(tip.text, Is.EqualTo(ItemRegistry.Default.Get(ItemId.FlintPickaxe).Name));
                     yield return null;
-                    Assert.That(Vector2.Distance(InPanel(slot, hud.Root).center, rest), Is.LessThan(0.25f));
+                    Assert.That(Vector2.Distance(PanelLayout.In(hud.Root, slot).center, rest), Is.LessThan(0.25f));
                     Assert.That(hud.GetComponent<UIDocument>().pivotReferenceSize, Is.EqualTo(PivotReferenceSize.Layout));
-                    var bounds = InPanel(tip, hud.Root);
+                    var bounds = PanelLayout.In(hud.Root, tip);
                     Assert.That(bounds.height, Is.GreaterThan(0));
-                    Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(InPanel(hud.Root.Q("bv-tiles"), hud.Root).yMax));
-                    Assert.That(bounds.yMax, Is.LessThanOrEqualTo(InPanel(slot, hud.Root).yMin));
+                    Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(PanelLayout.In(hud.Root, hud.Root.Q("bv-tiles")).yMax));
+                    Assert.That(bounds.yMax, Is.LessThanOrEqualTo(PanelLayout.In(hud.Root, slot).yMin));
                     CapturePanel(theme + "-Hover", hud);
                     var secondSlot = hud.Root.Q("bv-hotbar-slot-1");
                     Dispatch(secondSlot, PointerEnterEvent.GetPooled(), 2);
@@ -357,7 +357,7 @@ namespace Blockiverse.Tests.PlayMode
                         "The belt retained the closed menu's ray highlight.");
                     var wear = bag.Root.Q<Label>("bv-item-count");
                     Assert.That(wear.text, Is.EqualTo("Durability 90 / 90"));
-                Assert.That(InPanel(wear, bag.Root).Overlaps(InPanel(bag.Root.Q("bv-drop"), bag.Root)), Is.False);
+                Assert.That(PanelLayout.In(bag.Root, wear).Overlaps(PanelLayout.In(bag.Root, bag.Root.Q("bv-drop"))), Is.False);
                 VerifyPackGrid(bag.Root, "bv-slot-");
                     CapturePanel(theme + "-Inventory", bag);
                 bag.ClickSlot(Inventory.DefaultHotbarSlotCount);
@@ -373,10 +373,10 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     Assert.That(belt.resolvedStyle.borderTopColor, Is.Not.EqualTo(idleRim),
                         "A ray over an unselected slot should show its focus ring.");
-                    var nameBounds = InPanel(bag.Root.Q("bv-slot-name"), bag.Root);
+                    var nameBounds = PanelLayout.In(bag.Root, bag.Root.Q("bv-slot-name"));
                     Assert.That(nameBounds.width, Is.GreaterThan(0f));
-                    Assert.That(nameBounds.Overlaps(InPanel(bag.Root.Q("bv-hotbar-label"), bag.Root)), Is.False);
-                    Assert.That(nameBounds.Overlaps(InPanel(bag.Root.Q("bv-tab-craft"), bag.Root)), Is.False);
+                    Assert.That(nameBounds.Overlaps(PanelLayout.In(bag.Root, bag.Root.Q("bv-hotbar-label"))), Is.False);
+                    Assert.That(nameBounds.Overlaps(PanelLayout.In(bag.Root, bag.Root.Q("bv-tab-craft"))), Is.False);
                     Dispatch(belt, PointerCancelEvent.GetPooled());
                     yield return null;
                     Assert.That(bag.Root.Q<Label>("bv-slot-name").text, Is.Empty);
@@ -457,7 +457,7 @@ namespace Blockiverse.Tests.PlayMode
                         var tile = hud.Root.Q("bv-hotbar-slot-" + i);
                         Assert.That(tile.resolvedStyle.width, Is.GreaterThanOrEqualTo(64));
                         Assert.That(tile.resolvedStyle.height, Is.GreaterThanOrEqualTo(64));
-                        Assert.That(InPanel(tile, hud.Root).yMax, Is.LessThanOrEqualTo(hud.Root.contentRect.yMax + 1f));
+                        Assert.That(PanelLayout.In(hud.Root, tile).yMax, Is.LessThanOrEqualTo(hud.Root.contentRect.yMax + 1f));
                     }
                     foreach (ItemId output in new[] { ItemId.WorkPlank, ItemId.Glowwick, ItemId.BellowsForge })
                     {
@@ -524,10 +524,33 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(craft.IsVisible && craft.AcceptsInput, Is.True);
             Assert.That(craft.transform.position, Is.EqualTo(at));
+            sync.RecipePin.Clear();
+            craft.Filter(CraftingStation.MendBench, true);
+            yield return null;
+            Assert.That(craft.Root.Q("bv-craft-help").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Dispatch(craft.Root.Q<Button>("bv-show-all"), NavigationSubmitEvent.GetPooled());
+            yield return null;
+            yield return null;
+            Assert.That(craft.VisibleRecipes, Has.Count.EqualTo(CraftingRecipeBook.Default.All.Count));
+            Assert.That(craft.Root.Q("bv-craft-help").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            var scroller = craft.Root.Q<ListView>("bv-recipes").Q<ScrollView>().verticalScroller;
+            scroller.value = 170;
+            yield return null;
+            yield return null;
+            float reading = scroller.value;
+            Assert.That(reading, Is.GreaterThan(100));
             Dispatch(craft.Root.Q<Button>("bv-tab-shared"), NavigationSubmitEvent.GetPooled());
             yield return null;
             Assert.That(shared.IsVisible && shared.AcceptsInput, Is.True);
             Assert.That(shared.transform.position, Is.EqualTo(at));
+            Dispatch(shared.Root.Q<Button>("bv-tab-craft"), NavigationSubmitEvent.GetPooled());
+            yield return null;
+            yield return null;
+            Assert.That(craft.Root.Q("bv-tab-craft").ClassListContains("hs-button--selected"), Is.True);
+            Assert.That(craft.VisibleRecipes, Has.Count.EqualTo(CraftingRecipeBook.Default.All.Count));
+            Assert.That(scroller.value, Is.EqualTo(reading).Within(1));
+            Dispatch(craft.Root.Q<Button>("bv-tab-shared"), NavigationSubmitEvent.GetPooled());
+            yield return null;
             Assert.That(menu.Router.ScreenDepth, Is.EqualTo(2));
             menu.OnMenuPressed();
             Assert.That(menu.Router.AllowWorldInput, Is.True);
@@ -1146,11 +1169,11 @@ namespace Blockiverse.Tests.PlayMode
 
         static void VerifyPackGrid(VisualElement root, string belt)
         {
-            var first = InPanel(root.Q("bv-pack-slot-1"), root);
-            var next = InPanel(root.Q("bv-pack-slot-2"), root);
-            var last = InPanel(root.Q("bv-pack-slot-34"), root);
-            var beltFirst = InPanel(root.Q(belt + "1"), root);
-            var beltLast = InPanel(root.Q(belt + "10"), root);
+            var first = PanelLayout.In(root, root.Q("bv-pack-slot-1"));
+            var next = PanelLayout.In(root, root.Q("bv-pack-slot-2"));
+            var last = PanelLayout.In(root, root.Q("bv-pack-slot-34"));
+            var beltFirst = PanelLayout.In(root, root.Q(belt + "1"));
+            var beltLast = PanelLayout.In(root, root.Q(belt + "10"));
             Assert.That(first.width, Is.EqualTo(84f).Within(1));
             Assert.That(first.height, Is.EqualTo(84f).Within(1));
             Assert.That(next.xMin - first.xMax, Is.EqualTo(12f).Within(1));
@@ -1215,7 +1238,14 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     Assert.That(menu.IsActiveScreen(MenuActions.StationCrateScreen) && crate.IsOpenAt(target), Is.True);
                     Assert.That(crate.IsVisible && crate.AcceptsInput && !BlockiverseRuntimeState.AllowWorldInput, Is.True);
-                    Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo(BlockRegistry.Default.Get(BlockRegistry.StorageCrate).Name));
+                    Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo("Move Items"));
+                    Assert.That(crate.Root.Q<Label>("bv-take").text, Is.EqualTo(BlockRegistry.Default.Get(BlockRegistry.StorageCrate).Name));
+                    Assert.That(crate.Root.Q<Label>("bv-store").text, Is.EqualTo("Backpack"));
+                    Assert.That(crate.Root.Q<Label>("bv-belt-heading").text, Is.EqualTo("Belt"));
+                    Assert.That(crate.Root.Q<Label>("bv-belt-index").text, Is.EqualTo("Slot 3 selected"));
+                    Dispatch(crate.Root.Q("bv-pack-slot-34"), PointerEnterEvent.GetPooled());
+                    Assert.That(crate.Root.Q<Label>("bv-slot-name").text, Does.StartWith($"Store {held.Count} × "));
+                    Dispatch(crate.Root.Q("bv-pack-slot-34"), PointerLeaveEvent.GetPooled());
                     Assert.That(crate.Root.Q("bv-page-row"), Is.Null);
                     Assert.That(crate.Root.Q("bv-transfer-slot-3").ClassListContains("hs-button--selected"), Is.True);
                     VerifyPackGrid(crate.Root, "bv-transfer-slot-");
@@ -1226,11 +1256,11 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.Embercoal));
                     Assert.That(sync.SharedCrateInventory.GetSlot(0).IsEmpty, Is.True);
                     Dispatch(crate.Root.Q("bv-crate-slot-1"), PointerEnterEvent.GetPooled());
-                    Assert.That(crate.Root.Q<Label>("bv-slot-name").text, Is.Not.Empty);
+                    Assert.That(crate.Root.Q<Label>("bv-slot-name").text, Does.StartWith($"Take {held.Count} × "));
                     Dispatch(crate.Root.Q("bv-crate-slot-1"), PointerLeaveEvent.GetPooled());
                     yield return null;
-                    var lastBox = InPanel(crate.Root.Q("bv-crate-slot-24"), crate.Root);
-                    Assert.That(lastBox.yMax, Is.LessThanOrEqualTo(InPanel(crate.Root.Q("bv-store"), crate.Root).yMin));
+                    var lastBox = PanelLayout.In(crate.Root, crate.Root.Q("bv-crate-slot-24"));
+                    Assert.That(lastBox.yMax, Is.LessThanOrEqualTo(PanelLayout.In(crate.Root, crate.Root.Q("bv-store")).yMin));
                     Assert.That(crate.Root.Q<ScrollView>("bv-storage-list").verticalScroller.highValue, Is.LessThanOrEqualTo(1f));
                     CapturePanel(theme + "-Storage", crate);
                     Dispatch(crate.Root.Q("bv-crate-slot-24"), ClickEvent.GetPooled());
@@ -1243,7 +1273,8 @@ namespace Blockiverse.Tests.PlayMode
 
                     menu.Router.PushScreen(new ScreenRoute(MenuActions.StationCrateScreen));
                     yield return null;
-                    Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo("Shared Crate"));
+                    Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo("Move Items"));
+                    Assert.That(crate.Root.Q<Label>("bv-take").text, Is.EqualTo("Shared Crate"));
                     Assert.That(crate.Root.Q("bv-crate-slot-13").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
                     menu.CloseStationCrateScreen();
 
@@ -1593,6 +1624,34 @@ namespace Blockiverse.Tests.PlayMode
                         Assert.That(page.AcceptsInput, Is.EqualTo(id != MenuActions.WorldLoadingScreen), id);
                         Assert.That(page.Root.ClassListContains("journal-dark"), Is.EqualTo(dark), id);
                         CapturePanel((dark ? "Dark-" : "Light-") + id, page);
+                        if (page is NewWorldScreenController creation)
+                        {
+                            var previous = comfort.UiScale;
+                            comfort.UiScale = BlockiverseComfortSettings.MaxUiScale;
+                            var more = creation.Root.Q<Button>("bv-more");
+                            var choices = creation.Root.Q("bv-options");
+                            var label = creation.Root.Q<Label>("bv-game-mode-value");
+                            string originalLabel = label.text;
+                            label.text = "Longer localized game mode selection";
+                            Dispatch(more, NavigationSubmitEvent.GetPooled());
+                            yield return null;
+                            yield return null;
+                            Assert.That(choices.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                            var row = creation.Root.Q("bv-row-game-mode");
+                            Assert.That(row.layout.width, Is.LessThanOrEqualTo(760.5f));
+                            var back = row.Q<Button>("bv-game-mode-back");
+                            var next = row.Q<Button>("bv-game-mode-next");
+                            Rect Bounds(VisualElement part) => PanelLayout.In(row, part);
+                            Assert.That(Bounds(back).xMax, Is.LessThanOrEqualTo(Bounds(label).xMin + .5f));
+                            Assert.That(Bounds(next).xMin, Is.GreaterThanOrEqualTo(Bounds(label).xMax - .5f));
+                            Assert.That(next.layout.width, Is.GreaterThanOrEqualTo(64f));
+                            Assert.That(back.layout.width, Is.GreaterThanOrEqualTo(64f));
+                            Assert.That(Bounds(next).xMax, Is.LessThanOrEqualTo(row.layout.width + .5f));
+                            label.text = originalLabel;
+                            Dispatch(more, NavigationSubmitEvent.GetPooled());
+                            comfort.UiScale = previous;
+                            yield return null;
+                        }
                         if (page is LoadWorldScreenController worlds)
                         {
                             var art = page.Root.Q("bv-empty-art");
@@ -1613,10 +1672,10 @@ namespace Blockiverse.Tests.PlayMode
                             var saves = page.Root.Q<ListView>("bv-save-list");
                             Assert.That(saves.itemsSource.Count, Is.EqualTo(7));
                             Assert.That(page.Root.Q("bv-no-worlds").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-                    var cancelRect = InPanel(page.Root.Q("bv-cancel"), page.Root);
+                    var cancelRect = PanelLayout.In(page.Root, page.Root.Q("bv-cancel"));
                     foreach (var action in new[] { "bv-load", "bv-duplicate", "bv-delete" })
                     {
-                        Rect rect = InPanel(page.Root.Q(action), page.Root);
+                        Rect rect = PanelLayout.In(page.Root, page.Root.Q(action));
                         Assert.That(rect.height, Is.GreaterThanOrEqualTo(60));
                         Assert.That(rect.yMax, Is.LessThanOrEqualTo(cancelRect.yMin), action);
                     }
@@ -1666,9 +1725,6 @@ namespace Blockiverse.Tests.PlayMode
 
         // Keep layout tolerances in panel pixels. Projecting to a world-axis-aligned
         // rectangle first loses depth when a world-space document is tilted.
-        static Rect InPanel(VisualElement element, VisualElement root) =>
-            element.ChangeCoordinatesTo(root, new Rect(Vector2.zero, element.layout.size));
-
         static float OuterEdge(UiToolkitScreenController panel, int side)
         {
             UIDocument doc = panel.GetComponent<UIDocument>();

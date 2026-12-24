@@ -76,6 +76,27 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void EmptyFiltersExplainTheNextActionAndShowAllKeepsSelections()
+        {
+            var screen = CreateAttachedController(out var root);
+            screen.Bind(CraftingRecipeBook.Default, new Inventory());
+            var help = root.Q("bv-craft-help");
+            var message = root.Q<Label>("bv-empty-recipes");
+            Assert.That(help.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(message.text, Does.Contain("materials"));
+            Assert.That(root.Q<Button>("bv-show-all"), Is.Not.Null);
+            screen.Filter(CraftingStation.MendBench, true);
+            Assert.That(message.text, Does.Contain("filter"));
+            screen.ShowAll();
+            Assert.That(help.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(screen.VisibleRecipes, Has.Count.EqualTo(CraftingRecipeBook.Default.All.Count));
+            screen.TogglePin(ItemId.WorkPlank);
+            Assert.That(screen.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.False);
+            screen.ShowAll();
+            Assert.That(screen.VisibleRecipes[0].Output.ItemId, Is.EqualTo(ItemId.WorkPlank));
+        }
+
+        [Test]
         public void CanMakeNowFindsARecipeWithoutAnyPagingAndShowsAllRecipesOnRequest()
         {
             var controller = CreateAttachedController(out var root);

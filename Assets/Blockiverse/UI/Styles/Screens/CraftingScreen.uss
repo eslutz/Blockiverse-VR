@@ -24,8 +24,18 @@
 .craft-list .unity-collection-view__item {
     background-color: rgba(0, 0, 0, 0);
 }
-.craft-empty {
+.craft-help {
     flex-grow: 1;
+    align-self: center;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    max-width: var(--hs-form-width);
+    padding: var(--hs-space-4);
+}
+.craft-empty {
+    width: 100%;
+    margin-bottom: var(--hs-space-3);
     -unity-text-align: middle-center;
     white-space: normal;
 }
@@ -34,7 +44,7 @@
     border-top-width: 2px;
     border-top-color: var(--hs-line);
 }
-#bv-crafting-status { font-size: 22px; }
+#bv-crafting-status { font-size: 22px; white-space: normal; flex-grow: 1; flex-shrink: 1; }
 .recipe {
     flex-direction: row;
     align-items: center;
@@ -65,6 +75,9 @@
     padding: 4px 0;
 }
 .recipe-title { font-size: 26px; }
+.recipe-description Label, .recipe-at { white-space: normal; }
+.recipe-description { min-width: 0; }
+.recipe--away .recipe-at { color: var(--hs-ink); }
 .recipe-at, .hs-button.recipe-craft {
     flex-shrink: 0;
     width: 160px;

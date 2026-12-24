@@ -123,6 +123,7 @@ namespace Blockiverse.Tests.PlayMode
             var turn = rig.ActiveTurnHand == player.PressingHand ? player.Device : other;
             var axis = turn.GetChildControl<StickControl>("thumbstick");
             var scroll = list.Q<ScrollView>();
+            yield return DragGutter(player, craft, scroll);
             InputState.Change(axis, Vector2.down);
             yield return Until(() => scroll.scrollOffset.y > 30f, () => "the turn stick to scroll the list under either ray");
             InputState.Change(axis, Vector2.zero);
@@ -197,6 +198,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Stout Pole"));
                 var notes = journal.Root.Q<ScrollView>("bv-npc-notes");
                 yield return PointAt(player, journal, notes.contentViewport);
+                yield return DragGutter(player, journal, notes);
                 InputState.Change(axis, Vector2.down);
                 yield return Until(() => notes.scrollOffset.y > 30f, () => "the bookmarked page to scroll");
                 InputState.Change(axis, Vector2.up);
@@ -588,7 +590,74 @@ namespace Blockiverse.Tests.PlayMode
             yield return PointAndClick(player, panel, target);
         }
 
-        IEnumerator PointAt(CardVisit player, Component panel, VisualElement target)
+        IEnumerator DragGutter(CardVisit player, Component panel, ScrollView scroll)
+        {
+            Scroller rail = scroll.verticalScroller;
+            yield return Until(() => rail.highValue > 0 && rail.layout.height > 1,
+                () => "a settled scroll range and visible thumb on " + panel.name);
+            var thumb = rail.Q(className: Slider.draggerUssClassName);
+            var track = rail.Q(className: Slider.dragContainerUssClassName);
+            foreach (var bottom in new[] { true, false })
+            {
+                CheckGutter(scroll);
+                yield return PointAt(player, panel, thumb);
+                Press(player.Trigger);
+                yield return null;
+                yield return null;
+                var ray = player.Ray.rayOriginTransform ?? player.Ray.transform;
+                var local = new Vector3(track.layout.width * .5f, bottom ? track.layout.height - 2f : 2f, 0);
+                var destination = panel.transform.TransformPoint(track.worldTransform.MultiplyPoint3x4(local));
+                yield return Sweep(player, ray, destination);
+                Release(player.Trigger);
+                yield return null;
+                yield return null;
+                CheckGutter(scroll);
+                Assert.That(rail.value, Is.EqualTo(bottom ? rail.highValue : rail.lowValue).Within(1.5f),
+                    $"XR drag on {panel.name} from {player.PressingHand}, bottom={bottom}");
+            }
+        }
+
+        // Turn the wrist smoothly with the trigger held. Aim snaps through an
+        // uncalibrated pose, which can leave the panel and end the drag.
+        IEnumerator Sweep(CardVisit player, Transform ray, Vector3 destination)
+        {
+            var toHand = Quaternion.Inverse(player.Hand.rotation);
+            var turn = toHand * ray.rotation;
+            var offset = toHand * (ray.position - player.Hand.position);
+            var origin = ray.position;
+            var from = ray.rotation;
+            var to = Quaternion.LookRotation(destination - origin, Vector3.up);
+            const int steps = 18;
+            for (int i = 1; i <= steps; i++)
+            {
+                var grip = Quaternion.Slerp(from, to, i / (float)steps) * Quaternion.Inverse(turn);
+                SetGripPose(player, origin - grip * offset, grip);
+                yield return null;
+            }
+            yield return null;
+            yield return null;
+        }
+
+        static void CheckGutter(ScrollView scroll)
+        {
+            var rail = scroll.verticalScroller;
+            var thumb = rail.Q(className: Slider.draggerUssClassName);
+            Assert.That(thumb, Is.Not.Null);
+            var box = PanelLayout.In(scroll, thumb);
+            Assert.That(box.width, Is.GreaterThanOrEqualTo(25f));
+            Assert.That(rail.layout.width, Is.GreaterThanOrEqualTo(35f));
+            for (var parent = thumb.parent; parent != null; parent = parent.parent)
+            {
+                if (parent != rail && parent.resolvedStyle.overflow == Overflow.Visible) continue;
+                var extent = PanelLayout.In(scroll, parent);
+                Assert.That(box.xMin, Is.GreaterThanOrEqualTo(extent.xMin - .5f), parent.name);
+                Assert.That(box.xMax, Is.LessThanOrEqualTo(extent.xMax + .5f), parent.name);
+                if (parent == scroll) break;
+            }
+            Debug.Log($"[PanelBounds] {scroll.name} thumb={box:F2} rail={PanelLayout.In(scroll, rail):F2}");
+        }
+
+        IEnumerator PointAt(CardVisit player, Component panel, VisualElement target, System.Action<Rect> beforeAim = null)
         {
             var head = player.Head;
             var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
@@ -598,6 +667,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             yield return Until(() => target.panel != null && target.layout.width > 0f && target.layout.height > 0f,
                 () => target.name + " to have a layout");
+            beforeAim?.Invoke(PanelLayout.In(panel.GetComponent<UIDocument>().rootVisualElement, target));
             Physics.SyncTransforms();
             Vector3 point = CentreInWorld(panel, target);
             var origin = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
@@ -628,7 +698,8 @@ namespace Blockiverse.Tests.PlayMode
         IEnumerator PointAndClick(CardVisit player, Component panel, VisualElement target, bool checkGrip = false)
         {
             var originalSlot = player.Sync.SelectedHotbarSlotIndex;
-            yield return PointAt(player, panel, target);
+            Rect resting = default;
+            yield return PointAt(player, panel, target, bounds => resting = bounds);
             string document = panel.GetComponent<UIDocument>().visualTreeAsset.name;
             string context = $"{target.name} on {panel.name} with {player.PressingHand}";
             if (checkGrip)
@@ -651,6 +722,12 @@ namespace Blockiverse.Tests.PlayMode
             {
                 bool hit = BlockiverseRayDefaults.ReadHit(player.Ray).OnPanel;
                 bool held = player.Ray.uiPressInput.ReadIsPerformed();
+                // A release can unmount a recycled cell. Keep its last valid bounds
+                // distinct from the newly routed document and never serialize NaN.
+                bool attached = target.panel != null;
+                var box = attached ? PanelLayout.In(panel.GetComponent<UIDocument>().rootVisualElement, target) : resting;
+                RecordInput("layout", phase,
+                    $"{{\"document\":\"{document}\",\"hand\":\"{player.PressingHand}\",\"attached\":{(attached ? 1 : 0)},\"rest\":[{resting.x},{resting.y},{resting.width},{resting.height}],\"current\":[{box.x},{box.y},{box.width},{box.height}]}}");
                 RecordInput("ui", phase,
                     $"{{\"document\":\"{document}\",\"hand\":\"{player.PressingHand}\",\"focus\":\"{player.Rig.PointerHand}\",\"held\":{(held ? 1 : 0)},\"onPanel\":{(hit ? 1 : 0)},\"down\":{downs},\"up\":{ups},\"click\":{clicks}}}");
             }

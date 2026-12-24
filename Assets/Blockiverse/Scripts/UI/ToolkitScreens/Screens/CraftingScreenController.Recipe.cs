@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using Blockiverse.Gameplay;
 using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
@@ -21,7 +20,7 @@ namespace Blockiverse.UI
                 ? survivalSync.RecipeContext(recipe, availableStations).Model : null;
             var ready = new RecipeReadiness(recipe, inventory, EffectiveStationFor(recipe), model);
             ((RecipeRow)element).Bind(ready,
-                Pin?.Contains(recipe.Output.ItemId) == true, AwaitingHost, inventory, itemRegistry, iconLibrary);
+                Pin?.Contains(recipe.Output.ItemId) == true, AwaitingHost, itemRegistry, iconLibrary);
         }
 
         CraftingResult Preview(CraftingRecipe recipe) =>
@@ -47,7 +46,6 @@ namespace Blockiverse.UI
             readonly Button craft = new();
             readonly Button pin = new();
             readonly Label location = new() { pickingMode = PickingMode.Ignore };
-            readonly StringBuilder text = new();
             readonly UiBoundAction<ItemId> craftAction;
             readonly UiBoundAction<(ItemId, bool)> pinAction;
             ItemId output;
@@ -80,7 +78,7 @@ namespace Blockiverse.UI
             }
 
             public void Bind(RecipeReadiness ready, bool pinned, bool waiting,
-                Inventory inventory, ItemRegistry items, BlockiverseItemIconLibrary art)
+                ItemRegistry items, BlockiverseItemIconLibrary art)
             {
                 var recipe = ready.Recipe;
                 var reason = ready.Instant.FailureReason;
@@ -105,21 +103,8 @@ namespace Blockiverse.UI
                 pin.text = UiText.Get(pinned ? "ui.journal.unpin" : "ui.journal.pin");
                 pin.EnableInClassList("hs-button--selected", pinned);
 
-                if (recipe.TimeTicks > 0)
-                {
-                    needs.text = HotbarStripController.PinSummary(ready, items);
-                    return;
-                }
-                text.Clear();
-                foreach (var part in recipe.AggregatedIngredients)
-                {
-                    if (text.Length != 0) text.Append("   ·   ");
-                    text.Append(items.Get(part.ItemId).Name).Append(' ')
-                        .Append(inventory.CountOf(part.ItemId)).Append('/').Append(part.Count);
-                }
-                if (reason == CraftingFailureReason.OutputBlocked)
-                    text.Append("   ·   ").Append(UiText.Get("ui.journal.output_blocked"));
-                needs.text = text.ToString();
+                needs.name = "bv-needs-" + output.Value;
+                needs.text = HotbarStripController.PinSummary(ready, items, includeIngredients: true);
             }
         }
     }

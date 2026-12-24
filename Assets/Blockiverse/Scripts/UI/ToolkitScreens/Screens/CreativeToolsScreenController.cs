@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
@@ -60,7 +59,6 @@ namespace Blockiverse.UI
             public const string NothingToReplace = "ui.status.creative.nothing_to_replace";
             public const string OperationFailed = "ui.status.creative.operation_failed";
 
-            public const string WeatherValueKeyPrefix = "ui.value.weather_state.";
             // Suffix for a rain state that is falling as snow where the player is standing.
             public const string WeatherFallingAsSnow = "ui.value.weather_state.falling_as_snow";
         }
@@ -743,18 +741,9 @@ namespace Blockiverse.UI
             RefreshEnvironmentControls();
         }
 
-        // Weather display names resolve table-first from the same ui.value.weather_state.* keys
-        // the uGUI shim's DisplayName uses, with the identical humanized fallback while those
-        // entries are still pending centrally. Screen controllers must not call
-        // BlockiverseLocalization, so the two tiny transforms are reproduced here; they match
-        // NormalizeKey/HumanizeIdentifier byte-for-byte for this closed enum set (single-case
-        // names, no digits, no consecutive capitals).
         static string WeatherDisplayName(WeatherState state, bool fallingAsSnow = false)
         {
-            string enumName = state.ToString();
-            string key = Keys.WeatherValueKeyPrefix + ToSnakeCase(enumName);
-            string resolved = UiText.Get(key);
-            string name = string.Equals(resolved, key, StringComparison.Ordinal) ? SplitWords(enumName) : resolved;
+            string name = UiText.WeatherName(state);
 
             if (!fallingAsSnow)
                 return name;
@@ -792,32 +781,5 @@ namespace Blockiverse.UI
             return head != null && worldManager.IsPrecipitationSnowAt(head.transform.position);
         }
 
-        static string ToSnakeCase(string enumName)
-        {
-            var builder = new StringBuilder(enumName.Length + 4);
-            for (int i = 0; i < enumName.Length; i++)
-            {
-                char character = enumName[i];
-                if (char.IsUpper(character) && i > 0)
-                    builder.Append('_');
-                builder.Append(char.ToLowerInvariant(character));
-            }
-
-            return builder.ToString();
-        }
-
-        static string SplitWords(string enumName)
-        {
-            var builder = new StringBuilder(enumName.Length + 4);
-            for (int i = 0; i < enumName.Length; i++)
-            {
-                char character = enumName[i];
-                if (char.IsUpper(character) && i > 0)
-                    builder.Append(' ');
-                builder.Append(character);
-            }
-
-            return builder.ToString();
-        }
     }
 }

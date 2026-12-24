@@ -30,6 +30,9 @@ namespace Blockiverse.UI
         CreativeHotbar blocks;
         VisualElement popup, vitalsBand;
         Label clock, pin, flight;
+        Label phase, weather;
+        WeatherState? lastWeather;
+        bool? lastDaylight;
         int lastAirPercent = -1;
         JournalSymbol sun;
         float refreshAt;
@@ -59,6 +62,10 @@ namespace Blockiverse.UI
             vitalsBand = Require<VisualElement>(root, "bv-vitals", ref found);
             flight = Require<Label>(root, "bv-flight", ref found);
             clock = Require<Label>(root, "bv-day-time", ref found);
+            phase = Require<Label>(root, "bv-day-phase", ref found);
+            weather = Require<Label>(root, "bv-local-weather", ref found);
+            lastWeather = null;
+            lastDaylight = null;
             sun = Require<JournalSymbol>(root, "bv-day-symbol", ref found);
             pin = Require<Label>(root, "bv-pin", ref found);
             showPins = Require<Button>(root, "bv-pins-show", ref found);
@@ -140,6 +147,13 @@ namespace Blockiverse.UI
             if (Time.unscaledTime >= refreshAt) RefreshStatus(false);
         }
 
+        void RefreshWristLocale(UnityEngine.Localization.Locale _)
+        {
+            lastWeather = null;
+            lastDaylight = null;
+            if (IsVisible && head != null && launcher.Open && MenuController != null) RefreshStatus(true);
+        }
+
         void RefreshStatus(bool first)
         {
             refreshAt = Time.unscaledTime + .25f;
@@ -179,8 +193,22 @@ namespace Blockiverse.UI
                 Meter(3, needs.Stamina, needs.Max);
             }
             WorldTimeClock time = world != null ? world.WorldTimeClock : null;
-            if (time == null || world.World == null) { clock.text = string.Empty; return; }
+            if (time == null || world.World == null)
+            {
+                clock.text = phase.text = weather.text = string.Empty;
+                lastDaylight = null;
+                lastWeather = null;
+                lastMinute = -1;
+                return;
+            }
             var position = CreativeInteractionController.ToBlockPosition(head.position);
+            if (world.TryEvaluateEnvironment(position, out var local))
+                SetConditions(local);
+            else
+            {
+                weather.text = string.Empty;
+                lastWeather = null;
+            }
             int biome = world.BiomeIndexAt(position.X, position.Z);
             long day = time.DayIndex + 1;
             int minutes = WorldTimeClock.ClockMinutes(time.NormalizedTime);
@@ -196,8 +224,26 @@ namespace Blockiverse.UI
                 creative ? null : SurvivalBiomeResolver.CanonicalIdForBiomeIndex(biome), air);
         }
 
-        public void SetReading(long elapsed, float normalized, string location)
-            => SetDayReading(elapsed / WorldConstants.TicksPerDay + 1, normalized, location);
+        public void SetReading(long elapsed, float normalized, string location, EnvironmentState local = default)
+        {
+            SetConditions(local);
+            SetDayReading(elapsed / WorldConstants.TicksPerDay + 1, normalized, location);
+        }
+
+        // WeatherService resolves rain or snow at this altitude and biome.
+        // A frozen clock may still see a different weather state.
+        void SetConditions(EnvironmentState local)
+        {
+            WeatherState state = local.Precipitation == PrecipitationKind.Snow ? local.Weather switch
+            {
+                WeatherState.LightRain => WeatherState.LightSnow,
+                WeatherState.HeavyRain or WeatherState.Thunderstorm => WeatherState.HeavySnow,
+                _ => local.Weather
+            } : local.Weather;
+            if (state == lastWeather) return;
+            lastWeather = state;
+            weather.text = UiText.WeatherName(state);
+        }
 
         void SetDayReading(long day, float normalized, string location, int air = -1)
         {
@@ -209,7 +255,11 @@ namespace Blockiverse.UI
                     ("biome", air < 0 ? BlockiverseLocalization.DisplayNameForCanonicalId(location) :
                         UiText.Get("ui.wrist.breath", ("percent", air))));
             clock.EnableInClassList("hb-low", air >= 0 && air <= 25);
-            sun.Symbol = WorldTimeClock.IsDay(normalized) ? JournalSymbol.Mark.Sun : JournalSymbol.Mark.Moon;
+            bool daylight = WorldTimeClock.IsDay(normalized);
+            if (lastDaylight == daylight) return;
+            lastDaylight = daylight;
+            phase.text = UiText.Get(daylight ? "ui.wrist.daytime" : "ui.wrist.night");
+            sun.Symbol = daylight ? JournalSymbol.Mark.Sun : JournalSymbol.Mark.Moon;
         }
 
         void Meter(int index, int current, int maximum)
@@ -358,27 +408,40 @@ namespace Blockiverse.UI
             CraftingStation nearby = CraftingStation.None, SmeltingStationModel model = null) =>
             PinSummary(new RecipeReadiness(recipe, inventory, nearby, model), itemRegistry);
 
-        internal static string PinSummary(RecipeReadiness ready, ItemRegistry itemRegistry)
+        internal static string PinSummary(RecipeReadiness ready, ItemRegistry itemRegistry,
+            bool includeIngredients = false)
         {
             var recipe = ready.Recipe;
             if (ready.OutputReady) return UiText.Get("ui.journal.output_ready");
             if (ready.Processing) return UiText.Get("ui.common.active");
-            if (ready.OutputBlocked) return BlockiverseLocalization.DisplayName(CraftingFailureReason.OutputBlocked);
+            if (ready.StationBusy) return UiText.Get("ui.craft.processing");
+            if (ready.OutputBlocked) return UiText.Get("ui.craft.output");
             int count = 0;
             string needed = "";
             foreach (var entry in recipe.AggregatedIngredients)
             {
                 int missing = ready.Missing(entry);
                 if (missing <= 0) continue;
-                if (count < 2) needed += (count == 0 ? "" : ", ") + missing + " " + itemRegistry.Get(entry.ItemId).Name;
+                if (includeIngredients || count < 2)
+                    needed += (count == 0 ? "" : ", ") + missing + " × " + itemRegistry.Get(entry.ItemId).Name;
                 count++;
             }
-            if (count > 2) needed += $" +{count - 2}";
-            if (count > 0) return UiText.Get("ui.wrist.needs", ("items", needed));
-            string place = BlockiverseLocalization.DisplayName(recipe.RequiredStation);
+            if (!includeIngredients && count > 2) needed += $" +{count - 2}";
+            if (count > 0) return UiText.Get(includeIngredients ? "ui.craft.short" : "ui.wrist.needs", ("items", needed));
+            if (!ready.StationAvailable)
+                return includeIngredients ? UiText.Get("ui.craft.station") :
+                    BlockiverseLocalization.DisplayName(recipe.RequiredStation);
             if (recipe.TimeTicks > 0)
-                return $"{place} · {ready.FuelUnits} × {itemRegistry.Get(ready.Fuel).Name}";
-            return ready.Instant.Succeeded ? UiText.Get("ui.wrist.ready") : place;
+            {
+                if (ready.MissingFuel > 0) return UiText.Get("ui.craft.fuel",
+                    ("count", ready.MissingFuel), ("name", itemRegistry.Get(ready.Fuel).Name));
+                return UiText.Get(ready.CanStart ? "ui.craft.start" : "ui.craft.load");
+            }
+            if (!includeIngredients) return UiText.Get("ui.wrist.ready");
+            string supplies = "";
+            foreach (var entry in recipe.AggregatedIngredients)
+                supplies += (supplies.Length == 0 ? "" : ", ") + entry.Count + " × " + itemRegistry.Get(entry.ItemId).Name;
+            return supplies;
         }
 
         void FirstTile()

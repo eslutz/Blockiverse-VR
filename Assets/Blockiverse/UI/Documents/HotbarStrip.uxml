@@ -35,8 +35,10 @@
                 <engine:Label name="bv-flight" class="hs-semibold hb-flight" picking-mode="Ignore" />
                 <engine:VisualElement class="hb-line" picking-mode="Ignore">
                     <bv:JournalSymbol name="bv-day-symbol" symbol="Sun" class="hb-mark" picking-mode="Ignore" />
-                    <engine:Label name="bv-day-time" class="hb-caption hs-semibold" picking-mode="Ignore" />
+                    <engine:Label name="bv-day-phase" class="hb-caption hs-semibold hb-phase" picking-mode="Ignore" />
+                    <engine:Label name="bv-local-weather" class="hb-caption hb-weather" picking-mode="Ignore" />
                 </engine:VisualElement>
+                <engine:Label name="bv-day-time" class="hb-caption hs-semibold" picking-mode="Ignore" />
                 <engine:Label name="bv-pin" class="hb-caption hb-pin" picking-mode="Ignore" />
             </engine:VisualElement>
             <engine:VisualElement name="bv-tiles" class="hb-line hb-tiles bv-input-surface" picking-mode="Ignore">

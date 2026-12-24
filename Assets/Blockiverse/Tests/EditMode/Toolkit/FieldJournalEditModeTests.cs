@@ -80,6 +80,31 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Assert.That(sheet.IsWristMenuOpen, Is.False);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WristSeparatesDaylightFromLocalPrecipitationAndFog(bool dark)
+        {
+            var menu = Screen<HotbarStripController>();
+            menu.Root.EnableInClassList("journal-dark", dark);
+            var phase = menu.Root.Q<Label>("bv-day-phase");
+            var weather = menu.Root.Q<Label>("bv-local-weather");
+            var local = new EnvironmentState { Weather = WeatherState.LightRain, Precipitation = PrecipitationKind.Snow };
+            menu.SetReading(9600, .25f, "meadow", local);
+            Assert.That(phase.text, Is.EqualTo("Daytime"));
+            Assert.That(weather.text, Is.EqualTo("Light Snow"));
+            local.Precipitation = PrecipitationKind.Rain;
+            menu.SetReading(9600, .25f, "meadow", local);
+            Assert.That(phase.text, Is.EqualTo("Daytime"));
+            Assert.That(weather.text, Is.EqualTo("Light Rain"));
+            menu.SetReading(24000, .55f, "meadow", local);
+            Assert.That(phase.text, Is.EqualTo("Night"));
+            Assert.That(weather.text, Is.EqualTo("Light Rain"));
+            menu.SetReading(24000, .55f, "meadow", new EnvironmentState { Weather = WeatherState.Fog });
+            Assert.That(phase.text, Is.EqualTo("Night"));
+            Assert.That(weather.text, Is.EqualTo("Fog"));
+            Assert.That(menu.Root.ClassListContains("journal-dark"), Is.EqualTo(dark));
+        }
+
         [Test]
         public void ClockUsesWorldTimeAndDoesNotChangeJournalMode()
         {
@@ -136,6 +161,33 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         }
 
         [Test]
+        public void CraftAndPinsExplainFuelBusyOutputAndStationWithoutProcessing()
+        {
+            var items = ItemRegistry.Default;
+            var pack = new Inventory(items, 1, 1);
+            var book = CraftingRecipeBook.Default;
+            var kiln = new SmeltingStationModel(CraftingStation.ClayKiln, 2);
+            string Summary(ItemId output)
+                => HotbarStripController.PinSummary(pack, book.GetByOutput(output), items, CraftingStation.ClayKiln, kiln);
+            pack.SetSlot(0, new ItemStack(ItemId.ClayLump, 2));
+            Assert.That(HotbarStripController.PinSummary(pack, book.GetByOutput(ItemId.FiredBrick), items),
+                Is.EqualTo(BlockiverseLocalization.DisplayName(CraftingStation.ClayKiln)));
+            pack.SetSlot(0, ItemStack.Empty);
+            kiln.SetInput(0, new ItemStack(ItemId.ClayLump, 2));
+            Assert.That(Summary(ItemId.FiredBrick), Does.Contain(items.Get(ItemId.Embercoal).Name));
+            kiln.SetFuel(new ItemStack(ItemId.Embercoal, 2));
+            Assert.That(Summary(ItemId.FiredBrick), Is.EqualTo(UiText.Get("ui.craft.start")));
+            Assert.That(kiln.IsActive, Is.False);
+            Assert.That(kiln.TryChoose(ItemId.FiredBrick), Is.True);
+            Assert.That(Summary(ItemId.FiredBrick), Is.EqualTo(UiText.Get("ui.common.active")));
+            Assert.That(Summary(ItemId.GlassShard), Is.EqualTo(UiText.Get("ui.craft.processing")));
+            kiln.Tick(book.GetByOutput(ItemId.FiredBrick).TimeTicks);
+            Assert.That(Summary(ItemId.FiredBrick), Is.EqualTo(UiText.Get("ui.journal.output_ready")));
+            Assert.That(Summary(ItemId.GlassShard), Is.EqualTo(UiText.Get("ui.craft.output")));
+            Assert.That(kiln.Output.Count, Is.EqualTo(1));
+        }
+
+        [Test]
         public void PreviewAndCraftUseTheSameCombinedInputsAndPostRemovalCapacity()
         {
             var inventory = new Inventory(ItemRegistry.Default, 1, 1);
@@ -148,6 +200,8 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Assert.That(CraftingService.Preview(inventory, recipe, CraftingStation.None).FailureReason,
                 Is.EqualTo(CraftingFailureReason.OutputBlocked));
             Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(3));
+            Assert.That(HotbarStripController.PinSummary(inventory, recipe, ItemRegistry.Default),
+                Is.EqualTo(UiText.Get("ui.craft.output")));
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 2));
             Assert.That(CraftingService.Preview(inventory, recipe, CraftingStation.None).Succeeded, Is.True);
             Assert.That(inventory.GetSlot(0).ItemId, Is.EqualTo(ItemId.BranchwoodLog));

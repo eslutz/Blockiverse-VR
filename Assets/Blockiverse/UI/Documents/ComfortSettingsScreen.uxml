@@ -2,8 +2,10 @@
     <ui:VisualElement name="bv-screen-root" class="hs-screen">
         <ui:VisualElement class="hs-screen__header pref-line" picking-mode="Ignore">
             <ui:Label name="bv-preferences" class="hs-screen__title" picking-mode="Ignore" />
-            <ui:Button name="bv-setting-play" class="hs-button pref-tab" />
-            <ui:Button name="bv-setting-sound" class="hs-button pref-tab" />
+            <ui:ToggleButtonGroup name="bv-settings-tabs" class="hs-tabs" allow-empty-selection="false" is-multiple-selection="false">
+                <ui:Button name="bv-setting-play" class="hs-button" />
+                <ui:Button name="bv-setting-sound" class="hs-button" />
+            </ui:ToggleButtonGroup>
             <ui:Button name="bv-setting-close" class="hs-button pref-tab" />
         </ui:VisualElement>
         <ui:VisualElement name="bv-preferences-play" class="pref-pages" picking-mode="Ignore">

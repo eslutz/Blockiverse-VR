@@ -167,6 +167,7 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            GameTextTable.Ready += RefreshWristLocale;
             showPins.clicked += OpenPins;
             backFromPins.clicked += ClosePins;
             tiles[0].clicked += FirstTile;
@@ -191,6 +192,7 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            GameTextTable.Ready -= RefreshWristLocale;
             if (showPins != null) showPins.clicked -= OpenPins;
             if (backFromPins != null) backFromPins.clicked -= ClosePins;
             if (tiles[0] != null) tiles[0].clicked -= FirstTile;

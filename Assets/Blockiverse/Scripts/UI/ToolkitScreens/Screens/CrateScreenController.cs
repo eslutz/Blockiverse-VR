@@ -48,6 +48,7 @@ namespace Blockiverse.UI
         ScrollView storage;
         Label take, store, belt;
         protected override bool ShowTabs => container == null;
+        protected override ScrollView TabScroll => storage;
         Inventory Current => container ?? (survivalSync != null ? survivalSync.SharedCrateInventory : null);
         string IdleKey => container == null ? Keys.Shared :
             survivalSync != null && survivalSync.ViewingToolRack ? "ui.status.crate.tools" : Keys.Stored;
@@ -194,12 +195,13 @@ namespace Blockiverse.UI
             int held = survivalSync != null ? survivalSync.SelectedHotbarSlotIndex : -1;
             slots.DrawPack(survivalSync != null ? survivalSync.LocalInventory : null, itemRegistry,
                 iconLibrary, pending == 0, held);
-            if (belt != null) belt.text = held < 0 ? string.Empty : UiText.Get("ui.pack.belt", ("slot", held + 1),
-                ("maximum", Inventory.DefaultHotbarSlotCount));
+            if (belt != null) belt.text = held < 0 ? string.Empty : UiText.Get("ui.storage.selected", ("slot", held + 1));
             SlotNames.Refresh();
         }
 
-        static string DepositHint(int _, ItemStack __) => UiText.Get("ui.pack.store");
+        string TransferHint(bool takeFromCrate, ItemStack stack) =>
+            UiText.Get(takeFromCrate ? "ui.storage.take" : "ui.storage.store",
+                ("count", stack.Count), ("name", itemRegistry.Get(stack.ItemId).Name));
 
         public void SimulateClose() => OnClosePressed();
 
@@ -225,7 +227,7 @@ namespace Blockiverse.UI
         protected override void OnRegisterCallbacks()
         {
             base.OnRegisterCallbacks();
-            slots.Register(SlotNames, index => DepositSlot(index), index => WithdrawSlot(index), DepositHint);
+            slots.Register(SlotNames, index => DepositSlot(index), index => WithdrawSlot(index), null, TransferHint);
             closeCallback = _ => OnClosePressed();
             closeButton?.RegisterCallback(closeCallback);
 
@@ -258,10 +260,10 @@ namespace Blockiverse.UI
         protected override void OnShown()
         {
             RefreshTabs();
-            if (storage != null) storage.scrollOffset = Vector2.zero;
+            if (storage != null && !ReturningToTab) storage.scrollOffset = Vector2.zero;
             PlayFeedback(BlockiverseAudioCue.ContainerOpen);
-            if (iconLibrary == null)
             ApplyStaticText();
+            if (iconLibrary == null)
                 iconLibrary = FindRigComponent<BlockiverseItemIconLibrary>();
 
             if (survivalSync == null)
@@ -335,9 +337,9 @@ namespace Blockiverse.UI
             string title = container == null ? UiText.Get(Keys.Title)
                 : survivalSync != null && survivalSync.OpenContainerBlock is { } block
                     ? BlockRegistry.Default.Get(block).Name : UiText.Get(Keys.Storage);
-            if (titleLabel != null) titleLabel.text = title;
-            if (take != null) take.text = UiText.Get("ui.pack.take_here");
-            if (store != null) store.text = UiText.Get("ui.pack.store_here", ("name", title));
+            if (titleLabel != null) titleLabel.text = UiText.Get("ui.storage.move");
+            if (take != null) take.text = title;
+            if (store != null) store.text = UiText.Get("ui.pack.backpack");
         }
 
         void ReportTransfer(SurvivalCommandResult result, bool sentToHost, string successText)

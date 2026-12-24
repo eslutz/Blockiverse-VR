@@ -294,6 +294,7 @@ namespace Blockiverse.Tests.PlayMode
                 foreach (bool real in new[] { true, false })
                 {
                     settings.RealPlayerHeightEnabled = real;
+                    Assert.That(reset.Recovery, Is.EqualTo(real ? HeightRecovery.None : HeightRecovery.Recalibrate));
                     float standing = real ? trackedHeight : BlockiverseComfortSettings.FixedStandingEyeHeight;
                     for (int i = 0; i < 8; i++)
                     {
@@ -314,6 +315,49 @@ namespace Blockiverse.Tests.PlayMode
             {
                 DestroyRigImmediate(rigObject);
             }
+        }
+
+        [Test]
+        public void HeightActionFollowsOriginAcrossPhysicalPostureAndFloorOffsetRestoration()
+        {
+            GameObject rigObject = CreateXrOrigin(out XROrigin origin);
+            try
+            {
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                var reset = rigObject.AddComponent<BlockiverseHeightReset>();
+                reset.Configure(origin, settings);
+                settings.RealPlayerHeightEnabled = false;
+                origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Floor;
+                foreach (float height in new[] { 1.1f, 1.72f, 1.1f })
+                {
+                    origin.Camera.transform.localPosition = Vector3.up * height;
+                    for (int repeat = 0; repeat < 3; repeat++)
+                    {
+                        reset.ResetHeight();
+                        Assert.That(reset.Recovery, Is.EqualTo(HeightRecovery.Recalibrate));
+                        Assert.That(origin.CameraInOriginSpaceHeight,
+                            Is.EqualTo(BlockiverseComfortSettings.FixedStandingEyeHeight).Within(.001f));
+                    }
+                    // Simulate an origin offset being reset during recenter or
+                    // resume. The following stance step reuses the calibration.
+                    origin.CameraFloorOffsetObject.transform.localPosition = Vector3.zero;
+                    reset.UpdateStance(false, false, false, 0f);
+                    Assert.That(origin.CameraInOriginSpaceHeight,
+                        Is.EqualTo(BlockiverseComfortSettings.FixedStandingEyeHeight).Within(.001f));
+                }
+                settings.RealPlayerHeightEnabled = true;
+                reset.UpdateStance(false, false, false, 0f);
+                Assert.That(reset.Recovery, Is.EqualTo(HeightRecovery.None));
+                Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(1.1f).Within(.001f));
+                origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Device;
+                origin.Camera.transform.localPosition = Vector3.zero;
+                reset.ApplyStandingEyeHeight(1.2f);
+                Assert.That(reset.Recovery, Is.EqualTo(HeightRecovery.RestoreOffset));
+                reset.ResetHeight();
+                Assert.That(origin.CameraInOriginSpaceHeight,
+                    Is.EqualTo(BlockiverseComfortSettings.FixedStandingEyeHeight).Within(.001f));
+            }
+            finally { DestroyRigImmediate(rigObject); }
         }
 
         [Test]
