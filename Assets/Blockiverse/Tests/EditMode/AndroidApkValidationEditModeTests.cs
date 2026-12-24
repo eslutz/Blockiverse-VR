@@ -44,7 +44,20 @@ namespace Blockiverse.Tests.EditMode
                     tracked = (mask & 8) != 0, presenceKnown = (mask & 16) != 0, worn = (mask & 32) != 0
                 };
                 Assert.That(sample.Ready, Is.EqualTo(mask == 31), $"XR signal mask {mask}");
+                Assert.That(sample.ReadyWhen(true), Is.EqualTo(mask == 63), $"Declared sensor override, mask {mask}");
             }
+        }
+
+        [Test]
+        public void SensorOverrideStopsTheRouteWhenTheHeadsetIsMoved()
+        {
+            var rest = new UnityEngine.Pose(new UnityEngine.Vector3(.4f, .8f, -.2f), UnityEngine.Quaternion.Euler(10, 200, 5));
+            bool Still(UnityEngine.Vector3 moved, float turned) => UI.BlockiverseReviewRoute.AtRest(rest, new UnityEngine.Pose(
+                rest.position + moved, rest.rotation * UnityEngine.Quaternion.Euler(turned, 0, 0)));
+            Assert.That(Still(default, 0));
+            Assert.That(Still(new UnityEngine.Vector3(.005f, .005f, .005f), 1), "Tracking jitter must not end a run.");
+            Assert.That(Still(new UnityEngine.Vector3(0, .15f, 0), 0), Is.False, "Lifted");
+            Assert.That(Still(default, 15), Is.False, "Turned");
         }
 
         [Test]

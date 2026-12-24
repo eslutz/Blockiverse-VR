@@ -63,6 +63,7 @@ class RouteComparisonTests(unittest.TestCase):
             lambda r: r.update(status="running"), lambda r: r.update(seed=42),
             lambda r: r.update(hz=90), lambda r: r.update(foveation=.1),
             lambda r: r.update(profileStages=True), lambda r: r.update(profileStages="false"),
+            lambda r: r.update(presenceOverridden=True), lambda r: r.update(presenceOverridden="false"),
             lambda r: r["legs"].pop(), lambda r: r["legs"].reverse(),
             lambda r: r["legs"][0]["from"].update(x=5),
             lambda r: r["legs"][0].update(seconds=20, fps=210),

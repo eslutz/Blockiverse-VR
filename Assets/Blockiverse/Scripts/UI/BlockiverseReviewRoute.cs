@@ -47,6 +47,7 @@ namespace Blockiverse.UI
             var route = new GameObject(nameof(BlockiverseReviewRoute)).AddComponent<BlockiverseReviewRoute>();
             route.receiptPath = Path.Combine(folder, "review-6401.json");
             route.report.profileStages = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "stages";
+            route.report.presenceOverridden = intent.Call<string>("getStringExtra", "blockiverse_review_presence") == "overridden";
             route.report.run = intent.Call<string>("getStringExtra", "blockiverse_review_run");
             route.power = activity.Call<AndroidJavaObject>("getSystemService", "power");
         }
@@ -54,7 +55,7 @@ namespace Blockiverse.UI
         sealed class Receipt
         {
             public string run, status, utc, package, version, build, device, unity;
-            public bool profileStages;
+            public bool profileStages, presenceOverridden;
             public bool titleReady, worldReady, rigReady;
             public int startupPauses;
             public XRState startup, lastBeforePause;
@@ -174,17 +175,23 @@ namespace Blockiverse.UI
         FrontierGenerator frontier;
         Vector3 home;
         Quaternion heading;
+        Pose rest;
         Leg active;
         bool driving, interrupted;
         ulong lastFrameStart;
 
         // Run unattended only. Do not synthesize a pose or override any
-        // runtime power, proximity, tracking, focus or suspension signal.
+        // runtime power, proximity, tracking, focus or suspension signal here.
+        // Horizon OS can withhold head tracking from an unworn headset. An operator
+        // can turn the proximity sensor off outside the app and declare it at launch.
+        // The headset then reports a wearer, so stillness replaces that signal.
         [Serializable]
         public struct XRState
         {
             public bool focused, running, device, tracked, presenceKnown, worn;
-            public bool Ready => focused && running && device && tracked && presenceKnown && !worn;
+            public bool Ready => ReadyWhen(false);
+            public bool ReadyWhen(bool presenceOverridden) =>
+                focused && running && device && tracked && presenceKnown && worn == presenceOverridden;
         }
 
         XRState ReadXR()
@@ -201,7 +208,20 @@ namespace Blockiverse.UI
             };
         }
 
-        bool SafeToDrive() => ReadXR().Ready;
+        bool SafeToDrive() => ReadXR().ReadyWhen(report.presenceOverridden) &&
+            (!report.presenceOverridden || ReadHead(out var now) && AtRest(rest, now));
+
+        static bool ReadHead(out Pose pose)
+        {
+            var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            pose = Pose.identity;
+            return head.TryGetFeatureValue(CommonUsages.devicePosition, out pose.position) &&
+                head.TryGetFeatureValue(CommonUsages.deviceRotation, out pose.rotation);
+        }
+
+        // Tracking jitter on a desk is millimeters. Lifting the headset exceeds this at once.
+        public static bool AtRest(Pose rest, Pose now) =>
+            Vector3.Distance(rest.position, now.position) <= .1f && Quaternion.Angle(rest.rotation, now.rotation) <= 10f;
 
         void Save(string status)
         {
@@ -297,9 +317,12 @@ namespace Blockiverse.UI
                     input = rig.GetComponent<IBlockiverseInputRig>();
                 }
                 report.rigReady = origin != null && origin.Camera != null && input != null;
-                if (report.titleReady && report.worldReady && report.rigReady && report.startup.Ready) break;
+                if (report.titleReady && report.worldReady && report.rigReady &&
+                    report.startup.ReadyWhen(report.presenceOverridden) && ReadHead(out rest)) break;
                 if (Time.realtimeSinceStartupAsDouble > deadline)
-                    throw new TimeoutException("Need the title, focused XR display and tracked, unworn headset.");
+                    throw new TimeoutException(report.presenceOverridden
+                        ? "Need the title, focused XR display and tracked headset with its proximity sensor off."
+                        : "Need the title, focused XR display and tracked, unworn headset.");
                 yield return null;
             }
             if (menu.ChoosingMovement) menu.DispatchAction(MenuActions.ChooseWalk);

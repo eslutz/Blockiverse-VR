@@ -6,7 +6,10 @@ param(
     [ValidateSet('Start','Read')]
     [string] $Action,
     [string] $AdbPath,
-    [switch] $ProfileStages
+    [switch] $ProfileStages,
+    # Declare that the operator turned the proximity sensor off on an unattended headset.
+    # This script never changes the sensor. The route stops if the headset moves.
+    [switch] $PresenceOverridden
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,8 +50,10 @@ if ($Action -eq 'Start') {
     $null = Invoke-ReviewShell @('run-as',$package,'mkdir','-p','files')
     $null = Invoke-ReviewShell @('run-as',$package,'touch','files/review-6401.once')
     $profile = if ($ProfileStages) { 'stages' } else { 'timing' }
+    $presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
     $response = Invoke-ReviewShell @('am','start','-W','-n',$activity,
-        '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile)
+        '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile,
+        '--es','blockiverse_review_presence',$presence)
     if ($response -notmatch '(?m)^Status:\s+ok\s*$' -or $response -match 'Error:|Warning: Activity not started') {
         throw 'Review startup was not confirmed.'
     }

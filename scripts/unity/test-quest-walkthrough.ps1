@@ -14,9 +14,10 @@ $sample = '[Blockiverse][Performance] Performance sample fpsAvg=72.0 fpsMin=69.0
 
 function hzdb {
     $global:LASTEXITCODE = 0
-    if (($args -join ' ') -cmatch '^shell am start -W -n dev\.ericslutz\.blockiversevr\.review/com\.unity3d\.player\.UnityPlayerActivity --es blockiverse_review_route 6401 --es blockiverse_review_run ([a-f0-9]{32}) --es blockiverse_review_profile (timing|stages)$') {
+    if (($args -join ' ') -cmatch '^shell am start -W -n dev\.ericslutz\.blockiversevr\.review/com\.unity3d\.player\.UnityPlayerActivity --es blockiverse_review_route 6401 --es blockiverse_review_run ([a-f0-9]{32}) --es blockiverse_review_profile (timing|stages) --es blockiverse_review_presence (sensor|overridden)$') {
         $receipt.run = $Matches[1]
         $receipt.profileStages = $Matches[2] -ceq 'stages'
+        $receipt.presenceOverridden = $Matches[3] -ceq 'overridden'
         return 'Status: ok'
     }
     switch -Exact ($args -join ' ') {
@@ -60,7 +61,11 @@ try {
     $receipt = @{ package=$fixturePackage; seed=6401; status='initializing'; legs=@() }
     $null = & $route Start -ProfileStages
     if (!$receipt.profileStages) { throw 'Profiler mode not set.' }
+    if ($receipt.presenceOverridden) { throw 'Sensor override was declared without the switch.' }
+    $null = & $route Start -PresenceOverridden
+    if (!$receipt.presenceOverridden) { throw 'Sensor override not declared.' }
     $launch = & $route Start
+    if ($receipt.presenceOverridden) { throw 'Sensor override leaked into the next run.' }
     if ($receipt.profileStages) { throw 'Profiler mode leaked into timing run.' }
     if ((& $route Read).Status -cne 'initializing') { throw 'Missing route startup.' }
     $receipt.run = 'wrong'

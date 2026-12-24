@@ -20,7 +20,8 @@ COUNTERS = ("fps", "frames", "seconds", "overBudget", "longestMissStreak", "drop
             "peakVisualQueue", "peakColliderQueue", "emptyColumnFrames", "lastBusySecond",
             "finalColumns", "loaded", "released", "unityAllocatedBytes", "managedHeapBytes",
             "thermalStatus")
-CONFIG = ("device", "unity", "viewChunks", "eyeWidth", "eyeHeight", "hz", "foveation", "profileStages")
+CONFIG = ("device", "unity", "viewChunks", "eyeWidth", "eyeHeight", "hz", "foveation", "profileStages",
+          "presenceOverridden")
 
 
 def number(value, minimum=0):
@@ -68,8 +69,9 @@ def metrics(leg, profile):
 def read_receipt(path):
     raw = path.read_bytes()
     data = json.loads(raw.decode("utf-8-sig"))
-    if type(data.setdefault("profileStages", False)) is not bool:
-        raise ValueError(f"{path}: invalid profiling mode")
+    for key in ("profileStages", "presenceOverridden"):
+        if type(data.setdefault(key, False)) is not bool:
+            raise ValueError(f"{path}: invalid {key}")
     if (data["package"] != "dev.ericslutz.blockiversevr.review" or data["seed"] != 6401
             or data["status"] != "complete" or not data["build"] or not data["run"]
             or tuple(leg["name"] for leg in data["legs"]) != STAGES):
