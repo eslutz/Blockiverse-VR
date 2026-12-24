@@ -432,6 +432,72 @@ namespace Blockiverse.Tests.EditMode
             return restored;
         }
 
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        public void ExcavatedBankAtADeepSourceFillsAcrossTheChunkSeamAndSurvivesRestore(FluidFamily family)
+        {
+            var world = CreateFlooredWorld();
+            for (int z = 7; z <= 9; ++z)
+            for (int x = 14; x <= 19; ++x)
+            for (int y = 1; y <= 2; ++y)
+                world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone);
+            var deep = new BlockPosition(15, 1, 8);
+            var lake = new BlockPosition(15, 2, 8);
+            var bank = new BlockPosition(16, 2, 8);
+            var sealedOff = new BlockPosition(18, 2, 8);
+            var source = FluidBlocks.SourceOf(family);
+            world.SetBlock(lake, source);
+            world.SetBlock(deep, source);
+            var live = CreateWiredService(world);
+            Assert.That(live.ActiveCellCount, Is.Zero);
+            Assert.That(BankArea(world), Is.Zero, "Solid bank covers the feeder.");
+            world.SetBlock(bank, BlockRegistry.Air);
+            world.SetBlock(sealedOff, BlockRegistry.Air);
+            Assert.That(BankArea(world), Is.EqualTo(1f), "The new opening exposes a full side until the first tick.");
+            var guest = RestorePool(world, 0, out var replay);
+            int cadence = FluidBlocks.TickCadence(family);
+            live.Tick(world, cadence - 1);
+            Assert.That(world.GetBlock(bank), Is.EqualTo(BlockRegistry.Air));
+            live.Tick(world, cadence);
+            replay.Tick(guest, cadence);
+            var reload = RestorePool(world, cadence, out var restored);
+            live.Tick(world, 90);
+            replay.Tick(guest, 90);
+            restored.Tick(reload, 90);
+            foreach (var view in new[] { world, guest, reload })
+            {
+                Assert.That(view.GetBlock(deep), Is.EqualTo(source));
+                Assert.That(view.GetBlock(lake), Is.EqualTo(source));
+                Assert.That(view.GetBlock(bank), Is.EqualTo(FluidBlocks.FlowOf(family)));
+                Assert.That(view.FlowLevel(bank), Is.EqualTo(FluidBlocks.FlowDistance(family) - 1));
+                Assert.That(view.GetBlock(sealedOff), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(FluidSurface.Corner(view, 16, 2, 8, family), Is.EqualTo(1));
+                Assert.That(FluidSurface.Corner(view, 17, 2, 8, family), Is.InRange(.8f, .9f));
+                Assert.That(BankArea(view), Is.Zero, "No curtain between the source and its fed cell.");
+            }
+            AssertWorldsMatch(world, guest);
+            AssertWorldsMatch(world, reload);
+            Assert.That(live.ActiveCellCount + replay.ActiveCellCount + restored.ActiveCellCount, Is.Zero);
+        }
+
+        static float BankArea(VoxelWorld world)
+        {
+            float area = 0;
+            for (int cx = 1; cx <= 2; ++cx)
+            {
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(cx, 0, 1), out var mesh);
+                for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                {
+                    var a = mesh.Vertices[mesh.Triangles[i]];
+                    var b = mesh.Vertices[mesh.Triangles[i + 1]];
+                    var c = mesh.Vertices[mesh.Triangles[i + 2]];
+                    if (a.x == 16 && b.x == 16 && c.x == 16)
+                        area += .5f * UnityEngine.Vector3.Cross(b - a, c - a).magnitude;
+                }
+            }
+            return area;
+        }
+
         [Test]
         public void RemovingOneOfTwoSpringsPreservesTheOtherGradientAndMatchesReload()
         {

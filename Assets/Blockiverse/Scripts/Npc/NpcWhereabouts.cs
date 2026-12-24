@@ -1,4 +1,5 @@
 using Blockiverse.WorldGen;
+using Blockiverse.Voxel;
 
 namespace Blockiverse.Npc
 {
@@ -12,8 +13,8 @@ namespace Blockiverse.Npc
         // before dawn so Kate can meet Nell on the morning rounds.
         // The clock decides the road warden's alternate days, so the journal can
         // predict them from the world tick without the host's NPC day counter.
-        internal static bool HarbourPatrol(bool harbour, long tick) =>
-            harbour && (tick / WorldConstants.TicksPerDay & 1) == 1;
+        internal static bool HarbourPatrol(bool harbour, long tick, WorldCalendar calendar) =>
+            harbour && (tick / SimulationTime.DayTicks(calendar) & 1) == 1;
 
         // The town each resident works in and is known by. Some sleep elsewhere:
         // Iri rooms in Glassway. Small worlds have no harbour town.
@@ -35,7 +36,8 @@ namespace Blockiverse.Npc
 
         // Beyond the replicated area the field journal can suggest a destination
         // without needing actor positions from the other side of the world.
-        public static string DailySite(NpcKind kind, float time, bool harbour = false, long tick = 0) => kind switch
+        public static string DailySite(NpcKind kind, float time, bool harbour = false, long tick = 0,
+            WorldCalendar calendar = WorldCalendar.Dawn) => kind switch
         {
             NpcKind.Nell => WorldSites.Shelter,
             NpcKind.Della => WorldSites.Village,
@@ -47,7 +49,7 @@ namespace Blockiverse.Npc
             NpcKind.Iri when !RestHours(time) => WorldSites.Kiln,
             NpcKind.Kate => PatrolStop(time) switch
             {
-                0 => WorldSites.Shelter, 1 => HarbourPatrol(harbour, tick) ? WorldSites.Reedwater : WorldSites.Village,
+                0 => WorldSites.Shelter, 1 => HarbourPatrol(harbour, tick, calendar) ? WorldSites.Reedwater : WorldSites.Village,
                 _ => WorldSites.Market
             },
             _ => WorldSites.Market

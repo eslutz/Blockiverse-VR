@@ -72,7 +72,13 @@ namespace Blockiverse.Tests.EditMode
                 var saved = WorldSaveGeneration.Regenerate(result.Data);
                 var joining = WorldSaveGeneration.GenerateWorld(
                     fresh.GenerationPreset, BlockRegistry.Default, fresh.Settings);
-                Assert.That(result.Data.TerrainRevision, Is.EqualTo(TerrainRevision.SpacedVegetation));
+                Assert.That(result.Data.TerrainRevision, Is.EqualTo(TerrainRevision.GradedSettlements));
+                var earlier = WorldSaveGeneration.GenerateWorld(CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                    BlockRegistry.Default, fresh.Settings);
+                Assert.That(earlier.World.TerrainRevision, Is.EqualTo(TerrainRevision.SpacedVegetation));
+                Assert.Throws<InvalidOperationException>(() => result.ApplyTo(earlier.World));
+                Assert.Throws<IOException>(() => service.Save(path, "Old base", earlier.World));
+                Assert.That(service.Load(path).Data.TerrainRevision, Is.EqualTo(TerrainRevision.GradedSettlements));
                 var original = WorldSaveGeneration.GenerateWorld(CreativeWorldGenerationPreset.SurvivalLite,
                     BlockRegistry.Default, fresh.Settings);
                 Assert.Throws<InvalidOperationException>(() => result.ApplyTo(original.World));

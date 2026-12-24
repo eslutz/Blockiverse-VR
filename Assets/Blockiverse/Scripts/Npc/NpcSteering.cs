@@ -240,7 +240,7 @@ namespace Blockiverse.Npc
                         a.facing = (byte)side;
                         a.nextMove = now + 20;
                     }
-                    else StepTo(a, q, NpcAction.Guide, 14);
+                    else return StepTo(a, q, NpcAction.Guide, 14);
                     return true;
                 }
             }

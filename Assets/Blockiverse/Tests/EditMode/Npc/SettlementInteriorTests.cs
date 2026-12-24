@@ -103,6 +103,22 @@ namespace Blockiverse.Tests.EditMode
             House(market, 10, -10);
             Room(market, -4, 4, 9, 13, 8);
             Room(camp, -3, 3, -1, 3, -2);
+            foreach (int face in new[] { -2, 4 })
+            for (int x = -1; x <= 0; x++)
+            {
+                var threshold = Offset(camp, x, 0, face);
+                int dz = face < 0 ? -1 : 1;
+                var landing = Offset(threshold, 0, 0, dz);
+                Assert.That(B.Default.Get(world.GetBlock(Offset(threshold, 0, 2, 0))).HasGroundCollider);
+                Assert.That(nav.Step(threshold, 0, dz, out var exit) && exit == landing, $"Flat exit at {threshold}");
+                Assert.That(nav.Step(landing, 0, -dz, out var entry) && entry == threshold);
+                Assert.That(world.GetBlock(Offset(landing, 0, 2, 0)), Is.EqualTo(B.Air), "Rise outside the landing");
+            }
+            foreach (int side in new[] { -4, 4 })
+            {
+                var wall = Offset(camp, side, 0, 0);
+                Assert.That(sites.IsPublicEntrance(wall) || nav.Walkable(wall), Is.False);
+            }
             Assert.That(sites.TryInnBed(out var guest) && WorldSites.UsableBed(world, guest));
             Assert.That(sites.TryFind(WorldSites.Inn, out var inn));
             for (int i = 0; i < NpcSimulation.LightPathCount; i++)
@@ -227,7 +243,7 @@ namespace Blockiverse.Tests.EditMode
                     for (int h = 0; h < 2; h++)
                         Assert.That(B.Default.Get(world.GetBlock(Offset(p, 0, h, 0))).HasGroundCollider, Is.True, $"Wall at {p}");
                 }
-                Assert.That(doors, Is.EqualTo(center == market || center == camp ? 6 : shared ? 2 : 1));
+                Assert.That(doors, Is.EqualTo(center == market ? 6 : center == camp ? 4 : shared ? 2 : 1));
                 if (upstairs)
                 {
                     int stair = center == market ? 3 : 2;
@@ -409,7 +425,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Edit(seat, world.GetBlock(seat), B.Air));
             Assert.That(new NpcNavigation(world, B.Default).Walkable(door), Is.False);
             var edits = world.GetChangedBlocks().ToArray();
-            world = preset.Generate(TerrainRevision.SpacedVegetation);
+            world = preset.Generate(world.TerrainRevision);
             foreach (var edit in edits) world.SetBlock(edit.Position, edit.NewBlock);
             Assert.That(world.GetBlock(seat), Is.EqualTo(B.Air));
             Assert.That(world.GetBlock(Offset(door, 0, 1, 0)), Is.EqualTo(B.DoorleafUpper));

@@ -87,6 +87,17 @@ namespace Blockiverse.Voxel
         // the waterline during small involuntary headset movements.
         public const float EyeHysteresisMeters = .06f;
 
+        // The physical surface is authoritative for swimming, vision and air.
+        // Entry probes above the eye, exit below it. This intentionally
+        // excludes visual waves, particle effects and the camera fade.
+        public static bool TrySampleEye(VoxelWorld world, float x, float y, float z,
+            bool previouslySubmerged, out FluidFamily family)
+        {
+            float probeY = y + (previouslySubmerged ? -EyeHysteresisMeters : EyeHysteresisMeters);
+            var cell = new BlockPosition((int)System.Math.Floor(x), (int)System.Math.Floor(probeY), (int)System.Math.Floor(z));
+            return FluidSurface.TrySample(world, cell, x, probeY, z, out family);
+        }
+
         // Deep enough to find the surface above a player who has sunk a little, cheap enough to run
         // every frame while submerged. Beyond this the answer stops mattering: the surface is far
         // out of reach either way.

@@ -138,6 +138,7 @@ namespace Blockiverse.Voxel
             RenderShape = renderShape;
             IsPassable = isPassable;
             DecaysWithoutSupport = decaysWithoutSupport;
+            SupportsWalking = Furniture.ClassifyWalkingSupport(this);
             LightTransmission = lightTransmission < 0f ? 0f : (lightTransmission > 1f ? 1f : lightTransmission);
             // Canonical mining hardness (voxel_survival_ruleset Â§2/Â§3). When not specified
             // explicitly, derive a representative value from the hardness class.
@@ -161,6 +162,7 @@ namespace Blockiverse.Voxel
         public string DisplayKey => $"block.{CanonicalId}.name";
         public string Name { get; }
         public BlockCategory Category { get; }
+        public bool SupportsWalking { get; }
         // Properties that used to be one flag, and must not be re-conflated (Â§4a.1). Each is read
         // only by the system that means it:
         //

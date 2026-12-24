@@ -72,7 +72,7 @@ namespace Blockiverse.Tests.EditMode
                 var save = sim.Save();
                 Assert.That(save.IsValid(world.Bounds), Is.True);
                 sim = new NpcSimulation(world, B.Default, sites, player.Feet, sky, save.Copy());
-                sim.Advance(stage * FarmingService.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
+                sim.Advance(stage * world.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
                 Assert.That(sim.Gardens.Single().stage, Is.EqualTo(stage));
             }
             if (d.Tool != HarvestToolKind.Hand)
@@ -107,13 +107,13 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.HasBed(far), Is.True);
 
             world.UnloadFrontierColumn(-1, 0);
-            sim.Advance(4 * FarmingService.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
+            sim.Advance(4 * world.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
             Assert.That(sim.HasBed(far), Is.True, "out of range, not destroyed");
 
             world.LoadFrontierColumn(-1, 0);
             world.ReapplyChanges(-1, 0);
             Assert.That(world.GetBlock(far), Is.EqualTo(d.Anchor));
-            sim.Advance(5 * FarmingService.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
+            sim.Advance(5 * world.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
             Assert.That(sim.HasBed(far), Is.True);
         }
 
@@ -149,6 +149,26 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Gardens.Single().stage, Is.EqualTo(Mature));
         }
 
+        [TestCase(WorldCalendar.Legacy, 1200)]
+        [TestCase(WorldCalendar.Dawn, 1920)]
+        public void GardenCheckpointsUseTheWorldCalendarAcrossReload(WorldCalendar calendar, int interval)
+        {
+            world.Calendar = calendar;
+            Ready(Get(K.BrookRibbon));
+            Assert.That(sim.Tend(player, p).Accepted, Is.True);
+            inventory.SetSlot(0, new ItemStack(ItemId.GardenCompost, 1));
+            Assert.That(sim.Tend(player, p).Accepted, Is.True);
+            Assert.That(sim.Gardens.Single().nextCheck, Is.EqualTo(interval));
+            sim.Advance(interval - WorldConstants.TicksPerSecond, .4f, Array.Empty<NpcPlayer>());
+            Assert.That(sim.Gardens.Single().stage, Is.Zero);
+            sim = new NpcSimulation(world, B.Default, sites, player.Feet, sky, sim.Save().Copy());
+            sim.Advance(interval, .4f, Array.Empty<NpcPlayer>());
+            var plot = sim.Gardens.Single();
+            Assert.That(plot.stage, Is.EqualTo(1));
+            Assert.That(plot.compost, Is.False);
+            Assert.That(plot.nextCheck, Is.EqualTo(2 * interval));
+        }
+
         [TestCaseSource(nameof(Underwater))]
         public void WaterAndLightRequirementsPauseGrowthWithoutConsumingCompost(K kind)
         {
@@ -169,7 +189,7 @@ namespace Blockiverse.Tests.EditMode
             inventory.SetSlot(0, new ItemStack(ItemId.GardenCompost, 1));
             Assert.That(sim.Tend(player, p).Accepted, Is.True);
             int t = 0;
-            void Check() => sim.Advance(t += 1200, .4f, Array.Empty<NpcPlayer>());
+            void Check() => sim.Advance(t += world.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
             foreach (var block in new[] { B.Air, B.FreshwaterFlow, B.BrineFlow, fresh ? B.Brine : B.Freshwater })
             {
                 world.SetBlock(Up(p), block);

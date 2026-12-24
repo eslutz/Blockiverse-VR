@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace Blockiverse.Voxel
 {
+    public enum WorldDifficulty { Normal = 0, Easy = 1, Hard = 2 }
+
     public readonly struct BlockChange
     {
         public BlockChange(BlockPosition position, BlockId previousBlock, BlockId newBlock,
@@ -27,7 +29,8 @@ namespace Blockiverse.Voxel
     public enum TerrainRevision
     {
         Original = 0,
-        SpacedVegetation = 1
+        SpacedVegetation = 1,
+        GradedSettlements = 2
     }
 
     public sealed class VoxelWorld
@@ -140,7 +143,7 @@ namespace Blockiverse.Voxel
             if (chunkSize <= 0)
                 throw new ArgumentOutOfRangeException(nameof(chunkSize));
 
-            if (terrainRevision != TerrainRevision.Original && terrainRevision != TerrainRevision.SpacedVegetation)
+            if (terrainRevision is not (TerrainRevision.Original or TerrainRevision.SpacedVegetation or TerrainRevision.GradedSettlements))
                 throw new ArgumentOutOfRangeException(nameof(terrainRevision));
 
             TerrainRevision = terrainRevision;
@@ -155,6 +158,10 @@ namespace Blockiverse.Voxel
 
         public WorldBounds Bounds { get; }
         public int ChunkSize { get; }
+        public WorldCalendar Calendar { get; set; } = WorldCalendar.Dawn;
+        public WorldDifficulty Difficulty { get; set; }
+        public int DayTicks => SimulationTime.DayTicks(Calendar);
+        public int GrowthIntervalTicks => DayTicks / SimulationTime.GrowthPeriodsPerDay;
         public int Seed { get; }
         public TerrainRevision TerrainRevision { get; }
 
@@ -165,6 +172,28 @@ namespace Blockiverse.Voxel
             var store = Store(position, out int index);
             var chunk = store[index];
             return chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
+        }
+
+        // Read one column on demand. The common case resolves the live storage
+        // chunk once, while the top and bottom cells may span a chunk seam.
+        public bool TryGetVerticalSpan(BlockPosition at, out BlockId below, out BlockId center, out BlockId above)
+        {
+            below = center = above = BlockRegistry.Air;
+            if (at.Y < 1 || at.Y >= Bounds.Height - 1 || !Contains(at)) return false;
+            var store = Store(at, out int index);
+            var chunk = store[index];
+            int y = at.Y & Mask;
+            int local = Local(at.X, at.Y, at.Z);
+            const int row = 1 << (Shift * 2);
+            if (chunk != null)
+            {
+                center = chunk.Get(local);
+                if (y > 0) below = chunk.Get(local - row);
+                if (y < Mask) above = chunk.Get(local + row);
+            }
+            if (y == 0) below = GetBlock(new BlockPosition(at.X, at.Y - 1, at.Z));
+            if (y == Mask) above = GetBlock(new BlockPosition(at.X, at.Y + 1, at.Z));
+            return true;
         }
 
         /// <summary>Whether a position is part of the live world: inside the generated core, or in
@@ -644,6 +673,26 @@ namespace Blockiverse.Voxel
             }
 
             StoreChange(change);
+        }
+
+        // Conservative hints for scheduling. A removed block may still have a
+        // palette entry. Never use this in place of an authoritative cell read.
+        // Meshing and storage edges need not match (including small test worlds).
+        public bool ChunkPaletteMatches(ChunkCoordinate chunk, Predicate<BlockId> match)
+        {
+            int x0 = chunk.X * ChunkSize, y0 = chunk.Y * ChunkSize, z0 = chunk.Z * ChunkSize;
+            for (int y = Math.Max(0, y0 >> Shift); y <= (y0 + ChunkSize - 1) >> Shift && y < chunksY; y++)
+            for (int z = z0 >> Shift; z <= (z0 + ChunkSize - 1) >> Shift; z++)
+            for (int x = x0 >> Shift; x <= (x0 + ChunkSize - 1) >> Shift; x++)
+            {
+                var stored = x >= 0 && x < chunksX && z >= 0 && z < chunksZ
+                    ? chunks[ChunkIndex(x, y, z)]
+                    : Column(x, z)?[y];
+                if (stored == null) continue;
+                for (int i = 0; i < stored.Count; i++)
+                    if (match(stored.Palette[i])) return true;
+            }
+            return false;
         }
 
         public bool IsChunkEmpty(ChunkCoordinate chunk)

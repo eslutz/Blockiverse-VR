@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Blockiverse.Voxel
 {
@@ -20,6 +21,13 @@ namespace Blockiverse.Voxel
             upper = Math.Max(lower, feet + height - Radius);
         }
 
+        public bool Intersects(in PlayerCapsule other)
+        {
+            float dx = other.x - x, dz = other.z - z;
+            float gap = Math.Max(0f, Math.Max(other.lower - upper, lower - other.upper));
+            return dx * dx + dz * dz + gap * gap < 4 * Radius * Radius - .000001f;
+        }
+
         public bool Intersects(BlockPosition cell)
         {
             // Squared distance from the capsule axis segment to the unit box.
@@ -28,6 +36,22 @@ namespace Blockiverse.Voxel
             float dz = Math.Max(0f, Math.Max(cell.Z - z, z - (cell.Z + 1)));
             float dy = Math.Max(0f, Math.Max(cell.Y - upper, lower - (cell.Y + 1)));
             return dx * dx + dy * dy + dz * dz < Radius * Radius - .000001f;
+        }
+
+        // Navigation reserves the same occupied volume as placement. A walker
+        // also needs the voxel above its feet, including when stepping uphill.
+        public void ReserveForWalking(HashSet<BlockPosition> cells)
+        {
+            int min = (int)Math.Floor(lower - Radius), max = (int)Math.Floor(upper + Radius);
+            for (int i = (int)Math.Floor(x - Radius); i <= (int)Math.Floor(x + Radius); i++)
+            for (int j = (int)Math.Floor(z - Radius); j <= (int)Math.Floor(z + Radius); j++)
+            for (int y = min; y <= max; y++)
+            {
+                var cell = new BlockPosition(i, y, j);
+                if (!Intersects(cell)) continue;
+                cells.Add(cell);
+                cells.Add(new BlockPosition(i, y - 1, j));
+            }
         }
     }
 }

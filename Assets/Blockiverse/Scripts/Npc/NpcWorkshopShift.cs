@@ -209,7 +209,7 @@ namespace Blockiverse.Npc
                     sites.IsPublicEntrance(Offset(a.Feet, 0, 0, 1)) &&
                     !residentNav.Step(a.Feet, 0, 1, out _))
                 {
-                    // One look at the front door per morning, then the side route.
+                    // One look at the front door per morning, then the alternate route.
                     job.CheckingLights = false;
                     job.Detouring = true;
                     return PauseJob(a, DutyReason.EntranceBlocked, Offset(a.Feet, 0, 0, 1));

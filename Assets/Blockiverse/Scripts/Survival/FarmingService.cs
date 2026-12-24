@@ -36,7 +36,7 @@ namespace Blockiverse.Survival
 
     public sealed class FarmingService
     {
-        public const int GrowthIntervalTicks = 1200;
+        public const int GrowthIntervalTicks = SimulationTime.TicksPerDay / SimulationTime.GrowthPeriodsPerDay;
 
         // Full canonical stage chains (§11.2): grain 5 stages, berry 6, reed 4.
         // Mature stages (GrainStalk_S4 / Berrybush_S5 / Reedgrass_S3) have no successor.
@@ -143,7 +143,7 @@ namespace Blockiverse.Survival
         bool deterministicRollsConfigured;
         readonly Dictionary<BlockPosition, long> lastProcessedInterval = new();
 
-        // Crops cross growth boundaries only once per interval (1200 ticks), so the deterministic
+        // Crops cross growth boundaries only once per calendar interval, so the deterministic
         // sweep is skipped until the interval index advances. Newly tracked crops are queued here
         // so they get their interval anchor on the next tick without rescanning every crop.
         long lastSweptGrowthInterval = -1;
@@ -324,7 +324,7 @@ namespace Blockiverse.Survival
                 return;
 
             conditions ??= _ => CropGrowthConditions.Favorable;
-            long currentInterval = worldTick / GrowthIntervalTicks;
+            long currentInterval = worldTick / world.GrowthIntervalTicks;
 
             // Anchor crops tracked since the last tick: growth begins at the next boundary after
             // the crop is first ticked, so the anchor must be set now, not at the next interval.
@@ -433,7 +433,7 @@ namespace Blockiverse.Survival
                 // ADR 0013: paused where this peer does not simulate; the host broadcasts the result.
                 if (!world.Simulates(pos) && !world.Bounds.Contains(pos)) continue;
                 long accumulated = (long)berrybushRegrowAccumulator[pos] + ticks;
-                if (accumulated < BerrybushRegrowTicks)
+                if (accumulated < 2 * world.DayTicks)
                 {
                     berrybushRegrowAccumulator[pos] = (int)Math.Min(accumulated, int.MaxValue);
                     continue;

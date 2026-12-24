@@ -113,11 +113,11 @@ namespace Blockiverse.WorldGen
                 if (best == int.MaxValue) return near;
                 sites.Add(name, feet, radius);
                 var stamp = new Stamp(world, feet);
-                stamp.Ground(sites, radius, name == WorldSites.Market);
+                stamp.Ground(sites, radius, name == WorldSites.Market, GradeLanding(world, name));
                 foreach (var plan in SettlementBuilding.All)
                 {
                     if (plan.Site != name) continue;
-                    plan.Register(sites, feet, radius);
+                    plan.Register(sites, feet, radius, world.TerrainRevision);
                     if (plan.IsHouse) stamp.House(plan);
                     if (plan.Kind == SettlementBuilding.Structure.Inn) stamp.Inn();
                 }
@@ -193,6 +193,9 @@ namespace Blockiverse.WorldGen
             }
         }
 
+        static bool GradeLanding(VoxelWorld world, string site) =>
+            site == WorldSites.Shelter && world.TerrainRevision == TerrainRevision.GradedSettlements;
+
         // A bounded, deterministic surface search. Keep existing structures, the spawn
         // supply area and riverbeds intact. A plank footbridge carries a path over water.
         static BlockPosition[] Trail(VoxelWorld world, WorldSites sites, BlockPosition spawn,
@@ -260,10 +263,14 @@ namespace Blockiverse.WorldGen
                 for (int i = 0; i < sites.Landmarks.Count; i++)
                 {
                     var site = sites.Landmarks[i];
-                    if (site.Underground || !site.Contains(x, z)) continue;
+                    bool graded = GradeLanding(world, site.Id);
+                    if (site.Underground || !site.Contains(x, z, graded ? 1 : 0)) continue;
                     if (site.Feet != from && site.Feet != to) return;
                     int dx = x - site.Feet.X, dz = z - site.Feet.Z;
-                    if (site.Id == WorldSites.Kiln ? Math.Abs(dx) > 2 || dz < 0 :
+                    // Reserve the level perimeter walk. The front doors serve
+                    // the lamp walk and the opposite pair meets the town trail.
+                    if (graded ? Math.Max(Math.Abs(dx), Math.Abs(dz)) <= site.Radius && (dx != 0 || dz < 0) :
+                        site.Id == WorldSites.Kiln ? Math.Abs(dx) > 2 || dz < 0 :
                         dz != 0 && (site.Id == WorldSites.Market ? Math.Abs(dx) != 4 : dx != 0)) return;
                     y = site.Feet.Y;
                     preserve = true;
@@ -367,13 +374,13 @@ namespace Blockiverse.WorldGen
             public void Put(int x, int y, int z, BlockId block) =>
                 world.SetBlock(new BlockPosition(origin.X + x, origin.Y + y, origin.Z + z), block, trackChange: false);
 
-            public void Ground(WorldSites sites, int radius, bool paved)
+            public void Ground(WorldSites sites, int radius, bool paved, bool levelLanding)
             {
                 for (int x = -radius - 2; x <= radius + 2; x++)
                 for (int z = -radius - 2; z <= radius + 2; z++)
                 {
                     int natural = sites.SurfaceY(origin.X + x, origin.Z + z) - origin.Y;
-                    int rim = Math.Max(0, Math.Max(Math.Abs(x), Math.Abs(z)) - radius);
+                    int rim = Math.Max(0, Math.Max(Math.Abs(x), Math.Abs(z)) - radius - (levelLanding ? 1 : 0));
                     int top = Math.Max(-1 - rim, Math.Min(-1 + rim, natural));
                     if (rim > 0 && natural == top) continue;
                     for (int y = Math.Min(natural, top - 2); y < top; y++) Put(x, y, z, B.CutstoneBlock);

@@ -61,7 +61,7 @@ namespace Blockiverse.WorldGen
         // Only a genuinely new world gets a supply pass, recorded as ordinary block edits.
         public VoxelWorld Generate() => Generate(TerrainRevision.Original);
         public VoxelWorld Generate(TerrainRevision revision) => GenerateCore(revision, newWorld: false);
-        public VoxelWorld GenerateNewWorld() => GenerateCore(TerrainRevision.SpacedVegetation, newWorld: true);
+        public VoxelWorld GenerateNewWorld() => GenerateCore(TerrainRevision.GradedSettlements, newWorld: true);
 
         VoxelWorld GenerateCore(TerrainRevision revision, bool newWorld)
         {

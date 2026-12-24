@@ -28,13 +28,13 @@ namespace Blockiverse.WorldGen
         public int HouseZ => Z + (Workshop ? Primary[0][3] == '+' ? 2 : 4 : 2);
         public int HouseDoorOffset => HouseZ > 0 ? -2 : 2;
 
-        // Keep the crossing clear from all four directions. The hearth is
-        // now inside the lodge. The lamp remains above the outer wall.
+        // A through aisle connects the three front lamp markers to the village
+        // trail on the opposite wall. Side approaches stay outside the lodge.
         public static readonly SettlementBuilding Lodge = new(WorldSites.Shelter, -4, -2, Structure.Lodge,
             B.WorkPlank, B.Air,
-            new[] { "###++####", "#.F..bTs#", "+.......+", "#.......#", "#P.....P#", "#f...RWf#", "###++####" },
-            new[] { "###++####", "#.F...Ts#", "+.......+", "#P......#", "#f.....P#", "#Tb..RWf#", "###++####" },
-            new[] { "###++####", "#.F...sT#", "+.......+", "#P.....P#", "#f.....f#", "#Ts..RWS#", "###++####" });
+            new[] { "###++####", "#.F..bTs#", "#.......#", "#.......#", "#P.....P#", "#f...RWf#", "###++####" },
+            new[] { "###++####", "#.F...Ts#", "#.......#", "#P......#", "#f.....P#", "#Tb..RWf#", "###++####" },
+            new[] { "###++####", "#.F...sT#", "#.......#", "#P.....P#", "#f.....f#", "#Ts..RWS#", "###++####" });
 
         // Two through walks at +/-4 flank a common room with a central
         // double door. Keep Owen's guest bed and kitchen against their old walls.
@@ -150,7 +150,7 @@ namespace Blockiverse.WorldGen
             throw Invalid($"missing job fixture {key}");
         }
 
-        public void Register(WorldSites sites, BlockPosition origin, int radius)
+        public void Register(WorldSites sites, BlockPosition origin, int radius, TerrainRevision revision)
         {
             // The site search guarantees a level, clear square. No seed
             // can clip an interior once its lot fits inside that square.
@@ -166,6 +166,13 @@ namespace Blockiverse.WorldGen
             for (int z = 0; z < Depth; z++)
             for (int x = 0; x < Primary[z].Length; x++)
                 if (Primary[z][x] == '+') sites.AddEntrance(origin + new BlockPosition(X + x, 0, Z + z));
+            // Pre-grade worlds replay their own tracked furnishings, including
+            // the former east/west public doors. Never refurnish a loaded slot.
+            if (Kind == Structure.Lodge && revision != TerrainRevision.GradedSettlements)
+            {
+                sites.AddEntrance(origin + new BlockPosition(X, 0, 0));
+                sites.AddEntrance(origin + new BlockPosition(X + Width - 1, 0, 0));
+            }
         }
 
         public void Furnish(VoxelWorld world, BlockPosition origin, int houseIndex)

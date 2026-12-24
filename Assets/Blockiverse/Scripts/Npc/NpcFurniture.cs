@@ -51,8 +51,7 @@ namespace Blockiverse.Npc
             if (clearance is < 2 or > 3 || !world.Contains(support)) return false;
             var floor = world.GetBlock(support);
             var definition = registry.Get(floor);
-            if (!definition.HasGroundCollider || !definition.IsSolid || definition.DecaysWithoutSupport ||
-                Furniture.IsWoodwork(floor) || floor == B.Campfire) return false;
+            if (!Furniture.CanStandOn(definition)) return false;
             for (int y = 0; y < clearance; y++)
             {
                 var cell = Offset(feet, 0, y, 0);
@@ -98,9 +97,12 @@ namespace Blockiverse.Npc
             foreach (var a in actors)
             {
                 if (a.Feet == cell || a.InteractionCell == cell) return true;
-                if (cell.X != a.x || cell.Z != a.z || cell.Y <= a.y) continue;
-                float height = NpcCatalog.Get(a.kind).Height * (a.young ? .62f : 1);
-                if (cell.Y < a.y + Math.Max(1, (int)Math.Ceiling(height))) return true;
+                if (cell.Y < a.y || Math.Abs(cell.X - a.x) > 1 || Math.Abs(cell.Z - a.z) > 1) continue;
+                float scale = a.young ? .62f : 1;
+                var shape = new NpcFootprint(a.kind, a.action);
+                if (cell.Y >= a.y + Math.Max(1, (int)Math.Ceiling(shape.Height * scale))) continue;
+                if (cell.X == a.x && cell.Z == a.z || a.kind.Animal() &&
+                    shape.OverlapsNeighbor(cell.X - a.x, cell.Z - a.z, a.facing, scale)) return true;
             }
             return false;
         }

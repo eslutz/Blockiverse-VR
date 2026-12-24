@@ -21,9 +21,8 @@ namespace Blockiverse.Npc
                     a.fedDay++;
                 if (!a.Tamed && day - a.fedDay > 3) { a.owner = null; a.feeds = 0; }
                 if (!a.Tamed || a.dueDay < 0 || day < a.dueDay || CountPets(false) >= NpcCatalog.MaxPets) continue;
-                var child = Add(a.kind, a.Home, 4);
+                var child = Add(a.kind, a.Home, 4, young: true);
                 if (child == null) continue;
-                child.young = true;
                 child.birthDay = day;
                 child.feeds = 2;
                 child.owner = a.owner;
@@ -62,7 +61,8 @@ namespace Blockiverse.Npc
                 uint roll = Roll(9301 + i, pet.id);
                 var probe = Offset(owner.Feet, (int)(roll % 13) - 6, 0, (int)(roll / 13 % 13) - 6);
                 if (!nav.FindConnectedFloor(probe, out var cell, occupied) || !UnseenSpawn(cell, owner, 4) ||
-                    !nav.Clear(cell, owner.Feet)) continue;
+                    !nav.Clear(cell, owner.Feet) ||
+                    !nav.TryFace(cell, pet.kind, pet.facing, out pet.facing, occupied, pet.young, pet.Feet)) continue;
                 occupied.Remove(pet.Feet);
                 pet.Feet = cell;
                 occupied.Add(cell);
@@ -229,8 +229,7 @@ namespace Blockiverse.Npc
                 distance = Distance2(q, threat);
             }
             if (best == bird.Feet) return false;
-            StepTo(bird, best, NpcAction.Retreat, 8);
-            return true;
+            return StepTo(bird, best, NpcAction.Retreat, 8);
         }
 
         // Choose a clump of forage, walk all the way to it, then stay for

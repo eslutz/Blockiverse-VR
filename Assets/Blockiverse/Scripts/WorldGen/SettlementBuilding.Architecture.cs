@@ -158,9 +158,7 @@ namespace Blockiverse.WorldGen
                 for (int y = 0; y < top; y++)
                 {
                     if (door && y < 2) continue;
-                    // A tall traveler may ascend one block onto the rear trail.
-                    if (door && lodge && (z == Depth - 1 || side) && y == 2) Put(y, B.Air);
-                    else if (lodge && x == 7 && z == 0 && y == 2) Put(y, B.LumenLamp);
+                    if (lodge && x == 7 && z == 0 && y == 2) Put(y, B.LumenLamp);
                     else if (post) Put(y, y == 0 && variant != 0 ? sill : trim);
                     else if ((y == 1 && window) || (y == 3 && door)) Put(y, B.ClearpaneGlass);
                     else if (y == 2 && (door || variant == 2)) Put(y, trim);

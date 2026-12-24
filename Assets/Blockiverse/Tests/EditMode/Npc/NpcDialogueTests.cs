@@ -180,17 +180,17 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(entry, Is.Not.Null);
                 Assert.That(entry.RecipeOutput, Is.EqualTo(recipe.Output.ItemId));
                 Assert.That(pin.TryToggleRecipe(entry.RecipeOutput), Is.True, entry.slug);
-                Assert.That(pin.PinnedOutputId, Is.EqualTo(entry.RecipeOutput));
-                Assert.That(pin.RequiredStation, Is.EqualTo(recipe.RequiredStation));
+                Assert.That(pin.Contains(entry.RecipeOutput), Is.True);
+                Assert.That(pin.Outputs[pin.Outputs.Count - 1], Is.EqualTo(recipe.Output.ItemId));
                 Assert.That(entry.subtitle, Is.EqualTo(Blockiverse.Survival.CraftingStationNames.DisplayName(recipe.RequiredStation)));
                 foreach (var cost in recipe.AggregatedIngredients)
                     Assert.That(entry.body, Does.Contain(Blockiverse.Survival.ItemRegistry.Default.Get(cost.ItemId).Name));
             }
-            var last = pin.PinnedOutputId;
+            var last = pin.Outputs.Count;
             foreach (var entry in book.entries.Where(x => x.Section != "Recipes"))
                 Assert.That(entry.RecipeOutput.IsNone, Is.True, entry.slug);
             Assert.That(pin.TryToggleRecipe(new ItemId("no_recipe")), Is.False);
-            Assert.That(pin.PinnedOutputId, Is.EqualTo(last));
+            Assert.That(pin.Outputs.Count, Is.EqualTo(last));
             foreach (var entry in book.entries)
                 foreach (string key in entry.related)
                     Assert.That(book.Find(key), Is.Not.Null, key);

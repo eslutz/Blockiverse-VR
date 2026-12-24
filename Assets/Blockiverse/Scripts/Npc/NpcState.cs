@@ -19,9 +19,11 @@ namespace Blockiverse.Npc
         public readonly float ForwardX, ForwardZ;
         public readonly Inventory Bag;
         public readonly bool Moving, Adult;
+        public readonly PlayerCapsule Capsule;
 
         public NpcPlayer(string key, BlockPosition feet, Inventory bag, int equippedSlot = -1,
-            float forwardX = 0, float forwardZ = 1, BlockPosition light = default, int emission = 0, bool moving = false, bool adult = false)
+            float forwardX = 0, float forwardZ = 1, BlockPosition light = default, int emission = 0, bool moving = false,
+            bool adult = false, PlayerCapsule? capsule = null)
         {
             Key = key;
             Feet = feet;
@@ -33,6 +35,7 @@ namespace Blockiverse.Npc
             Emission = Math.Clamp(emission, 0, NpcCatalog.MaxLight);
             Moving = moving;
             Adult = adult;
+            Capsule = capsule ?? new PlayerCapsule(feet.X + .5f, feet.Y, feet.Z + .5f, PlayerCapsule.StandingHeight);
         }
     }
 
@@ -176,6 +179,8 @@ namespace Blockiverse.Npc
         [NonSerialized] internal long separatedSince = -1;
         [NonSerialized] internal NpcNavigation.DaylightPath retreat;
         [NonSerialized] internal NpcNavigation.WalkRoute commute;
+        [NonSerialized] internal BlockPosition lastCell, routeGoal;
+        [NonSerialized] internal bool reversing;
 
         public BlockPosition Feet
         {
@@ -211,6 +216,8 @@ namespace Blockiverse.Npc
             actor.arrivedHome = false;
             actor.retreat = default;
             actor.commute = null;
+            actor.lastCell = actor.routeGoal = default;
+            actor.reversing = false;
             actor.separatedSince = -1;
             return actor;
         }

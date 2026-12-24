@@ -125,7 +125,7 @@ namespace Blockiverse.Npc
                     // The road warden walks out to the harbour on alternate days.
                     destination = PatrolStop(phase) switch
                     {
-                        0 => camp, 1 => HarbourPatrol(harbour, now) ? reedwater : village, 2 => market, _ => Offset(market, 0, 0, 5)
+                        0 => camp, 1 => HarbourPatrol(harbour, now, world.Calendar) ? reedwater : village, 2 => market, _ => Offset(market, 0, 0, 5)
                     };
                     atWork = NpcAction.Guard;
                     break;

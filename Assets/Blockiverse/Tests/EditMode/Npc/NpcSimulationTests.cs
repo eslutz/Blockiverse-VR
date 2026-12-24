@@ -395,6 +395,33 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(attackers.All(a => Distance2(a.Home, player) >= 144 && Distance2(a.Home, player) <= 1024), Is.True);
         }
 
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        public void DawnBirthUsesCurrentPlayerFootprintAndJuvenileScale(bool inCorner, bool playerMovedHome)
+        {
+            var parent = Actor(NpcKind.Tuftback, 4);
+            parent.Home = player;
+            parent.owner = Owner;
+            parent.feeds = 2;
+            parent.dueDay = 1;
+            // Two walls meet at the home cell. A calf fits with two clear
+            // exits, while an adult cannot turn its whole body in the corner.
+            for (int y = 0; inCorner && y < 2; y++)
+            {
+                world.SetBlock(Offset(player, 1, y, 0), BlockRegistry.Graystone, false);
+                world.SetBlock(Offset(player, 0, y, 1), BlockRegistry.Graystone, false);
+            }
+            Start(parent);
+            simulation.Advance(0, .8f, new[] { new NpcPlayer(Owner, Offset(player, -4, 0, 0), bag) });
+            if (!playerMovedHome) player = Offset(player, -4, 0, 0);
+            Tick(4, .2f);
+            var child = simulation.Actors.Single(a => a.young);
+            Assert.That(child.Feet, Is.Not.EqualTo(player));
+            if (!playerMovedHome) Assert.That(child.Feet, Is.EqualTo(parent.Home));
+            Assert.That(child.owner, Is.EqualTo(Owner));
+        }
+
         [Test]
         public void TwoDistinctFeedingDaysOwnershipAndDawnBirthSurviveReload()
         {

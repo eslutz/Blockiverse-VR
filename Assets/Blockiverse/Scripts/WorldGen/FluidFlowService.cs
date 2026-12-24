@@ -344,13 +344,24 @@ namespace Blockiverse.WorldGen
         {
             BlockPosition below = cell + Down;
             if (CanEnter(world, below)) return true;
-            if (Reach(world, below) &&
-                FluidBlocks.TryGetFamily(world.GetBlock(below), out var lower) && lower == family)
-                return false;
+            if (FeedsFall(world, family, cell, below)) return false;
             if (flowLevels.TryGetValue(cell, out int level) && level < 2)
                 return false;
 
             return SpreadMask(world, family, cell) != 0;
+        }
+
+        // A column of permanent lake cells is a reservoir, not a chute.
+        // Opening its bank at any depth must wake a feeder at that height.
+        // A midair source over its own falling flow still pours straight
+        // down. Reconstructing a save and processing a live edit agree.
+        bool FeedsFall(VoxelWorld world, FluidFamily family, BlockPosition cell, BlockPosition below)
+        {
+            if (!Reach(world, below)) return false;
+            var lower = world.GetBlock(below);
+            if (lower == FluidBlocks.FlowOf(family)) return true;
+            var source = FluidBlocks.SourceOf(family);
+            return lower == source && (!FluidBlocks.IsWater(family) || world.GetBlock(cell) != source);
         }
 
         // Keeps the simulation state in step with world edits (player edits, replicated deltas,
@@ -672,7 +683,6 @@ namespace Blockiverse.WorldGen
             // Fall first: pouring down resets the horizontal budget (§5.4 distances are
             // horizontal); the cell stays active to keep feeding the column.
             BlockPosition belowCell = cell + Down;
-            bool belowInBounds = Reach(world, belowCell);
             if (CanEnter(world, belowCell))
             {
                 world.SetBlock(belowCell, FluidBlocks.FlowOf(family));
@@ -681,12 +691,7 @@ namespace Blockiverse.WorldGen
                 return;
             }
 
-            // Feeding a column: while same-family fluid sits directly below, keep pouring into
-            // it instead of spreading sideways — a midair source makes a single falling column,
-            // not a fountain. Horizontal spread happens where the fluid rests on something else.
-            if (belowInBounds &&
-                FluidBlocks.TryGetFamily(world.GetBlock(belowCell), out FluidFamily belowFamily) &&
-                belowFamily == family)
+            if (FeedsFall(world, family, cell, belowCell))
             {
                 if (!acted)
                     familyActive.Remove(cell);

@@ -489,8 +489,7 @@ namespace Blockiverse.Npc
                 target = p;
             }
             if (target == default || !nav.Next(a.Feet, target, out var step, occupied)) return false;
-            StepTo(a, step, NpcAction.Retreat, 6);
-            return true;
+            return StepTo(a, step, NpcAction.Retreat, 6);
         }
 
         // Acquisition and the full warning use the same territory and sanctuary
@@ -560,7 +559,7 @@ namespace Blockiverse.Npc
                     (a.kind == NpcKind.Dunewheel && next.Y != a.y)) break;
                 if (next == p.Feet) return true;
                 if (occupied.Contains(next)) break;
-                StepTo(a, next, NpcAction.Strike, 8);
+                if (!StepTo(a, next, NpcAction.Strike, 8)) break;
             }
             return false;
         }
@@ -578,8 +577,16 @@ namespace Blockiverse.Npc
                 var q = Offset(from, (end.X - from.X) * t / length, (end.Y - from.Y) * t / length,
                     (end.Z - from.Z) * t / length);
                 if (!nav.Passable(q, NpcMotion.Glide) || LightAt(q) > NpcCatalog.Dark ||
-                    occupied.Contains(q) || sites.InSettlement(q)) return false;
-                if (q == end) break;
+                    sites.InSettlement(q)) return false;
+                // The warned contact is the target's upper body. Stop one
+                // cell short, as for a rush. A reservation there is expected,
+                // but a different creature in the way still blocks the dive.
+                if (q == end)
+                {
+                    if (occupied.Contains(q) && ActorOccupies(q)) return false;
+                    break;
+                }
+                if (occupied.Contains(q)) return false;
                 previous = q;
             }
             // Keep an exit for the recovery climb. A roof placed during the dive
@@ -591,7 +598,7 @@ namespace Blockiverse.Npc
                     LightAt(cell) <= NpcCatalog.Dark && !sites.InSettlement(cell))
                 { exit = true; break; }
             if (!exit) return false;
-            if (previous != from) StepTo(a, previous, NpcAction.Strike, 10);
+            if (previous != from && !StepTo(a, previous, NpcAction.Strike, 10)) return false;
             return Distance2(a.intent, p.Feet) == 0;
         }
 
@@ -621,7 +628,7 @@ namespace Blockiverse.Npc
                     int dx = Math.Sign(a.intent.X - a.x), dz = Math.Sign(a.intent.Z - a.z);
                     if (!nav.Step(a.Feet, dx, dz, out var next) || occupied.Contains(next) ||
                         LightAt(next) > NpcCatalog.Dark || sites.InSettlement(next)) return;
-                    StepTo(a, next, NpcAction.Strike, 8);
+                    if (!StepTo(a, next, NpcAction.Strike, 8)) return;
                 }
             }
             else

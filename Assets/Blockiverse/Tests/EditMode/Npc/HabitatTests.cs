@@ -85,6 +85,23 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(creature.action, Is.Not.EqualTo(NpcAction.Retreat));
         }
 
+        [TestCase(1)]
+        [TestCase(4)]
+        public void WarnedGlideTouchesTheTargetWithoutEnteringThePlayerBody(int distance)
+        {
+            Load(NpcKind.RiftSkimmer, distance);
+            sun.light = 3;
+            Tick(0);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Telegraph));
+            var warnedUntil = creature.warningEnd;
+            for (int tick = NpcSimulation.Period; tick <= warnedUntil; tick += NpcSimulation.Period)
+            {
+                Tick(tick);
+                Assert.That(player.Capsule.Intersects(creature.Feet), Is.False);
+            }
+            Assert.That(total, Is.EqualTo(NpcCatalog.Get(creature.kind).Damage));
+        }
+
         [TestCase(NpcKind.Rootlurker, 5)]
         [TestCase(NpcKind.Vaultback, 9)]
         public void BackingOutOfGuardTerritoryCancelsTheWarningAndGivesTimeToLeave(NpcKind kind, int range)

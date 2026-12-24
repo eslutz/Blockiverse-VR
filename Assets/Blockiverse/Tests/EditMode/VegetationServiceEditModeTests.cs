@@ -196,15 +196,15 @@ namespace Blockiverse.Tests.EditMode
             vegetation.TrackSapling(BasePos);
 
             // Stage 0 → 1
-            vegetation.TickSapling(world, 1200);
+            vegetation.TickSapling(world, world.GrowthIntervalTicks);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Sapling_S1));
 
             // Stage 1 → 2
-            vegetation.TickSapling(world, 1200);
+            vegetation.TickSapling(world, world.GrowthIntervalTicks);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Sapling_S2));
 
             // Stage 2 → full tree (sapling removed, logs placed)
-            vegetation.TickSapling(world, 1200);
+            vegetation.TickSapling(world, world.GrowthIntervalTicks);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.BranchwoodLog));
         }
 
@@ -215,7 +215,7 @@ namespace Blockiverse.Tests.EditMode
             vegetation.TrackSapling(BasePos);
             world.ClearChangedBlocks();
 
-            vegetation.TickSapling(world, 3600);
+            vegetation.TickSapling(world, 3 * world.GrowthIntervalTicks);
 
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.BranchwoodLog));
             Assert.That(HasChangedBlock(world, BasePos, BlockRegistry.BranchwoodLog), Is.True);
@@ -228,7 +228,7 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(BasePos, BlockRegistry.Sapling);
             vegetation.TrackSapling(BasePos);
 
-            vegetation.TickSapling(world, 1199);
+            vegetation.TickSapling(world, world.GrowthIntervalTicks - 1);
 
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Sapling));
         }
@@ -238,13 +238,13 @@ namespace Blockiverse.Tests.EditMode
         {
             world.SetBlock(BasePos, BlockRegistry.Sapling);
             vegetation.TrackSapling(BasePos);
-            vegetation.TickSapling(world, 700); // below the 1200-tick interval: progress only
+            vegetation.TickSapling(world, 700);
 
             var restored = new VegetationService();
             restored.RestoreSaplingProgress(vegetation.ExportSaplingProgress());
 
-            // 700 saved + 500 new = 1200 → the restored service advances exactly on schedule.
-            restored.TickSapling(world, 499);
+            // The interval includes the saved 700 ticks.
+            restored.TickSapling(world, world.GrowthIntervalTicks - 701);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Sapling));
             restored.TickSapling(world, 1);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Sapling_S1));
@@ -266,7 +266,7 @@ namespace Blockiverse.Tests.EditMode
             // harvested plant regrows.
             restored.TickWildRegrowth(world, currentTick: 1001);
             Assert.That(world.GetBlock(harvested), Is.EqualTo(BlockRegistry.Air));
-            restored.TickWildRegrowth(world, currentTick: 1000 + 100000);
+            restored.TickWildRegrowth(world, currentTick: 1000 + 4 * world.DayTicks);
             Assert.That(world.GetBlock(harvested), Is.EqualTo(BlockRegistry.Thornbrush));
         }
 
@@ -378,7 +378,7 @@ namespace Blockiverse.Tests.EditMode
         {
             world.SetBlock(BasePos, BlockRegistry.Sapling);
             vegetation.TrackSapling(BasePos);
-            vegetation.TickSapling(world, 1100);
+            vegetation.TickSapling(world, world.GrowthIntervalTicks - 100);
 
             // Re-scan mid-growth; accumulated ticks must survive.
             vegetation.ScanAndTrackSaplings(world);
@@ -394,12 +394,12 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(BasePos, BlockRegistry.Sapling);
             vegetation.TrackSapling(BasePos);
 
-            // 1700 = 1200 + 500 remainder
-            vegetation.TickSapling(world, 1700);
+            // Keep 500 ticks of progress beyond stage 1.
+            vegetation.TickSapling(world, world.GrowthIntervalTicks + 500);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Sapling_S1));
 
-            // Only 700 more needed (1200 - 500 remainder) to reach S2
-            vegetation.TickSapling(world, 700);
+            // Only the remaining ticks are needed to reach stage 2.
+            vegetation.TickSapling(world, world.GrowthIntervalTicks - 500);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Sapling_S2),
                 "TickSapling must carry over remainder ticks so the next stage uses the correct threshold.");
         }
@@ -412,7 +412,7 @@ namespace Blockiverse.Tests.EditMode
 
             world.SetBlock(BasePos, BlockRegistry.Sapling);
             vegetation.TrackSapling(BasePos);
-            vegetation.TickSapling(world, 3600); // 3 × 1200 ticks to reach S2 + grow
+            vegetation.TickSapling(world, 3 * world.GrowthIntervalTicks); // Three intervals to reach S2 + grow
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.BranchwoodLog),
                 "Sapling should grow into a tree using the biome-specified variant.");
         }
@@ -423,7 +423,7 @@ namespace Blockiverse.Tests.EditMode
             // No Configure call — resolver is null
             world.SetBlock(BasePos, BlockRegistry.Sapling);
             vegetation.TrackSapling(BasePos);
-            vegetation.TickSapling(world, 3600);
+            vegetation.TickSapling(world, 3 * world.GrowthIntervalTicks);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.BranchwoodLog));
         }
 
@@ -445,12 +445,12 @@ namespace Blockiverse.Tests.EditMode
 
             vegetation.MarkWildHarvest(BlockRegistry.Berrybush, BasePos, currentTick: 0);
 
-            // Berrybush delay = 48000; tick to just before — should not restore.
-            vegetation.TickWildRegrowth(world, 47999);
+            // Berrybush delay = two days; tick to just before — should not restore.
+            vegetation.TickWildRegrowth(world, 2 * world.DayTicks - 1);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Air));
 
             // Tick past delay — should restore.
-            vegetation.TickWildRegrowth(world, 48001);
+            vegetation.TickWildRegrowth(world, 2 * world.DayTicks + 1);
             Assert.That(world.GetBlock(BasePos), Is.EqualTo(BlockRegistry.Berrybush));
             Assert.That(vegetation.WildRegrowthQueueCount, Is.EqualTo(0));
         }

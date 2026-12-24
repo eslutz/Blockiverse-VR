@@ -147,6 +147,7 @@ namespace Blockiverse.Npc
             }
             if (best == int.MaxValue)
             {
+                RecordDuty(a, DutyReason.WorkstationOccupied, task.Station);
                 a.action = fleeing ? NpcAction.Warn : NpcAction.Idle;
                 a.nextMove = now + 28;
                 return;
@@ -158,15 +159,18 @@ namespace Blockiverse.Npc
 
             if (a.Feet != goal)
             {
-                if (Distance2(a.Feet, goal) > 16 && Commute(a, goal)) return;
+                if (!fleeing && (Distance2(a.Feet, goal) > 16 || a.stuck >= 2) && Commute(a, goal)) return;
                 // Porters and bakers carry their goods between buildings in daylight.
                 var gait = !fleeing && !Wet && a.kind is K.Porter or K.Baker && task.Action != NpcAction.Rest
                     ? NpcAction.Carry : NpcAction.Walk;
-                if (!Move(a, goal, gait, fleeing ? 8 : 12))
+                var outcome = TryMove(a, goal, gait, fleeing ? 8 : 12);
+                if (outcome == NpcNavigation.RouteResult.Deferred) return;
+                if (outcome != NpcNavigation.RouteResult.Step)
                 {
+                    RecordDuty(a, DutyReason.Obstructed, goal);
                     a.action = fleeing ? NpcAction.Warn : NpcAction.Watch;
                     a.facing = (byte)Facing(a.Feet, goal, a.facing);
-                    a.nextMove = now + 8 + a.id % 5;
+                    a.nextMove = Math.Max(a.nextMove, now + 8 + a.id % 5);
                 }
                 return;
             }

@@ -427,10 +427,13 @@ namespace Blockiverse.Tests.EditMode
             var a = preset.GenerateNewWorld();
             var sites = preset.Sites;
             Assert.That(sites.TryFind(WorldSites.Shelter, out var camp), Is.True);
-            var b = preset.Generate(TerrainRevision.SpacedVegetation);
+            var b = preset.Generate(a.TerrainRevision);
             Assert.That(preset.Sites.TryFind(WorldSites.Shelter, out var again), Is.True);
             Assert.That(again, Is.EqualTo(camp));
             Assert.That(preset.Sites.Trails.SelectMany(r => r), Is.EqualTo(sites.Trails.SelectMany(r => r)));
+            var arrival = sites.Trails.Single(road => road[^1] == camp);
+            Assert.That(arrival[^5], Is.EqualTo(Offset(camp, 0, 0, 4)));
+            Assert.That(arrival[^6], Is.EqualTo(Offset(camp, 0, 0, 5)));
             for (int i = 0; i < NpcSimulation.LightPathCount; i++)
             {
                 var marker = NpcQuestMarkers.Marker(camp, NpcQuest.Sundown, i);

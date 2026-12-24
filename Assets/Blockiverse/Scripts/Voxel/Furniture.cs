@@ -20,6 +20,45 @@ namespace Blockiverse.Voxel
         public static bool IsWoodwork(BlockId id) =>
             IsDoor(id) || IsSeat(id) || IsSurface(id) || id == B.WoodenBed || id == B.WoodenBedFoot;
 
+        // Unit vector from the lower cell toward its hinge. Adjacent leaves
+        // define the wall axis before jambs do, even when just one is open.
+        // Interior leaves in a longer run break ties on a fixed coordinate
+        // parity so one edit cannot rehinge distant doors in another chunk.
+        public static BlockPosition DoorHinge(VoxelWorld world, BlockRegistry registry, BlockPosition lower)
+        {
+            BlockId Neighbor(int x, int z)
+            {
+                var cell = lower + new BlockPosition(x, 0, z);
+                return world.Contains(cell) ? world.GetBlock(cell) : B.Air;
+            }
+
+            static int Leaf(BlockId id) => id == B.Doorleaf || id == B.DoorleafOpen ? 1 : 0;
+            int Jamb(BlockId id) => registry.Get(id).IsSolid && registry.Get(id).HasGroundCollider &&
+                !IsWoodwork(id) ? 1 : 0;
+            BlockId west = Neighbor(-1, 0), east = Neighbor(1, 0);
+            BlockId south = Neighbor(0, -1), north = Neighbor(0, 1);
+            int x = Leaf(west) + Leaf(east), z = Leaf(south) + Leaf(north);
+            bool alongZ = z != x ? z > x : Jamb(south) + Jamb(north) > Jamb(west) + Jamb(east);
+            BlockId low = alongZ ? south : west, high = alongZ ? north : east;
+            int sign = (Leaf(low) + Leaf(high)) switch
+            {
+                1 => Leaf(low) == 1 ? 1 : -1,
+                2 => ((alongZ ? lower.Z : lower.X) & 1) == 0 ? 1 : -1,
+                _ => Jamb(high) > Jamb(low) ? 1 : -1
+            };
+            return alongZ ? new BlockPosition(0, 0, sign) : new BlockPosition(sign, 0, 0);
+        }
+
+        // Block definitions are immutable. Classify once when the registry
+        // is constructed instead of walking every fixture list on every step.
+        internal static bool ClassifyWalkingSupport(BlockDefinition floor) =>
+            floor.HasGroundCollider && floor.IsSolid && !floor.DecaysWithoutSupport &&
+            floor.Category != BlockCategory.Station && !IsWoodwork(floor.Id) && !IsBed(floor.Id) &&
+            floor.Id != B.StorageCrate && floor.Id != B.PantryJar && floor.Id != B.ReedBasket &&
+            floor.Id != B.PondBasket && floor.Id != B.ToolRack;
+
+        public static bool CanStandOn(BlockDefinition floor) => floor.SupportsWalking;
+
         public static BlockId Toggle(BlockId id)
         {
             if (IsUpper(id)) return IsOpen(id) ? B.DoorleafUpper : B.DoorleafUpperOpen;

@@ -6,7 +6,6 @@ namespace Blockiverse.WorldGen
 {
     public sealed class VegetationService
     {
-        const int SaplingGrowthIntervalTicks = 1200;
         const int LeafDecayMaxDistance = 5;
         const int LeafDecayIntervalTicks = 120;
 
@@ -72,7 +71,7 @@ namespace Blockiverse.WorldGen
         /// <summary>§9.2 Needlebranch — the conifer of Pinewild.</summary>
         public void PlaceNeedlebranchTree(VoxelWorld world, BlockPosition basePos, bool trackChange = false)
         {
-            if (world.TerrainRevision == TerrainRevision.SpacedVegetation)
+            if (world.TerrainRevision != TerrainRevision.Original)
             {
                 PlaceTaperedNeedlebranch(world, basePos, trackChange);
                 return;
@@ -144,7 +143,7 @@ namespace Blockiverse.WorldGen
         /// <summary>§9.6 Frostbranch — the tall, sparse-crowned tree of Tundra.</summary>
         public void PlaceFrostbranchTree(VoxelWorld world, BlockPosition basePos, bool trackChange = false)
         {
-            if (world.TerrainRevision == TerrainRevision.SpacedVegetation)
+            if (world.TerrainRevision != TerrainRevision.Original)
             {
                 int height = TreeHeight(world, basePos, 4, 6, 5791);
                 if (!TrunkClear(world, basePos, height)) return;
@@ -423,7 +422,7 @@ namespace Blockiverse.WorldGen
                 }
 
                 int accumulated = kv.Value + ticks;
-                if (accumulated >= SaplingGrowthIntervalTicks)
+                if (accumulated >= world.GrowthIntervalTicks)
                     toAdvance.Add((kv.Key, accumulated));
                 else
                     toUpdate.Add((kv.Key, accumulated));
@@ -431,7 +430,7 @@ namespace Blockiverse.WorldGen
 
             foreach (var pos in toRemove)         saplingTicks.Remove(pos);
             foreach (var (pos, val) in toUpdate)  saplingTicks[pos] = val;
-            foreach (var (pos, accumulated) in toAdvance) AdvanceSapling(world, pos, accumulated - SaplingGrowthIntervalTicks);
+            foreach (var (pos, accumulated) in toAdvance) AdvanceSapling(world, pos, accumulated - world.GrowthIntervalTicks);
         }
 
         void AdvanceSapling(VoxelWorld world, BlockPosition pos, int remainder)
@@ -472,12 +471,12 @@ namespace Blockiverse.WorldGen
                     return;
                 }
 
-                if (remainder < SaplingGrowthIntervalTicks)
+                if (remainder < world.GrowthIntervalTicks)
                 {
                     saplingTicks[pos] = remainder;
                     return;
                 }
-                remainder -= SaplingGrowthIntervalTicks;
+                remainder -= world.GrowthIntervalTicks;
             }
         }
 
@@ -499,15 +498,14 @@ namespace Blockiverse.WorldGen
             }
         }
 
-        const long WildRegrowthRetryDelayTicks = SimulationTime.TicksPerDay;
-
         readonly List<WildRegrowthMarker> wildRegrowthQueue = new();
 
         // Call when a wild plant is harvested. currentTick is the absolute world time in ticks
         // (long, matching WorldTimeClock.TotalElapsedTicks).
-        public void MarkWildHarvest(BlockId blockId, BlockPosition position, long currentTick)
+        public void MarkWildHarvest(BlockId blockId, BlockPosition position, long currentTick,
+            WorldCalendar calendar = WorldCalendar.Dawn)
         {
-            int delay = WildRegrowthDelayTicks(blockId);
+            int delay = WildRegrowthDelayTicks(blockId, SimulationTime.DayTicks(calendar));
             if (delay <= 0) return;
             wildRegrowthQueue.Add(new WildRegrowthMarker(blockId, position, currentTick + delay));
         }
@@ -543,7 +541,7 @@ namespace Blockiverse.WorldGen
                     // Spot is unsupported (no ground below) — delay and retry.
                     wildRegrowthQueue[i] = new WildRegrowthMarker(
                         marker.BlockId, marker.Position,
-                        currentTick + WildRegrowthRetryDelayTicks,
+                        currentTick + world.DayTicks,
                         marker.AttemptsLeft - 1);
                 }
                 else
@@ -596,13 +594,12 @@ namespace Blockiverse.WorldGen
             wildRegrowthQueue.AddRange(markers);
         }
 
-        static int WildRegrowthDelayTicks(BlockId blockId)
+        static int WildRegrowthDelayTicks(BlockId blockId, int day)
         {
-            if (blockId == BlockRegistry.Berrybush)   return 2 * SimulationTime.TicksPerDay;
-            if (blockId == BlockRegistry.GrainStalk)  return 3 * SimulationTime.TicksPerDay;
-            if (blockId == BlockRegistry.Reedgrass)   return SimulationTime.TicksPerDay;
-            if (blockId == BlockRegistry.Thornbrush)  return 4 * SimulationTime.TicksPerDay;
-            return 2 * SimulationTime.TicksPerDay; // default 2 days for any other small plant
+            if (blockId == BlockRegistry.GrainStalk) return 3 * day;
+            if (blockId == BlockRegistry.Reedgrass) return day;
+            if (blockId == BlockRegistry.Thornbrush) return 4 * day;
+            return 2 * day;
         }
 
         // ── Leaf decay ───────────────────────────────────────────────────────

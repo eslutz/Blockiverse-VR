@@ -26,6 +26,41 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(-1, 2)]
+        [TestCase(1, 6)]
+        public void RestoredTuftbackTurnsClearOfTheWallAndReservesBothEnds(int side, int facing)
+        {
+            var sky = new Sky { Light = 15 };
+            var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 6401);
+            var sites = new WorldSites(16, new int[256]);
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            {
+                world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.MeadowTurf, false);
+                if (x == 8)
+                    for (int y = 1; y <= 3; y++) world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone, false);
+            }
+            var feet = new BlockPosition(8 + side, 1, 8);
+            var animal = new NpcActor { id = 1, kind = K.Tuftback, Feet = feet, Home = feet, facing = (byte)facing };
+            var save = new NpcSave { actors = new[] { animal }, nextId = 2, populated = true, nextSpawn = 80000 };
+            var nav = new NpcNavigation(world, BlockRegistry.Default);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var sim = new NpcSimulation(world, BlockRegistry.Default, sites, feet, sky, save);
+                var restored = sim.Actors[0];
+                Assert.That(restored.Feet, Is.EqualTo(feet));
+                Assert.That(restored.facing, Is.EqualTo(0).Or.EqualTo(4));
+                Assert.That(sim.ActorOccupies(Offset(feet, -side, 0, 0)), Is.False);
+                foreach (int z in new[] { -1, 1 })
+                {
+                    Assert.That(sim.ActorOccupies(Offset(feet, 0, 0, z)), Is.True);
+                    Assert.That(nav.Step(feet, 0, z, out var next) && nav.TryFace(next, K.Tuftback,
+                        restored.facing, out _), Is.True, "The wall has a connected exit.");
+                }
+                save = sim.Save();
+            }
+        }
+
         // A controlled upper bound on simultaneous updates. All 64 are on the
         // same walkable surface. Even the eight hunters can move on every tick.
         // Fixed light isolates AI and pathfinding from rendering and world light.

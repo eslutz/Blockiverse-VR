@@ -5,10 +5,81 @@ using B = Blockiverse.Voxel.BlockRegistry;
 
 namespace Blockiverse.Npc
 {
+    // Dimensions in metres, before the common juvenile scale is applied.
+    // A walking animal's capsule extends towards its muzzle on local +Z.
+    public readonly struct NpcFootprint
+    {
+        public readonly float Height, Radius, Length, Forward;
+        public bool Horizontal => Length > 0;
+
+        public NpcFootprint(NpcKind kind, NpcAction stance)
+        {
+            bool person = kind.Named() || kind.Worker();
+            var definition = NpcCatalog.Get(kind);
+            Height = definition.Height - (stance == NpcAction.Sit ? .35f : 0);
+            bool horizontal = definition.Front > 0 || !person && kind.Motion() == NpcMotion.Walk && Height >= .68f;
+            Radius = person ? .276f : Math.Clamp(Height * (horizontal ? .36f : .44f), .105f, .43f);
+            Length = definition.Front > 0 ? definition.Front + definition.Rear :
+                horizontal ? Math.Clamp(Height * 1.04f, .72f, 1.47f) : 0;
+            Forward = definition.Front > 0 ? (definition.Front - definition.Rear) * .5f :
+                horizontal ? Math.Min(.12f, Length * .1f) : 0;
+        }
+
+        public bool Overhangs(bool rear, float scale) =>
+            Horizontal && (Length * .5f + (rear ? -Forward : Forward)) * scale > .5f;
+
+        public static void Heading(int facing, out int x, out int z)
+        {
+            x = facing is 0 or 4 ? 0 : facing < 4 ? 1 : -1;
+            z = facing is 2 or 6 ? 0 : facing < 2 || facing > 6 ? 1 : -1;
+        }
+
+        public bool OverlapsNeighbor(int dx, int dz, byte facing, float scale)
+        {
+            if (!Horizontal || Math.Abs(dx) > 1 || Math.Abs(dz) > 1) return false;
+            Heading(facing, out int x, out int z);
+            return (Overhangs(false, scale) && (dx == 0 || dx == x) && (dz == 0 || dz == z)) ||
+                (Overhangs(true, scale) && (dx == 0 || dx == -x) && (dz == 0 || dz == -z));
+        }
+    }
+
     public sealed partial class NpcNavigation
     {
         readonly BlockPosition[] connected = new BlockPosition[128];
         readonly HashSet<BlockPosition> flood = new();
+
+        // A free foot cell is insufficient for a grazing animal. Check the
+        // neighbouring slabs crossed by its longitudinal capsule. Prefer the
+        // nearest clear heading to changing position.
+        public bool TryFace(BlockPosition at, NpcKind kind, byte requested, out byte result,
+            HashSet<BlockPosition> occupied = null, bool young = false, BlockPosition? leaving = null)
+        {
+            result = requested;
+            var shape = new NpcFootprint(kind, NpcAction.Idle);
+            float scale = young ? .62f : 1;
+            bool front = shape.Overhangs(false, scale), rear = shape.Overhangs(true, scale);
+            if (!front && !rear) return true;
+            var hinge = HingeAt(at);
+            bool Axis(int x, int z) => (x == 0 || Free(x, 0)) && (z == 0 || Free(0, z)) &&
+                (x == 0 || z == 0 || Free(x, z));
+            bool Free(int x, int z)
+            {
+                var p = Offset(at, x, 0, z);
+                return (hinge.X != x || hinge.Z != z) &&
+                    (leaving == p || occupied?.Contains(p) != true) && Open(p, out var foot) &&
+                    (foot == BlockRegistry.Air || !BlocksEdge(p, foot, -x, -z)) &&
+                    (shape.Height * scale <= 1 || Open(Offset(p, 0, 1, 0)));
+            }
+            for (int trial = 0; trial < 8; trial++)
+            {
+                int facing = (requested + ((trial & 1) == 0 ? -trial / 2 : (trial + 1) / 2)) & 7;
+                NpcFootprint.Heading(facing, out int dx, out int dz);
+                if (front && !Axis(dx, dz) || rear && !Axis(-dx, -dz)) continue;
+                result = (byte)facing;
+                return true;
+            }
+            return false;
+        }
 
         bool Liquid(BlockPosition cell, BlockId water) =>
             world.Contains(cell) && world.GetBlock(cell) == water;

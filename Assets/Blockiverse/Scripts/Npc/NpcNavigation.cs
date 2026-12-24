@@ -71,19 +71,27 @@ namespace Blockiverse.Npc
             return ((int)Math.Round(Math.Atan2(to.X - from.X, to.Z - from.Z) * 4 / Math.PI) + 8) % 8;
         }
 
-        bool Open(BlockPosition p)
+        bool Open(BlockPosition p) => Open(p, out _);
+
+        bool Open(BlockPosition p, out BlockId id)
         {
+            id = BlockRegistry.Air;
             if (!world.Contains(p)) return false;
-            var id = world.GetBlock(p);
-            return id == BlockRegistry.Air || (!FluidBlocks.IsFluid(id) &&
-                !registry.Get(id).HasGroundCollider && id != BlockRegistry.Campfire);
+            id = world.GetBlock(p);
+            return OpenBlock(id);
         }
 
-        public bool Walkable(BlockPosition p)
+        bool OpenBlock(BlockId id) =>
+            id == BlockRegistry.Air || (!FluidBlocks.IsFluid(id) &&
+                !registry.Get(id).HasGroundCollider && id != BlockRegistry.Campfire);
+
+        public bool Walkable(BlockPosition p) => Walkable(p, out _);
+
+        bool Walkable(BlockPosition p, out BlockId foot)
         {
-            if (p.Y < 1 || !Open(p) || !Open(Offset(p, 0, 1, 0))) return false;
-            var floor = world.GetBlock(Offset(p, 0, -1, 0));
-            return registry.Get(floor).HasGroundCollider && floor != BlockRegistry.Leafmoss;
+            if (!world.TryGetVerticalSpan(p, out var floor, out foot, out var head) ||
+                !OpenBlock(foot) || !OpenBlock(head)) return false;
+            return registry.Get(floor).SupportsWalking && floor != BlockRegistry.Leafmoss;
         }
 
         // A walkable voxel can be a narrow step between solid walls.
@@ -163,13 +171,19 @@ namespace Blockiverse.Npc
             return false;
         }
 
-        public bool Step(BlockPosition from, int dx, int dz, out BlockPosition next)
+        public bool Step(BlockPosition from, int dx, int dz, out BlockPosition next) =>
+            Step(from, HingeAt(from), dx, dz, out next);
+
+        bool Step(BlockPosition from, BlockPosition hinge, int dx, int dz, out BlockPosition next)
         {
             next = Offset(from, dx, 0, dz);
             if (Math.Abs(dx) + Math.Abs(dz) != 1) return false;
-            if (Walkable(next)) return true;
-            if (CanOpenEntrance != null && CanOpenEntrance(next) &&
-                registry.Get(world.GetBlock(Offset(next, 0, -1, 0))).HasGroundCollider) return true;
+            if (hinge.X == dx && hinge.Z == dz) return false;
+            bool walkable = Walkable(next, out var foot);
+            if (foot != BlockRegistry.Air && BlocksEdge(next, foot, -dx, -dz)) return false;
+            if (walkable) return true;
+            if (next.Y > 0 && foot == BlockRegistry.Doorleaf && CanOpenEntrance != null && CanOpenEntrance(next) &&
+                registry.Get(world.GetBlock(Offset(next, 0, -1, 0))).SupportsWalking) return true;
             if (Open(Offset(from, 0, 2, 0)) && Walkable(Offset(next, 0, 1, 0)))
             {
                 next = Offset(next, 0, 1, 0);
@@ -178,6 +192,24 @@ namespace Blockiverse.Npc
             if (!Open(Offset(next, 0, 1, 0))) return false;
             next = Offset(next, 0, -1, 0);
             return Walkable(next);
+        }
+
+        // The thin collider and interaction mesh occupy only the hinged edge
+        // after opening. The shared centre of a pair stays traversable.
+        BlockPosition HingeAt(BlockPosition at) =>
+            world.Contains(at) ? HingeAt(at, world.GetBlock(at)) : default;
+
+        BlockPosition HingeAt(BlockPosition at, BlockId block)
+        {
+            if (block != BlockRegistry.DoorleafOpen && (block != BlockRegistry.Doorleaf ||
+                CanOpenEntrance == null || !CanOpenEntrance(at))) return default;
+            return Furniture.DoorHinge(world, registry, at);
+        }
+
+        bool BlocksEdge(BlockPosition at, BlockId block, int dx, int dz)
+        {
+            var hinge = HingeAt(at, block);
+            return hinge.X == dx && hinge.Z == dz;
         }
 
         // Supercover ray between cell centres. Check both sides of a corner:
@@ -258,6 +290,9 @@ namespace Blockiverse.Npc
                     step = n.first;
                     if (light == null ? score == 0 : score <= NpcCatalog.Dark) break;
                 }
+                // Edges share the origin's hinge for this decision. Avoid
+                // probing it for every direction or for closed search nodes.
+                var hinge = motion == NpcMotion.Walk ? HingeAt(n.cell) : default;
                 for (int i = 0; i < choices; i++)
                 {
                     // Local searches run entirely within one decision. A level
@@ -272,9 +307,15 @@ namespace Blockiverse.Npc
                         var level = Offset(n.cell, Dx[i], 0, Dz[i]);
                         at = level;
                         known = visited.TryGetValue(level, out old);
-                        if (!known)
+                        if (known)
                         {
-                            if (!Step(n.cell, Dx[i], Dz[i], out at)) continue;
+                            if (nodes[old].slot < 0 || nodes[old].cost <= n.cost + 10) continue;
+                            if (hinge.X == Dx[i] && hinge.Z == Dz[i] ||
+                                BlocksEdge(level, world.GetBlock(level), -Dx[i], -Dz[i])) continue;
+                        }
+                        else
+                        {
+                            if (!Step(n.cell, hinge, Dx[i], Dz[i], out at)) continue;
                             if (at != level) known = visited.TryGetValue(at, out old);
                         }
                     }

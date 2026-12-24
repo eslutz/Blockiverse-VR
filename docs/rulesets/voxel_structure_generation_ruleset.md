@@ -40,7 +40,7 @@ WORLD_MIN_Y = 0;
 WORLD_MAX_Y = 255;
 SEA_LEVEL = 96;
 TICKS_PER_SECOND = 20;
-TICKS_PER_DAY = 24000;
+TICKS_PER_DAY = 38400; // New worlds. Loaded legacy worlds retain 24,000.
 ```
 
 Canonical biome IDs:

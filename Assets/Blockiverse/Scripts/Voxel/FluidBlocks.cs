@@ -36,6 +36,14 @@ namespace Blockiverse.Voxel
 
         public static int TickCadence(FluidFamily family) => TickCadenceByFamily[(int)family];
 
+        public static bool IsWater(FluidFamily family) =>
+            family == FluidFamily.Freshwater || family == FluidFamily.Brine;
+
+        // Geometric contact only. Drinking, flow paths, reactions and save
+        // identity continue to use the original family of each cell.
+        public static bool SharesSurface(FluidFamily a, FluidFamily b) =>
+            a == b || IsWater(a) && IsWater(b);
+
         public static bool IsSource(BlockId id) =>
             id == BlockRegistry.Freshwater || id == BlockRegistry.Brine || id == BlockRegistry.Emberflow;
 

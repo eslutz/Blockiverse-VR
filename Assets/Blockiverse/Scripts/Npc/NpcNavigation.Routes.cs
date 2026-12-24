@@ -144,9 +144,10 @@ namespace Blockiverse.Npc
                     planning = null;
                     return;
                 }
+                var hinge = HingeAt(n.cell);
                 for (int i = 0; i < 4; i++)
                 {
-                    if (!Step(n.cell, Dx[i], Dz[i], out var at) || at == planning.avoid) continue;
+                    if (!Step(n.cell, hinge, Dx[i], Dz[i], out var at) || at == planning.avoid) continue;
                     // A person ahead can move before we arrive. Prefer the
                     // clear lane when one exists, but keep the crossing usable.
                     int cost = n.cost + 10 + Math.Abs(n.cell.Y - at.Y) * 3 + (occupied.Contains(at) ? 20 : 0);
@@ -256,11 +257,19 @@ namespace Blockiverse.Npc
                 trip.avoid = step;
                 return true;
             }
+            if (RepeatingApproach(actor, destination, step)) return true;
+            if (!StepTo(actor, step, NpcAction.Walk, 10))
+            {
+                trip.left = 0;
+                trip.avoid = step;
+                sample.BlockedPaths++;
+                RecordDuty(actor, DutyReason.Obstructed, step);
+                return true;
+            }
             trip.waits = 0;
             trip.avoid = default;
             trip.left--;
             trip.from = step;
-            StepTo(actor, step, NpcAction.Walk, 10);
             return true;
         }
     }

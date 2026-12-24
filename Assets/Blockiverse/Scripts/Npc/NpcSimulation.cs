@@ -29,6 +29,7 @@ namespace Blockiverse.Npc
         readonly List<NpcActor> actors = new(NpcCatalog.MaxActors);
         readonly Dictionary<string, NpcProfile> profiles = new(StringComparer.Ordinal);
         readonly HashSet<BlockPosition> occupied = new();
+        readonly HashSet<BlockPosition> reservedBodies = new();
         readonly Dictionary<BlockPosition, int> lightCache = new(640);
         readonly Dictionary<string, BlockPosition> noise = new(StringComparer.Ordinal);
         readonly Dictionary<string, long> noiseExpiry = new(StringComparer.Ordinal);
@@ -109,6 +110,8 @@ namespace Blockiverse.Npc
                 a.target = null;
                 a.warningEnd = a.nextMove = a.nextDecision = 0;
                 a.darkSince = -1;
+                if (a.kind.Animal() && world.Contains(a.Feet))
+                    nav.TryFace(a.Feet, a.kind, a.facing, out a.facing, occupied, a.young);
                 actors.Add(a);
                 occupied.Add(a.Feet);
             }
@@ -269,6 +272,13 @@ namespace Blockiverse.Npc
             noiseExpiry[key] = now + 40;
         }
 
+        void RefreshOccupied()
+        {
+            occupied.Clear();
+            foreach (var cell in reservedBodies) occupied.Add(cell);
+            foreach (var actor in actors) occupied.Add(actor.Feet);
+        }
+
         public bool Advance(long tick, float normalizedTime, IReadOnlyList<NpcPlayer> observations)
         {
             if (tick < nextUpdate) return false;
@@ -276,15 +286,21 @@ namespace Blockiverse.Npc
             now = tick;
             nextUpdate = tick + Period;
             players = observations ?? Array.Empty<NpcPlayer>();
+            reservedBodies.Clear();
+            for (int i = 0; i < players.Count; i++)
+            {
+                reservedBodies.Add(players[i].Feet);
+                players[i].Capsule.ReserveForWalking(reservedBodies);
+            }
             lightCache.Clear();
             searches = 0;
             bool dawn = populated && WorldConstants.IsNight(phase) && WorldConstants.IsDay(normalizedTime);
             phase = normalizedTime;
+            // Both population and dawn births can add actors before our
+            // regular movement pass. Use this tick's observer positions.
+            if (!populated || dawn) RefreshOccupied();
             if (!populated)
             {
-                // Initial settlement placement uses the same occupied-cell
-                // exclusion as later wildlife spawns and navigation.
-                for (int i = 0; i < players.Count; i++) occupied.Add(players[i].Feet);
                 Populate();
                 populated = true;
             }
@@ -309,12 +325,10 @@ namespace Blockiverse.Npc
                         actors.RemoveAt(i);
                 }
             }
-            occupied.Clear();
-            foreach (var a in actors) occupied.Add(a.Feet);
+            RefreshOccupied();
             for (int i = 0; i < players.Count; i++)
             {
                 var player = players[i];
-                occupied.Add(player.Feet);
                 if (Profile(player.Key) is { } p)
                 {
                     p.lastSeenTick = now;
@@ -387,14 +401,18 @@ namespace Blockiverse.Npc
                     continue;
                 }
                 if (!nav.Passable(a.Feet, a.kind.Motion()) && !Relocate(a, a.Feet, 3)) continue;
-                if (a.kind.Animal()) Tend(a, near);
+                if (a.kind.Animal())
+                {
+                    Tend(a, near);
+                    nav.TryFace(a.Feet, a.kind, a.facing, out a.facing, occupied, a.young);
+                }
                 else Routine(a, near);
             }
             sample.QueuedPaths = roads?.QueueDepth ?? 0;
             return true;
         }
 
-        NpcActor Add(NpcKind kind, BlockPosition near, int radius = 3, bool pasture = false)
+        NpcActor Add(NpcKind kind, BlockPosition near, int radius = 3, bool pasture = false, bool young = false)
         {
             if (actors.Count >= NpcCatalog.MaxActors) return null;
             BlockPosition feet = near;
@@ -405,12 +423,14 @@ namespace Blockiverse.Npc
             else if (occupied.Contains(feet) || !nav.Passable(feet, kind.Motion())) return null;
             var a = new NpcActor
             {
-                id = nextId++, kind = kind, Feet = feet, Home = feet, pasture = pasture, hp = NpcCatalog.Get(kind).Health,
+                id = nextId++, kind = kind, Feet = feet, Home = feet, pasture = pasture, young = young,
+                hp = NpcCatalog.Get(kind).Health,
                 variant = (byte)(DeterministicHash.Hash(world.Seed, feet.X, feet.Y, feet.Z, 7124) % kind.AppearanceCount())
             };
             if (kind.Worker()) a.variant = LocalAppearance(a, a.variant);
             InitializeWork(a);
             if (kind.Animal() || kind.Hostile()) a.facing = InitialHeading(kind, feet);
+            if (kind.Animal() && !nav.TryFace(feet, kind, a.facing, out a.facing, occupied, a.young)) return null;
             actors.Add(a);
             occupied.Add(feet);
             return a;
@@ -524,6 +544,8 @@ namespace Blockiverse.Npc
                 if (NearAny(a.Feet, NpcCatalog.UnseenRadius) || !nav.FindFloor(at, radius, out p, occupied) ||
                     !OutsideEveryView(p)) return false;
             }
+            if (reservedBodies.Contains(p) || a.kind.Animal() &&
+                !nav.TryFace(p, a.kind, a.facing, out a.facing, occupied, a.young, a.Feet)) return false;
             a.furniture = 0;
             occupied.Remove(a.Feet);
             a.Feet = p;
@@ -548,7 +570,7 @@ namespace Blockiverse.Npc
                 if (at == next) open = true;
             }
             if (!open) return false;
-            StepTo(a, next, NpcAction.Retreat, duration);
+            if (!StepTo(a, next, NpcAction.Retreat, duration)) return false;
             a.retreat.Consume();
             return true;
         }
@@ -595,13 +617,50 @@ namespace Blockiverse.Npc
                 a.action = NpcAction.Hesitate;
                 return NpcNavigation.RouteResult.Waiting;
             }
+            if (!escape && (a.kind.Worker() || a.kind.Named()) && RepeatingApproach(a, goal, next))
+                return NpcNavigation.RouteResult.Obstructed;
             if (escape) a.retreat = nav.Continuation;
-            StepTo(a, next, action, duration);
-            return a.Feet == next ? NpcNavigation.RouteResult.Step : NpcNavigation.RouteResult.Obstructed;
+            return StepTo(a, next, action, duration) ? NpcNavigation.RouteResult.Step : NpcNavigation.RouteResult.Obstructed;
         }
 
-        void StepTo(NpcActor a, BlockPosition next, NpcAction action, int duration)
+        // Both local walks and sliced commutes can lose the same approach
+        // when a fixture or another occupant blocks a planned step. A single
+        // reversal can be legitimate. A second one at the same goal must wait.
+        bool RepeatingApproach(NpcActor actor, BlockPosition goal, BlockPosition next)
         {
+            bool returning = actor.routeGoal == goal && actor.lastCell == next && now - actor.lastMoved <= 60;
+            actor.routeGoal = goal;
+            if (actor.reversing && returning)
+            {
+                actor.action = NpcAction.Watch;
+                actor.stuck++;
+                actor.nextMove = now + 32;
+                sample.BlockedPaths++;
+                RecordDuty(actor, DutyReason.Obstructed, next);
+                if (actor.commute is { } route)
+                {
+                    route.left = 0;
+                    route.avoid = next;
+                    route.retry = actor.nextMove;
+                }
+                return true;
+            }
+            actor.reversing = returning;
+            return false;
+        }
+
+        // A planned step can still fail on the live body, stance or door.
+        // Yielding must also leave the former cell clear for the next walker.
+        bool StepTo(NpcActor a, BlockPosition next, NpcAction action, int duration, bool yielding = false)
+        {
+            byte facing = (byte)Facing(a.Feet, next, a.facing);
+            if (occupied.Contains(next) || reservedBodies.Contains(next) || a.kind.Animal() &&
+                !nav.TryFace(next, a.kind, facing, out facing, occupied, a.young, yielding ? null : a.Feet))
+            {
+                a.action = NpcAction.Watch;
+                a.nextMove = now + Period;
+                return false;
+            }
             // Search never mutates the world. Open both panels through the
             // host only at the threshold and verify the live result before entry.
             if ((a.kind.Named() || a.kind.Worker()) && world.GetBlock(next) == BlockRegistry.Doorleaf &&
@@ -610,17 +669,19 @@ namespace Blockiverse.Npc
             {
                 a.action = NpcAction.Watch;
                 a.nextMove = now + duration;
-                return;
+                return false;
             }
             a.furniture = 0;
+            a.lastCell = a.Feet;
             occupied.Remove(a.Feet);
             occupied.Add(next);
-            a.facing = (byte)Facing(a.Feet, next, a.facing);
+            a.facing = facing;
             a.Feet = next;
             a.action = action;
             a.lastMoved = now;
             a.nextMove = now + duration;
             a.stuck = 0;
+            return true;
         }
     }
 }

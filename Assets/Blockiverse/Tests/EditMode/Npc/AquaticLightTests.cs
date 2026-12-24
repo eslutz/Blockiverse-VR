@@ -28,7 +28,7 @@ namespace Blockiverse.Tests.EditMode
                 var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
                 var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
                 runtime.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
-                    preset.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                    preset.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalGradedSettlements,
                     preset.ContainerLoot, preset.Sites));
                 var sim = new NpcSimulation(runtime.World, runtime.Registry, runtime.Sites, settings.SpawnPosition, runtime);
                 sim.Advance(0, clock.NormalizedTime, Array.Empty<NpcPlayer>());
