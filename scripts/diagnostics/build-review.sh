@@ -5,7 +5,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 [ -z "$(git status --porcelain)" ] || { echo "Commit first, so the build matches a commit."; git status --short; exit 1; }
-APK=${1:-Builds/Android}/review-$(git rev-parse --short=8 HEAD).apk
+APK=${1:-Builds/Android}/$(git rev-parse --short=8 HEAD)-review.apk
 mkdir -p TestResults/Diagnostics
 bash scripts/unity/build-development-apk.sh "$APK" --review > TestResults/Diagnostics/build-review.log 2>&1 ||
   { tail -20 TestResults/Diagnostics/build-review.log; exit 1; }
