@@ -21,6 +21,8 @@ namespace Blockiverse.Gameplay
         // Eyes sit either side of the head, and the near plane ahead of it.
         const float SeedMargin = .5f;
         const int Cells = 4096;
+        /// <summary>How far the walk goes. Farther chunks count as reached: the camera's far plane is nearer.</summary>
+        public const int RangeChunks = 34;
 
         // Pairs share an axis, so face ^ 1 is the opposite side.
         static readonly int[] StepX = { 1, -1, 0, 0, 0, 0 };
@@ -48,6 +50,9 @@ namespace Blockiverse.Gameplay
         {
             if (!world.ChunkPaletteMatches(chunk, id => registry.Get(id).OccludesFaces)) return Open;
             int x0 = chunk.X * chunkSize, y0 = chunk.Y * chunkSize, z0 = chunk.Z * chunkSize;
+            // Solid ground is the most common chunk of all, and its palette already says so.
+            if (world.Contains(new BlockPosition(x0, y0, z0)) && world.Contains(new BlockPosition(x0 + 15, y0 + 15, z0 + 15)) &&
+                !world.ChunkPaletteMatches(chunk, id => !registry.Get(id).OccludesFaces)) return 0;
             int free = 0;
             for (int i = 0; i < Cells; i++)
             {
@@ -103,18 +108,27 @@ namespace Blockiverse.Gameplay
         public void ForgetColumn(int x, int z) => columns.Remove((x, z));
         public void Clear() => columns.Clear();
 
+        /// <summary>The chunks a walk from this eye starts in. The answer only depends on these.</summary>
+        public void EyeChunks(Vector3 eye, out Vector3Int low, out Vector3Int high)
+        {
+            low = new Vector3Int(Chunk(eye.x - SeedMargin), Mathf.Clamp(Chunk(eye.y - SeedMargin), -1, layers), Chunk(eye.z - SeedMargin));
+            high = new Vector3Int(Chunk(eye.x + SeedMargin), Mathf.Clamp(Chunk(eye.y + SeedMargin), -1, layers), Chunk(eye.z + SeedMargin));
+        }
+
         /// <summary>Walks outward from the eye. <see cref="Reached"/> answers from the last walk.</summary>
         public void Walk(Vector3 eye)
         {
-            int ax = Chunk(eye.x - SeedMargin), bx = Chunk(eye.x + SeedMargin);
-            int az = Chunk(eye.z - SeedMargin), bz = Chunk(eye.z + SeedMargin);
             // One open layer below and one above the world, for an eye outside it.
-            int ay = Mathf.Clamp(Chunk(eye.y - SeedMargin), -1, layers), by = Mathf.Clamp(Chunk(eye.y + SeedMargin), -1, layers);
+            EyeChunks(eye, out var low, out var high);
+            int ax = low.x, ay = low.y, az = low.z, bx = high.x, by = high.y, bz = high.z;
             int maxX = bx, maxZ = bz;
+            // Paths only lead away from the eye, so nothing inside the range is missed by stopping there.
+            int lowX = ax - RangeChunks, highX = bx + RangeChunks, lowZ = az - RangeChunks, highZ = bz + RangeChunks;
             minX = ax;
             minZ = az;
             foreach (var key in columns.Keys)
             {
+                if (key.x < lowX || key.x > highX || key.z < lowZ || key.z > highZ) continue;
                 minX = Math.Min(minX, key.x);
                 minZ = Math.Min(minZ, key.z);
                 maxX = Math.Max(maxX, key.x);
@@ -127,7 +141,11 @@ namespace Blockiverse.Gameplay
             else Array.Clear(grid, 0, grid.Length);
             if (entered.Length < count) entered = new byte[count];
             else Array.Clear(entered, 0, entered.Length);
-            foreach (var pair in columns) grid[pair.Key.x - minX + (pair.Key.z - minZ) * width] = pair.Value;
+            foreach (var pair in columns)
+            {
+                int x = pair.Key.x - minX, z = pair.Key.z - minZ;
+                if (x >= 0 && x < width && z >= 0 && z < depth) grid[x + z * width] = pair.Value;
+            }
 
             int head = 0, tail = 0;
             // Bit 6 marks an eye chunk. Bit 7 marks a chunk waiting in the queue.

@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    public sealed class VoxelWorldRenderer : MonoBehaviour, Blockiverse.Networking.IVoxelWorldRenderer
+    public sealed partial class VoxelWorldRenderer : MonoBehaviour, Blockiverse.Networking.IVoxelWorldRenderer
     {
         const int LargeDirtyRebuildWarningThreshold = 2 * DefaultVisualRebuildBudget;
         double nextRebuildWarning;
@@ -212,6 +212,7 @@ namespace Blockiverse.Gameplay
             skyLight = sharedSkyLight ?? new VoxelSkyLightMap(world, registry);
             emitterIndex = sharedEmitters ?? new VoxelEmitterIndex(world, registry);
             rebuildQueue = new ChunkRebuildQueue(world, skyLight, emitterIndex);
+            ResetVisibility();
 
             // The new world is not walkable until either RebuildAll (synchronous) or
             // RebuildSpawnRegion (deferred) bakes its collision; gate consumers on that.
@@ -403,6 +404,7 @@ namespace Blockiverse.Gameplay
         int RebuildChunk(ChunkCoordinate chunk)
         {
             using ProfilerMarker.AutoScope scope = RebuildChunkMarker.Auto();
+            RecordOpenings(chunk);
 
             if (world.IsChunkEmpty(chunk))
             {
@@ -463,6 +465,7 @@ namespace Blockiverse.Gameplay
 
             UpdateFluidChunkMesh(chunk, chunkObject, fluidData);
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData);
+            ShowOrHide(chunk, chunkObject.GetComponent<VoxelChunkTarget>(), force: true);
 
             int previousTriangleCount = chunkTriangleCounts.TryGetValue(chunk, out int existingTriangleCount)
                 ? existingTriangleCount
@@ -677,6 +680,7 @@ namespace Blockiverse.Gameplay
             // The teleport ray ignores this layer and lands on the ground beneath (§4a.4).
             foliageTargetMeshes[chunk] = new Mesh { name = $"Chunk {chunk} Plant Targets" };
             foliageObjects[chunk] = foliageObject;
+            chunkObject.GetComponent<VoxelChunkTarget>().FoliageRenderer = renderer;
             return foliageObject;
         }
 
@@ -720,6 +724,7 @@ namespace Blockiverse.Gameplay
             ConfigureTeleportationArea(fluidObject, collider);
 
             fluidObjects.Add(chunk, fluidObject);
+            chunkObject.GetComponent<VoxelChunkTarget>().FluidRenderer = renderer;
             return fluidObject;
         }
 
@@ -743,6 +748,7 @@ namespace Blockiverse.Gameplay
                 ReleaseChunkObject(chunk);
             }
             rebuildQueue?.ForgetColumn(chunkX, chunkZ);
+            ForgetOpenings(chunkX, chunkZ);
             // Neighbours still loaded were meshed with their shared faces culled against this
             // column, and may carry light from its emitters. Rebuild them against what remains;
             // MarkColumn skips this column now that it is gone.
@@ -801,6 +807,7 @@ namespace Blockiverse.Gameplay
                 }
 
                 chunkObjects.Remove(chunk);
+                chunkTargets.Remove(chunk);
             }
 
             pendingColliderRebuilds.Remove(chunk);
@@ -963,6 +970,7 @@ namespace Blockiverse.Gameplay
             ConfigureTeleportationArea(chunkObject, chunkCollider);
 
             chunkObjects.Add(chunk, chunkObject);
+            chunkTargets.Add(chunk, target);
             return chunkObject;
         }
 
@@ -1048,6 +1056,7 @@ namespace Blockiverse.Gameplay
             }
 
             chunkObjects.Clear();
+            chunkTargets.Clear();
             fluidObjects.Clear();
             foliageObjects.Clear();
             chunkTriangleCounts.Clear();
@@ -1074,6 +1083,10 @@ namespace Blockiverse.Gameplay
         VoxelWorld world;
         internal VoxelWorld World => world;
         internal MeshRenderer SurfaceRenderer { get; set; }
+        internal MeshRenderer FluidRenderer { get; set; }
+        internal MeshRenderer FoliageRenderer { get; set; }
+        internal bool SurfaceHidden { get; set; }
+        internal bool FoliageHidden { get; set; }
 
         public void Configure(VoxelWorld voxelWorld)
         {
