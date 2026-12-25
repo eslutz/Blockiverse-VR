@@ -113,12 +113,58 @@ namespace Blockiverse.UI
             };
             // One row a frame, so late frames can be compared with the ones on time.
             public static readonly string[] Extra = { "interval", "main", "mainWait", "render", "cpu", "gpu",
-                "visualQueue", "colliderQueue", "rebuilt", "cooked", "columns" };
+                "visualQueue", "colliderQueue", "rebuilt", "cooked", "columns", "terrainMesh", "terrainCollision", "terrainColumns" };
             readonly float[] rows = new float[8192 * (Extra.Length + Names.Length)];
             int row;
             readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
             readonly List<ProfilerRecorderSample> samples = new(8192);
             readonly float[] duration = new float[8192];
+
+            // The way of recording that worked on one machine recorded nothing on the headset. Try a
+            // few on something that runs every frame, and use the first that sees it.
+            static readonly ProfilerRecorderOptions[] Ways =
+            {
+                ProfilerRecorderOptions.Default | ProfilerRecorderOptions.StartImmediately | ProfilerRecorderOptions.CollectOnlyOnCurrentThread,
+                ProfilerRecorderOptions.Default | ProfilerRecorderOptions.StartImmediately,
+                ProfilerRecorderOptions.Default
+            };
+            int way;
+
+            public IEnumerator ChooseWay()
+            {
+                for (int i = 0; i < Ways.Length; i++)
+                {
+                    long seen = 0;
+                    using (var probe = Start("PlayerLoop", i))
+                        for (int frame = 0; frame < 20; frame++)
+                        {
+                            yield return null;
+                            seen = Math.Max(seen, probe.Valid ? probe.LastValue : 0);
+                        }
+                    Debug.Log($"[ReviewRoute] recorder {i}: {seen} ns");
+                    if (seen <= 0) continue;
+                    way = i;
+                    break;
+                }
+            }
+
+            static ProfilerRecorder Start(string name, int way)
+            {
+                // Find the marker's own category. A name alone can match a recorder that stays silent.
+                var category = ProfilerCategory.Scripts;
+                var handles = new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
+                Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(handles);
+                foreach (var handle in handles)
+                {
+                    var found = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(handle);
+                    if (found.Name != name) continue;
+                    category = found.Category;
+                    break;
+                }
+                var recorder = new ProfilerRecorder(category, name, 8192, Ways[way]);
+                if (recorder.Valid && !recorder.IsRunning) recorder.Start();
+                return recorder;
+            }
 
             public void Begin()
             {
@@ -126,11 +172,14 @@ namespace Blockiverse.UI
                 {
                     if (!counters[i].Valid)
                     {
-                        counters[i] = new ProfilerRecorder(Names[i], duration.Length, ProfilerRecorderOptions.Default |
-                            ProfilerRecorderOptions.StartImmediately | ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+                        counters[i] = Start(Names[i], way);
                         if (!counters[i].Valid) Debug.Log("[ReviewRoute] no profiler marker " + Names[i]);
                     }
-                    else counters[i].Reset();
+                    else
+                    {
+                        counters[i].Reset();
+                        if (!counters[i].IsRunning) counters[i].Start();
+                    }
                 }
                 row = 0;
             }
@@ -209,6 +258,8 @@ namespace Blockiverse.UI
             render = new float[8192], gpu = new float[8192], extra = new float[StageRecorders.Extra.Length],
             xrGpu = new float[8192], gc = new float[8192];
         readonly FrameTiming[] timing = new FrameTiming[1];
+        readonly float[] terrainLast = new float[3];
+        readonly double[] terrainTotal = new double[3];
         readonly Receipt report = new();
         string receiptPath;
         string FramesPath => Path.ChangeExtension(receiptPath, ".frames.csv");
@@ -436,13 +487,11 @@ namespace Blockiverse.UI
             {
                 stages = new StageRecorders();
                 File.Delete(FramesPath);
-                var handles = new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
-                Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(handles);
-                foreach (var handle in handles)
-                {
-                    string marker = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(handle).Name;
-                    if (System.Text.RegularExpressions.Regex.IsMatch(marker, "Render|XR|Wait|Cull|Gfx|Collider|Physics")) Debug.Log("[ReviewRoute] marker " + marker);
-                }
+            }
+            if (stages != null)
+            {
+                var choosing = stages.ChooseWay();
+                while (choosing.MoveNext()) yield return null;
             }
             allocations = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
 
@@ -600,6 +649,14 @@ namespace Blockiverse.UI
                     extra[8] = voxels.RebuiltChunks - rebuiltBefore;
                     extra[9] = voxels.CookedColliders - cookedBefore;
                     extra[10] = active.loaded;
+                    // This frame's terrain work has run already, but the interval is the last frame's.
+                    for (int i = 0; i < 3; i++)
+                    {
+                        double total = voxels.TerrainBudget.TotalMilliseconds((TerrainWorkBudget.Work)i);
+                        extra[11 + i] = terrainLast[i];
+                        terrainLast[i] = (float)(total - terrainTotal[i]);
+                        terrainTotal[i] = total;
+                    }
                     stages.Row(extra);
                 }
                 if (visuals + colliders > 0 || world.Frontier.Busy) active.lastBusySecond = (float)elapsed;

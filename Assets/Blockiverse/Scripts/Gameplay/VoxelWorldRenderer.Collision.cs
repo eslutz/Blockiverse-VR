@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using Blockiverse.Core;
+using Blockiverse.Voxel;
+using UnityEngine;
+
+namespace Blockiverse.Gameplay
+{
+    // Makes collision only where something can use it. Rays, teleports, footing and the checks for
+    // muffled sound all start at the local player and end within 42 blocks. A chunk farther away
+    // waits, and is made solid long before a walking player gets there. A teleport or respawn makes
+    // its landing area solid before anything can fall.
+    public sealed partial class VoxelWorldRenderer
+    {
+        // Five whole columns past the player's own, so at least 80 blocks.
+        internal const int CollisionChunks = 5;
+
+        [Flags]
+        internal enum CollisionLayers { None = 0, Solid = 1, Fluid = 2, Foliage = 4 }
+
+        // Set while a landing area or a whole world is made on purpose, wherever the player is.
+        bool cookEverywhere;
+        ChunkCoordinate? collisionCenter;
+        BlockiversePlayerRigAnchor collisionAnchor;
+
+        /// <summary>Whether a chunk's collision is left for later because nobody is near it.</summary>
+        public bool IsCollisionDeferred(ChunkCoordinate chunk) =>
+            chunkTargets.TryGetValue(chunk, out var target) && target.DeferredCollision != CollisionLayers.None;
+
+        void ResetCollision()
+        {
+            collisionCenter = null;
+            var anchor = viewer != null ? viewer.GetComponentInParent<BlockiversePlayerRigAnchor>() : null;
+            if (anchor == collisionAnchor) return;
+            if (collisionAnchor != null) collisionAnchor.Relocated -= SolidifyLanding;
+            collisionAnchor = anchor;
+            if (collisionAnchor != null) collisionAnchor.Relocated += SolidifyLanding;
+        }
+
+        static bool Within(ChunkCoordinate chunk, ChunkCoordinate eye, int chunks) =>
+            Math.Abs(chunk.X - eye.X) <= chunks && Math.Abs(chunk.Z - eye.Z) <= chunks;
+
+        ChunkWorkQueue QueueOf(CollisionLayers layer) => layer switch
+        {
+            CollisionLayers.Fluid => pendingFluidColliderRebuilds,
+            CollisionLayers.Foliage => pendingFoliageColliderRebuilds,
+            _ => pendingColliderRebuilds
+        };
+
+        void RequestCook(ChunkCoordinate chunk, CollisionLayers layer)
+        {
+            if (!chunkTargets.TryGetValue(chunk, out var target)) return;
+            if (cookEverywhere || ViewerChunk() is not ChunkCoordinate eye || Within(chunk, eye, CollisionChunks))
+            {
+                target.DeferredCollision &= ~layer;
+                QueueOf(layer).Enqueue(chunk);
+                return;
+            }
+            QueueOf(layer).Remove(chunk);
+            target.DeferredCollision |= layer;
+        }
+
+        void ForgetCook(ChunkCoordinate chunk, CollisionLayers layer)
+        {
+            QueueOf(layer).Remove(chunk);
+            if (chunkTargets.TryGetValue(chunk, out var target)) target.DeferredCollision &= ~layer;
+        }
+
+        // The player walked on after this was queued.
+        bool NoLongerNeeded(ChunkCoordinate chunk, CollisionLayers layer)
+        {
+            if (cookEverywhere || ViewerChunk() is not ChunkCoordinate eye || Within(chunk, eye, CollisionChunks) ||
+                !chunkTargets.TryGetValue(chunk, out var target)) return false;
+            target.DeferredCollision |= layer;
+            return true;
+        }
+
+        // Queues what the player came close to. If the ground right here was still waiting, the player
+        // did not walk here, so it cannot wait for a turn.
+        void FollowViewer()
+        {
+            if (ViewerChunk() is not ChunkCoordinate eye) return;
+            if (collisionCenter is ChunkCoordinate last && last.X == eye.X && last.Z == eye.Z) return;
+            collisionCenter = eye;
+            bool landing = false;
+            int layers = ChunkCount(world.Bounds.Height);
+            for (int z = eye.Z - CollisionChunks; z <= eye.Z + CollisionChunks; z++)
+            for (int x = eye.X - CollisionChunks; x <= eye.X + CollisionChunks; x++)
+            for (int y = 0; y < layers; y++)
+            {
+                var chunk = new ChunkCoordinate(x, y, z);
+                if (Requeue(chunk) && Within(chunk, eye, 1)) landing = true;
+            }
+            if (landing) CookAround(eye);
+            CloseSeams(eye);
+        }
+
+        bool Requeue(ChunkCoordinate chunk)
+        {
+            if (!chunkTargets.TryGetValue(chunk, out var target) || target == null ||
+                target.DeferredCollision == CollisionLayers.None) return false;
+            var waiting = target.DeferredCollision;
+            target.DeferredCollision = CollisionLayers.None;
+            if ((waiting & CollisionLayers.Solid) != 0) pendingColliderRebuilds.Enqueue(chunk);
+            if ((waiting & CollisionLayers.Fluid) != 0) pendingFluidColliderRebuilds.Enqueue(chunk);
+            if ((waiting & CollisionLayers.Foliage) != 0) pendingFoliageColliderRebuilds.Enqueue(chunk);
+            return true;
+        }
+
+        void SolidifyLanding()
+        {
+            if (world != null && this != null) FollowViewer();
+        }
+
+        void CookAround(ChunkCoordinate eye)
+        {
+            using var scope = CookMarker.Auto();
+            int layers = ChunkCount(world.Bounds.Height);
+            for (int z = eye.Z - 1; z <= eye.Z + 1; z++)
+            for (int x = eye.X - 1; x <= eye.X + 1; x++)
+            for (int y = 0; y < layers; y++)
+            {
+                var chunk = new ChunkCoordinate(x, y, z);
+                if (pendingColliderRebuilds.Remove(chunk)) Cook(chunk, CollisionLayers.Solid);
+            }
+        }
+    }
+}

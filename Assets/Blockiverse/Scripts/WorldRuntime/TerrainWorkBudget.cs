@@ -27,6 +27,10 @@ namespace Blockiverse.Gameplay
             this.timestamp = timestamp ?? Stopwatch.GetTimestamp;
         }
 
+        // Running totals, for measuring.
+        readonly long[] totals = new long[WorkCount];
+        public double TotalMilliseconds(Work work) => totals[(int)work] * 1000d / Stopwatch.Frequency;
+
         public double SpentMilliseconds => spent * 1000d / Stopwatch.Frequency;
 
         public void BeginFrame(int current)
@@ -68,23 +72,28 @@ namespace Blockiverse.Gameplay
             }
             reserved = -1;
             waiting &= ~(1 << lane);
-            charge = new Charge(this, timestamp());
+            charge = new Charge(this, lane, timestamp());
             return true;
         }
 
         public readonly struct Charge : IDisposable
         {
             readonly TerrainWorkBudget budget;
+            readonly int lane;
             readonly long started;
-            internal Charge(TerrainWorkBudget budget, long started)
+            internal Charge(TerrainWorkBudget budget, int lane, long started)
             {
                 this.budget = budget;
+                this.lane = lane;
                 this.started = started;
             }
 
             public void Dispose()
             {
-                if (budget != null) budget.spent += budget.timestamp() - started;
+                if (budget == null) return;
+                long took = budget.timestamp() - started;
+                budget.spent += took;
+                budget.totals[lane] += took;
             }
         }
     }

@@ -43,6 +43,7 @@ namespace Blockiverse.Gameplay
             budgetFrame = Time.frameCount;
             TerrainBudget?.BeginFrame(budgetFrame);
             meshesUsed = cooksUsed = 0;
+            FollowViewer();
         }
         readonly ChunkWorkQueue pendingFluidColliderRebuilds = new();
         // Per-chunk foliage child: cross-quad and decal vegetation. Same shape as the fluid child —
@@ -224,6 +225,8 @@ namespace Blockiverse.Gameplay
             emitterIndex = sharedEmitters ?? new VoxelEmitterIndex(world, registry);
             rebuildQueue = new ChunkRebuildQueue(world, skyLight, emitterIndex);
             ResetVisibility();
+            ResetCollision();
+            ResetSeams();
 
             // The new world is not walkable until either RebuildAll (synchronous) or
             // RebuildSpawnRegion (deferred) bakes its collision; gate consumers on that.
@@ -243,6 +246,7 @@ namespace Blockiverse.Gameplay
 
             chunkTriangleCounts.Clear();
             totalTriangleCount = 0;
+            cookEverywhere = true;
 
             for (int y = 0; y < ChunkCount(world.Bounds.Height); y++)
             {
@@ -260,6 +264,7 @@ namespace Blockiverse.Gameplay
             // A fresh world needs full collision immediately (spawn, teleport, walking), so flush
             // every queued collider rebuild rather than throttling the initial bake.
             CookPending(int.MaxValue, false);
+            cookEverywhere = false;
             WithdrawEmptyQueues();
 
             SpawnRegionReady = true;
@@ -321,6 +326,7 @@ namespace Blockiverse.Gameplay
             int maxZ = frontier ? center.Z + radiusChunks : Mathf.Clamp(center.Z + radiusChunks, 0, maxChunkZ);
 
             int bakedChunks = 0;
+            cookEverywhere = true;
             for (int y = minY; y <= maxY; y++)
             {
                 for (int z = minZ; z <= maxZ; z++)
@@ -338,7 +344,10 @@ namespace Blockiverse.Gameplay
                             bakedChunks++;
                         }
                         if (!rebuildQueue.ClearDirty(chunk) && rebuildQueue.Revisions(chunk).visual != 0)
+                        {
+                            Requeue(chunk);
                             continue;
+                        }
                         RebuildChunk(chunk);
                         bakedChunks++;
                     }
@@ -349,6 +358,7 @@ namespace Blockiverse.Gameplay
             // the currently-pending count): a fresh deferred world has no other pending colliders,
             // and we must never trigger an unbounded world-wide flush on this path.
             CookPending(PendingColliderRebuildCount, false);
+            cookEverywhere = false;
             WithdrawEmptyQueues();
 
             RefreshStats();
@@ -471,9 +481,9 @@ namespace Blockiverse.Gameplay
             MeshCollider solidCollider = chunkObject.GetComponent<MeshCollider>();
             bool needsCook = meshData.FaceCount > 0 || (solidCollider != null && solidCollider.sharedMesh != null);
             if (needsCook)
-                pendingColliderRebuilds.Enqueue(chunk);
+                RequestCook(chunk, CollisionLayers.Solid);
             else
-                pendingColliderRebuilds.Remove(chunk);
+                ForgetCook(chunk, CollisionLayers.Solid);
 
             UpdateFluidChunkMesh(chunk, chunkObject, fluidData);
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData);
@@ -590,7 +600,7 @@ namespace Blockiverse.Gameplay
                 if (fluidObject == null)
                     return;
 
-                pendingFluidColliderRebuilds.Remove(chunk);
+                ForgetCook(chunk, CollisionLayers.Fluid);
                 fluidObject.GetComponent<MeshFilter>().sharedMesh?.Clear();
                 fluidObject.GetComponent<MeshCollider>().sharedMesh = null;
                 return;
@@ -608,7 +618,7 @@ namespace Blockiverse.Gameplay
             }
 
             FillMesh(mesh, fluidData, MaxWaveDipMeters);
-            pendingFluidColliderRebuilds.Enqueue(chunk);
+            RequestCook(chunk, CollisionLayers.Fluid);
         }
 
         // Resolves the dedicated fluid layer by name, falling back to the canonical index when the
@@ -639,7 +649,7 @@ namespace Blockiverse.Gameplay
                 if (foliageObject == null)
                     return;
 
-                pendingFoliageColliderRebuilds.Remove(chunk);
+                ForgetCook(chunk, CollisionLayers.Foliage);
                 foliageObject.GetComponent<MeshFilter>().sharedMesh?.Clear();
                 foliageObject.GetComponent<MeshCollider>().sharedMesh = null;
                 foliageTargetMeshes[chunk].Clear();
@@ -661,7 +671,7 @@ namespace Blockiverse.Gameplay
             // Copy pooled targeting data before the next Build. The existing per-frame
             // collider budget still controls when PhysX cooks the updated mesh.
             foliageData.FoliageTargets.Fill(foliageTargetMeshes[chunk]);
-            pendingFoliageColliderRebuilds.Enqueue(chunk);
+            RequestCook(chunk, CollisionLayers.Foliage);
         }
 
         GameObject CreateFoliageObject(ChunkCoordinate chunk, GameObject chunkObject)
@@ -746,7 +756,7 @@ namespace Blockiverse.Gameplay
         public void FrontierColumnLoaded(int chunkX, int chunkZ)
         {
             EnsureConfigured();
-            rebuildQueue.MarkColumn(chunkX, chunkZ);
+            ColumnChanged(chunkX, chunkZ, gone: false);
             RefreshStats();
         }
 
@@ -764,9 +774,8 @@ namespace Blockiverse.Gameplay
             rebuildQueue?.ForgetColumn(chunkX, chunkZ);
             ForgetOpenings(chunkX, chunkZ);
             // Neighbours still loaded were meshed with their shared faces culled against this
-            // column, and may carry light from its emitters. Rebuild them against what remains;
-            // MarkColumn skips this column now that it is gone.
-            rebuildQueue?.MarkColumn(chunkX, chunkZ);
+            // column, and may carry light from its emitters.
+            if (rebuildQueue != null) ColumnChanged(chunkX, chunkZ, gone: true);
             WithdrawEmptyQueues();
             RefreshStats();
         }
@@ -863,27 +872,37 @@ namespace Blockiverse.Gameplay
                 // Reserve periodic turns for distant solids and non-blocking targets.
                 int turn = serviceOrder++ & 7;
                 if (turn == 6 && pendingFluidColliderRebuilds.Count > 0)
-                    CookNext(pendingFluidColliderRebuilds, fluidObjects);
+                    CookNext(CollisionLayers.Fluid);
                 else if (turn == 7 && pendingFoliageColliderRebuilds.Count > 0)
-                    CookNext(pendingFoliageColliderRebuilds, foliageObjects, foliageTargetMeshes);
+                    CookNext(CollisionLayers.Foliage);
                 else if (pendingColliderRebuilds.Count > 0)
-                    CookNext(pendingColliderRebuilds, chunkObjects, focus: turn == 5 ? null : focus);
+                    CookNext(CollisionLayers.Solid, turn == 5 ? null : focus);
                 else if (pendingFluidColliderRebuilds.Count > 0)
-                    CookNext(pendingFluidColliderRebuilds, fluidObjects);
+                    CookNext(CollisionLayers.Fluid);
                 else
-                    CookNext(pendingFoliageColliderRebuilds, foliageObjects, foliageTargetMeshes);
+                    CookNext(CollisionLayers.Foliage);
             }
         }
 
-        void CookNext(ChunkWorkQueue queue, Dictionary<ChunkCoordinate, GameObject> targets,
-            Dictionary<ChunkCoordinate, Mesh> collisionMeshes = null, ChunkCoordinate? focus = null)
+        void CookNext(CollisionLayers layer, ChunkCoordinate? focus = null)
         {
-            var chunk = queue.Dequeue(focus);
+            var chunk = QueueOf(layer).Dequeue(focus);
+            if (!NoLongerNeeded(chunk, layer)) Cook(chunk, layer);
+        }
+
+        void Cook(ChunkCoordinate chunk, CollisionLayers layer)
+        {
+            var targets = layer switch
+            {
+                CollisionLayers.Fluid => fluidObjects,
+                CollisionLayers.Foliage => foliageObjects,
+                _ => chunkObjects
+            };
             if (!targets.TryGetValue(chunk, out var target) || target == null) return;
-            var mesh = collisionMeshes == null ? target.GetComponent<MeshFilter>().sharedMesh : collisionMeshes[chunk];
+            var mesh = layer == CollisionLayers.Foliage ? foliageTargetMeshes[chunk] : target.GetComponent<MeshFilter>().sharedMesh;
             AssignColliderMesh(target.GetComponent<MeshCollider>(), mesh);
             ++CookedColliders;
-            if (queue == pendingColliderRebuilds) rebuildQueue.Cooked(chunk);
+            if (layer == CollisionLayers.Solid) rebuildQueue.Cooked(chunk);
         }
 
         // A chunk renderer carries one material normally, plus one each for leaves, glass and solid
@@ -944,6 +963,7 @@ namespace Blockiverse.Gameplay
         // Per-frame pump so a throttled collider backlog drains even without further edits.
         void Update()
         {
+            if (rebuildQueue != null) BeginFrame();
             if (rebuildQueue != null && rebuildQueue.Count > 0)
             {
                 RebuildDirty();
@@ -1025,6 +1045,7 @@ namespace Blockiverse.Gameplay
 
         void OnDestroy()
         {
+            if (collisionAnchor != null) collisionAnchor.Relocated -= SolidifyLanding;
             rebuildQueue?.Detach();
             DestroyGeneratedChunkContent();
             DestroyGeneratedObject(chunkMaterial);
@@ -1113,6 +1134,8 @@ namespace Blockiverse.Gameplay
         internal bool Distant { get; set; }
         internal bool SurfaceHidden { get; set; }
         internal bool FoliageHidden { get; set; }
+        // Rebuilt while nobody was near enough to touch it.
+        internal VoxelWorldRenderer.CollisionLayers DeferredCollision { get; set; }
 
         public void Configure(VoxelWorld voxelWorld)
         {

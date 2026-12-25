@@ -1192,6 +1192,18 @@ namespace Blockiverse.Gameplay
         /// departed column's emitter index so lights with longer reach are invalidated too.</summary>
         public void MarkColumn(int chunkX, int chunkZ)
         {
+            columnScratch.Clear();
+            CollectColumn(chunkX, chunkZ, columnScratch);
+            foreach (var pair in columnScratch)
+                for (int y = 0; y < 64; y++)
+                    if ((pair.Value >> y & 1) != 0) MarkDirty(new ChunkCoordinate(pair.Key.x, y, pair.Key.z));
+        }
+
+        readonly Dictionary<(int x, int z), ulong> columnScratch = new();
+
+        /// <summary>The loaded columns whose meshes a column reaches, with the layers it reaches.</summary>
+        internal void CollectColumn(int chunkX, int chunkZ, Dictionary<(int x, int z), ulong> reached)
+        {
             int size = world.ChunkSize, layers = (world.Bounds.Height + size - 1) / size;
             if (emitters != null && emitters.Count != 0)
             {
@@ -1199,15 +1211,24 @@ namespace Blockiverse.Gameplay
                 emitters.CollectInRange(new BlockPosition(chunkX * size, 0, chunkZ * size),
                     new BlockPosition((chunkX + 1) * size - 1, world.Bounds.Height - 1, (chunkZ + 1) * size - 1),
                     nearbyEmitters);
-                foreach (var p in nearbyEmitters) MarkEmitterRange(p);
+                const int r = ChunkMeshBuilder.EmitterPadding;
+                foreach (var p in nearbyEmitters)
+                    for (int z = FloorDiv(p.Z - r, size); z <= FloorDiv(p.Z + r, size); z++)
+                    for (int x = FloorDiv(p.X - r, size); x <= FloorDiv(p.X + r, size); x++)
+                    for (int y = Math.Max(0, p.Y - r) / size; y <= Math.Min(world.Bounds.Height - 1, p.Y + r) / size; y++)
+                        Reach(x, y, z);
             }
             for (int dz = -1; dz <= 1; dz++)
             for (int dx = -1; dx <= 1; dx++)
             {
-                int x = chunkX + dx, z = chunkZ + dz;
-                if (!world.Contains(new BlockPosition(x * size, 0, z * size))) continue;
-                for (int y = 0; y < layers; y++)
-                    MarkDirty(new ChunkCoordinate(x, y, z));
+                for (int y = 0; y < layers; y++) Reach(chunkX + dx, y, chunkZ + dz);
+            }
+
+            void Reach(int x, int y, int z)
+            {
+                if (!world.Contains(new BlockPosition(x * size, 0, z * size))) return;
+                reached.TryGetValue((x, z), out ulong mask);
+                reached[(x, z)] = mask | 1ul << y;
             }
         }
 
