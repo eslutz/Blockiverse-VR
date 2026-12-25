@@ -215,6 +215,20 @@ namespace Blockiverse.UI
         bool SafeToDrive() => ReadXR().ReadyWhen(report.presenceOverridden) &&
             (!report.presenceOverridden || ReadHead(out var now) && AtRest(rest, now));
 
+        // An unattended run is worthless without the reason it stopped.
+        string Blocked()
+        {
+            if (interrupted) return "application suspended";
+            if (!SafeToDrive())
+                return $"headset {JsonUtility.ToJson(ReadXR())} at rest {ReadHead(out var now) && AtRest(rest, now)}";
+            if (!BlockiverseRuntimeState.AllowWorldInput)
+            {
+                var vitals = FindAnyObjectByType<SurvivalVitalsRuntime>();
+                return vitals != null && vitals.HealthView.IsDead ? "player died" : "a menu took world input";
+            }
+            return input.LocomotionSuppressed ? null : "locomotion released";
+        }
+
         static bool ReadHead(out Pose pose)
         {
             var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
@@ -383,9 +397,7 @@ namespace Blockiverse.UI
             double readyAt = Time.realtimeSinceStartupAsDouble + 15;
             while (Time.realtimeSinceStartupAsDouble < readyAt)
             {
-                if (interrupted || !SafeToDrive() ||
-                    !BlockiverseRuntimeState.AllowWorldInput || !input.LocomotionSuppressed)
-                    throw new InvalidOperationException("Warm-up interrupted.");
+                if (Blocked() is { } reason) throw new InvalidOperationException("Warm-up interrupted: " + reason);
                 Position(spawn);
                 yield return null;
             }
@@ -468,9 +480,7 @@ namespace Blockiverse.UI
                 FrameTimingManager.CaptureFrameTimings();
                 yield return null;
                 elapsed = Time.realtimeSinceStartupAsDouble - started;
-                if (interrupted || !SafeToDrive() ||
-                    !BlockiverseRuntimeState.AllowWorldInput || !input.LocomotionSuppressed)
-                    throw new InvalidOperationException("Route interrupted.");
+                if (Blocked() is { } reason) throw new InvalidOperationException("Route interrupted: " + reason);
                 if (active.frames == frames.Length) throw new InvalidOperationException("Sample capacity exceeded.");
                 if (elapsed >= pinAt)
                 {
