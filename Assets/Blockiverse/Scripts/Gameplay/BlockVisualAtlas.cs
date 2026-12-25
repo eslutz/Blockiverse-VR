@@ -46,6 +46,7 @@ namespace Blockiverse.Gameplay
         public const string CutoutShaderKeyword = "_BLOCKIVERSE_CUTOUT";
         public const string SkyShaderKeyword = "_BLOCKIVERSE_SKY";
         public const string SubmergedShaderKeyword = "_BLOCKIVERSE_SUBMERGED";
+        public const string DistantShaderKeyword = "_BLOCKIVERSE_DISTANT";
 
         public const string BlockMaterialName = "Blockiverse Authored Block Atlas Material";
         public const string FluidMaterialName = "Blockiverse Authored Fluid Atlas Material";
@@ -67,6 +68,7 @@ namespace Blockiverse.Gameplay
         // URP's AlphaTest band: after all opaque geometry (2000) and before transparent (3000), so
         // opaque depth still rejects hidden foliage before the alpha test costs anything.
         public const int CutoutRenderQueue = (int)RenderQueue.AlphaTest;
+        public const int DistantRenderQueue = (int)RenderQueue.Geometry + 40;
         public const int SkyRenderQueue = (int)RenderQueue.Geometry + 50;
 
         // Half coverage. Deliberately not near 0: a low threshold keeps almost-transparent
@@ -335,6 +337,20 @@ namespace Blockiverse.Gameplay
             material.EnableKeyword(SubmergedShaderKeyword);
             if (dry.renderQueue < (int)RenderQueue.GeometryLast)
                 material.renderQueue = dry.renderQueue + 1;
+            return material;
+        }
+
+        // The solid far look of terrain or water, for DistantChunkMesh. It draws after everything
+        // nearer that is solid, so most of what hills hide is never shaded.
+        public static Material CreateDistantMaterial(Material near)
+        {
+            var material = new Material(near) { name = near.name + " Distant" };
+            ApplySurfaceState(material, "Opaque", DistantRenderQueue, BlendMode.One, BlendMode.Zero, 1, CullMode.Back);
+            material.EnableKeyword(DistantShaderKeyword);
+            Rect tile = GetTileRect(BlockRegistry.Freshwater);
+            material.SetVector("_FluidAtlasGrid", new Vector4(Columns, Rows, tile.width * Columns, tile.height * Rows));
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            material.SetShaderPassEnabled("DepthOnly", false);
             return material;
         }
 

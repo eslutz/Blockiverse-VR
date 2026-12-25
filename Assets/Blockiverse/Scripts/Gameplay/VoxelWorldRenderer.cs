@@ -78,6 +78,7 @@ namespace Blockiverse.Gameplay
         Material cutoutMaterial;
         Material glassMaterial;
         Material submergedMaterial, submergedCutoutMaterial, submergedGlassMaterial;
+        Material distantMaterial, distantFluidMaterial;
         internal Material GlassMaterial => glassMaterial;
         internal Material SolidMaterial => chunkMaterial;
         internal Material CutoutMaterial => cutoutMaterial;
@@ -109,6 +110,8 @@ namespace Blockiverse.Gameplay
             bound |= BlockVisualAtlas.TryRebindAtlas(submergedMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(submergedCutoutMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(submergedGlassMaterial, atlas);
+            bound |= BlockVisualAtlas.TryRebindAtlas(distantMaterial, atlas);
+            bound |= BlockVisualAtlas.TryRebindAtlas(distantFluidMaterial, atlas);
 
             return bound;
         }
@@ -192,6 +195,8 @@ namespace Blockiverse.Gameplay
             DestroyGeneratedObject(submergedMaterial);
             DestroyGeneratedObject(submergedCutoutMaterial);
             DestroyGeneratedObject(submergedGlassMaterial);
+            DestroyGeneratedObject(distantMaterial);
+            DestroyGeneratedObject(distantFluidMaterial);
 
             world = voxelWorld ?? throw new ArgumentNullException(nameof(voxelWorld));
             registry = blockRegistry ?? throw new ArgumentNullException(nameof(blockRegistry));
@@ -206,6 +211,8 @@ namespace Blockiverse.Gameplay
             submergedMaterial = BlockVisualAtlas.CreateSubmergedMaterial(chunkMaterial);
             submergedCutoutMaterial = BlockVisualAtlas.CreateSubmergedMaterial(cutoutMaterial);
             submergedGlassMaterial = BlockVisualAtlas.CreateSubmergedMaterial(glassMaterial);
+            distantMaterial = BlockVisualAtlas.CreateDistantMaterial(chunkMaterial);
+            distantFluidMaterial = BlockVisualAtlas.CreateDistantMaterial(fluidMaterial);
             interactionLayer = layer;
             fluidLayer = ResolveFluidLayer();
             passableLayer = ResolvePassableLayer();
@@ -465,7 +472,9 @@ namespace Blockiverse.Gameplay
 
             UpdateFluidChunkMesh(chunk, chunkObject, fluidData);
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData);
-            ShowOrHide(chunk, chunkObject.GetComponent<VoxelChunkTarget>(), force: true);
+            var target = chunkObject.GetComponent<VoxelChunkTarget>();
+            UpdateDistantMesh(chunk, target, meshData, fluidData);
+            ShowOrHide(chunk, target, force: true);
 
             int previousTriangleCount = chunkTriangleCounts.TryGetValue(chunk, out int existingTriangleCount)
                 ? existingTriangleCount
@@ -762,7 +771,7 @@ namespace Blockiverse.Gameplay
         void WithdrawEmptyQueues()
         {
             if (TerrainBudget == null) return;
-            if (PendingVisualRebuildCount == 0) TerrainBudget.Withdraw(TerrainWorkBudget.Work.Mesh);
+            if (PendingVisualRebuildCount == 0 && pendingDistant.Count == 0) TerrainBudget.Withdraw(TerrainWorkBudget.Work.Mesh);
             if (PendingColliderRebuildCount == 0) TerrainBudget.Withdraw(TerrainWorkBudget.Work.Collider);
         }
 
@@ -803,6 +812,7 @@ namespace Blockiverse.Gameplay
                     // One pooled mesh per chunk, shared by the filter and collider — destroy it
                     // once, then the object (its fluid child + TeleportationArea go with it).
                     DestroyGeneratedObject(chunkObject.GetComponent<MeshFilter>()?.sharedMesh);
+                    ReleaseDistantMesh(chunkObject.GetComponent<VoxelChunkTarget>());
                     DestroyGeneratedObject(chunkObject);
                 }
 
@@ -936,6 +946,8 @@ namespace Blockiverse.Gameplay
 
             if (PendingColliderRebuildCount > 0)
                 ProcessPendingColliderRebuilds(ColliderRebuildBudget);
+            else if (pendingDistant.Count > 0)
+                ProcessPendingDistant(1);
         }
 
         GameObject GetOrCreateChunkObject(ChunkCoordinate chunk)
@@ -1017,6 +1029,8 @@ namespace Blockiverse.Gameplay
             DestroyGeneratedObject(submergedMaterial);
             DestroyGeneratedObject(submergedCutoutMaterial);
             DestroyGeneratedObject(submergedGlassMaterial);
+            DestroyGeneratedObject(distantMaterial);
+            DestroyGeneratedObject(distantFluidMaterial);
         }
 
         // Destroys every generated chunk object and mesh and resets the bookkeeping — used on
@@ -1052,6 +1066,7 @@ namespace Blockiverse.Gameplay
 
                 // One pooled mesh per chunk, shared by the filter and collider — destroy it once.
                 DestroyGeneratedObject(chunkObject.GetComponent<MeshFilter>()?.sharedMesh);
+                ReleaseDistantMesh(chunkObject.GetComponent<VoxelChunkTarget>());
                 DestroyGeneratedObject(chunkObject);
             }
 
@@ -1085,6 +1100,11 @@ namespace Blockiverse.Gameplay
         internal MeshRenderer SurfaceRenderer { get; set; }
         internal MeshRenderer FluidRenderer { get; set; }
         internal MeshRenderer FoliageRenderer { get; set; }
+        internal MeshRenderer DistantRenderer { get; set; }
+        internal bool DistantReady { get; set; }
+        // Rebuilt while the chunk was close, without a far picture.
+        internal bool DistantStale { get; set; }
+        internal bool Distant { get; set; }
         internal bool SurfaceHidden { get; set; }
         internal bool FoliageHidden { get; set; }
 

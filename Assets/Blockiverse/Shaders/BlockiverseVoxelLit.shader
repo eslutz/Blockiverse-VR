@@ -129,7 +129,9 @@ Shader "Blockiverse/Voxel Lit"
             // Faces that touch water. A separate axis because solid, cutout and glass faces can
             // all be submerged. Never fold this into dry terrain: on Quest 3 the extra attribute,
             // interpolator and branch cost 4 to 7 ms a frame over every loaded triangle.
-            #pragma multi_compile_local _ _BLOCKIVERSE_SUBMERGED
+            #pragma multi_compile_local _ _BLOCKIVERSE_SUBMERGED _BLOCKIVERSE_DISTANT
+            // DistantChunkMesh: joined faces that repeat their tile, solid leaves and solid water.
+            // It is only used beyond the reach of shadows and lamps, so it samples neither.
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -147,10 +149,16 @@ Shader "Blockiverse/Voxel Lit"
             struct Attributes
             {
                 float4 positionOS : POSITION;
-                float3 normalOS : NORMAL;
+                #if defined(_BLOCKIVERSE_DISTANT)
+                    float4 normalOS : NORMAL; // w = fluid family / 4, or (-1 - family) / 4 inside a lake.
+                    float2 tile : TEXCOORD1;  // The tile's lower corner in the atlas.
+                #else
+                    float3 normalOS : NORMAL;
+                #endif
                 float2 uv : TEXCOORD0;
                 float4 color : COLOR;
-                #if defined(_BLOCKIVERSE_WATER)
+                #if defined(_BLOCKIVERSE_DISTANT)
+                #elif defined(_BLOCKIVERSE_WATER)
                     // ChunkMeshBuilder.AddFluidFace: x = surface mask (1 on emitted +Y faces),
                     // y = FluidFamily index.
                     float2 fluidData : TEXCOORD1;
@@ -175,6 +183,11 @@ Shader "Blockiverse/Voxel Lit"
                     float4 waterTint : TEXCOORD5;
                     // Tile centre, surface mask and molten family flag.
                     float4 fluid : TEXCOORD6;
+                    #if defined(_BLOCKIVERSE_DISTANT)
+                        half3 deep : TEXCOORD7;
+                    #endif
+                #elif defined(_BLOCKIVERSE_DISTANT)
+                    float2 tile : TEXCOORD5;
                 #elif defined(_BLOCKIVERSE_SUBMERGED)
                     half4 mediumFog : TEXCOORD5;
                 #endif
@@ -191,20 +204,29 @@ Shader "Blockiverse/Voxel Lit"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
                 VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
-                VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS);
+                VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS.xyz);
                 float3 normalWS = normalInputs.normalWS;
 
                 #if defined(_BLOCKIVERSE_WATER)
-                    float mask = input.fluidData.x;
-                    float4 wave = BlockiverseSelectFluidWave(input.fluidData.y);
+                    #if defined(_BLOCKIVERSE_DISTANT)
+                        // Waves have faded out this far away.
+                        float family = round(input.normalOS.w * 127.0 / 32.0);
+                        float2 fluidData = float2(step(0.5, input.normalOS.y), family < 0.0 ? -1.0 - family : family);
+                    #else
+                        float2 fluidData = input.fluidData;
+                    #endif
+                    float mask = fluidData.x;
+                    float4 wave = BlockiverseSelectFluidWave(fluidData.y);
 
                     // Displaced through the shared helper, byte for byte the same call the depth
                     // prime pass makes, so the depth this pass is tested against is the depth that
                     // pass wrote.
                     float3 positionWS = positionInputs.positionWS;
                     float stillY = positionWS.y;
-                    float3 waveNormal;
-                    BlockiverseApplyFluidWave(mask, wave, positionWS, waveNormal);
+                    float3 waveNormal = float3(0, 1, 0);
+                    #if !defined(_BLOCKIVERSE_DISTANT)
+                        BlockiverseApplyFluidWave(mask, wave, positionWS, waveNormal);
+                    #endif
 
                     positionInputs.positionWS = positionWS;
                     positionInputs.positionCS = TransformWorldToHClip(positionWS);
@@ -221,24 +243,39 @@ Shader "Blockiverse/Voxel Lit"
                     float wall = 1.0 - step(0.5, abs(normalWS.y));
                     normalWS = normalize(normalWS + (waveNormal - float3(0, 1, 0)) * surfaceMask);
 
-                    output.waterTint = BlockiverseSelectFluidTint(input.fluidData.y);
+                    output.waterTint = BlockiverseSelectFluidTint(fluidData.y);
+                    #if defined(_BLOCKIVERSE_DISTANT)
+                        // The inside of a lake has no surface, only the colour of its depth.
+                        if (family < 0.0) output.waterTint.a = 0.0;
+                    #endif
                     // Value follows the displaced mesh on both sides of a
                     // crest, without an extra texture sample.
                     float heightDelta = positionWS.y - stillY;
                     output.waterTint.rgb *= 1.0 + (0.052 + heightDelta * 1.12) *
-                        surfaceMask * (1.0 - step(1.5, input.fluidData.y));
+                        surfaceMask * (1.0 - step(1.5, fluidData.y));
                     // The gated mask, not the raw one: downstream this means "on an animated
                     // horizontal surface", which is what the highlight wants. A wall foot moves
                     // but must not glint.
-                    float lava = step(1.5, input.fluidData.y);
+                    float lava = step(1.5, fluidData.y);
+                    #if defined(_BLOCKIVERSE_DISTANT)
+                        output.deep = half3(fluidData.y > 0.5 ? _BlockiverseBrine.rgb : _BlockiverseFreshwater.rgb);
+                    #endif
                     float2 grid = _FluidAtlasGrid.xy;
-                    float2 tileCenter = floor(input.uv * grid) + 0.5;
+                    #if defined(_BLOCKIVERSE_DISTANT)
+                        float2 tileCenter = floor(input.tile * grid) + 0.5;
+                    #else
+                        float2 tileCenter = floor(input.uv * grid) + 0.5;
+                    #endif
                     output.fluid = float4(tileCenter / grid, surfaceMask, lava);
 
                     // One texture sample. Let the same wave that bends the
                     // surface refract its pattern. Face currents pass down
                     // whole columns with a much slower rate for viscous rock.
-                    float2 local = (input.uv * grid - tileCenter) / _FluidAtlasGrid.zw + 0.5;
+                    #if defined(_BLOCKIVERSE_DISTANT)
+                        float2 local = input.uv;
+                    #else
+                        float2 local = (input.uv * grid - tileCenter) / _FluidAtlasGrid.zw + 0.5;
+                    #endif
                     local += waveNormal.xz * lerp(0.16, 2.0, lava) * surfaceMask;
                     float phase = dot(positionWS, float3(0.77, 0.58, 0.56)) + _Time.y * lerp(1.19, 0.49, lava);
                     float swell, drift;
@@ -250,6 +287,9 @@ Shader "Blockiverse/Voxel Lit"
                     float2 column = float2(positionWS.y * lerp(0.37, 0.16, lava) + frac(fall * 0.5) * 2.0,
                                            (positionWS.x + positionWS.z) * 0.60 + 0.055 * swell);
                     output.uv = lerp(local, column, wall);
+                #elif defined(_BLOCKIVERSE_DISTANT)
+                    output.uv = input.uv;
+                    output.tile = input.tile;
                 #elif defined(_BLOCKIVERSE_GLASS)
                     output.uv = input.uv;
                 #else
@@ -426,7 +466,16 @@ Shader "Blockiverse/Voxel Lit"
                     float2 mirrored = 0.5 - abs(frac(uv * 0.5) * 2.0 - 1.0);
                     uv = input.fluid.xy + mirrored * (_FluidAtlasGrid.zw / _FluidAtlasGrid.xy);
                 #endif
-                half4 sampled = SampleSurfaceTexture(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), uv) * _BaseColor;
+                #if defined(_BLOCKIVERSE_DISTANT) && !defined(_BLOCKIVERSE_WATER)
+                    // Differentiate before wrapping, or every joint would sample the smallest mip.
+                    float2 span = _FluidAtlasGrid.zw / _FluidAtlasGrid.xy;
+                    half4 sampled = SampleSurfaceTextureGrad(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap),
+                        input.tile + frac(uv) * span, ddx(uv) * span, ddy(uv) * span) * _BaseColor;
+                    // The gaps between leaves show the dark inside of the canopy.
+                    sampled = half4(sampled.rgb * lerp(0.45h, 1.0h, sampled.a), 1.0h);
+                #else
+                    half4 sampled = SampleSurfaceTexture(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), uv) * _BaseColor;
+                #endif
 
                 // Foliage cutout. Clip before any lighting work so discarded fragments cost as
                 // little as possible; on a tile GPU the alpha test has already disabled early-Z
@@ -460,11 +509,15 @@ Shader "Blockiverse/Voxel Lit"
                 half4 shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
 
                 float4 shadowCoord = float4(0, 0, 0, 0);
-                #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
-                    shadowCoord = TransformWorldToShadowCoord(input.positionWS);
-                #endif
+                #if defined(_BLOCKIVERSE_DISTANT)
+                    Light mainLight = GetMainLight();
+                #else
+                    #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+                        shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+                    #endif
 
-                Light mainLight = GetMainLight(shadowCoord, input.positionWS, shadowMask);
+                    Light mainLight = GetMainLight(shadowCoord, input.positionWS, shadowMask);
+                #endif
 
                 // Sky-gated terms: ambient probe plus whichever of sun/moon is above the horizon.
                 // Keep sky-exposed walking surfaces legible at night. Retain
@@ -478,7 +531,8 @@ Shader "Blockiverse/Voxel Lit"
                 // Deliberately NOT sky-gated: an enclosed room lit by a torch must read as lit.
                 half3 additional = half3(0.0h, 0.0h, 0.0h);
 
-                #if defined(_ADDITIONAL_LIGHTS)
+                #if defined(_BLOCKIVERSE_DISTANT)
+                #elif defined(_ADDITIONAL_LIGHTS)
                     #if USE_CLUSTER_LIGHT_LOOP
                         // Extra DIRECTIONAL lights live before the cluster structure and are never
                         // visited by the cluster iterator, so they need their own pre-loop.
@@ -592,7 +646,6 @@ Shader "Blockiverse/Voxel Lit"
                     color += mainLight.color *
                         (spec * half(_WaterSpecularStrength) * bakedSky * mainLight.shadowAttenuation);
 
-                    color = MixFog(color, input.fogCoord);
                     // Looking along water catches a broader reflection.
                     // Looking down keeps the shallows and bed legible.
                     half edge = 1.0h - saturate(abs(dot(normalWS, viewDir)));
@@ -600,7 +653,12 @@ Shader "Blockiverse/Voxel Lit"
                     half opacity = lerp(input.waterTint.a, 0.91h, rim);
                     half crossing = smoothstep(0.0, 0.35, abs(GetCameraPositionWS().y - input.positionWS.y));
                     opacity *= lerp(1.0h, crossing, half(input.fluid.z) * (1.0h - molten));
-                    return half4(color, opacity * sampled.a);
+                    #if defined(_BLOCKIVERSE_DISTANT)
+                        // Nothing is drawn below this surface. Deep water has the colour of its medium.
+                        color = lerp(input.deep, color, max(opacity * sampled.a, molten));
+                        return half4(MixFog(color, input.fogCoord), 1.0h);
+                    #endif
+                    return half4(MixFog(color, input.fogCoord), opacity * sampled.a);
                 #else
                     half3 color = sampled.rgb * lighting;
                     color = SurfaceFog(color, input);

@@ -12,9 +12,14 @@ namespace Blockiverse.Gameplay
     public sealed partial class VoxelWorldRenderer
     {
         const float SettleSeconds = .5f;
+        // A column this far from the eye's column starts about 96 blocks away. The gap between the two
+        // keeps someone walking along a chunk border from flipping it back and forth.
+        const int DistantChunks = 7, NearAgainChunks = 6;
+        const int SkipDistantChunks = 3;
         static readonly ProfilerMarker VisibilityMarker = new("Blockiverse.VoxelWorldRenderer.Visibility");
 
         readonly Dictionary<ChunkCoordinate, VoxelChunkTarget> chunkTargets = new();
+        readonly ChunkWorkQueue pendingDistant = new();
         ChunkSightlines sightlines;
         // Something opened, so a hidden chunk may be in view now. The next frame has to know.
         bool opened;
@@ -24,8 +29,13 @@ namespace Blockiverse.Gameplay
         float nextSettle;
         Vector3Int eyeLow, eyeHigh;
 
+        /// <summary>Whether a chunk is drawn with its cheaper far picture.</summary>
+        public bool IsDistant(ChunkCoordinate chunk) => chunkTargets.TryGetValue(chunk, out var target) && target.Distant;
         /// <summary>Whether a chunk's surface is left out of the picture at the moment.</summary>
         public bool IsHidden(ChunkCoordinate chunk) => chunkTargets.TryGetValue(chunk, out var target) && target.SurfaceHidden;
+
+        /// <summary>Chunks still drawn in full because their far picture is not made yet.</summary>
+        public int PendingDistantCount => pendingDistant.Count;
 
         void OnEnable() => Application.onBeforeRender += UpdateVisibility;
         void OnDisable() => Application.onBeforeRender -= UpdateVisibility;
@@ -37,6 +47,7 @@ namespace Blockiverse.Gameplay
                 ? new ChunkSightlines(world.Bounds.Height, world.ChunkSize)
                 : null;
             opened = closed = walked = false;
+            pendingDistant.Clear();
         }
 
         void RecordOpenings(ChunkCoordinate chunk)
@@ -86,18 +97,91 @@ namespace Blockiverse.Gameplay
                 !sightlines.Reached(new ChunkCoordinate(chunk.X - 1, chunk.Y, chunk.Z)) &&
                 !sightlines.Reached(new ChunkCoordinate(chunk.X, chunk.Y, chunk.Z + 1)) &&
                 !sightlines.Reached(new ChunkCoordinate(chunk.X, chunk.Y, chunk.Z - 1));
-            if (force || hidden != target.SurfaceHidden)
+            int limit = target.Distant ? NearAgainChunks : DistantChunks;
+            bool distant = ChunksAway(chunk, eyeLow) >= limit * limit;
+            if (distant && target.DistantStale && !hidden) pendingDistant.Enqueue(chunk);
+            distant &= target.DistantReady;
+            if (force || hidden != target.SurfaceHidden || distant != target.Distant)
             {
                 target.SurfaceHidden = hidden;
+                target.Distant = distant;
+                bool full = !hidden && !distant;
                 if (target.SurfaceRenderer != null)
-                    target.SurfaceRenderer.shadowCastingMode = hidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
-                if (target.FluidRenderer != null) target.FluidRenderer.forceRenderingOff = hidden;
+                    target.SurfaceRenderer.shadowCastingMode = full ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+                if (target.FluidRenderer != null) target.FluidRenderer.forceRenderingOff = !full;
+                if (target.DistantRenderer != null) target.DistantRenderer.forceRenderingOff = hidden || !distant;
             }
             if (force || plantsHidden != target.FoliageHidden)
             {
                 target.FoliageHidden = plantsHidden;
                 if (target.FoliageRenderer != null) target.FoliageRenderer.forceRenderingOff = plantsHidden;
             }
+        }
+
+        // Whole columns switch together, so there is no seam between a lake and its bed.
+        static int ChunksAway(ChunkCoordinate chunk, Vector3Int eye) =>
+            (chunk.X - eye.x) * (chunk.X - eye.x) + (chunk.Z - eye.z) * (chunk.Z - eye.z);
+
+        // Called with the builder's lists still holding this chunk.
+        void UpdateDistantMesh(ChunkCoordinate chunk, VoxelChunkTarget target, ChunkMeshData terrain, ChunkMeshData fluid)
+        {
+            ReleaseDistantMesh(target);
+            target.DistantStale = false;
+            if (sightlines == null) return;
+            // Do not slow down digging and building for a picture nobody needs yet.
+            sightlines.EyeChunks(viewer.position, out var eye, out _);
+            if (ChunksAway(chunk, eye) < SkipDistantChunks * SkipDistantChunks)
+            {
+                target.DistantStale = true;
+                return;
+            }
+            if (!DistantChunkMesh.Build(world, registry, chunk, terrain, fluid) || DistantChunkMesh.Vertices.Count == 0) return;
+            var renderer = target.DistantRenderer;
+            if (renderer == null)
+            {
+                var child = new GameObject("Distant");
+                child.transform.SetParent(target.transform, false);
+                child.AddComponent<MeshFilter>();
+                target.DistantRenderer = renderer = child.AddComponent<MeshRenderer>();
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                renderer.forceRenderingOff = true;
+            }
+            renderer.GetComponent<MeshFilter>().sharedMesh = DistantChunkMesh.Upload($"Chunk {chunk} Distant");
+            wantedMaterialScratch.Clear();
+            if (DistantChunkMesh.SolidIndices.Count > 0) wantedMaterialScratch.Add(distantMaterial);
+            if (DistantChunkMesh.WaterIndices.Count > 0) wantedMaterialScratch.Add(distantFluidMaterial);
+            renderer.SetSharedMaterials(wantedMaterialScratch);
+            target.DistantReady = true;
+        }
+
+        // Makes far pictures for columns the viewer has walked away from. Everything else about such a
+        // chunk is current, so it needs no new surface and no new collision.
+        public void ProcessPendingDistant(int budget)
+        {
+            BeginFrame();
+            for (int i = 0; i < budget && pendingDistant.Count > 0; i++)
+            {
+                TerrainWorkBudget.Charge charge = default;
+                if (TerrainBudget != null && !TerrainBudget.TryBegin(TerrainWorkBudget.Work.Mesh, out charge)) return;
+                using var sample = charge;
+                var chunk = pendingDistant.Dequeue(null);
+                ++meshesUsed;
+                // A chunk that was rebuilt or released meanwhile no longer needs this.
+                if (!chunkTargets.TryGetValue(chunk, out var target) || !target.DistantStale) continue;
+                var terrain = ChunkMeshBuilder.Build(world, registry, chunk, out var fluid, out _, skyLight, emitterIndex);
+                UpdateDistantMesh(chunk, target, terrain, fluid);
+                ShowOrHide(chunk, target, force: true);
+            }
+        }
+
+        static void ReleaseDistantMesh(VoxelChunkTarget target)
+        {
+            if (target == null || !target.DistantReady) return;
+            target.DistantReady = false;
+            var filter = target.DistantRenderer.GetComponent<MeshFilter>();
+            DestroyGeneratedObject(filter.sharedMesh);
+            filter.sharedMesh = null;
         }
     }
 }

@@ -46,9 +46,8 @@ CBUFFER_END
 // footprint to the eight-texel gutter on a 768 x 480 atlas (proportional
 // for installed packs). Beyond it the next mip includes a neighbouring tile.
 // Standalone icons on the same shader have their entire mip chain available.
-half4 SampleSurfaceTexture(TEXTURE2D_PARAM(map, state), float2 uv)
+half4 SampleSurfaceTextureGrad(TEXTURE2D_PARAM(map, state), float2 uv, float2 dx, float2 dy)
 {
-    float2 dx = ddx(uv), dy = ddy(uv);
     float2 size = _BaseMap_TexelSize.zw;
     float2 span = max(abs(dx), abs(dy)) * size;
     if (size.x >= 768.0 && size.x * 5.0 == size.y * 8.0)
@@ -74,6 +73,11 @@ half4 SampleSurfaceTexture(TEXTURE2D_PARAM(map, state), float2 uv)
     float2 width = clamp(span, .001, 1.0);
     uv = (nearest + clamp((texel - nearest) / width, -.5, .5)) * _BaseMap_TexelSize.xy;
     return SAMPLE_TEXTURE2D_GRAD(map, state, uv, dx, dy);
+}
+
+half4 SampleSurfaceTexture(TEXTURE2D_PARAM(map, state), float2 uv)
+{
+    return SampleSurfaceTextureGrad(TEXTURE2D_ARGS(map, state), uv, ddx(uv), ddy(uv));
 }
 
 // Alpha cutout, shared by every pass that can draw foliage. ForwardLit clips so gaps are see

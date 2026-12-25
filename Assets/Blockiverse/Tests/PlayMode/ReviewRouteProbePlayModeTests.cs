@@ -76,7 +76,12 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(Count("full-detail", "tris"), Is.GreaterThanOrEqualTo(Count("shipped", "tris")));
             Assert.That(Count("far-no-plants", "tris"), Is.LessThan(Count("shipped", "tris")));
             Assert.That(Count("far-none", "tris"), Is.LessThan(Count("far-no-plants", "tris")));
-            if (display == null) yield break;
+            // A batch run draws no eye images, even with a simulated headset. The headset's own log shows this one.
+            if (seen["shipped"].Groups["eye"].Value == "none")
+            {
+                TestContext.WriteLine("No eye image in this run, so small-view was not checked.");
+                yield break;
+            }
             Assert.That(seen["small-view"].Groups["eye"].Value, Is.Not.EqualTo(seen["shipped"].Groups["eye"].Value), "Fewer pixels were not drawn.");
 
             int Count(string look, string field) => int.Parse(seen[look].Groups[field].Value);
