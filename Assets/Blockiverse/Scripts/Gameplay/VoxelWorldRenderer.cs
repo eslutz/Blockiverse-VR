@@ -147,8 +147,7 @@ namespace Blockiverse.Gameplay
         public VoxelEmitterIndex EmitterIndex => emitterIndex;
 
         // Colliders awaiting a (throttled) rebake. Visual meshes are always current.
-        public int PendingColliderRebuildCount =>
-            pendingColliderRebuilds.Count + pendingFluidColliderRebuilds.Count + pendingFoliageColliderRebuilds.Count;
+        public int PendingColliderRebuildCount => QueuedColliders + baking.Count;
         public int PendingVisualRebuildCount => rebuildQueue?.Count ?? 0;
 
         // Running totals of finished work, for measuring.
@@ -425,6 +424,7 @@ namespace Blockiverse.Gameplay
         int RebuildChunk(ChunkCoordinate chunk)
         {
             using ProfilerMarker.AutoScope scope = RebuildChunkMarker.Auto();
+            DropBakes(chunk);
             ++RebuiltChunks;
             RecordOpenings(chunk);
 
@@ -791,6 +791,7 @@ namespace Blockiverse.Gameplay
 
         void ReleaseChunkObject(ChunkCoordinate chunk)
         {
+            DropBakes(chunk);
             if (chunkTriangleCounts.TryGetValue(chunk, out int previousTriangleCount))
             {
                 totalTriangleCount -= previousTriangleCount;
@@ -861,9 +862,14 @@ namespace Blockiverse.Gameplay
         {
             using var scope = CookMarker.Auto();
             var focus = chargeFrame ? ViewerChunk() : null;
+            // Work that has to be finished on return stays on this thread.
+            bool background = chargeFrame && Application.isPlaying;
+            if (background) PublishBakes();
+            else PublishAllBakes();
             // Account for every dequeue, including a target destroyed during teardown.
-            for (int i = 0; i < budget && PendingColliderRebuildCount > 0; ++i)
+            for (int i = 0; i < budget && QueuedColliders > 0; ++i)
             {
+                if (background && baking.Count >= MaxBakes) break;
                 TerrainWorkBudget.Charge charge = default;
                 if (chargeFrame && TerrainBudget != null &&
                     !TerrainBudget.TryBegin(TerrainWorkBudget.Work.Collider, out charge)) break;
@@ -872,35 +878,45 @@ namespace Blockiverse.Gameplay
                 // Reserve periodic turns for distant solids and non-blocking targets.
                 int turn = serviceOrder++ & 7;
                 if (turn == 6 && pendingFluidColliderRebuilds.Count > 0)
-                    CookNext(CollisionLayers.Fluid);
+                    CookNext(CollisionLayers.Fluid, background);
                 else if (turn == 7 && pendingFoliageColliderRebuilds.Count > 0)
-                    CookNext(CollisionLayers.Foliage);
+                    CookNext(CollisionLayers.Foliage, background);
                 else if (pendingColliderRebuilds.Count > 0)
-                    CookNext(CollisionLayers.Solid, turn == 5 ? null : focus);
+                    CookNext(CollisionLayers.Solid, background, turn == 5 ? null : focus);
                 else if (pendingFluidColliderRebuilds.Count > 0)
-                    CookNext(CollisionLayers.Fluid);
+                    CookNext(CollisionLayers.Fluid, background);
                 else
-                    CookNext(CollisionLayers.Foliage);
+                    CookNext(CollisionLayers.Foliage, background);
             }
         }
 
-        void CookNext(CollisionLayers layer, ChunkCoordinate? focus = null)
+        void CookNext(CollisionLayers layer, bool background, ChunkCoordinate? focus = null)
         {
             var chunk = QueueOf(layer).Dequeue(focus);
-            if (!NoLongerNeeded(chunk, layer)) Cook(chunk, layer);
+            if (NoLongerNeeded(chunk, layer) || background && TryStartBake(chunk, layer)) return;
+            Cook(chunk, layer);
         }
 
-        void Cook(ChunkCoordinate chunk, CollisionLayers layer)
+        bool TryGetCollision(ChunkCoordinate chunk, CollisionLayers layer, out MeshCollider collider, out Mesh mesh)
         {
+            collider = null;
+            mesh = null;
             var targets = layer switch
             {
                 CollisionLayers.Fluid => fluidObjects,
                 CollisionLayers.Foliage => foliageObjects,
                 _ => chunkObjects
             };
-            if (!targets.TryGetValue(chunk, out var target) || target == null) return;
-            var mesh = layer == CollisionLayers.Foliage ? foliageTargetMeshes[chunk] : target.GetComponent<MeshFilter>().sharedMesh;
-            AssignColliderMesh(target.GetComponent<MeshCollider>(), mesh);
+            if (!targets.TryGetValue(chunk, out var target) || target == null) return false;
+            mesh = layer == CollisionLayers.Foliage ? foliageTargetMeshes[chunk] : target.GetComponent<MeshFilter>().sharedMesh;
+            collider = target.GetComponent<MeshCollider>();
+            return true;
+        }
+
+        void Cook(ChunkCoordinate chunk, CollisionLayers layer)
+        {
+            if (!TryGetCollision(chunk, layer, out var collider, out var mesh)) return;
+            AssignColliderMesh(collider, mesh);
             ++CookedColliders;
             if (layer == CollisionLayers.Solid) rebuildQueue.Cooked(chunk);
         }
@@ -1064,6 +1080,7 @@ namespace Blockiverse.Gameplay
         // teardown and when Configure swaps the renderer onto a different world.
         void DestroyGeneratedChunkContent()
         {
+            DropAllBakes();
             // Pooled fluid meshes first: the child objects themselves go down with their parents.
             foreach (GameObject fluidObject in fluidObjects.Values)
             {

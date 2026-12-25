@@ -109,7 +109,10 @@ namespace Blockiverse.Gameplay
 
         void SolidifyLanding()
         {
-            if (world != null && this != null) FollowViewer();
+            if (world == null || this == null) return;
+            FollowViewer();
+            // Also what was queued or on a worker already.
+            if (ViewerChunk() is ChunkCoordinate eye) CookAround(eye);
         }
 
         void CookAround(ChunkCoordinate eye)
@@ -121,6 +124,7 @@ namespace Blockiverse.Gameplay
             for (int y = 0; y < layers; y++)
             {
                 var chunk = new ChunkCoordinate(x, y, z);
+                PublishBakeNow(chunk, CollisionLayers.Solid);
                 if (pendingColliderRebuilds.Remove(chunk)) Cook(chunk, CollisionLayers.Solid);
             }
         }
