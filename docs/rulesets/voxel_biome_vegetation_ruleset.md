@@ -197,6 +197,11 @@ of dense foliage, so it is spent only where silhouette actually matters.
 With `cutout_cube` and two-sided rendering, gaps in the canopy shell reveal the inside of the far
 shell, which reads as depth at no extra geometry cost.
 
+**Far away, leaves and water are drawn solid.** Columns seven or more chunks from the viewer
+(about 96 blocks) use `DistantChunkMesh`: equal neighbouring faces become one, canopy gaps turn dark,
+and nothing below a water surface is drawn. This changes the picture only. Occlusion, skylight,
+passability, collision and targeting follow the table above at every distance.
+
 ### 4a.4 Passability
 
 `passable` blocks are rendered but never obstruct movement. Required behavior:

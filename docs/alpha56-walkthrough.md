@@ -146,24 +146,36 @@ The findings below were introduced on this branch, not reported on Alpha 56.
 
 ## Quest timing
 
-One matched pair on Quest 3, 25 December 2026: Alpha 56, then code `6779d080`.
-Same route coordinates, seed 6401, sun position, resolution, foveation and view distance. The
-candidate started 8 °C cooler. GPU times come from the headset runtime log.
-This is a diagnosis, not the three-pair certification.
+Same route, seed 6401, sun position, resolution, foveation and view distance on one Quest 3,
+25 December 2026. One run per build, on USB power with nobody wearing the headset. GPU times come from the
+headset runtime log. This is a diagnosis, not the three-pair certification.
 
-| Leg | FPS, Alpha 56 | FPS, candidate | GPU p50 ms, Alpha 56 | GPU p50 ms, candidate |
+- Alpha 56 and `6779d080`: matched pair from the morning.
+- Hidden: `ca7c7b6a`, which skips terrain that no sight line can reach.
+- Distant: `21730c4d`, which also draws terrain beyond about 96 blocks with a simpler mesh.
+
+| Leg | FPS, Alpha 56 | FPS, `6779d080` | FPS, hidden | FPS, distant | GPU p50 / p95 ms, distant |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Spawn | 61.0 | 55.1 | 71.9 | 71.9 | 9.1 / 9.2 |
+| Camp | 70.8 | 70.5 | 71.9 | 71.7 | 8.8 / 9.0 |
+| Uphill | 64.1 | 71.3 | 71.5 | 71.4 | 7.8 / 9.7 |
+| Walk back | 50.8 | 46.6 | 58.8 | 71.7 | 9.3 / 10.2 |
+| New terrain, first crossing | 43.9 | 69.6 | 70.0 | 70.1 | 6.3 / 9.7 |
+| Return over loaded terrain | 28.3 | 25.6 | 35.1 | 67.7 | 11.0 / 13.0 |
+| Second return | 27.9 | 25.7 | 35.1 | 67.7 | 11.1 / 13.1 |
+
+Every leg now keeps GPU p95 inside the 13.9 ms budget and none is slower than Alpha 56. The two far
+returns still miss frames, at most five in a row, while the crossings that load terrain run at
+70 to 71 FPS. A sustained 72 Hz is therefore not shown on every leg, and three matched pairs are
+still open.
+
+Fixed views in one session, drawing the same place each way, median GPU ms:
+
+| View | As built | Without the far mesh | Without either | Without terrain past 96 blocks |
 | --- | ---: | ---: | ---: | ---: |
-| Spawn | 61.0 | 55.1 | 14.25 | 16.03 |
-| Camp | 70.8 | 70.5 | 12.11 | 12.26 |
-| Uphill | 64.1 | 71.3 | 10.03 | 10.17 |
-| Walk back | 50.8 | 46.6 | 16.43 | 19.35 |
-| New terrain, first crossing | 43.9 | 69.6 | 9.76 | 9.95 |
-| Return over loaded terrain | 28.3 | 25.6 | 28.60 | 33.61 |
-
-Of these legs only uphill reaches the target, so technical clearance for the
-physical checklist is not given. Loading stutter is much smaller. The slow legs are GPU limited.
-Submerged opaque terrain draws in its own queue after dry terrain. That is an
-optimization adopted during this work, not a fix for a listed finding.
+| Spawn | 9.1 | 11.6 | 16.1 | 8.7 |
+| Middle of the walk back | 10.0 | 15.6 | 19.0 | 8.0 |
+| Far return | 10.4 | 21.6 | 24.9 | 5.7 |
 
 ## Findings
 

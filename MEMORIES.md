@@ -10,9 +10,9 @@ authority-validated belt references. Save schema 1 accepts older single-slot
 saves. Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
-One matched Quest 3 pair on `6779d080` removed most loading stutter. Only the
-uphill walk and the rest after it reach 72 Hz. Spawn, the walk back and long views are GPU limited and
-slower than Alpha 56. See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
+Single Quest 3 runs on 25 December: hiding unreachable terrain and simplifying far terrain
+bring every route leg inside the GPU budget and above Alpha 56, at 68 to 72 FPS. The far returns and
+terrain loading still miss some frames, and three matched pairs are open. See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
 Keep the 72 Hz target and actual device stereo verification open.
 P3 is implemented and reviewed. See the integration review table in the register
 for defects found before the gate. Physical acceptance stays open for all ranks.
@@ -156,6 +156,7 @@ items during automatic pickup. See [mining rules](docs/rulesets/voxel_survival_r
 
 ## Render and simulation invariants · 2026-12-14
 
+- `ChunkSightlines` keeps unreachable chunks out of the picture and `DistantChunkMesh` simplifies columns from seven chunks away. Both change renderers only: collision, targeting and shadows stay. A far chunk drops its lake bed, so it closes the lake with a wall at its border and keeps every face that touches the next column. Measure the effect with `scripts/diagnostics`. Never run Unity on the PC during a headset run, because it restarts adb.
 - Keep solidity, face occlusion, light transmission, render shape and passability separate. Leaves transmit a fraction of skylight and must allow faces behind their cutouts. Avoid coincident geometry at leaf boundaries. Ignore passable vegetation and fluids for support and teleport while retaining interaction with them. Physics layers 13 and 15 are intentional. The interaction and UI or teleport masks have separate purposes.
 - [Grove](docs/testing/grove-art-review.md) is the default, Enhanced the other built-in. Preserve legacy save IDs across fallback and optional archive installation. Keep the earlier Art and gameplay views when adding to the private review.
 - Thin weather caps are separate from ground snowpack. The host advances snow and spent Spark Flare fuel. A carried Glowwick or Lumen Lamp shares the local light budget with placed fixtures. Sample the moving wick at its tip. A liquid directly above a placed torch douses it. Use the fluid surface triangles for contact, immersion and hazards. See the [environment rules](docs/rulesets/voxel_world_environment_effects.md).
