@@ -26,10 +26,10 @@ suites="NpcVisitCardRayClick BlockiverseInputSmokeTests BlockiverseInteraction B
 EquippedTool ToolkitKeyboard TeleportLanding WaterRendering LightingCycle BootScene MenuFlow MetaAvatarTracking FieldJournal"
 filter=; for s in $suites; do [[ $s == *Tests ]] || s=${s}PlayModeTests; filter="$filter;$s"; done
 echo "== with the simulator"
-XR_RUNTIME_JSON="$SIM" UNITY_PLAYMODE_NOGRAPHICS=0 bash scripts/unity/run-tests.sh --platform PlayMode --filter "${filter#;}" --results-name Simulator > "$R/simulator-gate.log" 2>&1 ||
+XR_RUNTIME_JSON="$SIM" UNITY_TEST_DIAGNOSTIC_LOGS=1 UNITY_PLAYMODE_NOGRAPHICS=0 bash scripts/unity/run-tests.sh --platform PlayMode --filter "${filter#;}" --results-name Simulator > "$R/simulator-gate.log" 2>&1 ||
   { failed=1; tail -20 "$R/simulator-gate.log"; }
 python scripts/diagnostics/nunit_summary.py "$R/Simulator.xml"
-grep -ohE 'OpenXR runtime name: [^,]+' "$R/Simulator.log" | sort -u
+grep -q 'OpenXR runtime name: Meta XR Simulator' "$R/Simulator.log" || { failed=1; echo "The simulator was not the headset runtime in this run."; }
 date +%T; echo "Files changed by Unity, to look at and restore:"; git status --short
 [ $failed = 0 ] && echo "Gate passed." || echo "GATE FAILED."
 exit $failed
