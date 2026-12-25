@@ -10,8 +10,8 @@ authority-validated belt references. Save schema 1 accepts older single-slot
 saves. Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
-One matched Quest 3 pair on `6779d080` removed most loading stutter, but no
-leg holds 72 Hz. Spawn, the walk back and long views are GPU limited and
+One matched Quest 3 pair on `6779d080` removed most loading stutter. Only the
+uphill walk and the rest after it reach 72 Hz. Spawn, the walk back and long views are GPU limited and
 slower than Alpha 56. See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
 Keep the 72 Hz target and actual device stereo verification open.
 P3 is implemented and reviewed. See the integration review table in the register

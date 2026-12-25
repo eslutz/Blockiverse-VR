@@ -147,7 +147,7 @@ The findings below were introduced on this branch, not reported on Alpha 56.
 ## Quest timing
 
 One matched pair on Quest 3, 25 December 2026: Alpha 56, then code `6779d080`.
-Same seed 6401, sun position, resolution, foveation and view distance. The
+Same route coordinates, seed 6401, sun position, resolution, foveation and view distance. The
 candidate started 8 °C cooler. GPU times come from the headset runtime log.
 This is a diagnosis, not the three-pair certification.
 
@@ -160,8 +160,8 @@ This is a diagnosis, not the three-pair certification.
 | New terrain, first crossing | 43.9 | 69.6 | 9.76 | 9.95 |
 | Return over loaded terrain | 28.3 | 25.6 | 28.60 | 33.61 |
 
-No leg sustains 72 Hz, so technical clearance for the full physical checklist
-is not given. Loading stutter is much smaller. The slow legs are GPU limited.
+Of these legs only uphill reaches the target, so technical clearance for the
+physical checklist is not given. Loading stutter is much smaller. The slow legs are GPU limited.
 Submerged opaque terrain draws in its own queue after dry terrain. That is an
 optimization adopted during this work, not a fix for a listed finding.
 
