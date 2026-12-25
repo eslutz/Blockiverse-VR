@@ -23,6 +23,41 @@ namespace Blockiverse.Tests.PlayMode
         static readonly Regex Line = new(@"map (?<look>\S+) terrain renderers (?<n>\d+) draws (?<draws>\d+) triangles (?<tris>\d+) .*eye target (?<eye>.*)$");
 
         [UnityTest]
+        public IEnumerator StageProfileSeesTheTerrainWork()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            var renderer = Object.FindAnyObjectByType<CreativeWorldManager>().GetComponent<BlockiverseWorldPresentation>().Renderer;
+            var type = typeof(BlockiverseReviewRoute).GetNestedType("StageRecorders", BindingFlags.NonPublic);
+            var stages = System.Activator.CreateInstance(type);
+            var extra = new float[((string[])type.GetField("Extra").GetValue(null)).Length];
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, "stages.csv");
+            System.IO.File.Delete(path);
+            try
+            {
+                type.GetMethod("Begin").Invoke(stages, null);
+                int rebuilt = renderer.RebuiltChunks;
+                for (int i = 0; i < 20; i++)
+                {
+                    if (i == 10) renderer.RebuildAll();
+                    yield return null;
+                    type.GetMethod("Row").Invoke(stages, new object[] { extra });
+                }
+                Assert.That(renderer.RebuiltChunks, Is.GreaterThan(rebuilt), "The world is meshed again.");
+                type.GetMethod("Write").Invoke(stages, new object[] { path, "test" });
+            }
+            finally { ((System.IDisposable)stages).Dispose(); }
+            var lines = System.IO.File.ReadAllLines(path);
+            Assert.That(lines, Has.Length.EqualTo(21));
+            var names = lines[0].Split(',');
+            foreach (string name in new[] { "Blockiverse.VoxelWorldRenderer.RebuildChunk", "Blockiverse.ChunkMeshBuilder.Build", "PlayerLoop" })
+            {
+                int column = System.Array.IndexOf(names, name);
+                Assert.That(lines.Skip(1).Sum(l => float.Parse(l.Split(',')[column], System.Globalization.CultureInfo.InvariantCulture)),
+                    Is.GreaterThan(0), name);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EveryProbeLookChangesThePictureAndPutsItBack()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");

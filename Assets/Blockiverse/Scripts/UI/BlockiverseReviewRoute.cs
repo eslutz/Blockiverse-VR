@@ -72,11 +72,12 @@ namespace Blockiverse.UI
             public Vector2 from, to;
             public float seconds, fps, phase;
             public int frames, overBudget, longestMissStreak, dropped = -1, emptyColumnFrames;
-            public int peakVisualQueue, peakColliderQueue, finalColumns, loaded, released;
+            public int peakVisualQueue, peakColliderQueue, finalColumns, loaded, released, rebuilt, cooked;
             public float lastBusySecond;
             public long unityAllocatedBytes, managedHeapBytes;
             public int thermalStatus = -1;
-            public Distribution intervalMs, cpuFrameMs, gpuFrameMs, xrGpuMs, gcBytes;
+            // The frame time includes waiting for the display. The two threads' own times do not.
+            public Distribution intervalMs, cpuFrameMs, mainThreadMs, renderThreadMs, gpuFrameMs, xrGpuMs, gcBytes;
             public Stage[] stages;
         }
 
@@ -100,8 +101,21 @@ namespace Blockiverse.UI
                 "Blockiverse.Frontier.Simulation", "Blockiverse.Lighting.SelectEmitters",
                 "Blockiverse.VoxelWorldRenderer.RebuildDirty",
                 "Blockiverse.ChunkMeshBuilder.Build", "Blockiverse.VoxelWorldRenderer.Upload",
-                "Blockiverse.VoxelWorldRenderer.Cook", "Blockiverse.Npc.Advance", "Blockiverse.Npc.Publish"
+                "Blockiverse.VoxelWorldRenderer.Cook", "Blockiverse.Npc.Advance", "Blockiverse.Npc.Publish",
+                "Blockiverse.VoxelWorldRenderer.RebuildChunk", "Blockiverse.VoxelWorldRenderer.Visibility",
+                "Blockiverse.VoxelWorldRenderer.PendingDistant", "Blockiverse.DistantChunkMesh.Build",
+                // Unity's own steps of a frame, to see how much is not terrain work.
+                "PlayerLoop", "Update.ScriptRunBehaviourUpdate", "PreLateUpdate.ScriptRunBehaviourLateUpdate",
+                "FixedUpdate.PhysicsFixedUpdate", "FixedUpdate.ScriptRunBehaviourFixedUpdate",
+                "Camera.Render", "CullScriptable", "WaitForJobGroupID", "Gfx.WaitForPresentOnGfxThread", "XR.WaitForGPU", "PostLateUpdate.PlayerUpdateCanvases",
+                "TimeUpdate.WaitForLastPresentationAndUpdateTime", "PreLateUpdate.DirectorUpdateAnimationBegin",
+                "GC.Collect"
             };
+            // One row a frame, so late frames can be compared with the ones on time.
+            public static readonly string[] Extra = { "interval", "main", "mainWait", "render", "cpu", "gpu",
+                "visualQueue", "colliderQueue", "rebuilt", "cooked", "columns" };
+            readonly float[] rows = new float[8192 * (Extra.Length + Names.Length)];
+            int row;
             readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
             readonly List<ProfilerRecorderSample> samples = new(8192);
             readonly float[] duration = new float[8192];
@@ -111,8 +125,39 @@ namespace Blockiverse.UI
                 for (int i = 0; i < Names.Length; i++)
                 {
                     if (!counters[i].Valid)
-                        counters[i] = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, Names[i], duration.Length);
+                    {
+                        counters[i] = new ProfilerRecorder(Names[i], duration.Length, ProfilerRecorderOptions.Default |
+                            ProfilerRecorderOptions.StartImmediately | ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+                        if (!counters[i].Valid) Debug.Log("[ReviewRoute] no profiler marker " + Names[i]);
+                    }
                     else counters[i].Reset();
+                }
+                row = 0;
+            }
+
+            // The recorders hold the frame that just ended, which is the one the interval measures.
+            public void Row(float[] extra)
+            {
+                int width = Extra.Length + Names.Length, at = row++ * width;
+                Array.Copy(extra, 0, rows, at, Extra.Length);
+                for (int i = 0; i < counters.Length; i++)
+                    rows[at + Extra.Length + i] = counters[i].Valid ? counters[i].LastValue * 1e-6f : 0;
+            }
+
+            public void Write(string path, string leg)
+            {
+                using var file = new StreamWriter(path, append: true);
+                if (file.BaseStream.Position == 0) file.WriteLine("leg," + string.Join(",", Extra) + "," + string.Join(",", Names));
+                int width = Extra.Length + Names.Length;
+                for (int i = 0; i < row; i++)
+                {
+                    file.Write(leg);
+                    for (int j = 0; j < width; j++)
+                    {
+                        file.Write(',');
+                        file.Write(rows[i * width + j].ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    file.WriteLine();
                 }
             }
 
@@ -160,11 +205,13 @@ namespace Blockiverse.UI
         }
 
         // A 60 second segment at up to 120 Hz fits without sample-time growth.
-        readonly float[] frames = new float[8192], cpu = new float[8192], gpu = new float[8192],
+        readonly float[] frames = new float[8192], cpu = new float[8192], main = new float[8192],
+            render = new float[8192], gpu = new float[8192], extra = new float[StageRecorders.Extra.Length],
             xrGpu = new float[8192], gc = new float[8192];
         readonly FrameTiming[] timing = new FrameTiming[1];
         readonly Receipt report = new();
         string receiptPath;
+        string FramesPath => Path.ChangeExtension(receiptPath, ".frames.csv");
         AndroidJavaObject power;
         CreativeWorldManager world;
         VoxelWorldRenderer voxels;
@@ -385,7 +432,18 @@ namespace Blockiverse.UI
             driving = true;
             world.FrontierColumnReady += ColumnLoaded;
             world.FrontierColumnReleased += ColumnReleased;
-            if (report.profileStages) stages = new StageRecorders();
+            if (report.profileStages)
+            {
+                stages = new StageRecorders();
+                File.Delete(FramesPath);
+                var handles = new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
+                Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(handles);
+                foreach (var handle in handles)
+                {
+                    string marker = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(handle).Name;
+                    if (System.Text.RegularExpressions.Regex.IsMatch(marker, "Render|XR|Wait|Cull|Gfx|Collider|Physics")) Debug.Log("[ReviewRoute] marker " + marker);
+                }
+            }
             allocations = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
 
             var spawn = new Vector2(192, 192);
@@ -484,6 +542,7 @@ namespace Blockiverse.UI
             active = new Leg { name = name, from = from, to = to, weather = world.CurrentWeatherState,
                 phase = world.WorldTimeClock.NormalizedTime };
             int c = 0, g = 0, xg = 0, a = 0, streak = 0;
+            int rebuiltBefore = voxels.RebuiltChunks, cookedBefore = voxels.CookedColliders;
             stages?.Begin();
             double started = Time.realtimeSinceStartupAsDouble;
             double elapsed;
@@ -510,7 +569,12 @@ namespace Blockiverse.UI
                 if (FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].frameStartTimestamp > lastFrameStart)
                 {
                     lastFrameStart = timing[0].frameStartTimestamp;
-                    if (timing[0].cpuFrameTime > 0) cpu[c++] = (float)timing[0].cpuFrameTime;
+                    if (timing[0].cpuFrameTime > 0)
+                    {
+                        cpu[c] = (float)timing[0].cpuFrameTime;
+                        main[c] = (float)timing[0].cpuMainThreadFrameTime;
+                        render[c++] = (float)timing[0].cpuRenderThreadFrameTime;
+                    }
                     if (timing[0].gpuFrameTime > 0) gpu[g++] = (float)timing[0].gpuFrameTime;
                 }
                 if (display.TryGetAppGPUTimeLastFrame(out float secondsGpu) && secondsGpu > 0)
@@ -523,6 +587,21 @@ namespace Blockiverse.UI
                 int colliders = voxels.PendingColliderRebuildCount;
                 active.peakVisualQueue = Math.Max(active.peakVisualQueue, visuals);
                 active.peakColliderQueue = Math.Max(active.peakColliderQueue, colliders);
+                if (stages != null)
+                {
+                    extra[0] = interval;
+                    extra[1] = (float)timing[0].cpuMainThreadFrameTime;
+                    extra[2] = (float)timing[0].cpuMainThreadPresentWaitTime;
+                    extra[3] = (float)timing[0].cpuRenderThreadFrameTime;
+                    extra[4] = (float)timing[0].cpuFrameTime;
+                    extra[5] = xg > 0 ? xrGpu[xg - 1] : 0;
+                    extra[6] = visuals;
+                    extra[7] = colliders;
+                    extra[8] = voxels.RebuiltChunks - rebuiltBefore;
+                    extra[9] = voxels.CookedColliders - cookedBefore;
+                    extra[10] = active.loaded;
+                    stages.Row(extra);
+                }
                 if (visuals + colliders > 0 || world.Frontier.Busy) active.lastBusySecond = (float)elapsed;
                 if (!Position(Vector2.Lerp(from, to, (float)(elapsed / seconds)))) active.emptyColumnFrames++;
             } while (elapsed < seconds);
@@ -530,9 +609,14 @@ namespace Blockiverse.UI
             active.fps = active.frames / active.seconds;
             active.intervalMs = Distribution.Read(frames, active.frames);
             active.cpuFrameMs = Distribution.Read(cpu, c);
+            active.mainThreadMs = Distribution.Read(main, c);
+            active.renderThreadMs = Distribution.Read(render, c);
+            active.rebuilt = voxels.RebuiltChunks - rebuiltBefore;
+            active.cooked = voxels.CookedColliders - cookedBefore;
             active.gpuFrameMs = Distribution.Read(gpu, g);
             active.xrGpuMs = Distribution.Read(xrGpu, xg);
             active.gcBytes = Distribution.Read(gc, a);
+            stages?.Write(FramesPath, name);
             active.stages = stages?.Finish();
             active.unityAllocatedBytes = Profiler.GetTotalAllocatedMemoryLong();
             active.managedHeapBytes = Profiler.GetMonoUsedSizeLong();

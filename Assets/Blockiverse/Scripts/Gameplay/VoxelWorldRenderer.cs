@@ -150,6 +150,10 @@ namespace Blockiverse.Gameplay
             pendingColliderRebuilds.Count + pendingFluidColliderRebuilds.Count + pendingFoliageColliderRebuilds.Count;
         public int PendingVisualRebuildCount => rebuildQueue?.Count ?? 0;
 
+        // Running totals of finished work, for measuring.
+        public int RebuiltChunks { get; private set; }
+        public int CookedColliders { get; private set; }
+
         // Zero means unpublished. The solid revision advances only after the
         // corresponding cook (or immediately if the layer needs no collision).
         public (long generation, long visual, long solid) ChunkRevisions(ChunkCoordinate chunk) =>
@@ -411,6 +415,7 @@ namespace Blockiverse.Gameplay
         int RebuildChunk(ChunkCoordinate chunk)
         {
             using ProfilerMarker.AutoScope scope = RebuildChunkMarker.Auto();
+            ++RebuiltChunks;
             RecordOpenings(chunk);
 
             if (world.IsChunkEmpty(chunk))
@@ -877,6 +882,7 @@ namespace Blockiverse.Gameplay
             if (!targets.TryGetValue(chunk, out var target) || target == null) return;
             var mesh = collisionMeshes == null ? target.GetComponent<MeshFilter>().sharedMesh : collisionMeshes[chunk];
             AssignColliderMesh(target.GetComponent<MeshCollider>(), mesh);
+            ++CookedColliders;
             if (queue == pendingColliderRebuilds) rebuildQueue.Cooked(chunk);
         }
 

@@ -89,6 +89,7 @@ done
 sleep 2
 JSON=$(q run-as $P cat files/review-6401.json)
 printf '%s' "$JSON" > "$OUT/$LABEL.json"
+[ "$MODE" = stages ] && "$ADB" -s "$SERIAL" exec-out run-as $P cat files/review-6401.frames.csv </dev/null > "$OUT/$LABEL.frames.csv"
 q dumpsys meminfo $P | grep -E 'TOTAL PSS|Native Heap:|Graphics:' > "$OUT/$LABEL.mem.txt"
 state after >> "$OUT/$LABEL.device.txt"
 [ "$(echo "$JSON" | run)" = "$WAS" ] && { echo "STOP: the receipt is from an earlier run."; exit 6; }

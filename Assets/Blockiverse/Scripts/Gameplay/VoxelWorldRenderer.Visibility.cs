@@ -17,6 +17,7 @@ namespace Blockiverse.Gameplay
         const int DistantChunks = 7, NearAgainChunks = 6;
         const int SkipDistantChunks = 3;
         static readonly ProfilerMarker VisibilityMarker = new("Blockiverse.VoxelWorldRenderer.Visibility");
+        static readonly ProfilerMarker PendingDistantMarker = new("Blockiverse.VoxelWorldRenderer.PendingDistant");
 
         readonly Dictionary<ChunkCoordinate, VoxelChunkTarget> chunkTargets = new();
         readonly ChunkWorkQueue pendingDistant = new();
@@ -161,6 +162,7 @@ namespace Blockiverse.Gameplay
         // chunk is current, so it needs no new surface and no new collision.
         public void ProcessPendingDistant(int budget)
         {
+            using var scope = PendingDistantMarker.Auto();
             BeginFrame();
             for (int i = 0; i < budget && pendingDistant.Count > 0; i++)
             {
