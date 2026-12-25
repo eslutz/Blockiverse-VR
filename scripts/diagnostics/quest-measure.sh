@@ -4,6 +4,7 @@
 # This turns the proximity sensor off while it runs, so get the owner's approval for each run. The
 # sensor is turned back on and the app closed on every exit. Only the review package is installed,
 # with a plain update. Every other Blockiverse package on the headset is hashed before and after.
+# Do not start Unity on this PC meanwhile: it can restart adb, which cuts the log short.
 # It never dismisses a headset message and never retries after one.
 #
 # Usage: quest-measure.sh --serial <serial> --adb <adb> --apk <review.apk> --out <folder> --label <name>
@@ -20,13 +21,15 @@ while [ $# -gt 1 ]; do
     *) echo "Unknown option $1" >&2; exit 2 ;;
   esac; shift 2
 done
-[ -n "$SERIAL" ] && [ -x "$ADB" ] && [ -f "$APK" ] && [ -n "$OUT" ] && [ -n "$LABEL" ] || { sed -n '2,13p' "$0"; exit 2; }
+[ -n "$SERIAL" ] && [ -x "$ADB" ] && [ -f "$APK" ] && [ -n "$OUT" ] && [ -n "$LABEL" ] || { sed -n '2,14p' "$0"; exit 2; }
 case "$MODE" in timing|stages|probe) ;; *) echo "Unknown mode $MODE" >&2; exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 P=dev.ericslutz.blockiversevr.review FAMILY=dev.ericslutz.blockiversevr
 mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 [ -e "$OUT/$LABEL.json" ] && { echo "Label already used."; exit 2; }
 native() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
+# PowerShell needs a Windows path here, and Git Bash runs one just as well.
+ADB=$(native "$ADB")
 q() { "$ADB" -s "$SERIAL" shell "$*" </dev/null 2>&1 | tr -d '\r'; }
 installed() { q sha256sum "$(q pm path "$1" | sed 's/package://')" | cut -d' ' -f1; }
 others() { for p in $(q pm list packages | sed 's/package://' | grep "^$FAMILY" | grep -vx "$P" | sort); do echo "$p $(installed "$p")"; done; }
@@ -79,6 +82,7 @@ while sleep 5; do
   at=$((SECONDS - began))
   end=$(grep -aoE '\[ReviewRoute\] (complete|failed:.*)' "$OUT/$LABEL.log" | tail -1)
   [ -n "$end" ] && { echo "$at s $end"; break; }
+  kill -0 "$LOGPID" 2>/dev/null || { echo "The log stream ended. Something restarted adb on this PC, or the app closed."; break; }
   [ $at -ge 150 ] && ! grep -aq 'ReviewRoute\] running' "$OUT/$LABEL.log" && { echo "The route never began."; break; }
   [ $at -gt 900 ] && { echo "The route timed out."; break; }
 done

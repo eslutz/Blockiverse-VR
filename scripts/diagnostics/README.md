@@ -36,7 +36,7 @@ python scripts/diagnostics/quest_probe.py <folder> <name>
 
 The script turns the proximity sensor off while it runs, and turns it back on and closes the app on every exit. It touches
 only `dev.ericslutz.blockiversevr.review`. It stops, without retrying, if the headset shows a message or needs its wearer.
-Keep the results outside the repository.
+Keep the results outside the repository. Do not run Unity on the same PC meanwhile: it can restart adb and cut the log.
 
 - The headset runtime's `App=` value is the GPU time. Unity's own GPU counters return no samples on Quest 3.
 - `App=` is one reading a second, so a nine-second look gives about six. Compare `shipped` with `shipped-again`: their
