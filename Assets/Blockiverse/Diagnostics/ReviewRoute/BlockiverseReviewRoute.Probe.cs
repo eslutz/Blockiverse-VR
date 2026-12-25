@@ -16,12 +16,12 @@ namespace Blockiverse.UI
     public sealed partial class BlockiverseReviewRoute
     {
         const int LookSeconds = 9;
-        const float FarBlocks = 96;
         const float SmallScale = .6f;
         static readonly string[] Looks =
         {
             "shipped",              // as built
             "small",                // 36 percent of the pixels: a pixel-bound view gets much cheaper
+            "small-view",           // the same through the viewport, if the runtime ignores the size request
             "reached",              // without chunks no sight line can reach
             "far-none",             // without any terrain past 96 blocks
             "far-no-leaves",        // without far leaves and plants
@@ -35,6 +35,8 @@ namespace Blockiverse.UI
         readonly List<Action> undo = new();
         ChunkSightlines sight;
         Material blank;
+        // Shorter only in the desktop test, whose world is small.
+        float farBlocks = 96;
 
         IEnumerator Probe((string name, Vector2 from, Vector2 to, int warm)[] views)
         {
@@ -116,7 +118,13 @@ namespace Blockiverse.UI
         void Look(string look)
         {
             Restore();
-            if (look == "small")
+            if (look == "small-view" && display != null)
+            {
+                float before = display.scaleOfAllViewports;
+                display.scaleOfAllViewports = SmallScale;
+                undo.Add(() => display.scaleOfAllViewports = before);
+            }
+            if (look == "small" && display != null)
             {
                 float before = display.scaleOfAllRenderTargets;
                 display.scaleOfAllRenderTargets = SmallScale;
@@ -135,7 +143,7 @@ namespace Blockiverse.UI
                 foreach (var item in target.GetComponentsInChildren<MeshRenderer>())
                 {
                     // Chunks inside shadow range stay, because a hidden one can still cast into view.
-                    if (reached && distance > 48 && !sight.Reached(chunk) || far == "none" && distance > FarBlocks)
+                    if (reached && distance > 48 && !sight.Reached(chunk) || far == "none" && distance > farBlocks)
                     {
                         if (item.forceRenderingOff) continue;
                         var hidden = item;
@@ -143,7 +151,7 @@ namespace Blockiverse.UI
                         undo.Add(() => { if (hidden != null) hidden.forceRenderingOff = false; });
                         continue;
                     }
-                    if (far == null || distance <= FarBlocks) continue;
+                    if (far == null || distance <= farBlocks) continue;
                     var before = item.sharedMaterials;
                     var after = (Material[])before.Clone();
                     bool changed = false;
@@ -207,9 +215,14 @@ namespace Blockiverse.UI
                     draws++;
                 }
             }
-            display.GetRenderPass(0, out var pass);
+            string target = "none";
+            if (display != null && display.GetRenderPassCount() > 0)
+            {
+                display.GetRenderPass(0, out var pass);
+                target = $"{pass.renderTargetDesc.width}x{pass.renderTargetDesc.height} viewport {display.appliedViewportScale:F2}";
+            }
             Debug.Log($"[ReviewRoute] map {view} terrain renderers {chunks} draws {draws} triangles {triangles} " +
-                $"vertex MB {bytes / 1048576f:F1} eye target {pass.renderTargetDesc.width}x{pass.renderTargetDesc.height}");
+                $"vertex MB {bytes / 1048576f:F1} eye target {target}");
         }
     }
 }
