@@ -6,7 +6,11 @@ param(
     [ValidateSet('Start','Read')]
     [string] $Action,
     [string] $AdbPath,
+    # With -AdbPath, the serial of the one headset to use.
+    [string] $Serial,
     [switch] $ProfileStages,
+    # Fixed views with one part of the picture removed at a time. See scripts/diagnostics/README.md.
+    [switch] $Probe,
     # Declare that the operator turned the proximity sensor off on an unattended headset.
     # This script never changes the sensor. The route stops if the headset moves.
     [switch] $PresenceOverridden
@@ -16,24 +20,42 @@ $ErrorActionPreference = 'Stop'
 $package = 'dev.ericslutz.blockiversevr.review'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../TestResults/Unity/ReviewRoute'))
 $active = Join-Path $root 'active.txt'
+$target = if ($Serial) { @('-s', $Serial) } else { @('-d') }
+if ($Serial -and -not $AdbPath) { throw 'A serial needs -AdbPath.' }
 if ($AdbPath) {
     $tool = Get-Item -LiteralPath $AdbPath -ErrorAction Stop
     if ($tool.PSIsContainer -or $tool.Name -ine 'adb.exe') { throw 'Choose the installed adb.exe binary.' }
     $AdbPath = $tool.FullName
     $devices = & $AdbPath devices -l
     $attached = @($devices | Where-Object { $_ -match '\S' -and $_ -notmatch '^List of devices attached' })
-    if ($LASTEXITCODE -ne 0 -or $attached.Count -ne 1 -or $attached[0] -notmatch '^\S+\s+device(\s|$)') {
+    if ($LASTEXITCODE -ne 0 -or $attached.Count -ne 1 -or $attached[0] -notmatch '^\S+\s+device(\s|$)' -or
+        ($Serial -and ($attached[0] -split '\s+')[0] -cne $Serial)) {
         throw 'Exactly one authorized USB device is required.'
     }
-    $usb = & $AdbPath -d get-state
+    $usb = & $AdbPath @target get-state
     if ($LASTEXITCODE -ne 0 -or $usb -cne 'device') { throw 'The selected target is not available over USB.' }
 }
 
 function Invoke-ReviewShell {
     param([string[]] $Arguments)
-    $result = if ($AdbPath) { & $AdbPath -d shell @Arguments } else { & hzdb shell @Arguments }
+    $result = if ($AdbPath) { & $AdbPath @target shell @Arguments } else { & hzdb shell @Arguments }
     if ($LASTEXITCODE -ne 0) { throw "Review device command failed ($LASTEXITCODE)." }
     ($result | Out-String).Trim()
+}
+
+function Invoke-Launch {
+    # A headset can accept a launch and never answer. Stop waiting on the PC side after 45 seconds.
+    param([string[]] $Arguments)
+    if (-not $AdbPath) { return Invoke-ReviewShell $Arguments }
+    $info = [Diagnostics.ProcessStartInfo]::new($AdbPath)
+    $info.RedirectStandardOutput = $true
+    $info.UseShellExecute = $false
+    foreach ($argument in $target + 'shell' + $Arguments) { $info.ArgumentList.Add($argument) }
+    $process = [Diagnostics.Process]::Start($info)
+    $read = $process.StandardOutput.ReadToEndAsync()
+    if (-not $process.WaitForExit(45000)) { $process.Kill(); throw 'Launch timed out.' }
+    if ($process.ExitCode -ne 0) { throw "Review device command failed ($($process.ExitCode))." }
+    $read.Result.Trim()
 }
 
 if ($Action -eq 'Start') {
@@ -49,9 +71,9 @@ if ($Action -eq 'Start') {
     $null = New-Item -ItemType Directory -Force -Path $root
     $null = Invoke-ReviewShell @('run-as',$package,'mkdir','-p','files')
     $null = Invoke-ReviewShell @('run-as',$package,'touch','files/review-6401.once')
-    $profile = if ($ProfileStages) { 'stages' } else { 'timing' }
+    $profile = if ($Probe) { 'probe' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
     $presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
-    $response = Invoke-ReviewShell @('am','start','-W','-n',$activity,
+    $response = Invoke-Launch @('am','start','-W','-n',$activity,
         '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile,
         '--es','blockiverse_review_presence',$presence)
     if ($response -notmatch '(?m)^Status:\s+ok\s*$' -or $response -match 'Error:|Warning: Activity not started') {
@@ -68,7 +90,7 @@ $receipt = $json | ConvertFrom-Json
 if ($receipt.run -cne $run -or $receipt.package -cne $package -or $receipt.seed -ne 6401) {
     throw 'The receipt is stale or belongs to another target.'
 }
-if ($receipt.status -ceq 'complete') {
+if ($receipt.status -ceq 'complete' -and -not $Probe) {
     $expected = 'spawn','camp','uphill','recovery','return','frontier-arrival','cold','cold-return','repeat','repeat-return','settle'
     if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered route segments.' }
     foreach ($leg in $receipt.legs) {

@@ -19,7 +19,7 @@ namespace Blockiverse.UI
 {
     // A synthetic viewer path for measuring the renderer and streamer. It does
     // not exercise player locomotion, collision or wearer comfort.
-    public sealed class BlockiverseReviewRoute : MonoBehaviour
+    public sealed partial class BlockiverseReviewRoute : MonoBehaviour
     {
         const int Seed = 6401;
         const string Package = BlockiverseProject.AndroidApplicationIdentifier + ".review";
@@ -47,6 +47,7 @@ namespace Blockiverse.UI
             var route = new GameObject(nameof(BlockiverseReviewRoute)).AddComponent<BlockiverseReviewRoute>();
             route.receiptPath = Path.Combine(folder, "review-6401.json");
             route.report.profileStages = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "stages";
+            route.probe = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "probe";
             route.report.presenceOverridden = intent.Call<string>("getStringExtra", "blockiverse_review_presence") == "overridden";
             route.report.run = intent.Call<string>("getStringExtra", "blockiverse_review_run");
             route.power = activity.Call<AndroidJavaObject>("getSystemService", "power");
@@ -183,6 +184,7 @@ namespace Blockiverse.UI
         float sun = Noon;
         bool driving, interrupted;
         ulong lastFrameStart;
+        bool probe;
 
         // Run unattended only. Do not synthesize a pose or override any
         // runtime power, proximity, tracking, focus or suspension signal here.
@@ -400,6 +402,16 @@ namespace Blockiverse.UI
                 if (Blocked() is { } reason) throw new InvalidOperationException("Warm-up interrupted: " + reason);
                 Position(spawn);
                 yield return null;
+            }
+            if (probe)
+            {
+                // The hill top is left out: standing there hurts the player within a minute.
+                var middle = Vector2.Lerp(uphill, camp, .5f);
+                var probing = Probe(new[] { ("spawn", spawn, spawn, 5),
+                    ("middle", middle, middle + (camp - middle).normalized * .01f, 12),
+                    ("far", meadow, meadow + (bank - meadow).normalized * .01f, 40) });
+                while (probing.MoveNext()) yield return null;
+                yield break;
             }
             foreach (var leg in new (string name, Vector2 from, Vector2 to, int seconds)[]
             {

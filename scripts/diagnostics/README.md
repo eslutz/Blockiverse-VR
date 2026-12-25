@@ -1,0 +1,45 @@
+# Diagnostics
+
+Tools for finding out why something is slow or looks different. None of them is a release gate. The required tests stay
+in `scripts/unity`.
+
+| Tool | What it answers | Needs |
+| --- | --- | --- |
+| `quest-measure.sh` | Runs the review route or probe once on an unattended headset and collects the receipt and runtime log | Headset, owner approval for each run |
+| `quest_gpu_legs.py` | GPU time and stale frames for each leg of a route | Files from `quest-measure.sh` |
+| `quest_probe.py` | GPU time for each view and look of a probe | Files from `quest-measure.sh --mode probe` |
+| `apk-identity.sh` | Package, version, permissions, signer and hash of an APK | Android tools of the pinned editor |
+| `compare-images.ps1` | Which pictures differ between two folders, and by how much | PowerShell 7 |
+| `nunit_summary.py` | Counts and failure messages from a Unity test result | Nothing |
+
+Unity code lives in `Assets/Blockiverse/Diagnostics`, because Unity only compiles code under `Assets`:
+
+- `Editor/VisibilityCensus.cs` counts the terrain drawn at the route's fixed views in seed 6401, and how much of it a
+  sight line can reach. It takes about a minute and needs no headset:
+
+  ```sh
+  "$UNITY_EDITOR" -batchmode -nographics -quit -projectPath . \
+    -executeMethod Blockiverse.Editor.Diagnostics.VisibilityCensus.Run -logFile census.log
+  cat TestResults/Diagnostics/visibility-census.txt
+  ```
+
+- `ReviewRoute/BlockiverseReviewRoute.Probe.cs` holds a fixed view on the headset and removes one part of the picture at
+  a time. It is part of the review route, so it exists only in the Editor and in builds made with `--review`, and it
+  starts only when asked for at launch. Some looks are wrong pictures on purpose. Nobody should wear the headset.
+
+## A headset run
+
+```sh
+scripts/diagnostics/quest-measure.sh --serial <serial> --adb <adb> --apk <review.apk> --out <folder> --label <name> --mode probe
+python scripts/diagnostics/quest_probe.py <folder> <name>
+```
+
+The script turns the proximity sensor off while it runs, and turns it back on and closes the app on every exit. It touches
+only `dev.ericslutz.blockiversevr.review`. It stops, without retrying, if the headset shows a message or needs its wearer.
+Keep the results outside the repository.
+
+- The headset runtime's `App=` value is the GPU time. Unity's own GPU counters return no samples on Quest 3.
+- `App=` is one reading a second, so a nine-second look gives about six. Compare `shipped` with `shipped-again`: their
+  difference is the noise.
+- Check the `map` lines. They show the eye size and geometry each look really had.
+- Do not stand the route on the hill top at (180, 324). The player takes damage there and dies within a minute.

@@ -36,6 +36,9 @@ Compare headset model, resolution, refresh rate, foveation, weather, starting ph
 
 Run the same route separately with `Start -ProfileStages` to record Unity profiler markers. A stage sample is the inclusive CPU duration for a frame in which that marker ran. Keep worker generation separate from main-thread work and avoid summing nested markers. A missing marker or counter has zero samples and is unavailable. Compare three or more matched pairs with `python scripts/unity/compare-quest-review-routes.py --baseline a1.json a2.json a3.json --candidate b1.json b2.json b3.json`. Keep unprofiled and profiled results separate.
 
+To find what a slow view spends its time on, use the probe and the other [diagnostic tools](../../scripts/diagnostics/README.md).
+The probe holds a fixed view and removes one part of the picture at a time, so it is never a release measurement.
+
 ### Seat exit regression
 
 In Survival, sit on a bench beside a table and use A to stand. Repeat with the movement stick, including a sustained push. Both must return the standing body to open adjacent ground with no dip, jump, forced turn or continued movement before neutral. Repeat with each height setting after crouching. With every side blocked, stay seated and show a reason. Clear one side and retry. Test a removed seat, delayed guest acknowledgement and two players competing for the same floor cell. The host reserves the floor and clearance until the guest confirms the move or reports failure. In protocol 12 the rest state carries a destination and serial for the offer or a blocked result. Death and disconnect release outstanding reservations.
