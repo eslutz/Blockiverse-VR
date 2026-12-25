@@ -147,10 +147,10 @@ The findings below were introduced on this branch, not reported on Alpha 56.
 ## Quest timing
 
 Same route, seed 6401, sun position, resolution, foveation and view distance on one Quest 3,
-25 December 2026. One run per build, on USB power with nobody wearing the headset. GPU times come from the
+24 and 25 December 2026. One run per build, on USB power with nobody wearing the headset. GPU times come from the
 headset runtime log. This is a diagnosis, not the three-pair certification.
 
-- Alpha 56 and `6779d080`: matched pair from the morning.
+- Alpha 56 on 24 December and `6779d080` on the morning of 25 December: the earlier matched pair.
 - Hidden: `ca7c7b6a`, which skips terrain that no sight line can reach.
 - Distant: `21730c4d`, which also draws terrain beyond about 96 blocks with a simpler mesh.
 

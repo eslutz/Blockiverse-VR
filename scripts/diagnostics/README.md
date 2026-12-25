@@ -8,6 +8,12 @@ in `scripts/unity`.
 | `quest-measure.sh` | Runs the review route or probe once on an unattended headset and collects the receipt and runtime log | Headset, owner approval for each run |
 | `quest_gpu_legs.py` | GPU time and stale frames for each leg of a route | Files from `quest-measure.sh` |
 | `quest_probe.py` | GPU time for each view and look of a probe | Files from `quest-measure.sh --mode probe` |
+| `measure-build.sh` | Route and fixed views of one build, with every table below | As `quest-measure.sh` |
+| `quest_compare_legs.py` | Late frames and frame rate of several route runs side by side | Files from `quest-measure.sh` |
+| `quest-pictures.sh` | What the review app shows on the headset while a probe runs | Headset, a probe that is not used for timing |
+| `quest_name_pictures.py` | Which view and look each of those pictures shows | The probe log and the pictures |
+| `build-review.sh` | Builds the review app from the current commit and prints its identity | Unity, a clean tree |
+| `full-gate.sh` | All required tests with graphics on, then the simulator suites | Unity, Meta XR Simulator |
 | `apk-identity.sh` | Package, version, permissions, signer and hash of an APK | Android tools of the pinned editor |
 | `compare-images.ps1` | Which pictures differ between two folders, and by how much | PowerShell 7 |
 | `nunit_summary.py` | Counts and failure messages from a Unity test result | Nothing |

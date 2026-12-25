@@ -128,9 +128,11 @@ namespace Blockiverse.Gameplay
             ReleaseDistantMesh(target);
             target.DistantStale = false;
             if (sightlines == null) return;
-            // Do not slow down digging and building for a picture nobody needs yet.
-            sightlines.EyeChunks(viewer.position, out var eye, out _);
-            if (ChunksAway(chunk, eye) < SkipDistantChunks * SkipDistantChunks)
+            // Do not slow down digging and building for a picture nobody needs yet. Without a head
+            // nobody is far away either.
+            Vector3Int eye = default;
+            if (viewer != null) sightlines.EyeChunks(viewer.position, out eye, out _);
+            if (viewer == null || ChunksAway(chunk, eye) < SkipDistantChunks * SkipDistantChunks)
             {
                 target.DistantStale = true;
                 return;

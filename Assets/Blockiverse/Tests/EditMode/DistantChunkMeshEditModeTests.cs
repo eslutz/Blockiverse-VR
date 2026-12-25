@@ -174,6 +174,8 @@ namespace Blockiverse.Tests.EditMode
             var lake = Child(12, "Distant").GetComponent<MeshRenderer>();
             Assert.That(lake.sharedMaterials.Length, Is.EqualTo(2));
             Assert.That(lake.sharedMaterials.All(m => m.IsKeywordEnabled(BlockVisualAtlas.DistantShaderKeyword) && m.renderQueue < BlockVisualAtlas.SkyRenderQueue), Is.True);
+            Assert.That(lake.sharedMaterials.Any(m => m.GetShaderPassEnabled("SRPDefaultUnlit") || m.GetShaderPassEnabled("ShadowCaster") || m.GetShaderPassEnabled("DepthOnly")), Is.False,
+                "Those passes read a full vertex.");
             Assert.That(Child(12, null).GetComponent<MeshCollider>().sharedMesh.vertexCount, Is.GreaterThan(1000), "Collision keeps every face.");
 
             Assert.That(Child(0, "Distant"), Is.Null);
@@ -202,6 +204,13 @@ namespace Blockiverse.Tests.EditMode
             head.position = new Vector3(6.5f * 16, 6, 8);
             terrain.UpdateVisibility();
             Check(0, false);
+
+            // The rig can go away before the world does.
+            Object.DestroyImmediate(head.gameObject);
+            world.SetBlock(new BlockPosition(250, 3, 3), BlockRegistry.Air);
+            terrain.RebuildDirty();
+            terrain.UpdateVisibility();
+            Assert.That(terrain.PendingVisualRebuildCount, Is.Zero);
 
             void Check(int x, bool far)
             {
