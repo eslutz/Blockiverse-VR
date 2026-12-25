@@ -590,7 +590,12 @@ namespace Blockiverse.Tests.PlayMode
         public IEnumerator ALeftTriggerHeldThroughTrackingLossNeitherClicksNorBuilds() =>
             WithTrackedHands(false, Role.Left, false, HeldThroughTrackingLoss, creative: true);
 
+        [UnityTest, Timeout(300000)]
+        public IEnumerator ATriggerHeldThroughTrackingLossWithBothControllersOnlyTakesThePointerBack() =>
+            WithTrackedHands(false, Role.Right, true, HeldThroughTrackingLoss, creative: true);
+
         // With one controller, no pointer handoff can hide a press that outlives the tracking loss.
+        // With both, the other hand takes the pointer and the next press only takes it back.
         IEnumerator HeldThroughTrackingLoss(CardVisit hand, XRController other)
         {
             var catalog = Find<CatalogScreenController>();
@@ -637,6 +642,9 @@ namespace Blockiverse.Tests.PlayMode
             int resting = Built();
             yield return LoseAndRecover(early: false);
             Assert.That(Built(), Is.EqualTo(resting), hand.PressingHand + " built with a trigger held through tracking loss.");
+            if (other != null) Assert.That(hand.Rig.PointerHand, Is.Not.EqualTo(hand.PressingHand), "The tracked hand takes the pointer.");
+            yield return AcquirePointer(hand);
+            Assert.That(Built(), Is.EqualTo(resting), "Taking the pointer back must not build.");
             Press(hand.Trigger);
             yield return null;
             yield return null;
