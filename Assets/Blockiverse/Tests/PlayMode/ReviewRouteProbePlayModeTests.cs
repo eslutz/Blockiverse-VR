@@ -31,6 +31,9 @@ namespace Blockiverse.Tests.PlayMode
             var renderer = world.GetComponent<BlockiverseWorldPresentation>().Renderer;
             float limit = Time.realtimeSinceStartup + 90;
             while (renderer.PendingVisualRebuildCount > 0 && Time.realtimeSinceStartup < limit) yield return null;
+            // Batch mode displays nothing, so Unity does not announce a render by itself. This proves the
+            // Boot scene's terrain listens for it and hides chunks from the real head camera.
+            typeof(Application).GetMethod("InvokeOnBeforeRender", Private).Invoke(null, null);
             var displays = new List<XRDisplaySubsystem>();
             SubsystemManager.GetSubsystems(displays);
             limit = Time.realtimeSinceStartup + 10;
@@ -41,15 +44,6 @@ namespace Blockiverse.Tests.PlayMode
             Set("world", world);
             Set("origin", rig);
             Set("display", display);
-            var sight = new ChunkSightlines(world.World.Bounds.Height, world.World.ChunkSize);
-            for (int y = 0; y < world.World.Bounds.Height / 16; y++)
-            for (int z = 0; z < world.World.Bounds.Depth / 16; z++)
-            for (int x = 0; x < world.World.Bounds.Width / 16; x++)
-            {
-                var chunk = new ChunkCoordinate(x, y, z);
-                sight.Set(chunk, sight.Openings(world.World, BlockRegistry.Default, chunk));
-            }
-            Set("sight", sight);
             Set("farBlocks", 24f);
 
             var seen = new Dictionary<string, Match>();
@@ -78,22 +72,19 @@ namespace Blockiverse.Tests.PlayMode
             }
             foreach (var m in seen.Values) TestContext.WriteLine(m.Value);
             Assert.That(Count("shipped-again", "tris"), Is.EqualTo(Count("shipped", "tris")));
-            Assert.That(Count("reached", "tris"), Is.LessThan(Count("shipped", "tris")));
-            foreach (string look in new[] { "far-none", "far-no-leaves", "far-no-water", "far-no-wet" })
-                Assert.That(Count(look, "tris"), Is.LessThan(Count("shipped", "tris")), look);
-            Assert.That(Count("far-none", "tris"), Is.LessThanOrEqualTo(Count("reached-far-dry", "tris")));
-            Assert.That(Count("reached-far-dry", "tris"), Is.LessThanOrEqualTo(Count("reached", "tris")));
+            Assert.That(Count("everything", "tris"), Is.GreaterThan(Count("shipped", "tris")), "Hidden chunks have to come back.");
+            Assert.That(Count("full-detail", "tris"), Is.GreaterThanOrEqualTo(Count("shipped", "tris")));
+            Assert.That(Count("far-no-plants", "tris"), Is.LessThan(Count("shipped", "tris")));
+            Assert.That(Count("far-none", "tris"), Is.LessThan(Count("far-no-plants", "tris")));
             if (display == null) yield break;
-            Assert.That(seen["small"].Groups["eye"].Value != seen["shipped"].Groups["eye"].Value ||
-                seen["small-view"].Groups["eye"].Value != seen["shipped"].Groups["eye"].Value, Is.True,
-                "Neither way of asking for fewer pixels took effect.");
+            Assert.That(seen["small-view"].Groups["eye"].Value, Is.Not.EqualTo(seen["shipped"].Groups["eye"].Value), "Fewer pixels were not drawn.");
 
             int Count(string look, string field) => int.Parse(seen[look].Groups[field].Value);
             void Set(string field, object value) => typeof(BlockiverseReviewRoute).GetField(field, Private).SetValue(route, value);
             void Call(string method, params object[] args) => typeof(BlockiverseReviewRoute).GetMethod(method, Private).Invoke(route, args);
             string[] State() => Object.FindObjectsByType<VoxelChunkTarget>(FindObjectsInactive.Exclude)
                 .SelectMany(t => t.GetComponentsInChildren<MeshRenderer>())
-                .Select(r => r.transform.parent.name + r.name + r.forceRenderingOff + string.Join(",", r.sharedMaterials.Select(m => m.GetEntityId().ToString())))
+                .Select(r => r.transform.parent.name + r.name + r.forceRenderingOff + r.shadowCastingMode + string.Join(",", r.sharedMaterials.Select(m => m.GetEntityId().ToString())))
                 .OrderBy(s => s).ToArray();
         }
     }

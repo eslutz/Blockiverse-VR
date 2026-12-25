@@ -40,6 +40,6 @@ Keep the results outside the repository. Do not run Unity on the same PC meanwhi
 
 - The headset runtime's `App=` value is the GPU time. Unity's own GPU counters return no samples on Quest 3.
 - `App=` is one reading a second, so a nine-second look gives about six. Compare `shipped` with `shipped-again`: their
-  difference is the noise.
+  difference is the noise. `everything` minus `shipped` is what hiding and simplifying terrain save.
 - Check the `map` lines. They show the eye size and geometry each look really had.
 - Do not stand the route on the hill top at (180, 324). The player takes damage there and dies within a minute.
