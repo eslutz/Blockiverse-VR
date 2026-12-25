@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
@@ -812,6 +814,7 @@ namespace Blockiverse.Tests.PlayMode
                         if (capture)
                         {
                             var contrast = CaptureWaterPair(camera, head, $"{name}-{family}-{step}", measurements);
+                            AssertWetFacesLookTheSameInEitherDrawOrder(camera, head, $"{name}-{family}-{step}");
                             if (step == "Above" || step == "Surface")
                                 distantContrast = Vector2.Max(distantContrast, contrast);
                             if (step == "Near" && (contrast.x <= distantContrast.x || contrast.y <= distantContrast.y))
@@ -1120,6 +1123,28 @@ namespace Blockiverse.Tests.PlayMode
                 RenderTexture.active = previous;
                 RenderTexture.ReleaseTemporary(target);
                 Object.Destroy(pixels);
+            }
+        }
+
+        // Wet terrain draws after dry terrain only to save GPU time. The picture must not depend on it.
+        // Both orders render within one frame, so the moving water is identical in each.
+        static void AssertWetFacesLookTheSameInEitherDrawOrder(Camera camera, Vector3 head, string name)
+        {
+            var wet = Object.FindObjectsByType<MeshRenderer>().SelectMany(r => r.sharedMaterials)
+                .Where(m => m != null && m.IsKeywordEnabled(BlockVisualAtlas.SubmergedShaderKeyword) &&
+                    m.renderQueue <= (int)UnityEngine.Rendering.RenderQueue.GeometryLast).Distinct().ToArray();
+            Assert.That(wet, Is.Not.Empty, "Setup: the scene needs submerged terrain.");
+            var shipped = new Dictionary<string, Color32[]>();
+            ReadStereoPair(camera, head, null, (eye, rgb, _) => shipped[eye] = rgb);
+            foreach (var material in wet) material.renderQueue--;
+            try
+            {
+                ReadStereoPair(camera, head, null, (eye, rgb, _) =>
+                    Assert.That(rgb.SequenceEqual(shipped[eye]), Is.True, $"{name} {eye} changed with the draw order."));
+            }
+            finally
+            {
+                foreach (var material in wet) material.renderQueue++;
             }
         }
 

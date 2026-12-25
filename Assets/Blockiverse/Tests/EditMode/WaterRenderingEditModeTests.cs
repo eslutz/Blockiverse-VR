@@ -88,6 +88,31 @@ namespace Blockiverse.Tests.EditMode
                 var shore = Terrain();
                 Assert.That(shore.materials.Length, Is.EqualTo(shore.mesh.subMeshCount));
                 Assert.That(shore.materials.Select(Wet), Is.EqualTo(new[] { false, true, true, true }));
+
+                // Opaque wet faces draw together after the dry ones, before the sky. Glass stays sorted.
+                int[] dryQueues = dry.materials.Select(m => m.renderQueue).ToArray();
+                Assert.That(dryQueues, Is.EqualTo(new[] { (int)RenderQueue.Geometry, BlockVisualAtlas.CutoutRenderQueue, (int)RenderQueue.Transparent + 1 }));
+                Assert.That(shore.materials.Select(m => m.renderQueue), Is.EqualTo(new[] { dryQueues[0], dryQueues[1] + 1, dryQueues[2], dryQueues[0] + 1 }));
+                Assert.That(shore.materials[3].renderQueue, Is.LessThan(BlockVisualAtlas.SkyRenderQueue));
+
+                // Apart from water optics and draw order, a wet surface is its dry surface.
+                foreach (var (wet, land) in new[] { (shore.materials[1], dry.materials[1]), (shore.materials[2], dry.materials[2]), (shore.materials[3], dry.materials[0]) })
+                {
+                    Assert.That(wet.shader, Is.SameAs(land.shader));
+                    Assert.That(wet.shaderKeywords, Is.EquivalentTo(land.shaderKeywords.Append(BlockVisualAtlas.SubmergedShaderKeyword)));
+                    foreach (string state in new[] { "_SrcBlend", "_DstBlend", "_ZWrite", "_Cull", "_Cutoff" })
+                        if (land.HasProperty(state)) Assert.That(wet.GetFloat(state), Is.EqualTo(land.GetFloat(state)), state);
+                    foreach (string pass in new[] { "ShadowCaster", "DepthOnly" })
+                        Assert.That(wet.GetShaderPassEnabled(pass), Is.EqualTo(land.GetShaderPassEnabled(pass)), pass);
+                }
+
+                var replacement = new Texture2D(BlockVisualAtlas.AtlasWidthPixels, BlockVisualAtlas.AtlasHeightPixels) { name = BlockVisualAtlas.AuthoredAtlasName };
+                try
+                {
+                    Assert.That(renderer.RebindAtlas(replacement), Is.True);
+                    Assert.That(shore.materials.Select(m => m.GetTexture("_BaseMap")), Is.All.SameAs(replacement), "A texture change must reach wet faces too.");
+                }
+                finally { Object.DestroyImmediate(replacement); }
                 Assert.That(shore.mesh.GetIndexCount(3), Is.EqualTo(6), "Only the pond floor is submerged stone.");
                 Assert.That(Enumerable.Range(0, 4).Sum(i => (int)shore.mesh.GetIndexCount(i)), Is.EqualTo(indices));
                 var contact = shore.mesh.uv2;

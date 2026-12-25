@@ -325,11 +325,16 @@ namespace Blockiverse.Gameplay
                 (maxY - minY) / AtlasHeightPixels);
         }
 
-        // The same surface seen through water. Only faces that touch water use it.
+        // The same surface seen through water. Only faces that touch water use it. Opaque wet faces
+        // draw straight after every dry face of their kind. Sharing one queue sorts the two shader
+        // variants together by distance, and switching between them for each chunk cost 1.8 to 7 ms
+        // of GPU time on Quest 3. Transparent glass keeps its queue and its distance sorting.
         public static Material CreateSubmergedMaterial(Material dry)
         {
             var material = new Material(dry) { name = dry.name + " Submerged" };
             material.EnableKeyword(SubmergedShaderKeyword);
+            if (dry.renderQueue < (int)RenderQueue.GeometryLast)
+                material.renderQueue = dry.renderQueue + 1;
             return material;
         }
 

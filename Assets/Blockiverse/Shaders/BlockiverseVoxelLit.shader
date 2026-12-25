@@ -122,9 +122,9 @@ Shader "Blockiverse/Voxel Lit"
             // shader_feature variant would be stripped from the Android player and water would
             // render as opaque terrain on device while looking correct in the editor.
             //
-            // Water, cutout and sky are four states on ONE line, not independent keywords: they
-            // are mutually exclusive (no material is more than one), so this compiles 4 variants
-            // where separate multi_compile_local lines would compile 8.
+            // Water, cutout, sky and glass share ONE line, not independent keywords: they are
+            // mutually exclusive (no material is more than one), so this compiles 5 variants
+            // where separate multi_compile_local lines would compile 16.
             #pragma multi_compile_local _ _BLOCKIVERSE_WATER _BLOCKIVERSE_CUTOUT _BLOCKIVERSE_SKY _BLOCKIVERSE_GLASS
             // Faces that touch water. A separate axis because solid, cutout and glass faces can
             // all be submerged. Never fold this into dry terrain: on Quest 3 the extra attribute,

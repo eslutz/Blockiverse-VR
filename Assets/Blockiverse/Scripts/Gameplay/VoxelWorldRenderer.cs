@@ -863,10 +863,10 @@ namespace Blockiverse.Gameplay
             if (queue == pendingColliderRebuilds) rebuildQueue.Cooked(chunk);
         }
 
-        // A chunk renderer carries one material normally, two when the chunk holds leaves (submesh
-        // 1). Kept in one place because the array length is an observable invariant: the water
-        // tests assert it, and silently growing it for every chunk would cost a draw call per
-        // chunk for geometry most chunks do not have.
+        // A chunk renderer carries one material normally, plus one each for leaves, glass and solid
+        // faces that touch water, in submesh order. Kept in one place because the array length is an
+        // observable invariant: the water tests assert it, and silently growing it for every chunk
+        // would cost a draw call per chunk for geometry most chunks do not have.
         void ApplyChunkMaterials(GameObject chunkObject, TerrainSlots slots)
         {
             var target = chunkObject.GetComponent<VoxelChunkTarget>();
