@@ -144,6 +144,27 @@ The findings below were introduced on this branch, not reported on Alpha 56.
 | Pets | Long bodies stopped at narrow stairs and corners. | Pass over a step edge, or rejoin out of sight. PetsTakeStairsHeadFirstInBothDirections and APetStoppedByATightCornerRejoinsOutOfSight |
 | Conversation | A resident spoke with their back to a listener behind them. | Turn once past a right angle. ASpeakerTurnsOnceToAListenerBehindAndThenKeepsTheFeetPlanted |
 
+## Quest timing
+
+One matched pair on Quest 3, 25 December 2026: Alpha 56, then code `6779d080`.
+Same seed 6401, sun position, resolution, foveation and view distance. The
+candidate started 8 °C cooler. GPU times come from the headset runtime log.
+This is a diagnosis, not the three-pair certification.
+
+| Leg | FPS, Alpha 56 | FPS, candidate | GPU p50 ms, Alpha 56 | GPU p50 ms, candidate |
+| --- | ---: | ---: | ---: | ---: |
+| Spawn | 61.0 | 55.1 | 14.25 | 16.03 |
+| Camp | 70.8 | 70.5 | 12.11 | 12.26 |
+| Uphill | 64.1 | 71.3 | 10.03 | 10.17 |
+| Walk back | 50.8 | 46.6 | 16.43 | 19.35 |
+| New terrain, first crossing | 43.9 | 69.6 | 9.76 | 9.95 |
+| Return over loaded terrain | 28.3 | 25.6 | 28.60 | 33.61 |
+
+No leg sustains 72 Hz, so technical clearance for the full physical checklist
+is not given. Loading stutter is much smaller. The slow legs are GPU limited.
+Submerged opaque terrain draws in its own queue after dry terrain. That is an
+optimization adopted during this work, not a fix for a listed finding.
+
 ## Findings
 
 | Priority | Rank | ID | Observation | Required result | Status |
@@ -151,8 +172,8 @@ The findings below were introduced on this branch, not reported on Alpha 56.
 | P1 | 1 | A56-31 | Wrist double vision | At near and far wrist positions, both eyes project the dot onto the selected control within one rendered pixel of the reference point in a static fixture. Verify no duplicate mark, vitals or depth jump in motion. Confirm binocular comfort separately. | Synthetic pass, headset stereo open |
 | P1 | 1 | A56-48 | Vitals on title | Start hungry and thirsty. Return to title, enter Settings, load another slot and disconnect. Both hands stay free of survival icons in every state. | Automated checks passed |
 | P1 | 2 | A56-56 | Unintended movement | Zero unintended displacement, turn, click, consumption or placement on invalidation, held recovery or release. A fresh valid gesture works once. A valid but hidden behind-back controller cannot commit a landing. | Automated checks passed |
-| P1 | 3 | A56-01 | Low steady frame rate | Repeat spawn and a populated camp. Target sustained 72 Hz with a 13.89 ms interval. Report CPU and GPU p50, p95 and p99 separately, actual stale and dropped frames, and every sustained miss. Spawn previously settled around 58–60 FPS. | Device timing blocked |
-| P1 | 3 | A56-59 | Uphill stutter | On seed 6401 walk the same uphill path with the water on the left, stop and return. Remove repeatable streaming stalls and keep collision continuous. Compare against the 32 FPS low and 11 of 12 samples below 72 at 22:25:26–37. | Device timing blocked |
+| P1 | 3 | A56-01 | Low steady frame rate | Repeat spawn and a populated camp. Target sustained 72 Hz with a 13.89 ms interval. Report CPU and GPU p50, p95 and p99 separately, actual stale and dropped frames, and every sustained miss. Spawn previously settled around 58–60 FPS. | Measured, 72 Hz not met, see Quest timing |
+| P1 | 3 | A56-59 | Uphill stutter | On seed 6401 walk the same uphill path with the water on the left, stop and return. Remove repeatable streaming stalls and keep collision continuous. Compare against the 32 FPS low and 11 of 12 samples below 72 at 22:25:26–37. | Measured, 72 Hz not met, see Quest timing |
 | P1 | 4 | A56-51 | Smooth turn discomfort | At 45, 60 and 120 degrees per second, full deflection matches the selected rate, partial onset is continuous and release produces zero additional turn. Recheck combined walking. Keep dizziness as a reported result pending comfortable verification. | Synthetic pass, wearer open |
 | P1 | 5 | A56-29 | Bench exit dip and standing on furniture | A and movement both place the player beside the furniture. Verify no frame below the lower valid endpoint, no overlap, forced rotation, height drift or residual movement. | Synthetic pass, wearer open |
 | P1 | 6 | A56-02 | Night navigation | Shore, path edge, obstacles and an exit remain distinguishable at the normal movement distance in each lighting state without washing out the sky. | Synthetic pass, device open |

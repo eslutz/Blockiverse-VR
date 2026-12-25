@@ -1,6 +1,6 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-24 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-25 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
 ## Quest interaction and Alpha 56 walkthrough
 
@@ -10,8 +10,10 @@ authority-validated belt references. Save schema 1 accepts older single-slot
 saves. Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
-The unattended Quest 3 suspended without a tracked head before the first
-sample. Keep matched timing and actual device stereo verification open.
+One matched Quest 3 pair on `6779d080` removed most loading stutter, but no
+leg holds 72 Hz. Spawn, the walk back and long views are GPU limited and
+slower than Alpha 56. See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
+Keep the 72 Hz target and actual device stereo verification open.
 P3 is implemented and reviewed. See the integration review table in the register
 for defects found before the gate. Physical acceptance stays open for all ranks.
 Reserve one integration PR for all priorities. Obtain final approval of the
