@@ -582,6 +582,95 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        [UnityTest, Timeout(300000)]
+        public IEnumerator ARightTriggerHeldThroughTrackingLossNeitherClicksNorBuilds() =>
+            WithTrackedHands(false, Role.Right, false, HeldThroughTrackingLoss, creative: true);
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator ALeftTriggerHeldThroughTrackingLossNeitherClicksNorBuilds() =>
+            WithTrackedHands(false, Role.Left, false, HeldThroughTrackingLoss, creative: true);
+
+        // With one controller, no pointer handoff can hide a press that outlives the tracking loss.
+        IEnumerator HeldThroughTrackingLoss(CardVisit hand, XRController other)
+        {
+            var catalog = Find<CatalogScreenController>();
+            var belt = Find<CreativeHotbar>();
+            var manager = Find<CreativeWorldManager>();
+            var bridge = Find<BlockiverseCreativeInputBridge>();
+            // A menu button pressed before the loss, then one pressed while the hand is lost.
+            belt.LoadRecent(string.Empty);
+            hand.Menu.OpenCatalogScreen();
+            yield return Until(() => catalog.AcceptsInput, () => "Creative catalog");
+            var entry = catalog.Root.Q<Button>("bv-entry-2");
+            Assert.That(entry.ClassListContains("hs-button--selected"), Is.False, "Setup: a click must be able to change the selection.");
+            var before = belt.SelectedBlockId;
+            foreach (bool early in new[] { true, false })
+            {
+                yield return PointAt(hand, catalog, entry);
+                yield return LoseAndRecover(early);
+                Assert.That(belt.SelectedBlockId, Is.EqualTo(before), $"{hand.PressingHand} clicked, pressed first: {early}");
+            }
+            yield return PointAndClick(hand, catalog, entry);
+            Assert.That(belt.SelectedBlockId, Is.Not.EqualTo(before), "A fresh press must click.");
+            yield return PointAndClick(hand, catalog, "bv-close");
+            yield return Until(() => BlockiverseRuntimeState.AllowWorldInput, () => "world after the catalog");
+
+            // The same hold aimed at a block. Only a fresh press may build, and only once.
+            var forward = Quaternion.Euler(0, hand.Head.eulerAngles.y, 0);
+            var cell = CreativeInteractionController.ToBlockPosition(hand.Head.position + forward * new Vector3(0, -.24f, 2.8f));
+            manager.World.SetBlock(cell, BlockRegistry.Graystone);
+            manager.Presentation.RebuildSpawnRegion(cell);
+            yield return null;
+            Physics.SyncTransforms();
+            var from = hand.Head.position + forward * new Vector3(0, -.2f, .12f);
+            yield return Aim(hand, from, (new Vector3(cell.X + .5f, cell.Y + .5f, cell.Z + .5f) - from).normalized);
+            Assert.That(bridge.ReadAim(hand.PressingHand).Decision.Trigger, Is.EqualTo(UseVerb.Place));
+            int Built()
+            {
+                int count = 0;
+                for (int x = -1; x <= 1; x++)
+                    for (int y = -1; y <= 1; y++)
+                        for (int z = -1; z <= 1; z++)
+                            if (manager.World.GetBlock(new BlockPosition(cell.X + x, cell.Y + y, cell.Z + z)) != BlockRegistry.Air) count++;
+                return count;
+            }
+            int resting = Built();
+            yield return LoseAndRecover(early: false);
+            Assert.That(Built(), Is.EqualTo(resting), hand.PressingHand + " built with a trigger held through tracking loss.");
+            Press(hand.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(Built(), Is.EqualTo(resting + 1), "A fresh press must build.");
+            yield return LoseAndRecover(early: true);
+            Assert.That(Built(), Is.EqualTo(resting + 1), "Recovery must not repeat a press that already built.");
+
+            IEnumerator LoseAndRecover(bool early)
+            {
+                if (early && !hand.Trigger.isPressed)
+                {
+                    Press(hand.Trigger);
+                    yield return null;
+                    yield return null;
+                }
+                Release(hand.Device.isTracked);
+                InputState.Change(hand.Device.trackingState, 0);
+                yield return null;
+                yield return null;
+                Assert.That(hand.Rig.CanUseHand(hand.PressingHand), Is.False);
+                if (!early) Press(hand.Trigger);
+                yield return null;
+                Press(hand.Device.isTracked);
+                InputState.Change(hand.Device.trackingState, 3);
+                for (int i = 0; i < 4; i++) yield return null;
+                Assert.That(hand.Trigger.isPressed, Is.True, "The hold must span the recovery.");
+                Assert.That(hand.Rig.CanUseHand(hand.PressingHand), Is.False, "A held trigger must keep the hand disarmed.");
+                Release(hand.Trigger);
+                yield return Until(() => hand.Rig.CanUseHand(hand.PressingHand), () => $"{hand.PressingHand} hand after release");
+                yield return null;
+                yield return null;
+            }
+        }
+
         IEnumerator PointAndClick(CardVisit player, UiToolkitScreenController panel, string name)
         {
             var target = panel.Root.Q<Button>(name);
