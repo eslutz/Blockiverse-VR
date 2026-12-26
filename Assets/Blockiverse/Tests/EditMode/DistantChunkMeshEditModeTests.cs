@@ -21,6 +21,35 @@ namespace Blockiverse.Tests.EditMode
             made.Clear();
         }
 
+        [TestCase(4, 0, 0)]
+        [TestCase(0, 1, 0)]
+        [TestCase(0, 0, 4)]
+        public void PartialEdgesKeepTheFullMesh(int x, int y, int z)
+        {
+            var world = new VoxelWorld(new WorldBounds(65, 17, 65), 16, 1);
+            var chunk = new ChunkCoordinate(x, y, z);
+            world.SetBlock(new BlockPosition(x * 16, y * 16, z * 16), BlockRegistry.Graystone);
+            var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _);
+            Assert.That(full.FaceCount, Is.Positive);
+            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid), Is.False);
+            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid, coarse: true), Is.False);
+        }
+
+        [TestCase(-1)]
+        [TestCase(5)]
+        public void CompleteFrontierSectionsUseTheFarMeshOnlyWhileLoaded(int x)
+        {
+            var world = new VoxelWorld(new WorldBounds(65, 17, 65), 16, 1);
+            var chunk = new ChunkCoordinate(x, 0, 0);
+            world.LoadFrontierColumn(x, 0);
+            world.SetBlock(new BlockPosition(x * 16, 2, 2), BlockRegistry.Graystone);
+            var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _);
+            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid), Is.True);
+            Assert.That(DistantChunkMesh.SolidIndices, Is.Not.Empty);
+            world.UnloadFrontierColumn(x, 0);
+            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid), Is.False);
+        }
+
         [Test]
         public void AFlatFieldBecomesOneFacePerSideThatRepeatsItsTile()
         {

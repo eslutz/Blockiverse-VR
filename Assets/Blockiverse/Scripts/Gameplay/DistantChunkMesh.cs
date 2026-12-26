@@ -90,6 +90,12 @@ namespace Blockiverse.Gameplay
             hasCoarse = false;
             // Panes need blending and their own shader. Few chunks have any.
             if (world.ChunkSize != Size || terrain.GlassTriangleCount > 0) return false;
+            // The lake and coarse passes read a whole section. Keep the clipped full mesh on
+            // partial edges. Contains also accepts complete sections in loaded frontier columns.
+            var origin = new Vector3Int(chunk.X * Size, chunk.Y * Size, chunk.Z * Size);
+            if (!world.Contains(new BlockPosition(origin.x, origin.y, origin.z)) ||
+                !world.Contains(new BlockPosition(origin.x + Size - 1, origin.y + Size - 1, origin.z + Size - 1)))
+                return false;
             using var scope = Marker.Auto();
             vertices.Clear();
             solid.Clear();
@@ -97,7 +103,6 @@ namespace Blockiverse.Gameplay
             coarseSolid.Clear();
             coarseWater.Clear();
             int limit = Size, scale = 1;
-            var origin = new Vector3Int(chunk.X * Size, chunk.Y * Size, chunk.Z * Size);
             Collect(terrain, terrain.Triangles, solid);
             if (terrain.CutoutTriangles != null) Collect(terrain, terrain.CutoutTriangles, solid);
             if (coarse) Array.Copy(faces, groundFaces, faces.Length);
