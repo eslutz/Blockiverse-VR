@@ -10,8 +10,16 @@ authority-validated belt references. Save schema 1 accepts older single-slot
 saves. Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
-Single Quest 3 runs of `661e17f3` on 26 December, on USB power: all eleven route legs and all 20 scenarios in two
-worlds meet 71.5 FPS with at most 1% late frames. Three matched pairs are open, and battery is not measured.
+The local independent review candidate `582bd86e` passed 3,064 EditMode, 454 PlayMode
+and 146 simulator cases, both Android development builds and Linux server checks.
+It is not installed. Read the [independent review](docs/alpha56-walkthrough.md#independent-verification-after-handoff)
+and [performance priorities](docs/testing/quest-performance-review.md). The 64-actor
+full-population Editor p95 missed 0.5 ms. The new swim diagnostics need attribution.
+Keep the real proximity sensor enabled. Stop immediately on Guardian, suspension or
+tracking loss. No additional installation or scripted run is approved.
+
+Single USB runs on Quest 3 of `661e17f3` on 26 December met 71.5 FPS with at most
+1% late application intervals across eleven legs and twenty scenarios. Three matched pairs are open, and battery is not measured.
 See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
 The owner chose two settings: land from 288 blocks away draws two blocks as one (`CoarseChunks`), and Unity's
 automatic dynamic resolution may go down to 0.7. Known single hitch: about 0.2 s while swimming, cause not found.
@@ -19,7 +27,7 @@ GPU times in the headset log follow the performance level, not the MHz printed b
 Builds that carry dynamic resolution also reach level 5, sometimes 8% faster than 4 and sometimes not. The far
 returns pass by less than the spread between runs.
 Keep the 72 Hz target and actual device stereo verification open.
-P3 is implemented and reviewed. See the integration review table in the register
+65 findings have implementations. A56-67 is diagnosis only. See the review table
 for defects found before the gate. Physical acceptance stays open for all ranks.
 Reserve one integration PR for all priorities. Obtain final approval of the
 reviewed changes before merging or publishing.

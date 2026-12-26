@@ -4,6 +4,30 @@ The source baseline is 554f11a3. Each row retains the walkthrough ID and impleme
 
 Review implementation, automated coverage, Quest measurements and wearer observations separately. An open check is never a pass. Preserve the two installed packages and their saves during review. Do not request another dizziness or double vision reproduction.
 
+## Independent verification after handoff
+
+Review candidate `582bd86e` is a local development APK. The earlier device timing belongs to
+`661e17f3`. No new install, route, physical acceptance or release was performed here.
+The 66 original findings map to 31 shared tasks. A56-08 remains excluded. A56-67 has
+diagnostic coverage only. Keep all physical checks open.
+
+| Coverage | Result | Still needed |
+| --- | --- | --- |
+| Regressions | 3,064 EditMode, 454 PlayMode and 146 Meta XR Simulator cases passed. All named tests from the previous suites are present. | Separate automated success from physical acceptance. |
+| A56-31, 48, 51, 56 | Both pointers reached all 18 interactive documents. Four passive documents did not intercept input. 362 synthetic pairs had at most 0.232 pixels of reprojection error. All 32 seat exits and both tracking-loss sequences passed. | Actual eye buffers, hardware tracking transitions and comfort clearance. Keep Snap. |
+| A56-01, 59, 60 | Live irrigation and reader reuse preserve the deterministic water and crop checks. Incomplete edge or top sections retain full geometry. | Measure growth in 2718, compare matched routes, verify distant silhouettes and thermal behavior. |
+| A56-34, 44 | An older hand choice cannot consume a replaced stack. Support and pickup use the furniture boxes shared with rendering. | Second device and physical contact review. |
+| A56-62, 66 | New review-only recording identifies native loop stage peaks alongside immersion and bubble state. | Attribute the 194–222 ms stall before resuming swim review. |
+| A56-67 | Synthetic full-disc width divided by height was 0.997–1.024 in two views. Adjacent phases narrow the lit portion. | Compare the actual phase and projection in each eye before changing the shader. |
+| Packaging | Ordinary and isolated development APKs passed the recorded cast and sound checks. Linux server scene, configuration parity, offline startup, save and stop passed. | No live multiplayer headset validation. |
+
+The full-population CPU timing needs work. The median of three isolated Editor p95 values
+was 0.527 ms in daylight and 0.534 ms in darkness against 0.5 ms. The fixed-route fixture
+remained below target. See the [measurement review](testing/quest-performance-review.md)
+for the observed spread, causes still to investigate and ranked recommendations.
+
+[Player copy](store-submission/alpha56-review-draft.md) is an unpublished draft. No wiki or public site was changed.
+
 ## P1 verification
 
 Use Survival seed 6401 and retain Snap as the default. Test actual tracking loss with injected inputs. Keep the full validation gate separate from subsystem checks.
@@ -201,7 +225,7 @@ Both far returns miss it at 71.3 FPS with 1.45% and 1.31% late frames, from GPU 
 mode](../scripts/diagnostics/README.md) covers night, rain, storm, blizzard, turning, digging, swimming and an
 open pack in two worlds. Nineteen of twenty meet the target. Turning in the heavy view in world 6401 has 1.02%.
 The crop growth check, every 96 seconds, makes one frame of 16 to 24 ms of world work in world 6401 and 34 to
-47 ms in world 2718. `661e17f3` below fixes the hitch.
+47 ms in world 2718. `661e17f3` reduced that growth spike. Its measured 2718 cost remained above target.
 
 `661e17f3` on the headset, 26 December 2026, one run each, on USB power. All eleven legs and all twenty scenarios
 meet the target. The first far return has 71.8 FPS with 0.77% late frames and the second 71.9 with 0.79%. Turning
@@ -209,8 +233,8 @@ in the heavy view has 72.0 with 0.56% in both worlds. The far returns pass by le
 can differ (up to 0.4 points of late frames), so this is one passing run, not a margin. Its changes:
 
 - Land from 288 blocks away draws two blocks as one and leaves out plants. In a fixed view at the slowest stretch,
-  at one GPU level, it saves 2.0 ms. GPU time on the far returns peaks at 10.9 ms instead of 13.8, but part of that
-  can come from the higher GPU level below. From 240 or 192 blocks it would save
+  at one GPU level, it saves 2.0 ms. The highest sampled GPU App time on the final far returns was 10.91 ms.
+  The p95 was 10.58 ms on both legs, down from 12.15 and 12.47 ms. GPU levels also changed. From 240 or 192 blocks it would save
   only 0.3 ms more. Leaving out faces turned away saved at most 0.2 ms and was removed.
 - The headset may lower the resolution by itself, down to 0.7 of the width and height. It did so for moments in two
   legs, not on the far returns. Views at normal load cost the same with it on or off. With all terrain drawn in
@@ -222,10 +246,12 @@ can differ (up to 0.4 points of late frames), so this is one passing run, not a 
   ms in world 6401 and 6 to 9 ms in world 2718. The aim was below 5 ms, so world 2718 misses it. Changed crops are
   drawn over several frames. One of its four checks there was followed by a late frame.
 
-Still open: one hitch of about 0.2 s while swimming, in both worlds and also before these changes. It lies in the
-engine, outside scripts, drawing, sound and memory collection, and its cause is not known. Battery is not measured.
+One interruption of about 0.2 s recurs during the swim in both worlds on both builds. Existing
+counters cannot explain the entire interruption. Its cause remains unknown. Battery is unmeasured.
 Level 5 was 7 to 8% faster than level 4 in those standing scenes but not in the heaviest fixed views, so the walks'
-gain cannot be split between the land and the level. A route run with `--coarse 1000` would show it.
+gain cannot be split between the land and the level. An optional run with `--coarse 1000` could help separate the effects only under comparable GPU
+levels. No extra run is approved. On the two final returns the headset still reported 1.64 and
+1.58 stale frames per sampled second. Application FPS and presentation continuity are separate checks.
 
 GPU times in the headset log follow the reported performance level, not the MHz printed beside it: the same
 still view takes the same time at 456 and 545 MHz, and changes with the level by the ratio of the levels' nominal
@@ -246,8 +272,8 @@ Fixed views in one session, drawing the same place each way, median GPU ms:
 | P1 | 1 | A56-31 | Wrist double vision | At near and far wrist positions, both eyes project the dot onto the selected control within one rendered pixel of the reference point in a static fixture. Verify no duplicate mark, vitals or depth jump in motion. Confirm binocular comfort separately. | Synthetic pass, headset stereo open |
 | P1 | 1 | A56-48 | Vitals on title | Start hungry and thirsty. Return to title, enter Settings, load another slot and disconnect. Both hands stay free of survival icons in every state. | Automated checks passed |
 | P1 | 2 | A56-56 | Unintended movement | Zero unintended displacement, turn, click, consumption or placement on invalidation, held recovery or release. A fresh valid gesture works once. A valid but hidden behind-back controller cannot commit a landing. | Automated checks passed |
-| P1 | 3 | A56-01 | Low steady frame rate | Repeat spawn and a populated camp. Target sustained 72 Hz with a 13.89 ms interval. Report CPU and GPU p50, p95 and p99 separately, actual stale and dropped frames, and every sustained miss. Spawn previously settled around 58–60 FPS. | Target of 71.5 FPS and 1% late frames met in one run, matched pairs open, see Quest timing |
-| P1 | 3 | A56-59 | Uphill stutter | On seed 6401 walk the same uphill path with the water on the left, stop and return. Remove repeatable streaming stalls and keep collision continuous. Compare against the 32 FPS low and 11 of 12 samples below 72 at 22:25:26–37. | Target of 71.5 FPS and 1% late frames met in one run, matched pairs open, see Quest timing |
+| P1 | 3 | A56-01 | Low steady frame rate | Repeat spawn and a populated camp. Target sustained 72 Hz with a 13.89 ms interval. Report CPU and GPU p50, p95 and p99 separately, actual stale and dropped frames, and every sustained miss. Spawn previously settled around 58–60 FPS. | Historical 661e17f3 passed once. Candidate timing and matched pairs open. See Quest timing. |
+| P1 | 3 | A56-59 | Uphill stutter | On seed 6401 walk the same uphill path with the water on the left, stop and return. Remove repeatable streaming stalls and keep collision continuous. Compare against the 32 FPS low and 11 of 12 samples below 72 at 22:25:26–37. | Historical 661e17f3 passed once. Stale frames, new timing and matched pairs open. See Quest timing. |
 | P1 | 4 | A56-51 | Smooth turn discomfort | At 45, 60 and 120 degrees per second, full deflection matches the selected rate, partial onset is continuous and release produces zero additional turn. Recheck combined walking. Keep dizziness as a reported result pending comfortable verification. | Synthetic pass, wearer open |
 | P1 | 5 | A56-29 | Bench exit dip and standing on furniture | A and movement both place the player beside the furniture. Verify no frame below the lower valid endpoint, no overlap, forced rotation, height drift or residual movement. | Synthetic pass, wearer open |
 | P1 | 6 | A56-02 | Night navigation | Shore, path edge, obstacles and an exit remain distinguishable at the normal movement distance in each lighting state without washing out the sky. | Synthetic pass, device open |
