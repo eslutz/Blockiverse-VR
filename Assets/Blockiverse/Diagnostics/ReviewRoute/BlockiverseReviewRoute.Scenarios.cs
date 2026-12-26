@@ -1,0 +1,176 @@
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Blockiverse.Core;
+using Blockiverse.Gameplay;
+using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
+using UnityEngine;
+
+namespace Blockiverse.UI
+{
+    // Conditions the standard route leaves out: night, weather, turning, digging, water and an open
+    // panel. The standard route holds noon and mostly clear weather, so it stays comparable between builds.
+    public sealed partial class BlockiverseReviewRoute
+    {
+        const float Midnight = .75f, Walk = 1.8f;
+        // Shorter only in the desktop test, which has no headset and so sets bench as well.
+        int scenarioSeconds = 45;
+        bool bench;
+        public static readonly string[] Scenarios =
+        {
+            "day-camp", "night-camp", "night-walk", "rain-camp", "storm-new-terrain", "blizzard-camp",
+            "turn-heavy-view", "digging", "underwater", "pack-open"
+        };
+
+        bool scenarios;
+        WeatherState? weather;      // held against the world's own changes
+        float turnRate;             // degrees a second
+        int depth;                  // eye below the water surface, in blocks. 0 stands on the ground
+        bool panel;                 // a non-pausing panel may own the hands
+        bool keepAlive;             // the synthetic viewer ignores danger, so keep it from dying
+        Action<float> perform;      // once a frame, with the elapsed seconds
+        double tendAt;
+        SurvivalVitalsRuntime vitals;
+
+        void Tend()
+        {
+            if (Time.realtimeSinceStartupAsDouble < tendAt) return;
+            tendAt = Time.realtimeSinceStartupAsDouble + 1;
+            if (weather is { } state && world.CurrentWeatherState != state.ToString()) world.SetWeather(state);
+            if (!keepAlive) return;
+            if (vitals == null) vitals = FindAnyObjectByType<SurvivalVitalsRuntime>();
+            if (vitals != null && !vitals.HealthView.IsDead) vitals.ResetVitalsToFull();
+        }
+
+        IEnumerator RunScenarios(Vector2 camp, Vector2 uphill, Vector2 bank, Vector2 meadow)
+        {
+            keepAlive = true;
+            float walked = Walk * scenarioSeconds;
+            var climb = camp + (uphill - camp).normalized * walked;
+            // The far return is slowest about 40 percent of the way back, looking at the start area.
+            var heavy = Vector2.Lerp(meadow, bank, .4f);
+            var fresh = new Vector2(bank.x, 60);
+            var presentation = world.GetComponent<BlockiverseWorldPresentation>();
+            var menu = FindAnyObjectByType<BlockiverseMenuController>();
+            foreach (string name in Scenarios)
+            {
+                sun = name.StartsWith("night") ? Midnight : Noon;
+                weather = name switch
+                {
+                    "rain-camp" => WeatherState.HeavyRain,
+                    "storm-new-terrain" => WeatherState.Thunderstorm,
+                    "blizzard-camp" => WeatherState.Blizzard,
+                    _ => WeatherState.Clear
+                };
+                tendAt = 0;
+                Vector2 from = camp, to = camp;
+                if (name == "night-walk") to = climb;
+                if (name == "storm-new-terrain") (from, to) = (fresh, fresh + Vector2.right * walked);
+                if (name == "turn-heavy-view") (from, to) = (heavy, heavy + (bank - heavy).normalized * .01f);
+                if (name == "underwater")
+                {
+                    if (!Deep(world.Sites, world.World.Bounds.Width, out from))
+                    {
+                        Debug.Log("[ReviewRoute] no deep water, underwater left out");
+                        continue;
+                    }
+                    to = from + Vector2.up * 16;
+                    depth = 2;
+                }
+                if (name == "turn-heavy-view") turnRate = 45;
+                List<(BlockPosition at, BlockId was)> dug = null;
+                if (name == "digging")
+                {
+                    dug = new();
+                    digStep = -1;
+                    perform = elapsed => Dig(camp, elapsed, dug, presentation);
+                }
+                try
+                {
+                    // New terrain is part of that measurement. Everything else starts with the view complete.
+                    if (name != "storm-new-terrain")
+                    {
+                        var ready = Settle(from, to);
+                        while (ready.MoveNext()) yield return null;
+                    }
+                    // Turning the viewer closes a panel, so open it last.
+                    if (name == "pack-open")
+                    {
+                        panel = true;
+                        menu.DispatchAction(MenuActions.MenuPack);
+                        if (BlockiverseRuntimeState.AllowWorldInput) throw new InvalidOperationException("The pack did not open.");
+                    }
+                    var segment = Measure(name, from, to, scenarioSeconds);
+                    while (segment.MoveNext()) yield return null;
+                    if (panel && BlockiverseRuntimeState.AllowWorldInput) throw new InvalidOperationException("The pack closed.");
+                }
+                finally
+                {
+                    turnRate = depth = 0;
+                    perform = null;
+                    if (dug != null)
+                    {
+                        foreach (var (at, was) in dug) world.World.SetBlock(at, was);
+                        presentation.RebuildDirty();
+                    }
+                }
+            }
+        }
+
+        // One block out or back in every quarter second in front of the viewer, three deep, like steady mining.
+        void Dig(Vector2 stand, float elapsed, List<(BlockPosition at, BlockId was)> dug, BlockiverseWorldPresentation presentation)
+        {
+            const int cells = 9;
+            int step = (int)(elapsed * 4);
+            if (step == digStep) return;
+            digStep = step;
+            int cell = step % cells, x = Mathf.RoundToInt(stand.x) - 1 + cell % 3, z = Mathf.RoundToInt(stand.y) + 2;
+            var at = new BlockPosition(x, world.Sites.SurfaceY(x, z) - cell / 3, z);
+            if (!dug.Exists(d => d.at.Equals(at))) dug.Add((at, world.World.GetBlock(at)));
+            var was = dug.Find(d => d.at.Equals(at)).was;
+            world.World.SetBlock(at, step / cells % 2 == 0 ? BlockRegistry.Air : was);
+            presentation.RebuildDirty();
+        }
+        int digStep;
+
+        IEnumerator Settle(Vector2 from, Vector2 to)
+        {
+            Save("settling");
+            Vector2 direction = from == to ? Vector2.up : (to - from).normalized;
+            origin.MatchOriginUpCameraForward(Vector3.up, new Vector3(direction.x, 0, direction.y));
+            world.WorldTimeClock.SetNormalizedTime(sun);
+            double began = Time.realtimeSinceStartupAsDouble, elapsed;
+            do
+            {
+                elapsed = Time.realtimeSinceStartupAsDouble - began;
+                Tend();
+                if (Blocked() is { } reason) throw new InvalidOperationException("Settling interrupted: " + reason);
+                Position(from);
+                yield return null;
+            } while (elapsed < (bench ? 1 : 5) || elapsed < 25 && (world.Frontier.Busy ||
+                voxels.PendingVisualRebuildCount + voxels.PendingColliderRebuildCount > 0));
+        }
+
+        // A straight 16 block swim over a bed at least five blocks down, nearest the middle of the start area.
+        public static bool Deep(WorldSites sites, int width, out Vector2 from)
+        {
+            from = default;
+            int best = int.MaxValue, middle = width / 2;
+            for (int x = 16; x < width - 16; x += 4)
+            for (int z = 16; z < width - 32; z += 4)
+            {
+                int away = (x - middle) * (x - middle) + (z - middle) * (z - middle);
+                if (away >= best) continue;
+                bool deep = true;
+                for (int d = 0; d <= 16 && deep; d += 2) deep = sites.SurfaceY(x, z + d) <= WorldConstants.SeaLevel - 5;
+                if (!deep) continue;
+                best = away;
+                from = new Vector2(x, z);
+            }
+            return best != int.MaxValue;
+        }
+    }
+}
+#endif

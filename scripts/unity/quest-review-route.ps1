@@ -11,6 +11,10 @@ param(
     [switch] $ProfileStages,
     # Fixed views with one part of the picture removed at a time. See scripts/diagnostics/README.md.
     [switch] $Probe,
+    # Night, weather, turning, digging, water and an open panel instead of the standard legs.
+    [switch] $Scenarios,
+    # Another world. The standard route is only comparable on 6401.
+    [int] $Seed = 6401,
     # Declare that the operator turned the proximity sensor off on an unattended headset.
     # This script never changes the sensor. The route stops if the headset moves.
     [switch] $PresenceOverridden
@@ -71,11 +75,12 @@ if ($Action -eq 'Start') {
     $null = New-Item -ItemType Directory -Force -Path $root
     $null = Invoke-ReviewShell @('run-as',$package,'mkdir','-p','files')
     $null = Invoke-ReviewShell @('run-as',$package,'touch','files/review-6401.once')
-    $profile = if ($Probe) { 'probe' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
+    $profile = if ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
     $presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
-    $response = Invoke-Launch @('am','start','-W','-n',$activity,
+    $extra = if ($Seed -ne 6401) { @('--es','blockiverse_review_seed',"$Seed") } else { @() }
+    $response = Invoke-Launch (@('am','start','-W','-n',$activity,
         '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile,
-        '--es','blockiverse_review_presence',$presence)
+        '--es','blockiverse_review_presence',$presence) + $extra)
     if ($response -notmatch '(?m)^Status:\s+ok\s*$' -or $response -match 'Error:|Warning: Activity not started') {
         throw 'Review startup was not confirmed.'
     }
@@ -87,10 +92,10 @@ $run = (Get-Content -Raw -LiteralPath $active).Trim()
 if ($run -cnotmatch '^[a-f0-9]{32}$') { throw 'Invalid local run identifier.' }
 $json = Invoke-ReviewShell @('run-as',$package,'cat','files/review-6401.json')
 $receipt = $json | ConvertFrom-Json
-if ($receipt.run -cne $run -or $receipt.package -cne $package -or $receipt.seed -ne 6401) {
+if ($receipt.run -cne $run -or $receipt.package -cne $package -or $receipt.seed -ne $Seed) {
     throw 'The receipt is stale or belongs to another target.'
 }
-if ($receipt.status -ceq 'complete' -and -not $Probe) {
+if ($receipt.status -ceq 'complete' -and -not $Probe -and -not $Scenarios) {
     $expected = 'spawn','camp','uphill','recovery','return','frontier-arrival','cold','cold-return','repeat','repeat-return','settle'
     if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered route segments.' }
     foreach ($leg in $receipt.legs) {

@@ -14,10 +14,12 @@ $sample = '[Blockiverse][Performance] Performance sample fpsAvg=72.0 fpsMin=69.0
 
 function hzdb {
     $global:LASTEXITCODE = 0
-    if (($args -join ' ') -cmatch '^shell am start -W -n dev\.ericslutz\.blockiversevr\.review/com\.unity3d\.player\.UnityPlayerActivity --es blockiverse_review_route 6401 --es blockiverse_review_run ([a-f0-9]{32}) --es blockiverse_review_profile (timing|stages) --es blockiverse_review_presence (sensor|overridden)$') {
+    if (($args -join ' ') -cmatch '^shell am start -W -n dev\.ericslutz\.blockiversevr\.review/com\.unity3d\.player\.UnityPlayerActivity --es blockiverse_review_route 6401 --es blockiverse_review_run ([a-f0-9]{32}) --es blockiverse_review_profile (timing|stages|scenarios) --es blockiverse_review_presence (sensor|overridden)(?: --es blockiverse_review_seed (\d+))?$') {
         $receipt.run = $Matches[1]
         $receipt.profileStages = $Matches[2] -ceq 'stages'
         $receipt.presenceOverridden = $Matches[3] -ceq 'overridden'
+        $receipt.profile = $Matches[2]
+        $receipt.seed = if ($Matches[4]) { [int]$Matches[4] } else { 6401 }
         return 'Status: ok'
     }
     switch -Exact ($args -join ' ') {
@@ -64,7 +66,12 @@ try {
     if ($receipt.presenceOverridden) { throw 'Sensor override was declared without the switch.' }
     $null = & $route Start -PresenceOverridden
     if (!$receipt.presenceOverridden) { throw 'Sensor override not declared.' }
+    $null = & $route Start -Scenarios -Seed 2718
+    if ($receipt.profile -cne 'scenarios' -or $receipt.seed -ne 2718) { throw 'Scenarios or the other world not asked for.' }
+    Assert-WalkRejected { & $route Read } 'The receipt is stale*'
+    if ((& $route Read -Seed 2718).Status -cne 'initializing') { throw 'The other world was not read.' }
     $launch = & $route Start
+    if ($receipt.seed -ne 6401 -or $receipt.profile -cne 'timing') { throw 'Scenarios leaked into the next run.' }
     if ($receipt.presenceOverridden) { throw 'Sensor override leaked into the next run.' }
     if ($receipt.profileStages) { throw 'Profiler mode leaked into timing run.' }
     if ((& $route Read).Status -cne 'initializing') { throw 'Missing route startup.' }

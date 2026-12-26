@@ -13,6 +13,7 @@ namespace Blockiverse.Gameplay
     {
         internal static readonly ProfilerMarker Request = new("Blockiverse.Npc.RequestAsset");
         internal static readonly ProfilerMarker Ready = new("Blockiverse.Npc.AssetReady");
+        internal static readonly ProfilerMarker Release = new("Blockiverse.Npc.ReleaseAsset");
 #if ENABLE_PROFILER
         internal static ProfilerCounterValue<int> Pending = new("Blockiverse.Npc.PendingAssets");
         internal static ProfilerCounterValue<int> Retained = new("Blockiverse.Npc.RetainedAssets");
@@ -67,6 +68,7 @@ namespace Blockiverse.Gameplay
                     _ = ReleaseAfterDecode(loading, Application.exitCancellationToken);
                     return;
                 }
+                using var sample = NpcAssetMetrics.Release.Auto();
                 active.Remove(path);
 #if ENABLE_PROFILER
                 NpcAssetMetrics.Retained.Value--;

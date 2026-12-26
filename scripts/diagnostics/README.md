@@ -33,6 +33,11 @@ Unity code lives in `Assets/Blockiverse/Diagnostics`, because Unity only compile
   a time. It is part of the review route, so it exists only in the Editor and in builds made with `--review`, and it
   starts only when asked for at launch. Some looks are wrong pictures on purpose. Nobody should wear the headset.
 
+- `ReviewRoute/BlockiverseReviewRoute.Scenarios.cs` measures what the standard route leaves out: night, rain, a storm over
+  new terrain, a blizzard, turning at the heaviest view, digging, swimming and an open pack. Start it with
+  `--mode scenarios`. `--seed <number>` runs any mode in another world. The standard route stays as it was, so its runs
+  remain comparable. `EveryScenarioRunsInTheConditionsItNames` plays all of it on the desktop first.
+
 ## A headset run
 
 ```sh

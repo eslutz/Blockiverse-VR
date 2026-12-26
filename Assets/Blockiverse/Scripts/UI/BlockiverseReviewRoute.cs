@@ -21,7 +21,8 @@ namespace Blockiverse.UI
     // not exercise player locomotion, collision or wearer comfort.
     public sealed partial class BlockiverseReviewRoute : MonoBehaviour
     {
-        const int Seed = 6401;
+        const int StandardSeed = 6401;
+        int seed = StandardSeed;
         const string Package = BlockiverseProject.AndroidApplicationIdentifier + ".review";
 
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -48,6 +49,11 @@ namespace Blockiverse.UI
             route.receiptPath = Path.Combine(folder, "review-6401.json");
             route.report.profileStages = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "stages";
             route.probe = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "probe";
+            route.scenarios = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "scenarios";
+            route.report.profileStages |= route.scenarios;
+            // Another world shows whether a result holds beyond the one that was tuned.
+            if (int.TryParse(intent.Call<string>("getStringExtra", "blockiverse_review_seed"), out int other)) route.seed = other;
+            route.keepAlive = route.seed != StandardSeed;
             route.report.presenceOverridden = intent.Call<string>("getStringExtra", "blockiverse_review_presence") == "overridden";
             route.report.run = intent.Call<string>("getStringExtra", "blockiverse_review_run");
             route.power = activity.Call<AndroidJavaObject>("getSystemService", "power");
@@ -60,7 +66,7 @@ namespace Blockiverse.UI
             public bool titleReady, worldReady, rigReady;
             public int startupPauses;
             public XRState startup, lastBeforePause;
-            public int seed = Seed, viewChunks, eyeWidth, eyeHeight;
+            public int seed, viewChunks, eyeWidth, eyeHeight;
             public float hz, foveation;
             public List<Leg> legs = new();
         }
@@ -105,6 +111,7 @@ namespace Blockiverse.UI
                 "Blockiverse.VoxelWorldRenderer.RebuildChunk", "Blockiverse.VoxelWorldRenderer.Visibility",
                 "Blockiverse.VoxelWorldRenderer.PendingDistant", "Blockiverse.DistantChunkMesh.Build",
                 "Blockiverse.VoxelWorldRenderer.Copy", "Blockiverse.VoxelWorldRenderer.Publish",
+                "Blockiverse.World.LeafDecay", "Blockiverse.World.Tick", "Blockiverse.Npc.ReleaseAsset", "Blockiverse.Npc.Present",
                 // Unity's own steps of a frame, to see how much is not terrain work.
                 "PlayerLoop", "Update.ScriptRunBehaviourUpdate", "PreLateUpdate.ScriptRunBehaviourLateUpdate",
                 "FixedUpdate.PhysicsFixedUpdate", "FixedUpdate.ScriptRunBehaviourFixedUpdate",
@@ -313,7 +320,7 @@ namespace Blockiverse.UI
             };
         }
 
-        bool SafeToDrive() => ReadXR().ReadyWhen(report.presenceOverridden) &&
+        bool SafeToDrive() => bench || ReadXR().ReadyWhen(report.presenceOverridden) &&
             (!report.presenceOverridden || ReadHead(out var now) && AtRest(rest, now));
 
         // An unattended run is worthless without the reason it stopped.
@@ -322,11 +329,13 @@ namespace Blockiverse.UI
             if (interrupted) return "application suspended";
             if (!SafeToDrive())
                 return $"headset {JsonUtility.ToJson(ReadXR())} at rest {ReadHead(out var now) && AtRest(rest, now)}";
-            if (!BlockiverseRuntimeState.AllowWorldInput)
+            if (!BlockiverseRuntimeState.AllowWorldInput && !(panel && BlockiverseRuntimeState.WorldRunning))
             {
                 var vitals = FindAnyObjectByType<SurvivalVitalsRuntime>();
                 return vitals != null && vitals.HealthView.IsDead ? "player died" : "a menu took world input";
             }
+            // The menu gives movement back whenever it applies a panel. The route still owns it.
+            if (panel) input.LocomotionSuppressed = true;
             return input.LocomotionSuppressed ? null : "locomotion released";
         }
 
@@ -374,6 +383,7 @@ namespace Blockiverse.UI
             report.version = Application.version;
             report.device = SystemInfo.deviceModel;
             report.unity = Application.unityVersion;
+            report.seed = seed;
             Save("initializing");
             var routine = Run();
             try
@@ -437,7 +447,7 @@ namespace Blockiverse.UI
                 }
                 report.rigReady = origin != null && origin.Camera != null && input != null;
                 if (report.titleReady && report.worldReady && report.rigReady &&
-                    report.startup.ReadyWhen(report.presenceOverridden) && ReadHead(out rest)) break;
+                    (bench || report.startup.ReadyWhen(report.presenceOverridden) && ReadHead(out rest))) break;
                 if (Time.realtimeSinceStartupAsDouble > deadline)
                     throw new TimeoutException(report.presenceOverridden
                         ? "Need the title, focused XR display and tracked headset with its proximity sensor off."
@@ -457,8 +467,8 @@ namespace Blockiverse.UI
             }
             var form = screen.Root;
             form.Q<TextField>("bv-name-field").value = "Review 6401";
-            form.Q<TextField>("bv-seed-field").value = "6401";
-            if (menu.PendingNewWorldConfig?.Seed != Seed || menu.PendingNewWorldConfig.IsCreativeMode)
+            form.Q<TextField>("bv-seed-field").value = seed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (menu.PendingNewWorldConfig?.Seed != (ulong)seed || menu.PendingNewWorldConfig.IsCreativeMode)
                 throw new InvalidOperationException("Survival seed was not accepted.");
             menu.DispatchAction(MenuActions.NewWorldCreate);
             deadline = Time.realtimeSinceStartupAsDouble + 180;
@@ -467,17 +477,17 @@ namespace Blockiverse.UI
                 if (Time.realtimeSinceStartupAsDouble > deadline) throw new TimeoutException("World startup.");
                 yield return null;
             }
-            if (world.World == null || world.Settings.Seed != Seed || world.World.Bounds.Width != 384 ||
+            if (world.World == null || world.Settings.Seed != seed || world.World.Bounds.Width != 384 ||
                 world.GameMode != WorldGameMode.Survival || world.Sites == null || world.Frontier == null)
                 throw new InvalidOperationException("Unexpected world.");
             if (!SafeToDrive()) throw new InvalidOperationException("XR no longer ready.");
-            report.hz = display.TryGetDisplayRefreshRate(out var hz) ? hz : -1;
-            report.foveation = display.foveatedRenderingLevel;
+            report.hz = display != null && display.TryGetDisplayRefreshRate(out var hz) ? hz : -1;
+            report.foveation = display?.foveatedRenderingLevel ?? 0;
             report.eyeWidth = XRSettings.eyeTextureWidth;
             report.eyeHeight = XRSettings.eyeTextureHeight;
             report.viewChunks = world.Frontier.ViewChunks;
             voxels = world.GetComponent<BlockiverseWorldPresentation>().Renderer;
-            frontier = new FrontierGenerator(Seed, world.World.Bounds.Height);
+            frontier = new FrontierGenerator(seed, world.World.Bounds.Height);
             home = origin.transform.position;
             heading = origin.transform.rotation;
             input.LocomotionSuppressed = true;
@@ -504,7 +514,7 @@ namespace Blockiverse.UI
             var meadow = new Vector2(609, 182);
             // Warm the running seed before taking the stationary sample. Leave the
             // outlying terrain cold until the first trip across the frontier.
-            double readyAt = Time.realtimeSinceStartupAsDouble + 15;
+            double readyAt = Time.realtimeSinceStartupAsDouble + (bench ? 1 : 15);
             while (Time.realtimeSinceStartupAsDouble < readyAt)
             {
                 if (Blocked() is { } reason) throw new InvalidOperationException("Warm-up interrupted: " + reason);
@@ -519,6 +529,12 @@ namespace Blockiverse.UI
                     ("middle", middle, middle + (camp - middle).normalized * .01f, 12),
                     ("far", meadow, meadow + (bank - meadow).normalized * .01f, 40) });
                 while (probing.MoveNext()) yield return null;
+                yield break;
+            }
+            if (scenarios)
+            {
+                var running = RunScenarios(camp, uphill, bank, meadow);
+                while (running.MoveNext()) yield return null;
                 yield break;
             }
             foreach (var leg in new (string name, Vector2 from, Vector2 to, int seconds)[]
@@ -573,6 +589,7 @@ namespace Blockiverse.UI
             int x = Mathf.RoundToInt(point.x), z = Mathf.RoundToInt(point.y);
             int surface = x < world.World.Bounds.Width ? world.Sites.SurfaceY(x, z) : frontier.SurfaceY(x, z);
             int feet = Mathf.Max(surface, WorldConstants.SeaLevel) + 1;
+            if (depth > 0) feet = WorldConstants.SeaLevel - depth - 1;
             if (!origin.MoveCameraToWorldLocation(new Vector3(point.x + .5f,
                 feet + BlockiverseComfortSettings.FixedStandingEyeHeight, point.y + .5f)))
                 throw new InvalidOperationException("XR origin rejected the route pose.");
@@ -587,6 +604,7 @@ namespace Blockiverse.UI
             origin.MatchOriginUpCameraForward(Vector3.up, new Vector3(direction.x, 0, direction.y));
             Position(from);
             world.WorldTimeClock.SetNormalizedTime(sun);
+            Tend();
             double pinAt = 5;
             for (int i = 0; i < 5; i++) yield return null; // Let receipt writes and the timing pipeline flush.
             active = new Leg { name = name, from = from, to = to, weather = world.CurrentWeatherState,
@@ -603,6 +621,7 @@ namespace Blockiverse.UI
                 elapsed = Time.realtimeSinceStartupAsDouble - started;
                 if (Blocked() is { } reason) throw new InvalidOperationException("Route interrupted: " + reason);
                 if (active.frames == frames.Length) throw new InvalidOperationException("Sample capacity exceeded.");
+                Tend();
                 if (elapsed >= pinAt)
                 {
                     world.WorldTimeClock.SetNormalizedTime(sun);
@@ -627,10 +646,10 @@ namespace Blockiverse.UI
                     }
                     if (timing[0].gpuFrameTime > 0) gpu[g++] = (float)timing[0].gpuFrameTime;
                 }
-                if (display.TryGetAppGPUTimeLastFrame(out float secondsGpu) && secondsGpu > 0)
+                if (display != null && display.TryGetAppGPUTimeLastFrame(out float secondsGpu) && secondsGpu > 0)
                     xrGpu[xg++] = secondsGpu * 1000;
                 // XRDisplaySubsystem reports drops since the previous update.
-                if (display.TryGetDroppedFrameCount(out int drops) && drops >= 0)
+                if (display != null && display.TryGetDroppedFrameCount(out int drops) && drops >= 0)
                     active.dropped = Math.Max(0, active.dropped) + drops;
                 if (allocations.Valid && allocations.Count > 0) gc[a++] = allocations.LastValue;
                 int visuals = voxels.PendingVisualRebuildCount;
@@ -661,7 +680,11 @@ namespace Blockiverse.UI
                     stages.Row(extra);
                 }
                 if (visuals + colliders > 0 || world.Frontier.Busy) active.lastBusySecond = (float)elapsed;
+                if (turnRate != 0)
+                    origin.MatchOriginUpCameraForward(Vector3.up, Quaternion.Euler(0, turnRate * (float)elapsed, 0) *
+                        new Vector3(direction.x, 0, direction.y));
                 if (!Position(Vector2.Lerp(from, to, (float)(elapsed / seconds)))) active.emptyColumnFrames++;
+                perform?.Invoke((float)elapsed);
             } while (elapsed < seconds);
             active.seconds = (float)elapsed;
             active.fps = active.frames / active.seconds;

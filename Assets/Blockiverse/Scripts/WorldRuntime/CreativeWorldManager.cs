@@ -797,14 +797,18 @@ namespace Blockiverse.Gameplay
             }
         }
 
+        static readonly Unity.Profiling.ProfilerMarker TickMarker = new("Blockiverse.World.Tick");
+        static readonly Unity.Profiling.ProfilerMarker LeafDecayMarker = new("Blockiverse.World.LeafDecay");
+
         void OnWorldTick(int ticks)
         {
+            using var sample = TickMarker.Auto();
             weatherService?.Tick(ticks);
             if (World != null)
             {
                 // A client mirrors the host's frontier instead of simulating it (ADR 0013).
                 World.SimulatesFrontier = authoritySync == null || authoritySync.CurrentBoundary.CanCommitMutations;
-                vegetationService?.TickLeafDecay(World, ticks);
+                using (LeafDecayMarker.Auto()) vegetationService?.TickLeafDecay(World, ticks);
                 vegetationService?.TickSapling(World, ticks);
                 vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
                 farmingService?.TickGrowth(World, CurrentWorldTick, ResolveCropGrowthConditions);

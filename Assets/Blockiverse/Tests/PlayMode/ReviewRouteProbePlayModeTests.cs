@@ -57,6 +57,83 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        // The whole scenario route on the desktop, in a second world, so a headset session is not the first try.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EveryScenarioRunsInTheConditionsItNames()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, "scenarios.json");
+            var route = new GameObject("Scenarios").AddComponent<BlockiverseReviewRoute>();
+            Set("bench", true);
+            Set("scenarios", true);
+            Set("scenarioSeconds", 3);
+            Set("seed", 2718);
+            Set("receiptPath", path);
+            var held = new Dictionary<string, (string weather, float sun, float eye, float turned, int edits, bool world)>();
+            CreativeWorldManager world = null;
+            string running = null;
+            float facing = 0;
+            int edits = 0;
+            void Read(string text, string stack, LogType type)
+            {
+                var m = Regex.Match(text, @"^\[ReviewRoute\] running: (\S+)");
+                if (m.Success) (running, edits) = (m.Groups[1].Value, 0);
+                else if (text.StartsWith("[ReviewRoute] settling")) running = null;
+            }
+            void Count(BlockChange change) => edits++;
+            Application.logMessageReceived += Read;
+            VoxelWorld watched = null;
+            try
+            {
+                float limit = Time.realtimeSinceStartup + 540;
+                string status = null;
+                while (Time.realtimeSinceStartup < limit)
+                {
+                    status = (string)Get(Get(route, "report"), "status");
+                    if (status == "complete" || status != null && status.StartsWith("failed")) break;
+                    if (world == null) world = Object.FindAnyObjectByType<CreativeWorldManager>();
+                    if (running != null && Get(route, "active") != null)
+                    {
+                        if (watched != world.World)
+                        {
+                            if (watched != null) watched.BlockChanged -= Count;
+                            (watched = world.World).BlockChanged += Count;
+                        }
+                        var head = ((XROrigin)Get(route, "origin")).Camera.transform;
+                        held.TryGetValue(running, out var before);
+                        float turned = held.ContainsKey(running) ? before.turned + Mathf.Abs(Mathf.DeltaAngle(facing, head.eulerAngles.y)) : 0;
+                        facing = head.eulerAngles.y;
+                        held[running] = (world.CurrentWeatherState, world.WorldTimeClock.NormalizedTime, head.position.y, turned,
+                            edits, BlockiverseRuntimeState.AllowWorldInput);
+                    }
+                    yield return null;
+                }
+                Assert.That(status, Is.EqualTo("complete"));
+            }
+            finally
+            {
+                Application.logMessageReceived -= Read;
+                if (watched != null) watched.BlockChanged -= Count;
+                if (route != null) Object.Destroy(route.gameObject);
+            }
+            foreach (var pair in held) TestContext.WriteLine($"{pair.Key}: {pair.Value}");
+            Assert.That(world.Settings.Seed, Is.EqualTo(2718));
+            Assert.That(held.Keys, Is.EqualTo(BlockiverseReviewRoute.Scenarios), "Each scenario ran, in order.");
+            foreach (var (name, now) in held)
+            {
+                Assert.That(now.weather, Is.EqualTo(name switch { "rain-camp" => "HeavyRain", "storm-new-terrain" => "Thunderstorm",
+                    "blizzard-camp" => "Blizzard", _ => "Clear" }), name);
+                Assert.That(now.sun, Is.EqualTo(name.StartsWith("night") ? .75f : .25f).Within(.02f), name);
+                Assert.That(now.world, Is.EqualTo(name != "pack-open"), name);
+                Assert.That(now.eye < Blockiverse.WorldGen.WorldConstants.SeaLevel, Is.EqualTo(name == "underwater"), name);
+                Assert.That(now.turned, name == "turn-heavy-view" ? Is.GreaterThan(90) : Is.LessThan(5), name);
+            }
+            Assert.That(held["digging"].edits, Is.InRange(9, 16));
+
+            void Set(string field, object value) => typeof(BlockiverseReviewRoute).GetField(field, Private).SetValue(route, value);
+            object Get(object from, string field) => from.GetType().GetField(field, Private | BindingFlags.Public).GetValue(from);
+        }
+
         [UnityTest]
         public IEnumerator EveryProbeLookChangesThePictureAndPutsItBack()
         {
