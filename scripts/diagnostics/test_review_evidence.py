@@ -8,6 +8,7 @@ import unittest
 
 from quest_gpu_legs import segments
 from quest_delivery import delivery
+from unity_allocations import summarize
 
 
 class ReviewEvidence(unittest.TestCase):
@@ -76,10 +77,60 @@ class ReviewEvidence(unittest.TestCase):
         raw = self.make_run(True)
         saved = raw.read_text()
         for invalid in (saved + "camp,14,4.1,8,0,2\n", saved.rsplit("camp,", 1)[0],
+                        saved.replace("222", "nan"), saved.replace("1.5,7", "inf,7"),
                         saved.replace("222", "123")):
             raw.write_text(invalid)
             with self.assertRaises(ValueError):
                 list(delivery(self.path, "example"))
+
+    def test_preserve_receipt_budget_and_count_only_long_intervals_for_attribution(self):
+        self.make_run(True)
+        raw = self.path / "example.frames.csv"
+        raw.write_text("leg,interval,elapsed,Blockiverse.Npc.Advance\n"
+                       "spawn,13.889,0.01,0\nspawn,13.889,0.02,0.17\nspawn,222,0.24,0.53\n"
+                       "camp,13.889,0.01,0\ncamp,13.889,0.02,0\ncamp,222,0.24,0\n")
+        for leg in self.receipt["legs"]:
+            leg["overBudget"] = 2
+        self.report.write_text(json.dumps(self.receipt))
+        first, last = delivery(self.path, "example")
+        self.assertEqual((2, 1), (first["appOverBudget"], first["longIntervals"]))
+        self.assertEqual((2, .53), (first["decisionSamples"], first["decisionActiveP95Ms"]))
+        self.assertIsNone(last["decisionActiveP95Ms"])
+        cmd = [sys.executable, "-B", str(Path(__file__).with_name("quest_stage_frames.py")), str(raw), "spawn"]
+        output = subprocess.check_output(cmd, text=True)
+        self.assertIn("over budget (receipt) 2, 1 long interval", output)
+        self.assertIn("p95 0.530 ms across 2 nonzero samples", output)
+        self.report.unlink()
+        self.assertIn("over budget (receipt) unavailable", subprocess.check_output(cmd, text=True))
+
+    def test_stage_tool_rejects_interleaved_legs_even_with_correct_counts(self):
+        raw = self.make_run(True)
+        rows = raw.read_text().splitlines()
+        rows[2], rows[4] = rows[4], rows[2]
+        raw.write_text("\n".join(rows))
+        cmd = [sys.executable, "-B", str(Path(__file__).with_name("quest_stage_frames.py")), str(raw)]
+        result = subprocess.run(cmd, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Noncontiguous", result.stderr)
+
+    def test_frame_counts_and_active_percentiles_do_not_require_timing_only_data(self):
+        self.make_run(False)
+        first, _ = delivery(self.path, "example")
+        self.assertEqual(0, first["appOverBudget"])
+        self.assertIsNone(first["longIntervals"])
+        self.assertIsNone(first["decisionSamples"])
+        self.assertIsNone(first["decisionActiveP95Ms"])
+
+    def test_native_lifetime_warnings_are_distinct_from_shutdown_and_managed_allocations(self):
+        self.log.write_text("JobTempMemoryLeakValidation: True\nGC.Alloc 464\n"
+                            "Internal: deleting an allocation that is older than its permitted lifetime of 4 frames (age = 7)\n"
+                            "Batchmode quit successfully invoked - shutting down!\n"
+                            "Leak Detected : Persistent allocates 4 individual allocations.\n")
+        summary = summarize(self.log)
+        self.assertTrue(summary["jobTempValidation"])
+        self.assertEqual((1, "3/7"), (summary["oldTempWarnings"], summary["linesAndFrameAges"]))
+        self.assertEqual(4, summary["shutdownLine"])
+        self.assertEqual((1, "5/4"), (summary["persistentWarnings"], summary["linesAndAllocationCounts"]))
 
     def test_gate_rejects_ignored_or_disappearing_cases(self):
         def report(name, cases):

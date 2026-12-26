@@ -7,6 +7,7 @@ Output is CSV. A blank counter is unavailable. No device access is required.
 import argparse
 from bisect import bisect_right
 import csv
+import math
 from pathlib import Path
 import sys
 
@@ -24,10 +25,29 @@ COLUMNS = {
     "publish": "Blockiverse.VoxelWorldRenderer.Publish", "upload": "Blockiverse.VoxelWorldRenderer.Upload",
     "farUpload": "Blockiverse.VoxelWorldRenderer.DistantUpload", "cook": "Blockiverse.VoxelWorldRenderer.Cook",
     "pending": "Blockiverse.VoxelWorldRenderer.PendingDistant", "npc": "Blockiverse.Npc.Present",
+    "decisions": "Blockiverse.Npc.Advance", "snapshot": "Blockiverse.Npc.Publish",
     "views": "Blockiverse.Npc.SyncViews", "speaker": "Blockiverse.Npc.Speaker",
     "release": "Blockiverse.Npc.ReleaseAsset",
 }
 COUNTS = ("allocatedBytes", "drawCalls", "batches", "setPass", "triangles")
+
+
+# CSV intervals have only three decimal places. The JSON count was measured
+# before rounding. Keep the old, more selective hitch filter for attribution.
+LONG_INTERVAL_MS = 1.5 * 1000 / 72
+
+
+def validate_intervals(label, leg, intervals):
+    if (not intervals or len(intervals) != leg["frames"] or
+            not all(math.isfinite(v) and v > 0 for v in intervals) or
+            not math.isclose(max(intervals), leg["intervalMs"]["max"], abs_tol=.001)):
+        raise ValueError(f"{label}: interval samples disagree with receipt for {leg['name']}")
+
+
+def active_samples(values):
+    # At five decisions per second a p95 across 72 frames mostly measures idle time.
+    positive = sorted(v for v in values if v > 0)
+    return len(positive), positive[math.ceil(.95 * len(positive)) - 1] if positive else None
 
 
 def frames(folder, label, report):
@@ -43,12 +63,11 @@ def frames(folder, label, report):
                     raise ValueError(f"{label}: missing or mismatched rows for {leg['name']}")
                 interval = float(row["interval"])
                 end = float(row["elapsed"]) if "elapsed" in row else (times[-1] if times else 0) + interval / 1000
-                if interval <= 0 or (times and end < times[-1]):
+                if not math.isfinite(end) or end < 0 or (times and end < times[-1]):
                     raise ValueError(f"{label}: invalid frame timing")
                 times.append(end)
                 values.append(row)
-            if not values or abs(max(float(r["interval"]) for r in values) - leg["intervalMs"]["max"]) > .001:
-                raise ValueError(f"{label}: interval peak disagrees with receipt for {leg['name']}")
+            validate_intervals(label, leg, [float(r["interval"]) for r in values])
             yield times, values
         if next(rows, None) is not None:
             raise ValueError(f"{label}: unexpected extra rows")
@@ -64,6 +83,11 @@ def peaks(rows):
         result[key + "Max"] = int(top) if top >= 0 else None
     result["minScale"] = min((float(r["viewportScale"]) for r in rows
                               if "viewportScale" in r and float(r["viewportScale"]) > 0), default=None)
+    result["longIntervals"] = sum(float(r["interval"]) > LONG_INTERVAL_MS for r in rows) if rows else None
+    name = COLUMNS["decisions"]
+    count, p95 = active_samples(float(r[name]) for r in rows if name in r)
+    result["decisionSamples"] = count if rows and name in rows[0] else None
+    result["decisionActiveP95Ms"] = p95
     return result
 
 
@@ -78,7 +102,8 @@ def delivery(folder, label, windows=False):
         thermal = leg.get("thermalStatus", -1)
         base = dict(run=label, build=report["build"], mode="stages" if profiled else "timing",
                     presenceOverride=report.get("presenceOverridden"), seed=report["seed"], leg=leg["name"],
-                    warmupSec=leg.get("warmupSeconds"), appFps=round(leg["fps"], 3), latePct=round(late, 3),
+                    warmupSec=leg.get("warmupSeconds"), appFps=round(leg["fps"], 3),
+                    appOverBudget=leg["overBudget"], latePct=round(late, 3),
                     appPass=leg["fps"] >= 71.5 and late <= 1, emptyFrames=leg.get("emptyColumnFrames"),
                     xrDrops=leg["dropped"] if leg["dropped"] >= 0 else None, thermalEnd=thermal if thermal >= 0 else None)
         if windows:

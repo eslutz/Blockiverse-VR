@@ -11,7 +11,9 @@ in `scripts/unity`.
 | `quest_probe.py` | GPU time for each view and look of a probe | Files from `quest-measure.sh --mode probe` |
 | `measure-build.sh` | Route and fixed views of one build, with every table below | As `quest-measure.sh` |
 | `quest_compare_legs.py` | Late frames and frame rate of several route runs side by side | Files from `quest-measure.sh` |
-| `quest_stage_frames.py` | Slowest interval, largest player loop and app CPU samples by leg, plus the work on late frames | A stages or scenarios CSV and its matching JSON when available |
+| `quest_stage_frames.py` | Slowest interval, largest player loop and app CPU samples by leg, plus the work on intervals above 1.5 refresh periods | A stages or scenarios CSV and its matching JSON when available |
+| `unity_allocations.py` | Separate temporary allocation lifetime warnings and persistent allocation notices, with line numbers | Editor or game logs |
+| `Sweep --profile` | Check the planned swim path and measure a day of camp activity without starting Unity | Completed Review scenario JSON and the .NET SDK |
 | `quest-pictures.sh` | What the review app shows on the headset while a probe runs | Headset, a probe that is not used for timing |
 | `quest_name_pictures.py` | Which view and look each of those pictures shows | The probe log and the pictures |
 | `build-review.sh` | Builds the review app from the current commit and prints its identity | Unity, a clean tree |
@@ -88,6 +90,32 @@ SetPass calls and triangles where available. Inspect the relevant Unity Profiler
 samples at matched scale before changing materials, shadows or batching. Compare short CPU bursts in
 crop growth, frontier fluid registration, NPC view synchronization, voice and snapshot publication
 independently. Their parent markers overlap them.
+
+The JSON `overBudget` count uses full-precision intervals above 1000/72 ms. Both tools preserve that
+count. The frame CSV rounds to 0.001 ms, so counting rows above 13.888… ms misclassifies near misses.
+`longIntervals` instead counts recorded intervals over 1.5 periods (20.833… ms) for attribution. It is
+independent of the acceptance threshold. `decisionActiveP95Ms` is the nearest-rank p95 among positive
+`Blockiverse.Npc.Advance` samples only. Check `decisionSamples` against the expected 5 Hz cadence.
+A timing-only run leaves these profiler columns blank.
+
+### Profile a camp and inspect Unity logs offline
+
+```sh
+dotnet run --project scripts/unity/review/sweep/Sweep.csproj -c Release --no-launch-profile -- --profile <scenario.json> > camp.csv 2> water.txt
+python -B scripts/diagnostics/unity_allocations.py <PlayMode.log> <build.log>
+```
+
+Use a completed, unmodified scenario with both `day-camp` and `underwater`. The sweep generates a
+384 × 128 × 384 start world, probes static water along the nominal route at the receipt frequency,
+then runs a fresh simulation with one stationary observer, controlled daylight and darkness, and
+the normal clock curve. Exclude negative ticks (one minute of warm-up) from day totals.
+`inRange` and `within10` count actor centers by distance, regardless of sightlines. `us` and `bytes`
+measure `NpcSimulation.Advance` on the current desktop thread. Use identical runtime settings for
+comparisons. This model omits rendering, headset motion, network transport and live world streaming.
+
+The log summary prints line/age pairs for temporary allocations and line/count pairs for persistent
+warnings. Check the shutdown line and nearby stack before attribution. A cleanup site can differ from
+the allocator. Absence of a warning during one run cannot establish leak freedom.
 
 ## A headset run
 

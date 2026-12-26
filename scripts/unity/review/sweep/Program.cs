@@ -23,6 +23,7 @@ internal static class Program
 
     static int Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--profile") return ScenarioProfile.Run(args[1]);
         if (args.Length == 1 && args[0] == "--wildlife") return Wildlife.Run();
         if (args.Length == 1 && args[0] == "--frontier") return FrontierSweep.Run();
         bool full = args.Length == 1 && args[0] == "--full";
@@ -30,7 +31,7 @@ internal static class Program
             int.TryParse(args[1], out int size) && size is 128 or 192 or 256;
         if (!full && !single && args.Length != 0)
         {
-            Console.Error.WriteLine("Use no arguments, --full, --wildlife, --frontier, or a signed seed followed by width 128, 192 or 256.");
+            Console.Error.WriteLine("Use no arguments, --full, --wildlife, --frontier, --profile <scenario.json>, or a signed seed followed by width 128, 192 or 256.");
             return 2;
         }
 

@@ -13,7 +13,11 @@ for technical checks. It does not replace Alpha or the private pilot.
 The [performance follow-up](docs/testing/quest-performance-review.md#implementation-and-evidence-after-the-review)
 uses the existing mesh workers for distant views and reduces frontier and navigation costs.
 Full population passed the three-run desktop median target. The fixed daylight route missed it.
-The swim stall, device delivery and growth timing still need hardware evidence.
+The isolated Review install is at `91965ca9`. Its attempted route stopped before launch in standby.
+The [offline follow-up](docs/testing/quest-performance-review.md#offline-walkthrough-follow-up)
+reduced managed allocations in the day model. Those changes still need Unity validation and a new
+Review build. Native allocation warnings remain unresolved. The swim stall, device delivery and growth
+timing still need hardware evidence.
 
 The earlier local independent review candidate `582bd86e` passed 3,064 EditMode, 454 PlayMode
 and 146 simulator cases, both Android development builds and Linux server checks.

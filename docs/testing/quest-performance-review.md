@@ -28,6 +28,32 @@ No new headset measurement, physical acceptance or package upgrade is implied.
 - Old and new fluid simulations matched across 8,126,464 cell comparisons on seeds 6401, 2718, 123 and 42. These checked block identity, state, fluid levels, active counts and notification order through edits, ticks, removal and return. NPC traces matched across 732 steps and 46,848 actor states in the separate model.
 - Across three independent Unity runs, full population p95 in milliseconds was 0.542, 0.451, 0.454 in daylight and 0.481, 0.580, 0.415 in darkness. Medians were 0.454 and 0.481. The fixed route measured 0.7275, 0.4649, 0.6487 and 0.1775, 0.6350, 0.3126 respectively. Its daylight median of 0.6487 remains above 0.5. All runs retained the original light counts and recorded zero managed allocation events. The two workloads differ. The runs do not establish a general speedup or device performance.
 
+### Offline walkthrough follow-up
+
+The [camp and swim profile](../../scripts/diagnostics/README.md#profile-a-camp-and-inspect-unity-logs-offline)
+adds an ordinary population workload beside the 64-actor stress test. With one observer at camp,
+25–29 actors existed in the model. Between 9 and 14 were within 42 blocks in seed 6401 and between
+4 and 10 in 2718. These are distance counts, independent of visibility.
+
+Three fresh desktop processes per seed and revision measured 9,600 decision steps per day after warm-up.
+Checking an immediately available recipe no longer copies stock when its sole output already fits.
+Tight inventories, byproducts and commits still use the full transaction. Habitat and trail lookups
+use indexed reads to avoid allocating enumerators. Managed bytes fell from 645,632 to 33,432 in
+6401 and from 316,008 to 33,432 in 2718. The step counters matched. The median run p95 changed
+from 42.1 to 43.0 microseconds and from 42.6 to 46.2 respectively. There is no demonstrated time saving.
+
+Four older swim captures place the large intervals about 16.75–16.80 seconds into 6401 and
+31.36–31.46 seconds into 2718. Both nominal paths stay in fresh water. Within 29 samples either
+side, the recorded collection marker stayed at zero and NPC advance never exceeded 0.266 ms.
+The earlier APK lacks live eye and loop-step data. Check those before assigning a cause.
+Report runtime frame reuse separately even when the app mean passes.
+
+The prior Editor logs have two distinct native diagnostics. PlayMode and the terrain repeat
+each had four temporary allocation lifetime warnings. The detailed job-validation repeat was
+quiet. Three build logs separately report four persistent allocations each during shutdown.
+Keep both open until an allocation stack identifies an owner. The managed improvement above
+does not establish a fix for either warning.
+
 ## Original measurements
 
 ### What the raw data supports
