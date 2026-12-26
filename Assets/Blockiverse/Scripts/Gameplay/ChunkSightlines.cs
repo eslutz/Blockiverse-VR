@@ -31,12 +31,18 @@ namespace Blockiverse.Gameplay
 
         readonly Dictionary<(int x, int z), ulong[]> columns = new();
         readonly int layers, chunkSize;
-        readonly bool[] open = new bool[Cells];
-        readonly int[] stack = new int[Cells];
+        readonly Scratch scratch = new();
         ulong[][] grid = Array.Empty<ulong[]>();
         byte[] entered = Array.Empty<byte>();
         int[] queue = Array.Empty<int>();
         int minX, minZ, width, depth;
+
+        /// <summary>Working memory for <see cref="Openings(VoxelWorld, BlockRegistry, ChunkCoordinate, Scratch)"/>, one per thread.</summary>
+        public sealed class Scratch
+        {
+            internal readonly bool[] Open = new bool[Cells];
+            internal readonly int[] Stack = new int[Cells];
+        }
 
         public ChunkSightlines(int worldHeight, int chunkSize)
         {
@@ -46,8 +52,14 @@ namespace Blockiverse.Gameplay
         }
 
         /// <summary>Which faces of a chunk are joined by cells that hide nothing behind them.</summary>
-        public ulong Openings(VoxelWorld world, BlockRegistry registry, ChunkCoordinate chunk)
+        public ulong Openings(VoxelWorld world, BlockRegistry registry, ChunkCoordinate chunk) =>
+            Openings(world, registry, chunk, scratch);
+
+        public static ulong Openings(VoxelWorld world, BlockRegistry registry, ChunkCoordinate chunk, Scratch scratch)
         {
+            const int chunkSize = 16;
+            bool[] open = scratch.Open;
+            int[] stack = scratch.Stack;
             if (!world.ChunkPaletteMatches(chunk, id => registry.Get(id).OccludesFaces)) return Open;
             int x0 = chunk.X * chunkSize, y0 = chunk.Y * chunkSize, z0 = chunk.Z * chunkSize;
             // Solid ground is the most common chunk of all, and its palette already says so.

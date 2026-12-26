@@ -12,18 +12,18 @@ namespace Blockiverse.Gameplay
     {
         readonly VoxelWorld world;
         readonly BlockRegistry registry;
-        readonly int[] highestBlockerY; // -1 = column fully light-passable
+        int[] highestBlockerY; // -1 = column fully light-passable
         // Topmost block that stops light DEAD (LightTransmission == 0). Leaves are excluded, which
         // is what lets a canopy shade without blacking out.
-        readonly int[] highestOpaqueY;
-        readonly int[] weatherSurface;
+        int[] highestOpaqueY;
+        int[] weatherSurface;
         // Lowest transmitting block above highestOpaqueY, i.e. where the canopy stops. Cells below
         // it are beneath the WHOLE canopy, so the cached column product is exactly their answer and
         // no walk is needed. int.MinValue when the column has no canopy.
-        readonly int[] lowestCanopyY;
+        int[] lowestCanopyY;
         // Product over every transmitting layer in the column. Restored after being removed: it is
         // the O(1) answer for the forest FLOOR, which is most of the calls.
-        readonly float[] canopyTransmittance;
+        float[] canopyTransmittance;
 
         // ADR 0013: frontier chunk columns keep their own 16x16 profile, built when the
         // column loads and dropped when it unloads. The core arrays above are unchanged.
@@ -34,6 +34,8 @@ namespace Blockiverse.Gameplay
             public readonly int[] WeatherSurface = new int[256];
         }
         readonly System.Collections.Generic.Dictionary<long, Profile> frontier = new();
+        // Zero for a map of a whole world. Otherwise this is a copy of a square of columns.
+        int windowSide, windowX, windowZ;
         static long Key(int cx, int cz) => (long)cx << 32 | (uint)cz;
 
         /// <summary>
@@ -90,6 +92,61 @@ namespace Blockiverse.Gameplay
             Rebuild();
         }
 
+        VoxelSkyLightMap(VoxelWorld world, BlockRegistry registry, int side)
+        {
+            this.world = world;
+            this.registry = registry;
+            windowSide = side;
+            highestBlockerY = Array.Empty<int>();
+            highestOpaqueY = lowestCanopyY = weatherSurface = highestBlockerY;
+            canopyTransmittance = Array.Empty<float>();
+        }
+
+        /// <summary>A map that <see cref="CopyWindow"/> fills, for a worker thread. It answers light
+        /// questions inside its window only, and reads blocks from <paramref name="blocks"/>.</summary>
+        public static VoxelSkyLightMap CreateWindow(VoxelSkyLightMap source, VoxelWorld blocks) =>
+            new(blocks, source.registry, 1);
+
+        /// <summary>Copies the light of a square of columns out of <paramref name="source"/>.</summary>
+        public void CopyWindow(VoxelSkyLightMap source, int minX, int minZ, int side)
+        {
+            if (windowSide == 0) throw new InvalidOperationException("Only a map made by CreateWindow can be refilled.");
+            if (highestBlockerY.Length != side * side)
+            {
+                highestBlockerY = new int[side * side];
+                highestOpaqueY = new int[side * side];
+                lowestCanopyY = new int[side * side];
+                canopyTransmittance = new float[side * side];
+            }
+            windowSide = side;
+            windowX = minX;
+            windowZ = minZ;
+            for (int z = 0; z < side; z++)
+            for (int x = 0; x < side;)
+            {
+                int from = source.Locate(minX + x, minZ + z, out var profile), to = x + side * z;
+                // Up to the end of this row of the source.
+                int left = profile == null && from >= 0 ? source.world.Bounds.Width - (minX + x) : 16 - (minX + x & 15);
+                int run = Math.Min(side - x, left);
+                if (from < 0)
+                {
+                    // Not loaded: open sky, as Read answers.
+                    Array.Fill(highestBlockerY, -1, to, run);
+                    Array.Fill(highestOpaqueY, -1, to, run);
+                    Array.Fill(lowestCanopyY, int.MinValue, to, run);
+                    Array.Fill(canopyTransmittance, 1f, to, run);
+                }
+                else
+                {
+                    Array.Copy(profile?.Blocker ?? source.highestBlockerY, from, highestBlockerY, to, run);
+                    Array.Copy(profile?.Opaque ?? source.highestOpaqueY, from, highestOpaqueY, to, run);
+                    Array.Copy(profile?.LowestCanopy ?? source.lowestCanopyY, from, lowestCanopyY, to, run);
+                    Array.Copy(profile?.Transmittance ?? source.canopyTransmittance, from, canopyTransmittance, to, run);
+                }
+                x += run;
+            }
+        }
+
         public void Rebuild()
         {
             frontier.Clear();
@@ -129,6 +186,11 @@ namespace Blockiverse.Gameplay
         int Locate(int x, int z, out Profile profile)
         {
             profile = null;
+            if (windowSide != 0)
+            {
+                int wx = x - windowX, wz = z - windowZ;
+                return (uint)wx < (uint)windowSide && (uint)wz < (uint)windowSide ? wx + windowSide * wz : -1;
+            }
             if (x >= 0 && z >= 0 && x < world.Bounds.Width && z < world.Bounds.Depth)
                 return x + world.Bounds.Width * z;
             if (frontier.Count > 0 && frontier.TryGetValue(Key(x >> 4, z >> 4), out profile))

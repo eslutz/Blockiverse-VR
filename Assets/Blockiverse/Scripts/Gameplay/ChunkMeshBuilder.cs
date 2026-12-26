@@ -76,31 +76,36 @@ namespace Blockiverse.Gameplay
     {
         static readonly ProfilerMarker BuildMarker = new("Blockiverse.ChunkMeshBuilder.Build");
 
-        // Build output lists are pooled per thread so chunk rebuilds do not allocate every call
-        // (GC hitches on Quest). [ThreadStatic] keeps the pool safe should Build ever run off the
-        // main thread; the returned ChunkMeshData aliases these lists, so each result must be
-        // consumed before the next Build call on the same thread clears and reuses them.
-        [ThreadStatic] static List<Vector3> pooledVertices;
-        [ThreadStatic] static List<int> pooledTriangles;
-        [ThreadStatic] static List<Vector2> pooledUvs;
-        [ThreadStatic] static List<Color> pooledColors;
-        [ThreadStatic] static List<Vector3> pooledFluidVertices;
-        [ThreadStatic] static List<int> pooledFluidTriangles;
-        [ThreadStatic] static List<Vector2> pooledFluidUvs;
-        [ThreadStatic] static List<Color> pooledFluidColors;
-        [ThreadStatic] static List<Vector2> pooledFluidVertexData;
-        [ThreadStatic] static List<Vector2> pooledWaterContact;
-        [ThreadStatic] static List<BlockPosition> pooledEmitters;
-        // Cutout indices share the terrain vertex buffer, so only the index list is pooled here.
-        [ThreadStatic] static List<int> pooledCutoutTriangles;
-        [ThreadStatic] static List<int> pooledGlassTriangles;
-        // Cross-quad / decal foliage is its own mesh on its own GameObject, so it needs a full set.
-        [ThreadStatic] static FoliageTargetGeometry pooledFoliageTargets;
-        [ThreadStatic] static List<Vector3> pooledFoliageVertices;
-        [ThreadStatic] static List<int> pooledFoliageTriangles;
-        [ThreadStatic] static List<Vector2> pooledFoliageUvs;
-        [ThreadStatic] static List<Color> pooledFoliageColors;
-        [ThreadStatic] static List<Vector3> pooledFoliageNormals;
+        // Everything a build writes. Reused so chunk rebuilds do not allocate every call (GC hitches on
+        // Quest). The returned ChunkMeshData aliases these lists, so a result must be consumed before
+        // the next build with the same buffers clears them.
+        internal sealed class Buffers
+        {
+            public readonly List<Vector3> Vertices = new();
+            public readonly List<int> Triangles = new();
+            public readonly List<Vector2> Uvs = new();
+            public readonly List<Color> Colors = new();
+            public readonly List<Vector3> FluidVertices = new();
+            public readonly List<int> FluidTriangles = new();
+            public readonly List<Vector2> FluidUvs = new();
+            public readonly List<Color> FluidColors = new();
+            public readonly List<Vector2> FluidVertexData = new();
+            public readonly List<Vector2> WaterContact = new();
+            public readonly List<BlockPosition> Emitters = new();
+            // Cutout indices share the terrain vertex buffer, so only the index list is pooled here.
+            public readonly List<int> CutoutTriangles = new();
+            public readonly List<int> GlassTriangles = new();
+            // Cross-quad / decal foliage is its own mesh on its own GameObject, so it needs a full set.
+            public readonly FoliageTargetGeometry FoliageTargets = new();
+            public readonly List<Vector3> FoliageVertices = new();
+            public readonly List<int> FoliageTriangles = new();
+            public readonly List<Vector2> FoliageUvs = new();
+            public readonly List<Color> FoliageColors = new();
+            public readonly List<Vector3> FoliageNormals = new();
+        }
+
+        // For callers that bring none of their own.
+        [ThreadStatic] static Buffers pooled;
 
         static readonly BlockPosition[] NeighborOffsets =
         {
@@ -178,44 +183,84 @@ namespace Blockiverse.Gameplay
             if (registry == null)
                 throw new ArgumentNullException(nameof(registry));
 
+            Buffers buffers = pooled ??= new();
+            buffers.Emitters.Clear();
+            if (emitters != null) CollectEmitters(world, chunk, emitters, buffers.Emitters);
+            var solid = Build(buffers, world, registry, chunk, out fluidMesh, out foliageMesh, skyLight,
+                emitters == null ? null : buffers.Emitters, combineFixtureVisuals);
+            buffers.Emitters.Clear();
+            return solid;
+        }
+
+        // A frontier chunk (ADR 0013) lies wholly outside the core and is never clipped.
+        static int End(int start, int chunkSize, int limit) =>
+            start >= 0 && start < limit ? Math.Min(start + chunkSize, limit) : start + chunkSize;
+
+        /// <summary>The lights that can reach a chunk's faces.</summary>
+        internal static void CollectEmitters(VoxelWorld world, ChunkCoordinate chunk, VoxelEmitterIndex emitters, List<BlockPosition> results)
+        {
+            int size = world.ChunkSize, startX = chunk.X * size, startY = chunk.Y * size, startZ = chunk.Z * size;
+            const int reach = EmitterPadding;
+            emitters.CollectInRange(
+                new BlockPosition(startX - reach, startY - reach, startZ - reach),
+                new BlockPosition(End(startX, size, world.Bounds.Width) - 1 + reach,
+                    Math.Min(startY + size, world.Bounds.Height) - 1 + reach,
+                    End(startZ, size, world.Bounds.Depth) - 1 + reach),
+                results);
+        }
+
+        // Runs on worker threads too, with a snapshot in place of the world and its light. It may only
+        // look as far as EmitterPadding, ChunkRebuildQueue.ProbePadding and FluidPadding say.
+        // Without lamps there is no light data, and faces count as reached.
+        internal static ChunkMeshData Build(
+            Buffers buffers,
+            VoxelWorld world,
+            BlockRegistry registry,
+            ChunkCoordinate chunk,
+            out ChunkMeshData fluidMesh,
+            out ChunkMeshData foliageMesh,
+            VoxelSkyLightMap skyLight,
+            List<BlockPosition> nearbyEmitters,
+            bool combineFixtureVisuals = false)
+        {
             using ProfilerMarker.AutoScope buildScope = BuildMarker.Auto();
 
-            List<Vector3> vertices = pooledVertices ??= new();
-            List<int> triangles = pooledTriangles ??= new();
-            List<Vector2> uvs = pooledUvs ??= new();
-            List<Color> colors = pooledColors ??= new();
+            List<Vector3> vertices = buffers.Vertices;
+            List<int> triangles = buffers.Triangles;
+            List<Vector2> uvs = buffers.Uvs;
+            List<Color> colors = buffers.Colors;
             vertices.Clear();
             triangles.Clear();
             uvs.Clear();
             colors.Clear();
             int faceCount = 0;
 
-            List<Vector3> fluidVertices = pooledFluidVertices ??= new();
-            List<int> fluidTriangles = pooledFluidTriangles ??= new();
-            List<Vector2> fluidUvs = pooledFluidUvs ??= new();
-            List<Color> fluidColors = pooledFluidColors ??= new();
-            List<Vector2> fluidVertexData = pooledFluidVertexData ??= new();
+            List<Vector3> fluidVertices = buffers.FluidVertices;
+            List<int> fluidTriangles = buffers.FluidTriangles;
+            List<Vector2> fluidUvs = buffers.FluidUvs;
+            List<Color> fluidColors = buffers.FluidColors;
+            List<Vector2> fluidVertexData = buffers.FluidVertexData;
             fluidVertices.Clear();
             fluidTriangles.Clear();
             fluidUvs.Clear();
             fluidColors.Clear();
             fluidVertexData.Clear();
-            List<Vector2> waterContact = pooledWaterContact ??= new();
+            List<Vector2> waterContact = buffers.WaterContact;
             waterContact.Clear();
             int fluidFaceCount = 0;
 
-            List<int> cutoutTriangles = pooledCutoutTriangles ??= new();
+            List<int> cutoutTriangles = buffers.CutoutTriangles;
             cutoutTriangles.Clear();
             int cutoutFaceCount = 0;
-            List<int> glassTriangles = pooledGlassTriangles ??= new();
+            List<int> glassTriangles = buffers.GlassTriangles;
             glassTriangles.Clear();
 
-            List<Vector3> foliageVertices = pooledFoliageVertices ??= new();
-            List<int> foliageTriangles = pooledFoliageTriangles ??= new();
-            List<Vector2> foliageUvs = pooledFoliageUvs ??= new();
-            List<Color> foliageColors = pooledFoliageColors ??= new();
-            List<Vector3> foliageNormals = pooledFoliageNormals ??= new();
-            FoliageTargetGeometry targets = pooledFoliageTargets ??= new();
+            List<Vector3> foliageVertices = buffers.FoliageVertices;
+            List<int> foliageTriangles = buffers.FoliageTriangles;
+            List<Vector2> foliageUvs = buffers.FoliageUvs;
+            List<Color> foliageColors = buffers.FoliageColors;
+            List<Vector3> foliageNormals = buffers.FoliageNormals;
+            FoliageTargetGeometry targets = buffers.FoliageTargets;
             targets.Clear();
             foliageVertices.Clear();
             foliageTriangles.Clear();
@@ -227,21 +272,9 @@ namespace Blockiverse.Gameplay
             int startX = chunk.X * world.ChunkSize;
             int startY = chunk.Y * world.ChunkSize;
             int startZ = chunk.Z * world.ChunkSize;
-            // A frontier chunk (ADR 0013) lies wholly outside the core and is never clipped.
-            int endX = startX >= 0 && startX < world.Bounds.Width ? Math.Min(startX + world.ChunkSize, world.Bounds.Width) : startX + world.ChunkSize;
+            int endX = End(startX, world.ChunkSize, world.Bounds.Width);
             int endY = Math.Min(startY + world.ChunkSize, world.Bounds.Height);
-            int endZ = startZ >= 0 && startZ < world.Bounds.Depth ? Math.Min(startZ + world.ChunkSize, world.Bounds.Depth) : startZ + world.ChunkSize;
-
-            List<BlockPosition> nearbyEmitters = pooledEmitters ??= new();
-            nearbyEmitters.Clear();
-            if (emitters != null)
-            {
-                int reach = EmitterPadding;
-                emitters.CollectInRange(
-                    new BlockPosition(startX - reach, startY - reach, startZ - reach),
-                    new BlockPosition(endX - 1 + reach, endY - 1 + reach, endZ - 1 + reach),
-                    nearbyEmitters);
-            }
+            int endZ = End(startZ, world.ChunkSize, world.Bounds.Depth);
 
             for (int y = Math.Max(0, startY); y < endY; y++)
             {
@@ -265,7 +298,7 @@ namespace Blockiverse.Gameplay
                                 selfEmission = 0f;
                             float sky = VoxelLightSampler.SampleSkyExposure(world, registry, position, skyLight: skyLight);
                             float fixturePool = 0f;
-                            float reach = selfEmission > 0f ? 0f : emitters == null ? 1f :
+                            float reach = selfEmission > 0f ? 0f : nearbyEmitters == null ? 1f :
                                 VoxelLightSampler.SampleEmitterReach(world, registry, position, default, nearbyEmitters, out fixturePool);
                             var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach, fixturePool);
                             faceCount += fixture.Draw(definition.Id, selfEmission,
@@ -299,7 +332,7 @@ namespace Blockiverse.Gameplay
                             // line-of-sight is even tested, so a torch on the ground beside a bush
                             // would leave it unlit.
                             float foliagePool = 0f;
-                            float ownReach = emitters == null
+                            float ownReach = nearbyEmitters == null
                                 ? 1.0f
                                 : VoxelLightSampler.SampleEmitterReach(
                                     world, registry, position, default, nearbyEmitters, out foliagePool);
@@ -387,7 +420,7 @@ namespace Blockiverse.Gameplay
                                 skyExposure *= VoxelLightSampler.UnderwaterSkyTransmission(surface - faceY, medium);
                             }
                             float pool = 0f;
-                            float emitterReach = emitters == null
+                            float emitterReach = nearbyEmitters == null
                                 ? 1.0f
                                 : foundLitCell
                                     ? depthFade * VoxelLightSampler.SampleEmitterReach(
@@ -455,8 +488,6 @@ namespace Blockiverse.Gameplay
                     }
                 }
             }
-
-            nearbyEmitters.Clear();
 
             fluidMesh = new ChunkMeshData(
                 fluidVertices, fluidTriangles, fluidUvs, fluidColors, fluidFaceCount, fluidVertexData);
@@ -594,6 +625,8 @@ namespace Blockiverse.Gameplay
         // answer anyway. Bounded because this runs per emitted face.
         internal const int MaxInteriorLightSteps = 4;
         internal const int EmitterPadding = VoxelLightSampler.MaxEmitterReachDistance + MaxInteriorLightSteps;
+        // The corners of the water beside a face belong to the cells one farther out.
+        internal const int FluidPadding = 2;
 
         // Per-cell dimming for a face buried inside light-blocking geometry. Not physical
         // attenuation — just enough separation that an interior leaf reads dimmer than the canopy
@@ -875,7 +908,7 @@ namespace Blockiverse.Gameplay
     public sealed class ChunkRebuildQueue
     {
         const int FaceOffset = ChunkMeshBuilder.MaxInteriorLightSteps;
-        const int ProbePadding = VoxelLightSampler.DefaultProbeDistance + FaceOffset;
+        internal const int ProbePadding = VoxelLightSampler.DefaultProbeDistance + FaceOffset;
         readonly List<BlockPosition> nearbyEmitters = new();
         readonly VoxelWorld world;
         readonly VoxelSkyLightMap skyLight;
@@ -956,10 +989,13 @@ namespace Blockiverse.Gameplay
         }
 
         internal void ForgetColumn(int x, int z) => columns.Remove((x, z));
-        internal void Published(ChunkCoordinate chunk, bool awaitingCook)
+        internal long NextRevision() => ++revision;
+
+        // The revision is from when the blocks were read. A later request still needs its own upload.
+        internal void Published(ChunkCoordinate chunk, bool awaitingCook, long read)
         {
             ref Layer layer = ref State(chunk);
-            layer.Visual = ++revision;
+            layer.Visual = read;
             if (!awaitingCook) layer.Solid = layer.Visual;
         }
 
@@ -1037,10 +1073,15 @@ namespace Blockiverse.Gameplay
             return chunk;
         }
 
-        internal ChunkCoordinate TakeNext(ChunkCoordinate? viewer)
+        internal ChunkCoordinate PeekNext(ChunkCoordinate? viewer)
         {
             var next = dirtyChunks.Peek(viewer);
-            var ready = SupportFirst(next, State(next).Requested);
+            return SupportFirst(next, State(next).Requested);
+        }
+
+        internal ChunkCoordinate TakeNext(ChunkCoordinate? viewer)
+        {
+            var ready = PeekNext(viewer);
             ClearDirty(ready);
             return ready;
         }

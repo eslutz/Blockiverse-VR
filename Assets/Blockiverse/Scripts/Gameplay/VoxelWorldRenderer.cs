@@ -148,7 +148,7 @@ namespace Blockiverse.Gameplay
 
         // Colliders awaiting a (throttled) rebake. Visual meshes are always current.
         public int PendingColliderRebuildCount => QueuedColliders + baking.Count;
-        public int PendingVisualRebuildCount => rebuildQueue?.Count ?? 0;
+        public int PendingVisualRebuildCount => (rebuildQueue?.Count ?? 0) + building.Count;
 
         // Running totals of finished work, for measuring.
         public int RebuiltChunks { get; private set; }
@@ -167,7 +167,7 @@ namespace Blockiverse.Gameplay
 
         // Track the finite first pass separately from ordinary dirty work. Fluids and
         // vegetation can invalidate already visible chunks while terrain is still loading.
-        public bool InitialViewReady => SpawnRegionReady && !rebuildQueue.HasInitialMeshes;
+        public bool InitialViewReady => SpawnRegionReady && !rebuildQueue.HasInitialMeshes && !IsBuildingInitial();
 
         public void Configure(
             VoxelWorld voxelWorld,
@@ -325,6 +325,7 @@ namespace Blockiverse.Gameplay
             int maxZ = frontier ? center.Z + radiusChunks : Mathf.Clamp(center.Z + radiusChunks, 0, maxChunkZ);
 
             int bakedChunks = 0;
+            PublishAllBuilds();
             cookEverywhere = true;
             for (int y = minY; y <= maxY; y++)
             {
@@ -384,18 +385,36 @@ namespace Blockiverse.Gameplay
             int rebuilt = 0;
             if (PendingColliderRebuildCount > 0 && TerrainBudget != null)
                 ProcessPendingColliderRebuilds(1);
+            PublishBuilds();
+            if (rebuildQueue.Count == 0) YieldMeshTurn();
             var focus = ViewerChunk();
             while (rebuilt < visualBudget && rebuildQueue.Count > 0)
             {
+                bool full = building.Count >= MaxBuilds;
+                var chunk = rebuildQueue.PeekNext(!full && (meshOrder & 3) == 3 ? null : focus);
+                bool background = BuildsInBackground(chunk, focus);
+                if (background && full)
+                {
+                    YieldMeshTurn();
+                    break;
+                }
                 TerrainWorkBudget.Charge charge = default;
                 if (TerrainBudget != null && !TerrainBudget.TryBegin(TerrainWorkBudget.Work.Mesh, out charge))
                     break;
-                ChunkCoordinate chunk;
                 using (charge)
                 {
                     // Claim only the unit we can finish. A slow mesh must leave the rest queued.
-                    chunk = rebuildQueue.TakeNext((meshOrder++ & 3) == 3 ? null : focus);
-                    RebuildChunk(chunk);
+                    ++meshOrder;
+                    bool initial = rebuildQueue.HasInitialMeshes;
+                    rebuildQueue.ClearDirty(chunk);
+                    if (background) StartBuild(chunk, initial);
+                    else
+                    {
+                        // What this stands on may still be on a worker. An empty chunk shows nothing,
+                        // and every new column has some, so those never wait.
+                        if (IsBuildingNear(chunk) && !world.IsChunkEmpty(chunk)) PublishAllBuilds();
+                        RebuildChunk(chunk);
+                    }
                     ++meshesUsed;
                     ++rebuilt;
                 }
@@ -424,14 +443,16 @@ namespace Blockiverse.Gameplay
         int RebuildChunk(ChunkCoordinate chunk)
         {
             using ProfilerMarker.AutoScope scope = RebuildChunkMarker.Auto();
-            DropBakes(chunk);
+            DropBuilds(chunk);
             ++RebuiltChunks;
-            RecordOpenings(chunk);
+            long read = rebuildQueue.NextRevision();
+            ulong openings = sightlines?.Openings(world, registry, chunk) ?? 0;
 
             if (world.IsChunkEmpty(chunk))
             {
+                RecordOpenings(chunk, openings);
                 ReleaseChunkObject(chunk);
-                rebuildQueue.Published(chunk, false);
+                rebuildQueue.Published(chunk, false, read);
                 return 0;
             }
 
@@ -439,6 +460,15 @@ namespace Blockiverse.Gameplay
             // the Set* calls below copy everything into the Mesh before that can happen.
             ChunkMeshData meshData = ChunkMeshBuilder.Build(
                 world, registry, chunk, out ChunkMeshData fluidData, out ChunkMeshData foliageData, skyLight, emitterIndex);
+            return Publish(chunk, world, openings, meshData, fluidData, foliageData, read);
+        }
+
+        // Shows a finished build. Source holds the blocks it was made from.
+        int Publish(ChunkCoordinate chunk, VoxelWorld source, ulong openings, ChunkMeshData meshData,
+            ChunkMeshData fluidData, ChunkMeshData foliageData, long read)
+        {
+            DropBakes(chunk);
+            RecordOpenings(chunk, openings);
 
             // R1: a chunk with no rendered faces is either all-air or fully buried — it has no
             // visible mesh and no reachable collision surface, so it needs no GameObject. Don't
@@ -450,7 +480,7 @@ namespace Blockiverse.Gameplay
             if (meshData.FaceCount == 0 && fluidData.FaceCount == 0 && foliageData.FaceCount == 0)
             {
                 ReleaseChunkObject(chunk);
-                rebuildQueue.Published(chunk, false);
+                rebuildQueue.Published(chunk, false, read);
                 return 0;
             }
 
@@ -488,7 +518,7 @@ namespace Blockiverse.Gameplay
             UpdateFluidChunkMesh(chunk, chunkObject, fluidData);
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData);
             var target = chunkObject.GetComponent<VoxelChunkTarget>();
-            UpdateDistantMesh(chunk, target, meshData, fluidData);
+            UpdateDistantMesh(chunk, target, source, meshData, fluidData);
             ShowOrHide(chunk, target, force: true);
 
             int previousTriangleCount = chunkTriangleCounts.TryGetValue(chunk, out int existingTriangleCount)
@@ -500,7 +530,7 @@ namespace Blockiverse.Gameplay
                 fluidData.TriangleCount + foliageData.TriangleCount;
             chunkTriangleCounts[chunk] = triangleCount;
             totalTriangleCount += triangleCount - previousTriangleCount;
-            rebuildQueue.Published(chunk, needsCook);
+            rebuildQueue.Published(chunk, needsCook, read);
 
             return triangleCount;
         }
@@ -769,6 +799,7 @@ namespace Blockiverse.Gameplay
             {
                 var chunk = new ChunkCoordinate(chunkX, y, chunkZ);
                 rebuildQueue?.ClearDirty(chunk);
+                DropBuilds(chunk);
                 ReleaseChunkObject(chunk);
             }
             rebuildQueue?.ForgetColumn(chunkX, chunkZ);
@@ -980,7 +1011,7 @@ namespace Blockiverse.Gameplay
         void Update()
         {
             if (rebuildQueue != null) BeginFrame();
-            if (rebuildQueue != null && rebuildQueue.Count > 0)
+            if (rebuildQueue != null && PendingVisualRebuildCount > 0)
             {
                 RebuildDirty();
                 return;
@@ -1045,7 +1076,7 @@ namespace Blockiverse.Gameplay
 
         void RefreshStats()
         {
-            stats = new VoxelRenderStats(chunkObjects.Count, totalTriangleCount, rebuildQueue?.Count ?? 0);
+            stats = new VoxelRenderStats(chunkObjects.Count, totalTriangleCount, PendingVisualRebuildCount);
         }
 
         int ChunkCount(int axisLength)
@@ -1080,6 +1111,7 @@ namespace Blockiverse.Gameplay
         // teardown and when Configure swaps the renderer onto a different world.
         void DestroyGeneratedChunkContent()
         {
+            DropAllBuilds();
             DropAllBakes();
             // Pooled fluid meshes first: the child objects themselves go down with their parents.
             foreach (GameObject fluidObject in fluidObjects.Values)

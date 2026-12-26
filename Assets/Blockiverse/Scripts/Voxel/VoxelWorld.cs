@@ -33,7 +33,7 @@ namespace Blockiverse.Voxel
         GradedSettlements = 2
     }
 
-    public sealed class VoxelWorld
+    public sealed partial class VoxelWorld
     {
         // ADR 0013 step 1: 16³ storage chunks, each a ushort palette index per
         // cell. A missing chunk is air and a chunk holding one block keeps no
@@ -46,11 +46,20 @@ namespace Blockiverse.Voxel
             public ushort[] Cells; // null while every cell is Palette[0]
             int lastValue = -1;
             ushort lastIndex;
+            // Snapshots that share this piece. While there are any, a write goes to a copy.
+            public int Readers;
 
             public Chunk(BlockId fill)
             {
                 Palette[0] = fill;
                 Count = 1;
+            }
+
+            public Chunk Copy()
+            {
+                var copy = new Chunk(Palette[0]) { Palette = (BlockId[])Palette.Clone(), Count = Count };
+                if (Cells != null) copy.Cells = (ushort[])Cells.Clone();
+                return copy;
             }
 
             public BlockId Get(int local) => Cells == null ? Palette[0] : Palette[Cells[local]];
@@ -336,6 +345,7 @@ namespace Blockiverse.Voxel
                     (corrected ??= new List<BlockChange>()).Add(new BlockChange(p, generated, change.NewBlock));
                 if (generated == change.NewBlock) continue;
                 chunk ??= new Chunk(BlockRegistry.Air);
+                if (chunk.Readers > 0) chunk = chunk.Copy();
                 chunk.Set(local, change.NewBlock);
                 if (RestPlace(change.NewBlock)) restPlaces.Add(p); else restPlaces.Remove(p);
                 applied++;
@@ -520,6 +530,7 @@ namespace Blockiverse.Voxel
             }
 
             if (chunk == null) store[index] = chunk = new Chunk(BlockRegistry.Air);
+            else if (chunk.Readers > 0) store[index] = chunk = chunk.Copy();
             chunk.Set(local, block);
             ContentStamp++;
             if (RestPlace(previous)) restPlaces.Remove(position);

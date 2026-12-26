@@ -51,10 +51,10 @@ namespace Blockiverse.Gameplay
             pendingDistant.Clear();
         }
 
-        void RecordOpenings(ChunkCoordinate chunk)
+        void RecordOpenings(ChunkCoordinate chunk, ulong openings)
         {
             if (sightlines == null) return;
-            if (sightlines.Set(chunk, sightlines.Openings(world, registry, chunk))) opened = true;
+            if (sightlines.Set(chunk, openings)) opened = true;
             else closed = true;
         }
 
@@ -124,7 +124,7 @@ namespace Blockiverse.Gameplay
             (chunk.X - eye.x) * (chunk.X - eye.x) + (chunk.Z - eye.z) * (chunk.Z - eye.z);
 
         // Called with the builder's lists still holding this chunk.
-        void UpdateDistantMesh(ChunkCoordinate chunk, VoxelChunkTarget target, ChunkMeshData terrain, ChunkMeshData fluid)
+        void UpdateDistantMesh(ChunkCoordinate chunk, VoxelChunkTarget target, VoxelWorld source, ChunkMeshData terrain, ChunkMeshData fluid)
         {
             ReleaseDistantMesh(target);
             target.DistantStale = false;
@@ -138,7 +138,7 @@ namespace Blockiverse.Gameplay
                 target.DistantStale = true;
                 return;
             }
-            if (!DistantChunkMesh.Build(world, registry, chunk, terrain, fluid) || DistantChunkMesh.Vertices.Count == 0) return;
+            if (!DistantChunkMesh.Build(source, registry, chunk, terrain, fluid) || DistantChunkMesh.Vertices.Count == 0) return;
             var renderer = target.DistantRenderer;
             if (renderer == null)
             {
@@ -174,7 +174,7 @@ namespace Blockiverse.Gameplay
                 // A chunk that was rebuilt or released meanwhile no longer needs this.
                 if (!chunkTargets.TryGetValue(chunk, out var target) || !target.DistantStale) continue;
                 var terrain = ChunkMeshBuilder.Build(world, registry, chunk, out var fluid, out _, skyLight, emitterIndex);
-                UpdateDistantMesh(chunk, target, terrain, fluid);
+                UpdateDistantMesh(chunk, target, world, terrain, fluid);
                 ShowOrHide(chunk, target, force: true);
             }
         }

@@ -1,0 +1,335 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Blockiverse.Core;
+using Blockiverse.Gameplay;
+using Blockiverse.Voxel;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Blockiverse.Tests.PlayMode
+{
+    // Surfaces are worked out on worker threads while the game goes on changing the same chunks.
+    public sealed class TerrainMeshingPlayModeTests
+    {
+        const int Width = 192, Depth = 64, Ground = 13;
+        static readonly BlockRegistry Registry = BlockRegistry.Default;
+        readonly List<Object> made = new();
+        VoxelWorld world;
+        VoxelWorldRenderer terrain;
+        BlockiversePlayerRigAnchor rig;
+
+        T Make<T>(T item) where T : Object { made.Add(item); return item; }
+
+        [TearDown]
+        public void CleanUp()
+        {
+            for (int i = made.Count - 1; i >= 0; i--) if (made[i] != null) Object.DestroyImmediate(made[i]);
+            made.Clear();
+        }
+
+        // Hills across a chunk border in height, with trees, grass, a pond and lamps. The player is at
+        // the west end, so most of it is far away.
+        void Build(bool spawn = true)
+        {
+            world = new VoxelWorld(new WorldBounds(Width, 48, Depth), 16, 5);
+            for (int x = 0; x < Width; x++)
+            for (int z = 0; z < Depth; z++)
+            {
+                int top = Ground + (x * 5 + z * 3) % 7 / 2;
+                for (int y = 0; y <= top; y++) world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone, false);
+                if (x % 9 == 4 && z % 11 == 5)
+                {
+                    for (int y = top + 1; y < top + 7; y++) world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.BranchwoodLog, false);
+                    for (int dx = -2; dx <= 2; dx++)
+                    for (int dz = -2; dz <= 2; dz++)
+                    for (int y = top + 7; y < top + 10; y++)
+                        if (x + dx < Width && z + dz >= 0 && z + dz < Depth) world.SetBlock(new BlockPosition(x + dx, y, z + dz), BlockRegistry.Leafmoss, false);
+                }
+                else if (x % 13 == 2 && z % 5 == 1) world.SetBlock(new BlockPosition(x, top + 1, z), BlockRegistry.LumenLamp, false);
+                else if (x / 8 % 5 == 3) world.SetBlock(new BlockPosition(x, top, z), BlockRegistry.Freshwater, false);
+                else if ((x + z) % 3 == 0) world.SetBlock(new BlockPosition(x, top + 1, z), BlockRegistry.Reedgrass, false);
+            }
+            rig = Make(new GameObject("Rig")).AddComponent<BlockiversePlayerRigAnchor>();
+            var head = new GameObject("Head").transform;
+            head.SetParent(rig.transform, false);
+            rig.transform.position = new Vector3(8, 20, 32);
+            var atlas = Make(new Texture2D(BlockVisualAtlas.AtlasWidthPixels, BlockVisualAtlas.AtlasHeightPixels,
+                TextureFormat.RGBA32, false) { name = BlockVisualAtlas.AuthoredAtlasName });
+            var material = Make(new Material(Shader.Find("Sprites/Default")) { mainTexture = atlas });
+            terrain = BlockiversePlayModeSceneTestUtility.AddTestRenderer(Make(new GameObject("Terrain")));
+            terrain.Configure(world, Registry, material, -1, deferInitialRebuild: true, localViewer: head);
+            if (spawn) terrain.RebuildSpawnRegion(new BlockPosition(8, 20, 32));
+        }
+
+        bool Pending => terrain.PendingVisualRebuildCount + terrain.PendingColliderRebuildCount > 0;
+
+        IEnumerator Settle()
+        {
+            for (int frame = 0; Pending && frame < 3000; frame++) yield return null;
+            Assert.That(Pending, Is.False, "Terrain never finished.");
+        }
+
+        GameObject Chunk(ChunkCoordinate c)
+        {
+            var found = terrain.transform.Find($"Chunk {c.X},{c.Y},{c.Z}");
+            return found != null ? found.gameObject : null;
+        }
+
+        IEnumerable<ChunkCoordinate> Chunks()
+        {
+            for (int y = 0; y < 3; y++)
+            for (int z = 0; z < Depth / 16; z++)
+            for (int x = 0; x < Width / 16; x++) yield return new ChunkCoordinate(x, y, z);
+        }
+
+        // Against a fresh look at the blocks as they are now.
+        void AssertCurrent(string when)
+        {
+            var sky = new VoxelSkyLightMap(world, Registry);
+            var emitters = new VoxelEmitterIndex(world, Registry);
+            foreach (var c in Chunks())
+            {
+                var data = ChunkMeshBuilder.Build(world, Registry, c, out var fluid, out var plants, sky, emitters);
+                Same(c, "", data, when);
+                Same(c, "Fluid", fluid, when);
+                Same(c, "Foliage", plants, when);
+            }
+        }
+
+        void Same(ChunkCoordinate c, string child, ChunkMeshData want, string when)
+        {
+            var chunk = Chunk(c);
+            var part = chunk == null ? null : child == "" ? chunk.transform : chunk.transform.Find(child);
+            var mesh = part == null ? null : part.GetComponent<MeshFilter>().sharedMesh;
+            string where = $"{when}: {c} {child}";
+            if (want.Vertices.Count == 0)
+            {
+                Assert.That(mesh == null || mesh.vertexCount == 0, Is.True, where);
+                return;
+            }
+            Assert.That(mesh, Is.Not.Null, where);
+            Assert.That(mesh.vertices.SequenceEqual(want.Vertices), Is.True, where + " shape");
+            Assert.That(mesh.colors.Zip(want.Colors, (a, b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) +
+                Mathf.Abs(a.b - b.b) + Mathf.Abs(a.a - b.a) < .02f).All(ok => ok), Is.True, where + " light");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator FarTerrainMadeInTheBackgroundIsExact()
+        {
+            Build();
+            Assert.That(terrain.InitialViewReady, Is.False);
+            int seen = 0;
+            for (int frame = 0; Pending && frame < 3000; frame++)
+            {
+                yield return null;
+                seen = Mathf.Max(seen, terrain.BuildingChunkCount);
+                Assert.That(terrain.BuildingChunkCount, Is.LessThanOrEqualTo(2), "Workers are shared with rendering.");
+                if (terrain.BuildingChunkCount > 0)
+                    Assert.That(terrain.InitialViewReady, Is.False, "The loading screen may not lift while part of the view is on a worker.");
+            }
+            Assert.That(seen, Is.GreaterThan(0), "Nothing was made in the background.");
+            Assert.That(terrain.InitialViewReady, Is.True);
+            AssertCurrent("After loading");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator GroundAppearsBeforeWhatStandsOnIt()
+        {
+            Build();
+            var shown = new HashSet<ChunkCoordinate>();
+            int checkedCrowns = 0;
+            for (int frame = 0; Pending && frame < 3000; frame++)
+            {
+                yield return null;
+                foreach (var c in Chunks())
+                {
+                    if (c.Y == 0 || shown.Contains(c) || terrain.ChunkRevisions(c).visual == 0) continue;
+                    shown.Add(c);
+                    if (!world.ChunkPaletteMatches(c, id => id == BlockRegistry.Leafmoss)) continue;
+                    checkedCrowns++;
+                    // Every tree here is rooted in the layer below, also those next door.
+                    for (int z = c.Z - 1; z <= c.Z + 1; z++)
+                    for (int x = c.X - 1; x <= c.X + 1; x++)
+                        if (x >= 0 && z >= 0 && x < Width / 16 && z < Depth / 16)
+                            Assert.That(terrain.ChunkRevisions(new ChunkCoordinate(x, 0, z)).visual, Is.Not.Zero, $"{c} showed before the ground at {x},{z}.");
+                }
+            }
+            Assert.That(checkedCrowns, Is.GreaterThan(20));
+        }
+
+        // The crown is close enough to be made at once, its trunk just too far.
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator ACrownNearbyWaitsForItsTrunkOnAWorker()
+        {
+            Build();
+            yield return Settle();
+            var trunk = new ChunkCoordinate(3, 1, 0);
+            var crown = new ChunkCoordinate(2, 1, 0);
+            int caught = 0;
+            for (int round = 0; round < 10; round++)
+            {
+                long trunkWas = terrain.ChunkRevisions(trunk).visual, crownWas = terrain.ChunkRevisions(crown).visual;
+                var wood = round % 2 == 0 ? BlockRegistry.BranchwoodLog : BlockRegistry.Graystone;
+                for (int y = 26; y < 30; y++) world.SetBlock(new BlockPosition(48, y, 8), wood);
+                for (int x = 45; x < 48; x++) world.SetBlock(new BlockPosition(x, 29, 8), round % 2 == 0 ? BlockRegistry.Leafmoss : BlockRegistry.Air);
+                for (int frame = 0; Pending && frame < 200; frame++)
+                {
+                    yield return null;
+                    bool trunkShown = terrain.ChunkRevisions(trunk).visual != trunkWas;
+                    if (!trunkShown && terrain.BuildingChunkCount > 0) caught++;
+                    if (terrain.ChunkRevisions(crown).visual != crownWas) Assert.That(trunkShown, Is.True, "Round " + round);
+                }
+            }
+            Assert.That(caught, Is.GreaterThan(3), "Setup: the trunk must be on a worker.");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator AChunkChangedWhileItIsMadeEndsWithItsNewestShape()
+        {
+            Build();
+            yield return Settle();
+            int caught = 0;
+            for (int round = 0; round < 40; round++)
+            {
+                int x = 70 + round * 3 % 120, z = round * 7 % Depth;
+                world.SetBlock(new BlockPosition(x, 25, z), round % 2 == 0 ? BlockRegistry.LumenLamp : BlockRegistry.Graystone);
+                yield return null;
+                if (terrain.BuildingChunkCount == 0) continue;
+                caught++;
+                world.SetBlock(new BlockPosition(x, 26, z), BlockRegistry.Graystone);
+                world.SetBlock(new BlockPosition(x, 25, z), BlockRegistry.Air);
+            }
+            Assert.That(caught, Is.GreaterThan(10), "Setup: changes must meet running work.");
+            yield return Settle();
+            AssertCurrent("After changes in flight");
+        }
+
+        bool Shows(BlockPosition at) => Chunk(new ChunkCoordinate(at.X / 16, at.Y / 16, at.Z / 16)).GetComponent<MeshFilter>()
+            .sharedMesh.vertices.Contains(new Vector3(at.X, at.Y + 1, at.Z));
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator ThePlayersOwnEditNeverWaitsForAWorker()
+        {
+            Build();
+            yield return Settle();
+            for (int round = 0; round < 6; round++)
+            {
+                var at = new BlockPosition(12, 26 + round, 36);
+                world.SetBlock(at, BlockRegistry.Graystone);
+                // As the hand does it. The ground below can take the rest of this frame's time.
+                terrain.RebuildDirty();
+                int waited = 0;
+                while (!Shows(at) && waited++ < 8)
+                {
+                    Assert.That(terrain.BuildingChunkCount, Is.Zero, "Round " + round);
+                    yield return null;
+                }
+                Assert.That(Shows(at), Is.True, "Round " + round);
+                while (Pending)
+                {
+                    Assert.That(terrain.BuildingChunkCount, Is.Zero, "Round " + round);
+                    yield return null;
+                }
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator ALandingInTerrainThatIsStillBeingMadeIsSolid()
+        {
+            Build();
+            yield return Settle();
+            int caught = 0;
+            for (int round = 0; round < 12; round++)
+            {
+                // Change a patch away from the player, wait until its last chunks are on a worker, then
+                // land on one of those.
+                int first = round % 2 == 0 ? 9 : 0, y = 30 + round / 2;
+                var changed = new Dictionary<ChunkCoordinate, long>();
+                for (int cx = first; cx < first + 3; cx++)
+                for (int cz = 0; cz < Depth / 16; cz++)
+                {
+                    var chunk = new ChunkCoordinate(cx, y / 16, cz);
+                    changed[chunk] = terrain.ChunkRevisions(chunk).visual;
+                    world.SetBlock(new BlockPosition(cx * 16 + 8, y, cz * 16 + 8), BlockRegistry.Graystone);
+                }
+                while (terrain.PendingVisualRebuildCount > terrain.BuildingChunkCount) yield return null;
+                var making = changed.Where(c => terrain.ChunkRevisions(c.Key).visual == c.Value).Select(c => c.Key).ToArray();
+                if (making.Length > 0)
+                {
+                    caught++;
+                    float x = making[0].X * 16 + 8.5f, z = making[0].Z * 16 + 8.5f;
+                    rig.transform.position = new Vector3(x, y + 3, z);
+                    rig.NotifyRelocation();
+                    Physics.SyncTransforms();
+                    Assert.That(Physics.RaycastAll(new Vector3(x, y + 1.5f, z), Vector3.down, 1).Any(hit =>
+                        hit.collider.transform.IsChildOf(terrain.transform) && Mathf.Abs(hit.point.y - (y + 1)) < .01f), Is.True, "Round " + round);
+                }
+                else rig.transform.position = new Vector3(first * 16 + 24, y + 3, 32);
+                yield return Settle();
+            }
+            yield return Settle();
+            Assert.That(caught, Is.GreaterThan(3), "Setup: the landing must meet running work.");
+            AssertCurrent("After landing");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator AColumnThatLeavesWhileItIsMadeStaysGone()
+        {
+            Build();
+            yield return Settle();
+            int caught = 0;
+            for (int x = 14; x < 34; x++)
+            {
+                world.LoadFrontierColumn(x, 1);
+                for (int cx = 0; cx < 16; cx++)
+                for (int cz = 0; cz < 16; cz++) world.SetBlock(new BlockPosition(x * 16 + cx, 5 + cx % 4, 16 + cz), BlockRegistry.Graystone, false);
+                terrain.SkyLight.LoadColumn(x, 1);
+                terrain.EmitterIndex.LoadColumn(x, 1);
+                terrain.FrontierColumnLoaded(x, 1);
+                for (int frame = 0; terrain.BuildingChunkCount == 0 && terrain.PendingVisualRebuildCount > 0 && frame < 50; frame++) yield return null;
+                if (terrain.BuildingChunkCount > 0) caught++;
+                world.UnloadFrontierColumn(x, 1);
+                terrain.FrontierColumnUnloaded(x, 1);
+                terrain.EmitterIndex.UnloadColumn(x, 1);
+                terrain.SkyLight.UnloadColumn(x, 1);
+                yield return Settle();
+                yield return null;
+                for (int y = 0; y < 3; y++) Assert.That(Chunk(new ChunkCoordinate(x, y, 1)), Is.Null, $"Column {x} came back.");
+            }
+            Assert.That(caught, Is.GreaterThan(5), "Setup: the column must leave during the work.");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator RemovingOrReplacingTheWorldWhileItIsMadeIsSafe()
+        {
+            Build();
+            for (int frame = 0; terrain.BuildingChunkCount == 0 && frame < 200; frame++) yield return null;
+            Assert.That(terrain.BuildingChunkCount, Is.GreaterThan(0));
+            foreach (var c in Chunks()) world.SetBlock(new BlockPosition(c.X * 16 + 7, c.Y * 16 + 14, c.Z * 16 + 7), BlockRegistry.LumenLamp);
+            Assert.That(terrain.BuildingChunkCount, Is.GreaterThan(0));
+            terrain.RebuildAll();
+            AssertCurrent("Right after a full rebuild");
+            yield return Settle();
+            AssertCurrent("After the old work was handed in");
+            world.SetBlock(new BlockPosition(150, 28, 20), BlockRegistry.Graystone);
+            for (int frame = 0; terrain.BuildingChunkCount == 0 && frame < 200; frame++) yield return null;
+            Assert.That(terrain.BuildingChunkCount, Is.GreaterThan(0));
+            Object.Destroy(terrain.gameObject);
+            yield return null;
+            yield return null;
+            // Any logged error fails the test.
+        }
+    }
+}

@@ -118,6 +118,7 @@ namespace Blockiverse.Gameplay
         void CookAround(ChunkCoordinate eye)
         {
             using var scope = CookMarker.Auto();
+            if (IsBuildingNear(eye)) PublishAllBuilds();
             int layers = ChunkCount(world.Bounds.Height);
             for (int z = eye.Z - 1; z <= eye.Z + 1; z++)
             for (int x = eye.X - 1; x <= eye.X + 1; x++)

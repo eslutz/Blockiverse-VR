@@ -104,6 +104,7 @@ namespace Blockiverse.UI
                 "Blockiverse.VoxelWorldRenderer.Cook", "Blockiverse.Npc.Advance", "Blockiverse.Npc.Publish",
                 "Blockiverse.VoxelWorldRenderer.RebuildChunk", "Blockiverse.VoxelWorldRenderer.Visibility",
                 "Blockiverse.VoxelWorldRenderer.PendingDistant", "Blockiverse.DistantChunkMesh.Build",
+                "Blockiverse.VoxelWorldRenderer.Copy", "Blockiverse.VoxelWorldRenderer.Publish",
                 // Unity's own steps of a frame, to see how much is not terrain work.
                 "PlayerLoop", "Update.ScriptRunBehaviourUpdate", "PreLateUpdate.ScriptRunBehaviourLateUpdate",
                 "FixedUpdate.PhysicsFixedUpdate", "FixedUpdate.ScriptRunBehaviourFixedUpdate",
