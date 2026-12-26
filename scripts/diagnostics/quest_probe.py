@@ -5,9 +5,8 @@ Reads <label>.log and <label>.json as written by quest-measure.sh. The headset r
 app's GPU time once a second. Each look keeps the readings that start 2.5 s after it began, so a
 reading that covers the previous look is left out.
 The headset changes its GPU speed level by itself. "at L4" is the time scaled to level 4 by the
-levels' clocks, so looks that ran at different levels can be compared. "raw" is the time as logged.
-On USB power, levels 4 and 5 took the same raw time in the same views (December 2026), so level 5 is
-not scaled. Whether that holds on battery is not known.
+levels' nominal clocks. "raw" is the time as logged. Between levels 4 and 5 read both: level 5 was 8%
+faster in some views and no faster in others (December 2026).
 """
 import datetime as D
 import json
@@ -15,7 +14,7 @@ import re
 import statistics
 import sys
 
-MHZ = {"2": 456, "3": 492, "4": 545, "5": 545}
+MHZ = {"2": 456, "3": 492, "4": 545, "5": 599}
 folder = sys.argv[1] + "/"
 for label in sys.argv[2:]:
     receipt = json.load(open(folder + label + ".json", encoding="utf-8"))

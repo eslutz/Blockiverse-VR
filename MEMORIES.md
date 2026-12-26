@@ -16,7 +16,8 @@ See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
 The owner chose two settings: land from 288 blocks away draws two blocks as one (`CoarseChunks`), and Unity's
 automatic dynamic resolution may go down to 0.7. Known single hitch: about 0.2 s while swimming, cause not found.
 GPU times in the headset log follow the performance level, not the MHz printed beside it. Compare at one level.
-On USB power levels 4 and 5 took the same time.
+Builds that carry dynamic resolution also reach level 5, sometimes 8% faster than 4 and sometimes not. The far
+returns pass by less than the spread between runs.
 Keep the 72 Hz target and actual device stereo verification open.
 P3 is implemented and reviewed. See the integration review table in the register
 for defects found before the gate. Physical acceptance stays open for all ranks.
