@@ -9,6 +9,6 @@ APK=${1:-Builds/Android}/$(git rev-parse --short=8 HEAD)-review.apk
 mkdir -p TestResults/Diagnostics
 bash scripts/unity/build-development-apk.sh "$APK" --review > TestResults/Diagnostics/build-review.log 2>&1 ||
   { tail -20 TestResults/Diagnostics/build-review.log; exit 1; }
-bash scripts/diagnostics/apk-identity.sh "$APK"
+bash scripts/diagnostics/apk-identity.sh "$APK" || exit 1
 echo "$APK"
 git status --short

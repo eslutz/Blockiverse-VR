@@ -21,14 +21,16 @@ Timing shows the latest development performance samples from the selected PID. U
 
 Keep the headset off the wearer throughout the synthetic route. Launch from a stopped **Blockiverse Review** process. The review build alone includes this driver. It requires a fresh one-use file in that app's private storage and an explicit launch argument. The script leaves a running app alone. The route waits for a focused, running XR display and a tracked headset reporting no wearer. If the device suspends, loses tracking or reports a wearer, discard the interrupted run. Leave all OS power, proximity and tracking settings intact.
 
-Horizon OS can refuse head tracking to an app while the headset is unworn. The receipt then ends with `tracked` false. With the owner's approval and nobody near the headset, turn the sensor off with `hzdb --device <serial> device proximity disable`, add `-PresenceOverridden` to `Start`, and always finish with `device proximity enable`. The receipt records the mode. While the sensor is off the headset reports a wearer and the real reading is unavailable, so the route also stops if the headset moves 10 cm or turns 10 degrees. Both sides of a comparison must use the same mode.
+If Horizon OS withholds tracking while unworn, record the interruption and stop. Never override proximity.
+Historical runs with a presence override are a distinct measurement cohort. Do not mix them with normal sensor
+runs in matched comparisons. Select the authorized USB serial explicitly when using adb.
 
 ~~~powershell
 .\scripts\unity\quest-review-route.ps1 Start
 .\scripts\unity\quest-review-route.ps1 Read
 ~~~
 
-Read after the app initializes, then again after about nine minutes plus world loading. For a USB bridge already owned by Android platform tools, pass the installed executable with `-AdbPath` on both commands. The fallback requires exactly one authorized device and explicitly selects USB. It leaves the ADB server and its settings alone. Read only accepts the current run's ID, seed and package. Partial and completed JSON receipts go under `TestResults/Unity/ReviewRoute`. Check the build GUID against the installed review build. The script never casts, takes pictures or opens Alpha or pilot storage.
+Read after the app initializes, then again after about nine minutes plus world loading. For a USB bridge already owned by Android platform tools, pass the installed executable with `-AdbPath` and the chosen `-Serial` on both commands. The fallback requires exactly one authorized device and explicitly selects USB. It leaves the ADB server and its settings alone. Read only accepts the current run's ID, seed and package. Partial and completed JSON receipts go under `TestResults/Unity/ReviewRoute`. Check the build GUID against the installed review build. The script never casts, takes pictures or opens Alpha or pilot storage.
 
 Each run uses the New World flow with a fresh Survival slot and seed 6401. Measure 60 seconds each at spawn and Wickkeeper Camp, then 60 seconds uphill, 15 seconds at rest and 60 seconds back. The original headset track was not recorded. The synthetic uphill endpoint uses the same deterministic search for a higher dry route with water to the left. Compare the actual coordinates in both receipts. Measure the 15-second approach from Reedwater to the bank and the first and repeat crossings to the [documented meadow](streamed-worlds-alpha.md) and back. Each crossing takes 60 seconds. Finish with 15 seconds at rest. Compare actual column loads and releases for each traversal before calling it cold or cached.
 

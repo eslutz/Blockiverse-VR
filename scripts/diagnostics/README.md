@@ -10,6 +10,7 @@ in `scripts/unity`.
 | `quest_probe.py` | GPU time for each view and look of a probe | Files from `quest-measure.sh --mode probe` |
 | `measure-build.sh` | Route and fixed views of one build, with every table below | As `quest-measure.sh` |
 | `quest_compare_legs.py` | Late frames and frame rate of several route runs side by side | Files from `quest-measure.sh` |
+| `quest_stage_frames.py` | Slowest interval, largest player loop and app CPU samples by leg, plus the work on late frames | A stages or scenarios CSV and its matching JSON when available |
 | `quest-pictures.sh` | What the review app shows on the headset while a probe runs | Headset, a probe that is not used for timing |
 | `quest_name_pictures.py` | Which view and look each of those pictures shows | The probe log and the pictures |
 | `build-review.sh` | Builds the review app from the current commit and prints its identity | Unity, a clean tree |
@@ -46,6 +47,19 @@ Unity code lives in `Assets/Blockiverse/Diagnostics`, because Unity only compile
   `--mode scenarios`. `--seed <number>` runs any mode in another world. The standard route stays as it was, so its runs
   remain comparable. `EveryScenarioRunsInTheConditionsItNames` plays all of it on the desktop first.
 
+## Investigating an isolated stall offline
+
+Run `python scripts/diagnostics/quest_stage_frames.py <label>.frames.csv underwater`. Keep the receipt of the
+same name beside it. Each leg starts at sample zero. The interval, PlayerLoop and frame timing counters can peak on
+different samples. Compare the reported offsets and neighboring rows before connecting a wait to a stall.
+An interval exceeding 200 ms counts as one late row even if the headset repeated the image for many refreshes.
+
+New profiled review runs include elapsed seconds, eye position, immersion (−1 if no view), fluid family (−1 when
+dry) and live bubble count. Each leg also saves the Unity loop steps on its longest PlayerLoop sample as
+`slowestLoop`. The tool prints steps of at least 0.1 ms after checking the sample against the CSV. The marker
+list depends on the player. A missing marker is unmeasured. Durations are inclusive and can overlap a job wait
+or another marker. Never sum these to calculate lost time. Use the standard route for performance acceptance.
+
 ## A headset run
 
 ```sh
@@ -53,8 +67,9 @@ scripts/diagnostics/quest-measure.sh --serial <serial> --adb <adb> --apk <review
 python scripts/diagnostics/quest_probe.py <folder> <name>
 ```
 
-The script turns the proximity sensor off while it runs, and turns it back on and closes the app on every exit. It touches
-only `dev.ericslutz.blockiversevr.review`. It stops, without retrying, if the headset shows a message or needs its wearer.
+Measurement requires the exact APK to be installed separately. It leaves power and proximity settings unchanged.
+Keep the headset unworn. Stop on a boundary prompt, loss of tracking or suspension. If off-head tracking is
+unavailable, leave the synthetic route pending. Never wear the headset during the synthetic route.
 Keep the results outside the repository. Do not run Unity on the same PC meanwhile: it can restart adb and cut the log.
 
 - The headset runtime's `App=` value is the GPU time. Unity's own GPU counters return no samples on Quest 3.

@@ -64,8 +64,10 @@ try {
     $null = & $route Start -ProfileStages
     if (!$receipt.profileStages) { throw 'Profiler mode not set.' }
     if ($receipt.presenceOverridden) { throw 'Sensor override was declared without the switch.' }
-    $null = & $route Start -PresenceOverridden
-    if (!$receipt.presenceOverridden) { throw 'Sensor override not declared.' }
+    $priorRun = $receipt.run
+    Assert-WalkRejected { & $route Start -PresenceOverridden } 'Sensor override is not supported*'
+    Assert-WalkRejected { & $route Start -AdbPath 'adb.exe' } 'Select the USB device*'
+    if ($receipt.run -cne $priorRun) { throw 'Unsafe invocation launched a route.' }
     $null = & $route Start -Scenarios -Seed 2718
     if ($receipt.profile -cne 'scenarios' -or $receipt.seed -ne 2718) { throw 'Scenarios or the other world not asked for.' }
     Assert-WalkRejected { & $route Read } 'The receipt is stale*'

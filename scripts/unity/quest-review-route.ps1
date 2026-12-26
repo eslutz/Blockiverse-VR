@@ -20,16 +20,17 @@ param(
     [int] $CoarseChunks = 0,
     # Do not let the headset lower the resolution by itself.
     [switch] $FixedResolution,
-    # Declare that the operator turned the proximity sensor off on an unattended headset.
-    # This script never changes the sensor. The route stops if the headset moves.
+    # Legacy option. Reject explicitly before interacting with the device.
     [switch] $PresenceOverridden
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PresenceOverridden) { throw 'Sensor override is not supported. Leave proximity enabled.' }
+if ($AdbPath -and !$Serial) { throw 'Select the USB device with -Serial.' }
 $package = 'dev.ericslutz.blockiversevr.review'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../TestResults/Unity/ReviewRoute'))
 $active = Join-Path $root 'active.txt'
-$target = if ($Serial) { @('-s', $Serial) } else { @('-d') }
+$target = @('-s', $Serial)
 if ($Serial -and -not $AdbPath) { throw 'A serial needs -AdbPath.' }
 if ($AdbPath) {
     $tool = Get-Item -LiteralPath $AdbPath -ErrorAction Stop
@@ -81,13 +82,12 @@ if ($Action -eq 'Start') {
     $null = Invoke-ReviewShell @('run-as',$package,'mkdir','-p','files')
     $null = Invoke-ReviewShell @('run-as',$package,'touch','files/review-6401.once')
     $profile = if ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
-    $presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
     $extra = if ($Seed -ne 6401) { @('--es','blockiverse_review_seed',"$Seed") } else { @() }
     if ($CoarseChunks) { $extra += @('--es','blockiverse_review_coarse',"$CoarseChunks") }
     if ($FixedResolution) { $extra += @('--es','blockiverse_review_resolution','fixed') }
     $response = Invoke-Launch (@('am','start','-W','-n',$activity,
         '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile,
-        '--es','blockiverse_review_presence',$presence) + $extra)
+        '--es','blockiverse_review_presence','sensor') + $extra)
     if ($response -notmatch '(?m)^Status:\s+ok\s*$' -or $response -match 'Error:|Warning: Activity not started') {
         throw 'Review startup was not confirmed.'
     }
