@@ -14,6 +14,8 @@ Single Quest 3 runs on 25 and 26 December: hiding unreachable terrain, simplifyi
 building far chunk surfaces on worker threads bring every route leg to 71.1 to 71.9 FPS. The arrival in
 new terrain and both far returns still have 1.3 to 1.7% late frames, above the 1% target, and three
 matched pairs are open. See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
+Known remaining causes: GPU load on the far returns, leaf decay over a whole load in one frame, and very
+likely immediate sound clip release. Night, weather and a second world are not yet measured on a headset.
 Keep the 72 Hz target and actual device stereo verification open.
 P3 is implemented and reviewed. See the integration review table in the register
 for defects found before the gate. Physical acceptance stays open for all ranks.

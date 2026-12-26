@@ -189,6 +189,16 @@ The working target is 71.5 FPS with at most 1% late frames. Eight of eleven legs
 and both far returns do not, with at most two late frames in a row. A sustained 72 Hz is therefore not
 shown on every leg, and three matched pairs are still open.
 
+The recordings point to three causes of the remaining late frames. On the far returns the late frames
+fall in the seconds where the GPU needs 11 to 13.8 ms at its highest clock. After new terrain loads, the
+leaf decay check runs over all new leaves in one frame every 6 seconds (2 to 61 ms on a PC). Hitches of
+about 21 ms, roughly every 14 seconds, are very likely sound clips released as soon as they stop. The last
+two have markers in the review route and are not yet confirmed on the headset. Nothing has been changed for them.
+
+These numbers cover daylight, mostly clear weather and one world. Night, rain, storm, blizzard, turning,
+digging, swimming, an open pack and a second world can be run with the [scenario
+mode](../scripts/diagnostics/README.md), but have not been measured on a headset.
+
 Fixed views in one session, drawing the same place each way, median GPU ms:
 
 | View | As built | Without the far mesh | Without either | Without terrain past 96 blocks |
