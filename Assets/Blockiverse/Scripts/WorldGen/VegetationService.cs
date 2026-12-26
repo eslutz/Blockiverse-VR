@@ -20,6 +20,11 @@ namespace Blockiverse.WorldGen
         readonly List<BlockPosition> leafDecayScratch = new();
         bool leafDecayCandidatesSeeded;
 
+        // The supporting logs of each 16-block section one decay pass has looked at, as a range
+        // of supportLogs. Valid within that pass only: logs and loaded columns change between.
+        readonly Dictionary<(int x, int y, int z), (int start, int end)> supportSections = new();
+        readonly List<BlockPosition> supportLogs = new();
+
         // Scratch lists reused across TickSapling calls to avoid per-tick allocations.
         readonly List<BlockPosition> saplingRemoveScratch = new();
         readonly List<(BlockPosition pos, int accumulated)> saplingAdvanceScratch = new();
@@ -40,6 +45,10 @@ namespace Blockiverse.WorldGen
             biomeResolver = biomeAt;
             worldSeed = seed;
         }
+
+        // The set and the test below name the same blocks; the test is the cheap form for single cells.
+        static readonly HashSet<BlockId> SupportBlocks =
+            new() { BlockRegistry.BranchwoodLog, BlockRegistry.SmoothBranchwood };
 
         public static bool IsLeafSupportBlock(BlockId block) =>
             block == BlockRegistry.BranchwoodLog || block == BlockRegistry.SmoothBranchwood;
@@ -661,6 +670,8 @@ namespace Blockiverse.WorldGen
             leafDecayScratch.Clear();
             leafDecayScratch.AddRange(leafDecayCandidates);
             leafDecayCandidates.Clear();
+            supportSections.Clear();
+            supportLogs.Clear();
 
             foreach (BlockPosition pos in leafDecayScratch)
             {
@@ -679,7 +690,7 @@ namespace Blockiverse.WorldGen
                 if (BlockState.IsPersistent(world.GetBlockState(pos)))
                     continue;
 
-                if (!HasNearbyLog(world, pos, LeafDecayMaxDistance))
+                if (!IsSupported(world, pos))
                     world.SetBlock(pos, BlockRegistry.Air);
                 // Supported leaves leave the candidate set; MarkLeafDecayCandidates re-adds
                 // them when a nearby log is removed.
@@ -691,6 +702,50 @@ namespace Blockiverse.WorldGen
             // Single flat-array pass; per-position GetBlock over a full-size world (4M+ blocks)
             // pays a bounds check and index computation per block and stalls the first decay tick.
             world.CollectBlockPositions(BlockRegistry.Leafmoss, leafDecayCandidates);
+        }
+
+        // The same answer as HasNearbyLog(world, leaf, LeafDecayMaxDistance), for a pass over many
+        // leaves. A column that just loaded brings hundreds, and reading up to 1,331 blocks for
+        // each was a visible hitch. Here a section is read once and its leaves share the logs in
+        // it. The pass must stay in one tick: every peer decays the core on the same one.
+        bool IsSupported(VoxelWorld world, BlockPosition leaf)
+        {
+            // The reach is shorter than a section, so on each axis it spans the leaf's own section
+            // and at most one more. The own column comes first: a generated tree stays inside it.
+            int homeX = leaf.X >> 4, homeY = leaf.Y >> 4, homeZ = leaf.Z >> 4;
+            int nextX = Neighbour(leaf.X), nextY = Neighbour(leaf.Y), nextZ = Neighbour(leaf.Z);
+            for (int i = 0; i < 8; i++)
+            {
+                bool offY = (i & 1) != 0, offX = (i & 2) != 0, offZ = (i & 4) != 0;
+                if (offY && nextY == homeY || offX && nextX == homeX || offZ && nextZ == homeZ) continue;
+                if (SectionSupports(world, leaf, (offX ? nextX : homeX, offY ? nextY : homeY, offZ ? nextZ : homeZ)))
+                    return true;
+            }
+            return false;
+
+            static int Neighbour(int cell)
+            {
+                int low = cell - LeafDecayMaxDistance >> 4, high = cell + LeafDecayMaxDistance >> 4;
+                return low != cell >> 4 ? low : high;
+            }
+        }
+
+        bool SectionSupports(VoxelWorld world, BlockPosition leaf, (int x, int y, int z) section)
+        {
+            if (!supportSections.TryGetValue(section, out var logs))
+            {
+                int start = supportLogs.Count;
+                world.CollectSectionBlockPositions(section.x, section.y, section.z, SupportBlocks, supportLogs);
+                supportSections.Add(section, logs = (start, supportLogs.Count));
+            }
+            for (int i = logs.start; i < logs.end; i++)
+            {
+                BlockPosition log = supportLogs[i];
+                if (Math.Abs(log.X - leaf.X) <= LeafDecayMaxDistance && Math.Abs(log.Y - leaf.Y) <= LeafDecayMaxDistance &&
+                    Math.Abs(log.Z - leaf.Z) <= LeafDecayMaxDistance && world.SimSees(leaf, log))
+                    return true;
+            }
+            return false;
         }
 
         // Searches a cube of half-extent maxDist, not a sphere. Corner-diagonal leaves

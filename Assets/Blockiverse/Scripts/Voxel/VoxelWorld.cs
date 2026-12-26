@@ -617,21 +617,38 @@ namespace Blockiverse.Voxel
             if (targets == null) throw new ArgumentNullException(nameof(targets));
             if (results == null) throw new ArgumentNullException(nameof(results));
             if (!frontier.TryGetValue(ColumnKey(chunkX, chunkZ), out var column)) return;
-            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
             for (int cy = 0; cy < column.Length; cy++)
-            {
-                var chunk = column[cy];
-                if (chunk == null) continue;
-                bool any = false;
-                for (int i = 0; i < chunk.Count && !any; i++) any = targets.Contains(chunk.Palette[i]);
-                if (!any) continue;
-                int y0 = cy << Shift, yEnd = Math.Min(y0 + Edge, Bounds.Height);
-                for (int y = y0; y < yEnd; y++)
-                for (int z = z0; z < z0 + Edge; z++)
-                for (int x = x0; x < x0 + Edge; x++)
-                    if (targets.Contains(chunk.Get(Local(x, y, z))))
-                        results.Add(new BlockPosition(x, y, z));
-            }
+                CollectStored(column[cy], chunkX, cy, chunkZ, targets, results);
+        }
+
+        /// <summary>
+        /// Positions in one 16-block section of the live world holding any of
+        /// <paramref name="targets"/> (air excluded), in the core or a loaded frontier column.
+        /// A section that is not loaded has none. Its cost does not grow with the world.
+        /// </summary>
+        public void CollectSectionBlockPositions(int sectionX, int sectionY, int sectionZ, ISet<BlockId> targets,
+            ICollection<BlockPosition> results)
+        {
+            if (targets == null) throw new ArgumentNullException(nameof(targets));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            if (sectionY < 0 || sectionY >= chunksY) return;
+            bool core = sectionX >= 0 && sectionX < chunksX && sectionZ >= 0 && sectionZ < chunksZ;
+            var stored = core ? chunks[ChunkIndex(sectionX, sectionY, sectionZ)] : Column(sectionX, sectionZ)?[sectionY];
+            CollectStored(stored, sectionX, sectionY, sectionZ, targets, results);
+        }
+
+        void CollectStored(Chunk chunk, int cx, int cy, int cz, ISet<BlockId> targets, ICollection<BlockPosition> results)
+        {
+            if (chunk == null) return;
+            bool any = false;
+            for (int i = 0; i < chunk.Count && !any; i++) any = targets.Contains(chunk.Palette[i]);
+            if (!any) return;
+            int x0 = cx << Shift, y0 = cy << Shift, z0 = cz << Shift, yEnd = Math.Min(y0 + Edge, Bounds.Height);
+            for (int y = y0; y < yEnd; y++)
+            for (int z = z0; z < z0 + Edge; z++)
+            for (int x = x0; x < x0 + Edge; x++)
+                if (targets.Contains(chunk.Get(Local(x, y, z))))
+                    results.Add(new BlockPosition(x, y, z));
         }
 
         public IReadOnlyCollection<BlockChange> GetChangedBlocks()
