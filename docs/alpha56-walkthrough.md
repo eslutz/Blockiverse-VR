@@ -164,10 +164,30 @@ headset runtime log. This is a diagnosis, not the three-pair certification.
 | Return over loaded terrain | 28.3 | 25.6 | 35.1 | 67.7 | 11.0 / 13.0 |
 | Second return | 27.9 | 25.7 | 35.1 | 67.7 | 11.1 / 13.1 |
 
-Every leg now keeps GPU p95 inside the 13.9 ms budget and none is slower than Alpha 56. The two far
-returns still miss frames, at most five in a row, while the crossings that load terrain run at
-70 to 71 FPS. A sustained 72 Hz is therefore not shown on every leg, and three matched pairs are
-still open.
+On `21730c4d` every leg keeps GPU p95 inside the 13.9 ms budget and none is slower than Alpha 56.
+
+Later builds moved terrain work off the main thread. Before: `be800078`, which prepares collision on
+worker threads. After: `12c1604b`, which also works out chunk surfaces beyond two chunks there. One
+run each, 25 and 26 December 2026, same route and settings. The headset was about 2 degrees cooler in
+the second run. Two runs of the same code differ by at most 0.2 FPS and 0.4 points of late frames.
+
+| Leg | FPS before | FPS after | Late frames before | Late frames after |
+| --- | ---: | ---: | ---: | ---: |
+| Spawn | 71.9 | 71.9 | 0.5% | 0.8% |
+| Camp | 71.9 | 71.9 | 0.6% | 0.7% |
+| Uphill | 71.4 | 71.9 | 1.2% | 0.6% |
+| Recovery | 71.9 | 71.9 | 0.6% | 0.6% |
+| Walk back | 71.6 | 71.9 | 1.0% | 0.7% |
+| Arrival in new terrain | 70.5 | 71.5 | 2.8% | 1.3% |
+| New terrain, first crossing | 70.1 | 71.8 | 3.0% | 0.7% |
+| Return over loaded terrain | 69.1 | 71.1 | 4.6% | 1.7% |
+| New terrain, second crossing | 70.7 | 71.9 | 2.3% | 0.8% |
+| Second return | 69.2 | 71.2 | 4.5% | 1.6% |
+| Settle | 71.8 | 71.9 | 0.9% | 0.4% |
+
+The working target is 71.5 FPS with at most 1% late frames. Eight of eleven legs meet it. The arrival
+and both far returns do not, with at most two late frames in a row. A sustained 72 Hz is therefore not
+shown on every leg, and three matched pairs are still open.
 
 Fixed views in one session, drawing the same place each way, median GPU ms:
 
