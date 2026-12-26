@@ -193,11 +193,20 @@ The recordings point to three causes of the remaining late frames. On the far re
 fall in the seconds where the GPU needs 11 to 13.8 ms at its highest clock. After new terrain loads, the
 leaf decay check runs over all new leaves in one frame every 6 seconds (2 to 61 ms on a PC). Hitches of
 about 21 ms, roughly every 14 seconds, are very likely sound clips released as soon as they stop. The last
-two have markers in the review route and are not yet confirmed on the headset. Nothing has been changed for them.
+two are fixed in `4b62e872`: leaves read each section of blocks once, and a clip is released half a second
+after its last use.
 
-These numbers cover daylight, mostly clear weather and one world. Night, rain, storm, blizzard, turning,
-digging, swimming, an open pack and a second world can be run with the [scenario
-mode](../scripts/diagnostics/README.md), but have not been measured on a headset.
+`4b62e872` on the headset, 26 December 2026, one run each. On the route nine of eleven legs meet the target.
+Both far returns miss it at 71.3 FPS with 1.45% and 1.31% late frames, from GPU load. The [scenario
+mode](../scripts/diagnostics/README.md) covers night, rain, storm, blizzard, turning, digging, swimming and an
+open pack in two worlds. Nineteen of twenty meet the target. Turning in the heavy view in world 6401 has 1.02%.
+The crop growth check, every 96 seconds, makes one frame of 16 to 24 ms of world work in world 6401 and 34 to
+47 ms in world 2718. It is not fixed.
+
+All runs on this page were on USB power. The GPU clock reached 640 MHz while the reported level never passed 4
+(545 MHz), which Meta documents as the [charging
+boost](https://developers.meta.com/horizon/documentation/unity/os-cpu-gpu-levels/). On battery the far returns
+are estimated at 12.3 ms typical and up to 16 ms, over the 13.9 ms budget. That has not been measured.
 
 Fixed views in one session, drawing the same place each way, median GPU ms:
 

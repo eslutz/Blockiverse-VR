@@ -29,6 +29,10 @@ Unity code lives in `Assets/Blockiverse/Diagnostics`, because Unity only compile
   cat TestResults/Diagnostics/visibility-census.txt
   ```
 
+- `Editor/PlanCensus.cs` is run the same way (`PlanCensus.Run`, report in `plan-census.txt`). It times the crop growth
+  check in two worlds and counts the terrain drawn along the route's slow walk back. The times are the Editor's, so use
+  them only as proportions. `-returnsOnly` skips the crops.
+
 - `ReviewRoute/BlockiverseReviewRoute.Probe.cs` holds a fixed view on the headset and removes one part of the picture at
   a time. It is part of the review route, so it exists only in the Editor and in builds made with `--review`, and it
   starts only when asked for at launch. Some looks are wrong pictures on purpose. Nobody should wear the headset.

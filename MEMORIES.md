@@ -10,12 +10,12 @@ authority-validated belt references. Save schema 1 accepts older single-slot
 saves. Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
-Single Quest 3 runs on 25 and 26 December: hiding unreachable terrain, simplifying far terrain and
-building far chunk surfaces on worker threads bring every route leg to 71.1 to 71.9 FPS. The arrival in
-new terrain and both far returns still have 1.3 to 1.7% late frames, above the 1% target, and three
-matched pairs are open. See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
-Known remaining causes: GPU load on the far returns, leaf decay over a whole load in one frame, and very
-likely immediate sound clip release. Night, weather and a second world are not yet measured on a headset.
+Single Quest 3 runs of `4b62e872` on 26 December: nine of eleven route legs and 19 of 20 scenarios in two
+worlds meet 71.5 FPS with at most 1% late frames. Both far returns miss it (71.3 FPS, 1.3 to 1.5% late), and
+three matched pairs are open. See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
+Known remaining causes: distant triangles on the far returns, and the crop growth check every 96 seconds.
+All runs so far had the USB charging boost (GPU at 640 MHz, 545 at most on battery), so battery play is slower
+than these numbers and unmeasured.
 Keep the 72 Hz target and actual device stereo verification open.
 P3 is implemented and reviewed. See the integration review table in the register
 for defects found before the gate. Physical acceptance stays open for all ranks.
