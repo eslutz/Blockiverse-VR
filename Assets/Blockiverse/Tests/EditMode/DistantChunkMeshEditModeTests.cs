@@ -153,6 +153,208 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        // From wherever one looks at a far chunk, its Mesh LOD holds each face turned to the eye once.
+        [Test]
+        public void EveryViewHoldsEachFaceTurnedToIt()
+        {
+            var world = new SurvivalTerrainPreset(Registry, WorldGenerationSettings.CreateSurvivalTerrain(64, 128, 64, 16, 6401)).GenerateNewWorld();
+            var sky = new VoxelSkyLightMap(world, Registry);
+            long all = 0, drawn = 0;
+            for (int y = 2; y < 7; y++) for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++)
+            {
+                var chunk = new ChunkCoordinate(x, y, z);
+                if (world.IsChunkEmpty(chunk)) continue;
+                var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _, sky);
+                Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid, coarse: true), Is.True);
+                if (DistantChunkMesh.Vertices.Count == 0) continue;
+                Assert.That(DistantChunkMesh.HasCoarse, Is.True);
+                var mesh = Make(DistantChunkMesh.Upload("Test"));
+                Assert.That(mesh.lodCount, Is.EqualTo(18));
+                var v = DistantChunkMesh.Vertices;
+                var index = DistantChunkMesh.UploadedIndices;
+                for (int part = 0; part < mesh.subMeshCount; part++)
+                foreach (bool coarse in new[] { false, true })
+                {
+                    int start = mesh.GetSubMesh(part).indexStart;
+                    var whole = Triangles(DistantChunkMesh.Whole + (coarse ? 9 : 0));
+                    Assert.That(whole.Distinct().Count(), Is.EqualTo(whole.Count), "No face twice.");
+                    for (int ez = -1; ez <= 1; ez++) for (int ex = -1; ex <= 1; ex++)
+                    {
+                        if (ex == 0 && ez == 0) continue;
+                        var seen = Triangles(DistantChunkMesh.Lod(ex, ez, coarse));
+                        Assert.That(seen.Distinct().Count(), Is.EqualTo(seen.Count), "No face twice.");
+                        var set = new HashSet<(int, int, int)>(seen);
+                        Assert.That(set.IsSubsetOf(whole), Is.True);
+                        all += whole.Count;
+                        drawn += seen.Count;
+                        // At the near and the far end of that side, low and high.
+                        foreach (float step in new[] { .05f, 20 }) foreach (float height in new[] { 2f, 126 })
+                        {
+                            var eye = new Vector3(Along(x, ex, step), height, Along(z, ez, step));
+                            foreach (var t in whole)
+                            {
+                                Vector3 a = v[t.Item1].Position, n = Vector3.Cross(v[t.Item2].Position - a, v[t.Item3].Position - a);
+                                if (Vector3.Dot(n, eye - a) > 0) Assert.That(set.Contains(t), Is.True, $"{chunk} from {ex},{ez}");
+                            }
+                        }
+                    }
+
+                    List<(int, int, int)> Triangles(int lod)
+                    {
+                        var range = mesh.GetLod(part, lod);
+                        var found = new List<(int, int, int)>();
+                        for (int i = start + (int)range.indexStart; i < start + range.indexStart + range.indexCount; i += 3) found.Add((index[i], index[i + 1], index[i + 2]));
+                        return found;
+                    }
+                }
+            }
+            TestContext.WriteLine($"{drawn} of {all} triangles drawn");
+            Assert.That(drawn, Is.LessThan(all * .85f));
+
+            static float Along(int chunk, int side, float step) => side < 0 ? chunk * 16 - step : side > 0 ? chunk * 16 + 16 + step : chunk * 16 + 8;
+        }
+
+        // No sight line may slip between a coarse chunk and the fine one beside it.
+        [Test]
+        public void TheCoarsePictureCoversEveryBlockOfTheFineOne()
+        {
+            var world = new SurvivalTerrainPreset(Registry, WorldGenerationSettings.CreateSurvivalTerrain(64, 128, 64, 16, 2718)).GenerateNewWorld();
+            var sky = new VoxelSkyLightMap(world, Registry);
+            // The seed has neither here.
+            world.SetBlock(new BlockPosition(20, 100, 20), BlockRegistry.Glowwick);
+            world.SetBlock(new BlockPosition(23, 100, 20), BlockRegistry.StorageCrate);
+            int fine = 0, coarse = 0, kept = 0;
+            var strewn = new HashSet<string>();
+            for (int y = 2; y < 7; y++) for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++)
+            {
+                var chunk = new ChunkCoordinate(x, y, z);
+                if (world.IsChunkEmpty(chunk)) continue;
+                var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _, sky);
+                DistantChunkMesh.Build(world, Registry, chunk, full, fluid, coarse: true);
+                fine += (DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count) / 3;
+                // Areas of the coarse surface by plane, as cells of two blocks.
+                var shown = new HashSet<(int, int, int, int)>();
+                var shaped = new HashSet<(int, int, int)>();
+                for (int face = 0; face < 7; face++) foreach (bool wet in new[] { false, true })
+                {
+                    var list = DistantChunkMesh.CoarseIndices(wet, face);
+                    coarse += list.Count / 3;
+                    int firstCoarse = DistantChunkMesh.SolidIndices.Concat(DistantChunkMesh.WaterIndices).Select(i => i + 1).DefaultIfEmpty(0).Max();
+                    for (int i = 0; i < list.Count; i += 6)
+                    {
+                        if (list[i] < firstCoarse) { shaped.Add((list[i], list[i + 1], list[i + 2])); i -= 3; continue; }
+                        Vector3 low = Vector3.one * 1e9f, high = -low;
+                        for (int k = i; k < i + 6; k++) { low = Vector3.Min(low, DistantChunkMesh.Vertices[list[k]].Position); high = Vector3.Max(high, DistantChunkMesh.Vertices[list[k]].Position); }
+                        var a = Vector3Int.RoundToInt((low - new Vector3(x, y, z) * 16) / 2);
+                        var b = Vector3Int.RoundToInt((high - new Vector3(x, y, z) * 16) / 2);
+                        for (int p = a.x; p < Mathf.Max(b.x, a.x + 1); p++) for (int q = a.y; q < Mathf.Max(b.y, a.y + 1); q++) for (int r = a.z; r < Mathf.Max(b.z, a.z + 1); r++)
+                            Assert.That(shown.Add((face, p, q, r)), Is.True, $"{chunk} face twice");
+                    }
+                }
+                // Whatever the fine picture draws is still there: as it was, or inside a coarse block.
+                foreach (var list in new[] { DistantChunkMesh.SolidIndices, DistantChunkMesh.WaterIndices })
+                for (int i = 0; i < list.Count; i += 3)
+                {
+                    if (shaped.Contains((list[i], list[i + 1], list[i + 2]))) { kept++; continue; }
+                    var v = DistantChunkMesh.Vertices;
+                    Vector3 p = v[list[i]].Position, q = v[list[i + 1]].Position, r = v[list[i + 2]].Position;
+                    Vector3 behind = Vector3.Cross(q - p, r - p).normalized * -.5f;
+                    // Pebbles, shells and crusts strewn on the ground are left out, like plants.
+                    var inside = Vector3Int.FloorToInt((p + q + r) / 3 + behind * .04f);
+                    var kind = world.Contains(new BlockPosition(inside.x, inside.y, inside.z)) ? Registry.Get(world.GetBlock(new BlockPosition(inside.x, inside.y, inside.z))) : null;
+                    if (kind is { IsSolid: false, EmissiveLight: 0, Category: not BlockCategory.Fluid } && kind.RenderShape != BlockRenderShape.CutoutCube) { strewn.Add(kind.CanonicalId); continue; }
+                    foreach (var at in new[] { (p + q + r) / 3, p * .8f + (q + r) * .1f, q * .8f + (p + r) * .1f, r * .8f + (p + q) * .1f })
+                    {
+                        var cell = Vector3Int.FloorToInt((at + behind - new Vector3(x, y, z) * 16) / 2);
+                        Assert.That(Any(cell.x, cell.y, cell.z), Is.True, $"{chunk} loses {at}");
+                    }
+                }
+                for (int cy = 0; cy < 8; cy++) for (int cz = 0; cz < 8; cz++) for (int cx = 0; cx < 8; cx++)
+                {
+                    if (!Any(cx, cy, cz)) continue;
+                    for (int face = 0; face < 6; face++)
+                    {
+                        var d = new[] { (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1) }[face];
+                        var (nx, ny, nz) = (cx + d.Item1, cy + d.Item2, cz + d.Item3);
+                        bool inside = nx is >= 0 and < 8 && ny is >= 0 and < 8 && nz is >= 0 and < 8;
+                        bool open;
+                        if (inside) open = !Any(nx, ny, nz);
+                        else
+                        {
+                            // The fine chunk there closes the view only with blocks over the whole face.
+                            open = false;
+                            for (int i = 0; i < 4; i++)
+                            {
+                                int s = i & 1, t = i >> 1;
+                                var at = d.Item1 != 0 ? (d.Item1 > 0 ? 2 : -1, s, t) : d.Item2 != 0 ? (s, d.Item2 > 0 ? 2 : -1, t) : (s, t, d.Item3 > 0 ? 2 : -1);
+                                open |= !Full(x * 16 + cx * 2 + at.Item1, y * 16 + cy * 2 + at.Item2, z * 16 + cz * 2 + at.Item3);
+                            }
+                        }
+                        Assert.That(shown.Contains((face, cx + (face == 0 ? 1 : 0), cy + (face == 2 ? 1 : 0), cz + (face == 4 ? 1 : 0))), Is.EqualTo(open), $"{chunk} cell {cx},{cy},{cz} face {face}");
+                    }
+                }
+
+                bool Any(int cx, int cy, int cz)
+                {
+                    for (int i = 0; i < 8; i++) if (Full(x * 16 + cx * 2 + (i & 1), y * 16 + cy * 2 + (i >> 1 & 1), z * 16 + cz * 2 + (i >> 2))) return true;
+                    return false;
+                }
+            }
+            TestContext.WriteLine($"{fine} fine triangles, {coarse} coarse, {kept} of them shaped, without " + string.Join(" ", strewn));
+            Assert.That(kept, Is.GreaterThan(0), "Setup: shaped parts");
+            Assert.That(coarse, Is.LessThan(fine / 3));
+
+            bool Full(int bx, int by, int bz)
+            {
+                var at = new BlockPosition(bx, by, bz);
+                if (!world.Contains(at)) return false;
+                var block = world.GetBlock(at);
+                if (block == BlockRegistry.Air) return false;
+                if (FluidBlocks.IsFluid(block)) return FluidBlocks.IsSource(block);
+                return Registry.Get(block).OccludesFaces || Registry.Get(block).RenderShape == BlockRenderShape.CutoutCube;
+            }
+        }
+
+        [Test]
+        public void CoarseLandStartsAtEighteenChunksAndNeverFlickers()
+        {
+            var world = new VoxelWorld(new WorldBounds(384, 16, 16), 16, 1);
+            Fill(world, Vector3Int.zero, new Vector3Int(383, 3, 15), BlockRegistry.PaleSand);
+            world.SetBlock(new BlockPosition(376, 4, 8), BlockRegistry.Reedgrass);
+            var head = Make(new GameObject("Head")).transform;
+            head.position = new Vector3(8, 6, 8);
+            var terrain = Make(new GameObject("Terrain")).AddComponent<VoxelWorldRenderer>();
+            terrain.Configure(world, Registry, Atlas(), -1, localViewer: head);
+            terrain.UpdateVisibility();
+            for (int x = 0; x < 24; x++) Assert.That(terrain.IsCoarse(new ChunkCoordinate(x, 0, 0)), Is.EqualTo(x >= 18), "Column " + x);
+            var plants = terrain.transform.Find("Chunk 23,0,0/Foliage").GetComponent<MeshRenderer>();
+            Assert.That(plants.forceRenderingOff, Is.True, "A coarse block may cover them.");
+            Move(1.5f);
+            Assert.That(terrain.IsCoarse(new ChunkCoordinate(18, 0, 0)), Is.True, "One step back is not enough.");
+            Assert.That(terrain.IsCoarse(new ChunkCoordinate(19, 0, 0)), Is.True);
+            Move(2.5f);
+            Assert.That(terrain.IsCoarse(new ChunkCoordinate(18, 0, 0)), Is.False);
+            Move(1.5f);
+            Assert.That(terrain.IsCoarse(new ChunkCoordinate(18, 0, 0)), Is.False);
+            Move(8.5f);
+            Assert.That(terrain.IsCoarse(new ChunkCoordinate(23, 0, 0)), Is.False);
+            Assert.That(plants.forceRenderingOff, Is.False);
+            foreach (int from in new[] { 12, 15, 18 })
+            {
+                terrain.CoarseChunks = from;
+                Assert.That(terrain.IsCoarse(new ChunkCoordinate(8 + from, 0, 0)), Is.EqualTo(8 + from < 24), "From " + from);
+                Assert.That(terrain.IsCoarse(new ChunkCoordinate(7 + from, 0, 0)), Is.False, "From " + from);
+            }
+            foreach (var far in terrain.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Distant"))
+                Assert.That(far.forceMeshLod, Is.GreaterThanOrEqualTo((short)0), "Never left to Unity.");
+
+            void Move(float chunks)
+            {
+                head.position = new Vector3(chunks * 16, 6, 8);
+                terrain.UpdateVisibility();
+            }
+        }
+
         [Test]
         public void OnlyFarChunksUseItAndDiggingNearbyDoesNotPayForIt()
         {

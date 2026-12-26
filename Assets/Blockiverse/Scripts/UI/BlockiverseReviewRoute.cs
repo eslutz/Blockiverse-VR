@@ -119,6 +119,10 @@ namespace Blockiverse.UI
                 "FixedUpdate.PhysicsFixedUpdate", "FixedUpdate.ScriptRunBehaviourFixedUpdate",
                 "Camera.Render", "CullScriptable", "WaitForJobGroupID", "Gfx.WaitForPresentOnGfxThread", "XR.WaitForGPU", "PostLateUpdate.PlayerUpdateCanvases",
                 "TimeUpdate.WaitForLastPresentationAndUpdateTime", "PreLateUpdate.DirectorUpdateAnimationBegin",
+                // Everything else a frame can wait for: the headset's own frame loop, drawing and sound.
+                "Initialization.XREarlyUpdate", "EarlyUpdate.XRUpdate", "EarlyUpdate.UpdatePreloading",
+                "PostLateUpdate.FinishFrameRendering", "PostLateUpdate.PresentAfterDraw", "PostLateUpdate.UpdateAudio",
+                "PostLateUpdate.XRPostLateUpdate", "PostLateUpdate.XRPreEndFrame",
                 "GC.Collect"
             };
             // One row a frame, so late frames can be compared with the ones on time.
@@ -529,7 +533,9 @@ namespace Blockiverse.UI
                 var middle = Vector2.Lerp(uphill, camp, .5f);
                 var probing = Probe(new[] { ("spawn", spawn, spawn, 5),
                     ("middle", middle, middle + (camp - middle).normalized * .01f, 12),
-                    ("far", meadow, meadow + (bank - meadow).normalized * .01f, 40) });
+                    ("far", meadow, meadow + (bank - meadow).normalized * .01f, 40),
+                    // The slowest stretch of the walks back.
+                    ("return", Vector2.Lerp(meadow, bank, .384f), Vector2.Lerp(meadow, bank, .384f) + (bank - meadow).normalized * .01f, 20) });
                 while (probing.MoveNext()) yield return null;
                 yield break;
             }

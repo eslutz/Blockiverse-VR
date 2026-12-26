@@ -21,13 +21,19 @@ namespace Blockiverse.Editor.Diagnostics
     public static class PlanCensus
     {
         const int Core = 24;
-        sealed class C { public Bounds Box; public int Full, FullDraws, Plant, Far, FarDraws, Away; public bool FarOk; public int X, Z; }
+        // Triangles of shaped parts from 12 chunks on, by block.
+        static readonly Stopwatch FineTime = new(), BothTime = new();
+        static int built;
+        static readonly Dictionary<string, int> ShapedBy = new();
+        sealed class C { public Bounds Box; public int Full, FullDraws, Plant, Far, FarDraws, Away, Coarse, CoarseAway, Up, Down, Shaped; public bool FarOk; public int X, Z; }
 
         public static void Run()
         {
             var report = new StringBuilder();
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-returnsOnly") < 0) { Growth(report, 6401); Growth(report, 2718); }
             Returns(report);
+            report.AppendLine($"far mesh build: fine {FineTime.Elapsed.TotalMilliseconds / built:F3} ms, with coarse {BothTime.Elapsed.TotalMilliseconds / built:F3} ms, {built} chunks");
+            foreach (var pair in System.Linq.Enumerable.OrderByDescending(ShapedBy, pair => pair.Value)) report.AppendLine($"shaped {pair.Key} {pair.Value}");
             Directory.CreateDirectory("TestResults/Diagnostics");
             File.WriteAllText("TestResults/Diagnostics/plan-census.txt", report.ToString());
         }
@@ -129,8 +135,25 @@ namespace Blockiverse.Editor.Diagnostics
                     var c = new C { Box = box, X = x, Z = z, Plant = plants.TriangleCount,
                         Full = dryT + wetT + solid.GlassTriangleCount + solid.CutoutTriangleCount + 2 * fluid.TriangleCount,
                         FullDraws = Math.Sign(dryT) + Math.Sign(wetT) + Math.Sign(solid.CutoutTriangleCount) + Math.Sign(solid.GlassTriangleCount) + 2 * Math.Sign(fluid.TriangleCount) };
-                    c.FarOk = DistantChunkMesh.Build(world, registry, chunk, solid, fluid);
-                    if (c.FarOk) { c.Away = Away(DistantChunkMesh.SolidIndices, box, eye) + Away(DistantChunkMesh.WaterIndices, box, eye); c.Far = (DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count) / 3; c.FarDraws = Math.Sign(DistantChunkMesh.SolidIndices.Count) + Math.Sign(DistantChunkMesh.WaterIndices.Count); }
+                    FineTime.Start(); DistantChunkMesh.Build(world, registry, chunk, solid, fluid); FineTime.Stop();
+                    BothTime.Start(); c.FarOk = DistantChunkMesh.Build(world, registry, chunk, solid, fluid, coarse: true); BothTime.Stop(); built++;
+                    if (c.FarOk) { c.Away = Away(DistantChunkMesh.SolidIndices, box, eye) + Away(DistantChunkMesh.WaterIndices, box, eye); for (int f = 0; f < 7; f++) foreach (bool wet in new[] { false, true })
+                    {
+                        var part = DistantChunkMesh.CoarseIndices(wet, f);
+                        c.Coarse += part.Count / 3; c.CoarseAway += Away(part, box, eye);
+                        int fine = 0; foreach (int i in DistantChunkMesh.SolidIndices) fine = Mathf.Max(fine, i + 1); foreach (int i in DistantChunkMesh.WaterIndices) fine = Mathf.Max(fine, i + 1);
+                        for (int i = 0; i < part.Count; i += 3) if (part[i] < fine)
+                        {
+                            c.Shaped++;
+                            var v = DistantChunkMesh.Vertices; Vector3 p0 = v[part[i]].Position, n = Vector3.Cross(v[part[i + 1]].Position - p0, v[part[i + 2]].Position - p0).normalized;
+                            Vector3 m = (p0 + v[part[i + 1]].Position + v[part[i + 2]].Position) / 3 - n * .02f;
+                            string id = registry.Get(world.GetBlock(new BlockPosition(Mathf.FloorToInt(m.x), Mathf.FloorToInt(m.y), Mathf.FloorToInt(m.z)))).CanonicalId + (wet ? " (water)" : "");
+                            if (new Vector2(box.center.x - eye.x, box.center.z - eye.z).magnitude >= 192) ShapedBy[id] = ShapedBy.GetValueOrDefault(id) + 1;
+                        }
+                    }
+                    foreach (var indices in new[] { DistantChunkMesh.SolidIndices, DistantChunkMesh.WaterIndices })
+                        for (int i = 0; i < indices.Count; i += 3) { var v = DistantChunkMesh.Vertices[indices[i]]; if (v.Ny > 100) c.Up++; else if (v.Ny < -100) c.Down++; }
+                    c.Far = (DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count) / 3; c.FarDraws = Math.Sign(DistantChunkMesh.SolidIndices.Count) + Math.Sign(DistantChunkMesh.WaterIndices.Count); }
                     list.Add(c);
                 }
                 var row = new StringBuilder($"return {second,2} s x {at.x:F0}: ");
@@ -147,16 +170,16 @@ namespace Blockiverse.Editor.Diagnostics
                     row.Append($"| cut {cut}: near {nearT / 1000}k/{nearD} far {farT / 1000}k/{farD} (by column {merged.Count}) plants near {plantN / 1000}k far {plantF / 1000}k/{plantD} total {(nearT + farT + plantN + plantF) / 1000}k/{nearD + farD + plantD} ");
                     if (cut == 7) { row.Append("far rings of 6 chunks:"); foreach (var k in new SortedDictionary<int, long>(far)) row.Append($" {k.Key * 6}+:{k.Value / 1000}k"); row.Append(' '); }
                 }
-                foreach (var (from, to) in new[] { (7, 12), (12, 18), (18, 99) })
+                foreach (var (from, to) in new[] { (7, 12), (12, 15), (15, 18), (18, 99) })
                 {
-                    long tri = 0, away = 0;
+                    long tri = 0, away = 0, coarse = 0, coarseAway = 0, up = 0, down = 0, plants = 0, shaped = 0;
                     foreach (var c in list)
                     {
                         double d = Math.Sqrt((c.X - fx) * (c.X - fx) + (c.Z - fz) * (c.Z - fz));
                         if (!c.FarOk || d < from || d >= to) continue;
-                        tri += c.Far; away += c.Away;
+                        tri += c.Far; away += c.Away; coarse += c.Coarse; coarseAway += c.CoarseAway; up += c.Up; down += c.Down; plants += c.Plant; shaped += c.Shaped;
                     }
-                    row.Append($"| rings {from}-{to}: far {tri / 1000}k, facing away {away / 1000}k ");
+                    row.Append($"| rings {from}-{to}: far {tri / 1000}k, facing away {away / 1000}k, up {up / 1000}k, down {down / 1000}k, coarse {coarse / 1000}k, of it facing away {coarseAway / 1000}k, plants {plants / 1000}k, shaped {shaped / 1000}k ");
                 }
                 report.AppendLine(row.ToString());
             }

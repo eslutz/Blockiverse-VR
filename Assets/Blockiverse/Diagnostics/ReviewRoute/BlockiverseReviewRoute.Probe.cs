@@ -27,6 +27,18 @@ namespace Blockiverse.UI
             "shipped-again",
         };
 
+        // Where the far land costs most, what each way of drawing it costs.
+        static readonly string[] LandLooks =
+        {
+            "shipped",
+            "coarse-240",           // two blocks drawn as one from 240 blocks away
+            "coarse-192",           // the same from 192 blocks
+            "coarse-none",          // never, so only faces turned away are skipped
+            "every-face",           // neither saving
+            "far-none",
+            "shipped-again",
+        };
+
         readonly List<Action> undo = new();
         // Shorter only in the desktop test, whose world is small.
         float farBlocks = 96;
@@ -37,7 +49,7 @@ namespace Blockiverse.UI
             {
                 var warm = Measure(view.name + "-warm", view.from, view.to, view.warm);
                 while (warm.MoveNext()) yield return null;
-                foreach (string look in Looks)
+                foreach (string look in view.name is "far" or "return" ? LandLooks : Looks)
                 {
                     Look(look);
                     var part = Measure(view.name + "/" + look, view.from, view.to, LookSeconds);
@@ -82,6 +94,23 @@ namespace Blockiverse.UI
                 display.scaleOfAllViewports = SmallScale;
                 undo.Add(() => display.scaleOfAllViewports = before);
             }
+            if (look.StartsWith("coarse-") || look == "every-face")
+            {
+                var land = world.GetComponent<BlockiverseWorldPresentation>().Renderer;
+                int before = land.CoarseChunks;
+                undo.Add(() => land.CoarseChunks = before);
+                land.CoarseChunks = look == "coarse-240" ? 15 : look == "coarse-192" ? 12 : 1000;
+                if (look != "every-face") return;
+                foreach (var target in FindObjectsByType<VoxelChunkTarget>(FindObjectsInactive.Exclude))
+                foreach (var part in target.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (part.name != "Distant") continue;
+                    var (item, lod) = (part, part.forceMeshLod);
+                    undo.Add(() => { if (item != null) item.forceMeshLod = lod; });
+                    part.forceMeshLod = DistantChunkMesh.Whole;
+                }
+                return;
+            }
             bool everything = look == "everything", full = look == "full-detail", none = look == "far-none", plants = look == "far-no-plants";
             if (!everything && !full && !none && !plants) return;
             var eye = origin.Camera.transform.position;
@@ -124,7 +153,10 @@ namespace Blockiverse.UI
                 for (int i = 0; i < materials.Length; i++)
                 {
                     if (materials[i] == null) continue;
-                    triangles += mesh.GetIndexCount(Mathf.Min(i, mesh.subMeshCount - 1)) / 3;
+                    int part = Mathf.Min(i, mesh.subMeshCount - 1);
+                    uint count = item.forceMeshLod >= 0 && mesh.lodCount > 1 ? mesh.GetLod(part, item.forceMeshLod).indexCount : mesh.GetIndexCount(part);
+                    if (count == 0) continue;
+                    triangles += count / 3;
                     draws++;
                 }
             }

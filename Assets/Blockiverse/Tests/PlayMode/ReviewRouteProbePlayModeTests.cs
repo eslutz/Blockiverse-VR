@@ -179,7 +179,8 @@ namespace Blockiverse.Tests.PlayMode
             var before = State();
             try
             {
-                foreach (string look in (string[])typeof(BlockiverseReviewRoute).GetField("Looks", Private).GetValue(null))
+                foreach (string look in ((string[])typeof(BlockiverseReviewRoute).GetField("Looks", Private).GetValue(null))
+                    .Union((string[])typeof(BlockiverseReviewRoute).GetField("LandLooks", Private).GetValue(null)))
                 {
                     Call("Look", look);
                     for (int i = 0; i < 30; i++) yield return null;
@@ -199,6 +200,7 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(Count("full-detail", "tris"), Is.GreaterThanOrEqualTo(Count("shipped", "tris")));
             Assert.That(Count("far-no-plants", "tris"), Is.LessThan(Count("shipped", "tris")));
             Assert.That(Count("far-none", "tris"), Is.LessThan(Count("far-no-plants", "tris")));
+            // This world has no land far enough away for LandLooks. TerrainVisibilityPlayModeTests covers it.
             // A batch run draws no eye images, even with a simulated headset. The headset's own log shows this one.
             if (seen["shipped"].Groups["eye"].Value == "none")
             {
@@ -212,7 +214,7 @@ namespace Blockiverse.Tests.PlayMode
             void Call(string method, params object[] args) => typeof(BlockiverseReviewRoute).GetMethod(method, Private).Invoke(route, args);
             string[] State() => Object.FindObjectsByType<VoxelChunkTarget>(FindObjectsInactive.Exclude)
                 .SelectMany(t => t.GetComponentsInChildren<MeshRenderer>())
-                .Select(r => r.transform.parent.name + r.name + r.forceRenderingOff + r.shadowCastingMode + string.Join(",", r.sharedMaterials.Select(m => m.GetEntityId().ToString())))
+                .Select(r => r.transform.parent.name + r.name + r.forceRenderingOff + r.forceMeshLod + r.shadowCastingMode + string.Join(",", r.sharedMaterials.Select(m => m.GetEntityId().ToString())))
                 .OrderBy(s => s).ToArray();
         }
     }

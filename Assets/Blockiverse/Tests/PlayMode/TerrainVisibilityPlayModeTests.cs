@@ -89,10 +89,21 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(view.DistantChunks, Is.GreaterThan(40), name);
                 var far = view.Render(0);
                 if (save) view.Save(Path.Combine(folder, name + "-distant.png"));
-                Color32[] full = null;
+                Color32[] full = null, planted = null;
+                if (save) foreach (int from in new[] { 12, 15, 18 })
+                {
+                    view.CoarseFrom = from;
+                    view.Render(0);
+                    view.Save(Path.Combine(folder, $"{name}-coarse-{from * 16}.png"));
+                }
+                view.CoarseFrom = VoxelWorldRenderer.DefaultCoarseChunks;
+                view.With(r => r.name == "Foliage" && view.IsCoarse(r) && !view.IsHidden(r), () => planted = view.Render(0));
                 view.With(r => r.name != "Distant" && !view.IsHidden(r), () => full = view.Render(0), r => r.name == "Distant");
                 if (save) view.Save(Path.Combine(folder, name + "-full.png"));
                 int holes = 0, drawn = 0;
+                // Plants and pebbles are left out far away on purpose, and one can stand against the sky. Even with
+                // the plants back, a pebble is all that may be missing. DistantChunkMeshEditModeTests checks every block.
+                Assert.That(full.Where((c, i) => !Purple(c) && Purple(planted[i])).Count(), Is.LessThan(5), name + ": holes in the land");
                 double red = 0, green = 0, blue = 0;
                 for (int i = 0; i < full.Length; i++)
                 {
@@ -106,7 +117,7 @@ namespace Blockiverse.Tests.PlayMode
                     blue += far[i].b - full[i].b;
                 }
                 TestContext.WriteLine(FormattableString.Invariant(
-                    $"{name}: {view.DistantChunks} chunks, {drawn} pixels differ, mean {red / drawn:F1} {green / drawn:F1} {blue / drawn:F1}, holes {holes}"));
+                    $"{name}: {view.DistantChunks} chunks, {view.CoarseChunks} coarse, {drawn} pixels differ, mean {red / drawn:F1} {green / drawn:F1} {blue / drawn:F1}, holes {holes}"));
                 Assert.That(drawn, Is.GreaterThan(5000), $"Setup: {name} has to show far terrain.");
                 // Plants and canopy edges leave single pixels. A missing face would leave far more.
                 if (holes > full.Length / 20000) problems.Add($"{name}: {holes} holes");
@@ -114,6 +125,35 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
             }
             Assert.That(problems, Is.Empty);
+        }
+
+        // Faces turned away are never drawn anyway, so leaving them out may not change one pixel.
+        [UnityTest]
+        [Timeout(240000)]
+        public IEnumerator SkippingFacesTurnedAwayChangesNothing()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) yield break;
+            using var view = new TerrainPictures(320, 512);
+            yield return null;
+            for (var look = view.Look(view.Standing(16, 16), Quaternion.Euler(0, 45, 0)); look.MoveNext();) yield return null;
+            view.Render(0);
+            do yield return null; while (ShaderUtil.anythingCompiling);
+            int skipped = 0;
+            // Corners, edges, high up, and both sides of a chunk border.
+            foreach (var eye in new[] { view.Standing(16, 16), view.Standing(303, 20), view.Standing(20, 300), view.Standing(160, 160),
+                new Vector3(300, 110, 290), new Vector3(159.98f, 90, 40.5f), new Vector3(160.02f, 90, 40.5f), new Vector3(40.5f, 90, 175.99f) })
+            foreach (float yaw in new[] { 0f, 90, 180, 270 })
+            {
+                for (var look = view.Look(eye, Quaternion.Euler(8, yaw, 0)); look.MoveNext();) yield return null;
+                var chosen = view.Render(0);
+                Color32[] whole = null, wrong = null;
+                skipped += view.WithLod(lod => lod / 9 * 9 + DistantChunkMesh.Whole, () => whole = view.Render(0));
+                Assert.That(chosen.Where((c, i) => !Same(c, whole[i])).Count(), Is.Zero, $"{eye} {yaw}");
+                // The opposite side, to see that the choice reaches the picture at all.
+                view.WithLod(lod => lod / 9 * 9 + 8 - lod % 9, () => wrong = view.Render(0));
+                if (yaw == 0 && eye.x < 20 && eye.z < 20) Assert.That(chosen.Where((c, i) => !Same(c, wrong[i])).Count(), Is.GreaterThan(1000), "Setup");
+            }
+            Assert.That(skipped, Is.GreaterThan(1000));
         }
 
         static bool Purple(Color32 a) => a.r > a.g + 25 && a.b > a.g + 25;
@@ -208,6 +248,26 @@ namespace Blockiverse.Tests.PlayMode
                 action();
                 for (int i = 0; i < renderers.Length; i++) (renderers[i].shadowCastingMode, renderers[i].forceRenderingOff) = states[i];
             }
+
+            // Draws the far chunks with other Mesh LODs for one action.
+            public int WithLod(Func<int, int> choose, Action action)
+            {
+                var far = root.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Distant" && !r.forceRenderingOff).ToArray();
+                var were = far.Select(r => r.forceMeshLod).ToArray();
+                int changed = 0;
+                for (int i = 0; i < far.Length; i++)
+                {
+                    far[i].forceMeshLod = (short)choose(were[i]);
+                    if (far[i].forceMeshLod != were[i]) changed++;
+                }
+                action();
+                for (int i = 0; i < far.Length; i++) far[i].forceMeshLod = were[i];
+                return changed;
+            }
+
+            public bool IsCoarse(MeshRenderer renderer) => terrain.IsCoarse(Of(renderer.GetComponentInParent<VoxelChunkTarget>()));
+            public int CoarseFrom { set => terrain.CoarseChunks = value; }
+            public int CoarseChunks => Chunks().Count(c => terrain.IsCoarse(c) && !terrain.IsHidden(c));
 
             public bool IsDistant(MeshRenderer renderer) => terrain.IsDistant(Of(renderer.GetComponentInParent<VoxelChunkTarget>()));
             public bool IsHidden(MeshRenderer renderer) => terrain.IsHidden(Of(renderer.GetComponentInParent<VoxelChunkTarget>()));

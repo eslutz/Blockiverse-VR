@@ -16,6 +16,25 @@ namespace Blockiverse.Gameplay
         // keeps someone walking along a chunk border from flipping it back and forth.
         const int DistantChunks = 7, NearAgainChunks = 6;
         const int SkipDistantChunks = 3;
+        // From about 288 blocks a block is some three pixels wide, so two are drawn as one, without
+        // plants. Only the start area is ever that far away: streamed columns stay within view range.
+        public const int DefaultCoarseChunks = 18;
+        int coarseChunks = DefaultCoarseChunks;
+
+        /// <summary>From how many chunks away two blocks are drawn as one.</summary>
+        public int CoarseChunks
+        {
+            get => coarseChunks;
+            set
+            {
+                coarseChunks = value;
+                foreach (var pair in chunkTargets)
+                {
+                    if (pair.Value != null) pair.Value.Coarse = false;
+                    ShowOrHide(pair.Key, pair.Value, force: false);
+                }
+            }
+        }
         static readonly ProfilerMarker VisibilityMarker = new("Blockiverse.VoxelWorldRenderer.Visibility");
         static readonly ProfilerMarker PendingDistantMarker = new("Blockiverse.VoxelWorldRenderer.PendingDistant");
 
@@ -32,6 +51,8 @@ namespace Blockiverse.Gameplay
 
         /// <summary>Whether a chunk is drawn with its cheaper far picture.</summary>
         public bool IsDistant(ChunkCoordinate chunk) => chunkTargets.TryGetValue(chunk, out var target) && target.Distant;
+        /// <summary>Whether a chunk is drawn with blocks two wide.</summary>
+        public bool IsCoarse(ChunkCoordinate chunk) => chunkTargets.TryGetValue(chunk, out var target) && target.Coarse;
         /// <summary>Whether a chunk's surface is left out of the picture at the moment.</summary>
         public bool IsHidden(ChunkCoordinate chunk) => chunkTargets.TryGetValue(chunk, out var target) && target.SurfaceHidden;
 
@@ -102,6 +123,17 @@ namespace Blockiverse.Gameplay
             bool distant = ChunksAway(chunk, eyeLow) >= limit * limit;
             if (distant && target.DistantStale && !hidden) pendingDistant.Enqueue(chunk);
             distant &= target.DistantReady;
+            int coarseLimit = target.Coarse ? coarseChunks - 1 : coarseChunks;
+            bool coarse = distant && target.HasCoarse && ChunksAway(chunk, eyeLow) >= coarseLimit * coarseLimit;
+            plantsHidden |= coarse;
+            if (distant && !hidden)
+            {
+                // The eye can straddle a border. It then counts as inside, which shows both sides.
+                int x = eyeLow.x > chunk.X ? 1 : eyeHigh.x < chunk.X ? -1 : 0, z = eyeLow.z > chunk.Z ? 1 : eyeHigh.z < chunk.Z ? -1 : 0;
+                int lod = DistantChunkMesh.Lod(x, z, coarse);
+                if (force || lod != target.DistantLod) target.DistantRenderer.forceMeshLod = (short)(target.DistantLod = lod);
+            }
+            target.Coarse = coarse;
             if (force || hidden != target.SurfaceHidden || distant != target.Distant)
             {
                 target.SurfaceHidden = hidden;
@@ -138,7 +170,8 @@ namespace Blockiverse.Gameplay
                 target.DistantStale = true;
                 return;
             }
-            if (!DistantChunkMesh.Build(source, registry, chunk, terrain, fluid) || DistantChunkMesh.Vertices.Count == 0) return;
+            bool startArea = (uint)chunk.X < (uint)ChunkCount(world.Bounds.Width) && (uint)chunk.Z < (uint)ChunkCount(world.Bounds.Depth);
+            if (!DistantChunkMesh.Build(source, registry, chunk, terrain, fluid, startArea) || DistantChunkMesh.Vertices.Count == 0) return;
             var renderer = target.DistantRenderer;
             if (renderer == null)
             {
@@ -149,12 +182,15 @@ namespace Blockiverse.Gameplay
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
                 renderer.forceRenderingOff = true;
+                // Never left to Unity, which would choose by size on the screen.
+                renderer.forceMeshLod = (short)(target.DistantLod = DistantChunkMesh.Whole);
             }
             renderer.GetComponent<MeshFilter>().sharedMesh = DistantChunkMesh.Upload($"Chunk {chunk} Distant");
             wantedMaterialScratch.Clear();
-            if (DistantChunkMesh.SolidIndices.Count > 0) wantedMaterialScratch.Add(distantMaterial);
-            if (DistantChunkMesh.WaterIndices.Count > 0) wantedMaterialScratch.Add(distantFluidMaterial);
+            if (DistantChunkMesh.HasGround) wantedMaterialScratch.Add(distantMaterial);
+            if (DistantChunkMesh.HasWater) wantedMaterialScratch.Add(distantFluidMaterial);
             renderer.SetSharedMaterials(wantedMaterialScratch);
+            target.HasCoarse = DistantChunkMesh.HasCoarse;
             target.DistantReady = true;
         }
 
