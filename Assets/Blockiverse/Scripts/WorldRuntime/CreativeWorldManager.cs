@@ -808,8 +808,7 @@ namespace Blockiverse.Gameplay
             {
                 // A client mirrors the host's frontier instead of simulating it (ADR 0013).
                 World.SimulatesFrontier = authoritySync == null || authoritySync.CurrentBoundary.CanCommitMutations;
-                var presentation = Presentation;
-                presentation?.SetSimulating(true);
+                Presentation?.SetSimulating(true);
                 try
                 {
                     using (LeafDecayMarker.Auto()) vegetationService?.TickLeafDecay(World, ticks);
@@ -819,7 +818,7 @@ namespace Blockiverse.Gameplay
                     farmingService?.TickRegrowth(World, ticks);
                     fluidFlowService?.Tick(World, CurrentWorldTick);
                 }
-                finally { presentation?.SetSimulating(false); }
+                finally { Presentation?.SetSimulating(false); }
                 // These changes only mark chunks. The renderer draws them from its own frame update.
             }
         }
