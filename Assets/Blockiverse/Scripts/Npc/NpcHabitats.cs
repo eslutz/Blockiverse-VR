@@ -185,8 +185,9 @@ namespace Blockiverse.Npc
             if (Storm) return false;
             if (Dusk)
             {
-                foreach (var site in sites.Landmarks)
+                for (int index = 0; index < sites.Landmarks.Count; index++)
                 {
+                    var site = sites.Landmarks[index];
                     if (site.Underground || Distance2(site.Feet, player.Feet) > 38 * 38) continue;
                     if (GroupAt(K.LanternSwift, Offset(site.Feet, 2, 6, 0), player, Math.Min(2, room))) return true;
                 }
@@ -201,8 +202,9 @@ namespace Blockiverse.Npc
                     if (GroupAt(K.QuartzwingMoth, mouth, player, 1)) return true;
                 }
             }
-            foreach (var pool in sites.Pools)
+            for (int index = 0; index < sites.Pools.Count; index++)
             {
+                var pool = sites.Pools[index];
                 if (Distance2(pool, player.Feet) > 38 * 38 || At(world, Up(pool, -1)) != B.Freshwater) continue;
                 if (Dusk && GroupAt(K.QuartzwingMoth, Offset(pool, -1, 1, -3), player, 1)) return true;
                 if (WorldConstants.IsDay(phase) && GroupAt(K.Reedwing, Offset(pool, 2, 0, 2), player, 1)) return true;
@@ -226,8 +228,9 @@ namespace Blockiverse.Npc
         {
             if (Wet || Dusk)
             {
-                foreach (var pool in sites.Pools)
+                for (int index = 0; index < sites.Pools.Count; index++)
                 {
+                    var pool = sites.Pools[index];
                     // The middle of the limestone outcrop is also the wild
                     // Deeplamp Cap bed. Never put a resting snail inside a crop.
                     for (int i = 0; i < 4; i++)

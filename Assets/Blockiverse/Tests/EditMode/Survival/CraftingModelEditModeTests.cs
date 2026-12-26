@@ -7,6 +7,56 @@ namespace Blockiverse.Tests.Survival.EditMode
     public sealed class CraftingModelEditModeTests
     {
         [Test]
+        public void RepeatedReadyPreviewsDoNotAllocateOrChangeStock()
+        {
+            var recipe = CraftingRecipeBook.Default.GetByOutput(ItemId.StorageCrate);
+            var stock = new Inventory();
+            foreach (var ingredient in recipe.AggregatedIngredients)
+                Assert.That(stock.TryAddAll(ingredient), Is.True);
+
+            Assert.That(CraftingService.Preview(stock, recipe, recipe.RequiredStation).Succeeded, Is.True);
+            var revision = stock.Revision;
+            long allocated = MeasureReadyPreviews(stock, recipe, out int successes);
+
+            Assert.That(successes, Is.EqualTo(128));
+            Assert.That(allocated, Is.Zero);
+            Assert.That(stock.Revision, Is.EqualTo(revision));
+            foreach (var ingredient in recipe.AggregatedIngredients)
+                Assert.That(stock.CountOf(ingredient.ItemId), Is.EqualTo(ingredient.Count));
+            Assert.That(stock.CountOf(recipe.Output.ItemId), Is.Zero);
+        }
+
+        // Keep NUnit's boxed assertion arguments outside the measured method.
+        static long MeasureReadyPreviews(Inventory stock, CraftingRecipe recipe, out int successes)
+        {
+            successes = 0;
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 128; i++)
+                if (CraftingService.Preview(stock, recipe, recipe.RequiredStation).Succeeded) successes++;
+            return System.GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        [TestCase(1, 1, false, CraftingFailureReason.None)]
+        [TestCase(1, 2, false, CraftingFailureReason.OutputBlocked)]
+        [TestCase(2, 2, true, CraftingFailureReason.OutputBlocked)]
+        [TestCase(2, 1, true, CraftingFailureReason.None)]
+        public void PreviewAccountsForSlotsFreedByInputsAndSharedByOutputs(
+            int slots, int logs, bool byproduct, CraftingFailureReason expected)
+        {
+            var stock = new Inventory(slotCount: slots, hotbarSlotCount: 1);
+            var input = new ItemStack(ItemId.BranchwoodLog, logs);
+            stock.SetSlot(0, input);
+            var recipe = new CraftingRecipe(new ItemStack(ItemId.WorkPlank, 6), CraftingStation.None, 0,
+                new[] { input.WithCount(1) }, byproduct ? new[] { new ItemStack(ItemId.StoutPole, 1) } : null);
+            var revision = stock.Revision;
+            CraftingResult preview = CraftingService.Preview(stock, recipe, CraftingStation.None);
+            Assert.That(stock.GetSlot(0), Is.EqualTo(input));
+            Assert.That(stock.Revision, Is.EqualTo(revision));
+            Assert.That(preview.FailureReason, Is.EqualTo(expected));
+            Assert.That(CraftingService.TryCraft(stock, recipe, CraftingStation.None), Is.EqualTo(preview));
+        }
+
+        [Test]
         public void ReadinessAgreesWithExecutionForAllImmediateRecipes()
         {
             foreach (var recipe in CraftingRecipeBook.Default.All)

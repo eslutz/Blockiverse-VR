@@ -77,8 +77,9 @@ namespace Blockiverse.Npc
             if (town < 0 || Distance2(feet, junctions[town]) <= 16 * 16) return goal;
             var target = goal;
             int best = int.MaxValue / 4;
-            foreach (var path in trails)
+            for (int index = 0; index < trails.Count; index++)
             {
+                var path = trails[index];
                 int last = path.Length - 1;
                 int left = distances[junctions.IndexOf(path[0]), town];
                 int right = distances[junctions.IndexOf(path[last]), town];

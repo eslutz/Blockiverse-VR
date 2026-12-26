@@ -113,6 +113,13 @@ namespace Blockiverse.Survival
                     return CraftingResult.Failure(CraftingFailureReason.MissingIngredient, ingredient.ItemId);
             }
 
+            // Consuming inputs can only increase capacity for a single output. Most readiness
+            // checks can therefore finish without allocating a copy. A full bag may still
+            // gain a slot, and byproducts compete for space, so simulate those as for a commit.
+            if (!commit && recipe.Byproducts.Count == 0 &&
+                inventory.GetAvailableCapacity(recipe.Output) >= recipe.Output.Count)
+                return CraftingResult.Success();
+
             Inventory trial = inventory.Copy();
             for (int i = 0; i < ingredients.Count; i++)
             {
