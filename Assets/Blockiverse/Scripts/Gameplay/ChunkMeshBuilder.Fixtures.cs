@@ -7,7 +7,7 @@ namespace Blockiverse.Gameplay
     public static partial class ChunkMeshBuilder
     {
         internal static bool HasFixtureMesh(BlockId id) =>
-            SurfaceFind(id) || Furnishing(id) ||
+            SurfaceFind(id) || Furniture.IsDoor(id) || FurnitureGeometry.HasParts(id) ||
             id == BlockRegistry.Glowwick || id == BlockRegistry.LumenLamp ||
             id == BlockRegistry.SparkFlare || id == BlockRegistry.Campfire ||
             id == BlockRegistry.PantryJar || id == BlockRegistry.ReedBasket || id == BlockRegistry.PondBasket;
@@ -19,16 +19,7 @@ namespace Blockiverse.Gameplay
         // to another small fixture, a thin snow cap or an open patch of water.
         internal static BlockPosition LightSupport(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId light)
         {
-            if (light == BlockRegistry.Bench)
-            {
-                foreach (var direction in NeighborOffsets)
-                {
-                    var neighbor = cell + direction;
-                    if (direction.Y == 0 && world.Contains(neighbor) &&
-                        world.GetBlock(neighbor) == BlockRegistry.Table) return direction;
-                }
-                return default;
-            }
+            if (light == BlockRegistry.Bench) return FurnitureGeometry.BenchFacing(world, cell);
             // Both panels take their alignment from the same pair of jambs.
             if (Furniture.IsDoor(light) && !Furniture.IsHatch(light))
                 return Furniture.DoorHinge(world, registry, Furniture.Anchor(cell, light));
@@ -114,9 +105,13 @@ namespace Blockiverse.Gameplay
                 var oak = BlockRegistry.BranchwoodLog;
                 var dark = BlockRegistry.CharredLog;
                 if (support != default && !Furniture.IsWoodwork(id)) Mount(id, support, dark);
-                if (Furniture.IsWoodwork(id)) DrawWoodwork(id, support);
+                if (Furniture.IsDoor(id)) DrawPanel(id, support);
                 else if (SurfaceFind(id)) DrawFind(id);
-                else if (Furnishing(id)) DrawFurniture(id);
+                else if (FurnitureGeometry.HasParts(id))
+                {
+                    foreach (var box in FurnitureGeometry.Parts(id, support))
+                        Box(box.Tile, box.X, box.Y, box.Z, box.Width, box.Height, box.Depth, box.Emission);
+                }
                 else if (id == BlockRegistry.Campfire)
                 {
                     Box(id, 1, 0, 1, 14, 2, 14, .38f);

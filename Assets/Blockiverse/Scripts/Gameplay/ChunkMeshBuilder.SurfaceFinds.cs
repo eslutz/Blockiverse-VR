@@ -10,10 +10,6 @@ namespace Blockiverse.Gameplay
             id == B.ResinKnot || id == B.SurfacePebbles || id == B.FlintyShingle ||
             id == B.BrightsaltCrust || id == B.ShellgritBed;
 
-        static bool Furnishing(BlockId id) =>
-            id == B.Bedroll || id == B.ToolRack || id == B.PrepBoard || id == B.BuildTable ||
-            id == B.MendBench || id == B.BellowsForge || Furniture.IsWoodwork(id);
-
         readonly partial struct FixtureMesh
         {
             // All of these are real mesh faces inside a single logical cell.
@@ -84,60 +80,6 @@ namespace Blockiverse.Gameplay
                 }
             }
 
-            void DrawFurniture(BlockId id)
-            {
-                var oak = B.BranchwoodLog;
-                var plank = B.WorkPlank;
-                var trim = B.CharredLog;
-                if (id == B.Bedroll)
-                {
-                    Box(trim, 1, 0, .5f, 14, 1, 15);
-                    Box(id, 1.5f, 1, 1, 13, 2, 14);
-                    Box(B.PaleSand, 2, 3, 11, 12, 1.65f, 4);
-                    Box(id, 1.25f, 2.9f, 7, 13.5f, .8f, 2.3f);
-                }
-                else if (id == B.ToolRack)
-                {
-                    for (int x = 1; x <= 13; x += 12)
-                    {
-                        Box(trim, x, 0, 3, 2, 2, 10);
-                        Box(oak, x, 2, 7, 2, 13, 2);
-                    }
-                    Box(plank, .5f, 4, 7, 15, 2, 2);
-                    Box(id, .5f, 11, 6.5f, 15, 3, 3);
-                    for (int x = 4; x <= 10; x += 3)
-                    {
-                        Box(oak, x, 3, 5.5f, 1, 10, 1);
-                        Box(B.DarkSlate, x - .7f, 12, 4.5f, 2.4f, 2, 1.4f);
-                    }
-                }
-                else if (id == B.BellowsForge)
-                {
-                    Box(B.DarkSlate, .5f, 0, .5f, 15, 3, 15);
-                    Box(id, 1, 3, 1, 14, 7, 14);
-                    Box(B.CharredLog, 2, 10, 2, 12, 1, 12);
-                    Box(B.FiredBrickBlock, .75f, 10, 1, 2, 4, 14);
-                    Box(B.FiredBrickBlock, 13.25f, 10, 1, 2, 4, 14);
-                    Box(B.FiredBrickBlock, 2.75f, 10, 13, 10.5f, 4, 2);
-                    Box(B.EmbercoalSeam, 4, 11, 4, 8, 1, 7, .11f);
-                }
-                else
-                {
-                    for (int x = 1; x <= 12; x += 11)
-                    for (int z = 2; z <= 11; z += 9)
-                        Box(oak, x, 0, z, 3, 11, 3);
-                    Box(trim, 2, 3, 5, 12, 1, 6);
-                    Box(plank, .5f, 11, 1, 15, 1.4f, 14);
-                    Box(id, .25f, 12.4f, 1, 15.5f, 1.5f, 14);
-                    if (id == B.PrepBoard)
-                        Box(B.SmoothBranchwood, 3, 13.9f, 4, 10, .8f, 7);
-                    if (id == B.MendBench)
-                    {
-                        Box(B.DarkSlate, 1, 13.9f, 2, 3, 2, 5);
-                        Box(trim, 1, 10, .5f, 3, 5, 1.5f);
-                    }
-                }
-            }
         }
     }
 }

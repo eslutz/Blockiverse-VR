@@ -122,6 +122,16 @@ namespace Blockiverse.Survival
                 if (FluidBlocks.IsFluid(block)) return FluidSurface.WorldY(terrain, p, x, z);
                 int snow = BlockRegistry.SnowDepth(block);
                 if (snow > 0) return level + snow / 16f;
+                if (FurnitureGeometry.HasParts(block))
+                {
+                    // A seat, mattress or table only supports a stack where its
+                    // actual mesh covers the point. Use the highest board there.
+                    float px = (x - cx) * 16, pz = (z - cz) * 16, height = -1;
+                    foreach (var part in FurnitureGeometry.At(terrain, p, block, removed, companion))
+                        if (px >= part.X && px <= part.X + part.Width && pz >= part.Z && pz <= part.Z + part.Depth)
+                            height = Math.Max(height, part.Y + part.Height);
+                    return height < 0 ? -1 : level + height / 16f;
+                }
                 return BlockRegistry.Default.Get(block).HasGroundCollider ? level + 1 : -1;
             }
 
@@ -130,7 +140,7 @@ namespace Blockiverse.Survival
             float top = Top(cy);
             if (top >= 0)
             {
-                while (top >= cy + 1 && ++cy < terrain.Bounds.Height)
+                while (top + CenterHeight >= cy + 1 && ++cy < terrain.Bounds.Height)
                 {
                     float next = Top(cy);
                     if (next < 0) break;

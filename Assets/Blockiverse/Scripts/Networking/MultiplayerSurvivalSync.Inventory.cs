@@ -290,12 +290,22 @@ namespace Blockiverse.Networking
                 if (!block.HasGroundCollider)
                     continue;
 
-                var box = new Bounds(new Vector3(x + 0.5f, y + 0.5f, z + 0.5f), Vector3.one);
-                if (box.Contains(origin) || box.Contains(target) ||
-                    (box.IntersectRay(ray, out float hit) && hit < distance))
+                if (FurnitureGeometry.HasParts(block.Id))
+                {
+                    foreach (var part in FurnitureGeometry.At(world, cell, block.Id))
+                    {
+                        var corner = new Vector3(x, y, z) + new Vector3(part.X, part.Y, part.Z) / 16f;
+                        var size = new Vector3(part.Width, part.Height, part.Depth) / 16f;
+                        if (Occludes(new Bounds(corner + size * .5f, size))) return false;
+                    }
+                }
+                else if (Occludes(new Bounds(new Vector3(x + .5f, y + .5f, z + .5f), Vector3.one)))
                     return false;
             }
             return true;
+
+            bool Occludes(Bounds box) => box.Contains(origin) || box.Contains(target) ||
+                (box.IntersectRay(ray, out float hit) && hit < distance);
         }
 
         public VxlwGroundItem[] ExportGroundItems()

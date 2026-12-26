@@ -158,6 +158,67 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
+        public void AStackOnASeatIsReachableAboveButNotThroughTheSeat()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            world.SetBlock(new BlockPosition(4, 3, 5), BlockRegistry.Stool);
+            var ground = new GroundItemStore();
+            ground.RefreshSupport(world);
+            var stack = ground.Spawn(new ItemStack(ItemId.ResinKnot, 1), 4.5f, 5, 5.5f, 1);
+            var point = new Vector3(stack.X, stack.Y, stack.Z);
+            var path = typeof(MultiplayerSurvivalSync).GetMethod("ClearVoxelPath",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            bool Reach(float y) => (bool)path.Invoke(null,
+                new object[] { world, new Vector3(point.x, y, point.z), point, null });
+
+            Assert.That(Reach(4.7f), Is.True);
+            Assert.That(Reach(3.1f), Is.False);
+            world.SetBlock(new BlockPosition(4, 4, 5), BlockRegistry.Graystone);
+            Assert.That(Reach(5.1f), Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LateConsumePreservesNewerHandsAndRejectsAnIdenticalReplacement(bool replace)
+        {
+            var root = new GameObject("Delayed consumption");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+
+                const ulong guest = 17;
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var type = typeof(MultiplayerSurvivalSync);
+                var bag = sync.GetInventory(guest);
+                var berries = new ItemStack(ItemId.BerryCluster, 3);
+                bag.SetSlot(2, berries);
+                var oldChoice = System.Activator.CreateInstance(type.GetNestedType("HandSelection", BindingFlags.NonPublic),
+                    bag.Revision, 1UL, 2, 0);
+                if (replace)
+                {
+                    bag.SetSlot(2, ItemStack.Empty);
+                    bag.SetSlot(2, berries);
+                }
+                ((System.Collections.Generic.HashSet<ulong>)type.GetField("inventoryReadyClients", flags)
+                    .GetValue(sync)).Add(guest);
+                Assert.That(type.GetMethod("TryAcceptEquipment", flags).Invoke(sync,
+                    new object[] { guest, bag.Revision, 2UL, 0, 2 }), Is.True);
+
+                var result = (SurvivalCommandResult)type.GetMethod("ProcessHostUseConsumable", flags)
+                    .Invoke(sync, new object[] { guest, 1U, 2, true, berries, oldChoice });
+                Assert.That(result.Accepted, Is.EqualTo(!replace));
+                if (replace) Assert.That(result.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InvalidTransfer));
+                Assert.That(bag.GetSlot(2).Count, Is.EqualTo(replace ? 3 : 2));
+                Assert.That((bag.LeftSlot, bag.RightSlot), Is.EqualTo((0, 2)));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void NewWorldClearsTheCreativeStashInventoryCrateAndRecipePin()
         {
             var root = new GameObject("World inventory");

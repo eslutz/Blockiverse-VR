@@ -70,6 +70,36 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
+        public void DropSupportFollowsTheSharedFurnitureShapeAcrossRotationAndRemoval()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var ground = new GroundItemStore();
+            var cell = new BlockPosition(4, 3, 5);
+            world.SetBlock(new BlockPosition(4, 2, 5), BlockRegistry.Graystone);
+            world.SetBlock(cell, BlockRegistry.Stool);
+            ground.RefreshSupport(world);
+            var seat = ground.Spawn(new ItemStack(ItemId.Graystone, 1), 4.34f, 6, 5.5f, 1);
+            var edge = ground.Spawn(new ItemStack(ItemId.ResinKnot, 1), 4.05f, 6, 5.5f, 1);
+            Assert.That(edge.Y, Is.EqualTo(3 + GroundItemStore.CenterHeight), "Outside the seat footprint");
+            Check(7.7f);
+            world.SetBlock(cell, BlockRegistry.Bench);
+            Check(7.7f);
+            world.SetBlock(new BlockPosition(5, 3, 5), BlockRegistry.Table);
+            Check(14.25f);
+            world.SetBlock(cell, BlockRegistry.BuildTable);
+            Check(13.9f);
+            world.SetBlock(cell, BlockRegistry.Air);
+            Check(0);
+
+            void Check(float sixteenths)
+            {
+                ground.RefreshSupport(world);
+                Assert.That(ground.Find(seat.Id).Y,
+                    Is.EqualTo(3 + sixteenths / 16f + GroundItemStore.CenterHeight).Within(.0001f));
+            }
+        }
+
+        [Test]
         public void GroundSupportUsesTheLocalWaterEdgeAndWaitsForFrontierAdoption()
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);

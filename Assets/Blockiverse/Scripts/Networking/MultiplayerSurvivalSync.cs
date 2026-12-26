@@ -712,13 +712,15 @@ namespace Blockiverse.Networking
         SelectionState CheckEquipment(ulong client, Inventory bag, in HandSelection selection)
         {
             if (!selection.ValidSlots(bag.HotbarSlotCount)) return SelectionState.Invalid;
-            bool known = acceptedSelections.TryGetValue(client, out var last);
-            if (known && selection.Generation < last) return SelectionState.Superseded;
+            // An old hand choice may still consume from an unchanged bag. A
+            // replaced stack can look identical, so check its revision first.
             if (selection.Revision != bag.Revision)
             {
                 SendInventorySnapshot(client);
                 return SelectionState.Stale;
             }
+            bool known = acceptedSelections.TryGetValue(client, out var last);
+            if (known && selection.Generation < last) return SelectionState.Superseded;
             if (known && selection.Generation == last &&
                 (selection.Left != bag.LeftSlot || selection.Right != bag.RightSlot))
                 return SelectionState.Invalid;
