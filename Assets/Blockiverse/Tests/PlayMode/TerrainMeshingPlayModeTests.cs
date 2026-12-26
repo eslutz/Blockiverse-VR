@@ -189,6 +189,100 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(caught, Is.GreaterThan(3), "Setup: the trunk must be on a worker.");
         }
 
+        // The trunk is changed again while its first change is on a worker. The older result may not
+        // stand in for the newer one.
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator ACrownNearbyWaitsForTheNewestTrunk()
+        {
+            Build();
+            yield return Settle();
+            // Above the other trees: a crown with a trunk of its own does not wait for the next one.
+            var trunk = new ChunkCoordinate(3, 2, 0);
+            var inside = new BlockPosition(56, 40, 8);
+            world.SetBlock(inside, BlockRegistry.Graystone);
+            int caught = 0;
+            for (int round = 0; round < 24; round++)
+            {
+                BlockPosition second = new(48, 42, 8), leaf = new(47, 42, 8);
+                world.SetBlock(second, BlockRegistry.Air);
+                world.SetBlock(leaf, BlockRegistry.Air);
+                yield return Settle();
+                long was = terrain.ChunkRevisions(trunk).visual;
+                // Deep in the trunk's chunk and as dark as before, so the crown is not made again yet.
+                world.SetBlock(inside, round % 2 == 0 ? BlockRegistry.BranchwoodLog : BlockRegistry.Graystone);
+                for (int frame = 0; frame <= round % 4; frame++) yield return null;
+                if (terrain.BuildingChunkCount > 0 && terrain.ChunkRevisions(trunk).visual == was) caught++;
+                // The crown asks first, so only the rule about trunks can hold it back.
+                world.SetBlock(leaf, BlockRegistry.Leafmoss);
+                world.SetBlock(second, BlockRegistry.BranchwoodLog);
+                for (int frame = 0; Pending && frame < 200; frame++)
+                {
+                    yield return null;
+                    if (Shows(leaf)) Assert.That(Shows(second), Is.True, "Round " + round);
+                }
+                Assert.That(Shows(leaf), Is.True, "Round " + round);
+            }
+            Assert.That(caught, Is.GreaterThan(3), "Setup: the trunk must be on a worker.");
+        }
+
+        // As on a walk into new land: the next columns arrive while their neighbours are being made.
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator ColumnsThatArriveNextToRunningWorkEndExact()
+        {
+            Build();
+            yield return Settle();
+            int caught = 0;
+            for (int x = 12; x < 21; x++)
+            for (int z = -2; z < 6; z++)
+            {
+                if (terrain.BuildingChunkCount > 0) caught++;
+                Arrive(x, z);
+                yield return null;
+            }
+            Assert.That(caught, Is.GreaterThan(30), "Setup: columns must arrive during the work.");
+            yield return Settle();
+            // From afar, wherever everything around has arrived.
+            for (int x = 14; x < 19; x++)
+            for (int z = 0; z < 4; z++) AssertColumn(x, z, "From afar");
+            rig.transform.position = new Vector3(16 * 16, 40, 32);
+            yield return null;
+            yield return Settle();
+            for (int x = 10; x < 21; x++)
+            for (int z = x < 12 ? 0 : -2; z < (x < 12 ? 4 : 6); z++) AssertColumn(x, z, "Close by");
+        }
+
+        void Arrive(int x, int z)
+        {
+            world.LoadFrontierColumn(x, z);
+            for (int cx = 0; cx < 16; cx++)
+            for (int cz = 0; cz < 16; cz++)
+            {
+                int top = Ground + (cx * 5 + cz * 3 + x) % 7 / 2;
+                for (int y = 0; y <= top; y++) world.SetBlock(new BlockPosition(x * 16 + cx, y, z * 16 + cz), BlockRegistry.Graystone, false);
+                if (cz < 3) world.SetBlock(new BlockPosition(x * 16 + cx, top + 5, z * 16 + cz), BlockRegistry.Leafmoss, false);
+                if (cx > 12) world.SetBlock(new BlockPosition(x * 16 + cx, top, z * 16 + cz), BlockRegistry.Freshwater, false);
+            }
+            // Its light reaches two columns out.
+            if ((x + z) % 3 == 0) world.SetBlock(new BlockPosition(x * 16 + 1, 20, z * 16 + 1), BlockRegistry.LumenLamp, false);
+            terrain.SkyLight.LoadColumn(x, z);
+            terrain.EmitterIndex.LoadColumn(x, z);
+            terrain.FrontierColumnLoaded(x, z);
+        }
+
+        void AssertColumn(int x, int z, string when)
+        {
+            for (int y = 0; y < 3; y++)
+            {
+                var c = new ChunkCoordinate(x, y, z);
+                var data = ChunkMeshBuilder.Build(world, Registry, c, out var fluid, out var plants, terrain.SkyLight, terrain.EmitterIndex);
+                Same(c, "", data, when);
+                Same(c, "Fluid", fluid, when);
+                Same(c, "Foliage", plants, when);
+            }
+        }
+
         [UnityTest]
         [Timeout(120000)]
         public IEnumerator AChunkChangedWhileItIsMadeEndsWithItsNewestShape()
@@ -211,8 +305,12 @@ namespace Blockiverse.Tests.PlayMode
             AssertCurrent("After changes in flight");
         }
 
-        bool Shows(BlockPosition at) => Chunk(new ChunkCoordinate(at.X / 16, at.Y / 16, at.Z / 16)).GetComponent<MeshFilter>()
-            .sharedMesh.vertices.Contains(new Vector3(at.X, at.Y + 1, at.Z));
+        bool Shows(BlockPosition at)
+        {
+            var chunk = Chunk(new ChunkCoordinate(at.X / 16, at.Y / 16, at.Z / 16));
+            var mesh = chunk == null ? null : chunk.GetComponent<MeshFilter>().sharedMesh;
+            return mesh != null && mesh.vertices.Contains(new Vector3(at.X, at.Y + 1, at.Z));
+        }
 
         [UnityTest]
         [Timeout(120000)]

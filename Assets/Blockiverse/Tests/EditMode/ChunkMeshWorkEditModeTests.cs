@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Blockiverse.Gameplay;
 using Blockiverse.Voxel;
@@ -150,6 +151,36 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(faces, Is.GreaterThan(20000));
             Assert.That(water, Is.GreaterThan(500));
             Assert.That(plants, Is.GreaterThan(100));
+        }
+
+        // Far away the player sees this picture instead of the full surface.
+        [Test]
+        public void AFrozenCopyMakesTheSameDistantPicture()
+        {
+            Landscape();
+            var work = new ChunkMeshWork(world, Registry, sky, emitters);
+            int corners = 0, lakes = 0;
+            foreach (var chunk in Chunks())
+            {
+                var terrain = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _, sky, emitters);
+                bool made = DistantChunkMesh.Build(world, Registry, chunk, terrain, fluid);
+                var vertices = DistantChunkMesh.Vertices.ToArray();
+                var solid = DistantChunkMesh.SolidIndices.ToArray();
+                var water = DistantChunkMesh.WaterIndices.ToArray();
+                work.Take(chunk);
+                Task.Run(work.Run).GetAwaiter().GetResult();
+                Assert.That(DistantChunkMesh.Build(work.Blocks, Registry, chunk, work.Terrain, work.Fluid), Is.EqualTo(made), $"{chunk} made");
+                work.Release();
+                if (!made) continue;
+                corners += vertices.Length;
+                lakes += water.Length;
+                Assert.That(MemoryMarshal.AsBytes(DistantChunkMesh.Vertices.ToArray().AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(vertices.AsSpan())),
+                    Is.True, $"{chunk} corners");
+                Assert.That(DistantChunkMesh.SolidIndices.SequenceEqual(solid), Is.True, $"{chunk} ground");
+                Assert.That(DistantChunkMesh.WaterIndices.SequenceEqual(water), Is.True, $"{chunk} water");
+            }
+            Assert.That(corners, Is.GreaterThan(5000));
+            Assert.That(lakes, Is.GreaterThan(500));
         }
 
         [Test]
