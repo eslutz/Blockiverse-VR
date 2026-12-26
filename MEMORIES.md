@@ -10,11 +10,13 @@ authority-validated belt references. Save schema 1 accepts older single-slot
 saves. Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
-Single Quest 3 runs of `4b62e872` on 26 December: nine of eleven route legs and 19 of 20 scenarios in two
-worlds meet 71.5 FPS with at most 1% late frames. Both far returns miss it (71.3 FPS, 1.3 to 1.5% late), and
-three matched pairs are open. See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
-Known remaining causes: distant triangles on the far returns, and the crop growth check every 96 seconds.
+Single Quest 3 runs of `661e17f3` on 26 December, on USB power: all eleven route legs and all 20 scenarios in two
+worlds meet 71.5 FPS with at most 1% late frames. Three matched pairs are open, and battery is not measured.
+See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
+The owner chose two settings: land from 288 blocks away draws two blocks as one (`CoarseChunks`), and Unity's
+automatic dynamic resolution may go down to 0.7. Known single hitch: about 0.2 s while swimming, cause not found.
 GPU times in the headset log follow the performance level, not the MHz printed beside it. Compare at one level.
+On USB power levels 4 and 5 took the same time.
 Keep the 72 Hz target and actual device stereo verification open.
 P3 is implemented and reviewed. See the integration review table in the register
 for defects found before the gate. Physical acceptance stays open for all ranks.
