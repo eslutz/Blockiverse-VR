@@ -169,6 +169,60 @@ namespace Blockiverse.Tests.PlayMode
             finally { Object.Destroy(owner); }
         }
 
+        // Unloading in the frame a voice stops blocks the main thread on the mixer. The clip
+        // stays for half a second, a new user in that time keeps it, and it is unloaded in the end.
+        [UnityTest]
+        public IEnumerator AStoppedCueKeepsItsClipForAMomentAndThenReleasesIt()
+        {
+            var host = new GameObject("Field sound release");
+            try
+            {
+                double Now() => Time.realtimeSinceStartupAsDouble;
+                double limit = Now() + 10;
+                while (NpcWorldPresenter.ResidentResourceCount != 0 && Now() < limit) yield return null;
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.Zero, "Another test's clips have drained.");
+                var mix = host.AddComponent<NpcSoundscape>();
+                NpcView View(NpcAction action) => new(1, NpcKind.SlateRattler, default, action, 0, 0, 10, 0, 0);
+
+                mix.React(View(NpcAction.Telegraph), Vector3.forward);
+                var voice = host.GetComponentInChildren<AudioSource>();
+                limit = Now() + 8;
+                while (voice.clip == null && Now() < limit) yield return null;
+                var clip = voice.clip;
+                Assert.That(clip, Is.Not.Null);
+
+                mix.Silence(1);
+                double stopped = Now();
+                Assert.That(voice.clip, Is.Null, "The sound itself stops at once.");
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1), "Nothing is unloaded in this frame.");
+                while (Now() < stopped + .3) yield return null;
+                if (Now() < stopped + .45)
+                    Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1), "The clip is resting.");
+
+                // Heard again while it rests: the same clip, at once, for longer than the first rest.
+                mix.React(View(NpcAction.Telegraph), Vector3.forward);
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1));
+                Assert.That(voice.clip, Is.SameAs(clip), "A resting clip needs no second load.");
+                while (Now() < stopped + .7) yield return null;
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1), "A clip in use is never released.");
+
+                // Two stops in one rest: the second one counts.
+                mix.Silence(1);
+                double first = Now();
+                while (Now() < first + .35) yield return null;
+                mix.React(View(NpcAction.Telegraph), Vector3.forward);
+                mix.Silence(1);
+                double last = Now();
+                while (Now() < first + .6) yield return null;
+                if (Now() < last + .45)
+                    Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1), "The rest starts again at the last stop.");
+                while (NpcWorldPresenter.ResidentResourceCount != 0 && Now() < last + 3) yield return null;
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.Zero, "An unused clip is released.");
+                Assert.That(Now() - last, Is.GreaterThanOrEqualTo(.5));
+            }
+            finally { Object.Destroy(host); }
+        }
+
         [UnityTest]
         public IEnumerator WarningsAreBoundedSpatialCuesAndStopAtTheLightBoundary()
         {
@@ -401,6 +455,10 @@ namespace Blockiverse.Tests.PlayMode
                 yield return AwaitSpeech(presenter);
                 Assert.That(source.clip, Is.Not.Null, "Accepting the task has its own voice line.");
                 Assert.That(source.clip, Is.Not.EqualTo(greeting), "A quest has its own line.");
+                // The clip rests for half a second after its last user before it is unloaded.
+                deadline = Time.realtimeSinceStartupAsDouble + 2;
+                while (greeting.loadState != AudioDataLoadState.Unloaded && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
                 Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Unloaded),
                     "Release the decoded greeting when a new line starts.");
                 Assert.That(greeting.LoadAudioData(), Is.True);
