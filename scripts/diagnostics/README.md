@@ -37,6 +37,9 @@ Unity code lives in `Assets/Blockiverse/Diagnostics`, because Unity only compile
   a time. It is part of the review route, so it exists only in the Editor and in builds made with `--review`, and it
   starts only when asked for at launch. Some looks are wrong pictures on purpose. Nobody should wear the headset.
   The views `far` and `return` compare ways to draw distant land: two blocks as one from 288, 240 or 192 blocks, or never.
+  `fixed-size` keeps the headset from lowering the resolution by itself, and `everything` against `everything-fixed`
+  shows whether it does so under a heavy load. `--coarse <chunks>` and `--resolution fixed` change either setting for a
+  whole run of any mode, without another build. The receipt records both.
 
 - `ReviewRoute/BlockiverseReviewRoute.Scenarios.cs` measures what the standard route leaves out: night, rain, a storm over
   new terrain, a blizzard, turning at the heaviest view, digging, swimming and an open pack. Start it with

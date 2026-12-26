@@ -15,6 +15,11 @@ param(
     [switch] $Scenarios,
     # Another world. The standard route is only comparable on 6401.
     [int] $Seed = 6401,
+    # From how many chunks away two blocks are drawn as one. 0 keeps the game's own distance.
+    [ValidateRange(0,1000)]
+    [int] $CoarseChunks = 0,
+    # Do not let the headset lower the resolution by itself.
+    [switch] $FixedResolution,
     # Declare that the operator turned the proximity sensor off on an unattended headset.
     # This script never changes the sensor. The route stops if the headset moves.
     [switch] $PresenceOverridden
@@ -78,6 +83,8 @@ if ($Action -eq 'Start') {
     $profile = if ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
     $presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
     $extra = if ($Seed -ne 6401) { @('--es','blockiverse_review_seed',"$Seed") } else { @() }
+    if ($CoarseChunks) { $extra += @('--es','blockiverse_review_coarse',"$CoarseChunks") }
+    if ($FixedResolution) { $extra += @('--es','blockiverse_review_resolution','fixed') }
     $response = Invoke-Launch (@('am','start','-W','-n',$activity,
         '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile,
         '--es','blockiverse_review_presence',$presence) + $extra)

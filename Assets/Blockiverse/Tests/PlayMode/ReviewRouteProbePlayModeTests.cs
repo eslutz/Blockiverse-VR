@@ -69,6 +69,8 @@ namespace Blockiverse.Tests.PlayMode
             Set("scenarios", true);
             Set("scenarioSeconds", 3);
             Set("seed", seed);
+            int coarse = seed == 2718 ? 12 : 0;
+            Set("coarse", coarse);
             Set("receiptPath", path);
             var held = new Dictionary<string, (string weather, float sun, float eye, float turned, int edits, bool world, PrecipitationKind falling)>();
             CreativeWorldManager world = null;
@@ -126,6 +128,9 @@ namespace Blockiverse.Tests.PlayMode
             }
             foreach (var pair in held) TestContext.WriteLine($"{pair.Key}: {pair.Value}");
             Assert.That(world.Settings.Seed, Is.EqualTo(seed));
+            int wanted = coarse > 0 ? coarse : VoxelWorldRenderer.DefaultCoarseChunks;
+            Assert.That(world.GetComponent<BlockiverseWorldPresentation>().Renderer.CoarseChunks, Is.EqualTo(wanted));
+            Assert.That((int)Get(Get(route, "report"), "coarseChunks"), Is.EqualTo(wanted), "The receipt names the distance.");
             Assert.That((string)Get(Get(route, "report"), "skipped"), Is.Null.Or.Empty);
             Assert.That(held.Keys, Is.EqualTo(BlockiverseReviewRoute.Scenarios), "Each scenario ran, in order.");
             foreach (var (name, now) in held)
@@ -197,6 +202,8 @@ namespace Blockiverse.Tests.PlayMode
             foreach (var m in seen.Values) TestContext.WriteLine(m.Value);
             Assert.That(Count("shipped-again", "tris"), Is.EqualTo(Count("shipped", "tris")));
             Assert.That(Count("everything", "tris"), Is.GreaterThan(Count("shipped", "tris")), "Hidden chunks have to come back.");
+            Assert.That(Count("everything-fixed", "tris"), Is.EqualTo(Count("everything", "tris")));
+            Assert.That(Count("fixed-size", "tris"), Is.EqualTo(Count("shipped", "tris")));
             Assert.That(Count("full-detail", "tris"), Is.GreaterThanOrEqualTo(Count("shipped", "tris")));
             Assert.That(Count("far-no-plants", "tris"), Is.LessThan(Count("shipped", "tris")));
             Assert.That(Count("far-none", "tris"), Is.LessThan(Count("far-no-plants", "tris")));

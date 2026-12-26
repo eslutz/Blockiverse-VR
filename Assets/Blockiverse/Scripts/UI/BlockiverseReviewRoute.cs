@@ -14,6 +14,9 @@ using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.UIElements;
 using UnityEngine.XR;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine.XR.OpenXR.Features;
+#endif
 
 namespace Blockiverse.UI
 {
@@ -55,6 +58,9 @@ namespace Blockiverse.UI
             if (int.TryParse(intent.Call<string>("getStringExtra", "blockiverse_review_seed"), out int other)) route.seed = other;
             route.keepAlive = route.seed != StandardSeed;
             route.report.seed = route.seed; // A receipt can be written before the first frame.
+            // Two settings a run can change without another build.
+            int.TryParse(intent.Call<string>("getStringExtra", "blockiverse_review_coarse"), out route.coarse);
+            route.automatic = intent.Call<string>("getStringExtra", "blockiverse_review_resolution") != "fixed";
             route.report.presenceOverridden = intent.Call<string>("getStringExtra", "blockiverse_review_presence") == "overridden";
             route.report.run = intent.Call<string>("getStringExtra", "blockiverse_review_run");
             route.power = activity.Call<AndroidJavaObject>("getSystemService", "power");
@@ -64,6 +70,9 @@ namespace Blockiverse.UI
         {
             public string run, status, utc, package, version, build, device, unity;
             public bool profileStages, presenceOverridden;
+            // Whether the headset can lower the resolution by itself, and whether this run let it.
+            public bool automaticResolutionSupported, automaticResolution;
+            public int coarseChunks; // From how many chunks away two blocks were drawn as one.
             public bool titleReady, worldReady, rigReady;
             public int startupPauses;
             public XRState startup, lastBeforePause;
@@ -431,6 +440,20 @@ namespace Blockiverse.UI
         void ColumnLoaded(int x, int z) { if (active != null) active.loaded++; }
         void ColumnReleased(int x, int z) { if (active != null) active.released++; }
 
+        // 0 keeps the distance the game uses.
+        int coarse;
+        bool automatic = true;
+
+        void AutomaticResolution(bool on)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            AutomaticDynamicResolutionFeature.SetUsingSuggestedResolutionScale(on);
+#endif
+            origin.Camera.allowDynamicResolution = on;
+            // The headset may have lowered it before this was switched off.
+            if (!on && display != null) display.scaleOfAllViewports = 1;
+        }
+
         IEnumerator Run()
         {
             yield return null;
@@ -496,6 +519,13 @@ namespace Blockiverse.UI
             report.eyeHeight = XRSettings.eyeTextureHeight;
             report.viewChunks = world.Frontier.ViewChunks;
             voxels = world.GetComponent<BlockiverseWorldPresentation>().Renderer;
+            if (coarse > 0) voxels.CoarseChunks = coarse;
+            report.coarseChunks = voxels.CoarseChunks;
+            AutomaticResolution(automatic);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            report.automaticResolutionSupported = AutomaticDynamicResolutionFeature.IsAutomaticDynamicResolutionScalingSupported();
+            report.automaticResolution = AutomaticDynamicResolutionFeature.usingSuggestedResolutionScale;
+#endif
             frontier = new FrontierGenerator(seed, world.World.Bounds.Height);
             home = origin.transform.position;
             heading = origin.transform.rotation;

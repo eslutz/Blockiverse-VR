@@ -24,6 +24,8 @@ namespace Blockiverse.UI
             "small-view",           // 36 percent of the pixels: a pixel-bound view gets much cheaper
             "far-none",             // without any terrain past 96 blocks: the most the far picture could save
             "far-no-plants",        // without plants past 96 blocks
+            "fixed-size",           // the headset may not lower the resolution
+            "everything-fixed",     // the same with everything drawn, a load that should make it do so
             "shipped-again",
         };
 
@@ -35,6 +37,7 @@ namespace Blockiverse.UI
             "coarse-192",           // the same from 192 blocks
             "coarse-none",          // never
             "far-none",
+            "fixed-size",
             "shipped-again",
         };
 
@@ -87,11 +90,16 @@ namespace Blockiverse.UI
         void Look(string look)
         {
             Restore();
-            if (look == "small-view" && display != null)
+            if (look is "small-view" or "fixed-size" or "everything-fixed")
             {
-                float before = display.scaleOfAllViewports;
-                display.scaleOfAllViewports = SmallScale;
-                undo.Add(() => display.scaleOfAllViewports = before);
+                // Left on, the headset would replace the size chosen here.
+                AutomaticResolution(false);
+                if (look == "small-view" && display != null) display.scaleOfAllViewports = SmallScale;
+                undo.Add(() =>
+                {
+                    if (display != null) display.scaleOfAllViewports = 1;
+                    AutomaticResolution(automatic);
+                });
             }
             if (look.StartsWith("coarse-"))
             {
@@ -101,7 +109,7 @@ namespace Blockiverse.UI
                 land.CoarseChunks = look == "coarse-240" ? 15 : look == "coarse-192" ? 12 : 1000;
                 return;
             }
-            bool everything = look == "everything", full = look == "full-detail", none = look == "far-none", plants = look == "far-no-plants";
+            bool everything = look.StartsWith("everything"), full = look == "full-detail", none = look == "far-none", plants = look == "far-no-plants";
             if (!everything && !full && !none && !plants) return;
             var eye = origin.Camera.transform.position;
             foreach (var target in FindObjectsByType<VoxelChunkTarget>(FindObjectsInactive.Exclude))
