@@ -80,7 +80,15 @@ try {
     $receipt.run = 'wrong'
     Assert-WalkRejected { & $route Read } 'The receipt is stale*'
     $receipt.run = $launch.Run
+    $receipt.status = 'suspended during startup'
+    Assert-WalkRejected { & $route Read } 'Capture interrupted*'
     $receipt.status = 'complete'
+    $receipt.startupPauses = 1
+    Assert-WalkRejected { & $route Read } 'Capture interrupted*'
+    $receipt.startupPauses = 0
+    $receipt.presenceOverridden = $true
+    Assert-WalkRejected { & $route Read } 'Capture interrupted*'
+    $receipt.presenceOverridden = $false
     Assert-WalkRejected { & $route Read } 'Missing or reordered*'
     $receipt.legs = @('spawn','camp','uphill','recovery','return','frontier-arrival','cold','cold-return','repeat','repeat-return','settle' |
         ForEach-Object { @{ name=$_; seconds=60; frames=4320; intervalMs=@{ samples=4320 } } })

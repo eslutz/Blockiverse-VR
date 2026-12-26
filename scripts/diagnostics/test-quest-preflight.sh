@@ -32,5 +32,13 @@ for mode in wrong guardian lost; do
   if [ "$mode" = wrong ]; then expected=3; fi
   [ "$code" = "$expected" ] || exit 1
 done
+before=$(wc -l < "$CALLS")
+for label in guardian '../escape'; do
+  code=0
+  bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$label" || code=$?
+  [ "$code" = 2 ] || exit 1
+done
+[ "$(wc -l < "$CALLS")" = "$before" ] || exit 1
 if grep -E 'install|start|force-stop|run-as' "$CALLS"; then exit 1; fi
 echo "Mismatched APK, Guardian and tracking-loss checks passed."

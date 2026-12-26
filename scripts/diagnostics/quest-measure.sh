@@ -26,8 +26,11 @@ case "$MODE" in timing|stages|probe|scenarios) ;; *) echo "Unknown mode $MODE" >
 case "$RESOLUTION" in ''|fixed) ;; *) echo "Unknown resolution $RESOLUTION" >&2; exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 P=dev.ericslutz.blockiversevr.review FAMILY=dev.ericslutz.blockiversevr
-mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
-[ -e "$OUT/$LABEL.json" ] && { echo "Label already used."; exit 2; }
+[[ "$LABEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Use a simple label."; exit 2; }
+mkdir -p "$OUT" && OUT=$(cd "$OUT" && pwd) || exit 2
+for ext in json device.txt log frames.csv mem.txt; do
+  [ ! -e "$OUT/$LABEL.$ext" ] || { echo "Label already used. Keep the earlier evidence."; exit 2; }
+done
 native() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 # PowerShell needs a Windows path here, and Git Bash runs one just as well.
 ADB=$(native "$ADB")
@@ -82,14 +85,20 @@ pid=$(q pidof $P)
 [[ "$pid" =~ ^[0-9]+$ ]] || { echo "STOP: no unique review process."; exit 5; }
 "$ADB" -s "$SERIAL" logcat --pid="$pid" -T 5000 </dev/null > "$OUT/$LABEL.log" 2>/dev/null & LOGPID=$!
 began=$SECONDS
-while sleep 5; do
+while :; do
   check_headset || { state interrupted >> "$OUT/$LABEL.device.txt"; exit 10; }
+  if grep -aqE '\[ReviewRoute\] (suspended during startup|failed:)' "$OUT/$LABEL.log"; then
+    echo "STOP: review interrupted. Do not resume this run."
+    state interrupted >> "$OUT/$LABEL.device.txt"
+    exit 10
+  fi
   at=$((SECONDS - began))
   end=$(grep -aoE '\[ReviewRoute\] (complete|failed:.*)' "$OUT/$LABEL.log" | tail -1)
   [ -n "$end" ] && { echo "$at s $end"; break; }
   kill -0 "$LOGPID" 2>/dev/null || { echo "The log stream ended. Something restarted adb on this PC, or the app closed."; break; }
   [ $at -ge 150 ] && ! grep -aq 'ReviewRoute\] running' "$OUT/$LABEL.log" && { echo "The route never began."; break; }
   [ $at -gt 900 ] && { echo "The route timed out."; break; }
+  sleep 5
 done
 sleep 2
 JSON=$(q run-as $P cat files/review-6401.json)

@@ -36,7 +36,7 @@ if ($AdbPath) {
     $tool = Get-Item -LiteralPath $AdbPath -ErrorAction Stop
     if ($tool.PSIsContainer -or $tool.Name -ine 'adb.exe') { throw 'Choose the installed adb.exe binary.' }
     $AdbPath = $tool.FullName
-    $devices = & $AdbPath devices -l
+    $devices = & $AdbPath @target devices -l
     $attached = @($devices | Where-Object { $_ -match '\S' -and $_ -notmatch '^List of devices attached' })
     if ($LASTEXITCODE -ne 0 -or $attached.Count -ne 1 -or $attached[0] -notmatch '^\S+\s+device(\s|$)' -or
         ($Serial -and ($attached[0] -split '\s+')[0] -cne $Serial)) {
@@ -101,6 +101,9 @@ $json = Invoke-ReviewShell @('run-as',$package,'cat','files/review-6401.json')
 $receipt = $json | ConvertFrom-Json
 if ($receipt.run -cne $run -or $receipt.package -cne $package -or $receipt.seed -ne $Seed) {
     throw 'The receipt is stale or belongs to another target.'
+}
+if ($receipt.startupPauses -gt 0 -or $receipt.status -ceq 'suspended during startup' -or $receipt.presenceOverridden) {
+    throw 'Capture interrupted or sensor overridden. Do not resume or reuse the result.'
 }
 if ($receipt.status -ceq 'complete' -and $Scenarios) {
     $expected = 'day-camp','night-camp','night-walk','rain-camp','storm-new-terrain','blizzard-camp','turn-heavy-view','digging','underwater','pack-open' |
