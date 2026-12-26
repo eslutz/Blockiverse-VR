@@ -33,8 +33,7 @@ namespace Blockiverse.UI
             "shipped",
             "coarse-240",           // two blocks drawn as one from 240 blocks away
             "coarse-192",           // the same from 192 blocks
-            "coarse-none",          // never, so only faces turned away are skipped
-            "every-face",           // neither saving
+            "coarse-none",          // never
             "far-none",
             "shipped-again",
         };
@@ -94,21 +93,12 @@ namespace Blockiverse.UI
                 display.scaleOfAllViewports = SmallScale;
                 undo.Add(() => display.scaleOfAllViewports = before);
             }
-            if (look.StartsWith("coarse-") || look == "every-face")
+            if (look.StartsWith("coarse-"))
             {
                 var land = world.GetComponent<BlockiverseWorldPresentation>().Renderer;
                 int before = land.CoarseChunks;
                 undo.Add(() => land.CoarseChunks = before);
                 land.CoarseChunks = look == "coarse-240" ? 15 : look == "coarse-192" ? 12 : 1000;
-                if (look != "every-face") return;
-                foreach (var target in FindObjectsByType<VoxelChunkTarget>(FindObjectsInactive.Exclude))
-                foreach (var part in target.GetComponentsInChildren<MeshRenderer>())
-                {
-                    if (part.name != "Distant") continue;
-                    var (item, lod) = (part, part.forceMeshLod);
-                    undo.Add(() => { if (item != null) item.forceMeshLod = lod; });
-                    part.forceMeshLod = DistantChunkMesh.Whole;
-                }
                 return;
             }
             bool everything = look == "everything", full = look == "full-detail", none = look == "far-none", plants = look == "far-no-plants";

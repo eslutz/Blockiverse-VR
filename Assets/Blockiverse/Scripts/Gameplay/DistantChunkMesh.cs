@@ -14,10 +14,9 @@ namespace Blockiverse.Gameplay
     /// Leaves turn solid, so nothing inside or behind a canopy is kept. Water turns solid too, so
     /// nothing below its surface is kept. Rendering only: collision keeps the full mesh.
     ///
-    /// The faces lie sorted by direction, and each side one can look from has a Mesh LOD that holds
-    /// only the faces turned that way. A coarse picture for the greatest distances joins two blocks
-    /// each way, keeps shaped solid blocks and lamps as they are and leaves out what is strewn on the ground,
-    /// such as pebbles. It covers every block of the fine one, so there are no gaps between them.
+    /// A second Mesh LOD holds a coarse picture for the greatest distances. It joins two blocks
+    /// each way, keeps shaped solid blocks and lamps as they are and leaves out what is strewn on the
+    /// ground, such as pebbles. It covers every block of the fine one, so there are no gaps between them.
     ///
     /// Like the full mesh it only names tiles, so changing the atlas needs no rebuild.
     /// </summary>
@@ -55,23 +54,13 @@ namespace Blockiverse.Gameplay
 
         static readonly List<Vertex> vertices = new();
         static readonly List<ushort> solid = new(), water = new();
-        // Triangles by picture (fine, coarse), surface (ground, water) and direction. The last
-        // direction is for slopes, which are always drawn.
-        const int Directions = 7;
-        static readonly List<ushort>[] sorted = NewLists(2 * 2 * Directions);
-        static List<ushort>[] NewLists(int count)
-        {
-            var lists = new List<ushort>[count];
-            for (int i = 0; i < count; i++) lists[i] = new List<ushort>();
-            return lists;
-        }
-        static List<ushort> Sorted(bool coarse, bool wet, int face) => sorted[((coarse ? 2 : 0) + (wet ? 1 : 0)) * Directions + face];
+        static readonly List<ushort> coarseSolid = new(), coarseWater = new();
         // The fine faces of ground and water, kept for the coarse picture.
         static readonly ulong[] groundFaces = new ulong[6 * Cells], waterFaces = new ulong[6 * Cells];
         // The coarse picture's blocks: whether any of the eight inside is one the far picture draws whole.
         const int Half = Size / 2;
         static readonly bool[] filled = new bool[Half * Half * Half];
-        static readonly List<(int at, int layer, ulong key)> coarseWater = new();
+        static readonly List<(int at, int layer, ulong key)> wetFaces = new();
         // For a coarse face with nothing to go by. It lies inside the ground.
         static readonly ulong hiddenLook = HiddenLook();
         static ulong HiddenLook()
@@ -89,8 +78,8 @@ namespace Blockiverse.Gameplay
         public static IReadOnlyList<Vertex> Vertices => vertices;
         public static IReadOnlyList<ushort> SolidIndices => solid;
         public static IReadOnlyList<ushort> WaterIndices => water;
-        /// <summary>The triangles of the coarse picture that face one way. 6 is every other way.</summary>
-        public static IReadOnlyList<ushort> CoarseIndices(bool wet, int direction) => Sorted(true, wet, direction);
+        public static IReadOnlyList<ushort> CoarseSolidIndices => coarseSolid;
+        public static IReadOnlyList<ushort> CoarseWaterIndices => coarseWater;
 
         /// <summary>
         /// Builds the picture from the lists of the last <see cref="ChunkMeshBuilder"/> call. Returns
@@ -105,9 +94,9 @@ namespace Blockiverse.Gameplay
             vertices.Clear();
             solid.Clear();
             water.Clear();
-            foreach (var list in sorted) list.Clear();
+            coarseSolid.Clear();
+            coarseWater.Clear();
             int limit = Size, scale = 1;
-            bool any = false;
             var origin = new Vector3Int(chunk.X * Size, chunk.Y * Size, chunk.Z * Size);
             Collect(terrain, terrain.Triangles, solid);
             if (terrain.CutoutTriangles != null) Collect(terrain, terrain.CutoutTriangles, solid);
@@ -117,24 +106,19 @@ namespace Blockiverse.Gameplay
             if (coarse) Array.Copy(faces, waterFaces, faces.Length);
             CloseLakes();
             Join(water);
-            for (int i = 0; i < Directions; i++)
-            {
-                solid.AddRange(Sorted(false, false, i));
-                water.AddRange(Sorted(false, true, i));
-            }
             int fine = vertices.Count;
-            if (coarse && any && fine <= ushort.MaxValue)
+            if (coarse && fine > 0 && fine <= ushort.MaxValue)
             {
                 (limit, scale) = (Half, 2);
                 Fill();
                 Coarsen();
-                Join(solid);
-                foreach (var (at, layer, key) in coarseWater)
+                Join(coarseSolid);
+                foreach (var (at, layer, key) in wetFaces)
                 {
                     faces[at] = key;
                     layers[layer]++;
                 }
-                Join(water);
+                Join(coarseWater);
                 hasCoarse = vertices.Count <= ushort.MaxValue;
                 if (!hasCoarse) vertices.RemoveRange(fine, vertices.Count - fine);
             }
@@ -180,7 +164,7 @@ namespace Blockiverse.Gameplay
             // Water waits in its own list until the ground is joined.
             void Coarsen()
             {
-                coarseWater.Clear();
+                wetFaces.Clear();
                 for (int face = 0; face < 6; face++)
                 {
                     var normal = Normals[face];
@@ -194,7 +178,7 @@ namespace Blockiverse.Gameplay
                         if (ahead >= 0 && ahead < Half ? filled[i + step] : ClosedBeside(new Vector3Int(x, y, z), face)) continue;
                         ulong key = Look(x * 2 + z * 2 * Size + y * 2 * Size * Size, face, out bool wet);
                         int at = face * Cells + x + z * Size + y * Size * Size, layer = face * Size + depth;
-                        if (wet) coarseWater.Add((at, layer, key));
+                        if (wet) wetFaces.Add((at, layer, key));
                         else
                         {
                             faces[at] = key;
@@ -359,22 +343,21 @@ namespace Blockiverse.Gameplay
                 if (family >= Inside) family = Inside - 1 - family;
                 var rect = TileRect(tile);
                 int start = vertices.Count;
-                any = true;
-                var into = Sorted(scale > 1, target == water, face);
+                bool wet = target == water || target == coarseWater;
                 Add(corner - a - b, 0, 0);
                 Add(corner - a + up * height + b, 0, height);
                 Add(corner + along * width + a + up * height + b, width, height);
                 Add(corner + along * width + a - b, width, 0);
-                into.Add((ushort)start);
-                into.Add((ushort)(start + 1));
-                into.Add((ushort)(start + 2));
-                into.Add((ushort)start);
-                into.Add((ushort)(start + 2));
-                into.Add((ushort)(start + 3));
+                target.Add((ushort)start);
+                target.Add((ushort)(start + 1));
+                target.Add((ushort)(start + 2));
+                target.Add((ushort)start);
+                target.Add((ushort)(start + 2));
+                target.Add((ushort)(start + 3));
 
                 void Add(Vector3 position, float u, float v)
                 {
-                    if (target == water)
+                    if (wet)
                     {
                         // One pattern across the whole lake, as WaterSurfaceUv lays it out, wrapped
                         // to stay small far from the origin. It mirrors every two tiles.
@@ -405,17 +388,14 @@ namespace Blockiverse.Gameplay
                 {
                     Vector3 p = data.Vertices[triangles[i]], q = data.Vertices[triangles[i + 1]], r = data.Vertices[triangles[i + 2]];
                     var normal = Vector3.Cross(q - p, r - p).normalized;
-                    any = true;
-                    int face = Array.FindIndex(Normals, side => Vector3.Dot(side, normal) > .9999f);
-                    var into = Sorted(false, target == water, face < 0 ? 6 : face);
-                    var alsoCoarse = coarse && (target == water || Stays((p + q + r) / 3 - normal * .02f)) ? Sorted(true, target == water, face < 0 ? 6 : face) : null;
+                    var alsoCoarse = !coarse ? null : target == water ? coarseWater : Stays((p + q + r) / 3 - normal * .02f) ? coarseSolid : null;
                     Vector2 middle = (data.Uvs[triangles[i]] + data.Uvs[triangles[i + 1]] + data.Uvs[triangles[i + 2]]) / 3;
                     var rect = TileRect(Mathf.FloorToInt(middle.x * BlockVisualAtlas.Columns) +
                         Mathf.FloorToInt(middle.y * BlockVisualAtlas.Rows) * BlockVisualAtlas.Columns);
                     for (int k = i; k < i + 3; k++)
                     {
                         Vector2 uv = data.Uvs[triangles[k]];
-                        into.Add((ushort)vertices.Count);
+                        target.Add((ushort)vertices.Count);
                         alsoCoarse?.Add((ushort)vertices.Count);
                         vertices.Add(new Vertex
                         {
@@ -430,26 +410,8 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        // Any two neighbouring sides, and any three, lie next to each other in this order. So every
-        // place one can look from needs one run of triangles, and no more draws.
-        const int UpDown = -1;
-        static readonly int[] Order = { 0, 4, UpDown, 1, 5, UpDown, 0, 4 };
-        // First and last entry for x behind, inside or ahead of the chunk (0, 1, 2), then the same for z.
-        static readonly (int first, int last)[] Runs =
-        {
-            (3, 5), (3, 6), (4, 6), // z behind: only -z shows. x: -x, both, +x
-            (1, 4), (0, 4), (4, 7), // z inside: both show
-            (1, 3), (0, 3), (0, 2), // z ahead: only +z shows
-        };
-        /// <summary>The Mesh LOD that shows a chunk whole, from any side.</summary>
-        public const int Whole = 4;
-        const int Views = 9;
-
-        /// <summary>
-        /// The Mesh LOD for an eye at this offset in chunks from the chunk (the eye's chunk minus this one).
-        /// </summary>
-        public static int Lod(int eyeX, int eyeZ, bool coarse) =>
-            1 + Math.Sign(eyeX) + (1 + Math.Sign(eyeZ)) * 3 + (coarse ? Views : 0);
+        /// <summary>The Mesh LODs: every block, or two drawn as one.</summary>
+        public const int Fine = 0, Coarse = 1;
 
         /// <summary>Whether the last result has a coarse picture.</summary>
         public static bool HasCoarse => hasCoarse;
@@ -458,29 +420,6 @@ namespace Blockiverse.Gameplay
         public static bool HasWater { get; private set; }
 
         static readonly List<ushort> laidOut = new();
-        /// <summary>The index buffer of the last upload, which the Mesh LOD ranges point into.</summary>
-        public static IReadOnlyList<ushort> UploadedIndices => laidOut;
-        static readonly List<MeshLodRange> groundRanges = new();
-        static readonly List<MeshLodRange> ranges = new();
-
-        // One surface in the order above, once for each picture. Returns the ranges of its LODs.
-        static void LayOut(bool wet)
-        {
-            ranges.Clear();
-            int begin = laidOut.Count;
-            Span<int> at = stackalloc int[Order.Length + 1];
-            for (int picture = 0; picture < (hasCoarse ? 2 : 1); picture++)
-            {
-                for (int i = 0; i < Order.Length; i++)
-                {
-                    at[i] = laidOut.Count - begin;
-                    if (Order[i] != UpDown) laidOut.AddRange(Sorted(picture == 1, wet, Order[i]));
-                    else for (int part = 0; part < 3; part++) laidOut.AddRange(Sorted(picture == 1, wet, part == 2 ? 6 : 2 + part));
-                }
-                at[Order.Length] = laidOut.Count - begin;
-                foreach (var (first, last) in Runs) ranges.Add(new MeshLodRange((uint)at[first], (uint)(at[last + 1] - at[first])));
-            }
-        }
 
         /// <summary>Uploads the last result. The mesh keeps no copy in main memory.</summary>
         public static Mesh Upload(string name)
@@ -489,12 +428,13 @@ namespace Blockiverse.Gameplay
             const MeshUpdateFlags quiet = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds;
             mesh.SetVertexBufferParams(vertices.Count, Layout);
             mesh.SetVertexBufferData(vertices, 0, 0, vertices.Count, 0, quiet);
+            // Each surface holds its fine triangles, then its coarse ones.
             laidOut.Clear();
-            LayOut(false);
-            groundRanges.Clear();
-            groundRanges.AddRange(ranges);
+            laidOut.AddRange(solid);
+            if (hasCoarse) laidOut.AddRange(coarseSolid);
             int ground = laidOut.Count;
-            LayOut(true);
+            laidOut.AddRange(water);
+            if (hasCoarse) laidOut.AddRange(coarseWater);
             int wet = laidOut.Count - ground;
             mesh.SetIndexBufferParams(laidOut.Count, IndexFormat.UInt16);
             mesh.SetIndexBufferData(laidOut, 0, 0, laidOut.Count, quiet);
@@ -505,12 +445,21 @@ namespace Blockiverse.Gameplay
             int slot = 0;
             if (ground > 0) mesh.SetSubMesh(slot++, new SubMeshDescriptor(0, ground) { bounds = bounds, vertexCount = vertices.Count }, quiet);
             if (wet > 0) mesh.SetSubMesh(slot, new SubMeshDescriptor(ground, wet) { bounds = bounds, vertexCount = vertices.Count }, quiet);
-            mesh.lodCount = ranges.Count;
-            if (ground > 0) mesh.SetLods(groundRanges, 0, quiet);
-            if (wet > 0) mesh.SetLods(ranges, slot, quiet);
+            if (hasCoarse)
+            {
+                mesh.lodCount = 2;
+                if (ground > 0) SetLods(0, solid.Count, ground);
+                if (wet > 0) SetLods(slot, water.Count, wet);
+            }
             mesh.bounds = bounds;
             mesh.UploadMeshData(markNoLongerReadable: true);
             return mesh;
+
+            void SetLods(int part, int fine, int all)
+            {
+                mesh.SetLod(part, Fine, new MeshLodRange(0, (uint)fine), quiet);
+                mesh.SetLod(part, Coarse, new MeshLodRange((uint)fine, (uint)(all - fine)), quiet);
+            }
         }
 
         // Family travels as a signed byte. The shader multiplies it back.

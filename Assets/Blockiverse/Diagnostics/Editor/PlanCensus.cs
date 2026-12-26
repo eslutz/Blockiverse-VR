@@ -137,9 +137,9 @@ namespace Blockiverse.Editor.Diagnostics
                         FullDraws = Math.Sign(dryT) + Math.Sign(wetT) + Math.Sign(solid.CutoutTriangleCount) + Math.Sign(solid.GlassTriangleCount) + 2 * Math.Sign(fluid.TriangleCount) };
                     FineTime.Start(); DistantChunkMesh.Build(world, registry, chunk, solid, fluid); FineTime.Stop();
                     BothTime.Start(); c.FarOk = DistantChunkMesh.Build(world, registry, chunk, solid, fluid, coarse: true); BothTime.Stop(); built++;
-                    if (c.FarOk) { c.Away = Away(DistantChunkMesh.SolidIndices, box, eye) + Away(DistantChunkMesh.WaterIndices, box, eye); for (int f = 0; f < 7; f++) foreach (bool wet in new[] { false, true })
+                    if (c.FarOk) { c.Away = Away(DistantChunkMesh.SolidIndices, box, eye) + Away(DistantChunkMesh.WaterIndices, box, eye); foreach (bool wet in new[] { false, true })
                     {
-                        var part = DistantChunkMesh.CoarseIndices(wet, f);
+                        var part = wet ? DistantChunkMesh.CoarseWaterIndices : DistantChunkMesh.CoarseSolidIndices;
                         c.Coarse += part.Count / 3; c.CoarseAway += Away(part, box, eye);
                         int fine = 0; foreach (int i in DistantChunkMesh.SolidIndices) fine = Mathf.Max(fine, i + 1); foreach (int i in DistantChunkMesh.WaterIndices) fine = Mathf.Max(fine, i + 1);
                         for (int i = 0; i < part.Count; i += 3) if (part[i] < fine)

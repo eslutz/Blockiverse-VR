@@ -31,7 +31,7 @@ namespace Blockiverse.Gameplay
                 foreach (var pair in chunkTargets)
                 {
                     if (pair.Value != null) pair.Value.Coarse = false;
-                    ShowOrHide(pair.Key, pair.Value, force: false);
+                    ShowOrHide(pair.Key, pair.Value, force: true);
                 }
             }
         }
@@ -126,13 +126,8 @@ namespace Blockiverse.Gameplay
             int coarseLimit = target.Coarse ? coarseChunks - 1 : coarseChunks;
             bool coarse = distant && target.HasCoarse && ChunksAway(chunk, eyeLow) >= coarseLimit * coarseLimit;
             plantsHidden |= coarse;
-            if (distant && !hidden)
-            {
-                // The eye can straddle a border. It then counts as inside, which shows both sides.
-                int x = eyeLow.x > chunk.X ? 1 : eyeHigh.x < chunk.X ? -1 : 0, z = eyeLow.z > chunk.Z ? 1 : eyeHigh.z < chunk.Z ? -1 : 0;
-                int lod = DistantChunkMesh.Lod(x, z, coarse);
-                if (force || lod != target.DistantLod) target.DistantRenderer.forceMeshLod = (short)(target.DistantLod = lod);
-            }
+            if ((force || coarse != target.Coarse) && target.DistantRenderer != null)
+                target.DistantRenderer.forceMeshLod = (short)(coarse ? DistantChunkMesh.Coarse : DistantChunkMesh.Fine);
             target.Coarse = coarse;
             if (force || hidden != target.SurfaceHidden || distant != target.Distant)
             {
@@ -183,7 +178,7 @@ namespace Blockiverse.Gameplay
                 renderer.receiveShadows = false;
                 renderer.forceRenderingOff = true;
                 // Never left to Unity, which would choose by size on the screen.
-                renderer.forceMeshLod = (short)(target.DistantLod = DistantChunkMesh.Whole);
+                renderer.forceMeshLod = DistantChunkMesh.Fine;
             }
             renderer.GetComponent<MeshFilter>().sharedMesh = DistantChunkMesh.Upload($"Chunk {chunk} Distant");
             wantedMaterialScratch.Clear();

@@ -153,67 +153,6 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        // From wherever one looks at a far chunk, its Mesh LOD holds each face turned to the eye once.
-        [Test]
-        public void EveryViewHoldsEachFaceTurnedToIt()
-        {
-            var world = new SurvivalTerrainPreset(Registry, WorldGenerationSettings.CreateSurvivalTerrain(64, 128, 64, 16, 6401)).GenerateNewWorld();
-            var sky = new VoxelSkyLightMap(world, Registry);
-            long all = 0, drawn = 0;
-            for (int y = 2; y < 7; y++) for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++)
-            {
-                var chunk = new ChunkCoordinate(x, y, z);
-                if (world.IsChunkEmpty(chunk)) continue;
-                var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _, sky);
-                Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid, coarse: true), Is.True);
-                if (DistantChunkMesh.Vertices.Count == 0) continue;
-                Assert.That(DistantChunkMesh.HasCoarse, Is.True);
-                var mesh = Make(DistantChunkMesh.Upload("Test"));
-                Assert.That(mesh.lodCount, Is.EqualTo(18));
-                var v = DistantChunkMesh.Vertices;
-                var index = DistantChunkMesh.UploadedIndices;
-                for (int part = 0; part < mesh.subMeshCount; part++)
-                foreach (bool coarse in new[] { false, true })
-                {
-                    int start = mesh.GetSubMesh(part).indexStart;
-                    var whole = Triangles(DistantChunkMesh.Whole + (coarse ? 9 : 0));
-                    Assert.That(whole.Distinct().Count(), Is.EqualTo(whole.Count), "No face twice.");
-                    for (int ez = -1; ez <= 1; ez++) for (int ex = -1; ex <= 1; ex++)
-                    {
-                        if (ex == 0 && ez == 0) continue;
-                        var seen = Triangles(DistantChunkMesh.Lod(ex, ez, coarse));
-                        Assert.That(seen.Distinct().Count(), Is.EqualTo(seen.Count), "No face twice.");
-                        var set = new HashSet<(int, int, int)>(seen);
-                        Assert.That(set.IsSubsetOf(whole), Is.True);
-                        all += whole.Count;
-                        drawn += seen.Count;
-                        // At the near and the far end of that side, low and high.
-                        foreach (float step in new[] { .05f, 20 }) foreach (float height in new[] { 2f, 126 })
-                        {
-                            var eye = new Vector3(Along(x, ex, step), height, Along(z, ez, step));
-                            foreach (var t in whole)
-                            {
-                                Vector3 a = v[t.Item1].Position, n = Vector3.Cross(v[t.Item2].Position - a, v[t.Item3].Position - a);
-                                if (Vector3.Dot(n, eye - a) > 0) Assert.That(set.Contains(t), Is.True, $"{chunk} from {ex},{ez}");
-                            }
-                        }
-                    }
-
-                    List<(int, int, int)> Triangles(int lod)
-                    {
-                        var range = mesh.GetLod(part, lod);
-                        var found = new List<(int, int, int)>();
-                        for (int i = start + (int)range.indexStart; i < start + range.indexStart + range.indexCount; i += 3) found.Add((index[i], index[i + 1], index[i + 2]));
-                        return found;
-                    }
-                }
-            }
-            TestContext.WriteLine($"{drawn} of {all} triangles drawn");
-            Assert.That(drawn, Is.LessThan(all * .85f));
-
-            static float Along(int chunk, int side, float step) => side < 0 ? chunk * 16 - step : side > 0 ? chunk * 16 + 16 + step : chunk * 16 + 8;
-        }
-
         // No sight line may slip between a coarse chunk and the fine one beside it.
         [Test]
         public void TheCoarsePictureCoversEveryBlockOfTheFineOne()
@@ -231,18 +170,33 @@ namespace Blockiverse.Tests.EditMode
                 if (world.IsChunkEmpty(chunk)) continue;
                 var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _, sky);
                 DistantChunkMesh.Build(world, Registry, chunk, full, fluid, coarse: true);
+                if (DistantChunkMesh.HasCoarse)
+                {
+                    var mesh = Make(DistantChunkMesh.Upload("Test"));
+                    Assert.That(mesh.lodCount, Is.EqualTo(2));
+                    long inFine = 0, inCoarse = 0;
+                    for (int part = 0; part < mesh.subMeshCount; part++)
+                    {
+                        inFine += mesh.GetLod(part, DistantChunkMesh.Fine).indexCount;
+                        inCoarse += mesh.GetLod(part, DistantChunkMesh.Coarse).indexCount;
+                    }
+                    Assert.That(inFine, Is.EqualTo(DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count));
+                    Assert.That(inCoarse, Is.EqualTo(DistantChunkMesh.CoarseSolidIndices.Count + DistantChunkMesh.CoarseWaterIndices.Count));
+                }
                 fine += (DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count) / 3;
                 // Areas of the coarse surface by plane, as cells of two blocks.
                 var shown = new HashSet<(int, int, int, int)>();
                 var shaped = new HashSet<(int, int, int)>();
-                for (int face = 0; face < 7; face++) foreach (bool wet in new[] { false, true })
+                foreach (bool wet in new[] { false, true })
                 {
-                    var list = DistantChunkMesh.CoarseIndices(wet, face);
+                    var list = wet ? DistantChunkMesh.CoarseWaterIndices : DistantChunkMesh.CoarseSolidIndices;
                     coarse += list.Count / 3;
                     int firstCoarse = DistantChunkMesh.SolidIndices.Concat(DistantChunkMesh.WaterIndices).Select(i => i + 1).DefaultIfEmpty(0).Max();
                     for (int i = 0; i < list.Count; i += 6)
                     {
                         if (list[i] < firstCoarse) { shaped.Add((list[i], list[i + 1], list[i + 2])); i -= 3; continue; }
+                        var turned = DistantChunkMesh.Vertices[list[i]];
+                        int face = turned.Nx > 0 ? 0 : turned.Nx < 0 ? 1 : turned.Ny > 0 ? 2 : turned.Ny < 0 ? 3 : turned.Nz > 0 ? 4 : 5;
                         Vector3 low = Vector3.one * 1e9f, high = -low;
                         for (int k = i; k < i + 6; k++) { low = Vector3.Min(low, DistantChunkMesh.Vertices[list[k]].Position); high = Vector3.Max(high, DistantChunkMesh.Vertices[list[k]].Position); }
                         var a = Vector3Int.RoundToInt((low - new Vector3(x, y, z) * 16) / 2);
@@ -327,6 +281,7 @@ namespace Blockiverse.Tests.EditMode
             terrain.Configure(world, Registry, Atlas(), -1, localViewer: head);
             terrain.UpdateVisibility();
             for (int x = 0; x < 24; x++) Assert.That(terrain.IsCoarse(new ChunkCoordinate(x, 0, 0)), Is.EqualTo(x >= 18), "Column " + x);
+            Pictures();
             var plants = terrain.transform.Find("Chunk 23,0,0/Foliage").GetComponent<MeshRenderer>();
             Assert.That(plants.forceRenderingOff, Is.True, "A coarse block may cover them.");
             Move(1.5f);
@@ -344,14 +299,24 @@ namespace Blockiverse.Tests.EditMode
                 terrain.CoarseChunks = from;
                 Assert.That(terrain.IsCoarse(new ChunkCoordinate(8 + from, 0, 0)), Is.EqualTo(8 + from < 24), "From " + from);
                 Assert.That(terrain.IsCoarse(new ChunkCoordinate(7 + from, 0, 0)), Is.False, "From " + from);
+                Pictures();
             }
-            foreach (var far in terrain.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Distant"))
-                Assert.That(far.forceMeshLod, Is.GreaterThanOrEqualTo((short)0), "Never left to Unity.");
 
             void Move(float chunks)
             {
                 head.position = new Vector3(chunks * 16, 6, 8);
                 terrain.UpdateVisibility();
+                Pictures();
+            }
+
+            // Every far mesh shows the picture its chunk asks for. It is never left to Unity.
+            void Pictures()
+            {
+                foreach (var far in terrain.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Distant"))
+                {
+                    int x = int.Parse(far.transform.parent.name.Substring(6).Split(',')[0]);
+                    Assert.That((int)far.forceMeshLod, Is.EqualTo(terrain.IsCoarse(new ChunkCoordinate(x, 0, 0)) ? DistantChunkMesh.Coarse : DistantChunkMesh.Fine), "Picture " + x);
+                }
             }
         }
 

@@ -1188,7 +1188,6 @@ namespace Blockiverse.Gameplay
         internal bool Distant { get; set; }
         internal bool HasCoarse { get; set; }
         internal bool Coarse { get; set; }
-        internal int DistantLod { get; set; }
         internal bool SurfaceHidden { get; set; }
         internal bool FoliageHidden { get; set; }
         // Rebuilt while nobody was near enough to touch it.

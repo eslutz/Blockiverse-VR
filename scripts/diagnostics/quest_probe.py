@@ -4,6 +4,8 @@ Usage: quest_probe.py <folder> <label>...
 Reads <label>.log and <label>.json as written by quest-measure.sh. The headset runtime logs the
 app's GPU time once a second. Each look keeps the readings that start 2.5 s after it began, so a
 reading that covers the previous look is left out.
+The headset changes its GPU speed level by itself. "at L4" is the time scaled to level 4 by the
+levels' clocks, so looks that ran at different levels can be compared.
 """
 import datetime as D
 import json
@@ -11,6 +13,7 @@ import re
 import statistics
 import sys
 
+MHZ = {"2": 456, "3": 492, "4": 545, "5": 599}
 folder = sys.argv[1] + "/"
 for label in sys.argv[2:]:
     receipt = json.load(open(folder + label + ".json", encoding="utf-8"))
@@ -35,11 +38,13 @@ for label in sys.argv[2:]:
         used = [row for row in rows if start + D.timedelta(seconds=2.5) <= row[0] <= end]
         if name not in legs or not used:
             continue
-        gpu = [row[1] for row in used]
+        gpu = [row[1] * MHZ.get(row[2], 545) / 545 for row in used]
         middle = statistics.median(gpu)
         view = name.split("/")[0]
         if name.endswith("/shipped"):
             base[view] = middle
         change = f"{middle - base[view]:+6.2f}" if view in base else "      "
-        print(f"{name:26} GPU {middle:5.2f} ms {change} (n={len(gpu)}, {min(gpu):.2f} to {max(gpu):.2f}) "
-              f"fps {legs[name]['fps']:5.1f} level {max(row[2] for row in used)}")
+        print(f"{name:26} GPU at L4 {middle:5.2f} ms {change} (n={len(gpu)}, {min(gpu):.2f} to {max(gpu):.2f}) "
+              f"fps {legs[name]['fps']:5.1f} levels {''.join(sorted({row[2] for row in used}))}"
+              + (f" scale {legs[name]['viewportScale']['p50']:.2f} lowest {legs[name]['lowestViewportScale']:.2f}"
+                 if "lowestViewportScale" in legs[name] else ""))
