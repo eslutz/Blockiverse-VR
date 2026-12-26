@@ -35,6 +35,9 @@ installed() { q sha256sum "$(q pm path "$1" | sed 's/package://')" | cut -d' ' -
 others() { for p in $(q pm list packages | sed 's/package://' | grep "^$FAMILY" | grep -vx "$P" | sort); do echo "$p $(installed "$p")"; done; }
 state() { echo "== $1 $(date +%T)"; q dumpsys vrpowermanager | grep -E '^State:|Virtual prox|LastEvent'
   q dumpsys battery | grep -E ' level| temperature'; q dumpsys thermalservice | grep -m1 'Thermal Status'; }
+# The last change of tracking mode the headset remembers, but only while it is following its map.
+tracking() { q dumpsys tracking | awk '/^MapTrackingStatus : MapTracking$/ { map = 1 }
+  match($0, /HMD tracking [36]DoF -> [36]DoF/) { last = tolower(substr($0, RSTART + RLENGTH - 4, 4)) } END { if (map) print last }'; }
 route() { pwsh -NoProfile -File "$(native "$ROOT/scripts/unity/quest-review-route.ps1")" "$@" -AdbPath "$ADB" -Serial "$SERIAL"; }
 LOGPID=
 finish() {
@@ -64,6 +67,8 @@ while [ $((SECONDS - began)) -lt "$READY" ]; do
   sleep 5
   message=$(q "dumpsys activity activities | grep topResumedActivity" | grep -oE 'GuardianDialogActivity|LaunchCheck[A-Za-z0-9]*' | sort -u | tr '\n' ' ')
   dof=$("$ADB" -s "$SERIAL" logcat -d -T "$SINCE" </dev/null 2>/dev/null | tr -d '\r' | grep -oE 'HMD Tracking switching to [36]dof' | tail -1)
+  # A headset that is still awake from the run before never switches, so it logs nothing. Ask it.
+  [ -n "$dof" ] || dof=$(tracking)
   if [ -z "$message" ] && [ "${dof##* }" = 6dof ]; then ok=$((ok + 1)); [ $ok -ge 3 ] && break; else ok=0; fi
 done
 echo "Ready check $((SECONDS - began)) s: tracking '${dof##* }', message '${message:-none}'"
