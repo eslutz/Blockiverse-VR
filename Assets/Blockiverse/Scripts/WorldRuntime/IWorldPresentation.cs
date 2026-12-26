@@ -27,6 +27,9 @@ namespace Blockiverse.Gameplay
         // The sky, music and simulation must advance on the same timeline.
         WorldTimeClock LightingClock { get; }
 
+        // True while the world simulates a tick. Its changes are drawn over the next frames.
+        void SetSimulating(bool simulating);
+
         // Binds the presentation to a world. The sky map is supplied by the simulation rather than
         // built here: sky occlusion is a simulation input (crop growth, cave detection), so the
         // manager owns it and both sides read the same instance instead of two that can drift.

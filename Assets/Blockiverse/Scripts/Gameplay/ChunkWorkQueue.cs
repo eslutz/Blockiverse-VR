@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Blockiverse.Voxel;
 using UnityEngine.Pool;
@@ -16,6 +17,18 @@ namespace Blockiverse.Gameplay
 
         public int Count => pending.Count;
         public bool HasPriority => priority.Count > 0;
+        public bool Contains(ChunkCoordinate chunk) => pending.ContainsKey(chunk);
+
+        // The longest waiting chunk that fits.
+        public bool TryFirst(Predicate<ChunkCoordinate> fits, out ChunkCoordinate chunk)
+        {
+            for (var node = priority.First; node != null; node = node.Next)
+                if (fits(chunk = node.Value)) return true;
+            for (var node = regular.First; node != null; node = node.Next)
+                if (fits(chunk = node.Value)) return true;
+            chunk = default;
+            return false;
+        }
 
         public bool Enqueue(ChunkCoordinate chunk, bool prioritize = false)
         {

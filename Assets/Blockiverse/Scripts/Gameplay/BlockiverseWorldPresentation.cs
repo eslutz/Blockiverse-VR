@@ -339,6 +339,12 @@ namespace Blockiverse.Gameplay
                 worldRenderer.FrontierColumnUnloaded(chunkX, chunkZ);
         }
 
+        public void SetSimulating(bool simulating)
+        {
+            if (worldRenderer != null)
+                worldRenderer.SetSimulating(simulating);
+        }
+
         public void RebuildDirty()
         {
             if (worldRenderer != null)

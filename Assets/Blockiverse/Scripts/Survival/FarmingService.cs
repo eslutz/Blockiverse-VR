@@ -211,10 +211,19 @@ namespace Blockiverse.Survival
         // Horizontal/vertical reach of the tended-soil freshwater check (§11.1).
         public const int TillWaterHorizontalReach = 4;
         public const int TillWaterVerticalReach = 1;
+        static readonly HashSet<BlockId> FreshwaterBlocks = new() { BlockRegistry.Freshwater, BlockRegistry.FreshwaterFlow };
 
         // Scans the §11.1 reach box around the soil cell for freshwater (source or flowing).
         public static bool HasFreshwaterNearby(VoxelWorld world, BlockPosition position)
         {
+            // Most places have no water in any section the box touches.
+            bool any = false;
+            for (int y = position.Y - TillWaterVerticalReach >> 4; !any && y <= position.Y + TillWaterVerticalReach >> 4; y++)
+            for (int z = position.Z - TillWaterHorizontalReach >> 4; !any && z <= position.Z + TillWaterHorizontalReach >> 4; z++)
+            for (int x = position.X - TillWaterHorizontalReach >> 4; !any && x <= position.X + TillWaterHorizontalReach >> 4; x++)
+                any = world.SectionMayHold(x, y, z, FreshwaterBlocks);
+            if (!any) return false;
+
             for (int dy = -TillWaterVerticalReach; dy <= TillWaterVerticalReach; dy++)
             {
                 for (int dz = -TillWaterHorizontalReach; dz <= TillWaterHorizontalReach; dz++)
@@ -317,13 +326,42 @@ namespace Blockiverse.Survival
             long worldTick,
             Func<BlockPosition, CropGrowthConditions> conditions = null)
         {
+            conditions ??= _ => CropGrowthConditions.Favorable;
+            SweepGrowth(world, worldTick, (pos, profile, roll) =>
+            {
+                CropGrowthConditions cond = conditions(pos);
+                double chance = cond.LightLevel >= profile.MinLight && cond.SoilMoist
+                    ? profile.BaseGrowthChance * cond.BiomeModifier
+                    : profile.BaseGrowthChance * UnfavorableGrowthMultiplier;
+                return roll < chance;
+            });
+        }
+
+        /// <summary>
+        /// Growth from the crop's own surroundings: the given light, and freshwater near its soil.
+        /// The same result as asking for both first, but most rolls are high or low enough to
+        /// decide alone, and water is only looked for where the light is good.
+        /// </summary>
+        public void TickGrowth(VoxelWorld world, long worldTick, Func<BlockPosition, int> lightLevel)
+        {
+            if (lightLevel == null) throw new ArgumentNullException(nameof(lightLevel));
+            SweepGrowth(world, worldTick, (pos, profile, roll) =>
+            {
+                if (roll < (double)(profile.BaseGrowthChance * UnfavorableGrowthMultiplier)) return true;
+                if (roll >= profile.BaseGrowthChance || lightLevel(pos) < profile.MinLight) return false;
+                var soil = new BlockPosition(pos.X, pos.Y - 1, pos.Z);
+                return world.Contains(soil) && HasFreshwaterNearby(world, soil);
+            });
+        }
+
+        void SweepGrowth(VoxelWorld world, long worldTick, Func<BlockPosition, CropGrowthProfile, double, bool> grows)
+        {
             if (!deterministicRollsConfigured)
                 throw new InvalidOperationException(
                     "Deterministic growth requires ConfigureDeterministicGrowth(worldSeed) first.");
             if (worldTick < 0 || trackedCrops.Count == 0)
                 return;
 
-            conditions ??= _ => CropGrowthConditions.Favorable;
             long currentInterval = worldTick / world.GrowthIntervalTicks;
 
             // Anchor crops tracked since the last tick: growth begins at the next boundary after
@@ -371,13 +409,7 @@ namespace Blockiverse.Survival
                     if (!NextGrowthStage.TryGetValue(current, out BlockId next))
                         break;
 
-                    CropGrowthProfile profile = ProfilesByStage[current];
-                    CropGrowthConditions cond = conditions(pos);
-                    double chance = cond.LightLevel >= profile.MinLight && cond.SoilMoist
-                        ? profile.BaseGrowthChance * cond.BiomeModifier
-                        : profile.BaseGrowthChance * UnfavorableGrowthMultiplier;
-
-                    if (DeterministicRoll(pos, current, interval) < chance)
+                    if (grows(pos, ProfilesByStage[current], DeterministicRoll(pos, current, interval)))
                     {
                         current = next;
                         world.SetBlock(pos, current);

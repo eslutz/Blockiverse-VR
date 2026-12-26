@@ -983,8 +983,22 @@ namespace Blockiverse.Gameplay
 
         public void MarkDirty(ChunkCoordinate chunk) => Request(chunk, false);
         internal void MarkInitial(ChunkCoordinate chunk) => Request(chunk, true);
+
+        // Chunks only the world itself changed: growth, falling leaves, flowing water. Nobody waits
+        // for those, so they may take a few frames. An edit to such a chunk takes it out again.
+        readonly HashSet<ChunkCoordinate> unhurried = new();
+        /// <summary>Set while the world simulates a tick.</summary>
+        internal bool Simulating { get; set; }
+        internal bool IsUnhurried(ChunkCoordinate chunk) => unhurried.Contains(chunk);
+
         void Request(ChunkCoordinate chunk, bool initial)
         {
+            if (Simulating)
+            {
+                if (!dirtyChunks.Contains(chunk)) unhurried.Add(chunk);
+            }
+            // In line with the rest of the edit, whose own chunk comes first.
+            else if (unhurried.Remove(chunk)) dirtyChunks.Remove(chunk);
             if (dirtyChunks.Enqueue(chunk, initial)) State(chunk).Requested = ++revision;
         }
 
@@ -1019,6 +1033,7 @@ namespace Blockiverse.Gameplay
         // again. Returns true if the chunk was queued.
         public bool ClearDirty(ChunkCoordinate chunk)
         {
+            unhurried.Remove(chunk);
             if (!dirtyChunks.Remove(chunk)) return false;
             State(chunk).Requested = 0;
             return true;
@@ -1073,10 +1088,24 @@ namespace Blockiverse.Gameplay
             return chunk;
         }
 
-        internal ChunkCoordinate PeekNext(ChunkCoordinate? viewer)
+        /// <summary>Whether something the player changed nearby waits among growth or water.</summary>
+        internal bool EditWaits(ChunkCoordinate? viewer, int direct, out ChunkCoordinate edited)
+        {
+            edited = default;
+            return unhurried.Count > 0 && viewer is ChunkCoordinate eye && dirtyChunks.TryFirst(c => !unhurried.Contains(c) &&
+                Math.Abs(c.X - eye.X) <= direct && Math.Abs(c.Z - eye.Z) <= direct, out edited);
+        }
+
+        internal ChunkCoordinate PeekNext(ChunkCoordinate? viewer, int direct = 0)
         {
             var next = dirtyChunks.Peek(viewer);
-            return SupportFirst(next, State(next).Requested);
+            // What the player did nearby never waits behind growth or water.
+            bool edit = EditWaits(viewer, direct, out var edited);
+            if (edit) next = edited;
+            next = SupportFirst(next, State(next).Requested);
+            // What an edit stands on is as urgent as the edit.
+            if (edit) unhurried.Remove(next);
+            return next;
         }
 
         internal ChunkCoordinate TakeNext(ChunkCoordinate? viewer)

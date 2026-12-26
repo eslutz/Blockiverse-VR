@@ -637,6 +637,21 @@ namespace Blockiverse.Voxel
             CollectStored(stored, sectionX, sectionY, sectionZ, targets, results);
         }
 
+        /// <summary>
+        /// False if no block of the live world in one 16-block section is any of
+        /// <paramref name="targets"/> (air excluded). True can also mean there used to be one.
+        /// Reads the section's list of kinds, not its cells.
+        /// </summary>
+        public bool SectionMayHold(int sectionX, int sectionY, int sectionZ, ISet<BlockId> targets)
+        {
+            if (sectionY < 0 || sectionY >= chunksY) return false;
+            bool core = sectionX >= 0 && sectionX < chunksX && sectionZ >= 0 && sectionZ < chunksZ;
+            var stored = core ? chunks[ChunkIndex(sectionX, sectionY, sectionZ)] : Column(sectionX, sectionZ)?[sectionY];
+            for (int i = 0; stored != null && i < stored.Count; i++)
+                if (targets.Contains(stored.Palette[i])) return true;
+            return false;
+        }
+
         void CollectStored(Chunk chunk, int cx, int cy, int cz, ISet<BlockId> targets, ICollection<BlockPosition> results)
         {
             if (chunk == null) return;

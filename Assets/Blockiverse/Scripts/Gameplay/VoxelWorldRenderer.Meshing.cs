@@ -45,7 +45,16 @@ namespace Blockiverse.Gameplay
         // Without a head there is no telling what is near.
         bool BuildsInBackground(ChunkCoordinate chunk, ChunkCoordinate? eye) =>
             Application.isPlaying && sightlines != null && eye is ChunkCoordinate near &&
-            !Within(chunk, near, DirectChunks) && !world.IsChunkEmpty(chunk);
+            (!Within(chunk, near, DirectChunks) || rebuildQueue.IsUnhurried(chunk)) && !world.IsChunkEmpty(chunk);
+
+        /// <summary>
+        /// Brackets a tick of the world. What it changes is drawn over the next frames, near the
+        /// player too, while the player's own edits stay immediate.
+        /// </summary>
+        public void SetSimulating(bool simulating)
+        {
+            if (rebuildQueue != null) rebuildQueue.Simulating = simulating;
+        }
 
         void StartBuild(ChunkCoordinate chunk, bool initial)
         {

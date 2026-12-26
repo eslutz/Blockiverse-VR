@@ -340,6 +340,68 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        // Plants grow all around the player in one tick of the world.
+        void Grow(int round)
+        {
+            terrain.SetSimulating(true);
+            for (int x = 1; x < 48; x += 4)
+            for (int z = 1; z < Depth; z += 4)
+                world.SetBlock(new BlockPosition(x, 27, z), round % 2 == 0 ? BlockRegistry.Berrybush : BlockRegistry.Berrybush_S1);
+            terrain.SetSimulating(false);
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator GrowthAroundThePlayerIsMadeOnWorkersAndEndsExact()
+        {
+            Build();
+            yield return Settle();
+            for (int round = 0; round < 4; round++)
+            {
+                Grow(round);
+                int queued = terrain.PendingVisualRebuildCount, made = 0;
+                Assert.That(queued, Is.GreaterThan(8));
+                for (int frame = 0; Pending && frame < 3000; frame++)
+                {
+                    yield return null;
+                    if (terrain.BuildingChunkCount > 0) made++;
+                }
+                Assert.That(made, Is.GreaterThan(3), "Round " + round);
+                AssertCurrent("Round " + round);
+            }
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator ThePlayersEditGoesAheadOfGrowth()
+        {
+            Build();
+            yield return Settle();
+            // How long the same edit takes with nothing else to do.
+            int alone = 0;
+            for (int round = -2; round < 6; round++)
+            {
+                if (round >= 0)
+                {
+                    Grow(round);
+                    for (int frame = 0; frame < round % 3; frame++) yield return null;
+                    Assert.That(terrain.PendingVisualRebuildCount, Is.GreaterThan(5), "Setup, round " + round);
+                }
+                // Two columns away, above plants that grew.
+                var at = new BlockPosition(36, 34 + round, 36);
+                world.SetBlock(at, BlockRegistry.Graystone);
+                terrain.RebuildDirty();
+                int frames = 0;
+                while (!Shows(at) && frames++ < 200) yield return null;
+                Assert.That(Shows(at), Is.True, "Round " + round);
+                TestContext.WriteLine($"Round {round}: {frames} frames, {terrain.PendingVisualRebuildCount} chunks still waiting");
+                if (round < 0) alone = Mathf.Max(alone, frames);
+                else Assert.That(frames, Is.LessThanOrEqualTo(alone + 2), "Round " + round);
+                yield return Settle();
+                AssertCurrent("Round " + round);
+            }
+        }
+
         [UnityTest]
         [Timeout(120000)]
         public IEnumerator ALandingInTerrainThatIsStillBeingMadeIsSolid()

@@ -808,33 +808,28 @@ namespace Blockiverse.Gameplay
             {
                 // A client mirrors the host's frontier instead of simulating it (ADR 0013).
                 World.SimulatesFrontier = authoritySync == null || authoritySync.CurrentBoundary.CanCommitMutations;
-                using (LeafDecayMarker.Auto()) vegetationService?.TickLeafDecay(World, ticks);
-                vegetationService?.TickSapling(World, ticks);
-                vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
-                farmingService?.TickGrowth(World, CurrentWorldTick, ResolveCropGrowthConditions);
-                farmingService?.TickRegrowth(World, ticks);
-                fluidFlowService?.Tick(World, CurrentWorldTick);
-
-                // World-sim mutations only mark chunks dirty; repaint them here so growth and
-                // flow are visible without waiting for a player edit to trigger a rebuild.
-                Presentation?.RebuildDirty();
+                var presentation = Presentation;
+                presentation?.SetSimulating(true);
+                try
+                {
+                    using (LeafDecayMarker.Auto()) vegetationService?.TickLeafDecay(World, ticks);
+                    vegetationService?.TickSapling(World, ticks);
+                    vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
+                    farmingService?.TickGrowth(World, CurrentWorldTick, ResolveCropLight);
+                    farmingService?.TickRegrowth(World, ticks);
+                    fluidFlowService?.Tick(World, CurrentWorldTick);
+                }
+                finally { presentation?.SetSimulating(false); }
+                // These changes only mark chunks. The renderer draws them from its own frame update.
             }
         }
 
-        CropGrowthConditions ResolveCropGrowthConditions(BlockPosition cropPosition)
+        int ResolveCropLight(BlockPosition cropPosition)
         {
-            if (World == null)
-                return CropGrowthConditions.Favorable;
-
             BlockRegistry registry = Registry ?? BlockRegistry.Default;
             float sampledLight = VoxelLightSampler.SampleAirLight(World, registry, cropPosition, skyLight: SkyLight,
                 simulation: true);
-            int lightLevel = Mathf.RoundToInt(Mathf.Clamp01(sampledLight) * 15.0f);
-
-            var soilPosition = new BlockPosition(cropPosition.X, cropPosition.Y - 1, cropPosition.Z);
-            bool soilMoist = World.Contains(soilPosition) &&
-                             FarmingService.HasFreshwaterNearby(World, soilPosition);
-            return new CropGrowthConditions(lightLevel, soilMoist);
+            return Mathf.RoundToInt(Mathf.Clamp01(sampledLight) * 15.0f);
         }
 
         void OnDestroy()

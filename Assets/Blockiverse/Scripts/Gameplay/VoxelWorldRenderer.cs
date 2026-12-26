@@ -385,16 +385,21 @@ namespace Blockiverse.Gameplay
             int rebuilt = 0;
             if (PendingColliderRebuildCount > 0 && TerrainBudget != null)
                 ProcessPendingColliderRebuilds(1);
-            PublishBuilds();
-            if (rebuildQueue.Count == 0) YieldMeshTurn();
             var focus = ViewerChunk();
+            bool editFirst = rebuildQueue.EditWaits(focus, DirectChunks, out _);
+            if (!editFirst) PublishBuilds();
+            if (rebuildQueue.Count == 0) YieldMeshTurn();
             while (rebuilt < visualBudget && rebuildQueue.Count > 0)
             {
                 bool full = building.Count >= MaxBuilds;
-                var chunk = rebuildQueue.PeekNext(!full && (meshOrder & 3) == 3 ? null : focus);
+                var chunk = rebuildQueue.PeekNext(!full && (meshOrder & 3) == 3 ? null : focus, DirectChunks);
                 bool background = BuildsInBackground(chunk, focus);
                 if (background && full)
                 {
+                    // Finished work has to leave the workers, or nothing would ever move on.
+                    if (editFirst) PublishBuilds();
+                    editFirst = false;
+                    if (building.Count < MaxBuilds) continue;
                     YieldMeshTurn();
                     break;
                 }
@@ -1181,6 +1186,9 @@ namespace Blockiverse.Gameplay
         // Rebuilt while the chunk was close, without a far picture.
         internal bool DistantStale { get; set; }
         internal bool Distant { get; set; }
+        internal bool HasCoarse { get; set; }
+        internal bool Coarse { get; set; }
+        internal int DistantLod { get; set; }
         internal bool SurfaceHidden { get; set; }
         internal bool FoliageHidden { get; set; }
         // Rebuilt while nobody was near enough to touch it.

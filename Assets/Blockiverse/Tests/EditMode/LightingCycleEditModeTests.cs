@@ -1017,8 +1017,8 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void CaveCrystalsLightCropsEnoughForReedsAndBerriesButNotGrain()
         {
-            // Adopting the canonical 7/5 is a deliberate GAMEPLAY change: ResolveCropGrowthConditions
-            // feeds SampleAirLight into CropGrowthConditions.LightLevel and FarmingService gates on
+            // Adopting the canonical 7/5 is a deliberate GAMEPLAY change: ResolveCropLight
+            // feeds SampleAirLight to FarmingService.TickGrowth, which gates on
             // MinLight (grain 8, berry 7, reed 5). This pins how far that reaches so it cannot drift
             // into "grain grows underground" unnoticed.
             BlockRegistry registry = BlockRegistry.CreateDefault();
