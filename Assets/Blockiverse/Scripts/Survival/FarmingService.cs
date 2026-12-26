@@ -211,35 +211,10 @@ namespace Blockiverse.Survival
         // Horizontal/vertical reach of the tended-soil freshwater check (§11.1).
         public const int TillWaterHorizontalReach = 4;
         public const int TillWaterVerticalReach = 1;
-        static readonly HashSet<BlockId> FreshwaterBlocks = new() { BlockRegistry.Freshwater, BlockRegistry.FreshwaterFlow };
 
         // Scans the §11.1 reach box around the soil cell for freshwater (source or flowing).
-        public static bool HasFreshwaterNearby(VoxelWorld world, BlockPosition position)
-        {
-            // Most places have no water in any section the box touches.
-            bool any = false;
-            for (int y = position.Y - TillWaterVerticalReach >> 4; !any && y <= position.Y + TillWaterVerticalReach >> 4; y++)
-            for (int z = position.Z - TillWaterHorizontalReach >> 4; !any && z <= position.Z + TillWaterHorizontalReach >> 4; z++)
-            for (int x = position.X - TillWaterHorizontalReach >> 4; !any && x <= position.X + TillWaterHorizontalReach >> 4; x++)
-                any = world.SectionMayHold(x, y, z, FreshwaterBlocks);
-            if (!any) return false;
-
-            for (int dy = -TillWaterVerticalReach; dy <= TillWaterVerticalReach; dy++)
-            {
-                for (int dz = -TillWaterHorizontalReach; dz <= TillWaterHorizontalReach; dz++)
-                {
-                    for (int dx = -TillWaterHorizontalReach; dx <= TillWaterHorizontalReach; dx++)
-                    {
-                        var cell = new BlockPosition(position.X + dx, position.Y + dy, position.Z + dz);
-                        // ADR 0013: never across the core/frontier seam, which peers load differently.
-                        if (world.SimSees(position, cell) && FluidBlocks.IsFreshwater(world.GetBlock(cell)))
-                            return true;
-                    }
-                }
-            }
-
-            return false;
-        }
+        public static bool HasFreshwaterNearby(VoxelWorld world, BlockPosition position) =>
+            world.SimulationHasFreshwater(position, TillWaterHorizontalReach, TillWaterVerticalReach);
 
         // Converts eligible soil to tended soil (§11.1). When no freshwater is nearby, the action
         // consumes one clean_water_flask from the inventory (the emptied flask returns, §731);
@@ -326,15 +301,7 @@ namespace Blockiverse.Survival
             long worldTick,
             Func<BlockPosition, CropGrowthConditions> conditions = null)
         {
-            conditions ??= _ => CropGrowthConditions.Favorable;
-            SweepGrowth(world, worldTick, (pos, profile, roll) =>
-            {
-                CropGrowthConditions cond = conditions(pos);
-                double chance = cond.LightLevel >= profile.MinLight && cond.SoilMoist
-                    ? profile.BaseGrowthChance * cond.BiomeModifier
-                    : profile.BaseGrowthChance * UnfavorableGrowthMultiplier;
-                return roll < chance;
-            });
+            SweepGrowth(world, worldTick, conditions, null);
         }
 
         /// <summary>
@@ -345,16 +312,13 @@ namespace Blockiverse.Survival
         public void TickGrowth(VoxelWorld world, long worldTick, Func<BlockPosition, int> lightLevel)
         {
             if (lightLevel == null) throw new ArgumentNullException(nameof(lightLevel));
-            SweepGrowth(world, worldTick, (pos, profile, roll) =>
-            {
-                if (roll < (double)(profile.BaseGrowthChance * UnfavorableGrowthMultiplier)) return true;
-                if (roll >= profile.BaseGrowthChance || lightLevel(pos) < profile.MinLight) return false;
-                var soil = new BlockPosition(pos.X, pos.Y - 1, pos.Z);
-                return world.Contains(soil) && HasFreshwaterNearby(world, soil);
-            });
+            SweepGrowth(world, worldTick, null, lightLevel);
         }
 
-        void SweepGrowth(VoxelWorld world, long worldTick, Func<BlockPosition, CropGrowthProfile, double, bool> grows)
+        // Pass the caller's reader through unchanged. Creating a capturing delegate on every
+        // world tick allocated even between growth intervals, when no reader runs at all.
+        void SweepGrowth(VoxelWorld world, long worldTick, Func<BlockPosition, CropGrowthConditions> conditions,
+            Func<BlockPosition, int> lightLevel)
         {
             if (!deterministicRollsConfigured)
                 throw new InvalidOperationException(
@@ -409,7 +373,7 @@ namespace Blockiverse.Survival
                     if (!NextGrowthStage.TryGetValue(current, out BlockId next))
                         break;
 
-                    if (grows(pos, ProfilesByStage[current], DeterministicRoll(pos, current, interval)))
+                    if (Grows(pos, ProfilesByStage[current], DeterministicRoll(pos, current, interval)))
                     {
                         current = next;
                         world.SetBlock(pos, current);
@@ -423,6 +387,24 @@ namespace Blockiverse.Survival
                     trackedCrops.Remove(pos); // matured — stop tracking
                     lastProcessedInterval.Remove(pos);
                 }
+            }
+
+            bool Grows(BlockPosition pos, CropGrowthProfile profile, double roll)
+            {
+                double unfavorable = profile.BaseGrowthChance * UnfavorableGrowthMultiplier;
+                if (lightLevel == null)
+                {
+                    CropGrowthConditions cond = conditions?.Invoke(pos) ?? CropGrowthConditions.Favorable;
+                    double chance = cond.LightLevel >= profile.MinLight && cond.SoilMoist
+                        ? profile.BaseGrowthChance * cond.BiomeModifier
+                        : unfavorable;
+                    return roll < chance;
+                }
+
+                if (roll < unfavorable) return true;
+                if (roll >= profile.BaseGrowthChance || lightLevel(pos) < profile.MinLight) return false;
+                var soil = new BlockPosition(pos.X, pos.Y - 1, pos.Z);
+                return world.Contains(soil) && HasFreshwaterNearby(world, soil);
             }
         }
 

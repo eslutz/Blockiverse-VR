@@ -132,6 +132,50 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [Test]
+        public void IrrigationUsesLiveWaterAfterEditsAndStreamingAtPartialCoreEdges()
+        {
+            var world = new VoxelWorld(new WorldBounds(29, 19, 31), 8, 1);
+            var core = new BlockPosition(28, 18, 30);
+            var edge = new BlockPosition(32, 18, 30);
+            var neighbor = new BlockPosition(33, 17, 32);
+            world.LoadFrontierColumn(2, 1);
+            world.LoadFrontierColumn(2, 2);
+
+            world.SetBlock(core, BlockRegistry.Freshwater);
+            Assert.That(FarmingService.HasFreshwaterNearby(world, core), Is.True);
+            Assert.That(FarmingService.HasFreshwaterNearby(world, edge), Is.False, "across core seam");
+            world.SetBlock(core, BlockRegistry.Brine);
+            world.SetBlock(neighbor, BlockRegistry.FreshwaterFlow);
+            Assert.That(FarmingService.HasFreshwaterNearby(world, edge), Is.True);
+            Assert.That(FarmingService.HasFreshwaterNearby(world, core), Is.False, "stale freshwater palette");
+            world.UnloadFrontierColumn(2, 2);
+            Assert.That(FarmingService.HasFreshwaterNearby(world, edge), Is.False, "unloaded water");
+            world.LoadFrontierColumn(2, 2);
+            world.SetBlock(neighbor, BlockRegistry.Freshwater);
+            Assert.That(FarmingService.HasFreshwaterNearby(world, edge), Is.True);
+            world.SetBlock(neighbor, BlockRegistry.Air);
+            Assert.That(FarmingService.HasFreshwaterNearby(world, edge), Is.False, "removed water");
+        }
+
+        [Test]
+        public void TicksBetweenGrowthChecksReuseTheLightReaderWithoutAllocating()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 1);
+            var farm = new FarmingService();
+            farm.ConfigureDeterministicGrowth(world.Seed);
+            var at = new BlockPosition(8, 1, 8);
+            world.SetBlock(at, BlockRegistry.Reedgrass);
+            farm.TrackCrop(at);
+            Func<BlockPosition, int> read = _ => throw new InvalidOperationException("Unexpected light request");
+            farm.TickGrowth(world, 0, read);
+            farm.TickGrowth(world, 1, read);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int tick = 2; tick < world.GrowthIntervalTicks; tick++) farm.TickGrowth(world, tick, read);
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(bytes, Is.Zero);
+        }
+
         // For a reader of the log, not a limit: machines differ too much to assert a time.
         [Test]
         public void ReportTheTimeOfAGrowthCheck()

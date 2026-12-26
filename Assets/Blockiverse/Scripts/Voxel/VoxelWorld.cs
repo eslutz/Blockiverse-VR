@@ -638,17 +638,50 @@ namespace Blockiverse.Voxel
         }
 
         /// <summary>
-        /// False if no block of the live world in one 16-block section is any of
-        /// <paramref name="targets"/> (air excluded). True can also mean there used to be one.
-        /// Reads the section's list of kinds, not its cells.
+        /// Check freshwater in a box with the same visibility as SimSees. Frontier columns
+        /// cannot overlap the core, so each storage section needs just one visibility check.
         /// </summary>
-        public bool SectionMayHold(int sectionX, int sectionY, int sectionZ, ISet<BlockId> targets)
+        public bool SimulationHasFreshwater(BlockPosition center, int horizontalReach, int verticalReach)
         {
-            if (sectionY < 0 || sectionY >= chunksY) return false;
-            bool core = sectionX >= 0 && sectionX < chunksX && sectionZ >= 0 && sectionZ < chunksZ;
-            var stored = core ? chunks[ChunkIndex(sectionX, sectionY, sectionZ)] : Column(sectionX, sectionZ)?[sectionY];
-            for (int i = 0; stored != null && i < stored.Count; i++)
-                if (targets.Contains(stored.Palette[i])) return true;
+            bool core = InCoreColumn(center.X, center.Z);
+            int x0 = center.X - horizontalReach, x1 = center.X + horizontalReach;
+            int z0 = center.Z - horizontalReach, z1 = center.Z + horizontalReach;
+            int y0 = Math.Max(0, center.Y - verticalReach), y1 = Math.Min(Bounds.Height - 1, center.Y + verticalReach);
+            if (core)
+            {
+                x0 = Math.Max(0, x0);
+                x1 = Math.Min(Bounds.Width - 1, x1);
+                z0 = Math.Max(0, z0);
+                z1 = Math.Min(Bounds.Depth - 1, z1);
+            }
+
+            for (int cz = z0 >> Shift; cz <= z1 >> Shift; cz++)
+            for (int cx = x0 >> Shift; cx <= x1 >> Shift; cx++)
+            {
+                var column = core ? null : Column(cx, cz);
+                if (!core && column == null) continue;
+                for (int cy = y0 >> Shift; cy <= y1 >> Shift; cy++)
+                {
+                    var stored = core ? chunks[ChunkIndex(cx, cy, cz)] : column[cy];
+                    if (stored == null) continue;
+                    // A palette can retain kinds removed from the live cells. Its absence is
+                    // conclusive, but a hit must still be checked within the clipped rows.
+                    int i = 0;
+                    while (i < stored.Count && !FluidBlocks.IsFreshwater(stored.Palette[i])) i++;
+                    if (i == stored.Count) continue;
+                    int startX = Math.Max(x0, cx << Shift);
+                    int width = Math.Min(x1, (cx << Shift) + Mask) - startX + 1;
+                    int endY = Math.Min(y1, (cy << Shift) + Mask);
+                    int endZ = Math.Min(z1, (cz << Shift) + Mask);
+                    for (int y = Math.Max(y0, cy << Shift); y <= endY; y++)
+                    for (int z = Math.Max(z0, cz << Shift); z <= endZ; z++)
+                    {
+                        int first = Local(startX, y, z);
+                        for (int cell = first; cell < first + width; cell++)
+                            if (FluidBlocks.IsFreshwater(stored.Get(cell))) return true;
+                    }
+                }
+            }
             return false;
         }
 
