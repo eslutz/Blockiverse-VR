@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections;
+using Blockiverse.WorldGen;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -59,7 +60,7 @@ namespace Blockiverse.Tests.PlayMode
 
         // The whole scenario route on the desktop, in a second world, so a headset session is not the first try.
         [UnityTest, Timeout(600000)]
-        public IEnumerator EveryScenarioRunsInTheConditionsItNames()
+        public IEnumerator EveryScenarioRunsInTheConditionsItNames([Values(6401, 2718)] int seed)
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             string path = System.IO.Path.Combine(Application.temporaryCachePath, "scenarios.json");
@@ -67,9 +68,9 @@ namespace Blockiverse.Tests.PlayMode
             Set("bench", true);
             Set("scenarios", true);
             Set("scenarioSeconds", 3);
-            Set("seed", 2718);
+            Set("seed", seed);
             Set("receiptPath", path);
-            var held = new Dictionary<string, (string weather, float sun, float eye, float turned, int edits, bool world)>();
+            var held = new Dictionary<string, (string weather, float sun, float eye, float turned, int edits, bool world, PrecipitationKind falling)>();
             CreativeWorldManager world = null;
             string running = null;
             float facing = 0;
@@ -104,7 +105,14 @@ namespace Blockiverse.Tests.PlayMode
                         float turned = held.ContainsKey(running) ? before.turned + Mathf.Abs(Mathf.DeltaAngle(facing, head.eulerAngles.y)) : 0;
                         facing = head.eulerAngles.y;
                         held[running] = (world.CurrentWeatherState, world.WorldTimeClock.NormalizedTime, head.position.y, turned,
-                            edits, BlockiverseRuntimeState.AllowWorldInput);
+                            edits, BlockiverseRuntimeState.AllowWorldInput, before.falling);
+                        var sky = Object.FindAnyObjectByType<BlockiverseWeatherVolume>();
+                        if (sky != null && sky.CurrentEmissionRate > 0 && sky.GetComponentsInChildren<ParticleSystem>().Any(p => p.particleCount > 0))
+                        {
+                            var seen = held[running];
+                            seen.falling = sky.ActiveKind;
+                            held[running] = seen;
+                        }
                     }
                     yield return null;
                 }
@@ -117,7 +125,8 @@ namespace Blockiverse.Tests.PlayMode
                 if (route != null) Object.Destroy(route.gameObject);
             }
             foreach (var pair in held) TestContext.WriteLine($"{pair.Key}: {pair.Value}");
-            Assert.That(world.Settings.Seed, Is.EqualTo(2718));
+            Assert.That(world.Settings.Seed, Is.EqualTo(seed));
+            Assert.That((string)Get(Get(route, "report"), "skipped"), Is.Null.Or.Empty);
             Assert.That(held.Keys, Is.EqualTo(BlockiverseReviewRoute.Scenarios), "Each scenario ran, in order.");
             foreach (var (name, now) in held)
             {
@@ -125,6 +134,8 @@ namespace Blockiverse.Tests.PlayMode
                     "blizzard-camp" => "Blizzard", _ => "Clear" }), name);
                 Assert.That(now.sun, Is.EqualTo(name.StartsWith("night") ? .75f : .25f).Within(.02f), name);
                 Assert.That(now.world, Is.EqualTo(name != "pack-open"), name);
+                if (name is "rain-camp" or "storm-new-terrain") Assert.That(now.falling, Is.EqualTo(PrecipitationKind.Rain), name);
+                if (name == "blizzard-camp") Assert.That(now.falling, Is.EqualTo(PrecipitationKind.Snow), name);
                 Assert.That(now.eye < Blockiverse.WorldGen.WorldConstants.SeaLevel, Is.EqualTo(name == "underwater"), name);
                 Assert.That(now.turned, name == "turn-heavy-view" ? Is.GreaterThan(90) : Is.LessThan(5), name);
             }

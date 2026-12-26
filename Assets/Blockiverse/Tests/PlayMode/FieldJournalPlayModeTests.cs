@@ -502,6 +502,68 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        // A56-53: neighbouring tabs, one of them selected, and Close at the far right.
+        static void AssertTabRow(VisualElement root, string close)
+        {
+            var row = root.Q<ToggleButtonGroup>("bv-pack-tabs");
+            var tabs = row.Query<Button>().ToList();
+            Assert.That(tabs, Has.Count.GreaterThan(1));
+            Assert.That(tabs.Count(tab => tab.ClassListContains("hs-button--selected")), Is.EqualTo(1));
+            for (int i = 1; i < tabs.Count; i++)
+                Assert.That(PanelLayout.In(root, tabs[i]).xMin - PanelLayout.In(root, tabs[i - 1]).xMax, Is.InRange(-1f, 20f), tabs[i].name);
+            var end = PanelLayout.In(root, root.Q<Button>(close));
+            Assert.That(end.xMin, Is.GreaterThan(PanelLayout.In(root, tabs[^1]).xMax));
+            Assert.That(end.xMax, Is.GreaterThan(root.layout.width * .9f), close);
+        }
+
+        // A56-38: the drops themselves, not only their sound.
+        [UnityTest]
+        public IEnumerator RainKeepsFallingWhileThePackOpensAndCloses()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Find<BlockiverseMenuController>();
+            var world = Find<CreativeWorldManager>();
+            // The world behind the title has no weather, so start one.
+            menu.ShowTitleScreen();
+            menu.DispatchAction(MenuActions.TitleNewWorld);
+            yield return null;
+            var root = Find<NewWorldScreenController>().Root;
+            root.Q<TextField>("bv-name-field").value = "Rain and pack";
+            root.Q<TextField>("bv-seed-field").value = "2718";
+            menu.DispatchAction(MenuActions.NewWorldCreate);
+            double deadline = Time.realtimeSinceStartupAsDouble + 60d;
+            while ((!BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld) &&
+                   Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Assert.That(BlockiverseRuntimeState.InTitleWorld, Is.False);
+            BlockiverseWeatherVolume sky = null;
+            for (int half = 0; half < 20; half++)
+            {
+                // The world moves on to its own weather, so hold the rain.
+                world.SetWeather(Blockiverse.WorldGen.WeatherState.HeavyRain);
+                yield return new WaitForSeconds(.5f);
+                sky = Find<BlockiverseWeatherVolume>();
+                if (half > 8 && sky != null && sky.CurrentEmissionRate > 0) break;
+            }
+            Assert.That(sky, Is.Not.Null);
+            var drops = sky.GetComponentsInChildren<ParticleSystem>().OrderByDescending(system => system.particleCount).First();
+            int before = drops.particleCount;
+            Assert.That(before, Is.GreaterThan(20), "Fixture precondition: it is raining here.");
+            for (int turn = 0; turn < 4; turn++)
+            {
+                menu.OnMenuPressed();
+                if (turn % 2 == 0) menu.DispatchAction(MenuActions.MenuPack);
+                Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.EqualTo(turn % 2 == 1));
+                for (int frame = 0; frame < 30; frame++)
+                {
+                    yield return null;
+                    Assert.That(sky.CurrentEmissionRate, Is.GreaterThan(0));
+                    Assert.That(drops.particleCount, Is.GreaterThan(before / 2), $"Dry sky, turn {turn} frame {frame}.");
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator PackTabsPreservePlacementAndSharedNeverBecomesTheDefault()
         {
@@ -519,11 +581,13 @@ namespace Blockiverse.Tests.PlayMode
             var craft = Find<CraftingScreenController>();
             var shared = Find<CrateScreenController>();
             Assert.That(items.IsVisible && items.AcceptsInput, Is.True);
+            AssertTabRow(items.Root, "bv-close");
             var at = items.transform.position;
             Dispatch(items.Root.Q<Button>("bv-tab-craft"), NavigationSubmitEvent.GetPooled());
             yield return null;
             Assert.That(craft.IsVisible && craft.AcceptsInput, Is.True);
             Assert.That(craft.transform.position, Is.EqualTo(at));
+            AssertTabRow(craft.Root, "bv-crafting-close");
             sync.RecipePin.Clear();
             craft.Filter(CraftingStation.MendBench, true);
             yield return null;
@@ -543,6 +607,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(shared.IsVisible && shared.AcceptsInput, Is.True);
             Assert.That(shared.transform.position, Is.EqualTo(at));
+            AssertTabRow(shared.Root, "bv-close");
             Dispatch(shared.Root.Q<Button>("bv-tab-craft"), NavigationSubmitEvent.GetPooled());
             yield return null;
             yield return null;

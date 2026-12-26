@@ -320,12 +320,23 @@ namespace Blockiverse.Tests.PlayMode
                 baseline.SetFloat("_HandLightTest", 0.375f);
                 hand.SetPropertyBlock(baseline);
 
+                var held = GameObject.CreatePrimitive(PrimitiveType.Cube).GetComponent<Renderer>();
+                held.transform.SetParent(host.transform);
+                // Held blocks and tools carry their own exposure (A56-11).
+                Vector4 Held()
+                {
+                    var block = new MaterialPropertyBlock();
+                    held.GetPropertyBlock(block);
+                    return block.GetVector("_MovingLight");
+                }
                 var driver = host.AddComponent<BlockiverseHandLightDriver>();
                 driver.Configure(rig, manager);
+                driver.BindHeld(true, held);
                 yield return new WaitForSecondsRealtime(0.65f);
                 Assert.That(driver.LeftHandLight, Is.GreaterThanOrEqualTo(BlockiverseHandLightDriver.MinimumHandLight)
                     .And.LessThan(0.5f));
                 Assert.That(driver.RightHandLight, Is.GreaterThan(driver.LeftHandLight));
+                Assert.That(Held().x, Is.EqualTo(1f - driver.LeftHandLight).Within(.01f).And.GreaterThan(.5f), "Dark in the cave.");
                 var props = new MaterialPropertyBlock();
                 hand.GetPropertyBlock(props);
                 Assert.That(props.GetColor("_BaseColor").a, Is.GreaterThan(0f));
@@ -343,6 +354,8 @@ namespace Blockiverse.Tests.PlayMode
                 yield return new WaitForSecondsRealtime(0.65f);
                 Assert.That(driver.LeftHandLight, Is.EqualTo(driver.RightHandLight).Within(0.01f));
                 Assert.That(driver.LeftHandLight, Is.GreaterThan(0.5f));
+                Assert.That(Held().x, Is.LessThan(.5f), "Bright outside.");
+                Assert.That(Held().y, Is.Zero.Within(.001f));
 
                 // Off-axis emitters were invisible to the six-ray hand probe.
                 // Compare both grips, and remove the light without changing worlds.
@@ -352,6 +365,7 @@ namespace Blockiverse.Tests.PlayMode
                 manager.InitializeGeneratedWorld(registry, settings, room, CreativeWorldGenerationPreset.FlatCreative);
                 rig.RightHandAnchor.position = new Vector3(8.5f, 8.5f, 8.5f);
                 yield return new WaitForSecondsRealtime(.55f);
+                Assert.That(Mathf.Abs(Held().y), Is.GreaterThan(.001f), "Lit by the lamp.");
                 foreach (var anchor in new[] { rig.LeftHandAnchor, rig.RightHandAnchor })
                 {
                     anchor.GetComponentInChildren<Renderer>(true).GetPropertyBlock(props);
@@ -365,6 +379,61 @@ namespace Blockiverse.Tests.PlayMode
             finally
             {
                 Object.Destroy(host);
+            }
+        }
+
+        // A56-10: plants share the light of the ground they stand on and follow an edit without being rebuilt.
+        [Test]
+        public void GardenPlantsDarkenUnderCoverAndBrightenWhenItIsRemoved()
+        {
+            var host = new GameObject("Garden light");
+            var type = typeof(BlockVisualAtlas).Assembly.GetType("Blockiverse.Gameplay.GardenPresentation", true);
+            System.IDisposable garden = null;
+            try
+            {
+                host.AddComponent<WorldTimeClock>();
+                var manager = host.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16, chunkSize: 16, seed: 7, groundHeight: 4);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                for (int y = 0; y < 12; y++)
+                    if (y < 4 || x < 8 && (y == 11 || x is 0 or 7 || z is 0 or 15))
+                        world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone, trackChange: false);
+                manager.InitializeGeneratedWorld(BlockRegistry.CreateDefault(), settings, world, CreativeWorldGenerationPreset.FlatCreative);
+                var beds = new List<Blockiverse.Npc.GardenView>
+                {
+                    new(new BlockPosition(4, 3, 8), Blockiverse.Survival.GardenKind.Copperroot, 3, 0, 0, 0),
+                    new(new BlockPosition(12, 3, 8), Blockiverse.Survival.GardenKind.Copperroot, 3, 0, 0, 0)
+                };
+                garden = (System.IDisposable)System.Activator.CreateInstance(type, host.transform, (Material)null);
+                Vector2 Show(int bed)
+                {
+                    type.GetMethod("Refresh").Invoke(garden, new object[] { 1u, beds, null, manager });
+                    var mesh = host.GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                    var shade = new List<Vector2>();
+                    mesh.GetUVs(1, shade);
+                    var at = mesh.vertices;
+                    int first = System.Array.FindIndex(at, p => Mathf.Abs(p.x - beds[bed].Floor.X - .5f) < 1.5f);
+                    Assert.That(first, Is.GreaterThanOrEqualTo(0));
+                    return shade[first];
+                }
+                foreach (int bed in new[] { 0, 1 })
+                {
+                    var ground = manager.PresentationLight(new BlockPosition(beds[bed].Floor.X, 4, 8));
+                    Assert.That(Show(bed), Is.EqualTo(new Vector2(1f - ground.x, ground.y)));
+                }
+                float covered = Show(0).x;
+                Assert.That(covered, Is.GreaterThan(Show(1).x + .3f), "Under a roof against open sky.");
+                for (int x = 0; x < 8; x++)
+                for (int z = 0; z < 16; z++)
+                    world.SetBlock(new BlockPosition(x, 11, z), BlockRegistry.Air);
+                Assert.That(Show(0).x, Is.LessThan(covered - .3f), "The roof is gone.");
+            }
+            finally
+            {
+                garden?.Dispose();
+                Object.DestroyImmediate(host);
             }
         }
 

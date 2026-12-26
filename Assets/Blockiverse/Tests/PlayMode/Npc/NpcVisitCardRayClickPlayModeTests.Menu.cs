@@ -140,13 +140,19 @@ namespace Blockiverse.Tests.PlayMode
                             Assert.That(title.xMax, Is.LessThanOrEqualTo(detail.xMin + .5f), name);
                         }
 
+                        // Settings opens with its first row focused and under the ray.
+                        yield return PointAt(player, settings, play);
+                        (root.panel.focusController.focusedElement as VisualElement)?.Blur();
+                        yield return null;
                         Check("rest");
+                        Color plain = target.resolvedStyle.borderTopColor;
                         yield return PointAt(player, settings, target);
                         yield return null;
                         Check("hover");
                         target.Focus();
                         yield return null;
                         Check("focus");
+                        Assert.That(target.resolvedStyle.borderTopColor, Is.Not.EqualTo(plain), target.name + " shows no highlight.");
                         Press(player.Trigger);
                         yield return null;
                         yield return null;

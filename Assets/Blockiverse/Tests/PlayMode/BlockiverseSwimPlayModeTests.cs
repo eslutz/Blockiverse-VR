@@ -455,6 +455,36 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        // A56-63: a held sprint must not outlast the swim or the player's control.
+        [UnityTest]
+        public IEnumerator HeldSwimSprintClearsOnPauseOnLosingTheStickAndOnLand()
+        {
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var swim = CreateSubmergedRig(out _);
+            var rig = rigObject.GetComponent<BlockiverseInputRig>();
+            rig.ComfortSettings.LocomotionMode = BlockiverseLocomotionMode.Glide;
+            yield return WaitFrames(SettleFrames);
+            Set(pad.leftStick, Vector2.up);
+            Press(pad.leftStickButton);
+            yield return WaitFrames(3);
+            Assert.That(swim.IsSwimming && rig.SprintActive, Is.True);
+            BlockiverseRuntimeState.SetRouterState(isGamePaused: true, allowWorldInput: false);
+            yield return WaitFrames(3);
+            Assert.That(rig.SprintActive, Is.False, "Paused.");
+            BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
+            Set(pad.leftStick, Vector2.zero);
+            yield return WaitFrames(3);
+            Assert.That(rig.SprintActive, Is.False, "No stick.");
+            Set(pad.leftStick, Vector2.up);
+            yield return WaitFrames(3);
+            Assert.That(swim.IsSwimming && rig.SprintActive, Is.True, "Swimming again with the button still held.");
+            rigObject.transform.position = new Vector3(12.5f, 3.2f, 12.5f);
+            Physics.SyncTransforms();
+            yield return WaitFrames(6);
+            Assert.That(swim.IsSwimming, Is.False, "Fixture precondition: out of the pool.");
+            Assert.That(rig.SprintActive, Is.False, "The held button must not carry a sprint onto land.");
+        }
+
         [UnityTest]
         public IEnumerator DivingCancelsSurfaceArrivalAndReleasesIntoGentleDescent()
         {

@@ -74,6 +74,7 @@ namespace Blockiverse.UI
                     if (!Deep(world.Sites, world.World.Bounds.Width, out from))
                     {
                         Debug.Log("[ReviewRoute] no deep water, underwater left out");
+                        report.skipped = name;
                         continue;
                     }
                     to = from + Vector2.up * 16;
@@ -109,6 +110,7 @@ namespace Blockiverse.UI
                 finally
                 {
                     turnRate = depth = 0;
+                    panel = false;
                     perform = null;
                     if (dug != null)
                     {

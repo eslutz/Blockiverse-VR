@@ -54,6 +54,7 @@ namespace Blockiverse.UI
             // Another world shows whether a result holds beyond the one that was tuned.
             if (int.TryParse(intent.Call<string>("getStringExtra", "blockiverse_review_seed"), out int other)) route.seed = other;
             route.keepAlive = route.seed != StandardSeed;
+            route.report.seed = route.seed; // A receipt can be written before the first frame.
             route.report.presenceOverridden = intent.Call<string>("getStringExtra", "blockiverse_review_presence") == "overridden";
             route.report.run = intent.Call<string>("getStringExtra", "blockiverse_review_run");
             route.power = activity.Call<AndroidJavaObject>("getSystemService", "power");
@@ -66,6 +67,7 @@ namespace Blockiverse.UI
             public bool titleReady, worldReady, rigReady;
             public int startupPauses;
             public XRState startup, lastBeforePause;
+            public string skipped; // A scenario this world has no place for.
             public int seed, viewChunks, eyeWidth, eyeHeight;
             public float hz, foveation;
             public List<Leg> legs = new();

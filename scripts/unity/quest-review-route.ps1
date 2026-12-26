@@ -95,6 +95,11 @@ $receipt = $json | ConvertFrom-Json
 if ($receipt.run -cne $run -or $receipt.package -cne $package -or $receipt.seed -ne $Seed) {
     throw 'The receipt is stale or belongs to another target.'
 }
+if ($receipt.status -ceq 'complete' -and $Scenarios) {
+    $expected = 'day-camp','night-camp','night-walk','rain-camp','storm-new-terrain','blizzard-camp','turn-heavy-view','digging','underwater','pack-open' |
+        Where-Object { $_ -cne $receipt.skipped }
+    if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered scenarios.' }
+}
 if ($receipt.status -ceq 'complete' -and -not $Probe -and -not $Scenarios) {
     $expected = 'spawn','camp','uphill','recovery','return','frontier-arrival','cold','cold-return','repeat','repeat-return','settle'
     if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered route segments.' }
