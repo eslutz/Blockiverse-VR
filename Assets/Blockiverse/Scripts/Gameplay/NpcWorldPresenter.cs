@@ -117,7 +117,9 @@ namespace Blockiverse.Gameplay
             person.thinking = waiting;
         }
 
-        static readonly Unity.Profiling.ProfilerMarker PoseMarker = new("Blockiverse.Npc.Present");
+        static readonly ProfilerMarker SyncMarker = new("Blockiverse.Npc.SyncViews");
+        static readonly ProfilerMarker SpeakerMarker = new("Blockiverse.Npc.Speaker");
+        static readonly ProfilerMarker PoseMarker = new("Blockiverse.Npc.Present");
 #if ENABLE_PROFILER
         static ProfilerCounterValue<int> contacts = new("Blockiverse.Npc.FootContacts");
         static ProfilerCounterValue<int> poseAge = new("Blockiverse.Npc.MaxPoseAgeMs");
@@ -130,12 +132,13 @@ namespace Blockiverse.Gameplay
         void LateUpdate()
         {
             using var marker = PoseMarker.Auto();
-            if (!SyncViews()) return;
+            using (SyncMarker.Auto())
+                if (!SyncViews()) return;
             if (!BlockiverseRuntimeState.IsGamePaused) clock += Time.deltaTime;
 #if ENABLE_PROFILER
             poseAge.Value = movement.Value = contacts.Value = speechDrift.Value = 0;
 #endif
-            AnimateSpeaker();
+            using (SpeakerMarker.Auto()) AnimateSpeaker();
             if (BlockiverseRuntimeState.IsGamePaused) return;
             foreach (var entry in actors)
             {

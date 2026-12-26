@@ -798,6 +798,7 @@ namespace Blockiverse.Gameplay
         }
 
         static readonly Unity.Profiling.ProfilerMarker TickMarker = new("Blockiverse.World.Tick");
+        static readonly Unity.Profiling.ProfilerMarker CropGrowthMarker = new("Blockiverse.World.CropGrowth");
         static readonly Unity.Profiling.ProfilerMarker LeafDecayMarker = new("Blockiverse.World.LeafDecay");
         Func<BlockPosition, int> cropLightReader;
 
@@ -815,7 +816,8 @@ namespace Blockiverse.Gameplay
                     using (LeafDecayMarker.Auto()) vegetationService?.TickLeafDecay(World, ticks);
                     vegetationService?.TickSapling(World, ticks);
                     vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
-                    farmingService?.TickGrowth(World, CurrentWorldTick, cropLightReader ??= ResolveCropLight);
+                    using (CropGrowthMarker.Auto())
+                        farmingService?.TickGrowth(World, CurrentWorldTick, cropLightReader ??= ResolveCropLight);
                     farmingService?.TickRegrowth(World, ticks);
                     fluidFlowService?.Tick(World, CurrentWorldTick);
                 }

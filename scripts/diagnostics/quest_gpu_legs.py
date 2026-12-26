@@ -5,7 +5,8 @@ VrApi aggregates the preceding second. Exclude transition samples, including
 the five warm-up frames after the route's running message. Never optimize the
 offset against the observed FPS. Scenarios can have long gaps between legs.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import NamedTuple
 import json
 from pathlib import Path
 import re
@@ -17,7 +18,18 @@ def percentile(values, fraction):
     return ordered[min(len(values) - 1, int(fraction * len(values)))]
 
 
-def segments(folder, label):
+class RuntimeSample(NamedTuple):
+    stamp: datetime
+    gpu_ms: float
+    stale: int
+    temperature: float
+    gpu_level: str
+    cpu_level: str
+    fps: int
+    stale_max: int | None
+
+
+def runtime_legs(folder, label):
     base = Path(folder)
     report = json.loads((base / (label + ".json")).read_text(encoding="utf-8-sig"))
     if report["status"] != "complete" or not report["legs"]:
@@ -35,17 +47,27 @@ def segments(folder, label):
                 starts.append((start[1], int(start[2]), stamp))
             elif metric:
                 fields = dict(re.findall(r"(?:,| )(\w+)=([\d.]+)", line))
-                level = re.search(r"CPU\d+/GPU=\d+/(\d+)", line)
-                rows.append((stamp, float(fields["App"]), int(fields["Stale"]), float(fields["Temp"]),
-                             level[1] if level else "?"))
+                level = re.search(r"CPU\d+/GPU=(\d+)/(\d+)", line)
+                streak = re.search(r"Stale2/5/10/max=\d+/\d+/\d+/(\d+)", line)
+                rows.append(RuntimeSample(stamp, float(fields["App"]), int(fields["Stale"]), float(fields["Temp"]),
+                                          level[2] if level else "?", level[1] if level else "?", int(metric[1]),
+                                          int(streak[1]) if streak else None))
     expected = [(leg["name"], i) for i, leg in enumerate(report["legs"])]
     if [(name, index) for name, index, _ in starts] != expected:
         raise ValueError(f"{label}: missing or out-of-order segment timestamps")
     for leg, (_, _, start) in zip(report["legs"], starts):
-        samples = [row for row in rows if 1.25 <= (row[0] - start).total_seconds() < leg["seconds"]]
+        # Newer builds report time spent positioning and warming up after logging the start.
+        # Historical builds can only be aligned to the logged timestamp.
+        start += timedelta(seconds=leg.get("warmupSeconds", 0))
+        samples = [row for row in rows if 1.25 <= (row.stamp - start).total_seconds() < leg["seconds"]]
         if not samples:
             raise ValueError(f"{label}: no runtime samples for {leg['name']}")
-        yield leg, samples
+        yield report, leg, start, samples
+
+
+def segments(folder, label):
+    for _, leg, _, samples in runtime_legs(folder, label):
+        yield leg, [row[:5] for row in samples]
 
 
 if __name__ == "__main__":

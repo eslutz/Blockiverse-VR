@@ -269,6 +269,47 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RestingReservoirWakesAfterAnEditAndQuenchesHeatFromAbove()
+        {
+            var world = CoreWorld();
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            world.LoadFrontierColumn(-1, 0);
+            for (int x = -16; x < 0; x++)
+            for (int z = 0; z < 16; z++)
+            for (int y = 0; y <= 10; y++)
+                world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Freshwater, false);
+
+            fluid.TrackFrontierColumn(world, -1, 0);
+            Assert.That(fluid.ActiveCellCount, Is.Zero);
+            var hot = new BlockPosition(-5, 11, 7);
+            world.SetBlock(hot, BlockRegistry.Emberflow, false);
+            fluid.TrackFrontierColumn(world, -1, 0);
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            var hole = new BlockPosition(-8, 8, 8);
+            world.SetBlock(hole, BlockRegistry.Air);
+            fluid.Tick(world, 10);
+            Assert.That(world.GetBlock(hot), Is.EqualTo(BlockRegistry.BlackBasalt));
+            Assert.That(FluidBlocks.IsFreshwater(world.GetBlock(hole)), Is.True);
+        }
+
+        [Test]
+        public void LargeSectionPalettesDoNotAliasTheFirstEntryOrMissHighIndices()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            for (int i = 0; i < 90; i++)
+                world.SetBlock(new BlockPosition(-16 + i % 16, 2, i / 16), new BlockId(1000 + i), false);
+            var found = new System.Collections.Generic.List<BlockPosition>();
+            var wanted = new System.Collections.Generic.HashSet<BlockId> { new(1000), new(1064), new(1089) };
+            world.CollectColumnBlockPositions(-1, 0, wanted, found);
+            Assert.That(found, Is.EqualTo(new[]
+            {
+                new BlockPosition(-16, 2, 0), new BlockPosition(-16, 2, 4), new BlockPosition(-7, 2, 5)
+            }));
+        }
+
+        [Test]
         public void ARestoredFrontierStreamResumesWhenItsColumnLoads()
         {
             var world = CoreWorld();

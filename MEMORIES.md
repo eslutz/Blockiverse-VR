@@ -10,7 +10,12 @@ authority-validated belt references. Save schema 1 accepts older single-slot
 saves. Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
-The local independent review candidate `582bd86e` passed 3,064 EditMode, 454 PlayMode
+The [performance follow-up](docs/testing/quest-performance-review.md#implementation-and-evidence-after-the-review)
+uses the existing mesh workers for distant views and reduces frontier and navigation costs.
+Full population passed the three-run desktop median target. The fixed daylight route missed it.
+The swim stall, device delivery and growth timing still need hardware evidence.
+
+The earlier local independent review candidate `582bd86e` passed 3,064 EditMode, 454 PlayMode
 and 146 simulator cases, both Android development builds and Linux server checks.
 It is not installed. Read the [independent review](docs/alpha56-walkthrough.md#independent-verification-after-handoff)
 and [performance priorities](docs/testing/quest-performance-review.md). The 64-actor

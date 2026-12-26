@@ -305,6 +305,27 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(at.X, Is.LessThan(24), "The walker never passes through the wall.");
         }
 
+        [Test]
+        public void LongCorridorSharesSearchSlotsWithoutLosingCellsOrReusingOldSteps()
+        {
+            // Cells 32 steps apart on X share a bucket. Block the direct route at one
+            // end, then swap it on the same workspace to exercise both chains.
+            var nav = new NpcNavigation(world, B.Default);
+            var from = new BlockPosition(3, 2, 44);
+            var to = new BlockPosition(55, 2, 44);
+            for (int round = 0; round < 4; round++)
+            {
+                var step = new BlockPosition(from.X + 1, 2, 44);
+                var blocked = new HashSet<BlockPosition> { step };
+                Assert.That(nav.Next(from, to, out var around, blocked, budget: 380), Is.True);
+                Assert.That(around, Is.Not.EqualTo(step));
+                Assert.That(nav.Next(from, to, out var direct, budget: 380), Is.True);
+                Assert.That(direct, Is.EqualTo(step));
+                Assert.That(nav.Next(to, from, out var back, budget: 380), Is.True);
+                Assert.That(back, Is.EqualTo(new BlockPosition(54, 2, 44)));
+            }
+        }
+
         // The interior (about 135 cells) is larger than the 84-node creature budget but the whole
         // detour fits the 384-node workspace, so a full search must find the way out.
         [Test]

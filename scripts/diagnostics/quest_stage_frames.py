@@ -13,7 +13,8 @@ names, legs = table[0][1:], {}
 for line in table[1:]:
     legs.setdefault(line[0], []).append([float(x) for x in line[1:]])
 counters = ('visualQueue', 'colliderQueue', 'rebuilt', 'cooked', 'columns', 'elapsed',
-            'eyeX', 'eyeY', 'eyeZ', 'immersed', 'fluidFamily', 'liveBubbles')
+            'eyeX', 'eyeY', 'eyeZ', 'immersed', 'fluidFamily', 'liveBubbles',
+            'allocatedBytes', 'viewportScale', 'drawCalls', 'batches', 'setPass', 'triangles')
 receipt = Path(sys.argv[1]).with_suffix('').with_suffix('.json')
 reports = {}
 if receipt.is_file():
@@ -68,6 +69,11 @@ for leg in sys.argv[2:] or legs:
     print(f'\n{leg}: {len(rows)} frames, {len(late)} late. Rebuilt {rows[-1][names.index("rebuilt")]:.0f} chunks, '
           f'cooked {rows[-1][names.index("cooked")]:.0f} colliders, loaded {rows[-1][names.index("columns")]:.0f} columns')
     describe_peak(rows, reports.get(leg, {}))
+    for key in ('allocatedBytes', 'viewportScale', 'drawCalls', 'batches', 'setPass', 'triangles'):
+        if key in names:
+            values = sorted(row[names.index(key)] for row in rows if row[names.index(key)] >= 0)
+            if values:
+                print(f'  {key} median {values[len(values)//2]:g} p95 {values[len(values)*95//100]:g} max {values[-1]:g}')
     print(f'{"mean ms a frame":52}{"on time":>9}{"late":>9}{"p95 all":>9}{"frames":>8}')
     for i, name in enumerate(names):
         if name in counters:

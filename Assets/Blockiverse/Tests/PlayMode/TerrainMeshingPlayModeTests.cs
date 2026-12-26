@@ -189,6 +189,46 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(caught, Is.GreaterThan(3), "Setup: the trunk must be on a worker.");
         }
 
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator LeavingNearbyChunksBuildsOnlyTheDistantPictureOnAWorker()
+        {
+            // Pre-cook both ends so the journey cannot legitimately add new landing collision.
+            Build(spawn: false);
+            terrain.RebuildAll();
+            terrain.UpdateVisibility();
+            var west = Chunks().Where(c => c.X < 3 && Chunk(c) != null).ToArray();
+            var before = west.Select(terrain.ChunkRevisions).ToArray();
+            int cooked = terrain.CookedColliders;
+            rig.transform.position = new Vector3(Width - 8, 28, 32);
+            terrain.UpdateVisibility();
+            int requested = terrain.PendingDistantCount;
+            Assert.That(requested, Is.Positive);
+            terrain.ProcessPendingDistant(1);
+            Assert.That(terrain.BuildingChunkCount, Is.EqualTo(1));
+            Assert.That(terrain.PendingDistantCount, Is.EqualTo(requested), "Include the in-flight picture.");
+            for (int frame = 0; frame < 600 && terrain.PendingDistantCount > 0; frame++) yield return null;
+            Assert.That(terrain.PendingDistantCount, Is.Zero);
+            Assert.That(west.Any(terrain.IsDistant), Is.True);
+            Assert.That(west.Select(terrain.ChunkRevisions), Is.EqualTo(before));
+            Assert.That(terrain.CookedColliders, Is.EqualTo(cooked));
+
+            // Make a new near surface and invalidate its far picture while a worker owns it.
+            var top = new BlockPosition(Width - 7, 40, 40);
+            var east = world.GetChunkCoordinate(top);
+            world.SetBlock(top, BlockRegistry.Graystone);
+            yield return Settle();
+            Assert.That(Chunk(east), Is.Not.Null);
+            rig.transform.position = new Vector3(8, 28, 32);
+            terrain.UpdateVisibility();
+            terrain.ProcessPendingDistant(1);
+            Assert.That(terrain.BuildingChunkCount, Is.EqualTo(1));
+            world.SetBlock(top, BlockRegistry.Air);
+            yield return Settle();
+            Assert.That(Chunk(east), Is.Null, "An obsolete distant job must not resurrect an empty chunk.");
+            AssertCurrent("return after an edit");
+        }
+
         // The trunk is changed again while its first change is on a worker. The older result may not
         // stand in for the newer one.
         [UnityTest]

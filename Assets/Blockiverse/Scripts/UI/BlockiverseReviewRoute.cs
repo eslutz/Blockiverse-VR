@@ -88,7 +88,7 @@ namespace Blockiverse.UI
         {
             public string name, weather;
             public Vector2 from, to;
-            public float seconds, fps, phase;
+            public float seconds, fps, phase, warmupSeconds;
             public int frames, overBudget, longestMissStreak, dropped = -1, emptyColumnFrames;
             public int peakVisualQueue, peakColliderQueue, finalColumns, loaded, released, rebuilt, cooked;
             public float lastBusySecond;
@@ -131,14 +131,17 @@ namespace Blockiverse.UI
                 "Blockiverse.Frontier.Demand", "Blockiverse.Frontier.Generate",
                 "Blockiverse.Frontier.Adopt", "Blockiverse.Frontier.Release",
                 "Blockiverse.Frontier.Lighting", "Blockiverse.Frontier.Presentation",
-                "Blockiverse.Frontier.Simulation", "Blockiverse.Lighting.SelectEmitters",
+                "Blockiverse.Frontier.Simulation", "Blockiverse.Frontier.Fluids", "Blockiverse.Lighting.SelectEmitters",
                 "Blockiverse.VoxelWorldRenderer.RebuildDirty",
                 "Blockiverse.ChunkMeshBuilder.Build", "Blockiverse.VoxelWorldRenderer.Upload",
                 "Blockiverse.VoxelWorldRenderer.Cook", "Blockiverse.Npc.Advance", "Blockiverse.Npc.Publish",
                 "Blockiverse.VoxelWorldRenderer.RebuildChunk", "Blockiverse.VoxelWorldRenderer.Visibility",
                 "Blockiverse.VoxelWorldRenderer.PendingDistant", "Blockiverse.DistantChunkMesh.Build",
                 "Blockiverse.VoxelWorldRenderer.Copy", "Blockiverse.VoxelWorldRenderer.Publish",
-                "Blockiverse.World.LeafDecay", "Blockiverse.World.Tick", "Blockiverse.Npc.ReleaseAsset", "Blockiverse.Npc.Present",
+                "Blockiverse.VoxelWorldRenderer.DistantUpload", "Blockiverse.World.LeafDecay",
+                "Blockiverse.World.CropGrowth", "Blockiverse.World.Tick", "Blockiverse.Npc.Present",
+                "Blockiverse.Npc.SyncViews", "Blockiverse.Npc.Speaker", "Blockiverse.Npc.RequestAsset",
+                "Blockiverse.Npc.AssetReady", "Blockiverse.Npc.ReleaseAsset", "Blockiverse.Npc.SendSnapshot",
                 // Unity's own steps of a frame, to see how much is not terrain work.
                 "PlayerLoop", "Update.ScriptRunBehaviourUpdate", "PreLateUpdate.ScriptRunBehaviourLateUpdate",
                 "FixedUpdate.PhysicsFixedUpdate", "FixedUpdate.ScriptRunBehaviourFixedUpdate",
@@ -153,7 +156,12 @@ namespace Blockiverse.UI
             // One row a frame, so late frames can be compared with the ones on time.
             public static readonly string[] Extra = { "interval", "main", "mainWait", "render", "cpu", "gpu",
                 "visualQueue", "colliderQueue", "rebuilt", "cooked", "columns", "terrainMesh", "terrainCollision", "terrainColumns",
-                "elapsed", "eyeX", "eyeY", "eyeZ", "immersed", "fluidFamily", "liveBubbles" };
+                "elapsed", "eyeX", "eyeY", "eyeZ", "immersed", "fluidFamily", "liveBubbles",
+                "allocatedBytes", "viewportScale", "drawCalls", "batches", "setPass", "triangles" };
+            // Counts use the render category and native units. They are not timed markers.
+            static readonly string[] RenderNames =
+                { "Draw Calls Count", "Batches Count", "SetPass Calls Count", "Triangles Count" };
+            readonly ProfilerRecorder[] renderCounters = new ProfilerRecorder[RenderNames.Length];
             readonly float[] rows = new float[8192 * (Extra.Length + Names.Length)];
             int row;
             readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
@@ -241,7 +249,12 @@ namespace Blockiverse.UI
 
             public void Begin()
             {
-                if (loopNames == null) OpenLoopCounters();
+                if (loopNames == null)
+                {
+                    OpenLoopCounters();
+                    for (int i = 0; i < renderCounters.Length; i++)
+                        renderCounters[i] = ProfilerRecorder.StartNew(ProfilerCategory.Render, RenderNames[i]);
+                }
                 Peak = new LoopPeak { names = loopNames, durationsMs = new float[loopCounters.Count] };
                 for (int i = 0; i < Names.Length; i++)
                 {
@@ -264,7 +277,13 @@ namespace Blockiverse.UI
             public void Row(float[] extra)
             {
                 int width = Extra.Length + Names.Length, at = row++ * width;
-                Array.Copy(extra, 0, rows, at, Extra.Length);
+                Array.Copy(extra, 0, rows, at, Extra.Length - renderCounters.Length);
+                for (int i = 0; i < renderCounters.Length; i++)
+                {
+                    var counter = renderCounters[i];
+                    rows[at + Extra.Length - renderCounters.Length + i] =
+                        counter.Valid && counter.Count > 0 ? counter.LastValue : -1;
+                }
                 for (int i = 0; i < counters.Length; i++)
                     rows[at + Extra.Length + i] = counters[i].Valid ? counters[i].LastValue * 1e-6f : 0;
                 float ms = rows[at + Extra.Length + LoopIndex];
@@ -311,6 +330,8 @@ namespace Blockiverse.UI
 
             public void Dispose()
             {
+                foreach (var recorder in renderCounters)
+                    if (recorder.Valid) recorder.Dispose();
                 foreach (var recorder in loopCounters) recorder.Dispose();
                 loopCounters.Clear();
                 for (int i = 0; i < counters.Length; i++)
@@ -698,6 +719,7 @@ namespace Blockiverse.UI
         IEnumerator Measure(string name, Vector2 from, Vector2 to, int seconds)
         {
             Save("running: " + name);
+            double announced = Time.realtimeSinceStartupAsDouble;
             if (!SafeToDrive()) throw new InvalidOperationException("Headset no longer clear for automated measurement.");
             Vector2 direction = from == to ? Vector2.up : (to - from).normalized;
             origin.MatchOriginUpCameraForward(Vector3.up, new Vector3(direction.x, 0, direction.y));
@@ -713,6 +735,7 @@ namespace Blockiverse.UI
             var water = stages == null ? null : origin.GetComponent<BlockiverseWaterView>();
             stages?.Begin();
             double started = Time.realtimeSinceStartupAsDouble;
+            active.warmupSeconds = (float)(started - announced);
             double elapsed;
             do
             {
@@ -786,6 +809,8 @@ namespace Blockiverse.UI
                     extra[18] = water == null ? -1 : water.EyeUnderwater ? 1 : 0;
                     extra[19] = water != null && water.IsSubmerged ? (int)water.SubmergedFamily : -1;
                     extra[20] = water != null && water.BubbleVolume != null ? water.BubbleVolume.LiveCount : 0;
+                    extra[21] = allocations.Valid && allocations.Count > 0 ? allocations.LastValue : -1;
+                    extra[22] = display != null && sc > 0 ? scale[sc - 1] : -1;
                     stages.Row(extra);
                 }
                 if (visuals + colliders > 0 || world.Frontier.Busy) active.lastBusySecond = (float)elapsed;

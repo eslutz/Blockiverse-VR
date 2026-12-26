@@ -1026,6 +1026,15 @@ namespace Blockiverse.Gameplay
             var layer = column.layers[chunk.Y];
             return (column.generation, layer.Visual, layer.Solid);
         }
+        // A secondary picture is valid only for the still-current visible surface.
+        internal bool IsCurrentVisual(ChunkCoordinate chunk, long read)
+        {
+            if (!columns.TryGetValue((chunk.X, chunk.Z), out var column) ||
+                (uint)chunk.Y >= column.layers.Length) return false;
+            var layer = column.layers[chunk.Y];
+            return layer.Visual == read && layer.Requested <= read;
+        }
+
         internal bool HasInitialMeshes => dirtyChunks.HasPriority;
 
         // Drops a single chunk from the dirty set without rebuilding it. The eager spawn-region

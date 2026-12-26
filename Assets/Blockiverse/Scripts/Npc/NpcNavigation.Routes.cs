@@ -112,7 +112,7 @@ namespace Blockiverse.Npc
             trip.segment = Segment(trip.from, trip.goal);
             planning = trip;
             count = queued = 0;
-            visited.Clear();
+            Array.Clear(buckets, 0, buckets.Length);
             Offer(trip.from, default, 0, 0, -1);
             Extend(tick, occupied);
         }
@@ -124,7 +124,7 @@ namespace Blockiverse.Npc
                 if (routeBudget == 0) return;
                 routeBudget--;
                 int index = heap[0];
-                var n = Pop();
+                ref readonly var n = ref Pop();
                 if (n.cell == planning.segment)
                 {
                     // A route longer than the step buffer keeps its first steps: the walker

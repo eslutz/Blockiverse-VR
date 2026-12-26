@@ -36,6 +36,7 @@ namespace Blockiverse.Gameplay
             }
         }
         static readonly ProfilerMarker VisibilityMarker = new("Blockiverse.VoxelWorldRenderer.Visibility");
+        static readonly ProfilerMarker DistantUploadMarker = new("Blockiverse.VoxelWorldRenderer.DistantUpload");
         static readonly ProfilerMarker PendingDistantMarker = new("Blockiverse.VoxelWorldRenderer.PendingDistant");
 
         readonly Dictionary<ChunkCoordinate, VoxelChunkTarget> chunkTargets = new();
@@ -56,8 +57,12 @@ namespace Blockiverse.Gameplay
         /// <summary>Whether a chunk's surface is left out of the picture at the moment.</summary>
         public bool IsHidden(ChunkCoordinate chunk) => chunkTargets.TryGetValue(chunk, out var target) && target.SurfaceHidden;
 
-        /// <summary>Chunks still drawn in full because their far picture is not made yet.</summary>
-        public int PendingDistantCount => pendingDistant.Count;
+        // Only the idle pump can start a distant-only job. It owns the front of
+        // the queue until publication and leaves a worker free for new terrain.
+        bool MakingDistant => building.Count != 0 && building.Peek().DistantOnly;
+
+        /// <summary>Chunks awaiting a distant picture, including work on a background thread.</summary>
+        public int PendingDistantCount => pendingDistant.Count + (MakingDistant ? 1 : 0);
 
         void OnEnable() => Application.onBeforeRender += UpdateVisibility;
         void OnDisable() => Application.onBeforeRender -= UpdateVisibility;
@@ -120,11 +125,13 @@ namespace Blockiverse.Gameplay
                 !sightlines.Reached(new ChunkCoordinate(chunk.X, chunk.Y, chunk.Z + 1)) &&
                 !sightlines.Reached(new ChunkCoordinate(chunk.X, chunk.Y, chunk.Z - 1));
             int limit = target.Distant ? NearAgainChunks : DistantChunks;
-            bool distant = ChunksAway(chunk, eyeLow) >= limit * limit;
-            if (distant && target.DistantStale && !hidden) pendingDistant.Enqueue(chunk);
+            int distance = ChunksAway(chunk, eyeLow);
+            bool distant = distance >= limit * limit;
+            if (distant && target.DistantStale && !hidden &&
+                (!MakingDistant || !building.Peek().Work.Chunk.Equals(chunk))) pendingDistant.Enqueue(chunk);
             distant &= target.DistantReady;
             int coarseLimit = target.Coarse ? coarseChunks - 1 : coarseChunks;
-            bool coarse = distant && target.HasCoarse && ChunksAway(chunk, eyeLow) >= coarseLimit * coarseLimit;
+            bool coarse = distant && target.HasCoarse && distance >= coarseLimit * coarseLimit;
             plantsHidden |= coarse;
             if ((force || coarse != target.Coarse) && target.DistantRenderer != null)
                 target.DistantRenderer.forceMeshLod = (short)(coarse ? DistantChunkMesh.Coarse : DistantChunkMesh.Fine);
@@ -167,6 +174,7 @@ namespace Blockiverse.Gameplay
             }
             bool startArea = (uint)chunk.X < (uint)ChunkCount(world.Bounds.Width) && (uint)chunk.Z < (uint)ChunkCount(world.Bounds.Depth);
             if (!DistantChunkMesh.Build(source, registry, chunk, terrain, fluid, startArea) || DistantChunkMesh.Vertices.Count == 0) return;
+            using var upload = DistantUploadMarker.Auto();
             var renderer = target.DistantRenderer;
             if (renderer == null)
             {
@@ -193,6 +201,7 @@ namespace Blockiverse.Gameplay
         // chunk is current, so it needs no new surface and no new collision.
         public void ProcessPendingDistant(int budget)
         {
+            if (building.Count > 0 || rebuildQueue?.Count > 0) return;
             using var scope = PendingDistantMarker.Auto();
             BeginFrame();
             for (int i = 0; i < budget && pendingDistant.Count > 0; i++)
@@ -204,10 +213,20 @@ namespace Blockiverse.Gameplay
                 ++meshesUsed;
                 // A chunk that was rebuilt or released meanwhile no longer needs this.
                 if (!chunkTargets.TryGetValue(chunk, out var target) || !target.DistantStale) continue;
-                var terrain = ChunkMeshBuilder.Build(world, registry, chunk, out var fluid, out _, skyLight, emitterIndex);
-                UpdateDistantMesh(chunk, target, world, terrain, fluid);
-                ShowOrHide(chunk, target, force: true);
+                if (Application.isPlaying)
+                {
+                    StartBuild(chunk, initial: false, distantOnly: true);
+                    return;
+                }
+                BuildDistantNow(chunk, target);
             }
+        }
+
+        void BuildDistantNow(ChunkCoordinate chunk, VoxelChunkTarget target)
+        {
+            var terrain = ChunkMeshBuilder.Build(world, registry, chunk, out var fluid, out _, skyLight, emitterIndex);
+            UpdateDistantMesh(chunk, target, world, terrain, fluid);
+            ShowOrHide(chunk, target, force: true);
         }
 
         static void ReleaseDistantMesh(VoxelChunkTarget target)

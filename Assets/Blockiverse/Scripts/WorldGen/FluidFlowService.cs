@@ -144,6 +144,28 @@ namespace Blockiverse.WorldGen
             FluidBlocks.SourceOf(FluidFamily.Emberflow), FluidBlocks.FlowOf(FluidFamily.Emberflow),
         };
 
+        // One reusable set per simulation. Never retain more than one section
+        // per buffer after a very deep lake or a long connected stream.
+        const int ScratchLimit = 16 * 16 * 16;
+        sealed class ColumnScan
+        {
+            public readonly List<BlockPosition> Sources = new(), Flows = new();
+            public readonly Queue<BlockPosition> Feeders = new();
+
+            public void Clear()
+            {
+                Sources.Clear();
+                Flows.Clear();
+                bool oversized = Feeders.Count > ScratchLimit;
+                Feeders.Clear();
+                if (oversized) Feeders.TrimExcess();
+                if (Sources.Capacity > ScratchLimit) Sources.Capacity = 0;
+                if (Flows.Capacity > ScratchLimit) Flows.Capacity = 0;
+            }
+        }
+
+        ColumnScan spareScan;
+
         /// <summary>
         /// ADR 0013: rebuilds flow levels and active cells for a frontier column that just loaded.
         /// Configure scans only the core and a loaded column's saved edits arrive without change
@@ -151,29 +173,58 @@ namespace Blockiverse.WorldGen
         /// </summary>
         public void TrackFrontierColumn(VoxelWorld world, int chunkX, int chunkZ)
         {
-            var cells = new List<BlockPosition>();
-            world.CollectColumnBlockPositions(chunkX, chunkZ, FluidIds, cells);
-            // Levels cached before the column unloaded may describe support that is gone now
-            // (an inlet removed next door while it was away). Rebuild them from what feeds the
-            // column today: its own sources, plus the fluid on its loaded neighbours' edges.
-            UntrackFrontierColumn(chunkX, chunkZ);
-            var queue = new Queue<BlockPosition>();
-            WakeFrontierBorder(world, chunkX, chunkZ, queue);
-            if (cells.Count == 0) return;
-            var sources = new List<BlockPosition>();
-            var flowCells = new List<BlockPosition>();
-            foreach (var cell in cells)
+            // Notifications may start another load. Only return the scan after the last callback.
+            var scan = spareScan ?? new ColumnScan();
+            spareScan = null;
+            try
             {
-                if (FluidBlocks.IsSource(world.GetBlock(cell)))
+                var sources = scan.Sources;
+                var queue = scan.Feeders;
+                world.CollectColumnBlockPositions(chunkX, chunkZ, FluidIds, sources);
+                // Support may have changed while this column was unloaded. Keep incoming
+                // border feeders ahead of local sources, in the same order as the world scan.
+                UntrackFrontierColumn(chunkX, chunkZ);
+                WakeFrontierBorder(world, chunkX, chunkZ, queue);
+                if (sources.Count == 0) return;
+                Span<BlockId> neighbors = stackalloc BlockId[6];
+                int kept = 0;
+                for (int i = 0; i < sources.Count; i++)
                 {
-                    sources.Add(cell);
-                    queue.Enqueue(cell);
+                    var cell = sources[i];
+                    var id = world.GetBlock(cell);
+                    if (FluidBlocks.IsSource(id))
+                    {
+                        if (id != BlockRegistry.Emberflow && world.TryGetSectionNeighbors(cell, neighbors) &&
+                            RestingWater(neighbors)) continue;
+                        sources[kept++] = cell;
+                        queue.Enqueue(cell);
+                    }
+                    else scan.Flows.Add(cell);
                 }
-                else flowCells.Add(cell);
+                sources.RemoveRange(kept, sources.Count - kept);
+                Reconstruct(world, sources, scan.Flows, queue);
+                foreach (var cell in scan.Flows)
+                    world.NotifyFlowLevelChanged(cell);
             }
-            Reconstruct(world, sources, flowCells, queue);
-            foreach (BlockPosition cell in flowCells)
-                world.NotifyFlowLevelChanged(cell);
+            finally
+            {
+                scan.Clear();
+                spareScan = scan;
+            }
+        }
+
+        // A permanent water source can only feed a stream below or beside
+        // it. Also retain all possible reactions, including heat from above.
+        // Live edits wake the neighbours through the normal OnBlockChanged path.
+        static bool RestingWater(ReadOnlySpan<BlockId> neighbors)
+        {
+            if (neighbors[0] == BlockRegistry.Emberflow) return false;
+            for (int i = 1; i < neighbors.Length; i++)
+            {
+                var id = neighbors[i];
+                if (id == BlockRegistry.Emberflow || IsOpening(id) || FluidBlocks.IsFlow(id)) return false;
+            }
+            return true;
         }
 
         // Keep release work local to the departing column. Its saved blocks are authoritative,
@@ -210,21 +261,27 @@ namespace Blockiverse.WorldGen
         {
             const int Edge = 16;
             int x0 = chunkX * Edge, z0 = chunkZ * Edge;
+            bool west = world.IsFrontierColumnLoaded(chunkX - 1, chunkZ);
+            bool east = world.IsFrontierColumnLoaded(chunkX + 1, chunkZ);
+            bool south = world.IsFrontierColumnLoaded(chunkX, chunkZ - 1);
+            bool north = world.IsFrontierColumnLoaded(chunkX, chunkZ + 1);
+            if (!west && !east && !south && !north) return;
             for (int i = 0; i < Edge; i++)
             for (int y = 0; y < world.Bounds.Height; y++)
             {
-                WakeBorderCell(world, new BlockPosition(x0 - 1, y, z0 + i), feeders);
-                WakeBorderCell(world, new BlockPosition(x0 + Edge, y, z0 + i), feeders);
-                WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 - 1), feeders);
-                WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 + Edge), feeders);
+                if (west) WakeBorderCell(world, new BlockPosition(x0 - 1, y, z0 + i), feeders);
+                if (east) WakeBorderCell(world, new BlockPosition(x0 + Edge, y, z0 + i), feeders);
+                if (south) WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 - 1), feeders);
+                if (north) WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 + Edge), feeders);
             }
         }
 
         void WakeBorderCell(VoxelWorld world, BlockPosition cell, Queue<BlockPosition> feeders)
         {
-            if (world.Bounds.Contains(cell) || !world.Contains(cell)) return;
-            Activate(world, cell);
+            // The caller has already checked that the neighbouring frontier column is loaded.
             BlockId block = world.GetBlock(cell);
+            if (!FluidBlocks.TryGetFamily(block, out var family)) return;
+            QueueActive(world, family, cell);
             if (FluidBlocks.IsSource(block) || (FluidBlocks.IsFlow(block) && flowLevels.ContainsKey(cell)))
                 feeders.Enqueue(cell);
         }
@@ -235,8 +292,10 @@ namespace Blockiverse.WorldGen
             // Multi-source BFS over existing fluid cells: a flowing cell's level is the best
             // budget any source path grants it (falling resets the budget, horizontal steps
             // decrement it).
+            bool oversized = false;
             while (frontier.Count > 0)
             {
+                oversized |= frontier.Count > ScratchLimit;
                 BlockPosition cell = frontier.Dequeue();
                 BlockId block = world.GetBlock(cell);
                 if (!FluidBlocks.TryGetFamily(block, out FluidFamily family))
@@ -261,6 +320,8 @@ namespace Blockiverse.WorldGen
                     }
                 }
             }
+
+            if (oversized) frontier.TrimExcess();
 
             foreach (BlockPosition cell in flowCells)
             {

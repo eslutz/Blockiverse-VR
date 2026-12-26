@@ -50,8 +50,10 @@ namespace Blockiverse.WorldGen
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
             int x0 = chunkX * Edge, z0 = chunkZ * Edge;
-            var heights = new int[Edge * Edge];
-            var biomes = new TerrainBiome[Edge * Edge];
+            // One fixed 16 x 16 column per call. Neither cancellation nor a second
+            // generator on a worker can leak partially filled scratch into another column.
+            Span<int> heights = stackalloc int[Edge * Edge];
+            Span<TerrainBiome> biomes = stackalloc TerrainBiome[Edge * Edge];
             for (int lz = 0; lz < Edge; lz++)
             for (int lx = 0; lx < Edge; lx++)
             {
@@ -194,11 +196,12 @@ namespace Blockiverse.WorldGen
         }
 
         // The same per-biome densities as the core, sampled inside the chunk only.
-        void PlantTrees(VoxelWorld world, int chunkX, int chunkZ, int[] heights, TerrainBiome[] biomes)
+        void PlantTrees(VoxelWorld world, int chunkX, int chunkZ, ReadOnlySpan<int> heights, ReadOnlySpan<TerrainBiome> biomes)
         {
             const int span = Edge - 2 * TreeMargin;
-            var candidates = new int[span * span];
-            var counts = new int[(int)TerrainBiome.Highlands + 1];
+            Span<int> candidates = stackalloc int[span * span];
+            Span<int> counts = stackalloc int[(int)TerrainBiome.Highlands + 1];
+            counts.Clear();
             int n = 0;
             for (int lz = TreeMargin; lz < Edge - TreeMargin; lz++)
             for (int lx = TreeMargin; lx < Edge - TreeMargin; lx++)
@@ -217,7 +220,9 @@ namespace Blockiverse.WorldGen
                 counts[b] = (counts[b] * target + span * span / 2) / (span * span);
                 remaining += counts[b];
             }
-            var trunks = new System.Collections.Generic.List<(int x, int z)>();
+            // Each candidate is removed on its only attempt.
+            Span<(int x, int z)> trunks = stackalloc (int, int)[span * span];
+            int planted = 0;
             while (remaining > 0 && n > 0)
             {
                 int pick = (int)(Hash(seed, chunkX, n, chunkZ, TreePickSalt) % (uint)n);
@@ -229,7 +234,7 @@ namespace Blockiverse.WorldGen
                 int spacing = BiomeTreePlacement.Profile(biome).spacing;
                 int lx = i % Edge, lz = i / Edge;
                 bool crowded = false;
-                foreach (var t in trunks)
+                foreach (var t in trunks.Slice(0, planted))
                     crowded |= (t.x - lx) * (t.x - lx) + (t.z - lz) * (t.z - lz) < spacing * spacing;
                 if (crowded) continue;
                 int x = chunkX * Edge + lx, z = chunkZ * Edge + lz, y = heights[i];
@@ -240,7 +245,7 @@ namespace Blockiverse.WorldGen
                 if (world.GetBlock(feet) != BlockRegistry.BranchwoodLog) continue;
                 counts[(int)biome]--;
                 remaining--;
-                trunks.Add((lx, lz));
+                trunks[planted++] = (lx, lz);
             }
         }
     }

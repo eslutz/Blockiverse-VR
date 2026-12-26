@@ -17,15 +17,22 @@ namespace Blockiverse.Npc
         // Only resident path searches can plan through a public entrance.
         // Visibility, ordinary walkability and animal searches stay physical.
         internal Func<BlockPosition, bool> CanOpenEntrance;
-        readonly Dictionary<BlockPosition, int> visited;
+        // Search-local index into the bounded node arena. Nearby cells on the
+        // same level usually land in distinct columns. Overlapping levels and
+        // distant tiles follow a short chain and compare all three coordinates.
+        // Store index + 1 so a cleared bucket is empty.
+        readonly int[] buckets;
         readonly Node[] nodes;
         readonly int[] heap;
         int count, queued;
 
+        // Nodes leave the heap only when popped for expansion.
+        internal int Expanded => count - queued;
+
         struct Node
         {
             public BlockPosition cell, first;
-            public int cost, priority, slot, previous, light;
+            public int cost, priority, slot, previous, light, link;
         }
 
         // In uniform daylight, reuse at most three more cells of a known
@@ -49,11 +56,24 @@ namespace Blockiverse.Npc
 
         NpcNavigation(VoxelWorld world, BlockRegistry registry, int capacity)
         {
-            visited = new Dictionary<BlockPosition, int>(capacity);
+            int size = 1;
+            while (size < capacity * 2) size <<= 1;
+            buckets = new int[size];
             nodes = new Node[capacity];
             heap = new int[capacity];
             this.world = world;
             this.registry = registry;
+        }
+
+        int Bucket(BlockPosition p) =>
+            ((p.X << 5) ^ p.Z ^ (p.Y * 397)) & (buckets.Length - 1);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        bool Visited(BlockPosition p, out int index)
+        {
+            for (index = buckets[Bucket(p)] - 1; index >= 0; index = nodes[index].link - 1)
+                if (nodes[index].cell == p) return true;
+            return false;
         }
 
         public static BlockPosition Offset(BlockPosition p, int x, int y, int z) =>
@@ -268,9 +288,9 @@ namespace Blockiverse.Npc
         {
             step = start;
             Continuation = default;
-            if (light == null && start == goal) return false;
             count = queued = 0;
-            visited.Clear();
+            if (light == null && start == goal) return false;
+            Array.Clear(buckets, 0, buckets.Length);
             int best = light == null ? Estimate(start, goal) : light(start);
             OfferKnown(start, start, 0, 0, -1, -1, best);
             int distance = danger.HasValue ? Distance2(start, danger.Value) : 0;
@@ -279,7 +299,7 @@ namespace Blockiverse.Npc
             while (queued > 0 && budget-- > 0 && count <= MaxNodes - choices)
             {
                 int current = heap[0];
-                Node n = Pop();
+                ref readonly Node n = ref Pop();
                 int score = light == null ? Estimate(n.cell, goal) : n.light;
                 // On an evenly lit plain the nearest shadow can be beyond this
                 // search. Keep moving away from the threat while looking for shade.
@@ -310,7 +330,7 @@ namespace Blockiverse.Npc
                     {
                         var level = Offset(n.cell, Dx[i], 0, Dz[i]);
                         at = level;
-                        known = visited.TryGetValue(level, out old);
+                        known = Visited(level, out old);
                         if (known)
                         {
                             if (nodes[old].slot < 0 || nodes[old].cost <= n.cost + 10) continue;
@@ -320,13 +340,13 @@ namespace Blockiverse.Npc
                         else
                         {
                             if (!Step(n.cell, hinge, Dx[i], Dz[i], out at)) continue;
-                            if (at != level) known = visited.TryGetValue(at, out old);
+                            if (at != level) known = Visited(at, out old);
                         }
                     }
                     else
                     {
                         if (!Neighbor(n.cell, i, motion, out at)) continue;
-                        known = visited.TryGetValue(at, out old);
+                        known = Visited(at, out old);
                     }
                     if (known && nodes[old].slot < 0) continue;
                     if (n.previous < 0 && occupied != null && occupied.Contains(at)) continue;
@@ -360,24 +380,27 @@ namespace Blockiverse.Npc
 
         void Offer(BlockPosition at, BlockPosition first, int cost, int priority, int previous)
         {
-            OfferKnown(at, first, cost, priority, previous, visited.TryGetValue(at, out int index) ? index : -1, 0);
+            OfferKnown(at, first, cost, priority, previous, Visited(at, out int index) ? index : -1, 0);
         }
 
         void OfferKnown(BlockPosition at, BlockPosition first, int cost, int priority, int previous, int i, int light)
         {
-            int slot;
+            int slot, link;
             if (i >= 0)
             {
                 if (nodes[i].cost <= cost || nodes[i].slot < 0) return;
                 slot = nodes[i].slot;
+                link = nodes[i].link;
             }
             else
             {
                 i = count++;
-                visited.Add(at, i);
+                int bucket = Bucket(at);
+                link = buckets[bucket];
+                buckets[bucket] = i + 1;
                 slot = queued++;
             }
-            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority, previous = previous, light = light };
+            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority, previous = previous, light = light, link = link };
             while (slot > 0)
             {
                 int parent = (slot - 1) / 2;
@@ -394,7 +417,7 @@ namespace Blockiverse.Npc
             nodes[i].slot = slot;
         }
 
-        Node Pop()
+        ref readonly Node Pop()
         {
             int i = heap[0], last = heap[--queued], slot = 0;
             while (slot * 2 + 1 < queued)
@@ -407,7 +430,7 @@ namespace Blockiverse.Npc
             }
             if (queued != 0) Set(slot, last);
             nodes[i].slot = -1;
-            return nodes[i];
+            return ref nodes[i];
         }
     }
 

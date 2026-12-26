@@ -26,7 +26,7 @@ namespace Blockiverse.Gameplay
             public readonly ChunkMeshWork Work;
             public readonly Action Run;
             public long Revision;
-            public bool Initial, Dropped;
+            public bool Initial, Dropped, DistantOnly;
             public Task Task;
 
             public ChunkBuild(ChunkMeshWork work)
@@ -56,14 +56,19 @@ namespace Blockiverse.Gameplay
             if (rebuildQueue != null) rebuildQueue.Simulating = simulating;
         }
 
-        void StartBuild(ChunkCoordinate chunk, bool initial)
+        void StartBuild(ChunkCoordinate chunk, bool initial, bool distantOnly = false)
         {
             using var scope = CopyMarker.Auto();
+            // Clearing a dirty request transfers it to this worker. Supersede an
+            // older picture even though the new surface has not been published yet.
+            if (!distantOnly && MakingDistant && building.Peek().Work.Chunk.Equals(chunk))
+                building.Peek().Dropped = true;
             var build = idleBuilds.Count > 0 ? idleBuilds.Pop() : new ChunkBuild(new ChunkMeshWork(world, registry, skyLight, emitterIndex));
             build.Work.Take(chunk);
             build.Initial = initial;
             build.Dropped = false;
-            build.Revision = rebuildQueue.NextRevision();
+            build.DistantOnly = distantOnly;
+            build.Revision = distantOnly ? rebuildQueue.Revisions(chunk).visual : rebuildQueue.NextRevision();
             build.Task = Task.Run(build.Run);
             building.Enqueue(build);
         }
@@ -98,14 +103,29 @@ namespace Blockiverse.Gameplay
             var work = build.Work;
             var chunk = work.Chunk;
             bool finished = Finish(build);
-            if (finished && !build.Dropped)
+            if (build.DistantOnly)
+            {
+                // Never publish a stale picture over an edit or after a column reload.
+                // A failed task uses the normal synchronous recovery, for this LOD only.
+                if (!build.Dropped && rebuildQueue.IsCurrentVisual(chunk, build.Revision) &&
+                    chunkTargets.TryGetValue(chunk, out var target) && target.DistantStale)
+                {
+                    if (finished)
+                    {
+                        UpdateDistantMesh(chunk, target, work.Blocks, work.Terrain, work.Fluid);
+                        ShowOrHide(chunk, target, force: true);
+                    }
+                    else BuildDistantNow(chunk, target);
+                }
+            }
+            else if (finished && !build.Dropped)
             {
                 ++RebuiltChunks;
                 Publish(chunk, work.Blocks, work.Openings, work.Terrain, work.Fluid, work.Foliage, build.Revision);
             }
             work.Release();
             idleBuilds.Push(build);
-            if (!finished && !build.Dropped) RebuildChunk(chunk);
+            if (!finished && !build.Dropped && !build.DistantOnly) RebuildChunk(chunk);
         }
 
         bool Finish(ChunkBuild build)
@@ -132,7 +152,7 @@ namespace Blockiverse.Gameplay
         bool IsBuildingNear(ChunkCoordinate chunk)
         {
             foreach (var build in building)
-                if (!build.Dropped && Within(build.Work.Chunk, chunk, 1)) return true;
+                if (!build.Dropped && !build.DistantOnly && Within(build.Work.Chunk, chunk, 1)) return true;
             return false;
         }
 

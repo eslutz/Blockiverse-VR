@@ -200,8 +200,9 @@ namespace Blockiverse.Voxel
         public bool TryGetVerticalSpan(BlockPosition at, out BlockId below, out BlockId center, out BlockId above)
         {
             below = center = above = BlockRegistry.Air;
-            if (at.Y < 1 || at.Y >= Bounds.Height - 1 || !Contains(at)) return false;
-            var store = Store(at, out int index);
+            if (at.Y < 1 || at.Y >= Bounds.Height - 1) return false;
+            var store = FindStore(at, out int index);
+            if (store == null) return false;
             var chunk = store[index];
             int y = at.Y & Mask;
             int local = Local(at.X, at.Y, at.Z);
@@ -418,8 +419,11 @@ namespace Blockiverse.Voxel
             return column;
         }
 
-        // The array and slot that hold the chunk for a position. Throws outside the world.
-        Chunk[] Store(BlockPosition position, out int index)
+        // Resolve a frontier column only once even for a probe that can fail.
+        Chunk[] Store(BlockPosition position, out int index) => FindStore(position, out index) ??
+            throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside the world: {position}");
+
+        Chunk[] FindStore(BlockPosition position, out int index)
         {
             if (Bounds.Contains(position))
             {
@@ -435,7 +439,8 @@ namespace Blockiverse.Voxel
                     return column;
                 }
             }
-            throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside the world: {position}");
+            index = -1;
+            return null;
         }
 
         /// <summary>Per-block state bits (save schema v1), or BlockState.Default.</summary>
@@ -685,18 +690,50 @@ namespace Blockiverse.Voxel
             return false;
         }
 
+        // One read of a loaded section for the common interior case. If a face
+        // crosses a section boundary, let the caller use ordinary world queries.
+        // The order is up, down, +X, -X, +Z, -Z.
+        public bool TryGetSectionNeighbors(BlockPosition p, Span<BlockId> neighbors)
+        {
+            if (neighbors.Length < 6) throw new ArgumentException("Six neighbor slots required.", nameof(neighbors));
+            int x = p.X & Mask, y = p.Y & Mask, z = p.Z & Mask;
+            if (x == 0 || x == Mask || y == 0 || y == Mask || z == 0 || z == Mask ||
+                p.Y < 1 || p.Y >= Bounds.Height - 1) return false;
+            var store = FindStore(p, out int index);
+            var section = store?[index];
+            if (section == null) return false;
+            int cell = Local(x, y, z);
+            neighbors[0] = section.Get(cell + Edge * Edge);
+            neighbors[1] = section.Get(cell - Edge * Edge);
+            neighbors[2] = section.Get(cell + 1);
+            neighbors[3] = section.Get(cell - 1);
+            neighbors[4] = section.Get(cell + Edge);
+            neighbors[5] = section.Get(cell - Edge);
+            return true;
+        }
+
         void CollectStored(Chunk chunk, int cx, int cy, int cz, ISet<BlockId> targets, ICollection<BlockPosition> results)
         {
             if (chunk == null) return;
-            bool any = false;
-            for (int i = 0; i < chunk.Count && !any; i++) any = targets.Contains(chunk.Palette[i]);
-            if (!any) return;
+            // Test the palette once instead of hashing every block in a matching section.
+            // Very diverse edited palettes keep the unbounded set lookup.
+            const int limit = 64;
+            ulong selected = 0;
+            if (chunk.Count <= limit)
+            {
+                for (int i = 0; i < chunk.Count; i++)
+                    if (targets.Contains(chunk.Palette[i])) selected |= 1UL << i;
+                if (selected == 0) return;
+            }
             int x0 = cx << Shift, y0 = cy << Shift, z0 = cz << Shift, yEnd = Math.Min(y0 + Edge, Bounds.Height);
             for (int y = y0; y < yEnd; y++)
             for (int z = z0; z < z0 + Edge; z++)
             for (int x = x0; x < x0 + Edge; x++)
-                if (targets.Contains(chunk.Get(Local(x, y, z))))
+            {
+                int index = chunk.Cells == null ? 0 : chunk.Cells[Local(x, y, z)];
+                if (chunk.Count <= limit ? (selected & (1UL << index)) != 0 : targets.Contains(chunk.Palette[index]))
                     results.Add(new BlockPosition(x, y, z));
+            }
         }
 
         public IReadOnlyCollection<BlockChange> GetChangedBlocks()

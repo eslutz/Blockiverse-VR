@@ -4,6 +4,32 @@
 
 Keep 72 Hz, the current 18-chunk coarse boundary, both eyes at the same automatic 0.70–1.00 scale and Snap as the default. Concentrate first on the repeatable swim stall, delivery of fresh frames and short CPU bursts. A lower resolution floor would not explain or reliably fix any of those. No new quality reduction, SDK, performance-level override or additional device run is approved.
 
+## Implementation and evidence after the review
+
+The table below records what changed locally. The original measurements and ranked decisions follow it.
+No new headset measurement, physical acceptance or package upgrade is implied.
+
+| Order | Change and evidence | Next decision |
+|---|---|---|
+| 1 | Preserve the swim route and record warm-up time, eye state and native PlayerLoop peaks. In the archived 6401 and 2718 scenarios, the loop peak preceded the largest interval by one row. The runtime reported 16 stale frames in each affected window. | Inspect the next authorized 6401 capture before changing gameplay. Confirm an identified cause in both seeds. |
+| 2 | Retain the live irrigation lookup. Measure growth separately inside the world tick with `Blockiverse.World.CropGrowth`. | The earlier samples predate the lookup. Confirm growth below 5 ms in 2718 on Quest. |
+| 3 | [Frame delivery analysis](../../scripts/diagnostics/README.md#examine-frame-delivery-offline) joins individual logged legs to runtime samples. The first eligible second accounts for 27 of 97 stale frames on the cold return and 17 of 93 on repeat. The largest later second in either leg had nine. | Compare transitions and steady walks at matched power and scale. Keep every eligible sample in the totals. |
+| 4 | Index search nodes in fixed storage owned by the navigation workspace. Count local searches and expanded nodes separately from deferrals. Preserve heap order, light queries, all 64 actors and 5 Hz. | Check the separate fixed daylight route. The full population met the desktop median criterion, with considerable variability. |
+| 5 | Column generation uses short stack spans. Frontier simulation tests the section palette, skips water with no path to a change, and reuses scan buffers with a retention limit of 4,096 positions per buffer. | Profile cold-approach allocation stacks on the device. The local savings below apply only to these owners. |
+| 6 | On the archived night walk in 2718 a 10.85 ms distant update included 9.06 ms of synchronous surface generation. Reuse one of the existing two workers for this idle work. Only the current revision may update a distant picture. A near edit and its collision keep priority. | Compare queue age, terrain arrival, near collision, worker time and new fluid and distant upload markers on repeat visits. |
+| 7 | Distinguish view synchronization, speaker animation, audio leases, pose, and replication markers. Keep the half-second audio grace. Repeat visits cover every named resident. | Require a correlated spike before changing leases or reducing pose work. |
+| 8 | The largest recorded regular upload was 1.60 ms, versus a 10.71 ms publication peak on another frame. Distant upload now has its own timer. | The evidence does not justify a MeshData or Jobs rewrite. Revisit if upload time dominates a repeatable peak. |
+| 9 | Reuse the calculated column distance for both visibility thresholds. Record render counts and applied scale alongside stages. | Check a matched Frame Debugger capture for repeated meshes and compatible materials before trying instancing. Preserve shadow casters, foliage and stereo culling. |
+| 10 | Keep the current resolution range, MSAA, foveation, population, draw distance and clock policy. | Any quality or power experiment requires a separate approved comparison. |
+
+### Local comparisons
+
+- In the desktop .NET harness, 40 columns per seed retained identical block and state hashes. Generation allocated 2,150 and 2,167 fewer bytes per column on average in seeds 6401 and 2718. Across four warm passes of 80 adjacent columns, fluid registration went from 125,676 to 7,947 and 250,343 to 19,739 bytes per column. The median of the per-pass mean times fell from 0.89 to 0.42 ms and 1.35 to 0.66 ms. Individual peaks still exceeded 5 ms. The allocation savings are not per-frame measurements.
+- Old and new fluid simulations matched across 8,126,464 cell comparisons on seeds 6401, 2718, 123 and 42. These checked block identity, state, fluid levels, active counts and notification order through edits, ticks, removal and return. NPC traces matched across 732 steps and 46,848 actor states in the separate model.
+- Across three independent Unity runs, full population p95 in milliseconds was 0.542, 0.451, 0.454 in daylight and 0.481, 0.580, 0.415 in darkness. Medians were 0.454 and 0.481. The fixed route measured 0.7275, 0.4649, 0.6487 and 0.1775, 0.6350, 0.3126 respectively. Its daylight median of 0.6487 remains above 0.5. All runs retained the original light counts and recorded zero managed allocation events. The two workloads differ. The runs do not establish a general speedup or device performance.
+
+## Original measurements
+
 ### What the raw data supports
 
 The tested gameplay is 661e17f3. One Quest 3 on USB, unworn, with a historical presence override. Results do not transfer to the next APK, battery operation, Quest 3S, human comfort or an extended session. The new measurement launcher leaves the proximity sensor alone. Do not pool runs across presence modes.

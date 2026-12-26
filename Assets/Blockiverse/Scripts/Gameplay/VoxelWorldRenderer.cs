@@ -1018,7 +1018,11 @@ namespace Blockiverse.Gameplay
             if (rebuildQueue != null) BeginFrame();
             if (rebuildQueue != null && PendingVisualRebuildCount > 0)
             {
+                bool distant = MakingDistant;
                 RebuildDirty();
+                if (distant && PendingVisualRebuildCount == 0 && PendingColliderRebuildCount == 0 &&
+                    meshesUsed < VisualRebuildBudget && pendingDistant.Count > 0)
+                    ProcessPendingDistant(1);
                 return;
             }
 

@@ -13,6 +13,7 @@ namespace Blockiverse.Npc
     {
         public int Decisions, LateTicks, DeferredPaths, BlockedPaths, FailedPaths, QueuedPaths;
         public int IdleWorkers, Batches, Handoffs;
+        public int LocalSearches, LocalNodes;
     }
 
     // Owned exclusively by a host, including solo play. The caller supplies fresh
@@ -606,8 +607,11 @@ namespace Blockiverse.Npc
             bool waiting = escape && a.action == NpcAction.Cower && a.stuck > 0;
             int budget = !escape ? 84 : waiting && ((a.stuck + a.id) & 3) != 0 ? 18 : 144;
             var walk = a.kind.Named() || a.kind.Worker() ? residentNav : nav;
-            if (!walk.Next(a.Feet, goal, out var next, occupied, escape ? lightProbe : null, budget,
-                escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion()))
+            bool found = walk.Next(a.Feet, goal, out var next, occupied, escape ? lightProbe : null, budget,
+                escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion());
+            sample.LocalSearches++;
+            sample.LocalNodes += walk.Expanded;
+            if (!found)
             {
                 a.stuck++;
                 sample.BlockedPaths++;

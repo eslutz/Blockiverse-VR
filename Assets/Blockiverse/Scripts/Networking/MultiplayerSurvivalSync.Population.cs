@@ -35,6 +35,8 @@ namespace Blockiverse.Networking
         static ProfilerCounterValue<int> decisions = CountNpc("Decisions");
         static ProfilerCounterValue<int> late = CountNpc("MaxDecisionDelayTicks");
         static ProfilerCounterValue<int> pending = CountNpc("PathQueue");
+        static ProfilerCounterValue<int> paths = CountNpc("LocalSearches");
+        static ProfilerCounterValue<int> nodes = CountNpc("LocalNodes");
         static ProfilerCounterValue<int> deferred = CountNpc("DeferredPaths");
         static ProfilerCounterValue<int> blocked = CountNpc("BlockedPaths");
         static ProfilerCounterValue<int> failed = CountNpc("FailedPaths");
@@ -240,6 +242,8 @@ namespace Blockiverse.Networking
             decisions.Value += metrics.Decisions;
             late.Value = Math.Max(late.Value, metrics.LateTicks);
             pending.Value = metrics.QueuedPaths;
+            paths.Value += metrics.LocalSearches;
+            nodes.Value += metrics.LocalNodes;
             deferred.Value += metrics.DeferredPaths;
             blocked.Value += metrics.BlockedPaths;
             failed.Value += metrics.FailedPaths;

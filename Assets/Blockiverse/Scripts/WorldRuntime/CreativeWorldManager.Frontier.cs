@@ -16,6 +16,7 @@ namespace Blockiverse.Gameplay
         VoxelWorld frontierWorld;
         static readonly ProfilerMarker FrontierLightMarker = new("Blockiverse.Frontier.Lighting");
         static readonly ProfilerMarker FrontierViewMarker = new("Blockiverse.Frontier.Presentation");
+        static readonly ProfilerMarker FrontierWaterMarker = new("Blockiverse.Frontier.Fluids");
         static readonly ProfilerMarker FrontierSimulationMarker = new("Blockiverse.Frontier.Simulation");
 
         public FrontierStreamer Frontier => frontier;
@@ -84,7 +85,7 @@ namespace Blockiverse.Gameplay
             // Restored edits land without change events, so growth would never see them.
             farmingService?.TrackFrontierColumn(World, chunkX, chunkZ);
             vegetationService?.TrackFrontierColumn(World, chunkX, chunkZ);
-            fluidFlowService?.TrackFrontierColumn(World, chunkX, chunkZ);
+            using (FrontierWaterMarker.Auto()) fluidFlowService?.TrackFrontierColumn(World, chunkX, chunkZ);
             FrontierColumnReady?.Invoke(chunkX, chunkZ);
         }
 

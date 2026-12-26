@@ -6,6 +6,7 @@ in `scripts/unity`.
 | Tool | What it answers | Needs |
 | --- | --- | --- |
 | `quest-measure.sh` | Runs the review route or probe once on an unattended headset and collects the receipt and runtime log | Headset, owner approval for each run |
+| `quest_delivery.py` | Compare application intervals with headset frame delivery and performance levels | Completed timing or profiled runs |
 | `quest_gpu_legs.py` | GPU time and stale frames for each leg of a route | Files from `quest-measure.sh` |
 | `quest_probe.py` | GPU time for each view and look of a probe | Files from `quest-measure.sh --mode probe` |
 | `measure-build.sh` | Route and fixed views of one build, with every table below | As `quest-measure.sh` |
@@ -59,6 +60,34 @@ dry) and live bubble count. Each leg also saves the Unity loop steps on its long
 `slowestLoop`. The tool prints steps of at least 0.1 ms after checking the sample against the CSV. The marker
 list depends on the player. A missing marker is unmeasured. Durations are inclusive and can overlap a job wait
 or another marker. Never sum these to calculate lost time. Use the standard route for performance acceptance.
+
+### Examine frame delivery offline
+
+```sh
+python -B scripts/diagnostics/test_review_evidence.py
+python -B scripts/diagnostics/quest_delivery.py <folder> <label> > legs.csv
+python -B scripts/diagnostics/quest_delivery.py --windows <folder> <label> > windows.csv
+python -B scripts/diagnostics/quest_stage_frames.py <folder>/<label>.frames.csv underwater
+```
+
+Use the timing run for acceptance and a separate instrumented run for attribution. Check build, seed,
+presence mode, power source, performance levels and starting temperature before comparing runs.
+The app gate uses the unrounded receipt (≥71.5 FPS and ≤1% over budget at 72 Hz). Report empty ground,
+XR drops and runtime stale frames separately. An empty counter means unavailable. A single hitch can
+reuse the same image for many refreshes.
+
+Each headset row covers approximately the preceding second. New builds report the warm-up delay between
+the leg announcement and measurement. Older runs have an approximate origin and use summed intervals
+when elapsed time is absent. Exclude startup and gaps using the logged timestamps. Keep the first eligible
+second in the totals and show it separately. The runtime can report a reuse streak and an FPS dip in a
+later window. Peak counters in the same window do not establish that the events share a frame or cause.
+The `levels` column lists CPU/GPU level pairs. `thermalEnd` belongs to the whole leg.
+
+Stage runs also report per-frame GC allocations in bytes, applied viewport scale, draw calls, batches,
+SetPass calls and triangles where available. Inspect the relevant Unity Profiler and Frame Debugger
+samples at matched scale before changing materials, shadows or batching. Compare short CPU bursts in
+crop growth, frontier fluid registration, NPC view synchronization, voice and snapshot publication
+independently. Their parent markers overlap them.
 
 ## A headset run
 

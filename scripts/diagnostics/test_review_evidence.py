@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from quest_gpu_legs import segments
+from quest_delivery import delivery
 
 
 class ReviewEvidence(unittest.TestCase):
@@ -37,6 +38,48 @@ class ReviewEvidence(unittest.TestCase):
             self.report.write_text(json.dumps(self.receipt))
             with self.assertRaises(ValueError):
                 list(segments(self.path, "example"))
+
+    def make_run(self, profiled):
+        self.receipt.update(profileStages=profiled, seed=6401, build="different-build")
+        for leg in self.receipt["legs"]:
+            leg.update(warmupSeconds=.2, frames=3, intervalMs={"max": 222},
+                       fps=71.9, overBudget=0, dropped=-1)
+        self.report.write_text(json.dumps(self.receipt))
+        self.log.write_text(self.log.read_text().replace("Stale=1,", "Stale=1,Stale2/5/10/max=0/0/0/12,"))
+        raw = self.path / "example.frames.csv"
+        if profiled:
+            raw.write_text("leg,interval,elapsed,PlayerLoop,render,drawCalls\n"
+                           "spawn,14,0.65,5,0,4\nspawn,222,1.5,7,0,42\nspawn,14,2.1,220,0,1\n"
+                           "camp,14,2.7,2,0,5\ncamp,222,3.1,220,0,6\ncamp,14,4,7,0,7\n")
+        return raw
+
+    def test_runtime_and_interval_clocks_do_not_imply_one_to_one_frame_matches(self):
+        self.make_run(True)
+        rows = list(delivery(self.path, "example", windows=True))
+        self.assertEqual([r["endSec"] for r in rows], [1.8, 3.8])
+        self.assertEqual(rows[0]["loopMaxMs"], 7)
+        self.assertEqual(rows[0]["drawCallsMax"], 42)
+        self.assertEqual(rows[0]["intervalMaxMs"], 222)
+        self.assertIsNone(rows[0]["renderMaxMs"])
+        self.assertIsNone(rows[0]["xrDrops"])
+        self.assertEqual(rows[1]["longestStale"], 12)
+        self.assertEqual((rows[1]["cpuLevel"], rows[1]["gpuLevel"]), ("1", "5"))
+
+    def test_timing_without_profiler_data_still_reports_stale_frames(self):
+        self.make_run(False)
+        _, camp = delivery(self.path, "example")
+        self.assertTrue(camp["appPass"])
+        self.assertEqual(camp["stalePerSample"], 1)
+        self.assertIsNone(camp["intervalMaxMs"])
+
+    def test_rejects_extra_missing_or_wrong_peak_samples(self):
+        raw = self.make_run(True)
+        saved = raw.read_text()
+        for invalid in (saved + "camp,14,4.1,8,0,2\n", saved.rsplit("camp,", 1)[0],
+                        saved.replace("222", "123")):
+            raw.write_text(invalid)
+            with self.assertRaises(ValueError):
+                list(delivery(self.path, "example"))
 
     def test_gate_rejects_ignored_or_disappearing_cases(self):
         def report(name, cases):

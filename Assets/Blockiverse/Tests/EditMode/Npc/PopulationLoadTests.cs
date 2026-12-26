@@ -114,6 +114,7 @@ namespace Blockiverse.Tests.EditMode
             var phase = level > 4 ? .25f : .75f;
             for (int i = 0; i < 6; ++i) sim.Advance(i * NpcSimulation.Period, phase, party);
             int peak = 0, probes = 0, minCount = int.MaxValue;
+            int localSearches = 0, localNodes = 0;
             var frames = new long[160];
             int allocations;
             using (var recorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GC.Alloc", 4096,
@@ -128,6 +129,8 @@ namespace Blockiverse.Tests.EditMode
                     frames[i] = Stopwatch.GetTimestamp() - started;
                     peak = Math.Max(peak, sky.Queries);
                     probes += sky.Queries;
+                    localSearches += sim.LastDecision.LocalSearches;
+                    localNodes += sim.LastDecision.LocalNodes;
                     minCount = Math.Min(minCount, sim.Actors.Count);
                 }
                 recorder.Stop();
@@ -137,7 +140,10 @@ namespace Blockiverse.Tests.EditMode
             double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
             UnityEngine.Debug.Log($"[Living World] {minCount} actors, light {level}, {frames.Length} host steps. " +
                 $"Median {Ms(frames[80]):F3} ms, P95 {Ms(frames[151]):F3} ms, max {Ms(frames[^1]):F3} ms. " +
-                $"{probes} probes in total, peak {peak}, {allocations} managed allocation events.");
+                $"{probes} probes in total, peak {peak}, {allocations} managed allocation events. " +
+                $"{localSearches} local searches expanded {localNodes} nodes.");
+            Assert.That(localSearches, Is.Positive);
+            Assert.That(localNodes, Is.InRange(1, localSearches * 144), "Local path expansion budget");
             Assert.That(minCount, Is.EqualTo(NpcCatalog.MaxActors));
             // Daylight used to require over 83,000 probes for this scene. Keep
             // the search budget deterministic across machines and editor loads.

@@ -953,8 +953,13 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(inputRig.SprintActive, Is.False);
 
                 float deadline = Time.unscaledTime + 3;
-                while (!inputRig.GravityProvider.isGrounded && Time.unscaledTime < deadline)
+                // At high Editor frame rates XRI's ground probe can still reach
+                // the floor on takeoff. Wait for the jump and the return to land
+                // before testing the two separate grounded crouch presses.
+                while ((inputRig.JumpProvider.isJumping || !inputRig.GravityProvider.isGrounded) &&
+                       Time.unscaledTime < deadline)
                     yield return null;
+                Assert.That(inputRig.JumpProvider.isJumping, Is.False, "Jump must finish before crouching.");
                 Assert.That(inputRig.GravityProvider.isGrounded, Is.True, "Crouch needs ground.");
                 Press(gamepad.selectButton);
                 yield return null;
