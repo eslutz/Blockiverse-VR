@@ -81,7 +81,8 @@ namespace Blockiverse.Editor
             "com.unity.openxr.feature.input.metaquestpro",
             "com.unity.openxr.feature.compositionlayers",
             "com.meta.openxr.feature.metaxr",
-            UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature.featureId
+            UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature.featureId,
+            "com.unity.openxr.feature.ViewportDynamicResolution"
         };
 
         // The editor runs on the Standalone OpenXR settings. The Meta XR Simulator presents Touch
@@ -1009,6 +1010,14 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
                     var gaze = settings.FindProperty("useEyeTracking") ??
                         throw new InvalidOperationException("Missing OpenXR eye tracking configuration.");
                     gaze.boolValue = false;
+                    settings.ApplyModifiedPropertiesWithoutUndo();
+                }
+                // The headset may draw a heavy moment at a lower resolution, down to 0.7 of the width and height.
+                if (feature is UnityEngine.XR.OpenXR.Features.AutomaticDynamicResolutionFeature resolution)
+                {
+                    using var settings = new SerializedObject(resolution);
+                    settings.FindProperty("m_MinResolutionScalar").floatValue = .7f;
+                    settings.FindProperty("m_MaxResolutionScalar").floatValue = 1f;
                     settings.ApplyModifiedPropertiesWithoutUndo();
                 }
                 EditorUtility.SetDirty(feature);

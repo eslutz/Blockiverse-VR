@@ -845,6 +845,13 @@ namespace Blockiverse.Tests.EditMode
             var foveation = androidSettings.GetFeature<UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature>();
             Assert.That(foveation != null && foveation.enabled, Is.True);
             Assert.That(foveation.UseEyeTracking, Is.False, "Fixed foveation must not request eye tracking.");
+            var resolution = androidSettings.GetFeature<UnityEngine.XR.OpenXR.Features.AutomaticDynamicResolutionFeature>();
+            Assert.That(resolution != null && resolution.enabled, Is.True);
+            Assert.That((resolution.minResolutionScalar, resolution.maxResolutionScalar), Is.EqualTo((.7f, 1f)));
+            var rig = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Blockiverse/Prefabs/BlockiverseXRRig.prefab");
+            // The property reads false without a graphics device, so read what is saved.
+            using (var head = new SerializedObject(rig.GetComponentsInChildren<Camera>(true).Single(c => c.CompareTag("MainCamera"))))
+                Assert.That(head.FindProperty("m_AllowDynamicResolution").boolValue, Is.True);
             Assert.That(androidSettings.GetFeatures().Any(feature => feature != null && feature.enabled &&
                 feature.GetType().Name is "MetaXRFoveationFeature" or "MetaXREyeTrackedFoveationFeature"), Is.False,
                 "Android must have only one provider controlling foveation.");

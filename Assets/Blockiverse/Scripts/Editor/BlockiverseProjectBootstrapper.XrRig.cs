@@ -248,6 +248,8 @@ namespace Blockiverse.Editor
             camera.cullingMask &= ~(BlockiverseProject.CompositionUiLayerMask |
                                     BlockiverseProject.XrVisualProjectionLayerMask |
                                     BlockiverseProject.MirrorAvatarLayerMask);
+            // Lets the headset choose the resolution. See AndroidOpenXrFeatureIds.
+            camera.allowDynamicResolution = true;
             EditorUtility.SetDirty(camera);
         }
 

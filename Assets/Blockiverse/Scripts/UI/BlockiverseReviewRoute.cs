@@ -86,6 +86,9 @@ namespace Blockiverse.UI
             public int thermalStatus = -1;
             // The frame time includes waiting for the display. The two threads' own times do not.
             public Distribution intervalMs, cpuFrameMs, mainThreadMs, renderThreadMs, gpuFrameMs, xrGpuMs, gcBytes;
+            // The share of the eye picture's width and height that was drawn, and the lowest.
+            public Distribution viewportScale;
+            public float lowestViewportScale;
             public Stage[] stages;
         }
 
@@ -270,7 +273,7 @@ namespace Blockiverse.UI
         // A 60 second segment at up to 120 Hz fits without sample-time growth.
         readonly float[] frames = new float[8192], cpu = new float[8192], main = new float[8192],
             render = new float[8192], gpu = new float[8192], extra = new float[StageRecorders.Extra.Length],
-            xrGpu = new float[8192], gc = new float[8192];
+            xrGpu = new float[8192], gc = new float[8192], scale = new float[8192];
         readonly FrameTiming[] timing = new FrameTiming[1];
         readonly float[] terrainLast = new float[3];
         readonly double[] terrainTotal = new double[3];
@@ -617,7 +620,7 @@ namespace Blockiverse.UI
             for (int i = 0; i < 5; i++) yield return null; // Let receipt writes and the timing pipeline flush.
             active = new Leg { name = name, from = from, to = to, weather = world.CurrentWeatherState,
                 phase = world.WorldTimeClock.NormalizedTime };
-            int c = 0, g = 0, xg = 0, a = 0, streak = 0;
+            int c = 0, g = 0, xg = 0, a = 0, streak = 0, sc = 0;
             int rebuiltBefore = voxels.RebuiltChunks, cookedBefore = voxels.CookedColliders;
             stages?.Begin();
             double started = Time.realtimeSinceStartupAsDouble;
@@ -659,6 +662,7 @@ namespace Blockiverse.UI
                 // XRDisplaySubsystem reports drops since the previous update.
                 if (display != null && display.TryGetDroppedFrameCount(out int drops) && drops >= 0)
                     active.dropped = Math.Max(0, active.dropped) + drops;
+                if (display != null) scale[sc++] = display.appliedViewportScale;
                 if (allocations.Valid && allocations.Count > 0) gc[a++] = allocations.LastValue;
                 int visuals = voxels.PendingVisualRebuildCount;
                 int colliders = voxels.PendingColliderRebuildCount;
@@ -705,6 +709,8 @@ namespace Blockiverse.UI
             active.gpuFrameMs = Distribution.Read(gpu, g);
             active.xrGpuMs = Distribution.Read(xrGpu, xg);
             active.gcBytes = Distribution.Read(gc, a);
+            active.viewportScale = Distribution.Read(scale, sc);
+            active.lowestViewportScale = sc > 0 ? scale[0] : 0;
             stages?.Write(FramesPath, name);
             active.stages = stages?.Finish();
             active.unityAllocatedBytes = Profiler.GetTotalAllocatedMemoryLong();
