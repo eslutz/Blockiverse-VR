@@ -203,10 +203,9 @@ open pack in two worlds. Nineteen of twenty meet the target. Turning in the heav
 The crop growth check, every 96 seconds, makes one frame of 16 to 24 ms of world work in world 6401 and 34 to
 47 ms in world 2718. It is not fixed.
 
-All runs on this page were on USB power. The GPU clock reached 640 MHz while the reported level never passed 4
-(545 MHz), which Meta documents as the [charging
-boost](https://developers.meta.com/horizon/documentation/unity/os-cpu-gpu-levels/). On battery the far returns
-are estimated at 12.3 ms typical and up to 16 ms, over the 13.9 ms budget. That has not been measured.
+GPU times in the headset log follow the reported performance level, not the MHz printed beside it: the same
+still view takes the same time at 456 and 545 MHz, and changes with the level by the ratio of the levels' nominal
+clocks. Compare views at one level. At level 4 the fixed views cost about 1 ms per 100,000 triangles.
 
 Fixed views in one session, drawing the same place each way, median GPU ms:
 
