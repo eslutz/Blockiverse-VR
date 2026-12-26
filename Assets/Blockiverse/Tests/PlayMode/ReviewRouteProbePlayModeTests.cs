@@ -56,6 +56,17 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(lines.Skip(1).Sum(l => float.Parse(l.Split(',')[column], System.Globalization.CultureInfo.InvariantCulture)),
                     Is.GreaterThan(0), name);
             }
+            var peak = type.GetProperty("Peak").GetValue(stages);
+            var markerNames = (string[])peak.GetType().GetField("names").GetValue(peak);
+            var durations = (float[])peak.GetType().GetField("durationsMs").GetValue(peak);
+            Assert.That(markerNames, Is.Unique);
+            Assert.That(durations.Length, Is.EqualTo(markerNames.Length));
+            Assert.That(durations.Any(ms => ms > 0f), Is.True, "Capture the other active Unity player loop phases.");
+            int sample = (int)peak.GetType().GetField("sample").GetValue(peak);
+            int loop = System.Array.IndexOf(names, "PlayerLoop");
+            var times = lines.Skip(1).Select(l => float.Parse(l.Split(',')[loop], System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            Assert.That(times[sample], Is.EqualTo(times.Max()));
+            Assert.That((float)peak.GetType().GetField("ms").GetValue(peak), Is.EqualTo(times[sample]).Within(.001f));
         }
 
         // The whole scenario route on the desktop, in a second world, so a headset session is not the first try.
@@ -77,6 +88,7 @@ namespace Blockiverse.Tests.PlayMode
             string running = null;
             float facing = 0;
             int edits = 0;
+            bool immersed = false, surfacedAfterSwim = false;
             void Read(string text, string stack, LogType type)
             {
                 var m = Regex.Match(text, @"^\[ReviewRoute\] running: (\S+)");
@@ -102,7 +114,12 @@ namespace Blockiverse.Tests.PlayMode
                             if (watched != null) watched.BlockChanged -= Count;
                             (watched = world.World).BlockChanged += Count;
                         }
-                        var head = ((XROrigin)Get(route, "origin")).Camera.transform;
+                        var origin = (XROrigin)Get(route, "origin");
+                        var head = origin.Camera.transform;
+                        if (running == "underwater")
+                            immersed |= origin.GetComponent<BlockiverseWaterView>().EyeUnderwater;
+                        else if (running == "pack-open" && immersed)
+                            surfacedAfterSwim |= !origin.GetComponent<BlockiverseWaterView>().IsSubmerged;
                         held.TryGetValue(running, out var before);
                         float turned = held.ContainsKey(running) ? before.turned + Mathf.Abs(Mathf.DeltaAngle(facing, head.eulerAngles.y)) : 0;
                         facing = head.eulerAngles.y;
@@ -145,6 +162,8 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(now.turned, name == "turn-heavy-view" ? Is.GreaterThan(90) : Is.LessThan(5), name);
             }
             Assert.That(held["digging"].edits, Is.InRange(9, 16));
+            Assert.That(immersed, Is.True, "The eye must enter actual water, not just be below sea level.");
+            Assert.That(surfacedAfterSwim, Is.True, "The post-swim leg must leave the water effect.");
 
             void Set(string field, object value) => typeof(BlockiverseReviewRoute).GetField(field, Private).SetValue(route, value);
             object Get(object from, string field) => from.GetType().GetField(field, Private | BindingFlags.Public).GetValue(from);

@@ -9,6 +9,7 @@ using Blockiverse.Networking;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using Unity.Profiling;
+using Unity.Profiling.LowLevel.Unsafe;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -99,6 +100,18 @@ namespace Blockiverse.UI
             public Distribution viewportScale;
             public float lowestViewportScale;
             public Stage[] stages;
+            public LoopPeak slowestLoop;
+        }
+
+        // Native Unity work on the worst PlayerLoop sample. CSV sample numbers start at zero
+        // for each leg. These markers overlap the existing stages, especially job waits.
+        [Serializable]
+        sealed class LoopPeak
+        {
+            public int sample = -1;
+            public float ms;
+            public string[] names;
+            public float[] durationsMs;
         }
 
         [Serializable]
@@ -139,7 +152,8 @@ namespace Blockiverse.UI
             };
             // One row a frame, so late frames can be compared with the ones on time.
             public static readonly string[] Extra = { "interval", "main", "mainWait", "render", "cpu", "gpu",
-                "visualQueue", "colliderQueue", "rebuilt", "cooked", "columns", "terrainMesh", "terrainCollision", "terrainColumns" };
+                "visualQueue", "colliderQueue", "rebuilt", "cooked", "columns", "terrainMesh", "terrainCollision", "terrainColumns",
+                "elapsed", "eyeX", "eyeY", "eyeZ", "immersed", "fluidFamily", "liveBubbles" };
             readonly float[] rows = new float[8192 * (Extra.Length + Names.Length)];
             int row;
             readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
@@ -155,6 +169,39 @@ namespace Blockiverse.UI
                 ProfilerRecorderOptions.Default
             };
             int way;
+            static readonly int LoopIndex = Array.IndexOf(Names, "PlayerLoop");
+            readonly List<ProfilerRecorder> loopCounters = new();
+            string[] loopNames;
+            public LoopPeak Peak { get; private set; }
+
+            // The hitch seen well into the swim exceeded the sum even of several overlapping
+            // stages. Include the remaining native loop steps present on this build, without
+            // keeping another 8192 samples per counter or editing Unity's player loop.
+            void OpenLoopCounters()
+            {
+                var handles = new List<ProfilerRecorderHandle>();
+                ProfilerRecorderHandle.GetAvailable(handles);
+                var names = new List<string>();
+                var seen = new HashSet<string>(Names, StringComparer.Ordinal);
+                string[] prefixes = { "TimeUpdate.", "Initialization.", "EarlyUpdate.", "FixedUpdate.",
+                    "PreUpdate.", "Update.", "PreLateUpdate.", "PostLateUpdate.", "Shader.", "Blockiverse.WorldSession." };
+                foreach (var handle in handles)
+                {
+                    var marker = ProfilerRecorderHandle.GetDescription(handle);
+                    if (marker.UnitType != ProfilerMarkerDataUnit.TimeNanoseconds) continue;
+                    string name = marker.Name;
+                    bool relevant = name is "GC.CollectIncremental" or "GarbageCollectAssets" or "UnloadUnusedAssets";
+                    foreach (string prefix in prefixes)
+                        if (name.StartsWith(prefix, StringComparison.Ordinal)) { relevant = true; break; }
+                    if (!relevant || !seen.Add(name)) continue;
+                    var recorder = new ProfilerRecorder(handle, 1, Ways[way]);
+                    if (!recorder.Valid) continue;
+                    if (!recorder.IsRunning) recorder.Start();
+                    names.Add(name);
+                    loopCounters.Add(recorder);
+                }
+                loopNames = names.ToArray();
+            }
 
             public IEnumerator ChooseWay()
             {
@@ -178,11 +225,11 @@ namespace Blockiverse.UI
             {
                 // Find the marker's own category. A name alone can match a recorder that stays silent.
                 var category = ProfilerCategory.Scripts;
-                var handles = new List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
-                Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(handles);
+                var handles = new List<ProfilerRecorderHandle>();
+                ProfilerRecorderHandle.GetAvailable(handles);
                 foreach (var handle in handles)
                 {
-                    var found = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(handle);
+                    var found = ProfilerRecorderHandle.GetDescription(handle);
                     if (found.Name != name) continue;
                     category = found.Category;
                     break;
@@ -194,6 +241,8 @@ namespace Blockiverse.UI
 
             public void Begin()
             {
+                if (loopNames == null) OpenLoopCounters();
+                Peak = new LoopPeak { names = loopNames, durationsMs = new float[loopCounters.Count] };
                 for (int i = 0; i < Names.Length; i++)
                 {
                     if (!counters[i].Valid)
@@ -210,13 +259,20 @@ namespace Blockiverse.UI
                 row = 0;
             }
 
-            // The recorders hold the frame that just ended, which is the one the interval measures.
+            // Keep the original sample order. The interval, profiler and frame timing streams
+            // arrive at different offsets on Quest. Correlate nearby samples offline.
             public void Row(float[] extra)
             {
                 int width = Extra.Length + Names.Length, at = row++ * width;
                 Array.Copy(extra, 0, rows, at, Extra.Length);
                 for (int i = 0; i < counters.Length; i++)
                     rows[at + Extra.Length + i] = counters[i].Valid ? counters[i].LastValue * 1e-6f : 0;
+                float ms = rows[at + Extra.Length + LoopIndex];
+                if (ms <= Peak.ms) return;
+                Peak.sample = row - 1;
+                Peak.ms = ms;
+                for (int i = 0; i < loopCounters.Count; i++)
+                    Peak.durationsMs[i] = loopCounters[i].LastValue * 1e-6f;
             }
 
             public void Write(string path, string leg)
@@ -255,6 +311,8 @@ namespace Blockiverse.UI
 
             public void Dispose()
             {
+                foreach (var recorder in loopCounters) recorder.Dispose();
+                loopCounters.Clear();
                 for (int i = 0; i < counters.Length; i++)
                     if (counters[i].Valid) counters[i].Dispose();
             }
@@ -652,6 +710,7 @@ namespace Blockiverse.UI
                 phase = world.WorldTimeClock.NormalizedTime };
             int c = 0, g = 0, xg = 0, a = 0, streak = 0, sc = 0;
             int rebuiltBefore = voxels.RebuiltChunks, cookedBefore = voxels.CookedColliders;
+            var water = stages == null ? null : origin.GetComponent<BlockiverseWaterView>();
             stages?.Begin();
             double started = Time.realtimeSinceStartupAsDouble;
             double elapsed;
@@ -719,6 +778,14 @@ namespace Blockiverse.UI
                         terrainLast[i] = (float)(total - terrainTotal[i]);
                         terrainTotal[i] = total;
                     }
+                    var eye = origin.Camera.transform.position;
+                    extra[14] = (float)elapsed;
+                    extra[15] = eye.x;
+                    extra[16] = eye.y;
+                    extra[17] = eye.z;
+                    extra[18] = water == null ? -1 : water.EyeUnderwater ? 1 : 0;
+                    extra[19] = water != null && water.IsSubmerged ? (int)water.SubmergedFamily : -1;
+                    extra[20] = water != null && water.BubbleVolume != null ? water.BubbleVolume.LiveCount : 0;
                     stages.Row(extra);
                 }
                 if (visuals + colliders > 0 || world.Frontier.Busy) active.lastBusySecond = (float)elapsed;
@@ -743,6 +810,7 @@ namespace Blockiverse.UI
             active.lowestViewportScale = sc > 0 ? scale[0] : 0;
             stages?.Write(FramesPath, name);
             active.stages = stages?.Finish();
+            active.slowestLoop = stages?.Peak;
             active.unityAllocatedBytes = Profiler.GetTotalAllocatedMemoryLong();
             active.managedHeapBytes = Profiler.GetMonoUsedSizeLong();
             active.finalColumns = world.World.FrontierColumnCount;
