@@ -668,6 +668,33 @@ namespace Blockiverse.Gameplay
                     TryLootContainerInto(change.Position, lootDestination);
                 containerStore.Remove(change.Position);
             }
+            if (b == BlockRegistry.Air && !suppressContainerAutoLoot && !FluidBlocks.IsFluid(change.PreviousBlock))
+                SettleFinds(change.Position);
+        }
+
+        // Replay the same support edit on every base-world replica. Frontier
+        // changes come from the host, including both endpoints of the fall.
+        void SettleFinds(BlockPosition hole)
+        {
+            if (!World.Bounds.Contains(hole) && authoritySync != null && !authoritySync.CurrentBoundary.CanCommitMutations)
+                return;
+            var top = new BlockPosition(hole.X, hole.Y + 1, hole.Z);
+            if (!World.Contains(top)) return;
+            BlockId id = World.GetBlock(top);
+            if (id != BlockRegistry.SurfacePebbles && id != BlockRegistry.FlintyShingle &&
+                id != BlockRegistry.ResinKnot && id != BlockRegistry.BrightsaltCrust &&
+                id != BlockRegistry.ShellgritBed) return;
+
+            var landing = hole;
+            while (landing.Y > 0)
+            {
+                var below = new BlockPosition(hole.X, landing.Y - 1, hole.Z);
+                if (World.GetBlock(below) != BlockRegistry.Air) break;
+                landing = below;
+            }
+            int state = World.GetBlockState(top);
+            World.SetBlock(landing, id, true, state);
+            World.SetBlock(top, BlockRegistry.Air);
         }
 
         // Wild (non-cultivated) plants that the vegetation service restores after a regrow delay.

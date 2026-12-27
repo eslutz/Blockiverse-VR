@@ -341,8 +341,13 @@ namespace Blockiverse.Gameplay
         void UpdatePrecipitationLoop(EnvironmentState environment)
         {
             float level = Mathf.Lerp(.55f, 1f, environment.PrecipitationIntensity);
-            SetLoop(ref activePrecipitationLoop, SelectPrecipitationLoop(environment),
-                exposure.OutdoorVolume * level, exposure.OutdoorCutoffHz, weatherFront: true);
+            var cue = SelectPrecipitationLoop(environment);
+            float open = cue.HasValue && viewer != null
+                ? exposure.AudibleOpening(activeWorld, HeadCell(viewer.position)) : 0f;
+            float sheltered = exposure.Shelter == WeatherShelter.Roof ? .46f : exposure.OutdoorVolume;
+            float cutoff = exposure.Shelter == WeatherShelter.Roof ? 2650f : exposure.OutdoorCutoffHz;
+            SetLoop(ref activePrecipitationLoop, cue, Mathf.Lerp(sheltered, 1f, open) * level,
+                Mathf.Lerp(cutoff, 22000f, open * open), weatherFront: true);
         }
 
         // Day birds and night insects belong in temperate vegetation.

@@ -4992,7 +4992,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 709ed8f6976c4fbda59f8b777ade7785, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseFoveatedRenderingController
-  foveatedRenderingLevel: 0.66
+  foveatedRenderingLevel: 0.33
   allowGazeTrackedFoveation: 0
 --- !u!114 &4366250426398750708
 MonoBehaviour:

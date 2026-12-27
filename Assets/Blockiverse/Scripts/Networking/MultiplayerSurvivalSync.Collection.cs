@@ -16,6 +16,21 @@ namespace Blockiverse.Networking
         // period for other people is checked separately by GroundItemStore.
         readonly Dictionary<long, ulong> ownDrops = new();
         readonly List<long> releasedDrops = new();
+        readonly Dictionary<long, Vector3> discardOrigins = new();
+
+        // Guard against immediately undoing Drop. Crossing the actual footprint
+        // is also deliberate, even on a small platform inside the pickup radius.
+        bool WalkedOver(GroundItem item, Vector3 head, PlayerCapsule body)
+        {
+            if (!discardOrigins.TryGetValue(item.Id, out var start))
+            {
+                discardOrigins[item.Id] = head;
+                return false;
+            }
+            float dx = head.x - start.x, dz = head.z - start.z;
+            return dx * dx + dz * dz >= PlayerCapsule.Radius * PlayerCapsule.Radius &&
+                body.DistanceSquaredToAxis(item.X, item.Y, item.Z) <= .4f * .4f;
+        }
 
         PlayerCapsule CollectionBody(ulong id, Vector3 head)
         {
@@ -36,11 +51,17 @@ namespace Blockiverse.Networking
             foreach (var pair in ownDrops)
             {
                 var item = groundItems?.Find(pair.Key);
-                if (item == null || (TryResolveClientHead(pair.Value, out var pose) &&
-                    CollectionBody(pair.Value, pose.position).DistanceSquaredToAxis(item.X, item.Y, item.Z) > CollectionRadiusSquared))
-                    releasedDrops.Add(pair.Key);
+                if (item == null) { releasedDrops.Add(pair.Key); continue; }
+                if (!TryResolveClientHead(pair.Value, out var pose)) continue;
+                var body = CollectionBody(pair.Value, pose.position);
+                if (body.DistanceSquaredToAxis(item.X, item.Y, item.Z) > CollectionRadiusSquared ||
+                    WalkedOver(item, pose.position, body)) releasedDrops.Add(pair.Key);
             }
-            foreach (long id in releasedDrops) ownDrops.Remove(id);
+            foreach (long id in releasedDrops)
+            {
+                ownDrops.Remove(id);
+                discardOrigins.Remove(id);
+            }
         }
 
         readonly Dictionary<long, (Vector3 head, Vector3 item)> outOfReach = new();
@@ -53,31 +74,25 @@ namespace Blockiverse.Networking
         // inventory without making room. Advance the epoch, and so retry and
         // warn again, only after something could free or enlarge a slot.
         ItemStack[] observedSlots = System.Array.Empty<ItemStack>();
-        (ulong revision, int left, int right) observedInventory;
+        ulong observedRevision;
         uint capacityEpoch, attemptedEpoch;
 
         uint ObserveCapacity()
         {
             var bag = LocalInventory;
-            var now = (bag.Revision, HandSlot(true), HandSlot(false));
-            if (observedSlots.Length == bag.SlotCount && now == observedInventory) return capacityEpoch;
-            // An empty selected cell is reserved for that hand, so choosing
-            // another cell can release it.
-            bool room = observedSlots.Length != bag.SlotCount ||
-                now.Item2 != observedInventory.left || now.Item3 != observedInventory.right;
+            if (observedSlots.Length == bag.SlotCount && bag.Revision == observedRevision) return capacityEpoch;
+            // Every empty cell is available for overflow, regardless of hand selection.
+            bool room = observedSlots.Length != bag.SlotCount;
             if (observedSlots.Length != bag.SlotCount) observedSlots = new ItemStack[bag.SlotCount];
             for (int i = 0; i < observedSlots.Length; ++i)
             {
                 var before = observedSlots[i];
                 var after = bag.GetSlot(i);
-                // A harvest can fill the cell reserved for a hand. Matching drops can then merge.
-                room |= before.IsEmpty
-                    ? !after.IsEmpty && (i == observedInventory.left || i == observedInventory.right)
-                    : after.IsEmpty || after.Count < before.Count ||
-                      after.ItemId != before.ItemId || after.ContentId != before.ContentId;
+                room |= !before.IsEmpty && (after.IsEmpty || after.Count < before.Count ||
+                    after.ItemId != before.ItemId || after.ContentId != before.ContentId);
                 observedSlots[i] = after;
             }
-            observedInventory = now;
+            observedRevision = bag.Revision;
             if (room) capacityEpoch++;
             return capacityEpoch;
         }

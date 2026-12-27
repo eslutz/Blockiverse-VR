@@ -435,8 +435,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     player.LocalInventory.CountOf(ItemId.BerryCluster) == 2, "The guest never received the berries.");
                 Assert.That(receipts, Has.Count.EqualTo(3));
                 Assert.That(receipts[2].result.Item.Count, Is.EqualTo(2));
-                Assert.That(inventory.LeftSlot, Is.EqualTo(3));
-                Assert.That(player.HandSlot(true), Is.EqualTo(3));
+                Assert.That(inventory.GetSlot(3).ItemId, Is.EqualTo(ItemId.BerryCluster));
+                Assert.That(inventory.GetSlot(2).ItemId, Is.EqualTo(ItemId.Graystone));
+                Assert.That(inventory.LeftSlot, Is.EqualTo(2), "Grip stores the berries when already holding stone.");
+                Assert.That(player.HandSlot(true), Is.EqualTo(2));
                 Assert.That(player.FocusedSlot, Is.EqualTo(1), "Receipt of the grab cannot change pointer focus.");
                 Assert.That(player.EquippedItem.IsEmpty, Is.True);
                 Assert.That(inventory.RightSlot, Is.EqualTo(1));
@@ -444,7 +446,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(sent, Is.True);
                 yield return WaitFor(() => player.PendingCommandRequestCount == 0, "Stale grab was not answered.");
                 Assert.That(player.LastCommandResult.Accepted, Is.False);
-                Assert.That(player.HandSlot(true), Is.EqualTo(3));
+                Assert.That(player.HandSlot(true), Is.EqualTo(2));
+                Assert.That(inventory.GetSlot(3).Count, Is.EqualTo(2));
                 Assert.That(player.FocusedSlot, Is.EqualTo(1));
 
                 var tool = server.GroundItems.Spawn(ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe),
@@ -467,7 +470,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 // Equip both hands and grab in the same frame. The command may reach the host
                 // before the avatar's LateUpdate publishes its equipment. The left hand now
-                // owns the empty cell, and the right hand's grab supersedes its earlier choice.
+                // owns the empty cell. The right hand must keep its stone and store the log.
                 var log = server.GroundItems.Spawn(new ItemStack(ItemId.BranchwoodLog, 1),
                     position.x, position.y, position.z + .4f, 0);
                 yield return WaitFor(() => player.VisibleGroundItems.Count == 1 &&
@@ -483,7 +486,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(inventory.LeftSlot, Is.EqualTo(1));
                 Assert.That(player.HandSlot(true), Is.EqualTo(1));
                 Assert.That(player.HandSlot(false), Is.EqualTo(inventory.RightSlot));
-                Assert.That(player.EquippedItem.ItemId, Is.EqualTo(ItemId.BranchwoodLog));
+                Assert.That(inventory.RightSlot, Is.EqualTo(2));
+                Assert.That(player.EquippedItem.ItemId, Is.EqualTo(ItemId.Graystone));
+                Assert.That(inventory.GetSlot(5).ItemId, Is.EqualTo(ItemId.BranchwoodLog));
                 Assert.That(inventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(1));
 
                 var fiber = server.GroundItems.Spawn(new ItemStack(ItemId.ReedFiber, 1),
@@ -538,6 +543,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 var supply = server.GroundItems.Spawn(new ItemStack(ItemId.ResinKnot, 4),
                     position.x, position.y, position.z + .4f, 0);
                 yield return WaitFor(() => player.VisibleGroundItems.Count == 1, "Missing quantity fixture.");
+                player.EquipHand(true, 1);
+                Assert.That(player.EquippedItem.IsEmpty, Is.True, "Empty Grip should equip the resin.");
                 player.TrySubmitPickup(supply.Id, out sent);
                 yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
                     player.EquippedItem.ItemId == ItemId.ResinKnot, "Missing resin stack.");

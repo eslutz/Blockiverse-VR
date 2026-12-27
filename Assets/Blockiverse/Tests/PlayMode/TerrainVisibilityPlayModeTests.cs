@@ -19,6 +19,11 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class TerrainVisibilityPlayModeTests
     {
+        // A preceding interaction test can leave Boot's local lights and
+        // atmosphere active. This fixture supplies its own terrain and sun.
+        [UnitySetUp]
+        public IEnumerator SetUp() => BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+
         // Leaving out unreachable chunks must not change one pixel, in either eye, from above
         // ground, under it, under water or high in the air.
         [UnityTest]

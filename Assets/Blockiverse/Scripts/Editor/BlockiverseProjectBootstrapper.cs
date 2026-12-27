@@ -814,9 +814,16 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
         {
             const string label = "Blockiverse World UI";
             var feature = renderer.rendererFeatures.OfType<RenderObjects>().FirstOrDefault(x => x != null && x.name == label);
+            if (feature != null && feature.GetType() == typeof(RenderObjects))
+            {
+                // Upgrade just our generated pass. Leave unrelated renderer features alone.
+                renderer.rendererFeatures.Remove(feature);
+                UnityEngine.Object.DestroyImmediate(feature, true);
+                feature = null;
+            }
             if (feature == null)
             {
-                feature = ScriptableObject.CreateInstance<RenderObjects>();
+                feature = ScriptableObject.CreateInstance<WorldUiRenderObjects>();
                 feature.name = label;
                 AssetDatabase.AddObjectToAsset(feature, renderer);
                 renderer.rendererFeatures.Add(feature);

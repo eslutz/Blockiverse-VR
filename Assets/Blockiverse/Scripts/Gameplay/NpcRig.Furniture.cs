@@ -23,6 +23,7 @@ namespace Blockiverse.Gameplay
         bool setDown;
         Vector3 surface;
         bool reclined, bedTransition;
+        const float HipSupport = .113f;
         float pillowRise;
         float bedProgress, startProgress;
         Vector3 bedAnchor, approachAnchor;
@@ -79,7 +80,7 @@ namespace Blockiverse.Gameplay
                 bool roll = world.GetBlock(p) == BlockRegistry.Bedroll;
                 reclined = true;
                 pillowRise = (roll ? FurnitureGeometry.RollPillowRise : FurnitureGeometry.PillowRise) / 16f;
-                point.y += (roll ? FurnitureGeometry.RollTop : FurnitureGeometry.MattressTop) / 16f + .113f;
+                point.y += (roll ? FurnitureGeometry.RollTop : FurnitureGeometry.MattressTop) / 16f + HipSupport;
                 // Centre the skull, not the crown, over the pillow. Allow room for
                 // the headboard and foot rail even on taller rigs.
                 float height = NpcCatalog.Get(actor.Kind).Height;
@@ -152,12 +153,8 @@ namespace Blockiverse.Gameplay
             float bend = 86 * sit * (1 - lie);
             joints[(int)Joint.Root].localPosition = Vector3.zero;
             float tuck = Mathf.Lerp(7, 32, Mathf.InverseLerp(1.64f, 1.88f, rig.Mesh.bounds.size.y)) * lie;
-            Rotate(Joint.LeftLeg, -bend - tuck, -3 * sit);
-            Rotate(Joint.RightLeg, -bend - tuck * .9f, 3 * sit);
-            Rotate(Joint.LeftFoot, bend + 2 * tuck);
-            Rotate(Joint.RightFoot, bend + 1.8f * tuck);
-            Rotate(Joint.LeftAnkle, -tuck);
-            Rotate(Joint.RightAnkle, -.9f * tuck);
+            RestLeg(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, -3 * sit, bend, tuck, lie);
+            RestLeg(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, 3 * sit, bend, tuck * .9f, lie);
             // In the reclined frame local +Z is up. Lift the shoulder girdle
             // toward the pillow so the neck supports the skull without stretching.
             float spine = Mathf.Max(.25f, BindOffset(Joint.Head).y);
@@ -175,6 +172,23 @@ namespace Blockiverse.Gameplay
             joints[(int)Joint.Eyes].localScale = new Vector3(1, Mathf.Lerp(1, .04f, lie), 1);
         }
 
+        // In a supine pose local Z is height above the mattress. Mirroring
+        // the thigh angle at the shin leaves the heels suspended at hip height.
+        // Solve the actual bind chain to put the heel on the bedding.
+        void RestLeg(Joint thigh, Joint shin, Joint ankle, float spread, float bend, float tuck, float lie)
+        {
+            var knee = rig.Pivots[(int)thigh] + Quaternion.Euler(-tuck, 0, 0) * BindOffset(shin);
+            var calf = BindOffset(ankle);
+            float heel = rig.Pivots[(int)ankle].y;
+            float drop = knee.z + HipSupport - heel;
+            float length = Mathf.Sqrt(calf.y * calf.y + calf.z * calf.z);
+            float pitch = Mathf.Rad2Deg * (Mathf.Asin(Mathf.Clamp(drop / Mathf.Max(.01f, length), -1, 1))
+                + Mathf.Atan2(calf.z, -calf.y)) * lie;
+            Rotate(thigh, -bend - tuck, spread);
+            Rotate(shin, bend + tuck + pitch);
+            Rotate(ankle, -pitch);
+        }
+
         void RestArm(bool left, float weight)
         {
             Joint arm = left ? Joint.LeftArm : Joint.RightArm;
@@ -186,13 +200,14 @@ namespace Blockiverse.Gameplay
             // inward. Solve each direction using the actual bind length and keep
             // the hand aligned with the arm, including horizontal carrying grips.
             float side = left ? -1 : 1;
-            var upper = Towards(BindOffset(elbow), side * .292f - shoulder.x, -.042f - shoulder.z);
-            var lower = Towards(BindOffset(wrist), -side * .035f, -.008f);
+            var upper = Towards(BindOffset(elbow), side * .292f - shoulder.x, -.053f - shoulder.z);
+            var lower = Towards(BindOffset(wrist), -side * .041f, -.012f);
             Blend(arm, Quaternion.Inverse(torso) * upper);
             Blend(elbow, Quaternion.Inverse(upper) * lower);
             float held = Mathf.Abs(BindOffset(wrist).normalized.z);
-            Blend(wrist, Quaternion.Slerp(Quaternion.Inverse(lower), Quaternion.identity,
-                Mathf.SmoothStep(0, 1, (held - .52f) / .36f)));
+            var relaxed = Quaternion.Slerp(Quaternion.Inverse(lower), Quaternion.identity,
+                Mathf.SmoothStep(0, 1, (held - .52f) / .36f));
+            Blend(wrist, relaxed * Quaternion.Euler(3, side * 16, -side * 5));
 
             void Blend(Joint joint, Quaternion pose)
             {

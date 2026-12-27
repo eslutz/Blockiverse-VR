@@ -71,8 +71,8 @@ namespace Blockiverse.Networking
         public SurvivalCommandResult TrySubmitDrop(int slot, int count, out bool sent) =>
             SubmitInventoryCommand(SurvivalCommandKind.DropItem, slot, 0, 0, out sent, count: count);
 
-        public SurvivalCommandResult TrySubmitPickup(long id, out bool sent) =>
-            SubmitInventoryCommand(SurvivalCommandKind.PickupItem, -1, 0, id, out sent, focusLeft);
+        public SurvivalCommandResult TrySubmitPickup(long id, out bool sent, bool? grabbingLeft = null) =>
+            SubmitInventoryCommand(SurvivalCommandKind.PickupItem, -1, 0, id, out sent, grabbingLeft ?? focusLeft);
 
         SurvivalCommandResult SubmitInventoryCommand(SurvivalCommandKind kind, int slot, int other, long id, out bool sent,
             bool? equipLeft = null, int count = 0)
@@ -217,6 +217,7 @@ namespace Blockiverse.Networking
                     if (inventory.GetSlot(slot).IsEmpty)
                         population?.MoveWornGuard(PopulationKey(clientId), slot);
                     ownDrops[dropped.Id] = clientId;
+                    discardOrigins[dropped.Id] = origin;
                     if (!sendResponse) RefreshHandSelection();
                 }
                 else if (kind == SurvivalCommandKind.PickupItem || automatic)
@@ -234,21 +235,31 @@ namespace Blockiverse.Networking
                     // cannot supersede newer equipment. Automatic collection preserves both hands.
                     bool equip = equipLeft.HasValue && (!sendResponse || applySelection);
                     bool pickupLeft = equipLeft == true;
-                    int left = applySelection ? selection.Left : inventory.LeftSlot;
-                    int right = applySelection ? selection.Right : inventory.RightSlot;
+                    int left = applySelection ? selection.Left : sendResponse ? inventory.LeftSlot : HandSlot(true);
+                    int right = applySelection ? selection.Right : sendResponse ? inventory.RightSlot : HandSlot(false);
                     int reserved = pickupLeft ? right : left;
                     int held = pickupLeft ? left : right;
-                    if (!sendResponse && automatic && !inventory.HasHandSelection) held = slot;
+                    // Grip must never displace an existing tool, even on a delayed guest request.
+                    equip &= held < 0 || inventory.GetSlot(held).IsEmpty;
+                    int preserve = equip ? -1 : held;
+                    int release = inventory.PickupOverflowSlot(item.Stack, reserved, preserve);
                     if (!GroundItems.TryPickup(id, inventory, origin.x, origin.y, origin.z, tick, owner,
-                            out moved, out int received, reserved, equip ? -1 : held))
+                            out moved, out int received, reserved == release ? -1 : reserved,
+                            preserve == release ? -1 : preserve, equip))
                         return Reject(SurvivalCommandFailureReason.InventoryFull);
                     if (applySelection) CommitEquipment(clientId, inventory, selection);
+                    if (release >= 0)
+                    {
+                        inventory.RestoreHands(left == release ? -1 : left, right == release ? -1 : right);
+                        if (!sendResponse && !equip) RefreshHandSelection();
+                    }
                     if (equip && received >= 0 && received < inventory.HotbarSlotCount)
                     {
                         if (sendResponse) inventory.Equip(pickupLeft, received);
                         else EquipHand(pickupLeft, received);
                     }
                     ownDrops.Remove(id);
+                    discardOrigins.Remove(id);
                 }
                 else
                     return Reject(SurvivalCommandFailureReason.InvalidTransfer);
@@ -373,6 +384,7 @@ namespace Blockiverse.Networking
         void ResetGroundView()
         {
             ownDrops.Clear();
+            discardOrigins.Clear();
             ResetCollection();
             groundWorld = ResolveWorldOrNull();
             groundRevision = -1;

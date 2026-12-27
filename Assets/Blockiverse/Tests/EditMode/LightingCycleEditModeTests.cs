@@ -720,6 +720,24 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RecessedLampLightsTheOpenCornerButNotASealedWall()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 108);
+            var lamp = new BlockPosition(4, 2, 4);
+            world.SetBlock(lamp, BlockRegistry.LumenLamp);
+            world.SetBlock(new BlockPosition(4, 1, 4), BlockRegistry.Graystone);
+            var sources = new List<BlockPosition> { lamp };
+            var cell = new BlockPosition(5, 0, 4);
+            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, cell, default,
+                sources, out float pool), Is.Zero, "The sill hides the lamp.");
+            Assert.That(pool, Is.Negative, "Cool diffuse light reaches the open corner.");
+            world.SetBlock(new BlockPosition(5, 2, 4), BlockRegistry.Graystone);
+            VoxelLightSampler.SampleEmitterReach(world, registry, cell, default, sources, out pool);
+            Assert.That(pool, Is.Zero, "The enclosed lamp cannot leak through the sill.");
+        }
+
+        [Test]
         public void BakedPoolFollowsVisibleSourcesAndDisappearsWhenTheWickIsFlooded()
         {
             var registry = BlockRegistry.CreateDefault();

@@ -26,6 +26,29 @@ namespace Blockiverse.MetaAvatars
         readonly Transform rightHand;
         readonly BlockiverseXriAvatarInputManager manager;
 
+        // Meta's avatar sample consumes OVRInput controller anchors. The runtime controller
+        // model then applies (0, -.03, -.04) and -60° X to recover OpenXR grip space
+        // (Meta XR Core, OVRRuntimeController). Invert that rigid
+        // transform once at the SDK boundary. The IK solver can now locate the wrist
+        // behind the grip rather than folding it below an upright handle. Leave both
+        // XRI poses, held model, interaction reach and replicated grip untouched.
+        static readonly Quaternion AnchorRotation = Quaternion.AngleAxis(60f, Vector3.right);
+        static readonly Vector3 GripInAnchor = new(0, -.03f, -.04f);
+
+        protected override void FilterInput(ref OvrAvatarInputTrackingState tracking)
+        {
+            base.FilterInput(ref tracking);
+            if (tracking.leftControllerActive) ConvertGrip(ref tracking.leftController);
+            if (tracking.rightControllerActive) ConvertGrip(ref tracking.rightController);
+        }
+
+        static void ConvertGrip(ref CAPI.ovrAvatar2Transform grip)
+        {
+            Quaternion controller = (Quaternion)grip.orientation * AnchorRotation;
+            grip.position = (Vector3)grip.position - controller * GripInAnchor;
+            grip.orientation = controller;
+        }
+
 #if UNITY_ANDROID && !UNITY_EDITOR
         // Diagnostic flags for the paired headset check. Never log or save raw poses,
         // body dimensions, account identifiers, or microphone data.

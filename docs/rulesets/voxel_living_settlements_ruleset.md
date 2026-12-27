@@ -48,6 +48,8 @@ Benches face adjacent tables. New sleeping porches have planks beneath the beds 
 
 The host owns the furniture claim and its duration. The displayed body approaches the bed, sits and turns around the pelvis to lie down. The pillow, mattress and bedroll dimensions also anchor the head and arms of each rig. Rise before walking away. Interruptions resume from the current pose, and a lost bed foot releases the displayed sleeper. A named sleeper retains the Sleeping label even when Talk is available.
 
+Wooden beds use the world seed and head cell to choose one of three bedding colors. Both halves share that choice across chunk boundaries and reloads. The cover extends to the foot without a plank crossing it. The side panels keep the same cloth scale as the top. The pillow has a raised rim and a lower center for the sleeping pose. Each resident's leg proportions determine where the heels land on the mattress.
+
 Fresh Survival worlds furnish ten occupied buildings. The seed and site coordinates choose a starting design and order, with three floor plans for each building type. Mossroot uses all three workshop layouts. In Glassway the buildings across the square have different dining arrangements.
 
 | Building | Footprint | Rooms and circulation |
@@ -332,6 +334,8 @@ Each striker costs two matching materials and one fiber cord. A guard costs four
 - All ten residents, ten worker roles, 21 animals and twelve hostile creatures use [textured models](../../scripts/art/living/README.md). Each appearance has one skinned renderer with three detail levels. Workers have six looks per role. Bram has a continuous grey beard. Kate wears two studs on each lobe, a silver bar through the right upper ear and two rings on the left. Her woven serpent tattoo runs from the shoulder guard under the cuff, across the right hand and onto the index finger.
 - Clara's half-up waves lie over her left shoulder. The raised gold edge of the green dress frames the glass pendant. Embroidered bands run from the brooches over both shoulders to the back of the bodice, framing the gathered linen sleeves. The Tuftback lowers its leaf ruff to graze. The Veilpaw folds its ears before a pounce and recoils when a light interrupts it. The host controls encounter timing and health.
 - Tuftbacks share the grazing bend between neck and shoulders. On a full-height ledge, a walking animal rises before the front paws cross and drops once the rear paws clear. On a staircase, the height of each tread at the center of the cell anchors the visible step. Animation never changes the host's navigation cell.
+- At night a nearby free Tuftback seeks walkable meadow turf clear of doorways, steps, lamps and campfires. A blocked search allows rest in place before another attempt. Threat responses and pet orders take priority. The animal folds its legs and closes its eyes, then raises its head to watch a nearby viewer without leaving the resting spot.
+- The Veilpaw's foot placement follows distance traveled. The interval between host steps sets the pace of the approach, while warnings and attacks keep the host's timing.
 - At most four nearby, sky-exposed residents and larger walking animals share the existing directional shadow map. While the sun or moon has no active map, grounding uses the shared contact mesh. A character can contribute to only one of these at a time.
 
 ## Why these algorithms

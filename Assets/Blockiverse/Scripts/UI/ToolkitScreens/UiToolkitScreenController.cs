@@ -492,8 +492,8 @@ namespace Blockiverse.UI
         static bool IsControl(VisualElement target) => target is Button or Toggle or Slider or SliderInt or
             TextField or DropdownField or RepeatButton;
 
-        void OnControlEnter(PointerEnterEvent evt) => Contact(evt.target as VisualElement, false);
-        void OnControlLeave(PointerLeaveEvent evt) => Contact(evt.target as VisualElement, false);
+        void OnControlEnter(PointerEnterEvent evt) => Contact(evt.target as VisualElement, false, evt.localPosition);
+        void OnControlLeave(PointerLeaveEvent evt) => Contact(evt.target as VisualElement, false, evt.localPosition);
         void RearmClick(PointerDownEvent evt)
         {
             if (acceptsInput && evt.pointerId >= 0) revokedClicks &= ~(1u << evt.pointerId);
@@ -509,15 +509,31 @@ namespace Blockiverse.UI
             }
             var target = evt.target as VisualElement;
             while (target != null && !IsControl(target)) target = target.parent;
-            Contact(target, true);
+            Contact(target, true, evt.localPosition);
         }
 
-        void Contact(VisualElement control, bool activated)
+        void Contact(VisualElement control, bool activated, Vector3 local)
         {
             if (!acceptsInput || !AcceptsInputNow || !IsControl(control) || !control.enabledInHierarchy) return;
+            QueueControlContact(control, activated, documentRoot.worldTransform.MultiplyPoint3x4(local));
+        }
+
+        protected virtual void QueueControlContact(VisualElement control, bool activated, Vector3 documentPosition)
+            => QueueContact(activated);
+
+        protected void QueueContact(bool activated, BlockiverseControllerRole? hand = null)
+        {
             var owner = FeedbackOwner();
             BlockiverseUiFeedback.Resolve(ref audioCuePlayer, ref interactionHaptics, owner);
-            interactionHaptics?.QueueUiContact(activated);
+            interactionHaptics?.QueueUiContact(activated, hand);
+        }
+
+        protected bool TryReadPanelPoint(IEquipPointers pointers, BlockiverseControllerRole hand, out Vector3 point)
+        {
+            point = default;
+            if (pointers == null || !pointers.TryReadPanelHit(hand, panelCollider, out Vector3 hit)) return false;
+            point = transform.InverseTransformPoint(hit);
+            return true;
         }
 
 #if UNITY_EDITOR || DEBUG

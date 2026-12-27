@@ -32,10 +32,13 @@ namespace Blockiverse.VR
         bool subscribed;
         bool subscribedToSurvival;
         bool subscribedToVitals;
-        int contactFrame = -1;
-        uint contactGeneration;
-        Role contactHand;
-        bool activation;
+        struct Contact
+        {
+            public int Frame;
+            public uint Generation;
+            public bool Activation;
+        }
+        Contact leftContact = new() { Frame = -1 }, rightContact = new() { Frame = -1 };
         int leftClickFrame = -1, rightClickFrame = -1;
 
         public event Action UiTickRequested;
@@ -86,24 +89,33 @@ namespace Blockiverse.VR
 
         // Toolkit dispatches Leave and Enter separately. Resolve them once
         // after dispatch, giving the screen's own activation cue precedence.
-        public void QueueUiContact(bool activated)
+        public void QueueUiContact(bool activated, Role? hand = null)
         {
-            if (!isActiveAndEnabled || inputRig == null || !inputRig.CanPoint(inputRig.PointerHand)) return;
-            Role hand = inputRig.PointerHand;
-            if (contactFrame != Time.frameCount || hand != contactHand) activation = false;
-            contactFrame = Time.frameCount;
-            contactHand = hand;
-            contactGeneration = inputRig.InteractionGeneration(hand);
-            activation |= activated;
+            if (!isActiveAndEnabled || inputRig == null) return;
+            Role recipient = hand ?? inputRig.PointerHand;
+            if (!inputRig.CanPoint(recipient)) return;
+            ref Contact contact = ref (recipient == Role.Left ? ref leftContact : ref rightContact);
+            uint generation = inputRig.InteractionGeneration(recipient);
+            if (contact.Frame != Time.frameCount || contact.Generation != generation) contact.Activation = false;
+            contact.Frame = Time.frameCount;
+            contact.Generation = generation;
+            contact.Activation |= activated;
         }
 
         void LateUpdate()
         {
-            if (contactFrame < 0) return;
-            int frame = contactFrame;
-            contactFrame = -1;
-            if (inputRig == null || !inputRig.CanDeliver(contactHand, contactGeneration) ||
+            Deliver(ref leftContact, Role.Left);
+            Deliver(ref rightContact, Role.Right);
+        }
+
+        void Deliver(ref Contact contact, Role contactHand)
+        {
+            if (contact.Frame < 0) return;
+            int frame = contact.Frame;
+            contact.Frame = -1;
+            if (inputRig == null || !inputRig.CanDeliver(contactHand, contact.Generation) ||
                 !inputRig.CanPoint(contactHand) || ClickAt(contactHand) >= frame) return;
+            bool activation = contact.Activation;
             if (activation) UiClickRequested?.Invoke();
             else UiTickRequested?.Invoke();
             SendPattern(activation ? BlockiverseHapticPattern.UiClick : BlockiverseHapticPattern.UiTick,
@@ -126,7 +138,7 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
-            contactFrame = leftClickFrame = rightClickFrame = -1;
+            leftContact.Frame = rightContact.Frame = leftClickFrame = rightClickFrame = -1;
             Unsubscribe();
         }
 
@@ -230,8 +242,10 @@ namespace Blockiverse.VR
             Remember(commands, id);
             // A command owns the completion cue, even when the reply takes
             // several frames. Avoid a speculative click on top of that result.
-            if (contactFrame == Time.frameCount && activation && commands.TryGetValue(id, out var origin) &&
-                origin.hand == contactHand) contactFrame = -1;
+            if (!commands.TryGetValue(id, out var origin)) return;
+            ref Contact contact = ref (origin.hand == Role.Left ? ref leftContact : ref rightContact);
+            if (contact.Frame == Time.frameCount && contact.Activation && contact.Generation == origin.generation)
+                contact.Frame = -1;
         }
 
         void Remember(Dictionary<uint, (Role hand, uint generation)> pending, uint id)

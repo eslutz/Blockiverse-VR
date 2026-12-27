@@ -52,6 +52,20 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(Vector3.Distance(pose.rightController.position, gripR.localPosition), Is.LessThan(.0001f));
                     Assert.That(Vector3.Distance(pose.leftController.position, gripL.localPosition), Is.LessThan(.0001f));
                     Assert.That(Quaternion.Angle(pose.rightController.orientation, gripR.localRotation), Is.LessThan(.1f));
+                    // The SDK consumes the OVR controller anchor. Reapply Meta's published
+                    // runtime-model offset to recover each original OpenXR grip exactly.
+                    Assert.That(tracking.GetInputTrackingState(out var sdk), Is.True);
+                    foreach (bool isLeft in new[] { false, true })
+                    {
+                        var source = isLeft ? gripL : gripR;
+                        var anchor = isLeft ? sdk.leftController : sdk.rightController;
+                        var orientation = (Quaternion)anchor.orientation;
+                        var model = (Vector3)anchor.position + orientation * new Vector3(0f, -.03f, -.04f);
+                        Assert.That(Vector3.Distance(model, source.localPosition), Is.LessThan(.0001f));
+                        Assert.That(Quaternion.Angle(orientation * Quaternion.Euler(-60f, 0f, 0f),
+                            source.localRotation), Is.LessThan(.1f));
+                    }
+                    Assert.That(Vector3.Distance(sdk.headset.position, head.localPosition), Is.LessThan(.0001f));
                 }
                 var equipped = new BlockiverseXriInputControlDelegate(manager);
                 manager.SetHeldGrip(true, .63f);

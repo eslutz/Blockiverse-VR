@@ -85,6 +85,26 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(root.transform.position, Is.EqualTo(lower), "Reload at the settled host point.");
                     Object.Destroy(held);
                 }
+
+                // Contact is cosmetic. A newly arriving block starts over the
+                // older one but the same snapshot must restore side by side.
+                view.Hide();
+                var center = new Vector3(4.5f, 128.09f, 5.5f);
+                var beside = center + Vector3.right * .334f;
+                eye.transform.position = center + Vector3.back;
+                var first = new GroundItemView(7, ItemId.WorkPlank.Value, center);
+                var pair = new[] { first, new GroundItemView(8, ItemId.Graystone.Value, beside) };
+                view.ShowNearby(new[] { first }, eye.transform, 0);
+                view.ShowNearby(pair, eye.transform, 0);
+                var above = center + Vector3.up * .4f;
+                GroundItemView Grab(Vector3 hand) => BlockiverseGroundItemPresenter.FindTarget(
+                    pair, eye.transform.position, hand, default, 2, true, view);
+                Assert.That(Grab(above).Id, Is.EqualTo(8));
+                Assert.That(Grab(center).Id, Is.EqualTo(7));
+                view.Hide();
+                view.ShowNearby(pair, eye.transform, 0);
+                Assert.That(Grab(beside).Id, Is.EqualTo(8));
+                Assert.That(Grab(center).Id, Is.EqualTo(7));
             }
             finally
             {
@@ -92,6 +112,21 @@ namespace Blockiverse.Tests.PlayMode
                 BlockiverseRuntimeState.Reset();
                 Object.Destroy(eye);
                 Object.Destroy(grip);
+            }
+        }
+
+        [Test]
+        public void BlockPresentationFitsInsideEitherPalmWithoutChangingDropOrToolGeometry()
+        {
+            foreach (bool left in new[] { false, true })
+            foreach (float size in new[] { .14f, 1f })
+            {
+                var bounds = new Bounds(Vector3.up * .01f, Vector3.one * size);
+                var grip = HeldItemGeometry.GripFor("branchwood_log", left, bounds, false, .14f / size);
+                Assert.That(size * grip.Scale, Is.InRange(.06f, .07f));
+                var center = grip.Local.position + grip.Local.rotation * (bounds.center * grip.Scale);
+                Assert.That(center.magnitude, Is.LessThan(.01f));
+                Assert.That(HeldItemGeometry.GripFor("flint_pickaxe", left, bounds, true).Scale, Is.EqualTo(1f));
             }
         }
 

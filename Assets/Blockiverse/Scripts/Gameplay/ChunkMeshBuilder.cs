@@ -523,7 +523,14 @@ namespace Blockiverse.Gameplay
                         {
                             var adjacent = faces.Cells[index + faces.Steps[face]];
                             if (!ShouldRenderFace(definition, adjacent, face, snow, out bool wet))
-                                continue;
+                            {
+                                // A ceiling touches a full cell, but there is visible air
+                                // between its underside and a stream sloping out from it.
+                                if (face != TopFaceIndex || !isFluid || !world.HasFlowField ||
+                                    !FluidBlocks.IsFlow(definition.Id) || adjacent == null ||
+                                    !adjacent.OccludesFaces || !FluidBlocks.TryGetFamily(definition.Id, out var stream) ||
+                                    !HasFreeSurface(world, position, stream)) continue;
+                            }
                             BlockPosition neighbor = position + NeighborOffsets[face];
 
                             // The cell a face looks into is normally air, because a face was only
@@ -716,6 +723,14 @@ namespace Blockiverse.Gameplay
             }
 
             return true;
+        }
+
+        static bool HasFreeSurface(VoxelWorld world, BlockPosition p, FluidFamily family)
+        {
+            for (int x = p.X; x <= p.X + 1; ++x)
+            for (int z = p.Z; z <= p.Z + 1; ++z)
+                if (FluidSurface.Corner(world, x, p.Y, z, family) < 1f) return true;
+            return false;
         }
 
         // A distinct name, not an AddFace overload: ChunkRenderingEditModeTests reflects AddFace

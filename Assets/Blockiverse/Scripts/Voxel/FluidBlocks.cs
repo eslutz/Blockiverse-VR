@@ -15,7 +15,7 @@ namespace Blockiverse.Voxel
         public const int FamilyCount = 3;
 
         // §5.4 fluid behavior table.
-        static readonly int[] FlowDistanceByFamily = { 8, 6, 4 };
+        static readonly int[] FlowDistanceByFamily = { 10, 8, 4 };
         static readonly int[] TickCadenceByFamily = { 5, 6, 12 };
 
         public static BlockId SourceOf(FluidFamily family) => family switch

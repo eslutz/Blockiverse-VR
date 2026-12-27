@@ -77,17 +77,32 @@ namespace Blockiverse.Gameplay
             return new WeatherExposure(opening ? WeatherShelter.CaveMouth : WeatherShelter.Underground);
         }
 
-        static bool SeesOpening(VoxelWorld world, BlockPosition head, int dx, int dz)
+        // A roof blocks drops but sound can still come in from the sides.
+        // Only the audio listener needs these lateral samples.
+        public float AudibleOpening(VoxelWorld world, BlockPosition head)
+        {
+            if (IsOpen) return 1f;
+            if (world == null || Shelter is WeatherShelter.Underground or WeatherShelter.Underwater) return 0f;
+            float east = Opening(world, head, 1, 0), west = Opening(world, head, -1, 0);
+            float north = Opening(world, head, 0, 1), south = Opening(world, head, 0, -1);
+            float nearest = Mathf.Max(Mathf.Max(east, west), Mathf.Max(north, south));
+            return nearest * .6f + (east + west + north + south) * .1f;
+        }
+
+        static bool SeesOpening(VoxelWorld world, BlockPosition head, int dx, int dz) =>
+            Opening(world, head, dx, dz) > 0f;
+
+        static float Opening(VoxelWorld world, BlockPosition head, int dx, int dz)
         {
             for (int distance = 1; distance <= 4; distance++)
             {
                 var cell = new BlockPosition(head.X + dx * distance, head.Y, head.Z + dz * distance);
                 if (!world.Contains(cell) || BlocksSky(world, cell, out _))
-                    return false;
+                    return 0f;
                 if (FindRoof(world, cell, out _) < 0)
-                    return true;
+                    return 1f / distance;
             }
-            return false;
+            return 0f;
         }
 
         static int FindRoof(VoxelWorld world, BlockPosition head, out bool porous)

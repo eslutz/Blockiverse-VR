@@ -386,10 +386,16 @@ namespace Blockiverse.MetaAvatars
             // stays at an identity local pose under this provider's transform — the rig root
             // locally, the network player object remotely — which is the tracking-space
             // origin the SDK expects as the avatar root.
-            var entityObject = new GameObject(AvatarEntityName);
+            // The local-only template wires Meta's two disabled custom hand pose
+            // components before activation. Mirrors and guests consume the stream.
+            var template = presentationMode == MetaAvatarPresentationMode.LocalFirstPerson
+                ? Resources.Load<GameObject>("BlockiverseLocalAvatar") : null;
+            var entityObject = template != null ? Instantiate(template) : new GameObject(AvatarEntityName);
+            entityObject.name = AvatarEntityName;
             entityObject.SetActive(false);
             entityObject.transform.SetParent(transform, false);
-            avatarEntity = entityObject.AddComponent<BlockiverseMetaAvatarEntity>();
+            if (!entityObject.TryGetComponent(out avatarEntity))
+                avatarEntity = entityObject.AddComponent<BlockiverseMetaAvatarEntity>();
             if (IsMirrorCopy)
             {
                 entityObject.layer = gameObject.layer;

@@ -166,6 +166,7 @@ namespace Blockiverse.Npc
             if (Forage(a)) return;
             if (WorldConstants.IsNight(phase))
             {
+                if (a.kind == NpcKind.Tuftback && !a.following && SeekBedding(a)) return;
                 if (a.kind == NpcKind.Sailbill && !a.following && a.Feet != a.Home &&
                     Move(a, a.Home, NpcAction.Walk, 16)) return;
                 a.action = NpcAction.Rest;
@@ -192,6 +193,60 @@ namespace Blockiverse.Npc
             if (roll % 4 == 0 && Move(a, Offset(a.Feet, (int)(roll % 7) - 3, 0, (int)(roll / 7 % 7) - 3), NpcAction.Walk, 12)) return;
             a.action = NpcAction.Graze;
             a.nextMove = now + 24 + a.id % 20;
+        }
+
+        // Keep the night walk short. A blocked destination cannot keep an animal
+        // pacing or consume the shared route budget every decision. Check danger
+        // before this routine, even during a rest.
+        bool SeekBedding(NpcActor a)
+        {
+            if (BeddingSite(a.Feet))
+            {
+                a.intent = default;
+                a.idleUntil = now + 32;
+                return false;
+            }
+            // A grazing intent is only reusable if it also meets the rest rules.
+            var goal = a.intent;
+            if (goal == default || a.memoryUntil <= now || occupied.Contains(goal) || !BeddingSite(goal))
+            {
+                goal = default;
+                int best = int.MaxValue;
+                for (int i = 0; i < 12; ++i)
+                {
+                    uint roll = Roll(9640 + i, a.id);
+                    int dx = (int)(roll % 7) - 3, dz = (int)(roll / 7 % 7) - 3;
+                    var p = Offset(a.Feet, dx, 0, dz);
+                    int distance = dx * dx + dz * dz;
+                    if (distance == 0 || distance >= best || Distance2(p, a.Home) > (a.pasture ? 16 : 36) ||
+                        occupied.Contains(p) || NearAny(p, 1) || !BeddingSite(p)) continue;
+                    best = distance;
+                    goal = p;
+                }
+                a.memoryUntil = now + 120;
+            }
+            a.intent = goal;
+            if (goal != default && TryMove(a, goal, NpcAction.Walk, 20) is
+                NpcNavigation.RouteResult.Step or NpcNavigation.RouteResult.Deferred) return true;
+            a.intent = default;
+            a.idleUntil = now + 60 + a.id % 20;
+            return false;
+        }
+
+        bool BeddingSite(BlockPosition p)
+        {
+            if (!nav.Passable(p, NpcMotion.Walk) ||
+                world.GetBlock(Offset(p, 0, -1, 0)) != BlockRegistry.MeadowTurf) return false;
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                var q = Offset(p, dx, 0, dz);
+                if (!world.Contains(q)) return false;
+                var id = world.GetBlock(q);
+                if (Furniture.IsDoor(id) || id == BlockRegistry.Campfire || id == BlockRegistry.LumenLamp ||
+                    BlockState.IsStair(id)) return false;
+            }
+            return true;
         }
 
         // React to the impact, not the miner's later position. Repeated

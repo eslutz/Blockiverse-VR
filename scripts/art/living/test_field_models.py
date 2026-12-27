@@ -571,6 +571,22 @@ class FieldModels(unittest.TestCase):
                             contact |= y >= heights[0]
                     self.assertTrue(contact)
 
+    def test_guard_cape_drapes_behind_belt_and_legs(self):
+        atlas = paint_atlas("kate_rowan", False)
+        for lod in range(3):
+            m = author("kate_rowan", 0, lod, atlas)
+            start = next(i for name, i in m.groups.items() if name.startswith("mantle"))
+            end = next(i for i in m.groups.values() if i > start)
+            cloth = np.concatenate([part[0] for part in m.parts[start:end]])
+            middle = cloth[np.abs(cloth[:, 0]) < 16]
+            # Leave clearance behind the belt, then bring the hem back
+            # towards her lower legs rather than projecting into empty air.
+            belt = middle[(middle[:, 1] > 80) & (middle[:, 1] < 90)]
+            hem = middle[middle[:, 1] < 50]
+            self.assertLess(belt[:, 2].max(), -13.8)
+            self.assertGreater(hem[:, 2].min(), -19)
+            self.assertLess(hem[:, 2].max(), -7)
+
     def test_survey_pack_and_cape_clearance(self):
         def panel(model, start):
             end = next(i for i in model.groups.values() if i > start)

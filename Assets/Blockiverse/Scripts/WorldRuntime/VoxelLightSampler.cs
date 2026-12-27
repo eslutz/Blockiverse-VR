@@ -257,8 +257,9 @@ namespace Blockiverse.Gameplay
                     Vector3 point = new Vector3(emitter.X, emitter.Y, emitter.Z) + EmitterLightOffset;
                     Vector3 delta = point - sample;
                     float d2 = delta.sqrMagnitude;
-                    if (d2 > cutoff || (directional && Vector3.Dot(delta, normal) <= 0f))
-                        continue;
+                    if (d2 > cutoff) continue;
+                    bool facing = !directional || Vector3.Dot(delta, normal) > 0f;
+                    if (!facing && d2 > 36f) continue;
 
                     var definition = source.Material ?? GetDefinition(registry, defs, world.GetBlock(emitter));
                     BlockId id = definition.Id;
@@ -273,17 +274,25 @@ namespace Blockiverse.Gameplay
                         id == BlockRegistry.StaropalGeode;
                     // Equal brightness uses warm first, independent of index insertion order.
                     if (reach != 0f && strength < best) continue;
-                    if (HasLineOfSight(world, registry, defs, sample, point, emitter))
+                    if (facing && HasLineOfSight(world, registry, defs, sample, point, emitter))
                         reach = 1f;
                     else
                     {
                         // A lip can shade the face while the adjacent air is lit.
                         // Allow a weak indirect pool without unlocking realtime lights.
-                        if (!directional || d2 > 36f || strength * .3f <= best ||
+                        if (d2 > 36f || strength * .3f <= best ||
                             !IsLightPassable(world, registry, defs, airPosition)) continue;
                         var center = sample + normal * (.5f - FaceRayEpsilon);
-                        if (!HasLineOfSight(world, registry, defs, center, point, emitter)) continue;
-                        strength *= .3f;
+                        if (directional && HasLineOfSight(world, registry, defs, center, point, emitter))
+                            strength *= .3f;
+                        else
+                        {
+                            // A recessed fixture illuminates the air just outside its
+                            // opening. Both legs must stay clear. This contributes only
+                            // diffuse colour, never direct light through a solid wall.
+                            if (strength * .18f <= best || !HasBounce(world, registry, defs, center, emitter)) continue;
+                            strength *= .18f;
+                        }
                     }
                     if (strength < best || (strength == best && (cool || pool >= 0f))) continue;
                     best = strength;
@@ -297,9 +306,25 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        // Amanatides–Woo voxel traversal from `from` to `to`. Every cell entered before the
-        // emitter's own cell must be light-passable. The start cell is the face's air neighbour,
-        // which is passable by construction.
+        // A single indirect path may turn at an open voxel beside the emitter.
+        static bool HasBounce(VoxelWorld world, BlockRegistry registry, BlockDefinition[] defs,
+            Vector3 sample, BlockPosition source)
+        {
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                float d = sample[axis] - (axis == 0 ? source.X : axis == 1 ? source.Y : source.Z) - .5f;
+                if (Mathf.Abs(d) < .49f) continue;
+                int step = d > 0 ? 1 : -1;
+                var opening = new BlockPosition(source.X + (axis == 0 ? step : 0),
+                    source.Y + (axis == 1 ? step : 0), source.Z + (axis == 2 ? step : 0));
+                if (!world.Contains(opening) || !IsLightPassable(world, registry, defs, opening)) continue;
+                var bounce = new Vector3(opening.X + .5f, opening.Y + .5f, opening.Z + .5f);
+                if (HasLineOfSight(world, registry, defs, sample, bounce, opening)) return true;
+            }
+            return false;
+        }
+
+        // Amanatides–Woo traversal. Every intermediate cell must transmit light.
         static bool HasLineOfSight(
             VoxelWorld world,
             BlockRegistry registry,

@@ -9,7 +9,13 @@ The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 authority-validated belt references. Protocol 13 adds directional stairs.
 Use fresh worlds for stairs. There is no stair migration. The [December
 follow-up](docs/testing/walkthrough-44.md) records the R01 through R44
-candidate, test results and remaining headset checks.
+candidate, test results and remaining headset checks. The
+[second worn review](docs/testing/walkthrough-second-review.md) supersedes
+the earlier Move fallback and occupied-hand pickup behavior. Walk-over
+stores without equipping. Grip equips only into an empty grabbing hand when
+a Belt slot is available. The host resolves drop contacts. The new fixed
+foveation request and local Meta controller conversion still require a
+matching, worn Review build. Keep the earlier 72 Hz results with their APK.
 Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.

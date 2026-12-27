@@ -69,6 +69,17 @@ namespace Blockiverse.Gameplay
             Rotate(Joint.RightAnkle);
         }
 
+        // A cosmetic look toward the viewer does not rotate a sleeping animal's
+        // footprint or change the host's decisions about danger and migration.
+        public void ObserveWhileResting(Vector3 eye, float delta)
+        {
+            var local = Quaternion.Inverse(Root.rotation) * (eye - Root.position);
+            bool near = local.sqrMagnitude <= (restAttention > 0 ? 12.25f : 9f);
+            restAttention = Mathf.MoveTowards(restAttention, near ? 1 : 0, (near ? 4 : 1.2f) * delta);
+            float yaw = Mathf.Atan2(local.x, Mathf.Max(.1f, local.z)) * Mathf.Rad2Deg;
+            restYaw = Mathf.MoveTowards(restYaw, near ? Mathf.Clamp(yaw, -42, 42) : 0, 115 * delta);
+        }
+
         void Quadruped(bool cat, NpcAction action, float time, float age, bool walking, float breath)
         {
             float ease = Mathf.SmoothStep(0, 1, age * 3.3f);
@@ -77,10 +88,20 @@ namespace Blockiverse.Gameplay
             float strike = action == NpcAction.Strike ? Mathf.Sin(Mathf.Clamp01(age / .35f) * Mathf.PI) : 0;
             float fear = action is NpcAction.Cower or NpcAction.Recoil ? ease : 0;
             float rest = action is NpcAction.Rest or NpcAction.Recover ? ease : 0;
+            float settle = cat ? 0 : Mathf.SmoothStep(0, 1,
+                posingTravel ? restFold : action == NpcAction.Rest && !walking ? age / .86f : 0);
+            if (!cat) rest = settle;
+            graze *= 1 - settle;
+            float doze = settle * (1 - restAttention);
+            if (doze > 0)
+            {
+                var eyes = joints[(int)Joint.Eyes];
+                eyes.localScale = new Vector3(1, Mathf.Lerp(eyes.localScale.y, .035f, doze), 1);
+            }
             float alert = action is NpcAction.Watch or NpcAction.Hesitate ? ease : 0;
             float flee = action == NpcAction.Retreat ? 1 : 0;
             float phase = posingTravel ? stridePhase : time * (cat ? 9.2f + 5 * flee : 7.9f);
-            float duck = warn * .067f + fear * .071f + rest * .042f + graze * .031f;
+            float duck = warn * .067f + fear * .071f + rest * .042f + graze * .031f + settle * .174f;
             var offset = new Vector3(0, .003f * breath - duck + strike * .048f, -.053f * warn + strike * .088f);
             float weight = posingTravel ? strideWeight : walking ? 1 : 0;
             float sway = Mathf.Sin(phase) * weight;
@@ -91,18 +112,20 @@ namespace Blockiverse.Gameplay
             // forward pulled the nape apart and carried the muzzle through
             // the front of the Tuftback's reserved cell.
             float pitch = .65f * breath + graze * (cat ? 8 : 14) + warn * 7 + 5 * rest - 4 * fear - 5 * strike;
-            pitch += 1.6f * weight * Mathf.Sin(phase * 2);
+            pitch += 1.6f * weight * Mathf.Sin(phase * 2) - settle * 4;
             Rotate(Joint.Back, pitch, 1.9f * sway, -2.4f * sway);
             joints[(int)Joint.Head].localPosition = rig.Pivots[(int)Joint.Head] - rig.Pivots[(int)Joint.Back]
+                + new Vector3(0, -.022f * doze, -.061f * doze)
                 + graze * (cat ? new Vector3(0, -.028f, .079f) : new Vector3(0, -.04f, -.094f * (2 - graze)));
             Rotate(Joint.Head, graze * ((cat ? 73 : 55) + 3 * Mathf.Sin(4 * time)) + 8 * rest - 11 * warn - 2.7f * weight * Mathf.Sin(phase * 2 - .6f)
-                - 7 * alert - 10 * fear + 1.45f * breath, (cat ? 3 : 6) * Mathf.Sin(1.52f * time), alert * 6);
+                - 7 * alert - 10 * fear + 1.45f * breath + 19 * doze - 14 * settle * restAttention,
+                (cat ? 3 : 6) * Mathf.Sin(1.52f * time) * (1 - settle) + settle * restYaw, alert * 6);
             Rotate(Joint.Jaw, cat ? 14 * strike + 5 * warn : graze * (3 + 2 * Mathf.Sin(8 * time)));
             float twitch = Mathf.Pow(Mathf.Max(0, Mathf.Sin(time * 3.17f)), 12);
             float fold = cat ? 61 * warn + 68 * fear + 31 * flee + 8 * strike : 6 * breath + 12 * graze;
             Rotate(Joint.LeftEar, -fold - 7 * twitch, -fold * .2f, fold * .51f + 3 * breath);
             Rotate(Joint.RightEar, -fold + 2 * breath, fold * .2f, -fold * .51f - 9 * twitch);
-            Rotate(Joint.Tail, 4 * breath + 7 * strike, (cat ? 11 : 19) * Mathf.Sin(time * 2));
+            Rotate(Joint.Tail, 4 * breath + 7 * strike, (cat ? 11 : 19) * Mathf.Sin(time * 2) * (1 - settle));
             Rotate(Joint.Tip, 7 * Mathf.Sin(time * 2.13f - .6f) - 13 * warn, 9 * Mathf.Sin(time * 2 - .7f));
             Rotate(Joint.Brush, 7 * Mathf.Cos(time * 2.4f - 1.1f), 14 * Mathf.Sin(time * 2.3f - 1.1f));
             float reach = weight * (cat ? .175f + .08f * flee : .13f);
@@ -123,7 +146,7 @@ namespace Blockiverse.Gameplay
             Vector3 start = spine + Quaternion.Euler(pitch, 0, 0) * (hip - spine);
             float lift = reach * .48f * Mathf.Max(0, Mathf.Cos(phase));
             float advance = Mathf.Sin(phase);
-            if (posingTravel && (view.Kind == NpcKind.Tuftback || view.Kind.Named() || view.Kind.Worker()))
+            if (posingTravel && (view.Kind is NpcKind.Tuftback or NpcKind.Veilpaw || view.Kind.Named() || view.Kind.Worker()))
             {
                 // Retract a planted foot at ground speed over half a stride.
                 // Swing the unloaded foot forward on an arc.

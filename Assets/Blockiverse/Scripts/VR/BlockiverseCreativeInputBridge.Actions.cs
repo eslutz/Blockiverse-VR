@@ -243,7 +243,7 @@ namespace Blockiverse.VR
                     Accepted(press);
                     break;
                 case TakeVerb.PickUp:
-                    Complete(press, survivalSync.TrySubmitPickup(c.Drop, out var sent), sent);
+                    Complete(press, survivalSync.TrySubmitPickup(c.Drop, out var sent, hand.Role == Role.Left), sent);
                     break;
                 case TakeVerb.Mine:
                     if (StartMining(hand)) Accepted(press);

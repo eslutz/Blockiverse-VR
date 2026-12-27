@@ -398,7 +398,7 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(left, BlockRegistry.FreshwaterFlow);
             world.SetBlock(right, BlockRegistry.BrineFlow);
             world.BindFlowLevels(new Dictionary<BlockPosition, int> { [left] = 2, [right] = 2 });
-            float seam = 2f + 2.5f / 6.5f;
+            float seam = 2f + 2.5f / (FluidBlocks.FlowDistance(FluidFamily.Brine) + .5f);
             Assert.That(FluidSurface.WorldY(world, left, 16f, 4.5f), Is.EqualTo(seam).Within(.00001f));
             Assert.That(FluidSurface.WorldY(world, right, 16f, 4.5f), Is.EqualTo(seam).Within(.00001f));
             foreach (int x in new[] { 0, 1 })

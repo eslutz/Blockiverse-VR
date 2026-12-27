@@ -21,6 +21,22 @@ namespace Blockiverse.Tests.EditMode
 
         WeatherExposure Sample() => WeatherExposure.Sample(world, Head);
 
+        [Test]
+        public void HearingUnderEavesDiffersFromAnEnclosedRoom()
+        {
+            world.SetBlock(Roof, BlockRegistry.WorkPlank);
+            Assert.That(Sample().AudibleOpening(world, Head), Is.EqualTo(1f).Within(.001f));
+            for (int x = -1; x <= 1; x++)
+            for (int z = -1; z <= 1; z++)
+                if (x != 0 || z != 0)
+                    world.SetBlock(new BlockPosition(8 + x, 3, 8 + z), BlockRegistry.Graystone);
+            Assert.That(Sample().AudibleOpening(world, Head), Is.Zero);
+            world.SetBlock(new BlockPosition(8, 3, 9), BlockRegistry.Air);
+            Assert.That(Sample().AudibleOpening(world, Head), Is.InRange(.5f, .9f));
+            Assert.That(SpatialSoundObstruction.Barrier(BlockRegistry.Leafmoss),
+                Is.LessThan(SpatialSoundObstruction.Barrier(BlockRegistry.Graystone)));
+        }
+
         [TestCase(FluidFamily.Freshwater)]
         [TestCase(FluidFamily.Brine)]
         public void RainMeetsTheLiveSlopeInsteadOfTheTopOfAFlowCell(FluidFamily family)

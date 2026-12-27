@@ -122,12 +122,34 @@ namespace Blockiverse.VR
                 bool existing = active.TryGetValue(item.Id, out var view);
                 if (!existing) active.Add(item.Id, view = pool.Get());
                 view.Bind(item.ItemId, icons);
-                view.Place(item, existing, !existing && initialized && item.Id > newest);
+                bool spawned = !existing && initialized && item.Id > newest;
+                view.Place(item, existing, spawned, spawned ? Contact(items, item) : item.Position);
                 view.Highlight(item.Id == target || item.Id == other);
             }
             for (int i = 0; i < items.Count; ++i)
                 if (items[i].Id > newest) newest = items[i].Id;
             initialized = true;
+        }
+
+        // Host snapshots carry resting points. Reconstruct the short deflection
+        // at spawn only, without running a competing simulation on each client.
+        static Vector3 Contact(IReadOnlyList<GroundItemView> items, GroundItemView drop)
+        {
+            var end = drop.Position;
+            var nearest = end;
+            float best = .5f * .5f;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var other = items[i];
+                if (other.Id >= drop.Id || Mathf.Abs(other.Position.y - end.y) > .001f ||
+                    Mathf.Floor(other.Position.x) != Mathf.Floor(end.x) ||
+                    Mathf.Floor(other.Position.z) != Mathf.Floor(end.z)) continue;
+                float d = (other.Position - end).sqrMagnitude;
+                if (d >= best) continue;
+                best = d;
+                nearest = other.Position;
+            }
+            return nearest;
         }
 
         // Drop roots are stable in world space. The shared catalog owns meshes
@@ -144,6 +166,10 @@ namespace Blockiverse.VR
             bool marked;
             Vector3 start, end;
             float began, duration;
+            Quaternion restingRotation;
+            Vector3 rollAxis;
+            bool deflected;
+            const float ImpactTime = .38f;
 
             public void Bind(string item, BlockiverseItemIconLibrary catalog, Transform parent = null)
             {
@@ -213,11 +239,21 @@ namespace Blockiverse.VR
                 {
                     if (duration <= 0) return end;
                     float t = Mathf.Clamp01((Time.unscaledTime - began) / duration);
-                    return Vector3.LerpUnclamped(start, end, t * t);
+                    if (!deflected) return Vector3.LerpUnclamped(start, end, t * t);
+                    if (t < ImpactTime)
+                    {
+                        float fall = t / ImpactTime;
+                        return start - Vector3.up * (.17f * fall * fall);
+                    }
+                    float roll = (t - ImpactTime) / (1f - ImpactTime);
+                    // Roll clear of the support before descending alongside it.
+                    var p = Vector3.Lerp(start, end, Mathf.Min(1f, roll * 1.5f));
+                    p.y = end.y + .23f * (1f - roll * roll) + .27f * roll * (1f - roll);
+                    return p;
                 }
             }
 
-            public void Place(GroundItemView item, bool existing, bool spawned)
+            public void Place(GroundItemView item, bool existing, bool spawned, Vector3 contact)
             {
                 if (!existing || item.Position != end)
                 {
@@ -226,12 +262,29 @@ namespace Blockiverse.VR
                     start = end;
                     // Spawn and loss of support both finish at the host point.
                     // Streamed or restored stacks appear already settled.
-                    if (existing && previous.y > end.y) start.y = previous.y;
+                    deflected = false;
+                    if (existing && previous.y > end.y) start = previous;
                     else if (spawned && !Physics.Raycast(end, Vector3.up, .5f,
-                        BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore)) start.y += .4f;
+                        BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore))
+                    {
+                        start = contact + Vector3.up * .4f;
+                        deflected = contact != end;
+                        rollAxis = Vector3.Cross(Vector3.up, end - contact).normalized;
+                    }
                     began = Time.unscaledTime;
-                    duration = start.y > end.y ? Mathf.Min(.42f, Mathf.Sqrt((start.y - end.y) / 8f)) : 0f;
-                    Root.rotation = Quaternion.Euler(0, (item.Id * 137L) % 360, 0);
+                    duration = deflected ? .41f : Mathf.Min(.42f, Mathf.Sqrt((start.y - end.y) / 8f));
+                    restingRotation = Quaternion.Euler(0, (item.Id * 137L) % 360, 0);
+                    Root.rotation = restingRotation;
+                }
+                if (deflected)
+                {
+                    float t = Mathf.InverseLerp(ImpactTime, 1f, (Time.unscaledTime - began) / duration);
+                    Root.rotation = Quaternion.AngleAxis(40f * Mathf.Sin(Mathf.PI * t), rollAxis) * restingRotation;
+                    if (t >= 1f)
+                    {
+                        deflected = false;
+                        Root.rotation = restingRotation;
+                    }
                 }
                 var point = DisplayPosition;
                 if (!Root.position.Equals(point)) Root.position = point;

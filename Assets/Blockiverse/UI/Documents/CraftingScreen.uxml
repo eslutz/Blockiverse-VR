@@ -1,8 +1,8 @@
 <engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
     <engine:VisualElement name="bv-screen-root" class="hs-screen pack-screen">
         <engine:VisualElement name="bv-crafting-header" class="pack-row pack-heading" picking-mode="Ignore">
+            <engine:Label name="bv-crafting-title" class="pack-title" picking-mode="Ignore" />
             <engine:ToggleButtonGroup name="bv-pack-tabs" class="hs-tabs" allow-empty-selection="false" is-multiple-selection="false" />
-            <engine:Label name="bv-crafting-title" class="pack-title craft-heading" picking-mode="Ignore" />
             <engine:Button name="bv-ready-only" class="hs-button craft-filter" />
             <engine:Button name="bv-crafting-close" class="hs-button pack-close">
                 <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" /></Bindings>

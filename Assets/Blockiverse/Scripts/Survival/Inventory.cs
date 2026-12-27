@@ -195,7 +195,8 @@ namespace Blockiverse.Survival
 
         // A deliberate grab should equip the actual receiving stack, even if the same item
         // already fills a different belt slot. Merging into a reserved stack leaves it in place.
-        internal bool TryAddAll(ItemStack stack, out int receivedSlot, int reserveEmptySlot, int reserveOther)
+        internal bool TryAddAll(ItemStack stack, out int receivedSlot, int reserveEmptySlot, int reserveOther,
+            bool preferBelt = false)
         {
             receivedSlot = -1;
             if (stack.IsEmpty)
@@ -204,6 +205,30 @@ namespace Blockiverse.Survival
             if (GetAvailableCapacity(stack, reserveEmptySlot, reserveOther) < stack.Count)
                 return false;
 
+            // An explicit empty-hand grab should reach a usable belt slot even
+            // if a backpack stack (or the other hand) could absorb the item.
+            if (preferBelt)
+            {
+                int empty = -1;
+                int limit = registry.Get(stack.ItemId).MaxStackSize;
+                for (int i = 0; i < HotbarSlotCount; i++)
+                {
+                    if (i == reserveEmptySlot || i == reserveOther) continue;
+                    if (slots[i].IsEmpty && empty < 0) empty = i;
+                    if (!slots[i].CanStackWith(stack) || slots[i].Count + stack.Count > limit) continue;
+                    slots[i] = slots[i].WithCount(slots[i].Count + stack.Count);
+                    receivedSlot = i;
+                    Revision++;
+                    return true;
+                }
+                if (empty >= 0 && stack.Count <= limit)
+                {
+                    slots[empty] = stack;
+                    receivedSlot = empty;
+                    Revision++;
+                    return true;
+                }
+            }
             Add(stack, reserveEmptySlot, reserveOther, out receivedSlot);
             return true;
         }
@@ -277,6 +302,16 @@ namespace Blockiverse.Survival
         public int GetAvailableCapacity(ItemId itemId) => GetAvailableCapacity(new ItemStack(itemId, 1));
 
         public int GetAvailableCapacity(ItemStack incoming) => GetAvailableCapacity(incoming, -1, -1);
+
+        // Prefer leaving an empty hand bound to its selected belt cell. A ground
+        // stack fits in one cell, so at most one such binding needs to be released.
+        // This is only a preview. Change the hand after the transfer succeeds.
+        public int PickupOverflowSlot(ItemStack incoming, int first, int second)
+        {
+            int empty = first >= 0 && slots[first].IsEmpty ? first
+                : second >= 0 && slots[second].IsEmpty ? second : -1;
+            return empty >= 0 && GetAvailableCapacity(incoming, first, second) < incoming.Count ? empty : -1;
+        }
 
         int GetAvailableCapacity(ItemStack incoming, int reserveEmptySlot, int reserveOther)
         {

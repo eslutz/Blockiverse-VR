@@ -1528,6 +1528,9 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTest]
         public IEnumerator TeleportSnapAndUiRespectOneHapticIntensityAndOnlyTheChosenController()
         {
+            // Previous network tests may leave a live Boot rig and its locomotion
+            // mediator in the scene. This test must own the one active XR Origin.
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
             GameObject rigObject = CreateXrOrigin(out XROrigin origin);
             InputActionAsset actions = CreateTestActions();
             try
@@ -1551,6 +1554,8 @@ namespace Blockiverse.Tests.PlayMode
                 ui.ConfigureFeedbackSettings(feedback);
                 BlockiverseRuntimeState.SetRouterState(false, true);
                 yield return null;
+                Assert.That(rig.LocomotionSuppressed, Is.False);
+                Assert.That(teleport.isActiveAndEnabled, Is.True);
 
                 Assert.That(teleport.QueueTeleportRequest(new TeleportRequest
                 {

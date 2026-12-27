@@ -96,15 +96,68 @@ namespace Blockiverse.Survival
             // the terrain does, so reading the store every frame stays cheap.
             if (terrain == null || supportStamp == terrain.ContentStamp) return;
             supportStamp = terrain.ContentStamp;
+            bool displaced = false;
             for (int i = 0; i < items.Count; ++i)
             {
                 var item = items[i];
                 float y = SupportedHeight(item.X, item.Y, item.Z);
-                if (Math.Abs(item.Y - y) < .0001f) continue;
-                items[i] = new GroundItem(item.Id, item.Stack, item.X, y, item.Z, item.SpawnedTick,
+                // A falling older drop may have landed against this stack.
+                if (!displaced && Math.Abs(item.Y - y) < .0001f) continue;
+                float x = item.X, z = item.Z;
+                Settle(ref x, ref y, ref z, i);
+                if (item.X == x && item.Z == z && Math.Abs(item.Y - y) < .0001f) continue;
+                displaced = true;
+                items[i] = new GroundItem(item.Id, item.Stack, x, y, z, item.SpawnedTick,
                     item.DroppedByPlayerId, item.ProtectedUntilTick, item.DespawnTick);
                 Revision++;
             }
+        }
+
+        // Deterministic contact resolution runs on the authority and in the
+        // harvest preflight. Keep the center and rotated footprint in the same
+        // voxel on a deflection so a pile cannot push an item through a wall.
+        const float Clearance = .33f; // diagonal of the largest .23 m display
+        void Settle(ref float x, ref float y, ref float z, int count)
+        {
+            if (terrain == null || count == 0) return;
+            int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
+            if (!terrain.Contains(new BlockPosition(cx, (int)Math.Floor(y), cz))) return;
+            float floor = y;
+            float Height(float px, float pz)
+            {
+                float height = floor;
+                for (int i = 0; i < count; i++)
+                {
+                    var other = items[i];
+                    float dx = px - other.X, dz = pz - other.Z;
+                    if (dx * dx + dz * dz >= Clearance * Clearance || other.Y < floor - .23f ||
+                        other.Y > height + .23f) continue;
+                    height = Math.Max(height, other.Y + .23f);
+                }
+                return height;
+            }
+
+            float best = Height(x, z);
+            if (best == floor) return;
+            float bx = x, bz = z, distance = 0;
+            // Resolve a collision toward an open side first. Only stack up
+            // when all neighbouring positions have support and are occupied.
+            for (int i = 0; i < 9; ++i)
+            {
+                float px = cx + .166f + i % 3 * .334f, pz = cz + .166f + i / 3 * .334f;
+                float d = (px - x) * (px - x) + (pz - z) * (pz - z);
+                if (best == floor && d >= distance) continue;
+                float candidate = Height(px, pz);
+                if (candidate > best || (candidate == best && d >= distance)) continue;
+                if (Math.Abs(SupportedHeight(px, floor, pz) - floor) > .001f) continue;
+                distance = d;
+                best = candidate;
+                bx = px;
+                bz = pz;
+            }
+            x = bx;
+            z = bz;
+            y = best;
         }
 
         float SupportedHeight(float x, float y, float z)
@@ -264,6 +317,19 @@ namespace Blockiverse.Survival
 
             if (items.Count >= MaxSavedItems)
                 return false;
+            float surface = y;
+            Settle(ref x, ref y, ref z, items.Count);
+            if (y > surface)
+            {
+                // An overfull pile must reject a new drop before inventory
+                // changes, never push it up through a low ceiling.
+                for (int layer = (int)Math.Floor(surface) + 1; layer <= y + .23f - CenterHeight; ++layer)
+                {
+                    var cell = new BlockPosition((int)Math.Floor(x), layer, (int)Math.Floor(z));
+                    if (!terrain.Contains(cell) || (cell != removed && cell != companion &&
+                        BlockRegistry.Default.Get(terrain.GetBlock(cell)).HasGroundCollider)) return false;
+                }
+            }
             item = new GroundItem(
                 nextId++,
                 stack,
@@ -293,6 +359,7 @@ namespace Blockiverse.Survival
 
             long expiry = worldTick + remainingTicks;
             y = SupportedHeight(x, y, z);
+            Settle(ref x, ref y, ref z, items.Count);
             items.Add(new GroundItem(nextId++, stack, x, y, z, expiry - DespawnTicks, owner,
                 worldTick + protectionTicks, expiry));
             Revision++;
@@ -307,6 +374,7 @@ namespace Blockiverse.Survival
                     continue;
 
                 items.RemoveAt(i);
+                supportStamp = null;
                 removed++;
             }
 
@@ -357,7 +425,8 @@ namespace Blockiverse.Survival
             TryPickup(id, inventory, x, y, z, worldTick, playerId, out pickedUp, out _, reserveEmptySlot, -1);
 
         public bool TryPickup(long id, Inventory inventory, float x, float y, float z, long worldTick,
-            string playerId, out ItemStack pickedUp, out int receivedSlot, int reserveEmptySlot, int reserveOther)
+            string playerId, out ItemStack pickedUp, out int receivedSlot, int reserveEmptySlot, int reserveOther,
+            bool preferBelt = false)
         {
             pickedUp = ItemStack.Empty;
             receivedSlot = -1;
@@ -366,21 +435,22 @@ namespace Blockiverse.Survival
                 GroundItem item = items[i];
                 if (item.Id == id && !item.IsExpired(worldTick) && !item.IsProtectedFrom(playerId, worldTick) &&
                     item.DistanceSquaredTo(x, y, z) <= PickupRadiusBlocks * PickupRadiusBlocks)
-                    return TryCollect(i, inventory, out pickedUp, out receivedSlot, reserveEmptySlot, reserveOther);
+                    return TryCollect(i, inventory, out pickedUp, out receivedSlot, reserveEmptySlot, reserveOther, preferBelt);
             }
             return false;
         }
 
         bool TryCollect(int index, Inventory inventory, out ItemStack pickedUp, out int receivedSlot,
-            int reserveEmptySlot, int reserveOther)
+            int reserveEmptySlot, int reserveOther, bool preferBelt = false)
         {
             pickedUp = ItemStack.Empty;
             GroundItem pickup = items[index];
-            if (!inventory.TryAddAll(pickup.Stack, out receivedSlot, reserveEmptySlot, reserveOther))
+            if (!inventory.TryAddAll(pickup.Stack, out receivedSlot, reserveEmptySlot, reserveOther, preferBelt))
                 return false;
 
             pickedUp = pickup.Stack;
             items.RemoveAt(index);
+            supportStamp = null;
             Revision++;
             return true;
         }

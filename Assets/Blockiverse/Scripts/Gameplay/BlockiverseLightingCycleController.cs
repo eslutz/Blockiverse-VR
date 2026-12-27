@@ -410,7 +410,14 @@ namespace Blockiverse.Gameplay
             // The disk follows the shared light so it lines up with the shadows it casts, but it
             // is hidden below the horizon by the colour solver rather than by rotation.
             if (sunLight != null)
-                skyMaterial.SetVector(SunDirectionId, -sunLight.transform.forward);
+            {
+                Vector3 direction = -sunLight.transform.forward;
+                skyMaterial.SetVector(SunDirectionId, direction);
+                // Both the procedural veil and actual cloud geometry need the
+                // same apparent direction. Do not change gameplay light levels.
+                Shader.SetGlobalVector(MoonHaloId, new Vector4(direction.x, direction.y, direction.z,
+                    IsMoonPrimary ? moonPhaseScale * Mathf.SmoothStep(0f, 1f, direction.y * 6f) : 0f));
+            }
 
             // UV offsets run opposite to apparent drift. Keep the high veil moving east with the deck.
             cloudScroll.x -= CloudScrollSpeed * Time.deltaTime;
@@ -458,6 +465,7 @@ namespace Blockiverse.Gameplay
         static readonly int GroundColorId = Shader.PropertyToID("_GroundColor");
         static readonly int SunColorId = Shader.PropertyToID("_SunColor");
         static readonly int LunarLightId = Shader.PropertyToID("_LunarLight");
+        static readonly int MoonHaloId = Shader.PropertyToID("_BlockiverseMoonHalo");
         static readonly int SunDirectionId = Shader.PropertyToID("_SunDirection");
         static readonly int CloudColorId = Shader.PropertyToID("_CloudColor");
         static readonly int StarVisibilityId = Shader.PropertyToID("_StarVisibility");
@@ -472,6 +480,7 @@ namespace Blockiverse.Gameplay
         void OnDisable()
         {
             if (!Application.isPlaying) return;
+            Shader.SetGlobalVector(MoonHaloId, Vector4.zero);
             Shader.SetGlobalVector(DiffuseFloorId, Vector4.zero);
             Shader.SetGlobalVector(AirId, Vector4.zero);
             Shader.SetGlobalVector(FreshwaterId, Vector4.zero);

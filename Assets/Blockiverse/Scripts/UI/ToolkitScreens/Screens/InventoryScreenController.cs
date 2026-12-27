@@ -21,7 +21,7 @@ namespace Blockiverse.UI
         Label hotbarLabel, needs, itemCount, hint, selectedName;
         VisualElement itemPreview;
         Button consume, wear, equipLeft, equipRight, close;
-        Button move, split, drop, less, more, all, cancel, confirm;
+        Button split, drop, less, more, all, cancel, confirm;
         Label amount;
         enum Edit { None, Move, Split, Drop, Equip }
         Edit editing;
@@ -211,7 +211,6 @@ namespace Blockiverse.UI
                 leftChoice.text = HandPreview(true);
                 rightChoice.text = HandPreview(false);
             }
-            Apply(move, idle, valid);
             Apply(split, idle, valid && stack.Count > 1);
             Apply(drop, idle, valid);
             bool adjust = editing is Edit.Drop or Edit.Split;
@@ -225,10 +224,11 @@ namespace Blockiverse.UI
             more.text = "+";
             less.tooltip = UiText.Get("ui.pack.decrease");
             more.tooltip = UiText.Get("ui.pack.increase");
-            Apply(cancel, !idle, true);
+            bool explicitConfirmation = !idle && !(editing == Edit.Move && pointer >= 0);
+            Apply(cancel, explicitConfirmation, true);
             var action = inventory.PreviewMove(SelectedSlotIndex, destination, quantity);
             bool dropping = editing == Edit.Drop;
-            Apply(confirm, !idle, choosing ? previewLeft != previousLeft || previewRight != previousRight
+            Apply(confirm, explicitConfirmation, choosing ? previewLeft != previousLeft || previewRight != previousRight
                 : dropping || action != InventoryMove.Refused);
             confirmAction?.Bind(TransferIdentity);
             confirm.text = string.Empty;
@@ -541,7 +541,6 @@ namespace Blockiverse.UI
             equip = Require<Button>(root, "bv-equip", ref found);
             equipLeft = Require<Button>(root, "bv-equip-left", ref found);
             equipRight = Require<Button>(root, "bv-equip-right", ref found);
-            move = Require<Button>(root, "bv-move", ref found);
             split = Require<Button>(root, "bv-split", ref found);
             drop = Require<Button>(root, "bv-drop", ref found);
             less = Require<Button>(root, "bv-less", ref found);
@@ -566,7 +565,6 @@ namespace Blockiverse.UI
             if (equipLeft != null) equipLeftAction = new(equipLeft, EquipLeft);
             if (equipRight != null) equipRightAction = new(equipRight, EquipRight);
             if (inventory != null) RefreshDetail();
-            if (move != null) move.clicked += BeginMove;
             if (split != null) split.clicked += BeginSplit;
             if (drop != null) drop.clicked += BeginDrop;
             if (less != null) less.clicked += Decrease;
@@ -588,7 +586,6 @@ namespace Blockiverse.UI
             equipLeftAction?.Unbind();
             equipRightAction?.Unbind();
             equipLeftAction = equipRightAction = null;
-            if (move != null) move.clicked -= BeginMove;
             if (split != null) split.clicked -= BeginSplit;
             if (drop != null) drop.clicked -= BeginDrop;
             if (less != null) less.clicked -= Decrease;
@@ -616,7 +613,7 @@ namespace Blockiverse.UI
             hotbarLabel = needs = itemCount = hint = selectedName = null;
             itemPreview = null;
             consume = wear = equipLeft = equipRight = close = null;
-            move = split = drop = less = more = all = cancel = confirm = null;
+            split = drop = less = more = all = cancel = confirm = null;
             amount = null;
             ResetTransfer();
             ghost = countControls = handChoices = null;

@@ -166,6 +166,28 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void BedFabricHasOneDyeAcrossTheSeamAndAnUncoveredFoot()
+        {
+            var world = World();
+            var head = new BlockPosition(1, 1, 1);
+            var foot = new BlockPosition(1, 1, 2);
+            world.SetBlock(head, B.WoodenBed, false);
+            world.SetBlock(foot, B.WoodenBedFoot, false);
+            var mesh = ChunkMeshBuilder.Build(world, B.Default, default);
+            var mattress = 1 + FurnitureGeometry.MattressTop / 16;
+            var top = Enumerable.Range(0, mesh.Vertices.Count)
+                .Where(i => Mathf.Abs(mesh.Vertices[i].y - mattress) < .0001f && mesh.Vertices[i].z >= 1.99f)
+                .Select(i => mesh.Uvs[i]);
+            var cloth = BlockVisualAtlas.BedFabric(world.Seed, head, B.WoodenBed);
+            Assert.That(top.Count(), Is.GreaterThan(8));
+            Assert.That(top.All(uv => uv.x >= cloth.xMin - .0001f && uv.x <= cloth.xMax + .0001f &&
+                uv.y >= cloth.yMin - .0001f && uv.y <= cloth.yMax + .0001f));
+            Assert.That(mesh.Vertices.Where(v => v.z >= 2).Max(v => v.y), Is.EqualTo(mattress).Within(.0001f));
+            Assert.That(Enumerable.Range(1, 32).Select(seed => BlockVisualAtlas.BedFabric(seed, head, B.WoodenBed))
+                .Distinct().Count(), Is.EqualTo(3));
+        }
+
+        [Test]
         public void EveryWoodworkMeshFitsItsOwnCellAndHasAMappedDrop()
         {
             var world = World();

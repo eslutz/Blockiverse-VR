@@ -223,8 +223,27 @@ namespace Blockiverse.Tests.PlayMode
                 Press(user.Trigger);
                 yield return null;
                 yield return null;
+                if (source == "bv-slot-2")
+                {
+                    int grabs = 0;
+                    void OnPulse(BlockiverseHapticPattern pulse)
+                    {
+                        if (pulse.DurationSeconds == BlockiverseHapticPattern.UiClick.DurationSeconds) grabs++;
+                    }
+                    user.Rig.RightControllerHaptics.ImpulseRequested += OnPulse;
+                    try
+                    {
+                        var label = bag.Root.Q("bv-hotbar-label");
+                        yield return Sweep(user, user.Ray.rayOriginTransform ?? user.Ray.transform, CentreInWorld(bag, label));
+                        Assert.That(grabs, Is.EqualTo(1), "First drag movement must confirm the grab once.");
+                        Assert.That(Vector3.Distance(CentreInWorld(bag, bag.Root.Q("bv-dragged")), CentreInWorld(bag, label)),
+                            Is.LessThan(.025f), "Drag preview must cross the non-interactive Belt label.");
+                    }
+                    finally { user.Rig.RightControllerHaptics.ImpulseRequested -= OnPulse; }
+                }
                 yield return Sweep(user, user.Ray.rayOriginTransform ?? user.Ray.transform, CentreInWorld(bag, bag.Root.Q(target)));
                 Assert.That(bag.Root.Q("bv-dragged").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(bag.Root.Q("bv-confirm-transfer").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
                 Assert.That(right.Sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(4));
                 Release(user.Trigger);
                 yield return null;
@@ -298,8 +317,31 @@ namespace Blockiverse.Tests.PlayMode
                 for (int i = 0; i < 3; ++i) yield return null;
             }
             yield return PointAndClick(right, bag, "bv-equip");
-            yield return Tap(left, "bv-slot-3");
-            yield return Tap(right, "bv-slot-4");
+            int leftTicks = 0, leftClicks = 0, rightClicks = 0;
+            void LeftPulse(BlockiverseHapticPattern pulse)
+            {
+                if (pulse.DurationSeconds == BlockiverseHapticPattern.UiTick.DurationSeconds) leftTicks++;
+                if (pulse.DurationSeconds == BlockiverseHapticPattern.UiClick.DurationSeconds) leftClicks++;
+            }
+            void RightPulse(BlockiverseHapticPattern pulse)
+            {
+                if (pulse.DurationSeconds == BlockiverseHapticPattern.UiClick.DurationSeconds) rightClicks++;
+            }
+            rig.LeftControllerHaptics.ImpulseRequested += LeftPulse;
+            rig.RightControllerHaptics.ImpulseRequested += RightPulse;
+            try
+            {
+                yield return Tap(left, "bv-slot-3");
+                Assert.That(leftTicks, Is.Positive, "Hover follows the left Equip ray.");
+                Assert.That((leftClicks, rightClicks), Is.EqualTo((1, 0)));
+                yield return Tap(right, "bv-slot-4");
+                Assert.That((leftClicks, rightClicks), Is.EqualTo((1, 1)));
+            }
+            finally
+            {
+                rig.LeftControllerHaptics.ImpulseRequested -= LeftPulse;
+                rig.RightControllerHaptics.ImpulseRequested -= RightPulse;
+            }
             Assert.That(Hands(), Is.EqualTo((0, 1)));
             Assert.That(rig.PointerHand, Is.EqualTo(Role.Right));
             yield return Tap(left, "bv-confirm-transfer");

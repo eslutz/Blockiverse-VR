@@ -36,6 +36,18 @@ namespace Blockiverse.MetaAvatars
         };
 
         readonly List<OvrAvatarRenderable> bodyParts = new();
+        [SerializeField] OvrAvatarCustomHandPose leftBlockPose, rightBlockPose;
+        BlockGrasp leftGrasp, rightGrasp;
+
+        internal void SetBlockGrasp(bool left, bool holding)
+        {
+            var pose = left ? leftBlockPose : rightBlockPose;
+            if (pose == null || configuredMode != MetaAvatarPresentationMode.LocalFirstPerson) return;
+            bool available = IsCreated && !IsApplyingModels &&
+                CurrentState is AvatarState.UserAvatar or AvatarState.FastLoad or AvatarState.DefaultAvatar;
+            if (left) leftGrasp.Set(pose, true, available && holding, CurrentState);
+            else rightGrasp.Set(pose, false, available && holding, CurrentState);
+        }
         AvatarLOD localLod;
         Shader errorShader;
         bool loadEventsSubscribed;

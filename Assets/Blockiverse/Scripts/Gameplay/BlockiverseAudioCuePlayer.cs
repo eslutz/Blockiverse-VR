@@ -522,7 +522,8 @@ namespace Blockiverse.Gameplay
         {
             acousticBinding.Resolve(this, ref acousticWorld);
             Camera viewer = BlockiverseWorldPresentation.ResolveLocalViewer(acousticWorld);
-            SpatialSoundObstruction.Tick(viewer != null ? viewer.transform : null, Time.unscaledDeltaTime);
+            SpatialSoundObstruction.Tick(viewer != null ? viewer.transform : null, Time.unscaledDeltaTime,
+                acousticWorld != null ? acousticWorld.World : null);
         }
 
         void RefreshSpatialShots()

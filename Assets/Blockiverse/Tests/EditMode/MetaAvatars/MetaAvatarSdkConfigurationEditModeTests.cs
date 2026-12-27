@@ -38,6 +38,49 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
         }
 
         [Test]
+        public void LocalTemplatePreparesMirroredStaticGraspsWithoutCreatingAnAvatar()
+        {
+            var template = Resources.Load<GameObject>("BlockiverseLocalAvatar");
+            Assert.That(template, Is.Not.Null);
+            Assert.That(template.activeSelf, Is.False);
+            testObject = UnityEngine.Object.Instantiate(template);
+            var entity = testObject.GetComponent<BlockiverseMetaAvatarEntity>();
+            Assert.That(entity, Is.Not.Null);
+            using var config = new SerializedObject(entity);
+            Vector3 first = default;
+            foreach (bool left in new[] { true, false })
+            {
+                var field = config.FindProperty(left ? "leftBlockPose" : "rightBlockPose");
+                var component = field.objectReferenceValue as OvrAvatarCustomHandPose;
+                Assert.That(component, Is.Not.Null);
+                Assert.That(component.enabled, Is.False);
+                using var settings = new SerializedObject(component);
+                Assert.That(settings.FindProperty("_entity").objectReferenceValue, Is.SameAs(entity));
+                Assert.That(settings.FindProperty("_side").intValue, Is.EqualTo(left ? 0 : 1));
+                Assert.That(settings.FindProperty("_handSkeleton").objectReferenceValue, Is.SameAs(component._handPose));
+                var wrist = component._handPose.transform;
+                wrist.SetParent(null, false);
+                try
+                {
+                    BlockGrasp.Prepare(component, left);
+                    var joints = wrist.GetComponentsInChildren<OvrAvatarHandJointType>();
+                    Assert.That(joints.Select(joint => joint.jointType).Distinct().Count(),
+                        Is.EqualTo((int)OvrAvatarHandJointType.HandJointType.Count));
+                    var tip = joints.Single(joint => joint.jointType ==
+                        OvrAvatarHandJointType.HandJointType.MiddleDistal).transform;
+                    Assert.That(tip.right.y, Is.LessThan(-.5f));
+                    if (left) first = tip.position;
+                    else Assert.That(Vector3.Distance(tip.position, -first), Is.LessThan(.0001f));
+                }
+                finally
+                {
+                    wrist.SetParent(testObject.transform, false);
+                }
+            }
+            Assert.That(entity.IsCreated, Is.False);
+        }
+
+        [Test]
         public void TrackingSpacePoseConversionRemovesOriginPoseAndScale()
         {
             Vector3 originPosition = new(10.0f, 2.0f, -5.0f);

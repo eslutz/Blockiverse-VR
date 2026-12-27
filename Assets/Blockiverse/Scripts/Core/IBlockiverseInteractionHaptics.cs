@@ -4,7 +4,7 @@ namespace Blockiverse.Core
     {
         void PlayUiTick();
         void PlayUiClick();
-        void QueueUiContact(bool activated);
+        void QueueUiContact(bool activated, BlockiverseControllerRole? hand = null);
         void PlayCraftResult(bool succeeded);
     }
 }

@@ -97,7 +97,8 @@ namespace Blockiverse.Editor
                 BlockiverseControllerRole.Right);
 
             EnsureXrRigAvatar(rig);
-            EnsureComponent<BlockiverseFoveatedRenderingController>(rig);
+            EnsureComponent<BlockiverseFoveatedRenderingController>(rig)
+                .Configure(BlockiverseFoveatedRenderingController.DefaultFoveatedRenderingLevel);
             EnsureComponent<BlockiverseComfortTransition>(rig);
             EnsureComponent<BlockiverseTmpFontFallbackBootstrapper>(rig);
             EnsureXrRigInteraction(rig, inputRig);
@@ -179,7 +180,8 @@ namespace Blockiverse.Editor
                 BlockiverseControllerRole.Right);
 
             EnsureXrRigAvatar(rig);
-            EnsureComponent<BlockiverseFoveatedRenderingController>(rig);
+            EnsureComponent<BlockiverseFoveatedRenderingController>(rig)
+                .Configure(BlockiverseFoveatedRenderingController.DefaultFoveatedRenderingLevel);
             EnsureComponent<BlockiverseComfortTransition>(rig);
             EnsureComponent<BlockiverseTmpFontFallbackBootstrapper>(rig);
             EnsureXrRigInteraction(rig, inputRig);

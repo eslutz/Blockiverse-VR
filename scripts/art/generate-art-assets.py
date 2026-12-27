@@ -16,7 +16,7 @@ ITEM_DIR = "Assets/Blockiverse/Art/Textures/Items"
 UI_DIR = "Assets/Blockiverse/Art/Sprites/UI"
 VFX_DIR = "Assets/Blockiverse/Art/Sprites/VFX"
 ATLAS_COLUMNS = 16
-# 16x10 = 160 slots for 100 used. Mirrored by BlockVisualAtlas.Columns/Rows in C#.
+# 16x10 = 160 slots for 100 source tiles and two dyed fabrics. Mirrored by BlockVisualAtlas in C#.
 #
 # COLUMNS IS 16 SO A TILE INDEX IS ITS OWN COORDINATE IN HEX: index = row << 4 | column, so
 # 0x63 is row 6, column 3. That is why the indices below are written as hex -- in decimal the
@@ -1343,6 +1343,19 @@ def write_texture_set_atlas(set_id):
         origin_x = tile_x * ATLAS_TILE_STRIDE_PIXELS + ATLAS_TILE_PADDING_PIXELS
         origin_y = tile_y * ATLAS_TILE_STRIDE_PIXELS + ATLAS_TILE_PADDING_PIXELS
         blit_padded_tile(atlas, tile, origin_x, origin_y)
+        if name == "bedroll":
+            # Preserve each pack's own woven pattern. The two dyed tiles are
+            # internal material variants, never separate items or block IDs.
+            for i, dye in enumerate(((13, 20, 19), (22, 16, 11))):
+                def dyed(pixel):
+                    r, g, b, a = pixel
+                    light = (r + 2 * g + b) // 4
+                    return tuple(min(255, light * channel // 16) for channel in dye) + (a,)
+                cloth = [[dyed(pixel) for pixel in row] for row in tile]
+                index = 0x64 + i
+                x = index % ATLAS_COLUMNS * ATLAS_TILE_STRIDE_PIXELS + ATLAS_TILE_PADDING_PIXELS
+                y = index // ATLAS_COLUMNS * ATLAS_TILE_STRIDE_PIXELS + ATLAS_TILE_PADDING_PIXELS
+                blit_padded_tile(atlas, cloth, x, y)
 
     atlas_path = texture_set_atlas_path(set_id)
     write_png(atlas_path, atlas)

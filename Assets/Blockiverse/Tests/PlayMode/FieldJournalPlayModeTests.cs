@@ -582,11 +582,18 @@ namespace Blockiverse.Tests.PlayMode
             var shared = Find<CrateScreenController>();
             Assert.That(items.IsVisible && items.AcceptsInput, Is.True);
             AssertTabRow(items.Root, "bv-close");
+            Assert.That(items.Root.Q("bv-move"), Is.Null);
+            var packTitle = items.Root.Q<Label>(className: "pack-title");
             var at = items.transform.position;
             var size = items.Root.layout.size;
             Rect tabs = PanelLayout.In(items.Root, items.Root.Q<Button>("bv-tab-craft"));
             void SameFrame(VisualElement root)
             {
+                var heading = root.Q<Label>(className: "pack-title");
+                Assert.That(heading.text, Is.EqualTo("Pack"));
+                Assert.That(heading.resolvedStyle.fontSize, Is.EqualTo(packTitle.resolvedStyle.fontSize));
+                Assert.That(heading.resolvedStyle.color, Is.EqualTo(packTitle.resolvedStyle.color));
+                Assert.That(PanelLayout.In(root, heading).xMax, Is.LessThan(PanelLayout.In(root, root.Q("bv-tab-items")).xMin));
                 Assert.That(root.layout.size, Is.EqualTo(size));
                 Assert.That(Vector2.Distance(PanelLayout.In(root, root.Q<Button>("bv-tab-craft")).position,
                     tabs.position), Is.LessThan(.5f));
@@ -1348,7 +1355,7 @@ namespace Blockiverse.Tests.PlayMode
 
                     menu.Router.PushScreen(new ScreenRoute(MenuActions.StationCrateScreen));
                     yield return null;
-                    Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo("Move Items"));
+                    Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo("Pack"));
                     Assert.That(crate.Root.Q<Label>("bv-take").text, Is.EqualTo("Shared Crate"));
                     Assert.That(crate.Root.Q("bv-crate-slot-13").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
                     menu.CloseStationCrateScreen();

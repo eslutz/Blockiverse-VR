@@ -314,6 +314,22 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void TuftbackLeavesTheFireAndRestsOnTurfAtNight()
+        {
+            var animal = Actor(NpcKind.Tuftback, 4);
+            var fire = Offset(animal.Feet, 0, 0, 1);
+            world.SetBlock(fire, BlockRegistry.Campfire, false);
+            Start(animal);
+            for (int tick = 0; tick < 180; tick += NpcSimulation.Period) Tick(tick);
+            var resting = simulation.Actors.Single();
+            Assert.That(resting.action, Is.EqualTo(NpcAction.Rest));
+            Assert.That(Math.Max(Math.Abs(fire.X - resting.x), Math.Abs(fire.Z - resting.z)), Is.GreaterThan(1));
+            Assert.That(world.GetBlock(Offset(resting.Feet, 0, -1, 0)), Is.EqualTo(BlockRegistry.MeadowTurf));
+            for (int tick = 180; tick < 240; tick += NpcSimulation.Period) Tick(tick, .3f);
+            Assert.That(resting.action, Is.Not.EqualTo(NpcAction.Rest));
+        }
+
+        [Test]
         public void ChimehornSoundsTheAlarmAtNightButRestsAfterTheDangerLeaves()
         {
             Start(Actor(NpcKind.Chimehorn, 4), Actor(NpcKind.Veilpaw, 2), Actor(NpcKind.Tuftback, -1));

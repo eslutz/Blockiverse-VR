@@ -36,13 +36,23 @@ class EnhancedEnvironmentTests(unittest.TestCase):
             slots[index] = Image.open(ROOT / tiles.ENHANCED / (name + ".png")).convert("RGBA")
             self.assertEqual(list(slots[index].get_flattened_data()),
                              [p for row in generator["make_block_tile"](entry) for p in row], name)
+        dyes = {0x64: (13, 20, 19), 0x65: (22, 16, 11)}
+        bedding = Image.open(ROOT / tiles.ENHANCED / "bedroll.png").convert("RGBA")
+        for index, dye in dyes.items():
+            self.assertNotIn(index, {entry[1] for entry in generator["BLOCKS"]})
+            pixels = []
+            for red, green, blue, alpha in bedding.get_flattened_data():
+                level = (red + green * 2 + blue) // 4
+                pixels.append((*[min(level * tint // 16, 255) for tint in dye], alpha))
+            slots[index] = Image.new("RGBA", bedding.size)
+            slots[index].putdata(pixels)
         for i in range(160):
             x, y = (i % 16) * 48, (i // 16) * 48
             region = atlas.crop((x, y, x + 48, y + 48))
             if i not in slots:
                 untouched.update(region.tobytes())
                 continue
-            if i in additions.values():
+            if i in additions.values() or i in dyes:
                 # Keep the old unused-slot bytes for the historical digest.
                 # Validate the newly occupied tile and its gutter separately below.
                 untouched.update(bytes((58, 60, 65, 255)) * 48 * 48)

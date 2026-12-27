@@ -620,7 +620,10 @@ def leaf(m, root, point, width, sway=0, depth=2.11):
         uv=(0.5 + 0.49 * np.sin(a), v),
         mat=HAIR,
         closed=True,
-        bones=("Back", "Head", 0.46) if m.bone == "Back" else m.bone,
+        # Anchor the upper collar to the skull, tapering to the shoulder.
+        # Uniform weights made its lower edge slice through the neck mid-bow.
+        bones=("Back", "Head", 0.18 + 0.71 * fade(geo[..., 1], 48, 81))
+        if m.bone == "Back" else m.bone,
     )
 
 
@@ -632,9 +635,9 @@ def mane(m):
         [
             (0, 49, 30, 10, 12),
             (0, 63, 35, 15, 16.7),
-            (0, 77, 32, 15.42, 15.72),
-            (0, 80, 29, 11.92, 12.63),
-            (0, 77, 26, 5.18, 5.11),
+            (0, 75, 33, 14.12, 14.4),
+            (0, 78, 31, 10.28, 10.43),
+            (0, 76, 30, 4.73, 4.8),
         ],
         m.select(20, 12, 8),
         m.select(10, 7, 4),

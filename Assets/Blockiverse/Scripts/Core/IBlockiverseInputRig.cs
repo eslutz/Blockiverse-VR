@@ -20,6 +20,7 @@ namespace Blockiverse.Core
     {
         BlockiverseControllerRole PointerHand { get; }
         void SetEquipPointers(bool active);
+        bool TryReadPanelHit(BlockiverseControllerRole hand, Collider surface, out Vector3 point);
     }
 
     public interface IControllerContext

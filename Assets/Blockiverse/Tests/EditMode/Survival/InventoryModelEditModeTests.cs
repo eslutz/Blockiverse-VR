@@ -38,6 +38,39 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
+        public void FallingOntoANewerStackResolvesContactAndStopsAtTheCeiling()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var store = new GroundItemStore();
+            var shelf = new BlockPosition(4, 2, 5);
+            world.SetBlock(shelf, BlockRegistry.WorkPlank);
+            world.SetBlock(new BlockPosition(4, 0, 5), BlockRegistry.Graystone);
+            store.RefreshSupport(world);
+            var stack = new ItemStack(ItemId.Graystone, 1);
+            var top = store.Spawn(stack, 4.5f, 4, 5.5f, 1, "a");
+            var bottom = store.Spawn(stack, 4.5f, 1, 5.5f, 1, "b");
+            world.SetBlock(shelf, BlockRegistry.Air);
+            store.RefreshSupport(world);
+            var first = store.Find(top.Id);
+            var second = store.Find(bottom.Id);
+            Assert.That(first.Y, Is.EqualTo(1 + GroundItemStore.CenterHeight));
+            Assert.That(second.Y, Is.EqualTo(first.Y));
+            Assert.That(first.DistanceSquaredTo(second.X, second.Y, second.Z), Is.InRange(.33f * .33f, .35f * .35f));
+            world.SetBlock(shelf, BlockRegistry.WorkPlank);
+            store.RefreshSupport(world);
+            for (int n = 0; n < GroundItemStore.MaxSavedItems; ++n)
+            {
+                if (!store.TrySpawn(stack, 4.5f, 1, 5.5f, 1, "owner" + n, out var drop)) break;
+                Assert.That(drop.Y, Is.LessThan(1.91f));
+                foreach (var existing in store.Items)
+                    if (existing.Id != drop.Id)
+                        Assert.That(existing.DistanceSquaredTo(drop.X, drop.Y, drop.Z), Is.GreaterThan(.22f * .22f));
+            }
+            Assert.That(store.Count, Is.InRange(10, 36));
+            Assert.That(store.TrySpawn(stack, 4.5f, 1, 5.5f, 1, "overflow", out _), Is.False);
+        }
+
+        [Test]
         public void GroundStacksFollowSupportWithoutChangingIdentityOrOwnership()
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);

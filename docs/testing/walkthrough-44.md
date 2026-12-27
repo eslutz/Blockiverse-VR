@@ -1,5 +1,9 @@
 # December 27 Review follow-up
 
+For subsequent changes and items requiring another worn check, see the
+[second walkthrough fixes](walkthrough-second-review.md). The results
+below refer to the earlier build.
+
 Scope is the local W56 branch, starting at `1d9d9274`. The parent preserves
 the earlier work and the checkpoint captures the pre-remediation working
 changes. The private source for observations is the owner’s USB replay

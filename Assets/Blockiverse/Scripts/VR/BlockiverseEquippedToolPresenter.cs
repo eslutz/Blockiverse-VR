@@ -136,8 +136,10 @@ namespace Blockiverse.VR
                     id = catalog ? (role == inputRig.ActingHand ? survival.LocalEquippedItemId : null)
                         : survival.HandItem(role == BlockiverseControllerRole.Left);
                 if (avatarInput != null)
-                    avatarInput.SetHeldGrip(role == BlockiverseControllerRole.Left,
-                        tracked && anchor != null ? HeldItemGeometry.FingerCurl(id) : 0);
+                {
+                    var curl = HeldItemGeometry.FingerCurl(tracked && anchor != null ? id : null, out var block);
+                    avatarInput.SetHeldGrip(role == BlockiverseControllerRole.Left, curl, block);
+                }
                 view.Show(id, anchor != null ? anchor.transform : null, tracked);
                 view.UpdateLightGrip();
             }

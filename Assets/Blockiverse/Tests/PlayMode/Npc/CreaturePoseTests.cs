@@ -125,6 +125,54 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void RestingTuftbackRaisesItsHeadWithoutLeavingTheGround(int lod)
+        {
+            rig.SetModel(new NpcRigArt(NpcKind.Tuftback, 0, lod));
+            rig.UpdateView(new NpcView(1, NpcKind.Tuftback, cell, NpcAction.Rest, 0, 0, 8, 0), 0, world);
+            rig.Animate(1, 1);
+            var body = rig.Skin.bones[(int)NpcRigArt.Joint.Back];
+            var eyes = rig.Skin.bones[(int)NpcRigArt.Joint.Eyes];
+            Assert.That(body.position.y - cell.Y, Is.LessThan(.36f));
+            var shape = new NpcFootprint(NpcKind.Tuftback, NpcAction.Rest);
+            Assert.That(Sample().max.z, Is.LessThanOrEqualTo(shape.Length * .5f + shape.Forward));
+            Assert.That(eyes.localScale.y, Is.LessThan(.1f));
+            float asleep = eyes.position.y;
+            var at = rig.Root.position;
+            rig.ObserveWhileResting(at + new Vector3(1, 1, 1), .5f);
+            rig.Animate(1.5f, .5f);
+            Assert.That(eyes.position.y, Is.GreaterThan(asleep + .04f));
+            Assert.That(eyes.localScale.y, Is.GreaterThan(.5f));
+            Assert.That(rig.Root.position, Is.EqualTo(at));
+            Assert.That(Sample().min.y, Is.InRange(-.008f, .02f));
+            rig.ObserveWhileResting(at + Vector3.forward * 8, 1);
+            rig.Animate(2.5f, 1);
+            Assert.That(eyes.localScale.y, Is.LessThan(.1f));
+        }
+
+        [Test]
+        public void VeilpawStalkUsesGroundTravelAndAuthoritativeCadence()
+        {
+            rig.SetModel(new NpcRigArt(NpcKind.Veilpaw, 0, 0));
+            NpcView Step(int offset) => new(1, NpcKind.Veilpaw,
+                cell + new BlockPosition(0, 0, offset), NpcAction.Stalk, 0, 0, 12, 0);
+            rig.UpdateView(Step(0), 0, world, 0);
+            rig.UpdateView(Step(1), 1, world, 6);
+            int contacts = 0;
+            for (int frame = 1; frame <= 22; frame++)
+            {
+                rig.Animate(1 + frame / 72f, 1f / 72);
+                if (rig.StepContact) contacts++;
+            }
+            Assert.That(contacts, Is.InRange(2, 3));
+            Assert.That(rig.Root.position.z, Is.EqualTo(cell.Z + 1.5f).Within(.001f));
+            rig.UpdateView(Step(2), 2, world, 16);
+            rig.Animate(2.25f, .25f);
+            Assert.That(rig.Root.position.z, Is.EqualTo(cell.Z + 2).Within(.001f));
+        }
+
         [TestCase(NpcKind.Nell)]
         [TestCase(NpcKind.Tuftback)]
         public void WalkingRigUsesTheTreadAtItsFeetAndReturnsToLevelGround(NpcKind kind)

@@ -55,6 +55,18 @@ namespace Blockiverse.VR
         internal event System.Action<Role> PointerChanged;
         public Role PointerHand => SingleControllerEnabled ? UiHand : actingHand;
 
+        // Keep drag, hover feedback and reticle on XRI's one cached physical hit.
+        // Never project a captured pointer onto a document it has already left.
+        public bool TryReadPanelHit(Role hand, Collider surface, out Vector3 point)
+        {
+            point = default;
+            if (surface == null || !CanPoint(hand)) return false;
+            var hit = BlockiverseRayDefaults.ReadHit(hand == Role.Left ? leftInteractionRay : rightInteractionRay);
+            if (!hit.OnPanel || hit.Contact.collider != surface) return false;
+            point = hit.Contact.point;
+            return true;
+        }
+
         public bool CanPoint(Role hand) => CanUseHand(hand) && (hand == PointerHand || DualEquip) && !waitForEquipRelease &&
             !waitForPointerRelease && !Teleporting(Role.Left) && !Teleporting(Role.Right);
 

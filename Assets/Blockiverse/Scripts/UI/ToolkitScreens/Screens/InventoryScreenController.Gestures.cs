@@ -11,13 +11,14 @@ namespace Blockiverse.UI
     public sealed partial class InventoryScreenController
     {
         // Capture only after intent is clear. Ordinary taps and accessible
-        // navigation keep using UiBoundAction and Move / Split.
+        // navigation keep using UiBoundAction.
         const float DragThreshold = 16;
         int pointer = -1, pressedSlot = -1;
         uint ignoredClicks;
         Vector2 down;
         ulong pressedRevision;
         bool dragging;
+        int releasedFrame = -1;
         Hand pressedHand;
         VisualElement ghost, countControls, handChoices;
         Label leftChoice, rightChoice;
@@ -59,6 +60,30 @@ namespace Blockiverse.UI
             return Controls != null && Controls.TryReadUiPress(hand, out held);
         }
 
+        protected override void QueueControlContact(VisualElement control, bool activated, Vector3 documentPosition)
+        {
+            if (editing != Edit.Equip)
+            {
+                base.QueueControlContact(control, activated, documentPosition);
+                return;
+            }
+            // Slot clicks have an unambiguous physical trigger in Release.
+            // Do not also send the synthetic Toolkit click to the owner.
+            if (activated && slots.PlayerSlot(control) >= 0) return;
+            // Pointer IDs are recycled. Match a hover against the two live XRI
+            // contacts in document space instead of assuming a device ID order.
+            var pointers = EquipPointers;
+            var toControl = control.worldTransform.inverse;
+            bool left = TryReadPanelPoint(pointers, Hand.Left, out var l) &&
+                control.ContainsPoint(toControl.MultiplyPoint3x4(l));
+            bool right = TryReadPanelPoint(pointers, Hand.Right, out var r) &&
+                control.ContainsPoint(toControl.MultiplyPoint3x4(r));
+            if (!left && !right) return;
+            float dl = (l - documentPosition).sqrMagnitude, dr = (r - documentPosition).sqrMagnitude;
+            if (left && right && Mathf.Approximately(dl, dr)) return;
+            QueueContact(activated, left && (!right || dl < dr) ? Hand.Left : Hand.Right);
+        }
+
         void RejectConsumed(ClickEvent e)
         {
             if (e.pointerId < 0 || (ignoredClicks & 1u << e.pointerId) == 0) return;
@@ -90,7 +115,7 @@ namespace Blockiverse.UI
             pointer = e.pointerId;
             pressedSlot = slot;
             pressedHand = hand;
-            down = e.localPosition;
+            down = TryPoint(out var at) ? at : (Vector2)e.localPosition;
             pressedRevision = inventory.Revision;
         }
 
@@ -100,10 +125,12 @@ namespace Blockiverse.UI
             return AcceptsInput && CanAct && inventory.Revision == pressedRevision && Read(pressedHand, out held);
         }
 
-        Vector2 InRoot(IEventHandler receiver, Vector3 local)
+        bool TryPoint(out Vector2 position)
         {
-            if (receiver is not VisualElement node || node == Root) return local;
-            return Root.worldTransform.inverse.MultiplyPoint3x4(node.worldTransform.MultiplyPoint3x4(local));
+            position = default;
+            if (!TryReadPanelPoint(EquipPointers, pressedHand, out var hit)) return false;
+            position = Root.worldTransform.inverse.MultiplyPoint3x4(hit);
+            return true;
         }
 
         void Drag(PointerMoveEvent e)
@@ -111,7 +138,33 @@ namespace Blockiverse.UI
             if (pointer < 0 || pointer != e.pointerId || editing == Edit.Equip) return;
             if (!CurrentPress(out bool held)) { CancelGesture(); return; }
             if (!held) return; // the release is still queued
-            Vector2 at = InRoot(e.currentTarget, e.localPosition);
+            FollowPointer();
+            if (dragging) e.StopPropagation();
+        }
+
+        // Capturing a Toolkit pointer changes which target receives events.
+        // On Quest those events can stop at a well or a non-pickable label
+        // even though the original XRI contact continues to move.
+        void LateUpdate()
+        {
+            if (pointer < 0 || editing == Edit.Equip) return;
+            if (!CurrentPress(out bool held)) { CancelGesture(); return; }
+            if (held) FollowPointer();
+            else if (releasedFrame < 0) releasedFrame = Time.frameCount;
+            else if (Time.frameCount > releasedFrame) CancelGesture(); // no PointerUp arrived
+        }
+
+        void FollowPointer()
+        {
+            if (!TryPoint(out var at))
+            {
+                if (dragging)
+                {
+                    ghost.style.display = DisplayStyle.None;
+                    AimAt(-1);
+                }
+                return;
+            }
             if (!dragging)
             {
                 if ((down - at).sqrMagnitude < DragThreshold * DragThreshold) return;
@@ -122,19 +175,23 @@ namespace Blockiverse.UI
                 dragging = true;
                 ignoredClicks |= 1u << pointer;
                 Root.CapturePointer(pointer);
+                QueueContact(true, pressedHand);
                 slots.HighlightMoves(inventory, sourceSlot, quantity);
                 JournalItemArt.Apply(ghost, JournalItemArt.Resolve(iconLibrary, Selected.ItemId));
-                ghost.style.display = DisplayStyle.Flex;
             }
+            ghost.style.display = DisplayStyle.Flex;
             ghost.style.left = at.x - 37;
             ghost.style.top = at.y - 37;
-            int slot = slots.SlotAt(Root, at);
+            AimAt(slots.SlotAt(Root, at));
+        }
+
+        void AimAt(int slot)
+        {
             if (destination != slot)
             {
                 destination = slot;
                 Refresh();
             }
-            e.StopPropagation();
         }
 
         void Release(PointerUpEvent e)
@@ -142,20 +199,24 @@ namespace Blockiverse.UI
             if (pointer < 0 || pointer != e.pointerId) return;
             if (!CurrentPress(out bool held) || held) { CancelGesture(); return; }
             int source = pressedSlot;
+            int slot = TryPoint(out var at) ? slots.SlotAt(Root, at) : -1;
             if (editing == Edit.Equip)
             {
                 ignoredClicks |= 1u << pointer;
                 ClearPress();
-                if (slots.SlotAt(Root, InRoot(e.currentTarget, e.localPosition)) == source)
+                if (slot == source)
+                {
                     PreviewHand(pressedHand == Hand.Left, source);
+                    QueueContact(true, pressedHand);
+                }
                 return;
             }
             if (!dragging) { ClearPress(); return; }
-            int slot = slots.SlotAt(Root, InRoot(e.currentTarget, e.localPosition));
-            // Commit exactly the last visible preview. A remote inventory
-            // change or a release away from the preview is a cancellation.
-            bool valid = slot >= 0 && slot == destination && sourceSlot == source &&
+            // Sample the releasing hand again: a fast release may have no
+            // intervening move event. Off-grid or stale releases still cancel.
+            bool valid = slot >= 0 && sourceSlot == source &&
                 inventory.PreviewMove(source, slot, quantity) != InventoryMove.Refused;
+            if (valid) AimAt(slot);
             ClearPress();
             if (valid) ConfirmTransfer();
             else CancelTransfer();
@@ -175,6 +236,7 @@ namespace Blockiverse.UI
         void ClearPress()
         {
             int id = pointer;
+            releasedFrame = -1;
             pointer = pressedSlot = -1;
             if (!dragging) return;
             dragging = false;

@@ -150,12 +150,13 @@ Shader "Blockiverse/Voxel Lit"
             float4 _BlockiverseBrine;
             float4 _BlockiverseEyeWater; // x: metres below the surface, y: blended extinction
 
-            // Near-horizontal rays immediately below the waterline otherwise
-            // go from all air to all water in one frame. Ease the first metre
-            // of the sunlit layer, retaining the full density on deep rays.
+            float4 _BlockiverseMoonHalo; // xyz direction toward the moon, w phase and night strength
+
             float WaterOpticalDepth(float wet, float density, float deepest)
             {
-                return density * wet * lerp(0.22, 1.0, smoothstep(0.0, 1.25, deepest));
+                // Use the deepest endpoint to ease extinction through the
+                // first four metres. Long rays and deep water still attenuate.
+                return density * wet * lerp(0.18, 1.0, smoothstep(0.0, 4.0, deepest));
             }
 
             struct Attributes
@@ -489,6 +490,10 @@ Shader "Blockiverse/Voxel Lit"
                         skyColor = SRGBToLinear(skyColor);
                     #endif
 
+                    float3 skyRay = normalize(input.positionWS - GetCameraPositionWS());
+                    half halo = smoothstep(.95, 1.0, dot(skyRay, _BlockiverseMoonHalo.xyz));
+                    skyColor += half3(.12h, .17h, .27h) *
+                        (_BlockiverseMoonHalo.w * halo * halo * saturate(skyRay.y * 6.0));
                     return half4(MixFog(skyColor, input.fogCoord.x), 1.0h);
                 #endif
 

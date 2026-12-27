@@ -124,10 +124,10 @@ namespace Blockiverse.Voxel
                     if (head)
                     {
                         Box(board, 3, 6, .75f, 10, 5.5f, 1.5f);
+                        // Support envelope. The visible pillow rounds inward
+                        // from its corners and compresses under the head.
                         Box(B.PaleSand, 2, MattressTop, PillowCenter - 2.5f, 12, PillowRise, 5);
                     }
-                    else
-                        Box(B.SmoothBranchwood, .9f, 8.55f, 10, 14.2f, .35f, 2.5f);
                 }
                 else if (id == B.Shelf)
                 {

@@ -767,13 +767,14 @@
     border-color: var(--hs-line);
 }
 .pack-heading .hs-tabs {
-    flex-grow: 0;
+    flex-grow: 1;
     flex-shrink: 0;
-    margin-left: 0;
+    margin-left: var(--hs-space-3);
 }
 .pack-heading .pack-title {
-    flex-grow: 1;
+    flex-grow: 0;
     min-width: 0;
+    color: var(--hs-ink);
     white-space: normal;
 }
 .pack-title {
@@ -825,7 +826,4 @@
 .hs-screen.transfer-screen {
     border-color: var(--hs-accent);
     border-bottom-color: var(--hs-shadow);
-}
-.transfer-screen .pack-title {
-    color: var(--hs-accent);
 }

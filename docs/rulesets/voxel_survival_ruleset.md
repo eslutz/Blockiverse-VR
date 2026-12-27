@@ -195,7 +195,7 @@ Blocks stack to `99` unless otherwise noted.
 | Leafmoss | `leafmoss` | Soft leafy canopy block. | 0.2 | Sickle / 0 | `leafmoss ×1`, 20% `meadow_seed ×1` |
 | Thornbrush | `thornbrush` | Hazardous shrub. Damages entities walking through it. | 0.3 | Sickle / 0 | `reed_fiber ×1`, 25% `resin_blob ×1` |
 | Reedgrass | `reedgrass` | Tall wetland plant. Source of fiber. | 0.1 | Sickle / 0 | `reed_fiber ×1–3` |
-| Freshwater | `freshwater` | Drinkable fluid. Flows up to 8 blocks horizontally. | — | Bucket | `freshwater_bucket` |
+| Freshwater | `freshwater` | Drinkable fluid. Flows up to 10 blocks horizontally. | — | Bucket | `freshwater_bucket` |
 | Brine | `brine` | Salty water. Can be boiled into brightsalt. | — | Bucket | `brine_bucket` |
 | Emberflow | `emberflow` | Hot damaging fluid. Flows slowly. Creates basalt when cooled. | — | Special | None |
 | Wooden Stairs | `wooden_stairs` | One metre of rise in four treads. | 2.0 | Axe / 0 | `wooden_stairs ×1` |
@@ -223,6 +223,10 @@ blocking movement and pickups. Either can support a swimmer or block headroom.
 ---
 
 ## 3. Resource Nodes and Raw Resources
+
+If mining removes the support below a loose surface find, the find falls
+through the open column to the next support. It stays collectible. Removing
+support does not award the find or create a second copy.
 
 Resource nodes are blocks placed during generation. Most require a `Pickaxe`.
 
@@ -396,12 +400,12 @@ Fluid behavior:
 
 | Fluid | Flow Distance | Tick Rate | Special Rule |
 |---|---:|---:|---|
-| Freshwater | 8 blocks | Every 5 ticks | Turns emberflow source contact into `black_basalt` |
-| Brine | 6 blocks | Every 6 ticks | Can be boiled into `brightsalt` |
+| Freshwater | 10 blocks | Every 5 ticks | Turns emberflow source contact into `black_basalt` |
+| Brine | 8 blocks | Every 6 ticks | Can be boiled into `brightsalt` |
 | Emberflow | 4 blocks | Every 12 ticks | Deals heat damage; burns adjacent wood/foliage away |
 
 Flow distance counts the source cell: a freshwater source plus its flowing cells spans at
-most 8 blocks horizontally. Pouring over an edge resets the budget — a fall restarts the
+most 10 blocks horizontally. Pouring over an edge resets the budget — a fall restarts the
 full horizontal distance from the landing cell. Sources are permanent blocks; flowing cells
 are simulated (spread and retract with the source) and are never collectable.
 
@@ -419,6 +423,9 @@ The edge of a stream can be shallower than a block. Use the two triangles of
 the rendered surface for foot, body, eye and contact samples. A swimmer can
 lean into the air beside a column while remaining buoyant in it. The small
 visual ripple does not move the player's camera or change immersion.
+A sloping surface remains visible beneath a solid bank when air separates
+the water from the underside. Ease the shallow-water fade over the first
+four metres while preserving long-distance and deep-water extinction.
 
 ### 5.5 Cave Generation
 
@@ -930,26 +937,28 @@ Examples:
 Use either Grip within 19 cm of a drop or point and squeeze Grip to call it
 to that hand. The host checks line of sight and a maximum distance of 2.5
 blocks from the head. On success the item travels toward the initiating hand.
-If it enters a Belt slot, select the collected item.
+With an empty grabbing hand, prefer a usable Belt stack or a free Belt
+slot and equip there. Otherwise store the pickup and preserve held gear.
 
-Automatically collect loose drops within 1.5 blocks of the head in Survival.
-Keep the current Belt slot, any intentionally empty hand and the acting hand
-unchanged. Check at most ten times per second with one outstanding request.
-The host checks reach, clear path, ownership, protection and capacity. Keep
-the player's own discarded stack out of automatic collection until the player
-leaves the radius. Grip can still retrieve it. Other players wait for normal
-drop protection to expire. Retry a blocked line of sight after movement. Show
-Pack full once and wait for a change to the inventory or selected slot.
+Automatic collection in Survival checks the player capsule within 1.5
+blocks. Both hands keep their contents. An empty selected Belt slot can
+store a stack as a last resort. Clear that empty hand's binding so storage
+does not implicitly equip the item.
 
-Add the stack atomically. Leave the entire drop if it cannot fit.
-For automatic collection reserve an empty selected slot. Otherwise use this order.
+Check at most ten times per second with one outstanding request. The host
+validates reach, path, ownership, protection and capacity. Leave a deliberate
+drop in place until its owner leaves the radius or moves across the drop.
+Grip can retrieve it immediately. Other players wait for protection to expire.
+Retry a blocked path after movement. Report Pack full once and retry when
+inventory space opens. Changing the active pointer cannot create capacity.
 
-1. Merge with existing partial stacks first.
-2. Then place into the first empty hotbar slot.
-3. Then place into the first empty backpack slot.
-4. If no space exists, leave the item in the world.
+A ground stack transfers in full or stays in the world. For storage, merge
+partial stacks first, then use free Belt and backpack slots. Keep differently
+owned drops separate. Resolve contact on the host, settling on a free side
+of the same support or piling up if there is room. Never push a new drop
+through the ceiling. The client animates the short fall and deflection once.
+Restoring a save uses settled positions.
 
-Dropped item rules:
 
 | Rule | Value |
 |---|---:|

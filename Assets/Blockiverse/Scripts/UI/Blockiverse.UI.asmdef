@@ -19,6 +19,8 @@
     "Unity.Netcode.Runtime",
     "Unity.Localization",
     "Unity.ResourceManager",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
     "Blockiverse.UI.Toolkit"
   ],
   "includePlatforms": [],

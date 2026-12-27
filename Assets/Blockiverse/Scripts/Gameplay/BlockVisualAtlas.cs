@@ -12,7 +12,7 @@ namespace Blockiverse.Gameplay
 {
     public static class BlockVisualAtlas
     {
-        // 16x10 = 160 slots for 100 used. Mirrors ATLAS_COLUMNS/ATLAS_ROWS in
+        // 16x10 = 160 slots for 102 used. Mirrors ATLAS_COLUMNS/ATLAS_ROWS in
         // scripts/art/generate-art-assets.py; the two must agree or every UV rect addresses the
         // wrong pixels.
         //
@@ -337,6 +337,15 @@ namespace Blockiverse.Gameplay
         public static Rect GetTileRect(BlockId blockId)
         {
             return BuildTileRect(GetTileIndex(blockId));
+        }
+
+        // Two dyed variants share the selected pack's original bedding weave.
+        internal const int BeddingTile = 0x4C, FirstDyedTile = 0x64;
+        public static Rect BedFabric(int seed, BlockPosition cell, BlockId half)
+        {
+            var p = Furniture.Anchor(cell, half);
+            int style = (int)(DeterministicHash.Hash(seed, p.X, p.Y, p.Z, 0x426564) % 3);
+            return BuildTileRect(style == 0 ? BeddingTile : FirstDyedTile + style - 1);
         }
 
         static Rect BuildTileRect(int tileIndex)

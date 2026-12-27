@@ -131,7 +131,13 @@ namespace Blockiverse.Gameplay
                 else if (FurnitureGeometry.HasParts(id))
                 {
                     foreach (var box in FurnitureGeometry.Parts(id, support))
-                        Box(box.Tile, box.X, box.Y, box.Z, box.Width, box.Height, box.Depth, box.Emission);
+                    {
+                        if (id == BlockRegistry.WoodenBed && box.Tile == BlockRegistry.PaleSand)
+                            Pillow(box);
+                        else if (box.Tile == BlockRegistry.Bedroll && id != BlockRegistry.Bedroll)
+                            Mattress(id, box, world);
+                        else Box(box.Tile, box.X, box.Y, box.Z, box.Width, box.Height, box.Depth, box.Emission);
+                    }
                 }
                 else if (id == BlockRegistry.Campfire)
                 {
@@ -364,6 +370,76 @@ namespace Blockiverse.Gameplay
                     }
                 }
                 return count;
+            }
+
+            void Mattress(BlockId id, FurnitureGeometry.Part part, VoxelWorld world)
+            {
+                var cell = new BlockPosition((int)origin.x, (int)origin.y, (int)origin.z);
+                var uv = world == null ? BlockVisualAtlas.GetTileRect(part.Tile)
+                    : BlockVisualAtlas.BedFabric(world.Seed, cell, id);
+                var offset = new Vector3(part.X, part.Y, part.Z);
+                var size = new Vector3(part.Width, part.Height, part.Depth);
+                for (int side = 0; side < 6; side++)
+                {
+                    // A thin side panel only consumes a narrow stripe of cloth.
+                    // Use local block coordinates so both halves meet at the seam.
+                    int start = positions.Count;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        Vector3 p = (offset + Vector3.Scale(FaceVertices[side, k], size)) / 16f;
+                        positions.Add(origin + p);
+                        float u = side / 2 == 0 ? p.z : p.x;
+                        float v = side / 2 == 1 ? p.z : p.y;
+                        texCoords.Add(new Vector2(uv.x + u * uv.width, uv.y + v * uv.height));
+                        colors.Add(light);
+                    }
+                    Quad(start);
+                }
+            }
+
+            // Bevel the corners of the support envelope. A slightly raised welt
+            // slopes down to the same head support plane used by the sleeper.
+            void Pillow(FurnitureGeometry.Part part)
+            {
+                Rect uv = BlockVisualAtlas.GetTileRect(part.Tile);
+                for (int ring = 0; ring < 3; ring++)
+                for (int k = 0; k < 8; k++)
+                {
+                    int start = positions.Count;
+                    int next = (k + 1) & 7;
+                    PillowPoint(part, uv, k, ring);
+                    PillowPoint(part, uv, k, ring + 1);
+                    PillowPoint(part, uv, next, ring + 1);
+                    PillowPoint(part, uv, next, ring);
+                    Quad(start);
+                }
+                for (int k = 0; k < 8; k += 2)
+                {
+                    int start = positions.Count;
+                    PillowPoint(part, uv, k + 1, 3);
+                    PillowPoint(part, uv, k, 3);
+                    PillowPoint(part, uv, (k + 7) & 7, 3);
+                    PillowPoint(part, uv, 8, 3);
+                    Quad(start);
+                }
+            }
+
+            static readonly Vector2[] PillowDip =
+            {
+                new(-1, -1), new(0, -1), new(1, -1), new(1, 0),
+                new(1, 1), new(0, 1), new(-1, 1), new(-1, 0), Vector2.zero
+            };
+
+            void PillowPoint(FurnitureGeometry.Part part, Rect uv, int index, int ring)
+            {
+                float radius = ring switch { 0 => .43f, 1 => .5f, 2 => .39f, _ => .19f };
+                float height = ring switch { 0 => 0, 1 => .58f, 2 => 1.18f, _ => 1 };
+                var edge = (ring == 3 ? PillowDip : Octagon)[index] * radius;
+                float x = part.X + (.5f + edge.x) * part.Width;
+                float z = part.Z + (.5f + edge.y) * part.Depth;
+                positions.Add(origin + new Vector3(x, part.Y + height * part.Height, z) / 16f);
+                texCoords.Add(new Vector2(uv.x + uv.width * x / 16f, uv.y + uv.height * z / 16f));
+                colors.Add(light);
             }
 
             static Rect Window(Rect tile, float x, float y, float w, float h) =>

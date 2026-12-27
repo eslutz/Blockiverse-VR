@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Blockiverse.Core;
+using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.Gameplay
@@ -21,7 +22,7 @@ namespace Blockiverse.Gameplay
         AudioClip clip;
         float gain, amount, nextCheck, baseCutoff = OpenHz;
         Vector3 listenerAtProbe, sourceAtProbe;
-        bool blocked;
+        float obstructionTarget;
 
 #if UNITY_EDITOR
         public float DryGain => gain;
@@ -96,13 +97,35 @@ namespace Blockiverse.Gameplay
         {
             if (!Channels.TryGetValue(emitter, out var channel)) return;
             channel.clip = null;
-            channel.blocked = false;
+            channel.obstructionTarget = 0f;
             channel.amount = channel.nextCheck = 0;
             channel.baseCutoff = OpenHz;
             channel.Mix();
         }
 
-        internal static void Tick(Transform listener, float delta)
+        public static float Barrier(BlockId block)
+        {
+            if (block == BlockRegistry.Leafmoss) return .28f;
+            if (block == BlockRegistry.ClearpaneGlass || block == BlockRegistry.Frostglass) return .66f;
+            if (BlockRegistry.Default.TryGet(block, out var material) && block != BlockRegistry.Air)
+            {
+                if (material.Category == BlockCategory.Organic) return .55f;
+                if (material.HardnessClass < BlockHardnessClass.Hard) return .78f;
+            }
+            return 1f;
+        }
+
+        static float Probe(VoxelWorld world, Vector3 source, Vector3 ear)
+        {
+            if (!Physics.Linecast(source, ear, out var hit,
+                BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore)) return 0f;
+            if (world == null) return 1f;
+            Vector3 p = hit.point - hit.normal * .025f;
+            var cell = new BlockPosition(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Mathf.FloorToInt(p.z));
+            return world.Contains(cell) ? Barrier(world.GetBlock(cell)) : 1f;
+        }
+
+        internal static void Tick(Transform listener, float delta, VoxelWorld world = null)
         {
             if (frame == Time.frameCount) return;
             frame = Time.frameCount;
@@ -152,17 +175,26 @@ namespace Blockiverse.Gameplay
                 chosen.nextCheck = now + (chosen.Important ? .075f : .14f);
                 // Start within the source so a footfall or stove does not occlude
                 // itself. Terrain, fixtures and doors share the collision layer.
-                chosen.blocked = Physics.Linecast(chosen.sourceAtProbe, ear,
-                    BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore);
+                chosen.obstructionTarget = Probe(world, chosen.sourceAtProbe, ear);
+                // For a grazing hit, sample the width of the opening within
+                // the same global query budget. Keep the central path dominant.
+                if (world != null && chosen.obstructionTarget > 0 && QueriesLastFrame + 2 < MaxQueries)
+                {
+                    var offset = Vector3.Cross(Vector3.up, ear - chosen.sourceAtProbe).normalized * .32f;
+                    chosen.obstructionTarget = chosen.obstructionTarget * .5f +
+                        .25f * (Probe(world, chosen.sourceAtProbe, ear + offset) +
+                                Probe(world, chosen.sourceAtProbe, ear - offset));
+                    QueriesLastFrame += 2;
+                }
             }
 
             foreach (var channel in Channels.Values)
             {
                 if (channel.clip == null || channel.source == null) continue;
                 // A long frame should not toggle directly between open and
-                // closed. Keep the same 120 ms response at normal cadence.
-                float next = Mathf.MoveTowards(channel.amount, channel.blocked ? 1f : 0f,
-                    Mathf.Min(.25f, delta / .12f));
+                // closed. Spread material changes over a short audible fade.
+                float next = Mathf.MoveTowards(channel.amount, channel.obstructionTarget,
+                    Mathf.Min(.25f, delta / .28f));
                 if (next == channel.amount) continue;
                 channel.amount = next;
                 channel.Mix();

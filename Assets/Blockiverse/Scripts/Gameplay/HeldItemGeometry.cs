@@ -15,6 +15,8 @@ namespace Blockiverse.Gameplay
         const float IconWidth = 0.18f;
         const float HalfThickness = 0.013f;
         const float BlockWidth = 0.14f;
+        // Grip space only. The same mesh is used by world drops and inventory previews.
+        const float PalmBlockWidth = .066f;
         public const float TorchLength = .42f;
         public const float LanternHeight = .34f;
         public const float LanternHandleHeight = LanternHeight * (7.5f / 16f);
@@ -58,11 +60,15 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        public static float FingerCurl(string id)
+        public static float FingerCurl(string id) => FingerCurl(id, out _);
+
+        public static float FingerCurl(string id, out bool block)
         {
+            block = false;
             if (string.IsNullOrEmpty(id) || !ItemRegistry.Default.TryGetByCanonicalId(id, out var item)) return 0;
             if (id is "lumen_lamp" or "glowwick") return .9f;
-            return UsesBlockGeometry(item) ? .48f : ConsumableEffects.IsFood(item.Id) ? .61f : .84f;
+            block = UsesBlockGeometry(item);
+            return block ? .70f : ConsumableEffects.IsFood(item.Id) ? .61f : .84f;
         }
 
         public static Grip GripFor(string id, bool left, Bounds bounds, bool prefab, float artworkScale = 1f)
@@ -77,14 +83,21 @@ namespace Blockiverse.Gameplay
             ItemRegistry.Default.TryGetByCanonicalId(id, out var item);
             bool block = item != null && UsesBlockGeometry(item);
             float side = left ? -1 : 1;
-            // Hold the lower third between the fingers, rather than balancing
-            // a fixed-size image above the proxy palm. Sprite fallbacks have
-            // their own authored size and the same physical grip.
-            var socket = bounds.center - Vector3.up * (bounds.extents.y * (block ? .46f : .38f));
+            // Keep a cube centred in the closed grasp. Account for the sprite fallback's
+            // own units without resizing a mesh that already fits inside the palm.
+            if (block)
+            {
+                Vector3 size = bounds.size;
+                float extent = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+                float scale = extent > 0 ? Mathf.Min(artworkScale, PalmBlockWidth / extent) : artworkScale;
+                return new Grip(bounds.center, new Vector3(-side * .006f, 0f, .004f),
+                    Quaternion.identity, scale);
+            }
+            var socket = bounds.center - Vector3.up * (bounds.extents.y * .38f);
             var fingers = new Vector3(-side * .009f, .008f, .030f);
             Vector3? bite = item != null && ConsumableEffects.IsFood(item.Id)
                 ? bounds.center + Vector3.up * (bounds.extents.y * .54f) : null;
-            var rotation = block ? Quaternion.Euler(2f, side * 19f, 0f) : Quaternion.Euler(18f, side * 30f, 0f);
+            var rotation = Quaternion.Euler(18f, side * 30f, 0f);
             return new Grip(socket, fingers, rotation, artworkScale, bite);
         }
 

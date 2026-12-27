@@ -23,7 +23,7 @@ namespace Blockiverse.Gameplay
         const float WingUnfoldSeconds = .4f;
         bool initialized, takingOff;
         // Render-only travel state. Never move the authority cell to produce a pose.
-        float stridePhase, strideWeight, bow, bank;
+        float stridePhase, strideWeight, bow, bank, restAttention, restYaw, restFold;
         Vector3 approach;
         bool posingTravel;
         public bool StepContact { get; private set; }
@@ -66,6 +66,7 @@ namespace Blockiverse.Gameplay
             bedTransition = reclined = false;
             bedProgress = 0;
             stridePhase = strideWeight = bow = bank = 0;
+            restAttention = restYaw = restFold = 0;
             StepContact = posingTravel = false;
             ashore = false;
             ClearGrips();
@@ -128,6 +129,8 @@ namespace Blockiverse.Gameplay
                 // Reverse that fold on departure, once the body has lifted.
                 bool flying = next.Kind.Motion() == NpcMotion.Fly;
                 actedAt = first && flying && next.Action == NpcAction.Rest ? time - .3f : time;
+                if (first) restFold = next.Kind == NpcKind.Tuftback && next.Action == NpcAction.Rest ? 1 : 0;
+                restAttention = restYaw = 0;
                 unfoldUntil = !first && flying && view.Action == NpcAction.Rest ? time + WingUnfoldSeconds : time;
             }
             float height = next.Feet.Y + HabitatHeight(next, world);
@@ -153,7 +156,7 @@ namespace Blockiverse.Gameplay
                 crossingStair = stair || !first && onStair;
                 onStair = stair;
                 leadingPad = trailingPad = 0;
-                if (to.y != from.y && next.Kind.Animal() && next.Kind.Motion() == NpcMotion.Walk)
+                if (to.y != from.y && (next.Kind.Animal() || next.Kind == NpcKind.Veilpaw) && next.Kind.Motion() == NpcMotion.Walk)
                 {
                     // Measure fore and rear support from this skeleton rather
                     // than using the same half-step for a hare and a ram.
@@ -165,6 +168,8 @@ namespace Blockiverse.Gameplay
                 approach = Root.forward;
                 moveTime = next.Action switch
                 {
+                    NpcAction.Stalk when next.Kind == NpcKind.Veilpaw => 6f / SimulationTime.TicksPerSecond,
+                    NpcAction.Stalk when next.Kind.Hostile() => 10f / SimulationTime.TicksPerSecond,
                     NpcAction.Retreat or NpcAction.Strike => .19f,
                     NpcAction.Guide or NpcAction.Stalk or NpcAction.Follow => .32f,
                     _ => .49f
@@ -184,7 +189,8 @@ namespace Blockiverse.Gameplay
                 // Repeated samples and same-tick journal updates do not restart
                 // a step. Measure cadence between distinct authoritative cells,
                 // ignoring long idle intervals and skipped snapshot bursts.
-                bool striding = next.Kind.Named() || next.Kind.Worker();
+                bool striding = next.Kind.Named() || next.Kind.Worker() ||
+                    next.Kind.Hostile() && next.Action == NpcAction.Stalk;
                 if (striding && !first && next.Feet != view.Feet && !wasReclined && !reclined)
                 {
                     long ticks = sampleTick - lastStep;
@@ -223,7 +229,7 @@ namespace Blockiverse.Gameplay
             float t = Mathf.Clamp01((time - movedAt) / moveTime);
             float lift = from == to ? 0 : Mathf.Sin(t * Mathf.PI);
             bool flying = view.Kind.Motion() == NpcMotion.Fly;
-            bool pads = view.Kind.Animal() && (view.Kind.Motion() == NpcMotion.Walk || ashore) &&
+            bool pads = (view.Kind.Animal() || view.Kind == NpcKind.Veilpaw) && (view.Kind.Motion() == NpcMotion.Walk || ashore) &&
                 view.Kind != NpcKind.GloamSnail;
             bool moving = t < 1 && from != to;
             if (bedTransition)
@@ -270,6 +276,7 @@ namespace Blockiverse.Gameplay
                 float distance = Mathf.Sqrt(dx * dx + dz * dz) / Root.localScale.x;
                 float stride = view.Kind switch
                 {
+                    NpcKind.Veilpaw => view.Action == NpcAction.Retreat ? 1.02f : .7f,
                     NpcKind.Tuftback => .52f, NpcKind.Chimehorn => .72f, NpcKind.Sailbill => .36f,
                     NpcKind.MossbackHare => .72f,
                     _ when person => 4 * LegReach(view.Kind),
@@ -283,12 +290,20 @@ namespace Blockiverse.Gameplay
                 float weight = person && delta > 0 ? Mathf.Clamp01(distance / (1.35f * delta)) : 1;
                 strideWeight = Mathf.MoveTowards(strideWeight, moving ? weight : 0, delta * 7);
                 bow = Mathf.MoveTowards(bow, view.Action == NpcAction.Graze && !moving ? 1 : 0, delta * 2.5f);
+                if (view.Kind == NpcKind.Tuftback)
+                {
+                    bool beddingDown = view.Action == NpcAction.Rest && !moving;
+                    restFold = Mathf.MoveTowards(restFold, beddingDown ? 1 : 0, delta * (beddingDown ? 1.16f : 4f));
+                }
             }
             // Step up before the foot reaches the riser, step down after clearing it.
             if (from.y != to.y && !crossingStair && (view.Kind.Motion() == NpcMotion.Walk || ashore))
             {
-                float up = bound ? Mathf.Max(.12f, .43f - leadingPad * .68f) : 1 / 2.3f;
-                float down = bound ? Mathf.Max(.12f, .5f - trailingPad * .68f) : .5f;
+                // Include the paw's travel beyond its bind pivot. At the lip
+                // a reaching hoof can be a full stride radius ahead of the body.
+                float reach = view.Kind == NpcKind.Tuftback ? .13f : view.Kind == NpcKind.Veilpaw ? .175f : 0;
+                float up = bound ? Mathf.Max(.12f, .43f - (leadingPad + reach) * .68f) : 1 / 2.3f;
+                float down = bound ? Mathf.Max(.12f, .5f - (trailingPad + reach) * .68f) : .5f;
                 float progress = to.y > from.y ? t / up : 1 - (1 - t) / down;
                 point.y = bound ? Mathf.SmoothStep(from.y, to.y, progress) : Mathf.Lerp(from.y, to.y, progress);
             }

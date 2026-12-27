@@ -172,6 +172,8 @@ namespace Blockiverse.Gameplay
                     float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
                     float poseDelta = Mathf.Max(clock - actor.posedAt, Time.deltaTime);
                     actor.posedAt = clock;
+                    if (actor.state.Kind == NpcKind.Tuftback && actor.state.Action == NpcAction.Rest)
+                        actor.rig.ObserveWhileResting(viewer.transform.position, poseDelta);
                     NpcMood? mood = actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null &&
                         actor.state.Action != NpcAction.Sleep ? sync.Journal.Feelings(actor.state.Kind).mood : null;
                     if (actor.attentionFrame == Time.frameCount && mood.HasValue)
@@ -322,10 +324,23 @@ namespace Blockiverse.Gameplay
                 actor.body.Bind(state);
                 // Perception has its own discrete darkness threshold. Rendering
                 // must use current URP daylight and separately occluded local pools.
-                if (actor.state.Id != state.Id || actor.state.Light != state.Light ||
-                    !actor.state.Feet.Equals(state.Feet) || clock >= actor.refreshLightAt)
+                if (actor.state.Id != state.Id || actor.state.Light != state.Light || actor.state.Action != state.Action ||
+                    actor.state.Furniture != state.Furniture || !actor.state.Feet.Equals(state.Feet) || clock >= actor.refreshLightAt)
                 {
-                    Vector2 local = world.PresentationLight(state.Feet);
+                    // Feet stays in the aisle when the presentation moves onto a bed.
+                    var cell = state.Action == NpcAction.Sleep && state.Furniture != 0 ? state.InteractionCell : state.Feet;
+                    if (!world.World.Contains(cell)) cell = state.Feet;
+                    Vector2 local = world.PresentationLight(cell);
+                    if (state.Action == NpcAction.Sleep)
+                    {
+                        var above = new BlockPosition(cell.X, cell.Y + 1, cell.Z);
+                        if (world.World.Contains(above))
+                        {
+                            Vector2 upper = world.PresentationLight(above);
+                            local.x = Mathf.Max(local.x, upper.x);
+                            if (Mathf.Abs(upper.y) > Mathf.Abs(local.y)) local.y = upper.y;
+                        }
+                    }
                     actor.sky = local.x;
                     actor.rig.SetLight(local.x, local.y);
                     actor.refreshLightAt = clock + .65f + (i % 5) * .08f;

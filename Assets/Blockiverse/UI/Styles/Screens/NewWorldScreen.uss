@@ -26,6 +26,7 @@
 /* Fixed name column so the selector values line up as one scannable column. */
 .nw-row__name {
     width: 212px;
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
     white-space: normal;
     flex-shrink: 0;
 }
@@ -40,7 +41,9 @@
 .nw-toggle {
     width: 300px;
     max-width: 100%;
-    align-self: center;
+    align-self: flex-start;
+    margin-left: 212px;
+    -unity-text-align: middle-left;
     margin-top: var(--hs-space-2);
     margin-bottom: var(--hs-space-2);
 }

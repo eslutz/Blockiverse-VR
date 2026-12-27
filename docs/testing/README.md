@@ -552,6 +552,8 @@ The hosted `Unity validation` job checks project files without running the Unity
 
 ## December walkthrough follow-up
 
+Start with the [second walkthrough fixes and short review](walkthrough-second-review.md).
+
 Use [the R01–R44 checks](walkthrough-44.md), [stairs and room clearance](walkthrough-stairs.md)
 and [shadow controls](walkthrough-shadows.md) alongside the original Alpha 56 register.
 For a cleared, authorized avatar review, compare open reach, palms down and chest

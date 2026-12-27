@@ -29,8 +29,9 @@ reader's place between tabs during a visit. A placed crate has no Shared tab.
 
 Keep focus, hover and press within a fixed four-pixel edge so label origins and
 hit areas stay put. Give every ScrollView a 36-pixel gutter with a 26-pixel
-thumb. Stick scrolling continues over the gutter. New World and the empty Craft
-message use a centred 760-pixel column. Keep the keyboard at full width.
+thumb. Stick scrolling continues over the gutter. Use a centred form up to
+660 pixels wide for New World, with semibold labels and More Options aligned
+to the input column. Keep the keyboard at full width.
 
 ## 2. Global UI Input Rules
 
@@ -81,7 +82,8 @@ from scrolling into locomotion without centring.
 
 Use a single pointing system on world objects, wrist, full panels, visits and dialogs.
 
-1. Each controller has an XRI interactor. Only the active one points and hovers.
+1. Each controller has an XRI interactor. Only the active one points and hovers
+   except during two-hand Belt assignment in Equip.
    Read its cached physical contact once. Trigger or Grip on the other controller
    switches focus and consumes that press. Release before selecting. A captured
    control retains ownership until release or cancellation.
@@ -95,6 +97,9 @@ Use a single pointing system on world objects, wrist, full panels, visits and di
    pass. Keep the centre of the same passive dot at the resolved hit. The 18 cm
    guide never limits reach. Hide the dot on a miss, lost tracking or teleport.
    Teleport arcs and landing rings have their own purpose.
+   In the title world, respect opaque depth so the avatar's nearer arms can
+   cover the panel. In active worlds, keep controls readable when the available
+   space is shallower than the document's comfortable viewing distance.
 4. Keep an unchanged action attached through a refresh. A recycled button whose
    command changed during a press cannot act on release. Never draw a per-screen
    cursor or re-create a hit from the panel dimensions.
@@ -249,18 +254,22 @@ even when a subpage was open at completion. Guests see that the host saves.
 
 ### 6.8 Inventory Menu
 
-Items, Craft and Shared keep one panel size and tab position. A keyboard,
+Items, Craft and Shared keep one panel size, with the Pack title first, tabs
+beside it and Close at the right edge. A placed crate retains Move Items. A keyboard,
 overlay or panel switch cancels drag capture. Require a fresh trigger press
 before dragging again. Thumbstick scrolling remains available over lists.
 
 Show all 44 player slots together, including ten Belt positions. Choose a stack
 to inspect it. Equip Left or Equip Right moves a backpack stack to an empty
 Belt position, respecting the other hand. A full Belt requires a deliberate swap.
-Hold Trigger on a stack and drag to another slot. Release on the previewed
-destination to complete one move, merge or swap. Releasing elsewhere cancels.
-Keep Move as the alternative to dragging. Split starts at half rounded down,
-leaving the extra item in the source. Move or Split selects the source. Choose the destination, inspect the proposed
-move, merge or swap and confirm. A partial stack cannot displace another item.
+Hold Trigger on a stack and drag to another slot. The grabbing hand pulses
+when dragging starts. Follow the same ray as the visible cursor, including
+across labels and gaps. Release over a valid destination to complete one
+move, merge or swap. Releasing elsewhere cancels. There is no Move button.
+Choose Split to start at half rounded down, leaving the extra item in the
+source. Choose a destination, inspect the proposed transfer and confirm.
+A partial stack cannot displace another item. During two-pointer Equip,
+each controller receives feedback for its own hovering and selection.
 Hands follow stacks reordered on the Belt and release stacks moved to the
 backpack or removed. Worn guard gear follows its stack.
 
@@ -299,8 +308,9 @@ Storage Crate together still need sixteen. A station requirement consumes no ite
 
 ### 6.11 Container Menu
 
-Shared opens from Pack. Placed crates and lockers open in reach. Move Items
-labels the actual storage, Backpack and Belt separately. Show the selected slot
+Shared retains the Pack title. Placed crates and lockers open in reach with
+the title Move Items. Label the actual storage, Backpack and Belt separately.
+Show the selected slot
 apart from the item count. On hover or focus, state Store or Take, the stack
 count and item. Press once to move that whole stack. The Pack quantity selector
 does not affect these transfers. Keep the player

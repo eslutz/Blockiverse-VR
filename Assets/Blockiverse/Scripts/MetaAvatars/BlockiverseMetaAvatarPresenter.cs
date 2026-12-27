@@ -17,10 +17,12 @@ namespace Blockiverse.MetaAvatars
         [SerializeField] string lastFallbackReason = "Meta avatar provider is not configured.";
 
         BlockiverseXriAvatarInputManager poses;
-        public void SetHeldGrip(bool left, float curl)
+        public void SetHeldGrip(bool left, float curl, bool block = false)
         {
             if (poses == null) poses = GetComponent<BlockiverseXriAvatarInputManager>();
-            if (poses != null) poses.SetHeldGrip(left, curl);
+            if (poses == null) return;
+            poses.SetHeldGrip(left, curl);
+            if (poses.LocalEntity != null) poses.LocalEntity.SetBlockGrasp(left, block && curl > 0);
         }
 
         IBlockiverseMetaAvatarProvider provider;

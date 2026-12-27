@@ -337,7 +337,7 @@ namespace Blockiverse.UI
             string title = container == null ? UiText.Get(Keys.Title)
                 : survivalSync != null && survivalSync.OpenContainerBlock is { } block
                     ? BlockRegistry.Default.Get(block).Name : UiText.Get(Keys.Storage);
-            if (titleLabel != null) titleLabel.text = UiText.Get("ui.storage.move");
+            if (titleLabel != null) titleLabel.text = UiText.Get(ShowTabs ? "ui.wrist.pack" : "ui.storage.move");
             if (take != null) take.text = title;
             if (store != null) store.text = UiText.Get("ui.pack.backpack");
         }

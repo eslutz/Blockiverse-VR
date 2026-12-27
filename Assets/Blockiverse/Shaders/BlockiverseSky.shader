@@ -154,6 +154,8 @@ Shader "Blockiverse/Sky"
                 return tint * (half)(alpha * fade * lerp(.27, .88, frac(seed * 12.3)));
             }
 
+            float4 _BlockiverseMoonHalo;
+
             half4 frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -187,7 +189,8 @@ Shader "Blockiverse/Sky"
                         float r2 = (1.0 - alignment * alignment) / radiusSq;
                         float side = dot(dir, _LunarLight.xyz) * rsqrt(radiusSq);
                         float normalLight = side + _LunarLight.w * sqrt(saturate(1.0 - r2));
-                        lit = smoothstep(-.055, .055, normalLight);
+                        // Earthshine keeps the unlit limb faintly legible, even at new moon.
+                        lit = lerp(.12h, 1.0h, smoothstep(-.055, .055, normalLight));
                         disk = 1.0 - smoothstep(.75, 1.0, r2);
                     }
                 }
@@ -226,6 +229,11 @@ Shader "Blockiverse/Sky"
                     color = lerp(color, _CloudColor.rgb, amount * _CloudColor.a);
                 }
 
+                // Earthshine preserves the silhouette at new moon. The soft
+                // halo remains after the veil, including at complete coverage.
+                float moon = _BlockiverseMoonHalo.w;
+                half halo = smoothstep(.95, 1.0, alignment);
+                color += half3(.12h, .17h, .27h) * moon * halo * halo;
                 return half4(color, 1.0h);
             }
             ENDHLSL

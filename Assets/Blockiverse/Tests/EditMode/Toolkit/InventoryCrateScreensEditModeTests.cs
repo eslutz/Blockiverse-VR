@@ -445,7 +445,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(confirm.enabledSelf, Is.False);
             Assert.That(confirm.text, Is.Empty);
             Assert.That(root.Q<Label>("bv-quantity").text, Is.Empty);
-            foreach (var name in new[] { "bv-drop", "bv-split", "bv-move", "bv-equip", "bv-equip-left", "bv-equip-right" })
+            Assert.That(root.Q("bv-move"), Is.Null, "Whole stacks move by direct drag.");
+            foreach (var name in new[] { "bv-drop", "bv-split", "bv-equip", "bv-equip-left", "bv-equip-right" })
                 Assert.That(root.Q<Button>(name).enabledSelf, Is.False, name);
         }
 
@@ -710,7 +711,7 @@ namespace Blockiverse.Tests.EditMode
 
             // The title and deposit labels render through UiText against requested keys, so
             // asserting the resolution keeps this test tracking the central table addition.
-            Assert.That(root.Q<Label>("bv-title").text, Is.EqualTo("Move Items"));
+            Assert.That(root.Q<Label>("bv-title").text, Is.EqualTo("Pack"));
             Assert.That(root.Q<Label>("bv-take").text, Is.EqualTo(UiText.Get("ui.generated.crate.title")));
             Assert.That(root.Q<Label>("bv-belt-heading"), Is.Not.Null);
             Assert.That(root.Q<Label>("bv-title").text, Is.Not.Empty,

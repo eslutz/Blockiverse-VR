@@ -64,6 +64,7 @@ namespace Blockiverse.UI
         Button repairButton, closeButton, filter;
         bool readyOnly = true;
         CraftingStation? category;
+        CraftingStation openedAt;
         CraftingStation focusOnOpen;
 
         RecipePinState localPin;
@@ -263,6 +264,7 @@ namespace Blockiverse.UI
         protected override void OnShown()
         {
             bool restore = ReturningToTab && focusOnOpen == CraftingStation.None;
+            openedAt = focusOnOpen;
             if (!restore)
             {
                 category = focusOnOpen is CraftingStation.None or CraftingStation.MendBench ? null : focusOnOpen;
@@ -513,8 +515,8 @@ namespace Blockiverse.UI
             }
             rows.AddRange(unavailable);
             if (list == null || filter == null) return;
-            titleLabel.text = category.HasValue && availableStations.Contains(category.Value)
-                ? BlockiverseLocalization.DisplayName(category.Value) : UiText.Get("ui.wrist.pack");
+            titleLabel.text = openedAt != CraftingStation.None && availableStations.Contains(openedAt)
+                ? BlockiverseLocalization.DisplayName(openedAt) : UiText.Get("ui.wrist.pack");
             for (int i = 0; i < filters.Length; ++i)
             {
                 filters[i].text = UiText.Get(CategoryKeys[i]);

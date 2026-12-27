@@ -64,6 +64,11 @@ namespace Blockiverse.Tests.PlayMode
                     rig.Animate(1, 1);
                     var bones = rig.Skin.bones;
                     Assert.That(rig.HeadPosition.y, Is.GreaterThan(1f + 10.3f / 16), $"{kind} neck at LOD {lod}");
+                    foreach (var ankle in new[] { NpcRigArt.Joint.LeftAnkle, NpcRigArt.Joint.RightAnkle })
+                    {
+                        float above = bones[(int)ankle].position.y - 1 - FurnitureGeometry.MattressTop / 16;
+                        Assert.That(above, Is.InRange(.05f, .1f), $"{kind} {ankle} at LOD {lod}");
+                    }
                     foreach (var wrist in new[] { NpcRigArt.Joint.LeftWrist, NpcRigArt.Joint.RightWrist })
                     {
                         var hand = bones[(int)wrist];
