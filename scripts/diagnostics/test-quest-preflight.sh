@@ -41,7 +41,17 @@ case "$4" in
     else
       echo 'topResumedActivity com.oculus.vrshell/.HomeActivity'
     fi ;;
-  "dumpsys tracking")
+  "dumpsys tracking && cat /proc/uptime")
+    if [[ "$FIXTURE_MODE" = pose-* ]]; then
+      echo 'MapTrackingStatus : MapTracking'
+      valid=1
+      if [ "$FIXTURE_MODE" = pose-lost ]; then valid=0; fi
+      if [ "$FIXTURE_MODE" = pose-conflict ]; then echo 'HMD tracking 6DoF -> 3DoF'; fi
+      echo '    Hmd:'
+      echo "      Time: 50.00  Tracking Level: 6DOF (PosTracked=$valid, PosValid=1, OrientTracked=1, OrientValid=1)  Valid: Yes"
+      if [ "$FIXTURE_MODE" = pose-stale ]; then echo '52.00 210.00'; else echo '50.10 201.20'; fi
+      exit 0
+    fi
     if [[ "$FIXTURE_MODE" = idle-* ]]; then
       map=NotTracking
       if [ -f "$CALLS.desk" ]; then
@@ -149,3 +159,15 @@ for mode in idle-wait-again idle-wait-clear; do
   fi
 done
 echo "Approved initial wait and second prompt stop passed."
+
+for mode in pose-lost pose-conflict pose-stale pose-ready; do
+  code=0
+  FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$mode" --desk approved || code=$?
+  if [ "$mode" = pose-ready ]; then
+    [ "$code" = 5 ] && [ -f "$CALLS.$mode.restored" ] && [ "$(grep -c '^start$' "$CALLS")" = 3 ] || exit 1
+  else
+    [ "$code" = 10 ] && [ ! -f "$CALLS.$mode.restored" ] && [ "$(grep -c '^start$' "$CALLS")" = 2 ] || exit 1
+  fi
+done
+echo "Live HMD without history, stale pose, loss and conflicting mode checks passed."

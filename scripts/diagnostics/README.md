@@ -168,6 +168,9 @@ installed Review hash and cold state, a normal off-head sensor and the current f
 With Home showing and no active game, an idle map with a last 6DoF transition may reflect standby.
 A USB wake by itself can leave it idle. Only approved desk startup can use Meta hzdb's 15-minute
 proximity override to request an initial map. A missing mode or a change to 3DoF stops the attempt.
+If transition history has rolled off, the launcher can confirm an active map from the live HMD
+entry. Position and orientation must both be tracked and valid, and device uptime must put
+the valid pose less than a second old. A conflicting 3DoF transition still stops startup.
 After acquisition the launcher needs three consecutive 6DoF samples on an active map and checks
 again immediately before launch. A lost map after the first good sample always stops the run.
 The app monitors the tracked pose for movement. Cleanup restores normal sensing and records
@@ -200,8 +203,13 @@ output labels, the same serial, seed 6401, a stationary headset and no cast.
 Keep automatic resolution for ordinary delivery. Use `--resolution fixed`
 only for a separate attribution pair. Do not mix settings in a pair.
 
-Each run checks the longer dry transect before measuring, pins clear weather
-and time, and travels east, west and east from the same initial row. Compare
+Both speeds select the same origin by checking the full sprint distance (119 blocks
+rounded up, both endpoints included). A wet column moves the next possible start
+past it. Across the 300 rows, prefer the smallest eastward shift from X 336, breaking
+ties from the center out. Stop at X 640 for the start and reject a pair with no dry
+path. The search reads heights without streaming new chunks. Check that both receipts
+have the same first origin. A shifted path can begin in the frontier.
+Each run pins clear weather and time and travels east, west and east from that row. Compare
 like legs (cold, return, repeat) for 30 seconds each. Walking and sprinting
 cover different distances. A fresh run can still have chunks prepared ahead
 of the player. Check actual chunk rebuild and cooking counts. These paths

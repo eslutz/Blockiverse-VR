@@ -45,11 +45,24 @@ state() { echo "== $1 $(date +%T)"; q dumpsys vrpowermanager | grep -E '^State:|
 # Off-head standby can suspend the map while the last mode is still 6DoF.
 # Only a separately approved, idle desk start may acquire the map. A 3DoF
 # transition, an unknown mode or a loss after acquisition is terminal.
-tracking() { q dumpsys tracking | awk '
+# Transition history can roll off while tracking is stable. Accept a live
+# replacement only from the Hmd entry, timestamped against device uptime.
+tracking() { q "dumpsys tracking && cat /proc/uptime" | awk '
   /^MapTrackingStatus : / { map = $3 }
   match($0, /HMD tracking [36]DoF -> [36]DoF/) { last = tolower(substr($0, RSTART + RLENGTH - 4, 4)) }
+  /^[[:space:]]+Hmd:[[:space:]]*$/ {
+    hmd = 1
+    next
+  }
+  hmd {
+    hmd = 0
+    seen = 1
+    stamp = $2
+    valid = ($0 ~ /^[[:space:]]*Time: [0-9]+[.][0-9]+[[:space:]]+Tracking Level: 6DOF [(]PosTracked=1, PosValid=1, OrientTracked=1, OrientValid=1[)][[:space:]]+Valid: Yes[[:space:]]*$/)
+  }
   END {
-    if (last == "6dof" && map == "MapTracking") print "6dof"
+    fresh = valid && NF == 2 && $1 ~ /^[0-9]+[.][0-9]+$/ && stamp > 0 && $1 >= stamp && $1 - stamp < 1
+    if (map == "MapTracking" && (last == "" || last == "6dof") && (seen ? fresh : last == "6dof")) print "6dof"
     else if (last == "6dof" && map == "NotTracking") print "idle"
     else print "unavailable"
   }'; }

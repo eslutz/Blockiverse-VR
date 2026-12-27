@@ -685,8 +685,7 @@ namespace Blockiverse.UI
                 int start = world.World.Bounds.Width - 48;
                 const int seconds = 30;
                 float sprint = BlockiverseComfortSettings.RunSpeed(Walk);
-                int row = DryRow(start, Mathf.CeilToInt(seconds * sprint));
-                var from = new Vector2(start, row);
+                var from = DryStart(start, Mathf.CeilToInt(seconds * sprint));
                 var to = from + Vector2.right * (seconds * (pace == "dry-walk" ? Walk : sprint));
                 weather = WeatherState.Clear;
                 world.SetWeather(weather.Value);
@@ -763,26 +762,40 @@ namespace Blockiverse.UI
             int Ground(Vector2 p) => sites.SurfaceY(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y));
         }
 
-        int DryRow(int start, int distance)
+        Vector2 DryStart(int start, int distance)
         {
-            for (int i = 0; i < 300; i++)
+            // Keep the original origin if possible, then prefer the smallest eastward
+            // shift. A wet column invalidates every window spanning it. Scan each
+            // column at most once and never populate chunks before the cold leg.
+            int limit = world.World.Bounds.Width + 16 * WorldConstants.ChunkSize;
+            int best = limit + 1, row = -1;
+            for (int i = 0; i < 300 && best > start; i++)
             {
                 int z = 192 + (i % 2 == 0 ? i / 2 : -(i + 1) / 2);
-                int x = start;
-                for (; x <= start + distance; x++)
+                int first = start;
+                for (int x = start; first < best; x++)
                 {
-                    int floor = x < world.World.Bounds.Width ? world.Sites.SurfaceY(x, z) : frontier.SurfaceY(x, z);
-                    if (floor <= WorldConstants.SeaLevel) break;
+                    if (Surface(x, z) <= WorldConstants.SeaLevel) first = x + 1;
+                    else if (x - first == distance)
+                    {
+                        best = first;
+                        row = z;
+                        break;
+                    }
                 }
-                if (x > start + distance) return z;
             }
-            throw new InvalidOperationException("No dry frontier transect for the matched pair.");
+            if (row < 0) throw new InvalidOperationException(
+                $"No dry {distance}-block route for seed {seed} with start X in [{start}, {limit}].");
+            return new Vector2(best, row);
         }
+
+        int Surface(int x, int z) => x < world.World.Bounds.Width
+            ? world.Sites.SurfaceY(x, z) : frontier.SurfaceY(x, z);
 
         bool Position(Vector2 point)
         {
             int x = Mathf.RoundToInt(point.x), z = Mathf.RoundToInt(point.y);
-            int surface = x < world.World.Bounds.Width ? world.Sites.SurfaceY(x, z) : frontier.SurfaceY(x, z);
+            int surface = Surface(x, z);
             int feet = Mathf.Max(surface, WorldConstants.SeaLevel) + 1;
             if (depth > 0) feet = WorldConstants.SeaLevel - depth - 1;
             if (!origin.MoveCameraToWorldLocation(new Vector3(point.x + .5f,

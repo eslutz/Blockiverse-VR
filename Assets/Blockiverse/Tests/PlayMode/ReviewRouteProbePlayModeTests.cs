@@ -23,6 +23,62 @@ namespace Blockiverse.Tests.PlayMode
         const BindingFlags Private = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
         static readonly Regex Line = new(@"map (?<look>\S+) terrain renderers (?<n>\d+) draws (?<draws>\d+) triangles (?<tris>\d+) .*eye target (?<eye>.*)$");
 
+        // Six 30-second legs already fill Unity's default timeout before either world loads.
+        [UnityTest, Timeout(420000)]
+        public IEnumerator DryPairUsesTheSameUnbrokenRoute()
+        {
+            Vector2? start = null;
+            foreach (string pace in new[] { "dry-walk", "dry-sprint" })
+            {
+                yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+                var route = new GameObject(pace).AddComponent<BlockiverseReviewRoute>();
+                void Set(string key, object value) => typeof(BlockiverseReviewRoute).GetField(key, Private).SetValue(route, value);
+                object Get(object obj, string key) => obj.GetType().GetField(key, Private | BindingFlags.Public).GetValue(obj);
+                Set("bench", true);
+                Set("pace", pace);
+                Set("receiptPath", System.IO.Path.Combine(Application.temporaryCachePath, pace + ".json"));
+                try
+                {
+                    var report = Get(route, "report");
+                    float deadline = Time.realtimeSinceStartup + 300;
+                    while (Time.realtimeSinceStartup < deadline && (string)Get(report, "status") != "complete")
+                    {
+                        // The uncapped Editor can exhaust the device recorder in seconds.
+                        // Pace only this functional test. Its timings are never benchmarks.
+                        if (Get(route, "active") != null) System.Threading.Thread.Sleep(10);
+                        yield return null;
+                    }
+                    Assert.That(Get(report, "status"), Is.EqualTo("complete"));
+                    Assert.That(Get(report, "seed"), Is.EqualTo(6401));
+                    var legs = (IList)Get(report, "legs");
+                    Assert.That(legs.Count, Is.EqualTo(3));
+                    var from = (Vector2)Get(legs[0], "from");
+                    start ??= from;
+                    Assert.That(from, Is.EqualTo(start.Value));
+                    float speed = pace == "dry-walk" ? 1.8f : BlockiverseComfortSettings.RunSpeed(1.8f);
+                    var to = from + Vector2.right * (30 * speed);
+                    TestContext.WriteLine($"{pace} {from} to {to}");
+                    var world = (CreativeWorldManager)Get(route, "world");
+                    var terrain = new FrontierGenerator(6401, world.World.Bounds.Height);
+                    int last = Mathf.CeilToInt(from.x + 30 * BlockiverseComfortSettings.RunSpeed(1.8f));
+                    for (int x = (int)from.x; x <= last; x++)
+                    {
+                        int z = (int)from.y;
+                        int floor = x < world.World.Bounds.Width ? world.Sites.SurfaceY(x, z) : terrain.SurfaceY(x, z);
+                        Assert.That(floor, Is.GreaterThan(WorldConstants.SeaLevel), $"Wet column at {x},{z}");
+                    }
+                    for (int i = 0; i < legs.Count; i++)
+                    {
+                        Assert.That(Get(legs[i], "from"), Is.EqualTo(i == 1 ? to : from));
+                        Assert.That(Get(legs[i], "to"), Is.EqualTo(i == 1 ? from : to));
+                        Assert.That((float)Get(legs[i], "seconds"), Is.GreaterThanOrEqualTo(30));
+                        Assert.That((int)Get(legs[i], "frames"), Is.Positive);
+                    }
+                }
+                finally { if (route != null) Object.Destroy(route.gameObject); }
+            }
+        }
+
         [UnityTest]
         public IEnumerator StageProfileSeesTheTerrainWork()
         {
