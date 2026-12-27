@@ -135,7 +135,9 @@ namespace Blockiverse.Gameplay
                 deferInitialRebuild,
                 skyLight,
                 sharedEmitters,
-                localViewer != null ? localViewer.transform : null);
+                localViewer != null ? localViewer.transform : null,
+                manager != null && manager.World == world && manager.StreamFrontier
+                    ? manager.Frontier?.ViewChunks ?? 0 : 0);
 
             ConfigureGlowwickLights(sharedEmitters);
             if (Application.isPlaying)

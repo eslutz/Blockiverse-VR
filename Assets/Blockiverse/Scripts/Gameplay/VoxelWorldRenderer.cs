@@ -184,7 +184,7 @@ namespace Blockiverse.Gameplay
             // cave detection read it. Optional so renderer-only tests keep their existing calls;
             // when null the renderer builds its own map as it always did.
             VoxelSkyLightMap sharedSkyLight = null,
-            VoxelEmitterIndex sharedEmitters = null, Transform localViewer = null)
+            VoxelEmitterIndex sharedEmitters = null, Transform localViewer = null, int viewChunks = 0)
         {
             viewer = localViewer;
             budgetFrame = -1;
@@ -221,6 +221,8 @@ namespace Blockiverse.Gameplay
             fluidDepthPrimeMaterial = BlockVisualAtlas.CreateFluidDepthPrimeMaterial(material, selectedAtlas, textureSetId);
             cutoutMaterial = BlockVisualAtlas.CreateCutoutMaterial(material, selectedAtlas, textureSetId);
             glassMaterial = BlockVisualAtlas.CreateGlassMaterial(material, selectedAtlas, textureSetId);
+            // Configure these first so the wet and distant copies inherit the same fade.
+            ConfigureHorizon(viewChunks);
             submergedMaterial = BlockVisualAtlas.CreateSubmergedMaterial(chunkMaterial);
             submergedCutoutMaterial = BlockVisualAtlas.CreateSubmergedMaterial(cutoutMaterial);
             submergedGlassMaterial = BlockVisualAtlas.CreateSubmergedMaterial(glassMaterial);

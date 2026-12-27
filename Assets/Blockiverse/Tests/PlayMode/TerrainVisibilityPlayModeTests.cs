@@ -61,6 +61,33 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(hidden / (eyes.Count * 4), Is.GreaterThan(100), "The test needs chunks to hide.");
         }
 
+        [UnityTest, Timeout(150000)]
+        public IEnumerator StreamedHorizonFadesInBothEyesWithoutTintingNearbyBlocks()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) yield break;
+            using var view = new TerrainPictures(192, 512, 10);
+            var at = new Vector3(18, 100, 96);
+            for (var look = view.Look(at, Quaternion.Euler(27, 90, 0)); look.MoveNext();) yield return null;
+            Assert.That(view.DistantChunks, Is.Positive);
+            view.Render(0);
+            do yield return null; while (ShaderUtil.anythingCompiling);
+            foreach (float eye in new[] { -.032f, .032f })
+            {
+                var faded = view.Render(eye);
+                var original = view.WithoutFade(eye);
+                int changed = 0, nearbyChanged = 0;
+                for (int i = 0; i < faded.Length; i++)
+                {
+                    if (faded[i].Equals(original[i])) continue;
+                    if (i < faded.Length / 4) nearbyChanged++;
+                    changed++;
+                }
+                TestContext.WriteLine($"Eye {eye}, {changed} pixels faded, {nearbyChanged} near differences");
+                Assert.That(changed, Is.GreaterThan(500));
+                Assert.That(nearbyChanged, Is.Zero);
+            }
+        }
+
         // The far picture may be simpler. It may not have holes, and the land, the water and the
         // trees have to keep their colour. Set BLOCKIVERSE_WATER_PREVIEWS=1 to save the pictures.
         [UnityTest]
@@ -275,7 +302,7 @@ namespace Blockiverse.Tests.PlayMode
             readonly Light originalSun = RenderSettings.sun;
             Mesh referenceMesh;
 
-            public TerrainPictures(int side, int size)
+            public TerrainPictures(int side, int size, int viewChunks = 0)
             {
                 ShaderUtil.allowAsyncCompilation = false;
                 this.side = side;
@@ -306,7 +333,23 @@ namespace Blockiverse.Tests.PlayMode
                 head.SetParent(root.transform, false);
                 head.position = Standing(side / 2, side / 2);
                 terrain = root.AddComponent<VoxelWorldRenderer>();
-                terrain.Configure(world, BlockRegistry.Default, material, -1, localViewer: head);
+                terrain.Configure(world, BlockRegistry.Default, material, -1, localViewer: head, viewChunks: viewChunks);
+            }
+
+            public Color32[] WithoutFade(float offset)
+            {
+                var settings = root.GetComponentsInChildren<MeshRenderer>().SelectMany(r => r.sharedMaterials)
+                    .Where(m => m && m.HasProperty("_TerrainHorizon")).Distinct()
+                    .ToDictionary(m => m, m => m.GetVector("_TerrainHorizon"));
+                try
+                {
+                    foreach (var m in settings.Keys) m.SetVector("_TerrainHorizon", Vector4.zero);
+                    return Render(offset);
+                }
+                finally
+                {
+                    foreach (var pair in settings) pair.Key.SetVector("_TerrainHorizon", pair.Value);
+                }
             }
 
             public int HiddenChunks => Chunks().Count(terrain.IsHidden);

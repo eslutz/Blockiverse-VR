@@ -6,6 +6,7 @@ Shader "Blockiverse/Voxel Lit"
         _BaseColor("Base Color", Color) = (1, 1, 1, 1)
         // Minimum sky exposure. 0 = a sealed room or deep tunnel with no emitter is truly dark;
         // raise (e.g. 0.01) for a faint "eyes adjusted" floor if true black proves unplayable.
+        [HideInInspector] _TerrainHorizon("Terrain fade start squared and reciprocal span", Vector) = (0,0,0,0)
         [HideInInspector] _MovingLight("Sky blocked and signed pool", Vector) = (0,0,0,0)
         _BakedLightFloor("Baked Light Floor", Range(0, 1)) = 0.0
         // Scales realtime punctual contribution so a cluster of glowwicks does not clip to white.
@@ -186,7 +187,7 @@ Shader "Blockiverse/Voxel Lit"
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 float4 color : COLOR;
-                float fogCoord : TEXCOORD3;
+                float2 fogCoord : TEXCOORD3;
                 #if defined(_ADDITIONAL_LIGHTS_VERTEX)
                     half3 vertexLighting : TEXCOORD4;
                 #endif
@@ -311,7 +312,11 @@ Shader "Blockiverse/Voxel Lit"
                 output.positionWS = positionInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normalWS);
                 output.color = input.color;
-                output.fogCoord = ComputeFogFactor(positionInputs.positionCS.z);
+                output.fogCoord.x = ComputeFogFactor(positionInputs.positionCS.z);
+                // Match the horizontal disc of streamed columns in both eyes. Only terrain
+                // materials opt in. Other users of the atlas keep their regular weather fog.
+                float2 toEye = GetCameraPositionWS().xz - positionInputs.positionWS.xz;
+                output.fogCoord.y = smoothstep(0.0, 1.0, (dot(toEye, toEye) - _TerrainHorizon.x) * _TerrainHorizon.y);
                 #if !defined(_BLOCKIVERSE_SKY) && !defined(_BLOCKIVERSE_SUBMERGED)
                     // A bridge or dry support extends above the waterline.
                     // Use the distance to the exit plane, not full underwater
@@ -325,7 +330,7 @@ Shader "Blockiverse/Voxel Lit"
                         float wet = distanceWS * saturate(depth / max(0.0001, ray.y));
                         float optical = WaterOpticalDepth(wet, _BlockiverseEyeWater.y, depth - min(0.0, ray.y));
                         float air = _BlockiverseAir.w * max(0.0, distanceWS - wet);
-                        output.fogCoord = sqrt(1.442695 * (air + optical * optical));
+                        output.fogCoord.x = sqrt(1.442695 * (air + optical * optical));
                     }
                 #endif
 
@@ -416,11 +421,12 @@ Shader "Blockiverse/Voxel Lit"
 
             half3 SurfaceFog(half3 color, Varyings input)
             {
+                half3 fogged = MixFog(color, input.fogCoord.x);
                 #if defined(_BLOCKIVERSE_SUBMERGED) && !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
                     if (input.mediumFog.a >= 0.0h)
-                        return color * input.mediumFog.a + input.mediumFog.rgb;
+                        fogged = color * input.mediumFog.a + input.mediumFog.rgb;
                 #endif
-                return MixFog(color, input.fogCoord);
+                return lerp(fogged, unity_FogColor.rgb, input.fogCoord.y);
             }
 
             half4 frag(Varyings input) : SV_Target
@@ -483,7 +489,7 @@ Shader "Blockiverse/Voxel Lit"
                         skyColor = SRGBToLinear(skyColor);
                     #endif
 
-                    return half4(MixFog(skyColor, input.fogCoord), 1.0h);
+                    return half4(MixFog(skyColor, input.fogCoord.x), 1.0h);
                 #endif
 
                 float2 uv = input.uv;
@@ -683,9 +689,9 @@ Shader "Blockiverse/Voxel Lit"
                     #if defined(_BLOCKIVERSE_DISTANT)
                         // Nothing is drawn below this surface. Deep water has the colour of its medium.
                         color = lerp(input.deep, color, max(opacity * sampled.a, molten));
-                        return half4(MixFog(color, input.fogCoord), 1.0h);
+                        return half4(SurfaceFog(color, input), 1.0h);
                     #endif
-                    return half4(MixFog(color, input.fogCoord), opacity * sampled.a);
+                    return half4(SurfaceFog(color, input), opacity * sampled.a);
                 #else
                     half3 color = sampled.rgb * lighting;
                     color = SurfaceFog(color, input);

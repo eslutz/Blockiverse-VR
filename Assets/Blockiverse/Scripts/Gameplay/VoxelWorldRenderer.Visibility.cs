@@ -50,6 +50,37 @@ namespace Blockiverse.Gameplay
         float nextSettle;
         Vector3Int eyeLow, eyeHigh;
 
+        static readonly int HorizonId = Shader.PropertyToID("_TerrainHorizon");
+        int horizonRadiusSquared;
+
+        // Streaming retains the whole starting area and a margin behind each player. Retention
+        // must not determine how far a given player sees, especially when looking back at camp.
+        void ConfigureHorizon(int viewChunks)
+        {
+            horizonRadiusSquared = 0;
+            if (viewer == null || viewChunks <= 2 || world.ChunkSize != 16) return;
+            horizonRadiusSquared = viewChunks * viewChunks;
+            // Demand is a disc of chunk indices. Two points within the respective columns
+            // can be one chunk diagonal closer than their centres. Finish fading before
+            // that nearest possible edge, with extra room for both eyes and plant tips.
+            float end = (viewChunks - Mathf.Sqrt(2f)) * world.ChunkSize - .5f;
+            float start = Mathf.Max(0f, end - 2.5f * world.ChunkSize);
+            var fade = new Vector4(start * start, 1f / (end * end - start * start), 0, 0);
+            chunkMaterial.SetVector(HorizonId, fade);
+            fluidMaterial.SetVector(HorizonId, fade);
+            cutoutMaterial.SetVector(HorizonId, fade);
+            glassMaterial.SetVector(HorizonId, fade);
+        }
+
+        bool BeyondHorizon(ChunkCoordinate chunk)
+        {
+            if (horizonRadiusSquared == 0) return false;
+            // At a chunk boundary keep the union of both eyes' ranges, including corners.
+            int dx = chunk.X - Mathf.Clamp(chunk.X, eyeLow.x, eyeHigh.x);
+            int dz = chunk.Z - Mathf.Clamp(chunk.Z, eyeLow.z, eyeHigh.z);
+            return dx * dx + dz * dz > horizonRadiusSquared;
+        }
+
         /// <summary>Whether a chunk is drawn with its cheaper far picture.</summary>
         public bool IsDistant(ChunkCoordinate chunk) => chunkTargets.TryGetValue(chunk, out var target) && target.Distant;
         /// <summary>Whether a chunk is drawn with blocks two wide.</summary>
@@ -113,10 +144,11 @@ namespace Blockiverse.Gameplay
         void ShowOrHide(ChunkCoordinate chunk, VoxelChunkTarget target, bool force)
         {
             if (!walked || target == null) return;
-            bool hidden = !sightlines.Reached(chunk);
+            bool outside = BeyondHorizon(chunk);
+            bool hidden = outside || !sightlines.Reached(chunk);
             // Plants lean up to an eighth of a block into the next cell, so a tip can show in a
             // neighbour while its own chunk stays out of sight.
-            bool plantsHidden = hidden &&
+            bool plantsHidden = outside || hidden &&
                 !sightlines.Reached(new ChunkCoordinate(chunk.X + 1, chunk.Y, chunk.Z)) &&
                 !sightlines.Reached(new ChunkCoordinate(chunk.X - 1, chunk.Y, chunk.Z)) &&
                 !sightlines.Reached(new ChunkCoordinate(chunk.X, chunk.Y, chunk.Z + 1)) &&

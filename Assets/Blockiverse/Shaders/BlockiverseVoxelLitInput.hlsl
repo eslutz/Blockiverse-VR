@@ -10,6 +10,7 @@ CBUFFER_START(UnityPerMaterial)
     float4 _BaseMap_TexelSize;
     float4 _BaseColor;
     float4 _MovingLight;
+    float4 _TerrainHorizon;
     float _BakedLightFloor;
     float _AdditionalLightScale;
     float _SelfEmissionStrength;

@@ -300,6 +300,42 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void StreamedHorizonFadesBeforeHidingRetainedLandAndReturnsOnApproach()
+        {
+            var world = new VoxelWorld(new WorldBounds(384, 16, 16), 16, 1);
+            Fill(world, Vector3Int.zero, new Vector3Int(383, 3, 15), BlockRegistry.PaleSand);
+            var plant = new BlockPosition(184, 4, 8);
+            world.SetBlock(plant, BlockRegistry.Reedgrass);
+            var head = Make(new GameObject("Head")).transform;
+            head.position = new Vector3(8, 6, 8);
+            var terrain = Make(new GameObject("Terrain")).AddComponent<VoxelWorldRenderer>();
+            var source = Atlas();
+            terrain.Configure(world, Registry, source, -1, localViewer: head, viewChunks: 10);
+            terrain.UpdateVisibility();
+            var far = terrain.transform.Find("Chunk 11,0,0/Distant").GetComponent<MeshRenderer>();
+            var plants = terrain.transform.Find("Chunk 11,0,0/Foliage").GetComponent<MeshRenderer>();
+            var fade = far.sharedMaterial.GetVector("_TerrainHorizon");
+            Assert.That(fade.x, Is.GreaterThan(96f * 96f), "Nearby colour stays unchanged.");
+            Assert.That(Mathf.Sqrt(fade.x + 1f / fade.y), Is.LessThan((10f - Mathf.Sqrt(2f)) * 16));
+            Assert.That(plants.sharedMaterial.GetVector("_TerrainHorizon"), Is.EqualTo(fade));
+            Assert.That(source.GetVector("_TerrainHorizon"), Is.EqualTo(Vector4.zero));
+            Assert.That(terrain.IsHidden(new ChunkCoordinate(10, 0, 0)), Is.False);
+            Assert.That(far.forceRenderingOff && plants.forceRenderingOff, Is.True);
+            Assert.That(world.GetBlock(plant), Is.EqualTo(BlockRegistry.Reedgrass));
+            head.position = new Vector3(16, 6, 8);
+            terrain.UpdateVisibility();
+            Assert.That(far.forceRenderingOff, Is.False, "Use both sides of the eye boundary.");
+            head.position = new Vector3(184, 6, 8);
+            terrain.UpdateVisibility();
+            Assert.That(plants.forceRenderingOff, Is.False);
+            Assert.That(terrain.IsHidden(new ChunkCoordinate(0, 0, 0)), Is.True, "Same distance behind.");
+            Assert.That(terrain.IsHidden(new ChunkCoordinate(22, 0, 0)), Is.True, "Same distance ahead.");
+            terrain.Configure(world, Registry, source, -1, localViewer: head);
+            terrain.UpdateVisibility();
+            Assert.That(terrain.IsHidden(new ChunkCoordinate(0, 0, 0)), Is.False, "Unstreamed worlds keep their view.");
+        }
+
+        [Test]
         public void CoarseLandStartsAtEighteenChunksAndNeverFlickers()
         {
             var world = new VoxelWorld(new WorldBounds(384, 16, 16), 16, 1);
