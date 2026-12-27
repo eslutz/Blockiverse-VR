@@ -85,9 +85,7 @@ namespace Blockiverse.Npc
             if (a.action != NpcAction.Walk && a.furniture == 0) NoticeNoise(a);
             if (now < a.nextMove) return;
             bool evening = GardenHours(phase);
-            bool rest = RestHours(phase);
-            if (a.kind == NpcKind.Mara) rest = phase >= .02f && phase < .31f;
-            if (a.kind == NpcKind.Owen) rest = phase < .1f;
+            bool rest = SleepHours(a.kind, phase);
             // Everyone but the road warden goes to their rest place in a storm,
             // so the shelter label always matches somewhere indoors.
             bool sheltering = Storm && a.kind != NpcKind.Kate;

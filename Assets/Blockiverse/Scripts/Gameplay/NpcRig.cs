@@ -15,6 +15,8 @@ namespace Blockiverse.Gameplay
         static readonly int LocalPool = Shader.PropertyToID("_LocalPool");
         static readonly int Exposure = Shader.PropertyToID("_Exposure");
         Vector3 from, to;
+        bool onStair, crossingStair;
+        float leadingPad, trailingPad;
         Quaternion look;
         float movedAt, moveTime, actedAt, unfoldUntil;
         long lastStep = -1;
@@ -59,6 +61,7 @@ namespace Blockiverse.Gameplay
         public void ReturnToPool()
         {
             initialized = takingOff = false;
+            onStair = crossingStair = false;
             lastStep = -1;
             bedTransition = reclined = false;
             bedProgress = 0;
@@ -128,6 +131,10 @@ namespace Blockiverse.Gameplay
                 unfoldUntil = !first && flying && view.Action == NpcAction.Rest ? time + WingUnfoldSeconds : time;
             }
             float height = next.Feet.Y + HabitatHeight(next, world);
+            var support = NpcNavigation.Offset(next.Feet, 0, -1, 0);
+            bool stair = world != null && (next.Kind.Motion() == NpcMotion.Walk || ashore) &&
+                world.Contains(support) && BlockState.IsStair(world.GetBlock(support));
+            if (stair) height += BlockState.StairHeight(world.GetBlockState(support), .5f, .5f) - 1;
             var target = new Vector3(next.Feet.X + .5f, height, next.Feet.Z + .5f);
             // A planted speaker turns the neck and torso. A gaze sample cannot
             // move its feet, including when the speaker is facing a nearby door.
@@ -143,6 +150,17 @@ namespace Blockiverse.Gameplay
                 takingOff = unfoldUntil > time && view.Action == NpcAction.Rest;
                 from = Root.position;
                 to = target;
+                crossingStair = stair || !first && onStair;
+                onStair = stair;
+                leadingPad = trailingPad = 0;
+                if (to.y != from.y && next.Kind.Animal() && next.Kind.Motion() == NpcMotion.Walk)
+                {
+                    // Measure fore and rear support from this skeleton rather
+                    // than using the same half-step for a hare and a ram.
+                    float scale = next.Young ? .62f : 1;
+                    leadingPad = Mathf.Clamp((rig.Pivots[(int)Joint.LeftWrist].z + .09f) * scale, 0, .43f);
+                    trailingPad = Mathf.Clamp((.09f - rig.Pivots[(int)Joint.LeftAnkle].z) * scale, 0, .43f);
+                }
                 movedAt = time;
                 approach = Root.forward;
                 moveTime = next.Action switch
@@ -218,6 +236,16 @@ namespace Blockiverse.Gameplay
             }
             // Keep some velocity through each step instead of freezing on the grid.
             float fraction = pads ? t - Mathf.Sin(t * 2 * Mathf.PI) * .027f : t;
+            bool bound = pads && !crossingStair && Mathf.Abs(to.y - from.y) > .5f;
+            if (bound)
+            {
+                // A full voxel exceeds the leg reach. Gather at the lip, then
+                // bound up before advancing the forepaws. Reverse for descent.
+                float contact = to.y > from.y ? leadingPad : trailingPad;
+                float u = to.y > from.y ? t : 1 - t;
+                float travel = Mathf.Lerp(u, u * u * (2 - u), contact / .43f);
+                fraction = to.y > from.y ? travel : 1 - travel;
+            }
             Vector3 point = Vector3.Lerp(from, to, fraction);
             if (flying)
             {
@@ -257,8 +285,13 @@ namespace Blockiverse.Gameplay
                 bow = Mathf.MoveTowards(bow, view.Action == NpcAction.Graze && !moving ? 1 : 0, delta * 2.5f);
             }
             // Step up before the foot reaches the riser, step down after clearing it.
-            if (from.y != to.y && (view.Kind.Motion() == NpcMotion.Walk || ashore))
-                point.y = Mathf.Lerp(from.y, to.y, to.y > from.y ? Mathf.Min(t * 2.3f, 1) : Mathf.Max(t * 2 - 1, 0));
+            if (from.y != to.y && !crossingStair && (view.Kind.Motion() == NpcMotion.Walk || ashore))
+            {
+                float up = bound ? Mathf.Max(.12f, .43f - leadingPad * .68f) : 1 / 2.3f;
+                float down = bound ? Mathf.Max(.12f, .5f - trailingPad * .68f) : .5f;
+                float progress = to.y > from.y ? t / up : 1 - (1 - t) / down;
+                point.y = bound ? Mathf.SmoothStep(from.y, to.y, progress) : Mathf.Lerp(from.y, to.y, progress);
+            }
             // Keep planted feet on the floor. Other creatures already have
             // a local gait, wing beat or swimming stroke on their skeleton.
             if (view.Kind == NpcKind.Siftfoot) point.y += lift * .16f;
@@ -299,7 +332,7 @@ namespace Blockiverse.Gameplay
             ResetExpression();
             PoseFieldModel(kind, action, time, age, walking);
             if (kind.Animal() || kind.Hostile()) return;
-            if (action == NpcAction.Sleep || bedTransition)
+            if ((action == NpcAction.Sleep && (!initialized || reclined)) || bedTransition)
             {
                 PoseReclining(bedTransition ? bedProgress : 1);
                 return;

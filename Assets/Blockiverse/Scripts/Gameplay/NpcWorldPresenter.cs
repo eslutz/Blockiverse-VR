@@ -19,6 +19,8 @@ namespace Blockiverse.Gameplay
             public int lod;
             public float refreshLightAt;
             public bool audible;
+            public bool casting;
+            public float sky;
             public float nextPose, posedAt;
             public long sample;
             public int attentionFrame = -10;
@@ -52,6 +54,11 @@ namespace Blockiverse.Gameplay
         NpcWaymarks marks;
         GardenPresentation gardens;
         NpcContactShadows shadows;
+        // Rank only on replicated samples, never per eye or per rendered frame.
+        // Keep close ties stable when a crowd is moving around the viewer.
+        public const int MaxNearbyCasters = 4;
+        readonly Actor[] casters = new Actor[MaxNearbyCasters];
+        readonly float[] casterScores = new float[MaxNearbyCasters];
         long last = -1;
         long lastViewRevision, refreshPass;
         float clock;
@@ -177,7 +184,7 @@ namespace Blockiverse.Gameplay
                 }
                 if (actor.lod == 0 && gardens != null)
                     gardens.Pass(actor.rig.Root, actor.state.Kind, clock);
-                if (actor.lod < 2)
+                if (actor.lod < 2 && !actor.casting)
                 {
                     shadows ??= new NpcContactShadows(transform);
                     shadows.Add(world, actor.state, actor.rig.Root.position);
@@ -200,8 +207,38 @@ namespace Blockiverse.Gameplay
             return distanceSquared <= near * near ? 0 : distanceSquared <= far * far ? 1 : 2;
         }
 
+        public static bool CanCastShadow(NpcKind kind, int lod, float sky) =>
+            lod == 0 && sky > VoxelLightSampler.CaveEntranceLight &&
+            (kind.Named() || kind.Worker() || kind.Motion() == NpcMotion.Walk &&
+            NpcCatalog.Get(kind).Height >= .5f);
+
+        void RankCaster(Actor actor, float distanceSquared)
+        {
+            if (!CanCastShadow(actor.state.Kind, actor.lod, actor.sky)) return;
+            float score = distanceSquared * (actor.casting ? .90f : 1f);
+            int slot = casters.Length;
+            while (slot > 0 && (casters[slot - 1] == null || score < casterScores[slot - 1]))
+            {
+                if (slot < casters.Length)
+                {
+                    casters[slot] = casters[slot - 1];
+                    casterScores[slot] = casterScores[slot - 1];
+                }
+                slot--;
+            }
+            if (slot == casters.Length) return;
+            casters[slot] = actor;
+            casterScores[slot] = score;
+        }
+
         void Refresh(long sample)
         {
+            System.Array.Clear(casters, 0, casters.Length);
+            // At twilight and on a dark moon the lighting cycle can turn the
+            // shared map off. Keep the contact mark while the map is absent.
+            var keyLight = RenderSettings.sun;
+            bool sharedShadow = keyLight != null && keyLight.isActiveAndEnabled &&
+                keyLight.shadows != LightShadows.None && keyLight.shadowStrength > 0;
             var views = sync.VisibleNpcs;
             var eye = viewer.transform.position;
             NpcKind? closest = null;
@@ -289,15 +326,28 @@ namespace Blockiverse.Gameplay
                     !actor.state.Feet.Equals(state.Feet) || clock >= actor.refreshLightAt)
                 {
                     Vector2 local = world.PresentationLight(state.Feet);
+                    actor.sky = local.x;
                     actor.rig.SetLight(local.x, local.y);
                     actor.refreshLightAt = clock + .65f + (i % 5) * .08f;
                 }
                 actor.state = state;
                 actor.sample = sample;
+                if (sharedShadow) RankCaster(actor, d);
             }
             stale.Clear();
             foreach (var pair in actors)
-                if (pair.Value.sample != sample) stale.Add(pair.Key);
+            {
+                var actor = pair.Value;
+                if (actor.sample != sample) stale.Add(pair.Key);
+                else
+                {
+                    bool selected = System.Array.IndexOf(casters, actor) >= 0;
+                    if (selected == actor.casting) continue;
+                    actor.casting = selected;
+                    actor.rig.Skin.shadowCastingMode = selected
+                        ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
             foreach (var id in stale)
             {
                 Recycle(actors[id]);
@@ -369,6 +419,8 @@ namespace Blockiverse.Gameplay
 
         void Recycle(Actor actor)
         {
+            actor.casting = false;
+            actor.rig.Skin.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             if (actor.audible && audioField != null) audioField.Silence(actor.state.Id);
             actor.attentionFrame = -10;
             actor.rig.ReturnToPool();

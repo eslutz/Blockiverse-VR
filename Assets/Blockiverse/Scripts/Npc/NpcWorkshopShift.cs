@@ -149,7 +149,7 @@ namespace Blockiverse.Npc
             var job = a.workbench;
             if (job == null || Storm || a.kind == K.Kate || job.Completed >= 2 ||
                 a.kind == K.Porter && job.Completed == 1 ||
-                (a.kind == K.Lamptender ? phase is >= .69f and < .96f : rest) ||
+                rest ||
                 evening && Partners(a.kind) || a.kind == K.Ben && phase < .31f ||
                 a.kind == K.Owen && phase is >= .1f and < .21f ||
                 a.kind.Worker() && phase is >= .255f and < .30f ||

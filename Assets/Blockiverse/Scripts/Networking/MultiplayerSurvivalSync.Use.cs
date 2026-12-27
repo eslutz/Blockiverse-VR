@@ -114,7 +114,7 @@ namespace Blockiverse.Networking
             return eye;
         }
 
-        public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost)
+        public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost, int placementState = 0)
         {
             var c = DescribeUse(targetBlock, placement);
             var decision = UseVerbResolver.Resolve(c);
@@ -157,7 +157,7 @@ namespace Blockiverse.Networking
                 case UseVerb.Bandage:
                     return TrySubmitUseConsumable(out requestSentToHost, slot);
                 case UseVerb.Place:
-                    return TrySubmitPlace(placement, out requestSentToHost, slot);
+                    return TrySubmitPlace(placement, out requestSentToHost, slot, placementState);
                 default:
                     var reason = decision.Hint switch
                     {

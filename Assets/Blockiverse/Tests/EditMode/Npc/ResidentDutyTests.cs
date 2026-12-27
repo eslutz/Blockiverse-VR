@@ -69,6 +69,18 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void InnLateShiftRestIncludesTheObservedMiddayHour()
+        {
+            float noonVisit = (6 * 60 + 57.5f) / 1440;
+            Assert.That(WorldTimeClock.ClockMinutes(noonVisit), Is.EqualTo(12 * 60 + 57));
+            Assert.That(NpcWhereabouts.SleepHours(NpcKind.Mara, noonVisit), Is.True);
+            Assert.That(NpcWhereabouts.SleepHours(NpcKind.Mara, .31f), Is.False);
+            Assert.That(NpcWhereabouts.SleepHours(NpcKind.Nell, noonVisit), Is.False);
+            Assert.That(NpcWhereabouts.SleepHours(NpcKind.Lamptender, .7f), Is.True);
+            Assert.That(NpcWhereabouts.SleepHours(NpcKind.Lamptender, .96f), Is.False);
+        }
+
+        [Test]
         public void SleepClaimsSurviveLoadAndReleaseAtDawnOrOnFlooding()
         {
             var bed = Offset(home, 0, 0, 1);
@@ -86,6 +98,23 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(Offset(bed, 0, 1, 1), BlockRegistry.Freshwater);
             sim.Advance(20, .8f, player);
             Assert.That(sim.ResidentUsing(bed), Is.False);
+        }
+
+        [Test]
+        public void BedrollFootClearanceSurvivesWorldEditsAndMatchesTheInn()
+        {
+            var roll = Offset(home, 1, 0, 0);
+            var foot = Offset(roll, 0, 0, -1);
+            world.SetBlock(roll, BlockRegistry.Bedroll);
+            foreach (var obstruction in new[] { foot, Offset(foot, 0, 1, 0) })
+            {
+                world.SetBlock(obstruction, BlockRegistry.Table);
+                Assert.That(RestPlace.Usable(world, roll, true), Is.False);
+                Assert.That(WorldSites.UsableBed(world, roll), Is.False);
+                world.SetBlock(obstruction, BlockRegistry.Air);
+                Assert.That(RestPlace.Usable(world, roll, true));
+                Assert.That(WorldSites.UsableBed(world, roll));
+            }
         }
 
         [Test]

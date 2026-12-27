@@ -64,6 +64,11 @@ namespace Blockiverse.Gameplay
             bool hearing, bool thinking, float delta)
         {
             if (view.Action == NpcAction.Sleep) return;
+            if (bedTransition)
+            {
+                PoseBody(time, delta);
+                return;
+            }
             PoseConversation(kind, viewer, time, age, mood, "still", NpcMouthPose.Rest);
             float onset = Mathf.SmoothStep(0, 1, age / .32f);
             float glance = thinking ? onset * (1 - Mathf.SmoothStep(0, 1, (age - .55f) / .65f)) : 0;
@@ -110,7 +115,7 @@ namespace Blockiverse.Gameplay
             posingTravel = distanceDriven;
             Pose(kind, seated ? view.Action : gesture == "still" ? view.Action : NpcAction.Talk, time, age, moveWalking);
             posingTravel = false;
-            if (view.Action == NpcAction.Sleep) return;
+            if (view.Action == NpcAction.Sleep || bedTransition) return;
             var local = Root.InverseTransformDirection(aim);
             // Ignore sub-degree tracking and breathing noise near straight
             // ahead. Subtract the dead band continuously on either side.

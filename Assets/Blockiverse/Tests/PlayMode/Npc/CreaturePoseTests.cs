@@ -109,6 +109,78 @@ namespace Blockiverse.Tests.PlayMode
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
+        public void TuftbackGrazesWithinItsReservedLengthAtEveryDetail(int lod)
+        {
+            rig.SetModel(new NpcRigArt(NpcKind.Tuftback, 0, lod));
+            var view = new NpcView(1, NpcKind.Tuftback, cell, NpcAction.Graze, 0, 0, 8, 0);
+            rig.UpdateView(view, 0, world);
+            float front = new NpcFootprint(view.Kind, view.Action).Length / 2 +
+                new NpcFootprint(view.Kind, view.Action).Forward;
+            for (int frame = 0; frame <= 40; frame++)
+            {
+                rig.Animate(frame * .05f, .05f);
+                var b = Sample();
+                Assert.That(b.max.z, Is.LessThanOrEqualTo(front), $"LOD {lod}, frame {frame}");
+                Assert.That(b.min.y, Is.GreaterThanOrEqualTo(-.008f), $"LOD {lod}, frame {frame}");
+            }
+        }
+
+        [TestCase(NpcKind.Nell)]
+        [TestCase(NpcKind.Tuftback)]
+        public void WalkingRigUsesTheTreadAtItsFeetAndReturnsToLevelGround(NpcKind kind)
+        {
+            rig.SetModel(new NpcRigArt(kind, 0, 0));
+            world.SetBlock(new BlockPosition(5, 2, 6), BlockRegistry.WoodenStairs);
+            var step = new BlockPosition(5, 3, 6);
+            NpcView At(BlockPosition p) => new(1, kind, p, NpcAction.Walk, 0, 0, 8, 0);
+            rig.UpdateView(At(cell), 0, world);
+            rig.UpdateView(At(step), 1, world);
+            float prior = rig.Root.position.y;
+            for (int frame = 0; frame <= 72; frame++)
+            {
+                rig.Animate(1 + frame / 72f, 1 / 72f);
+                Assert.That(rig.Root.position.y - prior, Is.InRange(-.001f, .15f));
+                prior = rig.Root.position.y;
+            }
+            Assert.That(prior, Is.EqualTo(2f + BlockState.StairHeight(0, .5f, .5f)).Within(.001f));
+            rig.UpdateView(At(cell), 2, world);
+            rig.Animate(3, 1);
+            Assert.That(rig.Root.position.y, Is.EqualTo(2f).Within(.001f));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TuftbackClearsAnUphillLipBeforeCrossingAndDescendsAfterTheRearPaws(bool uphill)
+        {
+            rig.SetModel(new NpcRigArt(NpcKind.Tuftback, 0, 0));
+            var lip = new BlockPosition(5, 2, 6);
+            var top = new BlockPosition(5, 3, 6);
+            world.SetBlock(lip, BlockRegistry.MeadowTurf);
+            NpcView At(BlockPosition p) => new(1, NpcKind.Tuftback, p, NpcAction.Walk,
+                (byte)(uphill ? 0 : 4), 0, 8, 0);
+            rig.UpdateView(At(uphill ? cell : top), 0, world);
+            rig.UpdateView(At(uphill ? top : cell), 1, world);
+            var bones = rig.Skin.bones;
+            bool crossed = false;
+            for (int frame = 0; frame <= 72; frame++)
+            {
+                rig.Animate(1 + frame / 72f, 1 / 72f);
+                foreach (var contact in new[] { NpcRigArt.Joint.LeftWrist, NpcRigArt.Joint.RightWrist,
+                    NpcRigArt.Joint.LeftAnkle, NpcRigArt.Joint.RightAnkle })
+                {
+                    Vector3 at = bones[(int)contact].position;
+                    if (at.z < lip.Z) continue;
+                    crossed = true;
+                    Assert.That(at.y, Is.GreaterThan(3f), $"{contact} passed under the lip at frame {frame}");
+                }
+            }
+            Assert.That(crossed);
+            Assert.That(rig.Root.position.y, Is.EqualTo(uphill ? 3f : 2f).Within(.001f));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
         public void LandingAndTakingOffClearThePerch(int lod)
         {
             foreach (NpcKind kind in System.Enum.GetValues(typeof(NpcKind)))

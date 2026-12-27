@@ -133,10 +133,19 @@ namespace Blockiverse.Gameplay
                         Rotate(Joint.RightWrist, 17 * task, -26 * work * gaze, 18 * task);
                     break;
                 case NpcKind.Lamptender:
+                    // The lamp is mounted two cells above the wall base.
+                    // Look up, raise the pole and trim the wick with a short
+                    // stroke. Idle and blocked actors keep the tool lowered.
+                    pitch -= 8 * work;
+                    nod -= 31 * work;
+                    turn -= 3 * work;
+                    Carry(true, -4 * step - 51 * work - 10 * task, -12 * work, 3 * gaze);
+                    Free(false, .72f * task, signal, step);
+                    break;
                 case NpcKind.Mason:
-                    nod += (kind == NpcKind.Lamptender ? -17 : 19) * work;
+                    nod += 19 * work;
                     turn -= 12 * work;
-                    Carry(true, -4 * step - 14 * task, -18 * work, 4 * gaze);
+                    Carry(true, -4 * step - 27 * task, -18 * work, 4 * gaze);
                     Free(false, .55f * task, signal, step);
                     break;
                 case NpcKind.Ben:

@@ -112,7 +112,11 @@ namespace Blockiverse.Networking
                         default: hint = UseHint.NeedsStriker; break;
                     }
                 }
-                else if (kind.Named()) return UseVerb.Visit;
+                else if (kind.Named())
+                {
+                    if (actor.Action == NpcAction.Sleep) hint = UseHint.Sleeping;
+                    return UseVerb.Visit;
+                }
                 else if (kind.Domestic())
                 {
                     if (id != NpcCatalog.Food(kind)) return UseVerb.Care;

@@ -49,7 +49,7 @@ namespace Blockiverse.Npc
         // from the object to face, including when the latter is solid.
         Duty Assignment(NpcActor a)
         {
-            bool night = a.kind == K.Lamptender ? phase >= .69f && phase < .96f : RestHours(phase);
+            bool night = SleepHours(a.kind, phase);
             BlockPosition V(int x, int z) => Offset(village, x, 0, z);
             BlockPosition M(int x, int z) => Offset(market, x, 0, z);
             BlockPosition Y(int x, int z) => Offset(yard, x, 0, z);
@@ -97,7 +97,9 @@ namespace Blockiverse.Npc
                     return opening || closing || Wet ? new Duty(V(-6, -6), V(-7, -6)) :
                         phase < .3f ? new Duty(V(-6, -3), V(-6, 0)) : new Duty(V(-5, 0), V(-5, -1));
                 case K.Lamptender:
-                    return opening || closing || Wet ? new Duty(C(3, -3), C(3, -2)) :
+                    // The wall lamp is inspected only during WorkshopShift.
+                    // Look out over the path during the break that follows.
+                    return opening || closing || Wet ? new Duty(C(3, -3), C(1, -4)) :
                         side > 0 ? new Duty(C(1, 2), C(2, 3)) : new Duty(C(-2, 0), C(-2, -1));
                 case K.Artisan:
                     return opening || closing ? new Duty(M(10, 10), M(9, 10)) :
@@ -168,7 +170,7 @@ namespace Blockiverse.Npc
                 if (outcome != NpcNavigation.RouteResult.Step)
                 {
                     RecordDuty(a, DutyReason.Obstructed, goal);
-                    a.action = fleeing ? NpcAction.Warn : NpcAction.Watch;
+                    a.action = fleeing ? NpcAction.Warn : NpcAction.Idle;
                     a.facing = (byte)Facing(a.Feet, goal, a.facing);
                     a.nextMove = Math.Max(a.nextMove, now + 8 + a.id % 5);
                 }
@@ -180,7 +182,22 @@ namespace Blockiverse.Npc
             a.nextMove = now + 20 + a.id % 9;
             if (!task.Colleague.HasValue)
             {
-                if (task.Action == NpcAction.Watch && !fleeing) Pastime(a, goal);
+                if (task.Action == NpcAction.Watch && !fleeing && !Pastime(a, goal))
+                {
+                    // Between batches a worker may have neither a partner nor
+                    // supplies. Keep the real idle interval distinct from a
+                    // lookout or an active, ingredient-backed workshop task.
+                    a.action = NpcAction.Idle;
+                    var eye = Offset(a.Feet, 0, 1, 0);
+                    for (int turn = 0; turn < 8; turn++)
+                    {
+                        byte facing = (byte)((a.facing + turn) % 8);
+                        NpcFootprint.Heading(facing, out int x, out int z);
+                        if (!nav.Clear(eye, Offset(eye, 2 * x, 0, 2 * z))) continue;
+                        a.facing = facing;
+                        break;
+                    }
+                }
                 return;
             }
             foreach (var other in actors)

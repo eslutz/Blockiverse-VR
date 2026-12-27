@@ -178,6 +178,15 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void TalkDoesNotHideANamedResidentsSleepState()
+        {
+            var context = new UseContext { Actor = new NpcView(1, NpcKind.Nell, default, NpcAction.Sleep, 0, 0, 10, 0) };
+            Check(context, UseVerb.Visit, TakeVerb.None, UseHint.Sleeping);
+            context.Actor = new NpcView(1, NpcKind.Nell, default, NpcAction.Idle, 0, 0, 10, 0);
+            Check(context, UseVerb.Visit, TakeVerb.None);
+        }
+
+        [Test]
         public void ToolsBucketsAndConsumablesRequireValidConditions()
         {
             Check(At(B.BranchwoodLog, I.FlintAxe), UseVerb.Strip, TakeVerb.Mine);

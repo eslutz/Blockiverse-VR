@@ -9,6 +9,15 @@ namespace Blockiverse.Npc
     {
         internal static bool GardenHours(float time) => time >= .44f && time < .61f;
         internal static bool RestHours(float time) => time >= .62f || time < WorldConstants.DayStartNormalizedTime;
+        // The phase origin is 06:00. The inn has a late shift with a morning rest.
+        public static bool SleepHours(NpcKind kind, float time) => kind switch
+        {
+            NpcKind.Kate => false,
+            NpcKind.Mara => time is >= .02f and < .31f,
+            NpcKind.Owen => time < .1f,
+            NpcKind.Lamptender => time is >= .69f and < .96f,
+            _ => RestHours(time)
+        };
         // Allow time for the whole crossing. Begin the trip to the lodge
         // before dawn so Kate can meet Nell on the morning rounds.
         // The clock decides the road warden's alternate days, so the journal can

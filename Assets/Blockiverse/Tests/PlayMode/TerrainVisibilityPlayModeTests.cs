@@ -130,6 +130,102 @@ namespace Blockiverse.Tests.PlayMode
         static bool Purple(Color32 a) => a.r > a.g + 25 && a.b > a.g + 25;
         static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b;
 
+        // R32 / R40. Keep every A/B pair inside one rendered frame to hold shader
+        // time constant as well as the world clock. No camera or shadow smoothing.
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator WickkeeperFloorAndOutdoorShadowsSeparateLightingFromCameraAndTexture()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) yield break;
+            using var view = new TerrainPictures(192, 384);
+            yield return null;
+            bool save = Environment.GetEnvironmentVariable("BLOCKIVERSE_SHADOW_PREVIEWS") == "1";
+            string folder = Path.Combine("TestResults", "Unity", "FloorShadows");
+            if (save) Directory.CreateDirectory(folder);
+            var sun = view.Directional;
+            var pipeline = GraphicsSettings.currentRenderPipeline;
+            Assert.That(pipeline, Is.Not.Null, "The receiver comparison needs the project URP asset.");
+            using (var asset = new SerializedObject(pipeline))
+            {
+                var shadows = asset.FindProperty("m_MainLightShadowsSupported");
+                var distance = asset.FindProperty("m_ShadowDistance");
+                Assert.That(shadows != null && shadows.boolValue, pipeline.name + " must enable main-light shadows.");
+                Assert.That(distance != null && distance.floatValue > 6f, "The reference receiver must be inside shadow range.");
+                TestContext.WriteLine($"Pipeline {pipeline.name}, shadow range {distance.floatValue} m.");
+            }
+            view.AddShadowReference();
+            var hearth = view.WickkeeperFire();
+            foreach (var (name, eye) in view.Receivers())
+            {
+                bool lodge = name == "lodge";
+                bool reference = name == "reference";
+                for (var look = view.Look(eye, Quaternion.Euler(lodge ? 57 : reference ? 83 : 65, 0, 0)); look.MoveNext();) yield return null;
+                foreach (float side in new[] { -.034f, .034f })
+                {
+                    // A loaded Boot scene can still own the main-light slot.
+                    // Claim it after the camera settles and before each pair.
+                    RenderSettings.sun = sun;
+                    Assert.That(RenderSettings.sun, Is.SameAs(sun));
+                    hearth.enabled = lodge;
+                    sun.shadows = LightShadows.Hard;
+                    sun.transform.rotation = LightingCycleEvaluator.Evaluate(.16f).PrimaryRotation;
+                    view.Render(side); // Warm the hard-shadow shader before comparing.
+                    var original = Picture("fixed");
+                    int still = Changed(original, Picture("repeat"));
+                    sun.transform.rotation = LightingCycleEvaluator.Evaluate(.161f).PrimaryRotation;
+                    int moved = Changed(original, Picture("advanced"));
+                    sun.transform.rotation = LightingCycleEvaluator.Evaluate(.30f).PrimaryRotation;
+                    int afternoon = Changed(original, Picture("afternoon"));
+                    sun.transform.rotation = LightingCycleEvaluator.Evaluate(.16f).PrimaryRotation;
+                    int restored = Changed(original, Picture("restored"));
+                    sun.shadows = LightShadows.None;
+                    int directional = Changed(original, Picture("no-sun-shadows"));
+                    sun.shadows = LightShadows.Hard;
+                    int head = Changed(original, Picture("moved-head", .035f));
+                    int fire = 0, atlas = 0;
+                    if (lodge)
+                    {
+                        hearth.enabled = false;
+                        fire = Changed(original, Picture("no-hearth"));
+                        hearth.enabled = true;
+                        var floor = view.FloorMaterial();
+                        var originalTexture = floor.GetTexture("_BaseMap");
+                        floor.SetTexture("_BaseMap", Texture2D.whiteTexture);
+                        try { atlas = Changed(original, Picture("plain")); }
+                        finally { floor.SetTexture("_BaseMap", originalTexture); }
+                    }
+                    TestContext.WriteLine($"{name} eye {side} changed pixels, fixed {still}, advanced {moved}, afternoon {afternoon}, " +
+                        $"restored {restored}, directional {directional}, head {head}, hearth {fire}, atlas {atlas}");
+                    if (reference)
+                    {
+                        Assert.That(directional, Is.GreaterThan(64), "The reference pillar must cast a visible shadow.");
+                        Assert.That(afternoon, Is.GreaterThan(64), "The reference must respond to a large solar change.");
+                    }
+                    Assert.That(still, Is.Zero, name + " moved at fixed time and head pose.");
+                    Assert.That(restored, Is.Zero, name + " retained a stale shadow after the sun returned.");
+                    Assert.That(head, Is.GreaterThan(0), name + " setup needs a visible receiver.");
+                    if (lodge) Assert.That(atlas, Is.GreaterThan(0), "The control must replace the floor texture.");
+
+                    Color32[] Picture(string label, float shift = 0)
+                    {
+                        var pixels = view.Render(side + shift);
+                        if (save) view.Save(Path.Combine(folder, $"{name}-{(side < 0 ? "left" : "right")}-{label}.png"));
+                        return pixels;
+                    }
+                }
+                yield return null;
+            }
+
+            static int Changed(Color32[] a, Color32[] b)
+            {
+                int changed = 0;
+                for (int i = 0; i < a.Length; i++)
+                    if (Math.Abs(a[i].r - b[i].r) > 2 || Math.Abs(a[i].g - b[i].g) > 2 ||
+                        Math.Abs(a[i].b - b[i].b) > 2) changed++;
+                return changed;
+            }
+        }
+
         // Seed 6401 with a low sun, seen by a camera the test renders by hand.
         sealed class TerrainPictures : IDisposable
         {
@@ -146,6 +242,8 @@ namespace Blockiverse.Tests.PlayMode
             readonly Texture2D pixels;
             readonly RenderTexture active = RenderTexture.active;
             readonly bool compiling = ShaderUtil.allowAsyncCompilation;
+            readonly Light originalSun = RenderSettings.sun;
+            Mesh referenceMesh;
 
             public TerrainPictures(int side, int size)
             {
@@ -182,6 +280,72 @@ namespace Blockiverse.Tests.PlayMode
             }
 
             public int HiddenChunks => Chunks().Count(terrain.IsHidden);
+            public Light Directional => sun.GetComponent<Light>();
+
+            // A bare voxel floor and a two-block post above the world, free of
+            // roofs, foliage and nearby emitters. Both use the real terrain pass.
+            static readonly Vector3 ReferenceOrigin = new(88, 144, 88);
+            public void AddShadowReference()
+            {
+                var fixture = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 6401);
+                for (int x = 0; x < 8; x++)
+                for (int z = 0; z < 8; z++)
+                    fixture.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.WorkPlank, false);
+                for (int y = 1; y <= 2; y++)
+                    fixture.SetBlock(new BlockPosition(4, y, 4), BlockRegistry.Graystone, false);
+                var data = ChunkMeshBuilder.Build(fixture, BlockRegistry.Default, default);
+                referenceMesh = new Mesh { name = "Shadow calibration" };
+                referenceMesh.SetVertices(data.Vertices);
+                referenceMesh.SetTriangles(data.Triangles, 0);
+                referenceMesh.SetUVs(0, data.Uvs);
+                referenceMesh.SetColors(data.Colors);
+                referenceMesh.RecalculateNormals();
+                var marker = new GameObject("Reference caster and receiver");
+                marker.transform.SetParent(root.transform);
+                marker.transform.position = ReferenceOrigin;
+                marker.AddComponent<MeshFilter>().sharedMesh = referenceMesh;
+                var renderer = marker.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = FloorMaterial();
+                renderer.shadowCastingMode = ShadowCastingMode.On;
+                renderer.receiveShadows = true;
+            }
+
+            public Material FloorMaterial() => root.GetComponentsInChildren<MeshRenderer>()
+                .SelectMany(r => r.sharedMaterials).First(m => m && m.shader == material.shader &&
+                    m.renderQueue == (int)RenderQueue.Geometry);
+
+            public Light WickkeeperFire()
+            {
+                Assert.That(preset.Sites.TryFind(WorldSites.Shelter, out var camp));
+                var fire = camp + new BlockPosition(-2, 0, -1);
+                Assert.That(world.GetBlock(fire), Is.EqualTo(BlockRegistry.Campfire));
+                Assert.That(BlockRegistry.Default.TryGet(BlockRegistry.Campfire, out var block));
+                var light = new GameObject("Static hearth").AddComponent<Light>();
+                light.transform.SetParent(root.transform);
+                light.transform.position = GlowwickLightManager.GetLightPosition(fire);
+                light.type = LightType.Point;
+                light.shadowNearPlane = .6f;
+                light.shadows = LightShadows.Hard;
+                light.range = GlowwickLightManager.GetLightRange(block.EmissiveLight);
+                light.intensity = GlowwickLightManager.GetLightIntensity(block.EmissiveLight);
+                light.color = GlowwickLightManager.LightColorForBlock(BlockRegistry.Campfire);
+                return light;
+            }
+
+            public IEnumerable<(string, Vector3)> Receivers()
+            {
+                yield return ("reference", ReferenceOrigin + new Vector3(4, 5, 4));
+                Assert.That(preset.Sites.TryFind(WorldSites.Shelter, out var camp));
+                yield return ("lodge", new Vector3(camp.X + .5f, camp.Y + 1.6f, camp.Z + .5f));
+                yield return ("land", Standing(camp.X, camp.Z - 5));
+                foreach (var point in Pockets())
+                    if (FluidBlocks.IsFluid(world.GetBlock(new BlockPosition((int)point.x, (int)point.y, (int)point.z))))
+                    {
+                        yield return ("submerged", point);
+                        yield break;
+                    }
+                Assert.Fail("Seed 6401 needs an underwater receiver.");
+            }
             public int DistantChunks => Chunks().Count(c => terrain.IsDistant(c) && !terrain.IsHidden(c));
 
             public IEnumerator Look(Vector3 at, Quaternion facing)
@@ -261,6 +425,11 @@ namespace Blockiverse.Tests.PlayMode
 
             public void Dispose()
             {
+                if (referenceMesh != null)
+                {
+                    RenderSettings.sun = originalSun;
+                    Object.Destroy(referenceMesh);
+                }
                 ShaderUtil.allowAsyncCompilation = compiling;
                 RenderTexture.active = active;
                 Shader.SetGlobalVector("_BlockiverseFreshwater", Vector4.zero);

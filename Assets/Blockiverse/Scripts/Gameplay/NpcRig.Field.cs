@@ -87,12 +87,15 @@ namespace Blockiverse.Gameplay
             offset.x += .013f * sway;
             offset.y += (.011f * Mathf.Sin(phase * 2 - .45f) - .008f) * weight;
             joints[(int)Joint.Root].localPosition = offset;
-            float pitch = .65f * breath + graze * 8 + warn * 7 + 5 * rest - 4 * fear - 5 * strike;
+            // Share the bow with the shoulders. Translating a rotated head
+            // forward pulled the nape apart and carried the muzzle through
+            // the front of the Tuftback's reserved cell.
+            float pitch = .65f * breath + graze * (cat ? 8 : 14) + warn * 7 + 5 * rest - 4 * fear - 5 * strike;
             pitch += 1.6f * weight * Mathf.Sin(phase * 2);
             Rotate(Joint.Back, pitch, 1.9f * sway, -2.4f * sway);
             joints[(int)Joint.Head].localPosition = rig.Pivots[(int)Joint.Head] - rig.Pivots[(int)Joint.Back]
-                + graze * new Vector3(0, -.028f, .079f);
-            Rotate(Joint.Head, graze * (73 + 3 * Mathf.Sin(4 * time)) + 8 * rest - 11 * warn - 2.7f * weight * Mathf.Sin(phase * 2 - .6f)
+                + graze * (cat ? new Vector3(0, -.028f, .079f) : new Vector3(0, -.04f, -.094f * (2 - graze)));
+            Rotate(Joint.Head, graze * ((cat ? 73 : 55) + 3 * Mathf.Sin(4 * time)) + 8 * rest - 11 * warn - 2.7f * weight * Mathf.Sin(phase * 2 - .6f)
                 - 7 * alert - 10 * fear + 1.45f * breath, (cat ? 3 : 6) * Mathf.Sin(1.52f * time), alert * 6);
             Rotate(Joint.Jaw, cat ? 14 * strike + 5 * warn : graze * (3 + 2 * Mathf.Sin(8 * time)));
             float twitch = Mathf.Pow(Mathf.Max(0, Mathf.Sin(time * 3.17f)), 12);

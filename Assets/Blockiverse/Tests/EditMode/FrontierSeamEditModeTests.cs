@@ -23,7 +23,14 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(true, false)]
         [TestCase(true, true)]
         public void GroundThenTrunkThenCrossColumnCrownPublishAcrossBudgetedGuestAndHostFrames(
-            bool guest, bool crownFirst)
+            bool guest, bool crownFirst) => CheckFrontierTree(guest, crownFirst, false);
+
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        public void DiagonalCrownStillWaitsForTerrainOnApproachAndReturn(
+            bool guest, bool crownFirst) => CheckFrontierTree(guest, crownFirst, true);
+
+        static void CheckFrontierTree(bool guest, bool crownFirst, bool diagonal)
         {
             var world = new VoxelWorld(new WorldBounds(16, 32, 16), 16, Seed) { SimulatesFrontier = !guest };
             var owner = new GameObject("Tree publication");
@@ -40,22 +47,30 @@ namespace Blockiverse.Tests.EditMode
                     deferInitialRebuild: true, localViewer: viewer.transform);
                 var ground = new ChunkCoordinate(-2, 0, 0);
                 var trunk = new ChunkCoordinate(-2, 1, 0);
-                var crown = new ChunkCoordinate(-1, 1, 0);
-                var baseCell = new BlockPosition(-17, 15, 8);
+                int crownZ = diagonal ? 1 : 0;
+                var crown = new ChunkCoordinate(-1, 1, crownZ);
+                var baseCell = new BlockPosition(-17, 15, diagonal ? 15 : 8);
                 long retired = 0;
                 for (int visit = 0; visit < 2; visit++)
                 {
+                    // View the canopy first on approach, then come from the other side
+                    // after eviction. Both columns can change priority on the return.
+                    if (diagonal)
+                        viewer.transform.position = visit == 0
+                            ? new Vector3(-15.5f, 18, 16.5f)
+                            : new Vector3(-28.5f, 17, 4.5f);
                     foreach (int x in crownFirst ? new[] { -1, -2 } : new[] { -2, -1 })
                     {
-                        world.LoadFrontierColumn(x, 0);
+                        int z = x == -2 ? 0 : crownZ;
+                        world.LoadFrontierColumn(x, z);
                         if (x == -2)
                         {
                             world.SetBlock(baseCell, BlockRegistry.MeadowTurf, false);
-                            world.SetBlock(new BlockPosition(-17, 16, 8), BlockRegistry.BranchwoodLog, false);
-                            world.SetBlock(new BlockPosition(-17, 17, 8), BlockRegistry.Leafmoss, false);
+                            world.SetBlock(new BlockPosition(-17, 16, baseCell.Z), BlockRegistry.BranchwoodLog, false);
+                            world.SetBlock(new BlockPosition(-17, 17, baseCell.Z), BlockRegistry.Leafmoss, false);
                         }
-                        else world.SetBlock(new BlockPosition(-16, 17, 8), BlockRegistry.Leafmoss, false);
-                        renderer.FrontierColumnLoaded(x, 0);
+                        else world.SetBlock(new BlockPosition(-16, 17, diagonal ? 16 : 8), BlockRegistry.Leafmoss, false);
+                        renderer.FrontierColumnLoaded(x, z);
                     }
                     Assert.That(renderer.ChunkRevisions(crown).generation, Is.GreaterThan(retired));
                     int frames = 0;
@@ -87,12 +102,13 @@ namespace Blockiverse.Tests.EditMode
                     renderer.RebuildDirty();
                     Assert.That(renderer.ChunkRevisions(crown).visual, Is.EqualTo(first),
                         "The last complete crown remains until its updated footing can publish.");
-                    Assert.That(owner.transform.Find("Chunk -1,1,0").GetComponent<MeshRenderer>().enabled, Is.True);
+                    Assert.That(owner.transform.Find($"Chunk -1,1,{crownZ}").GetComponent<MeshRenderer>().enabled, Is.True);
                     retired = renderer.ChunkRevisions(crown).generation;
                     foreach (int x in new[] { -1, -2 })
                     {
-                        world.UnloadFrontierColumn(x, 0);
-                        renderer.FrontierColumnUnloaded(x, 0);
+                        int z = x == -2 ? 0 : crownZ;
+                        world.UnloadFrontierColumn(x, z);
+                        renderer.FrontierColumnUnloaded(x, z);
                     }
                     Assert.That(renderer.ChunkRevisions(crown).generation, Is.Zero);
                     Assert.That(renderer.ChunkRevisions(ground).solid, Is.Zero);

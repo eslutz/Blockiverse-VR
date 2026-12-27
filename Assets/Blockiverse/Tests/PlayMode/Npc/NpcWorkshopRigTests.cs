@@ -10,6 +10,19 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class NpcWorkshopRigTests
     {
+        [TestCase(NpcKind.Nell)]
+        [TestCase(NpcKind.Lamptender)]
+        [TestCase(NpcKind.Tuftback)]
+        public void NearbyOutdoorBodiesCanShareTheMainShadowMap(NpcKind kind)
+        {
+            var art = new NpcRigArt(kind, 0, 0);
+            Assert.That(art.Surface.FindPass("ShadowCaster"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(NpcWorldPresenter.CanCastShadow(kind, 0, 1), Is.True);
+            Assert.That(NpcWorldPresenter.CanCastShadow(kind, 0, .5f), Is.False);
+            Assert.That(NpcWorldPresenter.CanCastShadow(kind, 1, 1), Is.False);
+            Assert.That(NpcWorldPresenter.CanCastShadow(kind, 2, 1), Is.False);
+        }
+
         [Test]
         public void WalkingAnimalClearanceEnclosesAllAuthoredLongitudinalBounds()
         {
@@ -25,6 +38,46 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(bounds.max.z, Is.LessThanOrEqualTo(shape.Forward + half), $"{kind} front LOD {lod}");
                 }
             }
+        }
+
+        static IEnumerable ResidentAndWorkerKinds()
+        {
+            foreach (NpcKind kind in System.Enum.GetValues(typeof(NpcKind)))
+                if (kind.Named() || kind.Worker()) yield return kind;
+        }
+
+        [TestCaseSource(nameof(ResidentAndWorkerKinds))]
+        public void SleeperSupportsTheHeadAboveThePillowAndRestsBothWrists(NpcKind kind)
+        {
+            var rig = new NpcRig(null);
+            try
+            {
+                var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 77);
+                var approach = new BlockPosition(2, 1, 3);
+                world.SetBlock(new BlockPosition(3, 1, 3), BlockRegistry.WoodenBed);
+                world.SetBlock(new BlockPosition(3, 1, 4), BlockRegistry.WoodenBedFoot);
+                var sleep = new NpcView(1, kind, approach, NpcAction.Sleep, 2, 0, 10, 0, furniture: 2);
+                for (int lod = 0; lod < 3; lod++)
+                {
+                    rig.SetModel(new NpcRigArt(kind, 0, lod));
+                    rig.UpdateView(sleep, 0, world);
+                    rig.Animate(1, 1);
+                    var bones = rig.Skin.bones;
+                    Assert.That(rig.HeadPosition.y, Is.GreaterThan(1f + 10.3f / 16), $"{kind} neck at LOD {lod}");
+                    foreach (var wrist in new[] { NpcRigArt.Joint.LeftWrist, NpcRigArt.Joint.RightWrist })
+                    {
+                        var hand = bones[(int)wrist];
+                        Assert.That(hand.position.y, Is.InRange(1.559f, 1.64f), $"{kind} {wrist} at LOD {lod}");
+                        Assert.That(Mathf.Abs(hand.position.x - 3.5f), Is.InRange(.19f, .394f));
+                    }
+                }
+                world.SetBlock(new BlockPosition(3, 1, 4), BlockRegistry.Air);
+                rig.UpdateView(sleep, 2, world);
+                rig.Animate(3, 1);
+                Assert.That(rig.Root.up.y, Is.GreaterThan(.99f));
+                Assert.That(rig.HeadPosition.y, Is.GreaterThan(2f));
+            }
+            finally { Object.Destroy(rig.Root.gameObject); }
         }
 
         [TestCase(NpcKind.Nell)]

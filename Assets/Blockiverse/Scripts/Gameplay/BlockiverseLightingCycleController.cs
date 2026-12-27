@@ -467,6 +467,7 @@ namespace Blockiverse.Gameplay
         static readonly int AirId = Shader.PropertyToID("_BlockiverseAir");
         static readonly int FreshwaterId = Shader.PropertyToID("_BlockiverseFreshwater");
         static readonly int BrineId = Shader.PropertyToID("_BlockiverseBrine");
+        static readonly int EyeWaterId = Shader.PropertyToID("_BlockiverseEyeWater");
 
         void OnDisable()
         {
@@ -475,6 +476,7 @@ namespace Blockiverse.Gameplay
             Shader.SetGlobalVector(AirId, Vector4.zero);
             Shader.SetGlobalVector(FreshwaterId, Vector4.zero);
             Shader.SetGlobalVector(BrineId, Vector4.zero);
+            Shader.SetGlobalVector(EyeWaterId, Vector4.zero);
         }
 
         // The single writer of RenderSettings.fog in the project. Weather and submersion both land
@@ -503,6 +505,7 @@ namespace Blockiverse.Gameplay
             Shader.SetGlobalVector(AirId, new Vector4(air.r, air.g, air.b, weatherFogDensity));
             Shader.SetGlobalVector(FreshwaterId, sample.WaterParameters(FluidFamily.Freshwater));
             Shader.SetGlobalVector(BrineId, sample.WaterParameters(FluidFamily.Brine));
+            Shader.SetGlobalVector(EyeWaterId, waterView != null ? waterView.EyeWaterParameters : Vector4.zero);
 
             if (submergedBlend <= 0.0f)
             {

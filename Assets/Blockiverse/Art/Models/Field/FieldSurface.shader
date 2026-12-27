@@ -113,5 +113,27 @@ Shader "Blockiverse/Field Surface"
             }
             ENDHLSL
         }
+        // Reuse URP's opaque caster on the existing shadow atlas. The presenter
+        // enables this for a small, distance-ranked set of nearby actors.
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                half _Exposure;
+                half _LocalPool;
+            CBUFFER_END
+            ENDHLSL
+        }
     }
 }
