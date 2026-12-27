@@ -56,6 +56,44 @@ records are local in `TestResults/Walkthrough44/ace699c1/`.
   a prototype and keeps the accessible Move action and backpack access.
   No headset timing, paired-device result or wearer acceptance is claimed.
 
+## R36 return trip follow-up
+
+The repaired dry route in `e9bc4b76` started beyond the starting region.
+Turning back exposed a much larger workload. The renderer kept drawing the
+starting region far beyond the radius used for streamed land. Older passes
+used different coordinates. They cannot establish when this cost began.
+
+The Review build `09e41000` includes the shared horizon from `5a67b964`.
+The ten-chunk radius now applies in all directions. At that radius the
+terrain fades into the existing fog colour between approximately 97 and
+137 blocks, allowing for the chunk diagonal. Nearby detail, the simulation,
+collision, save data and unstreamed worlds retain their previous behaviour.
+
+One unworn Quest 3 pair per build used fresh seed 6401, normal automatic
+resolution and no casting. From (456, 86) the walk went east to (510, 86)
+and the sprint to (574.8, 86). Each returned west and then repeated east.
+Each leg ran for 30 seconds. Compare the same leg across builds.
+
+| Return leg | App FPS before → after | GPU p95 ms | Median draw calls | Repeats per sampled second |
+| --- | --- | --- | --- | --- |
+| Walk | 67.89 → 71.91 | 15.19 → 9.97 | 1,885 → 492 | 7.32 → 0.55 |
+| Sprint | 67.22 → 71.86 | 16.65 → 10.34 | 1,979 → 458 | 7.83 → 1.28 |
+
+The new build passed all six legs at 71.86–72.00 FPS and 0.46–0.70%
+strictly over budget. No empty columns were reported. The original strict
+count is sensitive to clock rounding. Application intervals exceeding 1.5
+periods fell from 5.94% and 7.09% on the returns to 0.093% on each. The
+[diagnostic notes](../../scripts/diagnostics/README.md#matched-dry-routes)
+explain how CSV writes now occur after the timed legs.
+
+Each return still had one streak of nine repeated frames. The walk streak
+was in the first eligible window after the turn. The sprint streak was
+mid-leg. The repeat eastbound sprint logged 24 repeats in 29 samples,
+up from 17 in 28. Check the horizon and perceived motion during the worn
+review. Focused validation passed 36 EditMode tests, two rendered PlayMode
+tests and 15 offline evidence checks. The earlier full suite was on a
+different build.
+
 ## What to verify
 
 The checks below describe automated coverage and limits. Report results
@@ -99,7 +137,7 @@ establish physical acceptance.
 | R33 | 14 | Eliminate overlapping fixture surfaces at the tool rack. Check fixture geometry and art. | Confirm from oblique angles. |
 | R34 | 20,38 | Place fire audio above its logs and smooth obstruction. EnvironmentFeedback samples approach, return and obstruction. | Verify audible slope through a door and beside the fire. |
 | R35 | 61,66 | Attenuate by submerged path at the surface. WaterRendering checks transition, depth and seams. | Revisit path supports at fixed light. |
-| R36 | 01,59 | Add matched dry walk and sprint routes to Review. The original 107 s and 73 s windows had 10 and 36 repeats and included pauses or water. | New paired device measurements are outstanding. |
+| R36 | 01,59 | Add matched dry walk and sprint routes to Review. The original 107 s and 73 s windows had 10 and 36 repeats and included pauses or water. | [Both routes met the application thresholds](#r36-return-trip-follow-up). Confirm horizon and motion in the worn review. |
 | R37 | 36 | Initialize title only at noon. MenuFlow tests a saved world clock across reload. | Inspect title brightness. |
 | R38 | 02,09,10 | Lower the exterior ambient floor modestly. LightingCycle covers dusk and local lighting. | Keep paths and shores readable. |
 | R39 | 09,10 | Remove resin’s extra emission while preserving texture colour. Inspect surface-find mesh data. | Check ordinary night shading beside other finds. |
