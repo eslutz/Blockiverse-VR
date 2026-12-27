@@ -583,10 +583,19 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(items.IsVisible && items.AcceptsInput, Is.True);
             AssertTabRow(items.Root, "bv-close");
             var at = items.transform.position;
+            var size = items.Root.layout.size;
+            Rect tabs = PanelLayout.In(items.Root, items.Root.Q<Button>("bv-tab-craft"));
+            void SameFrame(VisualElement root)
+            {
+                Assert.That(root.layout.size, Is.EqualTo(size));
+                Assert.That(Vector2.Distance(PanelLayout.In(root, root.Q<Button>("bv-tab-craft")).position,
+                    tabs.position), Is.LessThan(.5f));
+            }
             Dispatch(items.Root.Q<Button>("bv-tab-craft"), NavigationSubmitEvent.GetPooled());
             yield return null;
             Assert.That(craft.IsVisible && craft.AcceptsInput, Is.True);
             Assert.That(craft.transform.position, Is.EqualTo(at));
+            SameFrame(craft.Root);
             AssertTabRow(craft.Root, "bv-crafting-close");
             sync.RecipePin.Clear();
             craft.Filter(CraftingStation.MendBench, true);
@@ -607,6 +616,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(shared.IsVisible && shared.AcceptsInput, Is.True);
             Assert.That(shared.transform.position, Is.EqualTo(at));
+            SameFrame(shared.Root);
             AssertTabRow(shared.Root, "bv-close");
             Dispatch(shared.Root.Q<Button>("bv-tab-craft"), NavigationSubmitEvent.GetPooled());
             yield return null;
@@ -1703,7 +1713,11 @@ namespace Blockiverse.Tests.PlayMode
                             yield return null;
                             Assert.That(choices.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
                             var row = creation.Root.Q("bv-row-game-mode");
-                            Assert.That(row.layout.width, Is.LessThanOrEqualTo(760.5f));
+                            Assert.That(row.layout.width, Is.LessThanOrEqualTo(660.5f));
+                            Assert.That(creation.Root.Q("bv-size"), Is.Null);
+                            Assert.That(more.layout.width, Is.LessThan(row.layout.width));
+                            Assert.That(creation.Root.Q("bv-name-label").parent, Is.SameAs(creation.Root.Q("bv-name-field").parent));
+                            Assert.That(creation.Root.Q("bv-seed-label").parent, Is.SameAs(creation.Root.Q("bv-seed-field").parent));
                             var back = row.Q<Button>("bv-game-mode-back");
                             var next = row.Q<Button>("bv-game-mode-next");
                             Rect Bounds(VisualElement part) => PanelLayout.In(row, part);

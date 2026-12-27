@@ -161,6 +161,8 @@ namespace Blockiverse.UI
             if (c.Actor is { } actor)
             {
                 var spec = NpcCatalog.Get(actor.Kind);
+                if (aim.Decision.Trigger == UseVerb.Visit && aim.Decision.Hint == UseHint.Sleeping)
+                    return UiText.Get("ui.aim.pair", ("name", spec.Name), ("detail", Hint(UseHint.Sleeping)));
                 return actor.Kind.Hostile()
                     ? UiText.Get("ui.aim.health", ("name", spec.Name), ("current", actor.Hp),
                         ("maximum", spec.Health)) : spec.Name;
@@ -270,6 +272,15 @@ namespace Blockiverse.UI
                     _ => UiText.Get("ui.aim.mallet")
                 };
             }
+            if (hint == UseHint.Working && aim.Context.Actor is { Action: NpcAction.Work } worker)
+                return worker.Kind switch
+                {
+                    NpcKind.Lamptender => UiText.Get("ui.hint.check_lamp"),
+                    NpcKind.Mason => UiText.Get("ui.hint.cut_stone"),
+                    NpcKind.Archivist => UiText.Get("ui.hint.draw_routes"),
+                    NpcKind.Salvager => UiText.Get("ui.hint.sort_rubble"),
+                    _ => Hint(hint)
+                };
             if (hint != UseHint.None) return Hint(hint);
             if (aim.Context.CannotMine) return MiningRequirement(aim);
             return UiText.Get(aim.Context.Resting ? "ui.aim.stand" : "ui.aim.unknown");

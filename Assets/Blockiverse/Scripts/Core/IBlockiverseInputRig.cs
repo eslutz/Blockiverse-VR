@@ -15,6 +15,13 @@ namespace Blockiverse.Core
         void SetWorldPanelAccess(bool left, bool right, Collider surface = null);
     }
 
+    // Both tracked rays may edit their own belt choices only inside Equip.
+    public interface IEquipPointers
+    {
+        BlockiverseControllerRole PointerHand { get; }
+        void SetEquipPointers(bool active);
+    }
+
     public interface IControllerContext
     {
         bool CanStartFlight { get; }

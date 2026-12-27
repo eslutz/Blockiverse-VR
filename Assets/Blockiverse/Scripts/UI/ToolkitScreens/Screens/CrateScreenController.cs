@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 namespace Blockiverse.UI
 {
     [UiToolkitScreen(MenuActions.StationCrateScreen, "Assets/Blockiverse/UI/Documents/CrateScreen.uxml",
-        1000, 1000, UiToolkitPlacementProfile.Menu)]
+        PackScreenController.Width, PackScreenController.Height, UiToolkitPlacementProfile.Menu)]
     public sealed class CrateScreenController : PackScreenController
     {
         static class Keys

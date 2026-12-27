@@ -24,6 +24,7 @@ namespace Blockiverse.VR
             public bool Ready;
             public FoodApproach Approach;
             public int HeldSlot;
+            public int StairFacing;
             public ulong InventoryRevision;
             public readonly PointerReticle Reticle = new();
             BlockId cachedBlock;
@@ -189,7 +190,15 @@ namespace Blockiverse.VR
             if (actor.HasValue || site != UseVerb.None) hasUse = false;
             aim.Normal = useHit.normal;
             if (hasUse && fluid && !useSurface) trace.FollowSurface(useHit);
-            var placement = hasUse ? interactionController.ResolvePlacementPosition(target, aim.Normal) : default;
+            // The same resolved cell and facing drive the preview and transaction.
+            var selected = survival ? survivalSync.EquippedPlacementBlock : interactionController.SelectedBlock;
+            bool stair = selected.HasValue && BlockState.IsStair(selected.Value);
+            if (stair)
+                hand.StairFacing = BlockState.StairFacing(path.direction.x, path.direction.z, hand.StairFacing);
+            int placementState = stair ? hand.StairFacing : 0;
+            var placement = hasUse ? interactionController.ResolveStairPlacement(target, aim.Normal,
+                selected ?? BlockRegistry.Air, ref placementState) : default;
+            aim.PlacementState = placementState;
             if (survival)
             {
                 hand.HeldSlot = survivalSync.HandSlot(role == Role.Left);

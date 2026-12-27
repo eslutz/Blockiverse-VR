@@ -131,7 +131,22 @@ namespace Blockiverse.UI
             ResolveReferences();
             Wire();
             RefreshSaveList();
+            if (menuController != null && menuController.IsActiveScreen(MenuActions.TitleScreen))
+                SetTitleBackdropTime();
             ApplyTitleMenuPose();
+        }
+
+        // Set the title mini-world once. A pose refresh must never touch time.
+        // ResetForWorld reinstates dawn, then an existing world's saved calendar
+        // overrides that phase. Neither path inherits this temporary offset.
+        void SetTitleBackdropTime()
+        {
+            if (worldManager == null || HasActiveSession || menuController == null ||
+                menuController.IsMultiplayerSessionLive || worldManager.WorldTimeClock == null)
+                return;
+
+            const float noon = .25f;
+            worldManager.WorldTimeClock.SetNormalizedTime(noon);
         }
 
         // Title-state menus are fixtures of the mini-world: pinned at a spawn-relative pose that
@@ -291,6 +306,7 @@ namespace Blockiverse.UI
                 try
                 {
                     worldManager.InitializeDefaultWorld();
+                    SetTitleBackdropTime();
                 }
                 catch (Exception exception)
                 {

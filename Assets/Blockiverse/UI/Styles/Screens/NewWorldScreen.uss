@@ -11,7 +11,7 @@
 .nw-screen .nw-actions,
 .nw-screen .hs-screen__footer {
     width: 100%;
-    max-width: var(--hs-form-width);
+    max-width: 660px;
     align-self: center;
 }
 
@@ -35,6 +35,20 @@
     width: 72px;
     flex-shrink: 0;
     -unity-text-align: middle-center;
+}
+
+.nw-toggle {
+    width: 300px;
+    max-width: 100%;
+    align-self: center;
+    margin-top: var(--hs-space-2);
+    margin-bottom: var(--hs-space-2);
+}
+
+.nw-row__field {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
 }
 
 .nw-row__value {

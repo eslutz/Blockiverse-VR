@@ -203,6 +203,138 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest, Timeout(300000)]
+        public IEnumerator PackDragMovesOneStackAndCancelsReleaseOutsideTheGrid() =>
+            WithTrackedHands(false, Role.Right, true, PackDrag, platform: true);
+
+        IEnumerator PackDrag(CardVisit right, XRController other)
+        {
+            var bag = Find<InventoryScreenController>();
+            var supplies = new Inventory(ItemRegistry.Default);
+            var stack = new ItemStack(ItemId.WorkPlank, 4);
+            supplies.SetSlot(1, stack);
+            supplies.Equip(false, 1);
+            right.Sync.RestoreLocalInventory(supplies, 1);
+            right.Menu.OpenInventoryScreen();
+            yield return Until(() => bag.AcceptsInput, () => "Pack ready");
+            var hand = OtherHand(right, other);
+            IEnumerator Move(CardVisit user, string source, string target)
+            {
+                yield return PointAt(user, bag, bag.Root.Q(source));
+                Press(user.Trigger);
+                yield return null;
+                yield return null;
+                yield return Sweep(user, user.Ray.rayOriginTransform ?? user.Ray.transform, CentreInWorld(bag, bag.Root.Q(target)));
+                Assert.That(bag.Root.Q("bv-dragged").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(right.Sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(4));
+                Release(user.Trigger);
+                yield return null;
+                yield return null;
+                Assert.That(bag.Root.Q("bv-dragged").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            }
+
+            yield return Move(right, "bv-slot-2", "bv-pack-slot-10");
+            Assert.That(right.Sync.LocalInventory.GetSlot(1).IsEmpty, Is.True);
+            Assert.That(right.Sync.LocalInventory.GetSlot(19), Is.EqualTo(stack));
+            Assert.That(right.Sync.HandSlot(false), Is.EqualTo(-1));
+            yield return Move(hand, "bv-pack-slot-10", "bv-close");
+            Assert.That(bag.AcceptsInput, Is.True);
+            Assert.That(right.Sync.LocalInventory.GetSlot(19), Is.EqualTo(stack));
+            yield return Move(hand, "bv-pack-slot-10", "bv-slot-8");
+            Assert.That(right.Sync.LocalInventory.GetSlot(19).IsEmpty, Is.True);
+            Assert.That(right.Sync.LocalInventory.GetSlot(7), Is.EqualTo(stack));
+            Assert.That(right.Sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(4));
+
+            // A perfectly valid destination must still cancel if the dragging
+            // controller disappears before release and returns holding the trigger.
+            yield return PointAt(hand, bag, bag.Root.Q("bv-slot-8"));
+            Press(hand.Trigger);
+            yield return null;
+            yield return null;
+            yield return Sweep(hand, hand.Ray.rayOriginTransform ?? hand.Ray.transform,
+                CentreInWorld(bag, bag.Root.Q("bv-pack-slot-10")));
+            Assert.That(bag.Root.Q("bv-dragged").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Release(other.isTracked);
+            InputState.Change(other.trackingState, 0);
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.That(bag.Root.Q("bv-dragged").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Press(other.isTracked);
+            InputState.Change(other.trackingState, 3);
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.That(right.Rig.CanUseHand(Role.Left), Is.False);
+            Release(hand.Trigger);
+            yield return Until(() => right.Rig.CanUseHand(Role.Left), () => "rearmed after a canceled drag");
+            Assert.That(right.Sync.LocalInventory.GetSlot(7), Is.EqualTo(stack));
+            Assert.That(right.Sync.LocalInventory.GetSlot(19).IsEmpty, Is.True);
+            Assert.That(right.Sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(4));
+            yield return PointAndClick(right, bag, "bv-close");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator PackEquipStagesBothRaysAndCancelsWhenTheSpareLosesTracking() =>
+            WithTrackedHands(false, Role.Right, true, EquipRays, platform: true);
+
+        IEnumerator EquipRays(CardVisit right, XRController other)
+        {
+            var left = OtherHand(right, other);
+            var rig = right.Rig;
+            var bag = Find<InventoryScreenController>();
+            var supplies = new Inventory(ItemRegistry.Default);
+            for (int i = 0; i < 4; ++i) supplies.SetSlot(i, new ItemStack(ItemId.WorkPlank, i + 1));
+            supplies.Equip(true, 0);
+            supplies.Equip(false, 1);
+            right.Sync.RestoreLocalInventory(supplies, 1);
+            right.Menu.OpenInventoryScreen();
+            yield return Until(() => bag.AcceptsInput, () => "Pack ready");
+            var inventory = right.Sync.LocalInventory;
+            ulong revision = inventory.Revision;
+            (int, int) Hands() => (right.Sync.HandSlot(true), right.Sync.HandSlot(false));
+            IEnumerator Tap(CardVisit hand, string target)
+            {
+                yield return PointAt(hand, bag, bag.Root.Q(target), dualEquip: true);
+                Press(hand.Trigger);
+                yield return null;
+                yield return null;
+                Release(hand.Trigger);
+                for (int i = 0; i < 3; ++i) yield return null;
+            }
+            yield return PointAndClick(right, bag, "bv-equip");
+            yield return Tap(left, "bv-slot-3");
+            yield return Tap(right, "bv-slot-4");
+            Assert.That(Hands(), Is.EqualTo((0, 1)));
+            Assert.That(rig.PointerHand, Is.EqualTo(Role.Right));
+            yield return Tap(left, "bv-confirm-transfer");
+            Assert.That(Hands(), Is.EqualTo((0, 1)), "Only the owner can click Done.");
+            // Park the spare on its preview slot. Two overlaid identical
+            // discs at Done cannot be separated by the per-eye pixel test.
+            yield return PointAt(left, bag, bag.Root.Q("bv-slot-3"), dualEquip: true);
+            yield return Tap(right, "bv-confirm-transfer");
+            Assert.That(Hands(), Is.EqualTo((2, 3)));
+            Assert.That(rig.CanPoint(Role.Left), Is.False);
+            Assert.That(rig.CanPoint(Role.Right), Is.True);
+            Assert.That(inventory.Revision, Is.EqualTo(revision));
+
+            yield return PointAndClick(right, bag, "bv-equip");
+            yield return Tap(left, "bv-slot-1");
+            yield return PointAt(left, bag, bag.Root.Q("bv-slot-2"), dualEquip: true);
+            Press(left.Trigger);
+            yield return null;
+            yield return null;
+            Release(other.isTracked);
+            InputState.Change(other.trackingState, 0);
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.That(bag.Root.Q("bv-hand-choices").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Press(other.isTracked);
+            InputState.Change(other.trackingState, 3);
+            for (int i = 0; i < 3; i++) yield return null;
+            Assert.That(rig.CanPoint(Role.Left), Is.False);
+            Release(left.Trigger);
+            yield return Until(() => rig.CanPoint(Role.Right) && rig.CanUseHand(Role.Left), () => "rearmed after release");
+            Assert.That(rig.CanPoint(Role.Left), Is.False);
+            Assert.That(Hands(), Is.EqualTo((2, 3)));
+            yield return PointAndClick(right, bag, "bv-close");
+        }
+
+        [UnityTest, Timeout(300000)]
         public IEnumerator SurvivalActionCountsWithRealTriggerAndStickInput() =>
             WithTrackedHands(false, Role.Right, true, SurvivalActions, platform: true);
 

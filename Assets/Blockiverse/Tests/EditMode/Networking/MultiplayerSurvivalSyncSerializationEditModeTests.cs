@@ -115,6 +115,15 @@ namespace Blockiverse.Tests.Networking.EditMode
                 Receive(4, 2, -1, 1);
                 Assert.That(sync.FocusedSlot, Is.EqualTo(4), "Keep a selected belt cell as a backpack transfer fills it.");
                 Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.WorkPlank));
+
+                Assert.That(sync.TryEquipPair(sync.LocalInventory.Revision, sync.HandSlot(true),
+                    sync.HandSlot(false), 1, 2), Is.True);
+                Receive(4, 2, -1, 4);
+                Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((1, 2)));
+                source.SetSlot(left ? 1 : 2, new ItemStack(ItemId.BerryCluster, 1));
+                Receive(5, 2, -1, 4);
+                Assert.That(sync.HandSlot(left), Is.EqualTo(-1));
+                Assert.That(sync.HandSlot(!left), Is.EqualTo(4), "A stale pair cannot replay only one hand.");
             }
             finally { Object.DestroyImmediate(root); }
         }
@@ -1111,6 +1120,58 @@ namespace Blockiverse.Tests.Networking.EditMode
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StairCraftPlacementRejectionAndHarvestConserveStack(bool stone)
+        {
+            var root = new GameObject("Stair authority");
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(width: 8, height: 8, depth: 8,
+                    chunkSize: 2, seed: 47, groundHeight: 1);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    world, CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var chunks = root.AddComponent<MultiplayerChunkAuthoritySync>();
+                chunks.Configure(null, manager);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, chunks, manager);
+                var item = stone ? ItemId.CutstoneStairs : ItemId.WoodenStairs;
+                var block = stone ? BlockRegistry.CutstoneStairs : BlockRegistry.WoodenStairs;
+                var materials = stone ? ItemId.CutstoneBlock : ItemId.WorkPlank;
+                var inventory = sync.LocalInventory;
+                inventory.SetSlot(0, new ItemStack(materials, 3));
+                Assert.That(CraftingRecipeBook.Default.TryGetByOutput(item, out var recipe));
+                Assert.That(CraftingService.TryCraft(inventory, recipe, CraftingStation.BuildTable).Succeeded);
+                Assert.That(inventory.CountOf(materials), Is.Zero);
+                Assert.That(inventory.CountOf(item), Is.EqualTo(4));
+                int slot = inventory.FindFirstSlot(item);
+                var cell = new BlockPosition(2, 1, 2);
+                Assert.That(sync.TrySubmitPlace(cell, out _, slot, 9).Accepted, Is.False);
+                Assert.That(inventory.CountOf(item), Is.EqualTo(4));
+                Assert.That(sync.TrySubmitPlace(cell, out _, slot, 2).Accepted);
+                Assert.That(sync.TrySubmitPlace(cell, out _, slot, 6).Accepted, Is.False);
+                Assert.That(inventory.CountOf(item), Is.EqualTo(3));
+                Assert.That(world.GetBlock(cell), Is.EqualTo(block));
+                Assert.That(world.GetBlockState(cell), Is.EqualTo(2));
+                var tool = new ItemStack(stone ? ItemId.FlintMallet : ItemId.FlintAxe, 1).WithDurability(40);
+                var harvested = sync.TrySubmitHarvest(cell, tool, out _);
+                Assert.That(harvested.Accepted, Is.True, harvested.FailureReason.ToString());
+                Assert.That(inventory.CountOf(item), Is.EqualTo(4));
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(world.GetBlockState(cell), Is.Zero);
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                GameObject sun = GameObject.Find(BlockiverseLightingRuntime.SunObjectName);
+                if (sun != null) Object.DestroyImmediate(sun);
+            }
+        }
+
         [Test]
         public void HostPlaceRejectsEquippedSlotOutsideHotbar()
         {
@@ -1147,7 +1208,7 @@ namespace Blockiverse.Tests.Networking.EditMode
 
                 var result = (SurvivalCommandResult)processPlace.Invoke(
                     sync,
-                    new object[] { NetworkManager.ServerClientId, 41u, target, backpackSlot, false, false });
+                    new object[] { NetworkManager.ServerClientId, 41u, target, backpackSlot, false, false, 0 });
 
                 Assert.That(result.Accepted, Is.False);
                 Assert.That(result.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.NotPlaceable));

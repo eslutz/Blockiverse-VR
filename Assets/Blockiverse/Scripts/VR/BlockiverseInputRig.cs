@@ -441,6 +441,9 @@ namespace Blockiverse.VR
                 return;
             UpdateHandEligibility();
             UpdatePointerFocus();
+#if UNITY_EDITOR || DEBUG
+            TracePointerState();
+#endif
             if (sharedPanel != null) ApplyRayMasks();
             UpdateStickInput();
             WireGaitMoveIntent();

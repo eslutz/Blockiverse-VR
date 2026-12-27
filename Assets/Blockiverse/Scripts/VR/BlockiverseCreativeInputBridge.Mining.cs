@@ -183,6 +183,27 @@ namespace Blockiverse.VR
             return true;
         }
 
+        // Only turn on entry, never while seated or on a bed. A fixed cardinal
+        // order breaks ties between tables, independent of the approach angle.
+        Vector3 TableDirection(BlockPosition seat)
+        {
+            if (interactionController == null || survivalSync.LocalSeat == null) return default;
+            for (int distance = 1; distance <= 2; distance++)
+                for (int side = 0; side < 4; side++)
+                {
+                    int x = side == 0 ? 1 : side == 1 ? -1 : 0;
+                    int z = side == 2 ? 1 : side == 3 ? -1 : 0;
+                    var point = new BlockPosition(seat.X + x * distance, seat.Y, seat.Z + z * distance);
+                    if (!interactionController.TryGetBlock(point, out var block)) continue;
+                    if (block != BlockRegistry.Table && block != BlockRegistry.BuildTable) continue;
+                    if (distance == 2 && (!interactionController.TryGetBlock(
+                        new BlockPosition(seat.X + x, seat.Y, seat.Z + z), out var between) ||
+                        between != BlockRegistry.Air)) continue;
+                    return new Vector3(x, 0, z);
+                }
+            return default;
+        }
+
         void UpdateSeat()
         {
             if (inputRig == null) return;
@@ -198,7 +219,7 @@ namespace Blockiverse.VR
                 inputRig.SetSeated(false);
                 return;
             }
-            if (occupiedSeat != seat && inputRig.TrySetSeatPose(seat.Value, true))
+            if (occupiedSeat != seat && inputRig.TrySetSeatPose(seat.Value, true, TableDirection(seat.Value)))
                 occupiedSeat = seat;
         }
     }

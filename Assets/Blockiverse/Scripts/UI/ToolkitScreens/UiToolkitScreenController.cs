@@ -40,6 +40,7 @@ namespace Blockiverse.UI
         [SerializeField] UiToolkitMenuHost host;
         bool visible;
         bool acceptsInput;
+        uint revokedClicks;
         bool darkJournal;
         JournalSlotNames slotNames;
 
@@ -256,11 +257,35 @@ namespace Blockiverse.UI
             if (panelCollider != null) panelCollider.enabled = enabledNow;
         }
 
+        protected virtual void OnInputRevoked() { }
+
+        void ReleaseCapturedPointers()
+        {
+            OnInputRevoked();
+            if (documentRoot?.panel is not { } panel) return;
+            // A panel can contain several UIDocuments. Only release pointers
+            // which belong to this document, including ScrollView internals.
+            for (int id = 0; id < PointerId.maxPointers; ++id)
+            {
+                if (panel.GetCapturingElement(id) is not VisualElement owner ||
+                    owner != documentRoot && !documentRoot.Contains(owner)) continue;
+#if UNITY_EDITOR || DEBUG
+                PointerDiagnostics.Surface("revoke", ScreenId, id, owner);
+#endif
+                // Click can arrive later than CaptureOut, even on a reused
+                // document. Only a new down on this pointer can rearm it.
+                revokedClicks |= 1u << id;
+                owner.ReleasePointer(id);
+            }
+        }
+
         public void SetVisible(bool value, bool acceptsInputNow)
         {
             bool wasVisible = visible;
+            bool revoke = acceptsInput && !(acceptsInputNow && value);
             visible = value;
             acceptsInput = acceptsInputNow && value;
+            if (revoke) ReleaseCapturedPointers();
             if (!acceptsInput)
             {
                 if (MenuController != null) MenuController.Scroll.Clear(this);
@@ -469,9 +494,19 @@ namespace Blockiverse.UI
 
         void OnControlEnter(PointerEnterEvent evt) => Contact(evt.target as VisualElement, false);
         void OnControlLeave(PointerLeaveEvent evt) => Contact(evt.target as VisualElement, false);
+        void RearmClick(PointerDownEvent evt)
+        {
+            if (acceptsInput && evt.pointerId >= 0) revokedClicks &= ~(1u << evt.pointerId);
+        }
+
         void OnControlClick(ClickEvent evt)
         {
             if (evt.pointerId < 0) return;
+            if ((revokedClicks & 1u << evt.pointerId) != 0)
+            {
+                evt.StopImmediatePropagation();
+                return;
+            }
             var target = evt.target as VisualElement;
             while (target != null && !IsControl(target)) target = target.parent;
             Contact(target, true);
@@ -506,6 +541,7 @@ namespace Blockiverse.UI
             documentRoot.RegisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<PointerEnterEvent>(OnControlEnter, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<PointerLeaveEvent>(OnControlLeave, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<PointerDownEvent>(RearmClick, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<ClickEvent>(OnControlClick, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<FocusInEvent>(OnFieldFocusIn);
             documentRoot.RegisterCallback<FocusOutEvent>(OnFieldFocusOut);
@@ -553,6 +589,7 @@ namespace Blockiverse.UI
             UnbindInputSurfaces();
             if (documentRoot != null)
             {
+                ReleaseCapturedPointers();
                 if (MenuController != null) MenuController.Scroll.Clear(this);
 #if UNITY_EDITOR || DEBUG
                 documentRoot.UnregisterCallback<PointerDownEvent>(TraceDown, TrickleDown.TrickleDown);
@@ -562,6 +599,7 @@ namespace Blockiverse.UI
                 documentRoot.UnregisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<PointerEnterEvent>(OnControlEnter, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<PointerLeaveEvent>(OnControlLeave, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<PointerDownEvent>(RearmClick, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<ClickEvent>(OnControlClick, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
                 documentRoot.UnregisterCallback<FocusInEvent>(OnFieldFocusIn);

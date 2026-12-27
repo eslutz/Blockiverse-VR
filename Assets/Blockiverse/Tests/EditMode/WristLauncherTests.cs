@@ -43,6 +43,25 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menu.CanPoint(Role.Left, a) || menu.CanPoint(Role.Right, b), Is.False);
         }
 
+        [TestCase(Role.Left)]
+        [TestCase(Role.Right)]
+        public void TurnStickDismissesAnyGlanceUntilANewGesture(Role hand)
+        {
+            var menu = new WristLauncher();
+            WristHand left = Hand(Role.Left, hand == Role.Left), right = Hand(Role.Right, hand == Role.Right);
+            bool Tick(float now, bool click = false) =>
+                menu.Tick(now, Head, left, right, false, false, hand, click, 1);
+            Tick(0);
+            Assert.That(Tick(.3f), Is.True);
+            Assert.That(Tick(.4f, true), Is.False);
+            Assert.That(menu.Open, Is.False);
+            Tick(.5f);
+            Assert.That(Tick(1), Is.False);
+            menu.Tick(2, Head, Hand(Role.Left, false), Hand(Role.Right, false), false, false, hand, false, 1);
+            Tick(3);
+            Assert.That(Tick(3.4f), Is.True);
+        }
+
         [Test]
         public void NoSummonFromGlanceAloneOrWhileEitherHandWorks()
         {

@@ -113,7 +113,7 @@ namespace Blockiverse.Core
             bool working = left.Working || right.Working;
             if (Open)
             {
-                if (click && InFront) { Close(); return false; }
+                if (click) { Close(); return false; }
                 var direction = Anchor.position - head.position;
                 if (Vector3.Dot(head.forward, direction.normalized) < Away)
                 {
@@ -121,7 +121,7 @@ namespace Blockiverse.Core
                     if (now - awaySince >= DismissSeconds) { Close(); return false; }
                 }
                 else awaySince = -1;
-                if (!click) return false;
+                return false;
             }
 
             bool l = leftGlance.Ready(now, head, left, working);

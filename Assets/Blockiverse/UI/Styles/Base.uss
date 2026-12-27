@@ -766,6 +766,16 @@
     border-bottom-width: 2px;
     border-color: var(--hs-line);
 }
+.pack-heading .hs-tabs {
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin-left: 0;
+}
+.pack-heading .pack-title {
+    flex-grow: 1;
+    min-width: 0;
+    white-space: normal;
+}
 .pack-title {
     font-size: var(--hs-type-heading);
     -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");

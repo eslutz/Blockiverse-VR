@@ -348,6 +348,74 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void EquipPreviewsBothHandsAndPublishesOnePairOnlyOnDone()
+        {
+            var sync = CreateSurvivalSync();
+            var bag = sync.LocalInventory;
+            for (int i = 0; i < 4; i++) bag.SetSlot(i, new ItemStack(ItemId.WorkPlank, 1 + i));
+            sync.EquipHand(true, 0);
+            sync.EquipHand(false, 1);
+            var controller = CreateAttachedController(out var root);
+            controller.ConfigureSurvivalSync(sync);
+            int changed = 0;
+            sync.LocalHotbarSelectionChanged += () => changed++;
+
+            controller.ClickSlot(3);
+            controller.BeginEquip();
+            controller.PreviewHand(true, 2);
+            controller.PreviewHand(false, 3);
+            Assert.That(root.Q<Label>("bv-left-choice").text, Does.Contain("Work Plank"));
+            Assert.That(sync.HandSlot(true), Is.EqualTo(0));
+            Assert.That(sync.HandSlot(false), Is.EqualTo(1));
+            Assert.That(changed, Is.Zero);
+            controller.CancelTransfer();
+            Assert.That(changed, Is.Zero);
+
+            controller.BeginEquip();
+            controller.PreviewHand(true, 2);
+            controller.ConfirmTransfer();
+            Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((2, 1)));
+            Assert.That(changed, Is.EqualTo(1));
+            controller.BeginEquip();
+            controller.PreviewHand(true, 1);
+            controller.PreviewHand(false, 2);
+            controller.ConfirmTransfer();
+            Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((1, 2)));
+            Assert.That(changed, Is.EqualTo(2));
+            Assert.That(sync.TryEquipPair(bag.Revision, 1, 2, 0, 0), Is.False);
+            Assert.That(sync.TryEquipPair(bag.Revision, 1, 2, 3, 10), Is.False);
+            controller.BeginEquip();
+            controller.PreviewHand(false, 3);
+            bag.ClearSlot(3);
+            controller.ConfirmTransfer();
+            Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((1, 2)));
+            Assert.That(changed, Is.EqualTo(2));
+        }
+
+        [TestCase(1, 0)]
+        [TestCase(2, 1)]
+        [TestCase(3, 1)]
+        [TestCase(4, 2)]
+        [TestCase(5, 2)]
+        [TestCase(ItemRegistry.BlockStackSize, ItemRegistry.BlockStackSize / 2)]
+        public void SplittingStartsAtHalfAndCannotEmptyTheSource(int total, int half)
+        {
+            var sync = CreateSurvivalSync();
+            sync.LocalInventory.SetSlot(3, new ItemStack(ItemId.WorkPlank, total));
+            var controller = CreateAttachedController(out var root);
+            controller.ConfigureSurvivalSync(sync);
+            controller.ClickSlot(3);
+            Assert.That(root.Q<Button>("bv-split").enabledSelf, Is.EqualTo(total > 1));
+            controller.BeginSplit();
+            var amount = root.Q<Label>("bv-quantity");
+            Assert.That(amount.text, Is.EqualTo(half == 0 ? string.Empty : $"{half} / {total}"));
+            controller.Adjust(int.MaxValue);
+            Assert.That(amount.text, Is.EqualTo(half == 0 ? string.Empty : $"{total - 1} / {total}"));
+            controller.CancelTransfer();
+            Assert.That(sync.LocalInventory.GetSlot(3).Count, Is.EqualTo(total));
+        }
+
+        [Test]
         public void DropPreviewResetsOnCancelReplacementAndEmptySelection()
         {
             var sync = CreateSurvivalSync();
@@ -377,7 +445,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(confirm.enabledSelf, Is.False);
             Assert.That(confirm.text, Is.Empty);
             Assert.That(root.Q<Label>("bv-quantity").text, Is.Empty);
-            foreach (var name in new[] { "bv-drop", "bv-split", "bv-move", "bv-equip-left", "bv-equip-right" })
+            foreach (var name in new[] { "bv-drop", "bv-split", "bv-move", "bv-equip", "bv-equip-left", "bv-equip-right" })
                 Assert.That(root.Q<Button>(name).enabledSelf, Is.False, name);
         }
 

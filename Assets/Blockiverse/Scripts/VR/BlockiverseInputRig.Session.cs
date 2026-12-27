@@ -70,6 +70,11 @@ namespace Blockiverse.VR
                 return;
 
             InputSuspended = true;
+            SetEquipPointers(false);
+            lostAt = -1;
+#if UNITY_EDITOR || DEBUG
+            TracePointerState();
+#endif
             leftControllerHaptics?.StopActiveImpulse();
             rightControllerHaptics?.StopActiveImpulse();
             ResetControllerState();

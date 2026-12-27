@@ -8,6 +8,7 @@ namespace Blockiverse.UI
     // replaces Shared and does not offer a route into another player's storage.
     public abstract class PackScreenController : UiToolkitScreenController
     {
+        public const int Width = 1000, Height = 1000;
         ToggleButtonGroup tabs;
         Button items, craft, shared;
         protected virtual bool ShowTabs => true;

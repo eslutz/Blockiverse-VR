@@ -655,6 +655,8 @@ namespace Blockiverse.Networking
                 content = stack.ContentId;
             }
 
+            public bool SharesGeneration(HandIntent other) => generation != 0 && generation == other.generation;
+
             public bool Apply(Inventory bag, bool left, ulong acknowledged)
             {
                 if (generation <= acknowledged) return false;
@@ -793,6 +795,29 @@ namespace Blockiverse.Networking
         {
             selectedHotbarSlotIndex = Math.Max(0, FocusedSlot);
             LocalHotbarSelectionChanged?.Invoke();
+        }
+
+        // Equip mode previews both references without changing either one.
+        // Commit one generation, so a guest cannot publish a half-edited pair.
+        public bool TryEquipPair(ulong revision, int previousLeft, int previousRight, int left, int right)
+        {
+            var bag = LocalInventory;
+            var pair = new HandSelection(EquipmentRevision, SelectionGeneration, left, right);
+            if (!Capabilities.HasInventory || bag.Revision != revision ||
+                HandSlot(true) != previousLeft || HandSlot(false) != previousRight ||
+                !pair.ValidSlots(bag.HotbarSlotCount) ||
+                left != previousLeft && left >= 0 && bag.GetSlot(left).IsEmpty ||
+                right != previousRight && right >= 0 && bag.GetSlot(right).IsEmpty) return false;
+
+            bag.RestoreHands(left, right);
+            if (HasHostInventorySnapshotForSession)
+            {
+                ++SelectionGeneration;
+                if (left != previousLeft) pendingLeft = new HandIntent(SelectionGeneration, bag, left);
+                if (right != previousRight) pendingRight = new HandIntent(SelectionGeneration, bag, right);
+            }
+            RefreshHandSelection();
+            return true;
         }
 
         public void EquipHand(bool left, int slot)
@@ -1384,7 +1409,8 @@ namespace Blockiverse.Networking
         public SurvivalCommandResult TrySubmitPlace(
             BlockPosition position,
             out bool requestSentToHost,
-            int equippedSlotIndex = -1)
+            int equippedSlotIndex = -1,
+            int placementState = 0)
         {
             requestSentToHost = false;
 
@@ -1399,7 +1425,7 @@ namespace Blockiverse.Networking
                 }
 
                 uint requestId = AllocateCommandRequestId();
-                if (!SendPlaceCommandRequest(requestId, position, equippedSlotIndex, ResolveLocalCrouchActive()))
+                if (!SendPlaceCommandRequest(requestId, position, equippedSlotIndex, ResolveLocalCrouchActive(), placementState))
                 {
                     requestSentToHost = false;
                     return RejectPendingCommandLimit(SurvivalCommandKind.PlaceBlock, requestId);
@@ -1417,7 +1443,7 @@ namespace Blockiverse.Networking
                     position,
                     equippedSlotIndex,
                     sendResponse: false,
-                    requesterCrouching: ResolveLocalCrouchActive()),
+                    requesterCrouching: ResolveLocalCrouchActive(), placementState),
                 position);
         }
 
@@ -1815,13 +1841,13 @@ namespace Blockiverse.Networking
             BlockPosition targetPosition,
             bool requesterCrouching,
             bool sendResponse,
-            out SurvivalCommandResult result)
+            out SurvivalCommandResult result, BlockId block = default, int state = 0)
         {
             result = default;
 
             // Residents and creatures block placement as players do. Without this the
             // simulation removes a swimmer or flier inside the new block, or relocates a resident.
-            if (!IsBlockOccupiedByPlayer(targetPosition, clientId, requesterCrouching) &&
+            if (!IsBlockOccupiedByPlayer(targetPosition, clientId, requesterCrouching, null, block, state) &&
                 population?.ActorOccupies(targetPosition) != true)
                 return false;
 
@@ -1833,8 +1859,8 @@ namespace Blockiverse.Networking
             return true;
         }
 
-        internal bool AnyPlayerOccupies(BlockPosition position) =>
-            IsBlockOccupiedByPlayer(position, ResolveLocalClientId(), ResolveLocalCrouchActive());
+        internal bool AnyPlayerOccupies(BlockPosition position, BlockId block = default, int state = 0) =>
+            IsBlockOccupiedByPlayer(position, ResolveLocalClientId(), ResolveLocalCrouchActive(), null, block, state);
 
         // Spawned player objects are present on guests too. Use the accepted
         // remote pose, not interpolation, throughout preview and release.
@@ -1853,7 +1879,7 @@ namespace Blockiverse.Networking
         }
 
         bool IsBlockOccupiedByPlayer(BlockPosition targetPosition, ulong fallbackClientId, bool fallbackCrouching,
-            ulong? exceptPlayer = null)
+            ulong? exceptPlayer = null, BlockId block = default, int state = 0)
         {
             foreach (var pair in seatExits)
                 if (pair.Key != exceptPlayer && pair.Value.Occupies(targetPosition)) return true;
@@ -1876,7 +1902,7 @@ namespace Blockiverse.Networking
                     continue;
                 bool crouching = clientId == fallbackClientId ? fallbackCrouching :
                     TryResolveKnownClientCrouch(clientId, out bool knownCrouching) && knownCrouching;
-                if (rig.RemoteBodyOccupies(targetPosition, crouching)) return true;
+                if (rig.RemoteCapsule(crouching)?.Intersects(targetPosition, block, state) == true) return true;
             }
 
             return false;
@@ -1884,7 +1910,7 @@ namespace Blockiverse.Networking
             bool LocalOccupies() =>
                 localId != exceptPlayer && TryResolveClientWorldPosition(localId, out Vector3 head) &&
                 BlockiverseNetworkAvatarRig.LocalCapsule(head, localBody, ResolveLocalCrouchActive())
-                    .Intersects(targetPosition);
+                    .Intersects(targetPosition, block, state);
         }
 
         bool TryResolveKnownClientCrouch(ulong clientId, out bool crouching)
@@ -2023,12 +2049,14 @@ namespace Blockiverse.Networking
                 writer.WriteValueSafe(slotIndex);
             }, position);
 
-        bool SendPlaceCommandRequest(uint requestId, BlockPosition position, int slotIndex, bool requesterCrouching) =>
+        bool SendPlaceCommandRequest(uint requestId, BlockPosition position, int slotIndex, bool requesterCrouching,
+            int placementState) =>
             SendCommandRequest(SurvivalCommandKind.PlaceBlock, requestId, (ref FastBufferWriter writer) =>
             {
                 SurvivalSyncWireCodec.WriteBlockPosition(ref writer, position);
                 writer.WriteValueSafe(slotIndex);
                 writer.WriteValueSafe(requesterCrouching);
+                writer.WriteValueSafe(placementState);
             }, position);
 
         bool SendSlotCommandRequest(SurvivalCommandKind commandKind, uint requestId, int slotIndex) =>
@@ -2090,8 +2118,17 @@ namespace Blockiverse.Networking
             if (!legacy)
             {
                 LocalInventory.RestoreHands(left, right);
-                if (!pendingLeft.Apply(LocalInventory, true, acknowledged)) pendingLeft = default;
-                if (!pendingRight.Apply(LocalInventory, false, acknowledged)) pendingRight = default;
+                bool keptLeft = pendingLeft.Apply(LocalInventory, true, acknowledged);
+                bool keptRight = pendingRight.Apply(LocalInventory, false, acknowledged);
+                if (keptLeft != keptRight && pendingLeft.SharesGeneration(pendingRight))
+                {
+                    // A replacement stack invalidates the whole pending pair.
+                    // Never publish a mixture of the snapshot and half a preview.
+                    LocalInventory.RestoreHands(left, right);
+                    keptLeft = keptRight = false;
+                }
+                if (!keptLeft) pendingLeft = default;
+                if (!keptRight) pendingRight = default;
                 RefreshHandSelection();
             }
             else if (!HasHostInventorySnapshotForSession && guestDestination != null)

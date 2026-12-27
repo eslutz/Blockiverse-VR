@@ -583,6 +583,32 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest, Timeout(300000)]
+        public IEnumerator BriefIdleLossDoesNotStealFocusButSustainedLossRecovers() =>
+            WithTrackedHands(false, Role.Right, true, IdleTrackingRecovery, creative: true);
+
+        IEnumerator IdleTrackingRecovery(CardVisit hand, XRController other)
+        {
+            yield return AcquirePointer(hand);
+            Release(hand.Device.isTracked);
+            InputState.Change(hand.Device.trackingState, 0);
+            yield return null;
+            Assert.That(hand.Rig.CanUseHand(hand.PressingHand), Is.False);
+            Assert.That(hand.Rig.PointerHand, Is.EqualTo(hand.PressingHand));
+            Press(hand.Device.isTracked);
+            InputState.Change(hand.Device.trackingState, 3);
+            yield return Until(() => hand.Rig.CanUseHand(hand.PressingHand), () => "neutral grip");
+            Assert.That(hand.Rig.PointerHand, Is.EqualTo(hand.PressingHand));
+
+            Release(hand.Device.isTracked);
+            InputState.Change(hand.Device.trackingState, 0);
+            yield return Until(() => hand.Rig.PointerHand != hand.PressingHand, () => "tracked spare");
+            Press(hand.Device.isTracked);
+            InputState.Change(hand.Device.trackingState, 3);
+            yield return Until(() => hand.Rig.CanUseHand(hand.PressingHand), () => "neutral recovery");
+            Assert.That(hand.Rig.PointerHand, Is.Not.EqualTo(hand.PressingHand));
+        }
+
+        [UnityTest, Timeout(300000)]
         public IEnumerator ARightTriggerHeldThroughTrackingLossNeitherClicksNorBuilds() =>
             WithTrackedHands(false, Role.Right, false, HeldThroughTrackingLoss, creative: true);
 
@@ -754,7 +780,7 @@ namespace Blockiverse.Tests.PlayMode
             Debug.Log($"[PanelBounds] {scroll.name} thumb={box:F2} rail={PanelLayout.In(scroll, rail):F2}");
         }
 
-        IEnumerator PointAt(CardVisit player, Component panel, VisualElement target, System.Action<Rect> beforeAim = null)
+        IEnumerator PointAt(CardVisit player, Component panel, VisualElement target, System.Action<Rect> beforeAim = null, bool dualEquip = false)
         {
             var head = player.Head;
             var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
@@ -769,7 +795,7 @@ namespace Blockiverse.Tests.PlayMode
             Vector3 point = CentreInWorld(panel, target);
             var origin = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
             var before = head.position;
-            yield return Aim(player, origin, (point - origin).normalized);
+            yield return Aim(player, origin, (point - origin).normalized, dualEquip);
             var pivot = player.Ray.rayOriginTransform != null ? player.Ray.rayOriginTransform : player.Ray.transform;
             var box = panel.GetComponent<Collider>();
             string context = $"{target.name} ({player.PressingHand}) aimed at {point:F4}, " +
@@ -785,7 +811,7 @@ namespace Blockiverse.Tests.PlayMode
             var dot = GameObject.Find(player.PressingHand + " pointer hit");
             if (player.Cursor != null) Assert.That(dot, Is.SameAs(player.Cursor));
             player.Cursor = dot;
-            PointerRendering.AssertVisible(head, dot, hit.point, panel.GetType().Name + "-" + target.name, panel.transform);
+            PointerRendering.AssertVisible(head, dot, hit.point, panel.GetType().Name + "-" + target.name, panel.transform, dualEquip);
             Assert.That(player.PanelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
             var document = panel.GetComponent<UIDocument>().visualTreeAsset;
             RecordInput("ui", "hit",

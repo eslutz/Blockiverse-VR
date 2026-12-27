@@ -15,7 +15,7 @@ namespace Blockiverse.UI
 {
     // The Craft tab previews recipes against the inventory and stations within reach.
     [UiToolkitScreen(MenuActions.CraftingScreen, "Assets/Blockiverse/UI/Documents/CraftingScreen.uxml",
-        1000, 904, UiToolkitPlacementProfile.Menu)]
+        PackScreenController.Width, PackScreenController.Height, UiToolkitPlacementProfile.Menu)]
     public sealed partial class CraftingScreenController : PackScreenController
     {
         const string RepairLabelKey = "ui.generated.crafting.repair";

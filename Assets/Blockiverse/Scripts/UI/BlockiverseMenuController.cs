@@ -30,6 +30,7 @@ namespace Blockiverse.UI
         readonly StickScroll scroll = new();
         internal StickScroll Scroll => scroll;
 
+        internal bool SystemOwnsInput => SystemDialogOpen || (HasLiveInputRig && inputRig.InputSuspended);
         internal bool IsUiPressHeld => HasLiveInputRig && inputRig.IsUiPressHeld;
         internal IWristInput WristInput => HasLiveInputRig ? inputRig as IWristInput : null;
         internal bool Flying => HasLiveInputRig && inputRig.CreativeFlightLocomotionActive;

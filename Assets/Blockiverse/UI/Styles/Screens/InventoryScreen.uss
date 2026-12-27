@@ -25,3 +25,36 @@
     min-width: 105px;
     -unity-text-align: middle-center;
 }
+
+.inv-adjust {
+    height: 80px;
+    border-radius: 18px;
+    background-color: var(--hs-chip);
+    padding-right: 14px;
+}
+.inv-adjust .hs-button { min-width: 72px; }
+.inv-actions .inv-secondary {
+    margin-left: 36px;
+    margin-right: 12px;
+    background-color: transparent;
+    border-color: var(--hs-line);
+}
+.inv-hands { height: 60px; }
+.inv-choice {
+    width: 48%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pack-slot.inv-valid { border-color: var(--hs-moss); }
+.pack-slot.inv-valid.pack-slot--destination { border-color: var(--hs-accent); }
+.inv-ghost {
+    display: none;
+    position: absolute;
+    width: 74px;
+    height: 74px;
+    background-color: var(--hs-chip);
+    -unity-background-scale-mode: scale-to-fit;
+    border-radius: 14px;
+    opacity: 0.9;
+}

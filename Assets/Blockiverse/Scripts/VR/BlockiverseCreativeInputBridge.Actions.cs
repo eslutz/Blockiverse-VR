@@ -217,9 +217,9 @@ namespace Blockiverse.VR
             }
 
             if (c.Creative)
-                Creative(press, interactionController.TryPlaceBlock(c.Target, aim.Normal));
+                Creative(press, interactionController.TryPlaceBlock(c.Target, aim.Normal, aim.PlacementState));
             else if (c.Block.HasValue && !(pendingRest.HasValue && action is UseVerb.Sleep or UseVerb.Sit))
-                Complete(press, survivalSync.TrySubmitUse(c.Target, c.Placement, out var sent), sent);
+                Complete(press, survivalSync.TrySubmitUse(c.Target, c.Placement, out var sent, aim.PlacementState), sent);
         }
 
         bool SubmitNpc(Press press, NpcRequest request)

@@ -91,6 +91,48 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator KeyboardHandoffReleasesScrollCaptureWithoutLosingTheSeed()
+        {
+            var form = Object.FindAnyObjectByType<NewWorldScreenController>(FindObjectsInactive.Include);
+            seed.Focus();
+            seed.value = "6401";
+            yield return null;
+            var scroll = seed.GetFirstAncestorOfType<ScrollView>();
+            var slider = scroll.verticalScroller.slider;
+            int pointer = PointerId.mousePointerId;
+            slider.CapturePointer(pointer);
+            Assert.That(slider.HasPointerCapture(pointer), Is.True);
+            form.SetVisible(true, false);
+            Assert.That(slider.HasPointerCapture(pointer), Is.False);
+            Assert.That(form.AcceptsInput, Is.False);
+            form.SetVisible(true, true);
+            var offset = scroll.scrollOffset;
+            var more = form.Root.Q<Button>("bv-more");
+            int strayClicks = 0;
+            void Count(ClickEvent _) => ++strayClicks;
+            more.RegisterCallback<ClickEvent>(Count);
+            using (var stale = ClickEvent.GetPooled())
+            {
+                stale.target = more;
+                more.SendEvent(stale);
+            }
+            more.UnregisterCallback<ClickEvent>(Count);
+            Assert.That(strayClicks, Is.Zero, "The canceled pointer may not click a control before another press.");
+            using (var moved = PointerMoveEvent.GetPooled())
+            {
+                moved.target = slider;
+                slider.SendEvent(moved);
+            }
+            yield return null;
+            Assert.That(scroll.scrollOffset, Is.EqualTo(offset));
+            Assert.That(form.AcceptsInput, Is.True);
+            Assert.That(seed.value, Is.EqualTo("6401"));
+            slider.CapturePointer(pointer);
+            form.SetVisible(false, false);
+            Assert.That(slider.HasPointerCapture(pointer), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator RetappingCanRecoverAFocusedField()
         {
             TapAgain();

@@ -117,7 +117,12 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.Config.Difficulty, Is.EqualTo("normal"));
             Assert.That(controller.Config.WorldSize, Is.EqualTo("large"));
             Assert.That(root.Q("bv-options").style.display.value, Is.EqualTo(DisplayStyle.None));
-            Assert.That(root.Q("bv-seed-field").parent, Is.SameAs(root.Q("bv-options")));
+            var seedRow = root.Q("bv-row-seed");
+            Assert.That(seedRow.parent, Is.SameAs(root.Q("bv-options")));
+            Assert.That(root.Q("bv-seed-field").parent, Is.SameAs(seedRow));
+            Assert.That(root.Q("bv-seed-label").parent, Is.SameAs(seedRow));
+            Assert.That(root.Q("bv-name-field").parent, Is.SameAs(root.Q("bv-row-name")));
+            Assert.That(root.Q("bv-name-label").parent, Is.SameAs(root.Q("bv-row-name")));
             Assert.That(root.Q("bv-row-game-mode").parent, Is.Not.SameAs(root.Q("bv-options")));
             Assert.That(controller.Config.WorldPreset, Is.EqualTo(WorldPresetIds.SurvivalTerrain));
 

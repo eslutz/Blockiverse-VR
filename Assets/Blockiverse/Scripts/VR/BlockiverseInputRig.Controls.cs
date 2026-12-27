@@ -5,18 +5,51 @@ using Role = Blockiverse.Core.BlockiverseControllerRole;
 
 namespace Blockiverse.VR
 {
-    public sealed partial class BlockiverseInputRig : IControllerContext
+    public sealed partial class BlockiverseInputRig : IControllerContext, IEquipPointers
     {
         bool allowLeftPanel, allowRightPanel;
         Collider sharedPanel;
         bool panelOwnsInput;
         bool waitForPointerRelease;
         Role? wristPointer;
+        bool equipPointers, waitForEquipRelease;
+        double lostAt = -1;
+        bool DualEquip => equipPointers && PanelOwnsInput && !SingleControllerEnabled;
+
+        public void SetEquipPointers(bool active)
+        {
+            if (equipPointers == active) return;
+            equipPointers = active;
+            waitForEquipRelease = leftButtons.Working || rightButtons.Working;
+            leftPress = rightPress = default;
+        }
+
+#if UNITY_EDITOR || DEBUG
+        int lastPointerState = -1;
+        int traceBudget = 128;
+        void TracePointerState()
+        {
+            if (traceBudget == 0 || !BlockiverseTrace.Enabled) return;
+            int flags = (IsTrackedOrUnconfigured(Role.Left) ? 1 : 0) |
+                (IsTrackedOrUnconfigured(Role.Right) ? 2 : 0) |
+                (leftButtons.Working ? 4 : 0) | (rightButtons.Working ? 8 : 0) |
+                (PointerHand == Role.Right ? 16 : 0) | (waitForPointerRelease ? 32 : 0) |
+                (DualEquip ? 64 : 0) | (InputSuspended ? 128 : 0);
+            if (lastPointerState == flags) return;
+            lastPointerState = flags;
+            traceBudget--;
+            string reason = InputSuspended ? "suspended" : DualEquip ? "equip" :
+                SingleControllerEnabled ? "single" : wristPointer.HasValue ? "wrist" :
+                lostAt >= 0 ? "tracking" : waitForPointerRelease ? "transfer" : "active";
+            BlockiverseTrace.Write("pointer", "ownership",
+                $"{{\"flags\":{flags},\"hand\":\"{PointerHand}\",\"reason\":\"{reason}\"}}");
+        }
+#endif
         internal System.Func<Role, bool> UseHeldFood { get; set; }
         internal event System.Action<Role> PointerChanged;
         public Role PointerHand => SingleControllerEnabled ? UiHand : actingHand;
 
-        public bool CanPoint(Role hand) => CanUseHand(hand) && hand == PointerHand &&
+        public bool CanPoint(Role hand) => CanUseHand(hand) && (hand == PointerHand || DualEquip) && !waitForEquipRelease &&
             !waitForPointerRelease && !Teleporting(Role.Left) && !Teleporting(Role.Right);
 
         void Focus(Role hand, bool consumePress)
@@ -33,6 +66,16 @@ namespace Blockiverse.VR
         // While the transfer press is held the new XRI interactor must not receive it.
         void UpdatePointerFocus()
         {
+            if (waitForEquipRelease)
+            {
+                if (IsUiPressHeld || leftButtons.Working || rightButtons.Working) return;
+                waitForEquipRelease = false;
+            }
+            if (DualEquip)
+            {
+                lostAt = -1;
+                return;
+            }
             if (SingleControllerEnabled)
             {
                 waitForPointerRelease = false;
@@ -42,9 +85,15 @@ namespace Blockiverse.VR
             var owner = actingHand == Role.Left ? leftButtons : rightButtons;
             var spare = other == Role.Left ? leftButtons : rightButtons;
             if (!owner.Working && CanUseHand(actingHand)) waitForPointerRelease = false;
+            bool lost = !IsTrackedOrUnconfigured(actingHand);
+            if (!lost) lostAt = -1;
+            else if (lostAt < 0) lostAt = Time.unscaledTimeAsDouble;
             if (!CanUseHand(other)) return;
-            if (!IsTrackedOrUnconfigured(actingHand))
+            if (lost)
             {
+                // Eligibility disarms the missing ray immediately. Brief idle occlusion
+                // must not bounce focus. A held input takes the safe release path.
+                if (!owner.Working && !spare.Working && Time.unscaledTimeAsDouble - lostAt < .35) return;
                 Focus(other, spare.Working);
                 return;
             }
@@ -65,6 +114,7 @@ namespace Blockiverse.VR
             {
                 if (panelOwnsInput == value) return;
                 panelOwnsInput = value;
+                if (!value) SetEquipPointers(false);
                 if (value)
                 {
                     allowLeftPanel = allowRightPanel = false;
@@ -136,6 +186,10 @@ namespace Blockiverse.VR
 
         public void BeginWorld()
         {
+            lostAt = -1;
+#if UNITY_EDITOR || DEBUG
+            traceBudget = 128;
+#endif
             // Startup has already resolved the local preference and saved
             // overrides. Focus can then transfer without moving equipment.
             wristPointer = null;
@@ -217,9 +271,9 @@ namespace Blockiverse.VR
         internal bool Resting { get; set; }
         internal int StandingClearance => heightReset != null ? heightReset.StandingClearance : 2;
 
-        internal bool TrySetSeatPose(Blockiverse.Voxel.BlockPosition cell, bool seated)
+        internal bool TrySetSeatPose(Blockiverse.Voxel.BlockPosition cell, bool seated, Vector3 facing = default)
         {
-            if (heightReset == null || !heightReset.TrySetSeatPose(cell, seated, characterController))
+            if (heightReset == null || !heightReset.TrySetSeatPose(cell, seated, characterController, facing))
                 return false;
             SetSeated(seated);
             return true;

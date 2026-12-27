@@ -3087,6 +3087,22 @@ MonoBehaviour:
     m_Localized: Sitting
     m_Metadata:
       m_Items: []
+  - m_Id: 7000056042050
+    m_Localized: Checking the lamp
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042051
+    m_Localized: Cutting stone
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042052
+    m_Localized: Drawing routes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042053
+    m_Localized: Sorting rubble
+    m_Metadata:
+      m_Items: []
   - m_Id: 44726587654750211
     m_Localized: Sleeping
     m_Metadata:
@@ -3198,6 +3214,14 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 44727926266871817
     m_Localized: Increase quantity
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042001
+    m_Localized: Done
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042002
+    m_Localized: Point at a Belt item with the hand that will hold it
     m_Metadata:
       m_Items: []
   - m_Id: 44727926266871818

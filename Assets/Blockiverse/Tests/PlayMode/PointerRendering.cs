@@ -59,7 +59,7 @@ namespace Blockiverse.Tests.PlayMode
              System.Environment.GetEnvironmentVariable("UNITY_TEST_DIAGNOSTIC_LOGS") == "1");
 
         internal static void AssertVisible(Transform observer, GameObject dot, Vector3 point,
-            string sample = null, Transform document = null)
+            string sample = null, Transform document = null, bool dualEquip = false)
         {
             Assert.That(dot, Is.Not.Null);
             Assert.That(dot.activeInHierarchy, Is.True);
@@ -68,7 +68,13 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(dot.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.EqualTo(4),
                 "A resolved point is one passive disc. Status indicators belong on the wrist.");
             var peer = GameObject.Find(dot.name == "Left pointer hit" ? "Right pointer hit" : "Left pointer hit");
-            Assert.That(peer, Is.Null, "Only the active controller can render a pointer dot.");
+            if (dualEquip)
+            {
+                Assert.That(peer, Is.Not.Null, "Both tracked hands need a cursor in the Equip picker.");
+                Assert.That(peer.GetComponent<Collider>(), Is.Null);
+                Assert.That(peer.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.EqualTo(4));
+            }
+            else Assert.That(peer, Is.Null, "Only the active controller can render a pointer dot.");
             Vector3 surfacePoint = document != null
                 ? new Plane(document.forward, document.position).ClosestPointOnPlane(point)
                 : point;

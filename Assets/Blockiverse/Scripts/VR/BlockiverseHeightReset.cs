@@ -93,7 +93,7 @@ namespace Blockiverse.VR
             }
         }
 
-        internal bool TrySetSeatPose(BlockPosition cell, bool seated, CharacterController controller)
+        internal bool TrySetSeatPose(BlockPosition cell, bool seated, CharacterController controller, Vector3 facing = default)
         {
             if (origin == null || origin.Camera == null || origin.CameraFloorOffsetObject == null ||
                 !HasTrackedHead || !float.IsFinite(origin.CameraInOriginSpaceHeight)) return false;
@@ -109,6 +109,8 @@ namespace Blockiverse.VR
                 var target = new Vector3(cell.X + .5f,
                     cell.Y + (seated ? .5f : 0f) + origin.CameraInOriginSpaceHeight, cell.Z + .5f);
                 if (!origin.MoveCameraToWorldLocation(target)) return false;
+                if (seated && facing.sqrMagnitude > .5f)
+                    origin.MatchOriginUpCameraForward(Vector3.up, facing);
                 UpdateStance(false, seated, false, float.PositiveInfinity);
             }
             finally { if (enabled) controller.enabled = true; }

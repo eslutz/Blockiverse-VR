@@ -162,6 +162,9 @@ a choice enables normal navigation. Keep an existing player's saved style.
 
 ### 6.2 Title Menu
 
+Initialize the local title backdrop at noon on boot and on return to Title.
+A new game starts at dawn. Loading a saved world restores that world's clock.
+
 Show the most recent listed world on the cover. Continue attempts to load it
 and reports any incompatibility. Always offer New World, LAN Multiplayer, Settings and How to play. Include
 Load World when saves exist and Quit on platforms that support it.
@@ -200,7 +203,9 @@ other hand to point. With one controller, or after a turn-stick click, use the
 one-metre pose. Scale the same document by distance and UI scale. It is 445 by
 410 mm at one metre at normal scale. A visible control accepts hover immediately.
 Require release if that hand is already working or holding a press. Dismiss after looking more than 55°
-away for 0.15 s. Require a fresh glance to reopen.
+away for 0.15 s. Clicking the turn stick closes either visible menu. Require
+a fresh glance to reopen. Show the current hand’s actions at the target once.
+Do not add an either-hand banner or a separate floating menu-close tutorial.
 
 The passive band shows the day, time and two separate readings for daylight and
 local weather. The sun means daytime even in snow. Read the local precipitation
@@ -211,10 +216,15 @@ item leaves the menu open. The three tiles open Pack, Journal and Menu in Surviv
 or Blocks, Tools and Menu in Creative. Give the summoning hand a short pulse and cue.
 
 Keep two distinct optional belt slots. A belt selection equips the pointing hand.
-Pack also offers Equip Left and Equip Right. Equipping an owned slot transfers its reference.
+The Pack’s Equip preview lets each controller choose its own Belt item. Only
+the starting pointer operates shared controls. Selecting the same item for
+another hand previews the transfer. Done commits the pair together. Cancel,
+a changed inventory or a lost controller discards pending choices. The original
+Equip Left and Equip Right controls remain available for single-controller
+assignment and direct backpack transfer in this Review prototype.
 Switching focus preserves both grips. In gameplay, pressing the right trigger with
 berries in that hand eats one while the left pointer stays on dirt. Mirror this
-for left-hand food. In Pack the same trigger only transfers pointer focus.
+for left-hand food. In Pack outside Equip, the same trigger only transfers pointer focus.
 Use Grip to transfer focus without consuming food. A physical tool uses its own
 hand and contact.
 
@@ -239,10 +249,17 @@ even when a subpage was open at completion. Guests see that the host saves.
 
 ### 6.8 Inventory Menu
 
+Items, Craft and Shared keep one panel size and tab position. A keyboard,
+overlay or panel switch cancels drag capture. Require a fresh trigger press
+before dragging again. Thumbstick scrolling remains available over lists.
+
 Show all 44 player slots together, including ten Belt positions. Choose a stack
 to inspect it. Equip Left or Equip Right moves a backpack stack to an empty
 Belt position, respecting the other hand. A full Belt requires a deliberate swap.
-Move or Split selects the source. Choose the destination, inspect the proposed
+Hold Trigger on a stack and drag to another slot. Release on the previewed
+destination to complete one move, merge or swap. Releasing elsewhere cancels.
+Keep Move as the alternative to dragging. Split starts at half rounded down,
+leaving the extra item in the source. Move or Split selects the source. Choose the destination, inspect the proposed
 move, merge or swap and confirm. A partial stack cannot displace another item.
 Hands follow stacks reordered on the Belt and release stacks moved to the
 backpack or removed. Worn guard gear follows its stack.

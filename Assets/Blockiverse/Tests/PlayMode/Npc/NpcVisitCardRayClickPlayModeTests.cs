@@ -683,11 +683,16 @@ namespace Blockiverse.Tests.PlayMode
 
         // Places the grip so that the ray origin, not the controller, sits at the requested pose.
         // The first pass measures the rigid grip-to-ray offset the rig applies.
-        IEnumerator Aim(CardVisit visit, Vector3 origin, Vector3 direction)
+        IEnumerator Aim(CardVisit visit, Vector3 origin, Vector3 direction, bool dualEquip = false)
         {
             Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
             SetGripPose(visit, origin, look);
-            yield return AcquirePointer(visit);
+            if (dualEquip)
+            {
+                Assert.That(visit.Rig.LeftInteractionRay.isActiveAndEnabled, Is.True);
+                Assert.That(visit.Rig.RightInteractionRay.isActiveAndEnabled, Is.True);
+            }
+            else yield return AcquirePointer(visit);
             yield return null;
             yield return null;
             Transform pivot = visit.Ray.rayOriginTransform != null ? visit.Ray.rayOriginTransform : visit.Ray.transform;
