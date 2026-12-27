@@ -127,6 +127,12 @@ namespace Blockiverse.Gameplay
             return SampleSkyExposureCore(world, registry, defs, airPosition, maxProbeDistance, skyLight);
         }
 
+        // The mesh window has already resolved and tested the neighbour. Keep
+        // sky attenuation and opening probes identical to SampleSkyExposure.
+        public static float SkyAtPassableCell(VoxelWorld world, BlockRegistry registry,
+            BlockPosition cell, VoxelSkyLightMap skyLight) =>
+            SampleSkyExposureCore(world, registry, registry.CachedDefinitions, cell, DefaultProbeDistance, skyLight);
+
         static float SampleSkyExposureCore(
             VoxelWorld world,
             BlockRegistry registry,
@@ -136,7 +142,7 @@ namespace Blockiverse.Gameplay
             VoxelSkyLightMap skyLight,
             bool simulation = false)
         {
-            if (HasSkyAccess(world, registry, defs, airPosition, skyLight))
+            if (skyLight == null && HasSkyAccess(world, registry, defs, airPosition, null))
                 return SurfaceLight;
 
             // Nothing but canopy overhead: shaded, not dark.
@@ -157,7 +163,9 @@ namespace Blockiverse.Gameplay
 
             foreach (BlockPosition direction in ProbeDirections)
             {
-                for (int step = 1; step <= maxProbeDistance; step++)
+                // Only a closer opening can affect the result.
+                if (nearestOpening == 1) break;
+                for (int step = 1; step < nearestOpening; step++)
                 {
                     BlockPosition probe = new(
                         airPosition.X + direction.X * step,
@@ -203,12 +211,35 @@ namespace Blockiverse.Gameplay
         // avoids overexposure around a lake of Emberflow or a dense row of lamps.
         public static float SampleEmitterReach(VoxelWorld world, BlockRegistry registry,
             BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
-            out float pool)
+            out float pool) =>
+            SampleEmitterReachCore(world, registry, airPosition, faceNormal, emitters, null, out pool);
+
+        // A mesh build freezes its inputs. Resolve each source's material once for
+        // all faces in that build, with the same ray and falloff rules as live reads.
+        public readonly struct MeshEmitter
+        {
+            public readonly BlockPosition Position;
+            public readonly BlockDefinition Material;
+            public MeshEmitter(BlockPosition position, BlockDefinition material)
+            {
+                Position = position;
+                Material = material;
+            }
+        }
+
+        public static float SampleMeshEmitters(VoxelWorld world, BlockRegistry registry, BlockPosition airPosition,
+            BlockPosition faceNormal, List<MeshEmitter> sources, out float pool) =>
+            SampleEmitterReachCore(world, registry, airPosition, faceNormal, null, sources, out pool);
+
+        static float SampleEmitterReachCore(VoxelWorld world, BlockRegistry registry,
+            BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
+            List<MeshEmitter> prepared, out float pool)
         {
             using (s_SampleEmitterReachMarker.Auto())
             {
                 pool = 0f;
-                if (world == null || registry == null || emitters == null || emitters.Count == 0)
+                int count = prepared?.Count ?? emitters?.Count ?? 0;
+                if (world == null || registry == null || count == 0)
                     return 0f;
 
                 BlockDefinition[] defs = registry.CachedDefinitions;
@@ -219,17 +250,19 @@ namespace Blockiverse.Gameplay
                 float reach = 0f;
                 float best = 0f;
                 float cutoff = MaxEmitterReachDistance * MaxEmitterReachDistance;
-                for (int i = 0; i < emitters.Count; i++)
+                for (int i = 0; i < count; i++)
                 {
-                    BlockPosition emitter = emitters[i];
+                    var source = prepared == null ? default : prepared[i];
+                    BlockPosition emitter = prepared == null ? emitters[i] : source.Position;
                     Vector3 point = new Vector3(emitter.X, emitter.Y, emitter.Z) + EmitterLightOffset;
                     Vector3 delta = point - sample;
                     float d2 = delta.sqrMagnitude;
                     if (d2 > cutoff || (directional && Vector3.Dot(delta, normal) <= 0f))
                         continue;
 
-                    BlockId id = world.GetBlock(emitter);
-                    float level = GetDefinition(registry, defs, id).EmissiveLight;
+                    var definition = source.Material ?? GetDefinition(registry, defs, world.GetBlock(emitter));
+                    BlockId id = definition.Id;
+                    float level = definition.EmissiveLight;
                     if (level <= 0f || d2 > (level + 1f) * (level + 1f))
                         continue;
 

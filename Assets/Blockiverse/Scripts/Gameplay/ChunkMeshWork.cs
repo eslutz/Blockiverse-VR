@@ -42,13 +42,23 @@ namespace Blockiverse.Gameplay
         public ChunkMeshData Fluid => fluid;
         public ChunkMeshData Foliage => foliage;
 
+        /// <summary>Owned by this work item until release, just like Terrain.</summary>
+        public DistantChunkMesh Distant { get; private set; }
+        public bool DistantReady { get; private set; }
+        bool coarse;
+        internal bool PreparedDistant { get; private set; }
+
         /// <summary>On the thread that owns the world.</summary>
-        public void Take(ChunkCoordinate chunk)
+        public void Take(ChunkCoordinate chunk, bool prepareDistant = false, bool coarse = false)
         {
             const int size = 16, reach = ChunkMeshBuilder.EmitterPadding, probe = ChunkRebuildQueue.ProbePadding;
             const int fluid = ChunkMeshBuilder.FluidPadding, depth = FluidSubmersion.OpticalScanCells;
             int x = chunk.X * size, y = chunk.Y * size, z = chunk.Z * size;
             Chunk = chunk;
+            PreparedDistant = prepareDistant;
+            this.coarse = coarse;
+            DistantReady = false;
+            if (prepareDistant) Distant ??= new DistantChunkMesh();
             blocks.Take(x - reach, z - reach, x + size - 1 + reach, z + size - 1 + reach,
                 new BlockPosition(x - fluid, y - fluid, z - fluid),
                 // The light in water depends on how high its surface is.
@@ -63,6 +73,8 @@ namespace Blockiverse.Gameplay
         {
             Openings = ChunkSightlines.Openings(blocks.World, registry, Chunk, sight);
             Terrain = ChunkMeshBuilder.Build(buffers, blocks.World, registry, Chunk, out fluid, out foliage, sky, lamps);
+            if (PreparedDistant)
+                DistantReady = Distant.Build(blocks.World, registry, Chunk, Terrain, Fluid, coarse);
         }
 
         /// <summary>On the thread that owns the world, once nothing reads the results any more.</summary>

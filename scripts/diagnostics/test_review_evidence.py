@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from quest_gpu_legs import segments
-from quest_delivery import delivery
+from quest_delivery import delivery, peaks
 from unity_allocations import summarize
 
 
@@ -83,6 +83,19 @@ class ReviewEvidence(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(delivery(self.path, "example"))
 
+    def test_population_work_only_pairs_counts_with_active_timings(self):
+        def row(ms, actors, decisions, nodes):
+            return {"Blockiverse.Npc.Advance": str(ms), "interval": "14", "actors": str(actors),
+                    "decisions": str(decisions), "localSearches": "2", "localNodes": str(nodes),
+                    "deferredPaths": "0"}
+
+        r = peaks([row(0, 64, 9, 3), row(.4, 23, 7, 18), row(.5, 28, 8, 31), row(.7, -1, -1, -1)])
+        self.assertEqual((3, 2), (r["decisionSamples"], r["npcMatchedSamples"]))
+        self.assertEqual((23, 28), (r["npcActorsMin"], r["npcActorsMax"]))
+        self.assertEqual((15, 4, 49, 0), (r["npcDecisions"], r["npcSearches"], r["npcNodes"], r["npcDeferred"]))
+        self.assertIsNone(peaks([row(.5, 28, 8, -1)])["npcNodes"])
+        self.assertIsNone(peaks([])["npcMatchedSamples"])
+
     def test_preserve_receipt_budget_and_count_only_long_intervals_for_attribution(self):
         self.make_run(True)
         raw = self.path / "example.frames.csv"
@@ -96,6 +109,7 @@ class ReviewEvidence(unittest.TestCase):
         self.assertEqual((2, 1), (first["appOverBudget"], first["longIntervals"]))
         self.assertEqual((2, .53), (first["decisionSamples"], first["decisionActiveP95Ms"]))
         self.assertIsNone(last["decisionActiveP95Ms"])
+        self.assertIsNone(first["npcMatchedSamples"])
         cmd = [sys.executable, "-B", str(Path(__file__).with_name("quest_stage_frames.py")), str(raw), "spawn"]
         output = subprocess.check_output(cmd, text=True)
         self.assertIn("over budget (receipt) 2, 1 long interval", output)
@@ -128,9 +142,28 @@ class ReviewEvidence(unittest.TestCase):
                             "Leak Detected : Persistent allocates 4 individual allocations.\n")
         summary = summarize(self.log)
         self.assertTrue(summary["jobTempValidation"])
+        self.assertFalse(summary["nativeStacksConfirmed"])
         self.assertEqual((1, "3/7"), (summary["oldTempWarnings"], summary["linesAndFrameAges"]))
         self.assertEqual(4, summary["shutdownLine"])
         self.assertEqual((1, "5/4"), (summary["persistentWarnings"], summary["linesAndAllocationCounts"]))
+
+    def test_native_stack_capture_can_be_enabled_independently_of_job_validation(self):
+        self.log.write_text("Native leak detection mode: EnabledWithStackTrace\n"
+                            "Leak Detected : Persistent allocates 4 individual allocations.\n"
+                            "Found 3 leak(s) from callstack:\n"
+                            "Found 1 leak(s) from callstack:\n")
+        summary = summarize(self.log)
+        self.assertTrue(summary["nativeStacksConfirmed"])
+        self.assertFalse(summary["jobTempValidation"])
+        self.assertEqual("2/4", summary["linesAndAllocationCounts"])
+        self.assertEqual("3/3 4/1", summary["stackLinesAndCounts"])
+
+    def test_reload_exit_is_a_shutdown_boundary_and_does_not_hide_later_warnings(self):
+        self.log.write_text("Post-build assembly reload completed.\n"
+                            "Leak Detected : Persistent allocates 1 individual allocations.\n")
+        summary = summarize(self.log)
+        self.assertEqual(1, summary["shutdownLine"])
+        self.assertEqual("2/1", summary["linesAndAllocationCounts"])
 
     def test_gate_rejects_ignored_or_disappearing_cases(self):
         def report(name, cases):

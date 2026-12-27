@@ -280,9 +280,35 @@ namespace Blockiverse.Gameplay
             0.0f,
             0.0f);
 
+        // Geometry uses the same tile coordinates for every texture set. Resolve the
+        // side and two cap variants once before any mesh worker reads the table.
+        static readonly Rect[] faceRects = BuildFaceRects();
+
+        static Rect[] BuildFaceRects()
+        {
+            int highest = 0;
+            foreach (int id in TileIndexByBlockId.Keys) highest = Math.Max(highest, id);
+            var rects = new Rect[(highest + 1) * 3];
+            foreach (int id in TileIndexByBlockId.Keys)
+            {
+                var block = new BlockId(id);
+                rects[id * 3] = BuildTileRect(ResolveTileIndex(block, 0));
+                rects[id * 3 + 1] = BuildTileRect(ResolveTileIndex(block, ChunkMeshBuilder.TopFaceIndex));
+                rects[id * 3 + 2] = BuildTileRect(ResolveTileIndex(block, ChunkMeshBuilder.BottomFaceIndex));
+            }
+            return rects;
+        }
+
         public static Rect GetTileRect(BlockId blockId, int faceIndex)
         {
-            return BuildTileRect(ResolveTileIndex(blockId, faceIndex));
+            if (faceIndex >= 0 && (uint)blockId.Value < faceRects.Length / 3)
+            {
+                int offset = faceIndex == ChunkMeshBuilder.TopFaceIndex ? 1 :
+                    faceIndex == ChunkMeshBuilder.BottomFaceIndex ? 2 : 0;
+                Rect rect = faceRects[blockId.Value * 3 + offset];
+                if (rect.width > 0) return rect;
+            }
+            return GetTileRect(blockId);
         }
 
         static int ResolveTileIndex(BlockId blockId, int faceIndex)

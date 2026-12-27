@@ -16,7 +16,12 @@ namespace Blockiverse.Tests.EditMode
         sealed class Sun : INpcEnvironment
         {
             public int light;
-            public int LightAt(BlockPosition p) => light;
+            public Action<BlockPosition> Probe;
+            public int LightAt(BlockPosition p)
+            {
+                Probe?.Invoke(p);
+                return light;
+            }
         }
 
         static IEnumerable<NpcKind> Enemies => Enum.GetValues(typeof(NpcKind)).Cast<NpcKind>().Where(k => k.Hostile());
@@ -42,6 +47,33 @@ namespace Blockiverse.Tests.EditMode
             for (int x = 0; x < 48; x++)
             for (int z = 0; z < 48; z++)
                 world.SetBlock(new BlockPosition(x, 1, z), B.MeadowTurf, false);
+        }
+
+        [Test]
+        public void SpawnChecksSampleLightOnlyNearTheObserver()
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            world = preset.GenerateNewWorld();
+            sites = preset.Sites;
+            // Stand at a sampled pool. Daylight rejects hostile spawns, so the host
+            // will also consider other pools, including ones well beyond spawn range.
+            var pool = sites.Pools[(int)(DeterministicHash.Hash(world.Seed, 0, 2, 0, 805) % sites.Pools.Count)];
+            Assert.That(sites.Pools.Any(p => Distance2(p, pool) > 40 * 40), Is.True);
+            player = new NpcPlayer("walker", pool, new Inventory());
+            sim = new NpcSimulation(world, B.Default, sites, settings.SpawnPosition, sun, new NpcSave
+            {
+                populated = true, phase = .25f, players = new[] { new NpcProfile { key = player.Key } }
+            });
+            int probes = 0;
+            sun.light = 15;
+            sun.Probe = p =>
+            {
+                probes++;
+                Assert.That(Distance2(pool, p), Is.LessThanOrEqualTo(32 * 32));
+            };
+            sim.Advance(0, .25f, new[] { player });
+            Assert.That(probes, Is.Positive);
         }
 
         void Load(NpcKind kind, int distance = 1)

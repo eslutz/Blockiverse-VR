@@ -96,7 +96,12 @@ count. The frame CSV rounds to 0.001 ms, so counting rows above 13.888… ms mis
 `longIntervals` instead counts recorded intervals over 1.5 periods (20.833… ms) for attribution. It is
 independent of the acceptance threshold. `decisionActiveP95Ms` is the nearest-rank p95 among positive
 `Blockiverse.Npc.Advance` samples only. Check `decisionSamples` against the expected 5 Hz cadence.
-A timing-only run leaves these profiler columns blank.
+Compare `npcMatchedSamples` with `decisionSamples` before interpreting a population.
+Actor minima and maxima cover the host population on rows with both positive decision time and
+positive decision counts. Search, node, deferred path and individual decision totals use those
+same rows. A zero count is measured. Missing counters, old receipts and timing-only runs
+leave the corresponding columns blank. Group comparable populations and search loads before
+attributing a change in p95 to the simulation.
 
 ### Profile a camp and inspect Unity logs offline
 
@@ -113,9 +118,41 @@ the normal clock curve. Exclude negative ticks (one minute of warm-up) from day 
 measure `NpcSimulation.Advance` on the current desktop thread. Use identical runtime settings for
 comparisons. This model omits rendering, headset motion, network transport and live world streaming.
 
-The log summary prints line/age pairs for temporary allocations and line/count pairs for persistent
-warnings. Check the shutdown line and nearby stack before attribution. A cleanup site can differ from
-the allocator. Absence of a warning during one run cannot establish leak freedom.
+To capture an allocation origin, repeat just the relevant suite in the isolated Editor. Use a fresh
+results name each time. For an offline run on the Windows workstation, use the installed simulator,
+an unused bridge address and a non-device serial. Keep these exports scoped to the diagnostic shell.
+
+```sh
+export XR_RUNTIME_JSON='C:/Program Files/MetaXRSimulator/v210.0/meta_openxr_simulator.json'
+export ADB_SERVER_SOCKET=tcp:127.0.0.2:1 ANDROID_SERIAL=W56_EDITOR_NO_DEVICE ADB_MDNS_AUTO_CONNECT=0
+UNITY_TEST_NATIVE_LEAK_TRACES=1 bash scripts/unity/run-tests.sh --platform PlayMode \
+  --filter 'TerrainBakingPlayModeTests;TerrainMeshingPlayModeTests' --results-name BakeTrace
+python -B scripts/diagnostics/unity_allocations.py TestResults/Unity/BakeTrace.log
+```
+
+The switch saves a suite log and requires Unity to confirm both native stack capture and temporary job
+validation. For a local server build, set `UNITY_JOBS_NATIVE_LEAK_DETECTION_MODE=2` and `UNITY_BUILD_LOG`
+to a fresh absolute log path in that command's environment. Check `nativeStacksConfirmed` in the summary.
+Local development builds request a script reload after validation so package cleanup runs before exit.
+Look for `Post-build assembly reload completed.` in the log.
+
+Read line/age pairs for temporary warnings, line/count pairs for persistent warnings and
+`stackLinesAndCounts` for allocation origins. A cleanup site can differ from the allocator.
+An intermittent warning can disappear under instrumentation. Repeat with tracing off for timing.
+
+### Isolate a crash before the first XR frame
+
+The runtime `--resolution fixed` switch takes effect after world startup. To isolate an OpenXR
+startup crash, use `UNITY_REVIEW_FIXED_VIEWPORT=1` with the normal
+`scripts/unity/build-development-apk.sh <unique>-review.apk --review` command. This disables
+Unity's automatic viewport feature for that Review build only. Normal development, release and
+pilot targets retain their settings. Verify the packaged setting and identity before installation.
+Use a new measurement label and record the build GUID. A fixed-startup diagnostic has different
+rendering settings from a regular Review build and cannot establish normal performance acceptance.
+
+The capture exits early on a fatal signal and rejects a stale receipt before copying frame data.
+If startup fails, match the saved failure receipt to the current launch and build before reporting
+which condition failed. A focused display alone cannot establish headset tracking.
 
 ## A headset run
 
@@ -124,9 +161,29 @@ scripts/diagnostics/quest-measure.sh --serial <serial> --adb <adb> --apk <review
 python scripts/diagnostics/quest_probe.py <folder> <name>
 ```
 
-Measurement requires the exact APK to be installed separately. It leaves power and proximity settings unchanged.
-Keep the headset unworn. Stop on a boundary prompt, loss of tracking or suspension. If off-head tracking is
-unavailable, leave the synthetic route pending. Never wear the headset during the synthetic route.
+Measurement requires the exact APK to be installed separately. By default the launcher leaves power and proximity settings unchanged.
+For a **separately approved** stationary desk capture only, append `--desk approved`. Keep Unity closed,
+the Quest stationary and unworn in a lit room and its real sensor enabled. The launcher checks the
+installed Review hash and cold state, a normal off-head sensor and the current foreground activity.
+With Home showing and no active game, an idle map with a last 6DoF transition may reflect standby.
+A USB wake by itself can leave it idle. Only approved desk startup can use Meta hzdb's 15-minute
+proximity override to request an initial map. A missing mode or a change to 3DoF stops the attempt.
+After acquisition the launcher needs three consecutive 6DoF samples on an active map and checks
+again immediately before launch. A lost map after the first good sample always stops the run.
+The app monitors the tracked pose for movement. Cleanup restores normal sensing and records
+the restored device state. Check that state even after an error.
+Keep these receipts separate from normal sensor results. This switch never authorizes another run.
+
+The default is an immediate stop on a boundary prompt. For one separately authorized cold start
+only, `--desk approved --startup-wait approved` permits a passive initial wait of up to 30 seconds
+from the override request while acquiring a dormant map. A system screen already visible before
+the override still stops the run. The launcher sends no input. While the first screen is visible
+it counts no ready samples. The screen must clear by itself, followed by three clear tracking
+checks. Once clear, another prompt stops the run. A tracking loss after the first good sample
+stops the attempt even if the system screen is still visible. Always stop on suspension.
+If a prompt persists, tracking fails or a run is interrupted, record the reason, restore proximity
+and request only the intervention needed. Do not retry automatically or wear the headset during
+a synthetic route.
 Keep the results outside the repository. Do not run Unity on the same PC meanwhile: it can restart adb and cut the log.
 
 - The headset runtime's `App=` value is the GPU time. Unity's own GPU counters return no samples on Quest 3.

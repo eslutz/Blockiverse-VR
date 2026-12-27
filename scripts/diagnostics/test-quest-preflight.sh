@@ -13,18 +13,72 @@ cat > "$fixture/mock" <<'MOCK'
 [[ "$1 $2 $3" == "-s TEST shell" ]] || exit 2
 echo "$4" >> "$CALLS"
 case "$4" in
+  "pidof "*" || echo cold") echo cold ;;
   "pm path "*) echo 'package:/app/base.apk' ;;
   "sha256sum /app/base.apk") if [ "$FIXTURE_MODE" = wrong ]; then echo wrong; else echo "$MATCH"; fi ;;
   "dumpsys vrpowermanager")
+    if [ -f "$CALLS.desk" ]; then
+      echo 'Virtual proximity state: CLOSE'
+      echo 'State: HEADSET_MOUNTED'
+      exit 0
+    fi
     echo 'Virtual proximity state: DISABLED'
     echo 'State: HEADSET_UNMOUNTED'
     echo 'LastEvent: PROX_OFF' ;;
-  "dumpsys activity activities") if [ "$FIXTURE_MODE" = guardian ]; then echo 'topResumedActivity GuardianDialogActivity'; fi ;;
-  "dumpsys tracking") echo 'MapTrackingStatus : MapTracking'; echo 'HMD tracking 6DoF -> 3DoF' ;;
+  "dumpsys activity activities")
+    if [ "$FIXTURE_MODE" = guardian ] || { [ "$FIXTURE_MODE" = idle-guardian ] && [ -f "$CALLS.desk" ]; }; then
+      echo 'topResumedActivity com.oculus.guardian/.GuardianDialogActivity'
+    elif [[ "$FIXTURE_MODE" = idle-wait-* && -f "$CALLS.desk" ]]; then
+      echo sample >> "$CALLS.$FIXTURE_MODE.activity"
+      n=$(wc -l < "$CALLS.$FIXTURE_MODE.activity")
+      if [ "$n" -le 2 ] || { [ "$FIXTURE_MODE" = idle-wait-again ] && [ "$n" = 4 ]; }; then
+        echo 'topResumedActivity com.oculus.guardian/.GuardianDialogActivity'
+      else
+        echo 'topResumedActivity com.oculus.vrshell/.HomeActivity'
+      fi
+    elif [ "$FIXTURE_MODE" = missing-activity ]; then
+      echo 'mResumedActivity=null'
+    else
+      echo 'topResumedActivity com.oculus.vrshell/.HomeActivity'
+    fi ;;
+  "dumpsys tracking")
+    if [[ "$FIXTURE_MODE" = idle-* ]]; then
+      map=NotTracking
+      if [ -f "$CALLS.desk" ]; then
+        echo sample >> "$CALLS.$FIXTURE_MODE.samples"
+        n=$(wc -l < "$CALLS.$FIXTURE_MODE.samples")
+        if [ "$n" -ge 2 ] && { [[ "$FIXTURE_MODE" = idle-wait-* ]] || [ "$FIXTURE_MODE" = idle-ready ] || [ "$n" -eq 2 ]; }; then map=MapTracking; fi
+      fi
+      echo "MapTrackingStatus : $map"
+      echo 'HMD tracking 3DoF -> 6DoF'
+      exit 0
+    fi
+    echo 'MapTrackingStatus : MapTracking'
+    if [[ "$FIXTURE_MODE" = missing-activity || ( "$FIXTURE_MODE" = desk-* && ! -f "$CALLS.desk" ) ]]; then
+      echo 'HMD tracking 3DoF -> 6DoF'
+    else
+      echo 'HMD tracking 6DoF -> 3DoF'
+    fi ;;
 esac
 MOCK
-chmod +x "$fixture/mock"
-for mode in wrong guardian lost; do
+# No hardware tool may run, even if the guard under test fails.
+cat > "$fixture/hzdb" <<'MOCK'
+#!/usr/bin/env bash
+echo "$*" >> "$CALLS.proximity"
+case "$*" in
+  "--device TEST device proximity disable --duration-ms 900000")
+    touch "$CALLS.desk"
+    if [ "$FIXTURE_MODE" = desk-error ]; then exit 1; fi ;;
+  "--device TEST device proximity enable") mv "$CALLS.desk" "$CALLS.$FIXTURE_MODE.restored" ;;
+  "--device TEST device proximity status") test ! -f "$CALLS.desk" ;;
+  *) exit 2 ;;
+esac
+MOCK
+printf '%s\n' '#!/usr/bin/env bash' 'echo start >> "$CALLS"; exit 1' > "$fixture/pwsh"
+chmod +x "$fixture/mock" "$fixture/hzdb" "$fixture/pwsh"
+export PATH="$fixture:$PATH"
+[ "$(command -v hzdb)" = "$fixture/hzdb" ] && [ "$(command -v pwsh)" = "$fixture/pwsh" ] || exit 1
+for mode in wrong guardian lost missing-activity; do
   code=0
   FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
     --out "$fixture" --label "$mode" || code=$?
@@ -32,7 +86,20 @@ for mode in wrong guardian lost; do
   if [ "$mode" = wrong ]; then expected=3; fi
   [ "$code" = "$expected" ] || exit 1
 done
+[ ! -f "$CALLS.proximity" ] || exit 1
+for mode in desk-error desk-lost; do
+  code=0
+  FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$mode" --desk approved || code=$?
+  [ "$code" = 10 ] && [ -f "$CALLS.$mode.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+  grep -q '^== restored' "$fixture/$mode.device.txt"
+done
+[ "$(wc -l < "$CALLS.proximity")" = 6 ] || exit 1
 before=$(wc -l < "$CALLS")
+code=0
+bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+  --out "$fixture" --label invalid --desk false || code=$?
+[ "$code" = 2 ] || exit 1
 for label in guardian '../escape'; do
   code=0
   bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
@@ -41,4 +108,44 @@ for label in guardian '../escape'; do
 done
 [ "$(wc -l < "$CALLS")" = "$before" ] || exit 1
 if grep -E 'install|start|force-stop|run-as' "$CALLS"; then exit 1; fi
-echo "Mismatched APK, Guardian and tracking-loss checks passed."
+echo "Mismatched APK, Guardian, tracking loss and timed desk cleanup checks passed."
+# Only the approved, off-head startup can acquire a dormant map. Drop it
+# after a good sample and the very next check must terminate the session.
+for mode in idle-normal idle-guardian idle-lost idle-ready; do
+  args=()
+  if [ "$mode" != idle-normal ]; then args=(--desk approved); fi
+  before=$(wc -l < "$CALLS.proximity")
+  code=0
+  FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$mode" "${args[@]}" || code=$?
+  if [ "$mode" = idle-normal ]; then
+    [ "$code" = 10 ] && [ "$before" = "$(wc -l < "$CALLS.proximity")" ] || exit 1
+    continue
+  fi
+  [ -f "$CALLS.$mode.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+  if [ "$mode" = idle-ready ]; then
+    # The route executable here is a stub which records the start and fails.
+    # One idle sample, three stable samples, then one launch-time check.
+    [ "$code" = 5 ] && [ "$(wc -l < "$CALLS.$mode.samples")" = 5 ] || exit 1
+    grep -q '^am force-stop dev.ericslutz.blockiversevr.review$' "$CALLS"
+    [ "$(grep -c '^start$' "$CALLS")" = 1 ] || exit 1
+  else
+    [ "$code" = 10 ] || exit 1
+    if grep -E 'install|start|force-stop|run-as' "$CALLS"; then exit 1; fi
+    if [ "$mode" = idle-lost ]; then [ "$(wc -l < "$CALLS.$mode.samples")" = 3 ] || exit 1; fi
+  fi
+done
+echo "Desk startup, first lock, subsequent loss, Guardian and restoration checks passed."
+for mode in idle-wait-again idle-wait-clear; do
+  code=0
+  FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$mode" --desk approved --startup-wait approved || code=$?
+  [ -f "$CALLS.$mode.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+  if [ "$mode" = idle-wait-again ]; then
+    [ "$code" = 10 ] && [ "$(grep -c '^start$' "$CALLS")" = 1 ] || exit 1
+  else
+    [ "$code" = 5 ] && [ "$(grep -c '^start$' "$CALLS")" = 2 ] || exit 1
+    [ "$(wc -l < "$CALLS.$mode.activity")" = 6 ] || exit 1
+  fi
+done
+echo "Approved initial wait and second prompt stop passed."

@@ -35,6 +35,7 @@ namespace Blockiverse.Gameplay
         static readonly ProfilerMarker CookMarker = new("Blockiverse.VoxelWorldRenderer.Cook");
         Transform viewer;
         int budgetFrame = -1, meshesUsed, cooksUsed, serviceOrder, meshOrder;
+        bool foregroundEditBuilt;
         public TerrainWorkBudget TerrainBudget { get; private set; }
 
         void BeginFrame()
@@ -43,6 +44,8 @@ namespace Blockiverse.Gameplay
             budgetFrame = Time.frameCount;
             TerrainBudget?.BeginFrame(budgetFrame);
             meshesUsed = cooksUsed = 0;
+            foregroundEditBuilt = false;
+            ReleaseBakeHandles(wait: false);
             FollowViewer();
         }
         readonly ChunkWorkQueue pendingFluidColliderRebuilds = new();
@@ -204,6 +207,12 @@ namespace Blockiverse.Gameplay
 
             world = voxelWorld ?? throw new ArgumentNullException(nameof(voxelWorld));
             registry = blockRegistry ?? throw new ArgumentNullException(nameof(blockRegistry));
+            // The three indices grow together. Reserve one entry per core chunk
+            // before the first frame so they don't all rehash during streaming.
+            int chunks = ChunkCount(world.Bounds.Width) * ChunkCount(world.Bounds.Height) * ChunkCount(world.Bounds.Depth);
+            chunkObjects.EnsureCapacity(chunks);
+            chunkTargets.EnsureCapacity(chunks);
+            chunkTriangleCounts.EnsureCapacity(chunks);
             BlockVisualAtlas.ValidateRenderableBlockCoverage(registry);
             chunkMaterial = BlockVisualAtlas.CreateMaterial(material, selectedAtlas, textureSetId);
             // All materials are created before any rebuild: CreateFluidObject reads fluidMaterial
@@ -369,7 +378,9 @@ namespace Blockiverse.Gameplay
                 this);
         }
 
-        public void RebuildDirty()
+        public void RebuildDirty() => PumpTerrain(flushEdit: true);
+
+        void PumpTerrain(bool flushEdit)
         {
             EnsureConfigured();
 
@@ -386,14 +397,34 @@ namespace Blockiverse.Gameplay
             if (PendingColliderRebuildCount > 0 && TerrainBudget != null)
                 ProcessPendingColliderRebuilds(1);
             var focus = ViewerChunk();
-            bool editFirst = rebuildQueue.EditWaits(focus, DirectChunks, out _);
+            // Even when there is no secondary light work, a seam facing the
+            // viewer must not displace the actual edit in the request FIFO.
+            bool immediate = flushEdit && TerrainBudget != null;
+            bool editFirst = rebuildQueue.EditWaits(focus, DirectChunks, out var firstEdit,
+                includeGeometry: immediate && !rebuildQueue.HasInitialMeshes);
+            bool direct = immediate && editFirst;
             if (!editFirst) PublishBuilds();
             if (rebuildQueue.Count == 0) YieldMeshTurn();
-            while (rebuilt < visualBudget && rebuildQueue.Count > 0)
+            while (!foregroundEditBuilt && rebuilt < visualBudget && rebuildQueue.Count > 0)
             {
+                // If the edit has a support dependency, submit the support
+                // first. The owner keeps its queue position until next frame.
+                if (direct && rebuilt > 0 && !rebuildQueue.IsDirty(firstEdit)) break;
                 bool full = building.Count >= MaxBuilds;
-                var chunk = rebuildQueue.PeekNext(!full && (meshOrder & 3) == 3 ? null : focus, DirectChunks);
+                var chunk = rebuildQueue.PeekNext(!direct && !full && (meshOrder & 3) == 3 ? null : focus,
+                    DirectChunks, includeGeometry: direct);
                 bool background = BuildsInBackground(chunk, focus);
+                // A dependent surface stays queued while earlier geometry is on a worker.
+                // Never block the frame waiting for a trunk or a floor to finish.
+                if (!background && IsBuildingNear(chunk) && rebuildQueue.NeedsSupport(chunk))
+                {
+                    if (editFirst && rebuilt == 0) PublishBuilds();
+                    if (IsBuildingNear(chunk))
+                    {
+                        YieldMeshTurn();
+                        break;
+                    }
+                }
                 if (background && full)
                 {
                     // Finished work has to leave the workers, or nothing would ever move on.
@@ -409,16 +440,21 @@ namespace Blockiverse.Gameplay
                 using (charge)
                 {
                     // Claim only the unit we can finish. A slow mesh must leave the rest queued.
-                    ++meshOrder;
+                    if (!direct) ++meshOrder;
                     bool initial = rebuildQueue.HasInitialMeshes;
+                    bool lighting = rebuildQueue.IsLightingOnly(chunk);
                     rebuildQueue.ClearDirty(chunk);
-                    if (background) StartBuild(chunk, initial);
+                    if (background) StartBuild(chunk, initial, lighting: lighting);
                     else
                     {
-                        // What this stands on may still be on a worker. An empty chunk shows nothing,
-                        // and every new column has some, so those never wait.
-                        if (IsBuildingNear(chunk) && !world.IsChunkEmpty(chunk)) PublishAllBuilds();
-                        RebuildChunk(chunk);
+                        // The time budget admits an atomic build even when only
+                        // a fraction of the slice remains. Two dense layers of
+                        // a vertical seam can then cost more than a frame's share.
+                        // Bound synchronous edit work across input and Update,
+                        // leaving empty layers, cooks and worker publication free.
+                        if (TerrainBudget != null && editFirst && !initial && !lighting && !world.IsChunkEmpty(chunk))
+                            foregroundEditBuilt = true;
+                        RebuildChunk(chunk, lighting);
                     }
                     ++meshesUsed;
                     ++rebuilt;
@@ -445,9 +481,14 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        int RebuildChunk(ChunkCoordinate chunk)
+        int RebuildChunk(ChunkCoordinate chunk, bool lightingOnly = false)
         {
             using ProfilerMarker.AutoScope scope = RebuildChunkMarker.Auto();
+            // A pending geometry build may own a newer layout than the displayed mesh.
+            if (lightingOnly)
+                foreach (var build in building)
+                    if (!build.DistantOnly && build.Work.Chunk.Equals(chunk)) lightingOnly = false;
+
             DropBuilds(chunk);
             ++RebuiltChunks;
             long read = rebuildQueue.NextRevision();
@@ -465,12 +506,51 @@ namespace Blockiverse.Gameplay
             // the Set* calls below copy everything into the Mesh before that can happen.
             ChunkMeshData meshData = ChunkMeshBuilder.Build(
                 world, registry, chunk, out ChunkMeshData fluidData, out ChunkMeshData foliageData, skyLight, emitterIndex);
+            if (lightingOnly && TryRelight(chunk, meshData, fluidData, foliageData, read))
+                return chunkTriangleCounts[chunk];
             return Publish(chunk, world, openings, meshData, fluidData, foliageData, read);
+        }
+
+        // Only light invalidations qualify. Geometry edits (including seams and
+        // fluid rims) always promote the request to a full rebuild. Keep baked
+        // collision and foliage targets intact when the layout is current.
+        bool TryRelight(ChunkCoordinate chunk, ChunkMeshData terrain, ChunkMeshData fluid,
+            ChunkMeshData foliage, long read)
+        {
+            if (!chunkTargets.TryGetValue(chunk, out var target) || target.DistantReady ||
+                NeedsDistantMesh(chunk) || !chunkTriangleCounts.ContainsKey(chunk)) return false;
+            var state = rebuildQueue.Revisions(chunk);
+            if (state.visual == 0 || state.solid != state.visual) return false;
+            foreach (var bake in baking)
+                if (bake.Chunk.Equals(chunk)) return false;
+
+            fluidObjects.TryGetValue(chunk, out var water);
+            foliageObjects.TryGetValue(chunk, out var plants);
+            if (!Matches(target.gameObject, terrain, out var groundMesh) ||
+                !Matches(water, fluid, out var waterMesh) ||
+                !Matches(plants, foliage, out var plantMesh)) return false;
+
+            // Colors are the sole output of the light probes. Do not upload
+            // triangles or schedule PhysX jobs for unaffected mesh streams.
+            using (UploadMarker.Auto())
+            {
+                if (terrain.Colors.Count != 0) groundMesh.SetColors(terrain.Colors);
+                if (fluid.Colors.Count != 0) waterMesh.SetColors(fluid.Colors);
+                if (foliage.Colors.Count != 0) plantMesh.SetColors(foliage.Colors);
+            }
+            rebuildQueue.Published(chunk, false, read);
+            return true;
+
+            static bool Matches(GameObject obj, ChunkMeshData data, out Mesh mesh)
+            {
+                mesh = obj == null ? null : obj.GetComponent<MeshFilter>().sharedMesh;
+                return (mesh == null ? 0 : mesh.vertexCount) == data.Colors.Count;
+            }
         }
 
         // Shows a finished build. Source holds the blocks it was made from.
         int Publish(ChunkCoordinate chunk, VoxelWorld source, ulong openings, ChunkMeshData meshData,
-            ChunkMeshData fluidData, ChunkMeshData foliageData, long read)
+            ChunkMeshData fluidData, ChunkMeshData foliageData, long read, ChunkMeshWork prepared = null)
         {
             DropBakes(chunk);
             RecordOpenings(chunk, openings);
@@ -523,7 +603,7 @@ namespace Blockiverse.Gameplay
             UpdateFluidChunkMesh(chunk, chunkObject, fluidData);
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData);
             var target = chunkObject.GetComponent<VoxelChunkTarget>();
-            UpdateDistantMesh(chunk, target, source, meshData, fluidData);
+            UpdateDistantMesh(chunk, target, source, meshData, fluidData, prepared);
             ShowOrHide(chunk, target, force: true);
 
             int previousTriangleCount = chunkTriangleCounts.TryGetValue(chunk, out int existingTriangleCount)
@@ -778,10 +858,6 @@ namespace Blockiverse.Gameplay
             collider.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
             collider.excludeLayers = ~0;
 
-            // Water is a teleport destination: the ray stops at the surface and the player lands
-            // treading, rather than passing through to the seabed.
-            ConfigureTeleportationArea(fluidObject, collider);
-
             fluidObjects.Add(chunk, fluidObject);
             chunkObject.GetComponent<VoxelChunkTarget>().FluidRenderer = renderer;
             return fluidObject;
@@ -952,7 +1028,12 @@ namespace Blockiverse.Gameplay
         void Cook(ChunkCoordinate chunk, CollisionLayers layer)
         {
             if (!TryGetCollision(chunk, layer, out var collider, out var mesh)) return;
+            // A distant visual has no landing surface until its collider is ready.
+            // Register solid ground and water with XRI at that same boundary.
+            bool firstSurface = collider.sharedMesh == null && layer != CollisionLayers.Foliage;
             AssignColliderMesh(collider, mesh);
+            if (firstSurface && collider.sharedMesh != null)
+                ConfigureTeleportationArea(collider.gameObject, collider);
             ++CookedColliders;
             if (layer == CollisionLayers.Solid) rebuildQueue.Cooked(chunk);
         }
@@ -1019,7 +1100,7 @@ namespace Blockiverse.Gameplay
             if (rebuildQueue != null && PendingVisualRebuildCount > 0)
             {
                 bool distant = MakingDistant;
-                RebuildDirty();
+                PumpTerrain(flushEdit: false);
                 if (distant && PendingVisualRebuildCount == 0 && PendingColliderRebuildCount == 0 &&
                     meshesUsed < VisualRebuildBudget && pendingDistant.Count > 0)
                     ProcessPendingDistant(1);
@@ -1061,8 +1142,6 @@ namespace Blockiverse.Gameplay
             target.SurfaceRenderer = renderer;
             target.Configure(world);
 
-            ConfigureTeleportationArea(chunkObject, chunkCollider);
-
             chunkObjects.Add(chunk, chunkObject);
             chunkTargets.Add(chunk, target);
             return chunkObject;
@@ -1097,6 +1176,16 @@ namespace Blockiverse.Gameplay
         {
             if (world == null || registry == null)
                 throw new InvalidOperationException("Voxel world renderer has not been configured.");
+        }
+
+        void OnEnable() => Application.onBeforeRender += UpdateVisibility;
+
+        void OnDisable()
+        {
+            Application.onBeforeRender -= UpdateVisibility;
+            // No further Update is guaranteed. Finish the two bounded jobs without
+            // installing new colliders while this component is disabled.
+            ReleaseBakeHandles(wait: true);
         }
 
         void OnDestroy()

@@ -17,6 +17,75 @@ namespace Blockiverse.Tests.EditMode
     public sealed class ChunkMeshWorkEditModeTests
     {
         const int Seed = 6401;
+        [Test]
+        public void EnclosedCubesReopenAroundAnEditAndNeverHideFixtures()
+        {
+            // Exercise both the compact row mask and rows wider than a machine word.
+            foreach (int edge in new[] { 16, 32 })
+            {
+                world = new VoxelWorld(new WorldBounds(edge, edge, edge), edge, Seed);
+                for (int x = 0; x < edge; x++)
+                for (int z = 0; z < 5; z++)
+                for (int y = 0; y < 5; y++)
+                    world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone, false);
+                int Faces() => ChunkMeshBuilder.Build(world, Registry, default).FaceCount;
+                int shell = 2 * (25 + 10 * edge);
+                Assert.That(Faces(), Is.EqualTo(shell));
+                var center = new BlockPosition(edge - 2, 2, 2);
+                world.SetBlock(center, BlockRegistry.Air, false);
+                Assert.That(Faces(), Is.EqualTo(shell + 6));
+                world.SetBlock(center, BlockRegistry.LumenLamp, false);
+                Assert.That(Faces(), Is.GreaterThan(shell + 6));
+                world.SetBlock(center, BlockRegistry.Graystone, false);
+                Assert.That(Faces(), Is.EqualTo(shell));
+            }
+        }
+
+        [Test]
+        public void RowKeepsAirAndMissingColumnsDistinctAcrossPartialSections()
+        {
+            world = new VoxelWorld(new WorldBounds(23, 23, 23), 8, Seed);
+            world.LoadFrontierColumn(-1, 0);
+            world.LoadFrontierColumn(2, 0);
+            foreach (int x in new[] { -16, -1, 0, 15, 16, 22, 32, 47 })
+                world.SetBlock(new BlockPosition(x, 3, 2), BlockRegistry.BranchwoodLog, false);
+            var row = new BlockDefinition[72];
+            foreach (int y in new[] { 3, 20, -1, 23 })
+            {
+                world.ReadRow(new BlockPosition(-20, y, 2), Registry, row);
+                for (int i = 0; i < row.Length; i++)
+                {
+                    var cell = new BlockPosition(i - 20, y, 2);
+                    Assert.That(row[i], Is.SameAs(world.Contains(cell) ? Registry.Get(world.GetBlock(cell)) : null));
+                }
+            }
+        }
+
+        [Test]
+        public void DiggingAndRefillingExposeThenSealBuriedLight()
+        {
+            world = new VoxelWorld(new WorldBounds(48, 48, 48), 16, Seed);
+            world.SetBlock(new BlockPosition(24, 24, 24), BlockRegistry.LumenQuartzCluster, false);
+            world.SetBlock(new BlockPosition(27, 24, 24), BlockRegistry.Graystone, false);
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                world.SetBlock(new BlockPosition(24 + sign, 24, 24), BlockRegistry.Graystone, false);
+                world.SetBlock(new BlockPosition(24, 24 + sign, 24), BlockRegistry.Graystone, false);
+                world.SetBlock(new BlockPosition(24, 24, 24 + sign), BlockRegistry.Graystone, false);
+            }
+            Index();
+            var queue = new ChunkRebuildQueue(world, sky, emitters);
+            var plug = new BlockPosition(25, 24, 24);
+            foreach (var material in new[] { BlockRegistry.Graystone, BlockRegistry.Air, BlockRegistry.Graystone })
+            {
+                world.SetBlock(plug, material);
+                var data = ChunkMeshBuilder.Build(world, Registry, new ChunkCoordinate(1, 1, 1), sky, emitters);
+                Assert.That(data.Colors.Any(c => c.g > 0), Is.EqualTo(material == BlockRegistry.Air));
+            }
+            queue.Detach();
+        }
+
+        static readonly DistantChunkMesh expectedFar = new();
         static readonly BlockRegistry Registry = BlockRegistry.Default;
         VoxelWorld world;
         VoxelSkyLightMap sky;
@@ -79,6 +148,59 @@ namespace Blockiverse.Tests.EditMode
         {
             sky = new VoxelSkyLightMap(world, Registry);
             emitters = new VoxelEmitterIndex(world, Registry);
+        }
+
+        // Compare the lit surface with the same sampler given every lamp in the world,
+        // including both warm and cool lamps outside the chunk being meshed.
+        [TestCase(8)]
+        [TestCase(16)]
+        public void EveryFaceMatchesUnfilteredLightSamplingAfterAnEdit(int size)
+        {
+            world = new VoxelWorld(new WorldBounds(size * 3, size * 3, size * 3), size, Seed);
+            var chunk = new ChunkCoordinate(1, 1, 1);
+            var solids = new List<BlockPosition>();
+            for (int y = size; y < 2 * size; y += 3)
+            for (int z = size; z < 2 * size; z += 3)
+            for (int x = size; x < 2 * size; x += 3)
+            {
+                var cell = new BlockPosition(x, y, z);
+                solids.Add(cell);
+                world.SetBlock(cell, BlockRegistry.Graystone, false);
+            }
+            var warm = new BlockPosition(size - 3, size + 1, size + 1);
+            var cool = new BlockPosition(2 * size + 1, 2 * size - 1, 2 * size - 1);
+            world.SetBlock(warm, BlockRegistry.Glowwick, false);
+            world.SetBlock(cool, BlockRegistry.LumenQuartzCluster, false);
+            Index();
+            var queue = new ChunkRebuildQueue(world, sky, emitters);
+            var directions = new BlockPosition[]
+            {
+                new(1, 0, 0), new(-1, 0, 0), new(0, 1, 0), new(0, -1, 0), new(0, 0, 1), new(0, 0, -1)
+            };
+
+            void Check(List<BlockPosition> sources)
+            {
+                var data = ChunkMeshBuilder.Build(world, Registry, chunk, sky, emitters);
+                Assert.That(data.FaceCount, Is.EqualTo(solids.Count * 6));
+                int vertex = 0;
+                foreach (var cell in solids)
+                foreach (var normal in directions)
+                {
+                    var air = cell + normal;
+                    float direct = VoxelLightSampler.SampleEmitterReach(world, Registry, air, normal, sources, out float pool);
+                    float exposure = VoxelLightSampler.SampleSkyExposure(world, Registry, air, skyLight: sky);
+                    var expected = VoxelLightSampler.ToVertexColor(exposure, direct, 0, pool);
+                    for (int i = 0; i < 4; i++)
+                        Assert.That(data.Colors[vertex++], Is.EqualTo(expected));
+                }
+            }
+
+            Check(new List<BlockPosition> { warm, cool });
+            world.SetBlock(warm, BlockRegistry.Air);
+            Check(new List<BlockPosition> { cool });
+            world.SetBlock(cool, BlockRegistry.Air);
+            Check(new List<BlockPosition>());
+            queue.Detach();
         }
 
         // The edge of a generated core with streamed columns beside it, some of them missing. Lamps,
@@ -154,8 +276,9 @@ namespace Blockiverse.Tests.EditMode
         }
 
         // Far away the player sees this picture instead of the full surface.
-        [Test]
-        public void AFrozenCopyMakesTheSameDistantPicture()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AFrozenCopyMakesTheSameDistantPicture(bool coarse)
         {
             Landscape();
             var work = new ChunkMeshWork(world, Registry, sky, emitters);
@@ -163,21 +286,24 @@ namespace Blockiverse.Tests.EditMode
             foreach (var chunk in Chunks())
             {
                 var terrain = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _, sky, emitters);
-                bool made = DistantChunkMesh.Build(world, Registry, chunk, terrain, fluid);
-                var vertices = DistantChunkMesh.Vertices.ToArray();
-                var solid = DistantChunkMesh.SolidIndices.ToArray();
-                var water = DistantChunkMesh.WaterIndices.ToArray();
-                work.Take(chunk);
+                bool made = expectedFar.Build(world, Registry, chunk, terrain, fluid, coarse);
+                var vertices = expectedFar.Vertices.ToArray();
+                var solid = expectedFar.SolidIndices.ToArray();
+                var water = expectedFar.WaterIndices.ToArray();
+                work.Take(chunk, prepareDistant: true, coarse: coarse);
                 Task.Run(work.Run).GetAwaiter().GetResult();
-                Assert.That(DistantChunkMesh.Build(work.Blocks, Registry, chunk, work.Terrain, work.Fluid), Is.EqualTo(made), $"{chunk} made");
+                Assert.That(work.DistantReady, Is.EqualTo(made), $"{chunk} made");
+                var built = work.Distant;
                 work.Release();
                 if (!made) continue;
                 corners += vertices.Length;
                 lakes += water.Length;
-                Assert.That(MemoryMarshal.AsBytes(DistantChunkMesh.Vertices.ToArray().AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(vertices.AsSpan())),
+                Assert.That(MemoryMarshal.AsBytes(built.Vertices.ToArray().AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(vertices.AsSpan())),
                     Is.True, $"{chunk} corners");
-                Assert.That(DistantChunkMesh.SolidIndices.SequenceEqual(solid), Is.True, $"{chunk} ground");
-                Assert.That(DistantChunkMesh.WaterIndices.SequenceEqual(water), Is.True, $"{chunk} water");
+                Assert.That(built.CoarseSolidIndices.SequenceEqual(expectedFar.CoarseSolidIndices), Is.True, $"{chunk} coarse ground");
+                Assert.That(built.CoarseWaterIndices.SequenceEqual(expectedFar.CoarseWaterIndices), Is.True, $"{chunk} coarse water");
+                Assert.That(built.SolidIndices.SequenceEqual(solid), Is.True, $"{chunk} ground");
+                Assert.That(built.WaterIndices.SequenceEqual(water), Is.True, $"{chunk} water");
             }
             Assert.That(corners, Is.GreaterThan(5000));
             Assert.That(lakes, Is.GreaterThan(500));

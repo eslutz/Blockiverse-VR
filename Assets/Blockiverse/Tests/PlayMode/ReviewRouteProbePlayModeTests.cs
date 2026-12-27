@@ -35,7 +35,11 @@ namespace Blockiverse.Tests.PlayMode
             System.IO.File.Delete(path);
             try
             {
-                type.GetMethod("Begin").Invoke(stages, null);
+                var begin = type.GetMethod("Begin");
+                begin.Invoke(stages, null);
+                begin.Invoke(stages, null);
+                Assert.That(type.GetProperty("DiscoveryPasses").GetValue(stages), Is.EqualTo(1),
+                    "Multiple legs share a single lookup of all profiler markers.");
                 int rebuilt = renderer.RebuiltChunks;
                 for (int i = 0; i < 20; i++)
                 {
@@ -50,6 +54,9 @@ namespace Blockiverse.Tests.PlayMode
             var lines = System.IO.File.ReadAllLines(path);
             Assert.That(lines, Has.Length.EqualTo(21));
             var names = lines[0].Split(',');
+            foreach (string field in new[] { "actors", "decisions", "localSearches", "localNodes", "deferredPaths", "drawCalls" })
+                Assert.That(names.Count(n => n == field), Is.EqualTo(1), field);
+            Assert.That(lines.Skip(1).All(line => line.Split(',').Length == names.Length), Is.True);
             foreach (string name in new[] { "Blockiverse.VoxelWorldRenderer.RebuildChunk", "Blockiverse.ChunkMeshBuilder.Build", "PlayerLoop" })
             {
                 int column = System.Array.IndexOf(names, name);

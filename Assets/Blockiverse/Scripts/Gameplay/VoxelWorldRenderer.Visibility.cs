@@ -64,9 +64,6 @@ namespace Blockiverse.Gameplay
         /// <summary>Chunks awaiting a distant picture, including work on a background thread.</summary>
         public int PendingDistantCount => pendingDistant.Count + (MakingDistant ? 1 : 0);
 
-        void OnEnable() => Application.onBeforeRender += UpdateVisibility;
-        void OnDisable() => Application.onBeforeRender -= UpdateVisibility;
-
         void ResetVisibility()
         {
             // Without a local viewer there is nobody to hide anything from.
@@ -157,23 +154,35 @@ namespace Blockiverse.Gameplay
         static int ChunksAway(ChunkCoordinate chunk, Vector3Int eye) =>
             (chunk.X - eye.x) * (chunk.X - eye.x) + (chunk.Z - eye.z) * (chunk.Z - eye.z);
 
-        // Called with the builder's lists still holding this chunk.
-        void UpdateDistantMesh(ChunkCoordinate chunk, VoxelChunkTarget target, VoxelWorld source, ChunkMeshData terrain, ChunkMeshData fluid)
+        DistantChunkMesh immediateDistant;
+
+        bool InStartArea(ChunkCoordinate chunk) =>
+            (uint)chunk.X < (uint)ChunkCount(world.Bounds.Width) && (uint)chunk.Z < (uint)ChunkCount(world.Bounds.Depth);
+
+        bool NeedsDistantMesh(ChunkCoordinate chunk)
+        {
+            if (sightlines == null || viewer == null) return false;
+            sightlines.EyeChunks(viewer.position, out var eye, out _);
+            return ChunksAway(chunk, eye) >= SkipDistantChunks * SkipDistantChunks;
+        }
+
+        void UpdateDistantMesh(ChunkCoordinate chunk, VoxelChunkTarget target, VoxelWorld source,
+            ChunkMeshData terrain, ChunkMeshData fluid, ChunkMeshWork prepared = null)
         {
             ReleaseDistantMesh(target);
             target.DistantStale = false;
             if (sightlines == null) return;
-            // Do not slow down digging and building for a picture nobody needs yet. Without a head
-            // nobody is far away either.
-            Vector3Int eye = default;
-            if (viewer != null) sightlines.EyeChunks(viewer.position, out eye, out _);
-            if (viewer == null || ChunksAway(chunk, eye) < SkipDistantChunks * SkipDistantChunks)
+            // Recheck distance at publication. If the viewer walked away during a near build,
+            // ShowOrHide queues the new far view without blocking the current upload.
+            if (!NeedsDistantMesh(chunk) || prepared != null && !prepared.PreparedDistant)
             {
                 target.DistantStale = true;
                 return;
             }
-            bool startArea = (uint)chunk.X < (uint)ChunkCount(world.Bounds.Width) && (uint)chunk.Z < (uint)ChunkCount(world.Bounds.Depth);
-            if (!DistantChunkMesh.Build(source, registry, chunk, terrain, fluid, startArea) || DistantChunkMesh.Vertices.Count == 0) return;
+            var distant = prepared?.Distant ?? (immediateDistant ??= new DistantChunkMesh());
+            bool ready = prepared != null ? prepared.DistantReady :
+                distant.Build(source, registry, chunk, terrain, fluid, InStartArea(chunk));
+            if (!ready || distant.Vertices.Count == 0) return;
             using var upload = DistantUploadMarker.Auto();
             var renderer = target.DistantRenderer;
             if (renderer == null)
@@ -188,12 +197,12 @@ namespace Blockiverse.Gameplay
                 // Never left to Unity, which would choose by size on the screen.
                 renderer.forceMeshLod = DistantChunkMesh.Fine;
             }
-            renderer.GetComponent<MeshFilter>().sharedMesh = DistantChunkMesh.Upload($"Chunk {chunk} Distant");
+            renderer.GetComponent<MeshFilter>().sharedMesh = distant.Upload($"Chunk {chunk} Distant");
             wantedMaterialScratch.Clear();
-            if (DistantChunkMesh.HasGround) wantedMaterialScratch.Add(distantMaterial);
-            if (DistantChunkMesh.HasWater) wantedMaterialScratch.Add(distantFluidMaterial);
+            if (distant.HasGround) wantedMaterialScratch.Add(distantMaterial);
+            if (distant.HasWater) wantedMaterialScratch.Add(distantFluidMaterial);
             renderer.SetSharedMaterials(wantedMaterialScratch);
-            target.HasCoarse = DistantChunkMesh.HasCoarse;
+            target.HasCoarse = distant.HasCoarse;
             target.DistantReady = true;
         }
 

@@ -18,7 +18,9 @@ Shader "Blockiverse/Field Surface"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-            #pragma multi_compile_fog
+            // Use URP's dynamic fog path so entering water does not require a new
+            // graphics pipeline for every combination of shadows and visible materials.
+            #pragma dynamic_branch _ FOG_LINEAR FOG_EXP FOG_EXP2
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"

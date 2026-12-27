@@ -65,7 +65,9 @@ try {
     if (!$receipt.profileStages) { throw 'Profiler mode not set.' }
     if ($receipt.presenceOverridden) { throw 'Sensor override was declared without the switch.' }
     $priorRun = $receipt.run
-    Assert-WalkRejected { & $route Start -PresenceOverridden } 'Sensor override is not supported*'
+    Assert-WalkRejected { & $route Start -PresenceOverridden } 'Desk runs require an explicit USB device*'
+    Assert-WalkRejected { & $route Start -PresenceOverridden -AdbPath 'adb.exe' } 'Desk runs require an explicit USB device*'
+    Assert-WalkRejected { & $route Start -PresenceOverridden -Serial 'fixture' } 'Desk runs require an explicit USB device*'
     Assert-WalkRejected { & $route Start -AdbPath 'adb.exe' } 'Select the USB device*'
     if ($receipt.run -cne $priorRun) { throw 'Unsafe invocation launched a route.' }
     $null = & $route Start -Scenarios -Seed 2718
@@ -87,6 +89,10 @@ try {
     Assert-WalkRejected { & $route Read } 'Capture interrupted*'
     $receipt.startupPauses = 0
     $receipt.presenceOverridden = $true
+    Assert-WalkRejected { & $route Read } 'Capture interrupted*'
+    $receipt.presenceOverridden = 'false'
+    Assert-WalkRejected { & $route Read } 'Capture interrupted*'
+    $receipt.Remove('presenceOverridden')
     Assert-WalkRejected { & $route Read } 'Capture interrupted*'
     $receipt.presenceOverridden = $false
     Assert-WalkRejected { & $route Read } 'Missing or reordered*'

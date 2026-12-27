@@ -64,7 +64,7 @@ namespace Blockiverse.Npc
 
         bool UnseenSpawn(BlockPosition at, NpcPlayer player, int minimum = 10)
         {
-            if (!world.Contains(at) || occupied.Contains(at) || Distance2(at, player.Feet) > 32 * 32 ||
+            if (!world.Contains(at) || occupied.Contains(at) || Distance2(at, player.Feet) > SpawnRadiusSquared ||
                 NearAny(at, minimum)) return false;
             return OutsideEveryView(at);
         }
@@ -133,8 +133,9 @@ namespace Blockiverse.Npc
                 int n = 0;
                 foreach (var bed in beds.Values)
                 {
-                    if ((n++ < start) != (pass == 1)) continue;
-                    if (!bed.wild || !Get(bed.kind).Aquatic || Distance2(player.Feet, bed.Floor) > 33 * 33) continue;
+                    if (pass == 1 && n >= start) break;
+                    if (n++ < start && pass == 0) continue;
+                    if (!bed.wild || Distance2(player.Feet, bed.Floor) > 33 * 33 || !Get(bed.kind).Aquatic) continue;
                     var p = Up(bed.Floor);
                     K kind;
                     int size = 1;
@@ -237,7 +238,8 @@ namespace Blockiverse.Npc
                     {
                         var cell = Offset(pool, i % 2 - 1, 0, -5 - i / 2);
                         var floor = Up(cell, -1);
-                        if (At(world, floor) != B.WhiteLimestone || HasBed(floor) ||
+                        if (Distance2(cell, player.Feet) > SpawnRadiusSquared ||
+                            At(world, floor) != B.WhiteLimestone || HasBed(floor) ||
                             At(world, cell) != B.Air || LightAt(cell) > 8) continue;
                         if (GroupAt(K.GloamSnail, cell, player, 1)) return true;
                     }

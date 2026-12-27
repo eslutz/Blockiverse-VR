@@ -31,6 +31,9 @@ Options:
                                     all: <slug>-EditMode.xml and <slug>-PlayMode.xml
   --results-dir <path>              Result directory. Default: TestResults/Unity or UNITY_TEST_RESULTS_DIR.
   -h, --help                        Show this help.
+
+Set UNITY_TEST_NATIVE_LEAK_TRACES=1 to capture native allocation stacks and
+temporary job validation in the per-suite log. Use a separate run for timing.
 USAGE
 }
 
@@ -161,8 +164,8 @@ run_test_platform() {
   local platform="$1"
   local results_file
   results_file="$(report_path "$platform")"
-  local unity_log="-"
-  if [ "${UNITY_TEST_DIAGNOSTIC_LOGS:-0}" = 1 ]; then
+  local unity_log="-" trace="${UNITY_TEST_NATIVE_LEAK_TRACES:-0}"
+  if [ "${UNITY_TEST_DIAGNOSTIC_LOGS:-0}" = 1 ] || [ "$trace" = 1 ]; then
     unity_log="${results_file%.xml}.log"
     if [ -f "$unity_log" ]; then
       mv -- "$unity_log" "$unity_log.previous"
@@ -186,11 +189,22 @@ run_test_platform() {
     unity_args+=(-nographics)
   fi
 
+  # Opt-in diagnostic reruns only. Native allocation stacks change timing.
+  if [ "$trace" = 1 ]; then
+    local -x UNITY_JOBS_NATIVE_LEAK_DETECTION_MODE=2
+    unity_args+=(-diag-job-temp-memory-leak-validation)
+  fi
+
   if [ -n "$TEST_FILTER" ]; then
     unity_args+=(-testFilter "$TEST_FILTER")
   fi
 
   "${unity_args[@]}"
+  if [ "$trace" = 1 ] && { ! grep -Fq 'Native leak detection mode: EnabledWithStackTrace' "$unity_log" ||
+                          ! grep -Fq 'JobTempMemoryLeakValidation: True' "$unity_log"; }; then
+    echo "Unity did not confirm both native allocation diagnostics. Inspect $unity_log" >&2
+    return 1
+  fi
   local check=(--report "$platform" "$results_file")
   if [ -n "$TEST_FILTER" ]; then
     check+=(--filtered)

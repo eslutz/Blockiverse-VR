@@ -2,26 +2,29 @@
 # Run the review route once on an unattended headset and collect its receipt and runtime log.
 #
 # After owner approval, measure only an already installed, hash-matched review APK.
-# Installation is a separate operation. Never change headset presence or power settings.
+# Installation is a separate operation. Desk mode requires separate, explicit approval.
 # Do not start Unity on this PC meanwhile: it can restart adb, which cuts the log short.
 # It never dismisses a headset message and never retries after one.
 #
 # Usage: quest-measure.sh --serial <serial> --adb <adb> --apk <review.apk> --out <folder> --label <name>
 #                         [--mode timing|stages|probe|scenarios] [--seed 6401]
-#                         [--coarse <chunks>] [--resolution fixed]
+#                         [--coarse <chunks>] [--resolution fixed] [--desk approved [--startup-wait approved]]
 # Exit codes: 2 usage, 3 wrong package or build, 4 headset in use, 5 no start, 6 route incomplete,
 #             10 the headset needs its wearer.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
-SERIAL= ADB= APK= OUT= LABEL= MODE=timing SEED=6401 COARSE= RESOLUTION=
+SERIAL= ADB= APK= OUT= LABEL= MODE=timing SEED=6401 COARSE= RESOLUTION= DESK=no WAIT=no
 while [ $# -gt 1 ]; do
   case "$1" in
     --serial) SERIAL=$2 ;; --adb) ADB=$2 ;; --apk) APK=$2 ;; --out) OUT=$2 ;; --label) LABEL=$2 ;;
     --mode) MODE=$2 ;; --seed) SEED=$2 ;; --coarse) COARSE=$2 ;; --resolution) RESOLUTION=$2 ;;
+    --desk) [ "$2" = approved ] || exit 2; DESK=approved ;;
+    --startup-wait) [ "$2" = approved ] || exit 2; WAIT=approved ;;
     *) echo "Unknown option $1" >&2; exit 2 ;;
   esac; shift 2
 done
-[ -n "$SERIAL" ] && [ -x "$ADB" ] && [ -f "$APK" ] && [ -n "$OUT" ] && [ -n "$LABEL" ] || { sed -n '2,15p' "$0"; exit 2; }
+[ $# -eq 0 ] && [ -n "$SERIAL" ] && [ -x "$ADB" ] && [ -f "$APK" ] && [ -n "$OUT" ] && [ -n "$LABEL" ] || { sed -n '2,15p' "$0"; exit 2; }
+[ "$WAIT" = no ] || [ "$DESK" = approved ] || exit 2
 case "$MODE" in timing|stages|probe|scenarios) ;; *) echo "Unknown mode $MODE" >&2; exit 2 ;; esac
 case "$RESOLUTION" in ''|fixed) ;; *) echo "Unknown resolution $RESOLUTION" >&2; exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -39,16 +42,42 @@ installed() { q sha256sum "$(q pm path "$1" | sed 's/package://')" | cut -d' ' -
 others() { for p in $(q pm list packages | sed 's/package://' | grep "^$FAMILY" | grep -vx "$P" | sort); do echo "$p $(installed "$p")"; done; }
 state() { echo "== $1 $(date +%T)"; q dumpsys vrpowermanager | grep -E '^State:|Virtual prox|LastEvent'
   q dumpsys battery | grep -E ' level| temperature'; q dumpsys thermalservice | grep -m1 'Thermal Status'; }
-# The last change of tracking mode the headset remembers, but only while it is following its map.
-tracking() { q dumpsys tracking | awk '/^MapTrackingStatus : MapTracking$/ { map = 1 }
-  match($0, /HMD tracking [36]DoF -> [36]DoF/) { last = tolower(substr($0, RSTART + RLENGTH - 4, 4)) } END { if (map) print last }'; }
+# Off-head standby can suspend the map while the last mode is still 6DoF.
+# Only a separately approved, idle desk start may acquire the map. A 3DoF
+# transition, an unknown mode or a loss after acquisition is terminal.
+tracking() { q dumpsys tracking | awk '
+  /^MapTrackingStatus : / { map = $3 }
+  match($0, /HMD tracking [36]DoF -> [36]DoF/) { last = tolower(substr($0, RSTART + RLENGTH - 4, 4)) }
+  END {
+    if (last == "6dof" && map == "MapTracking") print "6dof"
+    else if (last == "6dof" && map == "NotTracking") print "idle"
+    else print "unavailable"
+  }'; }
 route() { pwsh -NoProfile -File "$(native "$ROOT/scripts/unity/quest-review-route.ps1")" "$@" -AdbPath "$ADB" -Serial "$SERIAL"; }
-LOGPID=
+LOGPID= RESTORE=0 STARTED=0
+proximity() { hzdb --device "$SERIAL" device proximity "$@"; }
 finish() {
-  q am force-stop $P
+  local result=$?
+  if [ "$STARTED" = 1 ]; then
+    q am force-stop "$P" || result=10
+    if [ "$(q "pidof $P || echo cold")" != cold ]; then
+      echo "STOP: verify Review has stopped."
+      result=10
+    fi
+  fi
   [ -n "$LOGPID" ] && kill "$LOGPID" 2>/dev/null
   LOGPID=
+  if [ "$RESTORE" = 1 ]; then
+    proximity enable || result=10
+    state restored >> "$OUT/$LABEL.device.txt"
+    proximity status || result=10
+    if ! q dumpsys vrpowermanager | grep -q 'Virtual proximity state: DISABLED'; then
+      echo "STOP: verify normal proximity sensing on the device."
+      result=10
+    fi
+  fi
   [ -n "${BEFORE:-}" ] && { [ "$(others)" = "$BEFORE" ] && echo "Other Blockiverse packages unchanged." || echo "WARNING: another Blockiverse package changed."; }
+  exit "$result"
 }
 WANT=$(sha256sum "$APK" | cut -d' ' -f1 | tr -d '\\')
 BEFORE=$(others); echo "$BEFORE"
@@ -56,31 +85,102 @@ BEFORE=$(others); echo "$BEFORE"
 [[ "$WANT" =~ ^[0-9a-f]{64}$ ]] && [ "$(installed $P)" = "$WANT" ] ||
   { echo "STOP: the installed review APK must already match the supplied file."; exit 3; }
 state before > "$OUT/$LABEL.device.txt"
+acquiring=0 prompt=0 wait_open=0 initial_limit=18
 check_headset() {
-  local state activity
+  local state activity mode
   state=$(q dumpsys vrpowermanager) && activity=$(q dumpsys activity activities) ||
     { echo "STOP: headset state unavailable."; return 10; }
-  grep -q 'State: HEADSET_UNMOUNTED' <<< "$state" && grep -q 'LastEvent: PROX_OFF' <<< "$state" &&
-    grep -q 'Virtual proximity state: DISABLED' <<< "$state" ||
-    { echo "STOP: need an unworn headset with the real sensor active."; return 10; }
-  if grep -E 'topResumedActivity|mResumedActivity' <<< "$activity" | grep -E 'GuardianDialogActivity|LaunchCheck' >/dev/null; then
-    echo "STOP: headset boundary or launch check needs attention."; return 10
+  if [ "$RESTORE" = 1 ]; then
+    grep -q 'Virtual proximity state: CLOSE' <<< "$state" && grep -q 'State: HEADSET_MOUNTED' <<< "$state" &&
+      [ $((SECONDS - began_override)) -lt 855 ] ||
+      { echo "STOP: desk presence inactive or near expiry."; return 10; }
+  else
+    { grep -q '^State: HEADSET_UNMOUNTED$' <<< "$state" ||
+      { [ "$DESK" = approved ] && grep -q '^State: STANDBY$' <<< "$state"; }; } &&
+      grep -q 'LastEvent: PROX_OFF' <<< "$state" &&
+      grep -q 'Virtual proximity state: DISABLED' <<< "$state" ||
+      { echo "STOP: need an unworn headset with the real sensor active."; return 10; }
   fi
-  [ "$(tracking)" = 6dof ] || { echo "STOP: tracking unavailable."; return 10; }
+  activity=$(grep -E 'topResumedActivity|mResumedActivity|mFocusedApp' <<< "$activity")
+  grep -Eq '(topResumedActivity|mResumedActivity).*[^ ]+/[^ ]+' <<< "$activity" ||
+    { echo "STOP: active headset application unknown."; return 10; }
+  # A separately approved cold start can observe one initial system
+  # screen. Never dismiss it, count it as ready or wait during gameplay.
+  if grep -Eq 'GuardianDialogActivity|LaunchCheck' <<< "$activity"; then
+    if [ "$wait_open" != 1 ] || [ $((SECONDS - began_override)) -ge 30 ]; then
+      echo "STOP: headset boundary or launch check needs attention."; return 10
+    fi
+    if [ "$prompt" = 0 ]; then echo "Initial headset screen at $((SECONDS - began_override)) s. Waiting passively."; fi
+    prompt=1
+  elif [ "$prompt" = 1 ]; then
+    if [ $((SECONDS - began_override)) -gt 30 ]; then echo "STOP: startup wait expired."; return 10; fi
+    echo "Initial headset screen cleared at $((SECONDS - began_override)) s."
+    prompt=0
+    wait_open=0
+  fi
+  mode=$(tracking) || { echo "STOP: tracking service unavailable."; return 10; }
+  if [ "$mode" = 6dof ]; then
+    acquiring=0
+    return 0
+  fi
+  if [ "$mode" = idle ] && [ "$DESK" = approved ] && [ "$STARTED" = 0 ]; then
+    if [ "$RESTORE" = 0 ]; then
+      grep -E 'topResumedActivity|mResumedActivity' <<< "$activity" | grep -q 'com.oculus.vrshell/' ||
+        { echo "STOP: unconfirmed idle shell."; return 10; }
+      acquiring=1
+      echo "Desk startup: idle off-head map. Waiting for initial tracking after presence."
+      return 0
+    fi
+    if [ "$acquiring" = 1 ] && [ $((SECONDS - began_override)) -lt "$initial_limit" ]; then return 0; fi
+  fi
+  echo "STOP: tracking unavailable."
+  return 10
 }
 check_headset || exit 10
+trap finish EXIT
+trap 'exit 130' HUP INT TERM
+if [ "$DESK" = approved ]; then
+  command -v hzdb >/dev/null || exit 2
+  began_override=$SECONDS
+  RESTORE=1
+  proximity disable --duration-ms 900000 || exit 10
+  if [ "$WAIT" = approved ] && [ "$acquiring" = 1 ]; then
+    wait_open=1
+    initial_limit=30
+  fi
+  stable=0
+  while [ "$stable" -lt 3 ]; do
+    if [ "$wait_open" = 1 ] && [ $((SECONDS - began_override)) -ge 30 ]; then
+      echo "STOP: startup wait expired."; exit 10
+    fi
+    sleep 3
+    check_headset || { state interrupted >> "$OUT/$LABEL.device.txt"; exit 10; }
+    if [ "$acquiring" = 0 ] && [ "$prompt" = 0 ]; then
+      stable=$((stable + 1))
+    else
+      stable=0
+    fi
+  done
+  wait_open=0
+  echo "Desk ready: active map and 6DoF on three consecutive checks."
+  state desk >> "$OUT/$LABEL.device.txt"
+fi
 run() { grep -oE '"run":"[^"]*"' | head -1; }
 WAS=$(q run-as $P cat files/review-6401.json | run)
-ARGS=(); [ "$MODE" = stages ] && ARGS+=(-ProfileStages); [ "$MODE" = probe ] && ARGS+=(-Probe); [ "$MODE" = scenarios ] && ARGS+=(-Scenarios)
+ARGS=()
+[ "$DESK" = approved ] && ARGS+=(-PresenceOverridden)
+[ "$MODE" = stages ] && ARGS+=(-ProfileStages); [ "$MODE" = probe ] && ARGS+=(-Probe); [ "$MODE" = scenarios ] && ARGS+=(-Scenarios)
 [ "$SEED" = 6401 ] || ARGS+=(-Seed "$SEED")
 [ -n "$COARSE" ] && ARGS+=(-CoarseChunks "$COARSE")
 [ "$RESOLUTION" = fixed ] && ARGS+=(-FixedResolution)
 SINCE=$(q "date '+%m-%d %H:%M:%S.000'")
+check_headset || { state interrupted >> "$OUT/$LABEL.device.txt"; exit 10; }
+[ "$(q "pidof $P || echo cold")" = cold ] || { echo "STOP: Review is no longer idle."; exit 4; }
+# Even a failed start can create a process before the OS reports the failure.
+STARTED=1
 route Start "${ARGS[@]}" || {
   why=$("$ADB" -s "$SERIAL" logcat -d -T "$SINCE" </dev/null 2>/dev/null | tr -d '\r' | grep -oE 'Launch is blocked because: [^.]*' | tail -1)
   echo "STOP: the app did not start. ${why:-}"; [ -n "$why" ] && exit 10; exit 5; }
-trap finish EXIT
-trap 'exit 130' INT TERM
 pid=$(q pidof $P)
 [[ "$pid" =~ ^[0-9]+$ ]] || { echo "STOP: no unique review process."; exit 5; }
 "$ADB" -s "$SERIAL" logcat --pid="$pid" -T 5000 </dev/null > "$OUT/$LABEL.log" 2>/dev/null & LOGPID=$!
@@ -92,6 +192,13 @@ while :; do
     state interrupted >> "$OUT/$LABEL.device.txt"
     exit 10
   fi
+  # logcat can outlive the app. A native fault is terminal even if its
+  # stream stays open and an earlier successful receipt still exists.
+  if grep -aqE 'F libc[[:space:]]*: Fatal signal [0-9]+|F AndroidRuntime: FATAL EXCEPTION:' "$OUT/$LABEL.log"; then
+    echo "STOP: Review crashed. Keep the process log and reject any prior receipt."
+    state crashed >> "$OUT/$LABEL.device.txt"
+    exit 6
+  fi
   at=$((SECONDS - began))
   end=$(grep -aoE '\[ReviewRoute\] (complete|failed:.*)' "$OUT/$LABEL.log" | tail -1)
   [ -n "$end" ] && { echo "$at s $end"; break; }
@@ -102,11 +209,11 @@ while :; do
 done
 sleep 2
 JSON=$(q run-as $P cat files/review-6401.json)
+[ "$(echo "$JSON" | run)" = "$WAS" ] && { echo "STOP: the receipt is from an earlier run."; exit 6; }
 printf '%s' "$JSON" > "$OUT/$LABEL.json"
 [[ "$MODE" = stages || "$MODE" = scenarios ]] && "$ADB" -s "$SERIAL" exec-out run-as $P cat files/review-6401.frames.csv </dev/null > "$OUT/$LABEL.frames.csv"
 q dumpsys meminfo $P | grep -E 'TOTAL PSS|Native Heap:|Graphics:' > "$OUT/$LABEL.mem.txt"
 state after >> "$OUT/$LABEL.device.txt"
-[ "$(echo "$JSON" | run)" = "$WAS" ] && { echo "STOP: the receipt is from an earlier run."; exit 6; }
 echo "$JSON" | grep -q '"status":"complete"' || { echo "STOP: $(echo "$JSON" | grep -oE '"status":"[^"]*"' | head -1)"; exit 6; }
 echo "$JSON" | grep -oE '"skipped":"[^"]+"' && echo "NOTE: that scenario was not measured."
 route Read "${ARGS[@]}" || exit 6

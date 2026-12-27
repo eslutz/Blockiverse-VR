@@ -15,6 +15,21 @@ namespace Blockiverse.Tests.EditMode
     {
         const string VoxelShaderPath = "Assets/Blockiverse/Shaders/BlockiverseVoxelLit.shader";
 
+        [TestCase("Blockiverse/Voxel Lit")]
+        [TestCase("Blockiverse/Field Surface")]
+        [TestCase("Blockiverse/Living Palette")]
+        public void WaterAndAirShareFogPrograms(string name)
+        {
+            var shader = Shader.Find(name);
+            Assert.That(shader, Is.Not.Null);
+            foreach (string mode in new[] { "FOG_EXP", "FOG_EXP2" })
+            {
+                var keyword = shader.keywordSpace.FindKeyword(mode);
+                Assert.That(keyword.isValid, Is.True, mode);
+                Assert.That(keyword.isDynamic, Is.True, mode);
+            }
+        }
+
         [TestCase(FluidFamily.Freshwater, .25f)]
         [TestCase(FluidFamily.Freshwater, .5f)]
         [TestCase(FluidFamily.Freshwater, .75f)]

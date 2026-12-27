@@ -1,6 +1,6 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-26 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-27 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
 ## Quest interaction and Alpha 56 walkthrough
 
@@ -12,26 +12,56 @@ Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
 The [performance follow-up](docs/testing/quest-performance-review.md#implementation-and-evidence-after-the-review)
 uses the existing mesh workers for distant views and reduces frontier and navigation costs.
-Full population passed the three-run desktop median target. The fixed daylight route missed it.
-The isolated Review install is at `91965ca9`. Its attempted route stopped before launch in standby.
+The [four-issue follow-up](docs/testing/quest-performance-review.md#four-diagnostic-follow-ups)
+compares fixed-viewport Review builds against the [stationary baseline](docs/testing/quest-performance-review.md#quest-3-stationary-desk-capture).
+The first candidate reduced the worst swim interval but regressed compositor delivery when
+digging. Avoid promoting that candidate. The lighting correction passed 137 EditMode and
+44 PlayMode checks. All four 64-actor Editor median p95s were within 0.5 ms across three
+runs, with individual outliers. The stress fixtures and observed Quest populations differ.
 The [offline follow-up](docs/testing/quest-performance-review.md#offline-walkthrough-follow-up)
-reduced managed allocations in the day model. Those changes still need Unity validation and a new
-Review build. Native allocation warnings remain unresolved. The swim stall, device delivery and growth
-timing still need hardware evidence.
+and [Editor checks](docs/testing/quest-performance-review.md#focused-editor-allocation-checks)
+cover allocations, collider jobs and Netcode cleanup. Full validation, XR simulator rain,
+a normal automatic-resolution Review and seed 2718 growth timing remain open.
+The [independent review](docs/alpha56-walkthrough.md#independent-verification-after-handoff)
+on `582bd86e` predates these changes.
+The latest [fixed-viewport Review](docs/testing/quest-performance-review.md#npc-timing-storm-allocations-and-repeated-digging-frames)
+`Builds/Android/W56-Delivery4-review.apk` (`c7b1823aa715`) was installed and verified.
+57/57 focused PlayMode checks passed. The seed 6401 desk run passed all ten app and
+NPC thresholds. Digging repeats fell from 58 to 13 over 44 seconds and storm peak
+allocation fell 74%. See PerformanceFollowup/Delivery4/Report.md for remaining spikes.
+Normal proximity was restored. Alpha and pilot remained unchanged. Keep worn review and
+release on hold.
 
-The earlier local independent review candidate `582bd86e` passed 3,064 EditMode, 454 PlayMode
-and 146 simulator cases, both Android development builds and Linux server checks.
-It is not installed. Read the [independent review](docs/alpha56-walkthrough.md#independent-verification-after-handoff)
-and [performance priorities](docs/testing/quest-performance-review.md). The 64-actor
-full-population Editor p95 missed 0.5 ms. The new swim diagnostics need attribution.
-Keep the real proximity sensor enabled. Stop immediately on Guardian, suspension or
-tracking loss. No additional installation or scripted run is approved.
+**Unattended Quest tests.** For an explicitly approved desk run, use the [diagnostic launcher](scripts/diagnostics/README.md)
+from this worktree in Git Bash. Keep Unity closed. Use one authorized USB Quest, unworn,
+stationary in a lit room with normal proximity and no boundary prompt. Verify the installed
+Review hash separately. A stopped Review can be upgraded over USB at idle Home. Waking the
+display alone can leave the map inactive. The timed desk override can request initial
+tracking before launch. Require three active-map 6DoF samples. Set `SERIAL`, `ADB`, `APK`
+and an external `OUT` folder. The fixed-viewport command is below.
+
+```bash
+bash scripts/diagnostics/quest-measure.sh --serial "$SERIAL" --adb "$ADB" --apk "$APK" \
+  --out "$OUT" --label "desk-6401-$(date +%Y%m%d-%H%M%S)" --mode scenarios --seed 6401 --resolution fixed --desk approved
+```
+
+The launcher manages a 15-minute Meta proximity timeout and restores the sensor on exit.
+If explicitly authorized for a single cold start, add `--startup-wait approved` to allow
+up to 30 seconds for the first system screen to clear **on its own** when acquiring a
+dormant map. Default behavior stops on a prompt. Never dismiss a prompt, retry an
+interrupted route automatically or launch without confirmed tracking. A later
+prompt, movement, tracking loss, suspension or focus loss stops the capture.
+Verify `hzdb --device "$SERIAL" device proximity status` reports normal behavior after
+every exit. Require a fresh, complete ten-scenario receipt with the matching build and
+run, `presenceOverridden=true` and zero startup pauses. Keep desk results separate
+from worn acceptance. The one passive-start approval was used. Obtain fresh approval
+for a new diagnostic session.
 
 Single USB runs on Quest 3 of `661e17f3` on 26 December met 71.5 FPS with at most
 1% late application intervals across eleven legs and twenty scenarios. Three matched pairs are open, and battery is not measured.
 See the [timing result](docs/alpha56-walkthrough.md#quest-timing).
 The owner chose two settings: land from 288 blocks away draws two blocks as one (`CoarseChunks`), and Unity's
-automatic dynamic resolution may go down to 0.7. Known single hitch: about 0.2 s while swimming, cause not found.
+automatic dynamic resolution may go down to 0.7. The earlier swim hitch of about 0.2 s predates the fixed-viewport comparison above.
 GPU times in the headset log follow the performance level, not the MHz printed beside it. Compare at one level.
 Builds that carry dynamic resolution also reach level 5, sometimes 8% faster than 4 and sometimes not. The far
 returns pass by less than the spread between runs.

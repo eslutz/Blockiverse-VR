@@ -77,10 +77,10 @@ namespace Blockiverse.Npc
 
         // World changes never mint items. Keep drained beds dormant and remove a
         // detached plant before it can be collected from an unrelated substrate.
-        bool Attached(GardenPlot plot)
+        bool Attached(GardenPlot plot) => Attached(plot, Get(plot.kind), At(world, plot.Floor));
+
+        static bool Attached(GardenPlot plot, GardenDefinition def, BlockId floor)
         {
-            var def = Get(plot.kind);
-            var floor = At(world, plot.Floor);
             if (def.Decoration)
                 return B.Default.TryGet(floor, out var material) && material.IsSolid;
             return plot.wild && def.Group == GardenGroup.Soil ? NaturalSoil(floor) : def.Matches(floor);
@@ -95,11 +95,11 @@ namespace Blockiverse.Npc
             {
                 // ADR 0013: a bed in an unloaded frontier column is paused, not uprooted. Its
                 // substrate reads as air until the column returns.
-                if (!world.Contains(plot.Floor)) continue;
-                if (!Attached(plot)) { uprooted.Add(plot.Floor); continue; }
-                if (plot.nextCheck > now || plot.stage >= Mature) continue;
-                var d = Get(plot.kind);
                 var p = plot.Floor;
+                if (!world.Contains(p)) continue;
+                var d = Get(plot.kind);
+                if (!Attached(plot, d, world.GetBlock(p))) { uprooted.Add(p); continue; }
+                if (plot.nextCheck > now || plot.stage >= Mature) continue;
                 // Staggered, absolute checkpoints are saved, so reloading never
                 // rerolls a failed stage or advances a crop in a drained bed.
                 long due = plot.nextCheck;

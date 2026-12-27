@@ -96,7 +96,74 @@ namespace Blockiverse.Editor
                 throw new BuildFailedException("Keep review, private and ordinary APK outputs separate.");
         }
 
-        internal static void BuildDevelopmentApk(AndroidApkTarget target)
+        // The local build scripts own this Editor process. A plain -quit skips the
+        // beforeAssemblyReload cleanup registered by packages such as Unity Netcode.
+        // Only request the reload after the build, validation and settings restoration
+        // have all succeeded. Other callers, including release CI, own their own exit.
+        const string ExitAfterReload = "-blockiverseExitAfterReload";
+        const string PendingBuildExit = "Blockiverse.Editor.PendingBuildExit";
+
+        static void RunLocalBuild(Action build)
+        {
+            build();
+            if (!UnityEngine.Application.isBatchMode ||
+                !Array.Exists(Environment.GetCommandLineArgs(), arg => arg == ExitAfterReload)) return;
+
+            SessionState.SetBool(PendingBuildExit, true);
+            double deadline = EditorApplication.timeSinceStartup + 60;
+            EditorApplication.update += CheckReload;
+            EditorUtility.RequestScriptReload();
+
+            void CheckReload()
+            {
+                if (EditorApplication.timeSinceStartup < deadline) return;
+                EditorApplication.update -= CheckReload;
+                SessionState.EraseBool(PendingBuildExit);
+                UnityEngine.Debug.LogError("Timed out waiting for the post-build assembly reload.");
+                EditorApplication.Exit(1);
+            }
+        }
+
+        [UnityEditor.Callbacks.DidReloadScripts]
+        static void FinishLocalBuild()
+        {
+            if (!UnityEngine.Application.isBatchMode || !SessionState.GetBool(PendingBuildExit, false)) return;
+            SessionState.EraseBool(PendingBuildExit);
+            EditorApplication.delayCall += () =>
+            {
+                UnityEngine.Debug.Log("Post-build assembly reload completed.");
+                EditorApplication.Exit(EditorUtility.scriptCompilationFailed ? 1 : 0);
+            };
+        }
+
+        internal static void BuildDevelopmentApk(AndroidApkTarget target) =>
+            RunLocalBuild(() => BuildDevelopmentPlayer(target));
+
+        // The route's runtime resolution switch runs after OpenXR has already prepared frames.
+        // Isolate startup in a Review player without changing the generated production settings.
+        public static IDisposable ConfigureReviewViewport(AndroidApkTarget target, bool fixedViewport)
+        {
+            if (!fixedViewport) return DisposableAction.None;
+            if (target != AndroidApkTarget.Review)
+                throw new BuildFailedException("Fixed startup resolution is only available in the isolated Review player.");
+
+            var settings = UnityEngine.XR.OpenXR.OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
+            var feature = settings?.GetFeature<UnityEngine.XR.OpenXR.Features.AutomaticDynamicResolutionFeature>();
+            if (feature == null || !feature.enabled)
+                throw new BuildFailedException("The generated automatic viewport feature is missing or disabled.");
+
+            feature.enabled = false;
+            EditorUtility.SetDirty(feature);
+            UnityEngine.Debug.Log("Review diagnostic: fixed viewport from OpenXR initialization.");
+            return new DisposableAction(() =>
+            {
+                feature.enabled = true;
+                EditorUtility.SetDirty(feature);
+                AssetDatabase.SaveAssetIfDirty(feature);
+            });
+        }
+
+        static void BuildDevelopmentPlayer(AndroidApkTarget target)
         {
             if (developmentTarget.HasValue) throw new BuildFailedException("Nested Android development build.");
             string outputPath = GetArgumentValue(BuildOutputArgument) ??
@@ -111,6 +178,8 @@ namespace Blockiverse.Editor
             using var playerSettings = PreservePlayerBuildSettings(BuildTarget.Android);
             using var resetTarget = new DisposableAction(() => developmentTarget = null);
             developmentTarget = target;
+            using var viewport = ConfigureReviewViewport(target, Array.Exists(Environment.GetCommandLineArgs(),
+                arg => arg == "-blockiverseReviewFixedViewport"));
             ConfigureAndroidVersion(allowLocalDevelopmentDefaults: true, requireExplicitVersion: false);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageFor(target));
             if (target == AndroidApkTarget.VoicePilot)
@@ -211,7 +280,9 @@ namespace Blockiverse.Editor
         //
         // Deliberately calls RunServer(), not Run(): Run() calls ConfigureAndroidPlayer, which
         // switches the active build target to Android and would churn the Library mid-build.
-        public static void BuildLinuxServer()
+        public static void BuildLinuxServer() => RunLocalBuild(BuildLinuxServerPlayer);
+
+        static void BuildLinuxServerPlayer()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultLinuxServerOutputPath;
             string outputDirectory = Path.GetDirectoryName(outputPath);

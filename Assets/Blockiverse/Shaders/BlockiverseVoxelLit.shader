@@ -112,7 +112,9 @@ Shader "Blockiverse/Voxel Lit"
                 #pragma multi_compile _ META_QUEST_NO_SPOTLIGHTS_LIGHT_LOOP
             #endif
 
-            #pragma multi_compile_fog
+            // Use URP's dynamic fog path so entering water does not require a new
+            // graphics pipeline for every combination of shadows and visible materials.
+            #pragma dynamic_branch _ FOG_LINEAR FOG_EXP FOG_EXP2
             // Required for OpenXR single-pass instanced/multiview stereo to resolve the per-eye
             // matrices and, once additional lights land, the per-eye light cluster.
             #pragma multi_compile_instancing

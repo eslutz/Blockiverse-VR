@@ -19,6 +19,11 @@ namespace Blockiverse.Gameplay
         /// <summary>The world extends this far from the core's centre on each axis.</summary>
         public const int LimitBlocks = WorldBounds.FrontierLimit;
         public const int DefaultViewChunks = 10;
+
+        // Size the initial working set for one player's view. This is a capacity
+        // hint only. Larger worlds and additional players grow normally.
+        const int Diameter = 2 * DefaultViewChunks + 1;
+        public const int ViewColumns = Diameter * Diameter;
         // Columns stay loaded this many chunks past the view, so walking back and
         // forth across a boundary does not regenerate the same column.
         const int Hysteresis = 2;

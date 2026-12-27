@@ -31,19 +31,37 @@ namespace Blockiverse.Gameplay
             return new UnityEngine.Vector2(sky, pool);
         }
 
+        // The three weather inputs to ambient light depend on weather state alone.
+        // Altitude changes rain to snow and temperature, not intensity. Never cache
+        // the per-cell sky exposure, occlusion or local emitters across edits.
+        float ambientTime = float.NaN;
+        long ambientDay;
+        WeatherState? ambientWeather;
+        int ambientLevel;
+
+        int AmbientForNpcs()
+        {
+            float time = worldTimeClock != null ? worldTimeClock.NormalizedTime : 0.25f;
+            long day = worldTimeClock != null ? worldTimeClock.DayIndex : 0;
+            var state = weatherService?.CurrentState;
+            if (time == ambientTime && day == ambientDay && state == ambientWeather) return ambientLevel;
+
+            TryEvaluateEnvironment(WorldConstants.SeaLevel, out var weather);
+            int level = EnvironmentLightComputer.GetAmbientLight(time, EnvironmentLightComputer.MoonPhaseIndexForDay(day),
+                weather.CloudCoverage, weather.PrecipitationIntensity, weather.StormIntensity);
+            ambientTime = time;
+            ambientDay = day;
+            ambientWeather = state;
+            // Open sky always displaces a creature once day starts.
+            return ambientLevel = WorldConstants.IsDay(time) ? Math.Max(level, NpcCatalog.Repel) : level;
+        }
+
         // Unlike the crop sampler, encounters take the clock and weather into
         // account. No dependence on render distance, camera or the visible light cap.
         public int LightAt(BlockPosition feet)
         {
             if (World == null || !World.Contains(feet)) return 15;
-            float time = worldTimeClock != null ? worldTimeClock.NormalizedTime : 0.25f;
-            long day = worldTimeClock != null ? worldTimeClock.DayIndex : 0;
-            TryEvaluateEnvironment(feet.Y, out var weather);
-            int ambient = EnvironmentLightComputer.GetAmbientLight(time, EnvironmentLightComputer.MoonPhaseIndexForDay(day),
-                weather.CloudCoverage, weather.PrecipitationIntensity, weather.StormIntensity);
-            // The weather curve can dip below the threshold at the edges of
-            // daylight. Open sky always displaces a creature once day starts.
-            if (WorldConstants.IsDay(time)) ambient = Math.Max(ambient, NpcCatalog.Repel);
+            int ambient = AmbientForNpcs();
             float sky = VoxelLightSampler.SampleSkyExposure(World, Registry, feet, skyLight: SkyLight);
             int max = (int)Math.Round(ambient * sky);
             if (max >= 15) return max;

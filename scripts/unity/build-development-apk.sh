@@ -62,13 +62,22 @@ touch "$preset_dir/.blockiverse-no-sample-presets"
 unity_args=(
   -batchmode
   -nographics
-  -quit
+  -blockiverseExitAfterReload
   -buildTarget Android
   -projectPath "$PROJECT_ROOT"
   -executeMethod "$build_method"
   -blockiverseBuildOutput "$OUTPUT_PATH"
   -logFile "${UNITY_BUILD_LOG:-${OUTPUT_PATH%.apk}.log}"
 )
+
+# A runtime override cannot isolate the OpenXR frames that precede the first scene.
+if [ "${UNITY_REVIEW_FIXED_VIEWPORT:-0}" = 1 ]; then
+  if [ "${2:-}" != --review ]; then
+    echo "A fixed startup viewport requires --review." >&2
+    exit 64
+  fi
+  unity_args+=(-blockiverseReviewFixedViewport)
+fi
 
 # A local development build does NOT stamp a version (ADR 0005). It keeps whatever
 # ProjectSettings.asset already carries, and the version arguments are passed ONLY when the

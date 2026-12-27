@@ -32,6 +32,7 @@ namespace Blockiverse.Networking
         static ProfilerCounterValue<int> CountNpc(string metric) =>
             new(ProfilerCategory.Scripts, "Blockiverse.Npc." + metric, ProfilerMarkerDataUnit.Count,
                 ProfilerCounterOptions.FlushOnEndOfFrame | ProfilerCounterOptions.ResetToZeroOnFlush);
+        static ProfilerCounterValue<int> actorCount = CountNpc("Actors");
         static ProfilerCounterValue<int> decisions = CountNpc("Decisions");
         static ProfilerCounterValue<int> late = CountNpc("MaxDecisionDelayTicks");
         static ProfilerCounterValue<int> pending = CountNpc("PathQueue");
@@ -239,6 +240,7 @@ namespace Blockiverse.Networking
                 if (!population.Advance(populationTick, clock.NormalizedTime, npcPlayers)) return false;
 #if ENABLE_PROFILER
             var metrics = population.LastDecision;
+            actorCount.Value = population.Actors.Count;
             decisions.Value += metrics.Decisions;
             late.Value = Math.Max(late.Value, metrics.LateTicks);
             pending.Value = metrics.QueuedPaths;

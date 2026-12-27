@@ -195,6 +195,32 @@ namespace Blockiverse.Voxel
             return chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
         }
 
+        // Read a contiguous X row, resolving storage only once per section. A
+        // missing frontier section is outside the map, distinct from loaded air.
+        public void ReadRow(BlockPosition start, BlockRegistry registry, Span<BlockDefinition> result)
+        {
+            int x = start.X;
+            while (!result.IsEmpty)
+            {
+                int count = Math.Min(Edge - (x & Mask), result.Length);
+                if (x >= 0 && x < Bounds.Width) count = Math.Min(count, Bounds.Width - x);
+                var storage = FindStore(new BlockPosition(x, start.Y, start.Z), out int index);
+                var section = storage?[index];
+                if (section?.Cells == null)
+                {
+                    var fill = storage == null ? null : registry.Get(section == null ? BlockRegistry.Air : section.Palette[0]);
+                    result.Slice(0, count).Fill(fill);
+                }
+                else
+                {
+                    int local = Local(x, start.Y, start.Z);
+                    for (int i = 0; i < count; i++) result[i] = registry.Get(section.Get(local + i));
+                }
+                x += count;
+                result = result.Slice(count);
+            }
+        }
+
         // Read one column on demand. The common case resolves the live storage
         // chunk once, while the top and bottom cells may span a chunk seam.
         public bool TryGetVerticalSpan(BlockPosition at, out BlockId below, out BlockId center, out BlockId above)
@@ -735,6 +761,10 @@ namespace Blockiverse.Voxel
                     results.Add(new BlockPosition(x, y, z));
             }
         }
+
+        // Reserve outside the play loop. The same dictionary owns every edit,
+        // including changes already restored from disk.
+        public void ReserveChanges(int capacity) => changedBlocks.EnsureCapacity(capacity);
 
         public IReadOnlyCollection<BlockChange> GetChangedBlocks()
         {

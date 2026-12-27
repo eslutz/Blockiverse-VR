@@ -32,6 +32,7 @@ namespace Blockiverse.Npc
         struct Node
         {
             public BlockPosition cell, first;
+            public BlockId foot;
             public int cost, priority, slot, previous, light, link;
         }
 
@@ -198,24 +199,28 @@ namespace Blockiverse.Npc
         public bool Step(BlockPosition from, int dx, int dz, out BlockPosition next) =>
             Step(from, HingeAt(from), dx, dz, out next);
 
-        bool Step(BlockPosition from, BlockPosition hinge, int dx, int dz, out BlockPosition next)
+        bool Step(BlockPosition from, BlockPosition hinge, int dx, int dz, out BlockPosition next) =>
+            Step(from, hinge, dx, dz, out next, out _);
+
+        bool Step(BlockPosition from, BlockPosition hinge, int dx, int dz, out BlockPosition next, out BlockId foot)
         {
+            foot = default;
             next = Offset(from, dx, 0, dz);
             if (Math.Abs(dx) + Math.Abs(dz) != 1) return false;
             if (hinge.X == dx && hinge.Z == dz) return false;
-            bool walkable = Walkable(next, out var foot);
+            bool walkable = Walkable(next, out foot);
             if (foot != BlockRegistry.Air && BlocksEdge(next, foot, -dx, -dz)) return false;
             if (walkable) return true;
             if (next.Y > 0 && foot == BlockRegistry.Doorleaf && CanOpenEntrance != null && CanOpenEntrance(next) &&
                 registry.Get(world.GetBlock(Offset(next, 0, -1, 0))).SupportsWalking) return true;
-            if (Open(Offset(from, 0, 2, 0)) && Walkable(Offset(next, 0, 1, 0)))
+            if (Open(Offset(from, 0, 2, 0)) && Walkable(Offset(next, 0, 1, 0), out foot))
             {
                 next = Offset(next, 0, 1, 0);
                 return true;
             }
             if (!Open(Offset(next, 0, 1, 0))) return false;
             next = Offset(next, 0, -1, 0);
-            return Walkable(next);
+            return Walkable(next, out foot);
         }
 
         // The thin collider and interaction mesh occupy only the hinged edge
@@ -316,7 +321,10 @@ namespace Blockiverse.Npc
                 }
                 // Edges share the origin's hinge for this decision. Avoid
                 // probing it for every direction or for closed search nodes.
-                var hinge = motion == NpcMotion.Walk ? HingeAt(n.cell) : default;
+                // Step already read this cell. Reuse that block only inside this synchronous
+                // search. A resumed route still checks the live world on each decision.
+                var hinge = motion != NpcMotion.Walk ? default :
+                    n.previous < 0 ? HingeAt(n.cell) : HingeAt(n.cell, n.foot);
                 for (int i = 0; i < choices; i++)
                 {
                     // Local searches run entirely within one decision. A level
@@ -324,6 +332,7 @@ namespace Blockiverse.Npc
                     // further voxel or light probes. Recompute grade changes
                     // from the actual source, including overhead clearance.
                     BlockPosition at;
+                    BlockId foot = default;
                     int old;
                     bool known;
                     if (motion == NpcMotion.Walk)
@@ -334,12 +343,13 @@ namespace Blockiverse.Npc
                         if (known)
                         {
                             if (nodes[old].slot < 0 || nodes[old].cost <= n.cost + 10) continue;
+                            foot = nodes[old].foot;
                             if (hinge.X == Dx[i] && hinge.Z == Dz[i] ||
-                                BlocksEdge(level, world.GetBlock(level), -Dx[i], -Dz[i])) continue;
+                                BlocksEdge(level, foot, -Dx[i], -Dz[i])) continue;
                         }
                         else
                         {
-                            if (!Step(n.cell, hinge, Dx[i], Dz[i], out at)) continue;
+                            if (!Step(n.cell, hinge, Dx[i], Dz[i], out at, out foot)) continue;
                             if (at != level) known = Visited(at, out old);
                         }
                     }
@@ -354,7 +364,7 @@ namespace Blockiverse.Npc
                     int value = light == null ? 0 : known ? nodes[old].light : light(at);
                     if (light != null) cost += Math.Max(0, value - NpcCatalog.Dark) * 2;
                     OfferKnown(at, n.previous < 0 ? at : n.first, cost, cost + (light == null ? Estimate(at, goal) : 0),
-                        current, known ? old : -1, value);
+                        current, known ? old : -1, value, foot);
                 }
             }
             if (step == start && fallback >= 0)
@@ -383,7 +393,7 @@ namespace Blockiverse.Npc
             OfferKnown(at, first, cost, priority, previous, Visited(at, out int index) ? index : -1, 0);
         }
 
-        void OfferKnown(BlockPosition at, BlockPosition first, int cost, int priority, int previous, int i, int light)
+        void OfferKnown(BlockPosition at, BlockPosition first, int cost, int priority, int previous, int i, int light, BlockId foot = default)
         {
             int slot, link;
             if (i >= 0)
@@ -400,7 +410,7 @@ namespace Blockiverse.Npc
                 buckets[bucket] = i + 1;
                 slot = queued++;
             }
-            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority, previous = previous, light = light, link = link };
+            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority, previous = previous, light = light, link = link, foot = foot };
             while (slot > 0)
             {
                 int parent = (slot - 1) / 2;

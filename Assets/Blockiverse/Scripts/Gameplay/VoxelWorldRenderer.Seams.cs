@@ -34,6 +34,18 @@ namespace Blockiverse.Gameplay
 
         bool IsLoaded(int x, int z) => world.Contains(new BlockPosition(x * world.ChunkSize, 0, z * world.ChunkSize));
 
+        // Only face neighbours create open sides. Four keyed removals avoid
+        // scanning every seam and allocating a capturing predicate per column.
+        void ClearSides(int x, int z, bool returning = false)
+        {
+            Clear(x - 1, z);
+            Clear(x + 1, z);
+            Clear(x, z - 1);
+            Clear(x, z + 1);
+
+            void Clear(int nx, int nz) => openSides.Remove(returning ? (nx, nz, x, z) : (x, z, nx, nz));
+        }
+
         void ColumnChanged(int chunkX, int chunkZ, bool gone)
         {
             if (ViewerChunk() is not ChunkCoordinate eye)
@@ -46,11 +58,11 @@ namespace Blockiverse.Gameplay
             if (gone)
             {
                 staleSeams.Remove((chunkX, chunkZ));
-                openSides.RemoveWhere(side => side.x == chunkX && side.z == chunkZ);
+                ClearSides(chunkX, chunkZ);
             }
             else
             {
-                openSides.RemoveWhere(side => side.goneX == chunkX && side.goneZ == chunkZ);
+                ClearSides(chunkX, chunkZ, returning: true);
                 if (seamScratch.Remove((chunkX, chunkZ), out ulong own)) MarkLayers(chunkX, chunkZ, own);
             }
             foreach (var pair in seamScratch)
@@ -80,7 +92,7 @@ namespace Blockiverse.Gameplay
             if (!Within(new ChunkCoordinate(x, 0, z), eye, NearSeamChunks) && !Surrounded(x, z) && !SeesOpenSide(x, z, eye))
                 return;
             staleSeams.Remove((x, z));
-            openSides.RemoveWhere(side => side.x == x && side.z == z);
+            ClearSides(x, z);
             MarkLayers(x, z, layers);
         }
 

@@ -19,13 +19,19 @@ namespace Blockiverse.Gameplay
         public bool HasPriority => priority.Count > 0;
         public bool Contains(ChunkCoordinate chunk) => pending.ContainsKey(chunk);
 
-        // The longest waiting chunk that fits.
-        public bool TryFirst(Predicate<ChunkCoordinate> fits, out ChunkCoordinate chunk)
+        // Walk the two FIFO lists without allocating a predicate for every selection.
+        public bool TryFirstEdit(ChunkCoordinate eye, int radius, HashSet<ChunkCoordinate> deferred,
+            HashSet<ChunkCoordinate> lightingOnly, out ChunkCoordinate chunk)
         {
+            // Include the ring of supports immediately outside the direct area. They
+            // must enter the worker FIFO before any adjacent player-built crown.
+            int reach = lightingOnly.Count > 0 ? radius + 1 : radius;
+            bool Matches(ChunkCoordinate c) => Math.Abs(c.X - eye.X) <= reach &&
+                Math.Abs(c.Z - eye.Z) <= reach && !deferred.Contains(c) && !lightingOnly.Contains(c);
             for (var node = priority.First; node != null; node = node.Next)
-                if (fits(chunk = node.Value)) return true;
+                if (Matches(chunk = node.Value)) return true;
             for (var node = regular.First; node != null; node = node.Next)
-                if (fits(chunk = node.Value)) return true;
+                if (Matches(chunk = node.Value)) return true;
             chunk = default;
             return false;
         }

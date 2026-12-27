@@ -38,7 +38,7 @@ namespace Blockiverse.UI
         {
             if (Time.realtimeSinceStartupAsDouble < tendAt) return;
             tendAt = Time.realtimeSinceStartupAsDouble + 1;
-            if (weather is { } state && world.CurrentWeatherState != state.ToString()) world.SetWeather(state);
+            if (weather is { } state && world.GetWeatherSyncState().State != state) world.SetWeather(state);
             if (!keepAlive) return;
             if (vitals == null) vitals = FindAnyObjectByType<SurvivalVitalsRuntime>();
             if (vitals != null && !vitals.HealthView.IsDead) vitals.ResetVitalsToFull();

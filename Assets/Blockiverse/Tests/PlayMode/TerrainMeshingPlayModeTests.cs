@@ -354,6 +354,174 @@ namespace Blockiverse.Tests.PlayMode
 
         [UnityTest]
         [Timeout(120000)]
+        public IEnumerator DistantLightingUsesWorkersWithoutDelayingTheNextEdit()
+        {
+            Build();
+            yield return Settle();
+            var lamp = new BlockPosition(31, 27, 36);
+            world.SetBlock(lamp, BlockRegistry.LumenLamp);
+            terrain.RebuildDirty();
+            for (int frame = 0; Pending && terrain.BuildingChunkCount == 0 && frame < 60; frame++)
+                yield return null;
+            Assert.That(terrain.BuildingChunkCount, Is.Positive, "Distant light must be prepared off-thread.");
+            var next = new BlockPosition(20, 27, 36);
+            world.SetBlock(next, BlockRegistry.Graystone);
+            terrain.RebuildDirty();
+            for (int frame = 0; !Shows(next) && frame < 8; frame++) yield return null;
+            Assert.That(Shows(next), Is.True, "A light update must yield to an edit in its footprint.");
+            yield return Settle();
+            AssertCurrent("Light followed by an edit");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator OnlyCookedTerrainAndWaterRegisterForTeleport()
+        {
+            Build();
+            yield return Settle();
+            // The pond strip at x=184..191 crosses the easternmost chunk.
+            var east = new ChunkCoordinate(11, 0, 2);
+            var ground = Chunk(east);
+            Assert.That(ground, Is.Not.Null);
+            var fluid = ground.transform.Find("Fluid");
+            Assert.That(fluid, Is.Not.Null);
+            var water = fluid.gameObject;
+            Assert.That(terrain.IsCollisionDeferred(east), Is.True);
+            foreach (var surface in new[] { ground, water })
+            {
+                Assert.That(surface.GetComponent<MeshCollider>().sharedMesh, Is.Null);
+                Assert.That(surface.GetComponent<VoxelTeleportationArea>(), Is.Null);
+            }
+
+            rig.transform.position = new Vector3(184, 20, 32);
+            yield return null;
+            yield return Settle();
+            foreach (var surface in new[] { ground, water })
+            {
+                var collider = surface.GetComponent<MeshCollider>();
+                Assert.That(collider.sharedMesh, Is.Not.Null);
+                var area = surface.GetComponent<VoxelTeleportationArea>();
+                Assert.That(area, Is.Not.Null);
+                Assert.That(area.colliders, Is.EqualTo(new[] { collider }));
+            }
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator BoundaryEditShowsOwnerFirstAndRelightingPreservesCollision()
+        {
+            Build();
+            yield return Settle();
+            yield return null;
+            var at = new BlockPosition(15, 8, 35);
+            var owner = world.GetChunkCoordinate(at);
+            var seam = new ChunkCoordinate(1, 0, 2);
+            long before = terrain.ChunkRevisions(owner).visual;
+            long beside = terrain.ChunkRevisions(seam).visual;
+            world.SetBlock(at, BlockRegistry.Air);
+            terrain.RebuildDirty();
+            Assert.That(terrain.ChunkRevisions(owner).visual, Is.GreaterThan(before));
+            Assert.That(terrain.ChunkRevisions(seam).visual, Is.EqualTo(beside));
+            yield return Settle();
+            Assert.That(terrain.ChunkRevisions(seam).visual, Is.GreaterThan(beside));
+            AssertCurrent("Excavated boundary");
+
+            // A lamp inside its chunk lights the neighbouring terrain. Only
+            // the owner's three possible collision layers need new geometry.
+            var receiver = new ChunkCoordinate(1, 1, 2);
+            var previous = terrain.ChunkRevisions(receiver);
+            int cooks = terrain.CookedColliders;
+            world.SetBlock(new BlockPosition(14, 26, 35), BlockRegistry.LumenLamp);
+            terrain.RebuildDirty();
+            yield return Settle();
+            var after = terrain.ChunkRevisions(receiver);
+            Assert.That(after.visual, Is.GreaterThan(previous.visual));
+            Assert.That(after.solid, Is.EqualTo(after.visual));
+            Assert.That(terrain.CookedColliders - cooks, Is.LessThanOrEqualTo(3));
+            AssertCurrent("Relit neighbour");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator VerticalSeamPublishesSupportAndOwnerOnSeparateFrames()
+        {
+            Build();
+            yield return Settle();
+            // The layer above the ground includes live vegetation. Its floor
+            // must update first, even with room for both in the visual budget.
+            var at = new BlockPosition(8, 16, 35);
+            var upper = world.GetChunkCoordinate(at);
+            var below = new ChunkCoordinate(upper.X, upper.Y - 1, upper.Z);
+            var initial = terrain.ChunkRevisions(upper);
+            var floor = terrain.ChunkRevisions(below);
+            yield return null;
+            world.SetBlock(at, world.GetBlock(at) == BlockRegistry.Graystone ? BlockRegistry.Air : BlockRegistry.Graystone);
+            terrain.RebuildDirty();
+            Assert.That(terrain.ChunkRevisions(below).visual, Is.GreaterThan(floor.visual));
+            terrain.RebuildDirty();
+            Assert.That(terrain.ChunkRevisions(upper).visual, Is.EqualTo(initial.visual));
+            for (int i = 0; i < 4 && terrain.ChunkRevisions(upper).visual == initial.visual; i++)
+                yield return null;
+            Assert.That(terrain.ChunkRevisions(upper).visual, Is.GreaterThan(initial.visual));
+            yield return Settle();
+            AssertCurrent("Vertical seam");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator TransparentBoundaryEditKeepsPriorityWithoutLightingWork()
+        {
+            Build();
+            yield return Settle();
+            rig.transform.position = new Vector3(15, 26, 35);
+            yield return null;
+            yield return Settle();
+            yield return null;
+            var at = new BlockPosition(16, 26, 35);
+            var owner = world.GetChunkCoordinate(at);
+            var beside = new ChunkCoordinate(0, 1, 2);
+            var old = terrain.ChunkRevisions(owner);
+            var near = terrain.ChunkRevisions(beside);
+            terrain.VisualRebuildBudget = 1;
+            world.SetBlock(at, BlockRegistry.ClearpaneGlass);
+            Assert.That(terrain.PendingVisualRebuildCount, Is.EqualTo(2), "Only the owner and seam should be dirty.");
+            terrain.RebuildDirty();
+            Assert.That(terrain.ChunkRevisions(owner).visual, Is.GreaterThan(old.visual));
+            Assert.That(terrain.ChunkRevisions(beside).visual, Is.EqualTo(near.visual));
+            yield return Settle();
+            Assert.That(terrain.ChunkRevisions(beside).visual, Is.GreaterThan(near.visual));
+            AssertCurrent("Glass seam");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator DirectEditPublishesGeometryBeforeSecondaryLighting()
+        {
+            Build();
+            yield return Settle();
+            // An empty upper layer makes the first mesh cheap enough to leave time for more work.
+            var at = new BlockPosition(8, 37, 36);
+            foreach (var block in new[] { BlockRegistry.LumenLamp, BlockRegistry.Air, BlockRegistry.Graystone })
+            {
+                yield return null;
+                var owner = world.GetChunkCoordinate(at);
+                var prior = terrain.ChunkRevisions(owner).visual;
+                int count = terrain.RebuiltChunks;
+                world.SetBlock(at, block);
+                Assert.That(terrain.PendingVisualRebuildCount, Is.GreaterThan(1), "Setup needs lighting neighbours.");
+                terrain.RebuildDirty();
+                Assert.That(terrain.ChunkRevisions(owner).visual, Is.GreaterThan(prior), "Edit was delayed.");
+                Assert.That(terrain.RebuiltChunks - count, Is.EqualTo(1), "Secondary work ran inside the edit.");
+                Assert.That(terrain.BuildingChunkCount, Is.Zero, "An edit started a secondary worker.");
+                yield return Settle();
+                AssertCurrent("After the light settled");
+                var shown = terrain.ChunkRevisions(owner);
+                Assert.That(shown.solid, Is.EqualTo(shown.visual));
+            }
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
         public IEnumerator ThePlayersOwnEditNeverWaitsForAWorker()
         {
             Build();
@@ -371,11 +539,19 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                 }
                 Assert.That(Shows(at), Is.True, "Round " + round);
+                // Other chunks may now update their lighting on workers. The edited
+                // surface must already be final, with no delayed replacement.
+                var owner = world.GetChunkCoordinate(at);
+                var shown = terrain.ChunkRevisions(owner).visual;
+                Assert.That(shown, Is.Positive);
                 while (Pending)
                 {
                     Assert.That(terrain.BuildingChunkCount, Is.Zero, "Round " + round);
+                    Assert.That(terrain.ChunkRevisions(owner).visual, Is.EqualTo(shown));
                     yield return null;
                 }
+                Assert.That(terrain.ChunkRevisions(owner).solid, Is.EqualTo(shown));
+                Assert.That(Shows(at), Is.True);
                 yield return null;
             }
         }

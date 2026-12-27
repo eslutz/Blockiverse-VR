@@ -834,6 +834,33 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(overlaySource, Does.Not.Contain("Debug.isDebugBuild"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FixedStartupViewportIsScopedToReviewEvenOnBuildFailure(bool fail)
+        {
+            var feature = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android)
+                .GetFeature<UnityEngine.XR.OpenXR.Features.AutomaticDynamicResolutionFeature>();
+            Assert.That(feature.enabled, Is.True);
+            foreach (var target in new[] { AndroidApkTarget.Ordinary, AndroidApkTarget.VoicePilot })
+            {
+                Assert.Throws<UnityEditor.Build.BuildFailedException>(() =>
+                    BlockiverseBuildSmoke.ConfigureReviewViewport(target, true));
+                using (BlockiverseBuildSmoke.ConfigureReviewViewport(target, false))
+                    Assert.That(feature.enabled, Is.True);
+            }
+
+            void Build()
+            {
+                using var viewport = BlockiverseBuildSmoke.ConfigureReviewViewport(AndroidApkTarget.Review, true);
+                Assert.That(feature.enabled, Is.False);
+                if (fail) throw new System.InvalidOperationException("Simulated build failure");
+            }
+
+            if (fail) Assert.Throws<System.InvalidOperationException>(Build);
+            else Build();
+            Assert.That(feature.enabled, Is.True);
+        }
+
         [Test]
         public void AndroidOpenXrSettingsAreConfiguredForQuest()
         {

@@ -20,12 +20,13 @@ param(
     [int] $CoarseChunks = 0,
     # Do not let the headset lower the resolution by itself.
     [switch] $FixedResolution,
-    # Legacy option. Reject explicitly before interacting with the device.
+    # Only the approved, time-limited desk run managed by quest-measure.sh.
     [switch] $PresenceOverridden
 )
 
 $ErrorActionPreference = 'Stop'
-if ($PresenceOverridden) { throw 'Sensor override is not supported. Leave proximity enabled.' }
+if ($PresenceOverridden -and (!$AdbPath -or !$Serial)) { throw 'Desk runs require an explicit USB device.' }
+$presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
 if ($AdbPath -and !$Serial) { throw 'Select the USB device with -Serial.' }
 $package = 'dev.ericslutz.blockiversevr.review'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../TestResults/Unity/ReviewRoute'))
@@ -69,6 +70,9 @@ function Invoke-Launch {
 }
 
 if ($Action -eq 'Start') {
+    if ($PresenceOverridden -and ((Invoke-ReviewShell @('dumpsys','vrpowermanager')) -notmatch 'Virtual proximity state: CLOSE')) {
+        throw 'Desk presence is inactive.'
+    }
     $state = Invoke-ReviewShell @("pidof $package || echo cold")
     if ($state -cne 'cold') { throw 'Review requires a cold start. The current session has been left alone.' }
     $resolved = Invoke-ReviewShell @('cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN',
@@ -87,7 +91,7 @@ if ($Action -eq 'Start') {
     if ($FixedResolution) { $extra += @('--es','blockiverse_review_resolution','fixed') }
     $response = Invoke-Launch (@('am','start','-W','-n',$activity,
         '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile,
-        '--es','blockiverse_review_presence','sensor') + $extra)
+        '--es','blockiverse_review_presence',$presence) + $extra)
     if ($response -notmatch '(?m)^Status:\s+ok\s*$' -or $response -match 'Error:|Warning: Activity not started') {
         throw 'Review startup was not confirmed.'
     }
@@ -102,8 +106,9 @@ $receipt = $json | ConvertFrom-Json
 if ($receipt.run -cne $run -or $receipt.package -cne $package -or $receipt.seed -ne $Seed) {
     throw 'The receipt is stale or belongs to another target.'
 }
-if ($receipt.startupPauses -gt 0 -or $receipt.status -ceq 'suspended during startup' -or $receipt.presenceOverridden) {
-    throw 'Capture interrupted or sensor overridden. Do not resume or reuse the result.'
+if ($receipt.startupPauses -gt 0 -or $receipt.status -ceq 'suspended during startup' -or
+    $receipt.presenceOverridden -isnot [bool] -or $receipt.presenceOverridden -ne $PresenceOverridden.IsPresent) {
+    throw 'Capture interrupted or unexpected presence mode. Do not resume or reuse the result.'
 }
 if ($receipt.status -ceq 'complete' -and $Scenarios) {
     $expected = 'day-camp','night-camp','night-walk','rain-camp','storm-new-terrain','blizzard-camp','turn-heavy-view','digging','underwater','pack-open' |

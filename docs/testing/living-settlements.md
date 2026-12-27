@@ -255,7 +255,7 @@ All six rigs and three atlases reproduced byte for byte on the authoring machine
 
 A local clean Android development build for ARM64 included six baked rigs, three paint atlases and the shared Field Surface shader with eight Vulkan variants. Signature, permissions and alignment passed. The clean APK was 166,997,797 bytes, up 873,856 bytes from the previous 166,123,941-byte build. The intermediate incremental APK contained about 41 MB of unused space between archive entries. Compare clean builds when measuring changes.
 
-Unity reported four persistent allocations at editor shutdown after both the earlier and revised Android builds. The warning did not appear in the rendering captures, EditMode or PlayMode runs. The cause is unconfirmed. Physical Quest rendering, frame time and memory still need device validation.
+Unity reported four persistent allocations at editor shutdown after both the earlier and revised Android builds. The warning did not appear in the rendering captures, EditMode or PlayMode runs. [Later Linux traces](quest-performance-review.md#focused-editor-allocation-checks) identified a Netcode build allocation. Confirm the Android owner with native stacks during the next local build. Physical Quest rendering, frame time and memory still need device validation.
 
 ### Earlier palette models
 

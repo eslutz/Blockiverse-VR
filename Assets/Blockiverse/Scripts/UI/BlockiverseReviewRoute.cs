@@ -157,11 +157,23 @@ namespace Blockiverse.UI
             public static readonly string[] Extra = { "interval", "main", "mainWait", "render", "cpu", "gpu",
                 "visualQueue", "colliderQueue", "rebuilt", "cooked", "columns", "terrainMesh", "terrainCollision", "terrainColumns",
                 "elapsed", "eyeX", "eyeY", "eyeZ", "immersed", "fluidFamily", "liveBubbles",
-                "allocatedBytes", "viewportScale", "drawCalls", "batches", "setPass", "triangles" };
-            // Counts use the render category and native units. They are not timed markers.
-            static readonly string[] RenderNames =
-                { "Draw Calls Count", "Batches Count", "SetPass Calls Count", "Triangles Count" };
-            readonly ProfilerRecorder[] renderCounters = new ProfilerRecorder[RenderNames.Length];
+                "allocatedBytes", "viewportScale", "actors", "decisions", "localSearches", "localNodes", "deferredPaths",
+                "drawCalls", "batches", "setPass", "triangles" };
+            // Native counts are sampled separately from timed markers. Population
+            // counters are reset by Unity at frame end, so idle frames report zero.
+            static readonly (ProfilerCategory category, string name)[] CountNames =
+            {
+                (ProfilerCategory.Scripts, "Blockiverse.Npc.Actors"),
+                (ProfilerCategory.Scripts, "Blockiverse.Npc.Decisions"),
+                (ProfilerCategory.Scripts, "Blockiverse.Npc.LocalSearches"),
+                (ProfilerCategory.Scripts, "Blockiverse.Npc.LocalNodes"),
+                (ProfilerCategory.Scripts, "Blockiverse.Npc.DeferredPaths"),
+                (ProfilerCategory.Render, "Draw Calls Count"),
+                (ProfilerCategory.Render, "Batches Count"),
+                (ProfilerCategory.Render, "SetPass Calls Count"),
+                (ProfilerCategory.Render, "Triangles Count")
+            };
+            readonly ProfilerRecorder[] countRecorders = new ProfilerRecorder[CountNames.Length];
             readonly float[] rows = new float[8192 * (Extra.Length + Names.Length)];
             int row;
             readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
@@ -185,10 +197,25 @@ namespace Blockiverse.UI
             // The hitch seen well into the swim exceeded the sum even of several overlapping
             // stages. Include the remaining native loop steps present on this build, without
             // keeping another 8192 samples per counter or editing Unity's player loop.
-            void OpenLoopCounters()
+            readonly Dictionary<string, ProfilerCategory> categories = new(StringComparer.Ordinal);
+            public int DiscoveryPasses { get; private set; }
+
+            public void Prepare()
+            {
+                if (loopNames != null) return;
+                // One native enumeration per capture. Each description.Name marshals a
+                // managed string, so enumerating again per marker distorted the first leg.
+                var requested = new HashSet<string>(Names, StringComparer.Ordinal);
+                OpenLoopCounters(requested);
+                for (int i = 0; i < countRecorders.Length; i++)
+                    countRecorders[i] = ProfilerRecorder.StartNew(CountNames[i].category, CountNames[i].name);
+            }
+
+            void OpenLoopCounters(HashSet<string> requested)
             {
                 var handles = new List<ProfilerRecorderHandle>();
                 ProfilerRecorderHandle.GetAvailable(handles);
+                ++DiscoveryPasses;
                 var names = new List<string>();
                 var seen = new HashSet<string>(Names, StringComparer.Ordinal);
                 string[] prefixes = { "TimeUpdate.", "Initialization.", "EarlyUpdate.", "FixedUpdate.",
@@ -198,6 +225,11 @@ namespace Blockiverse.UI
                     var marker = ProfilerRecorderHandle.GetDescription(handle);
                     if (marker.UnitType != ProfilerMarkerDataUnit.TimeNanoseconds) continue;
                     string name = marker.Name;
+                    if (requested.Remove(name))
+                    {
+                        categories.Add(name, marker.Category);
+                        continue;
+                    }
                     bool relevant = name is "GC.CollectIncremental" or "GarbageCollectAssets" or "UnloadUnusedAssets";
                     foreach (string prefix in prefixes)
                         if (name.StartsWith(prefix, StringComparison.Ordinal)) { relevant = true; break; }
@@ -213,10 +245,11 @@ namespace Blockiverse.UI
 
             public IEnumerator ChooseWay()
             {
+                var loopCategory = FindLoopCategory();
                 for (int i = 0; i < Ways.Length; i++)
                 {
                     long seen = 0;
-                    using (var probe = Start("PlayerLoop", i))
+                    using (var probe = Start("PlayerLoop", i, loopCategory))
                         for (int frame = 0; frame < 20; frame++)
                         {
                             yield return null;
@@ -229,19 +262,20 @@ namespace Blockiverse.UI
                 }
             }
 
-            static ProfilerRecorder Start(string name, int way)
+            static ProfilerCategory FindLoopCategory()
             {
-                // Find the marker's own category. A name alone can match a recorder that stays silent.
-                var category = ProfilerCategory.Scripts;
                 var handles = new List<ProfilerRecorderHandle>();
                 ProfilerRecorderHandle.GetAvailable(handles);
                 foreach (var handle in handles)
                 {
                     var found = ProfilerRecorderHandle.GetDescription(handle);
-                    if (found.Name != name) continue;
-                    category = found.Category;
-                    break;
+                    if (found.Name == "PlayerLoop") return found.Category;
                 }
+                return ProfilerCategory.Scripts;
+            }
+
+            static ProfilerRecorder Start(string name, int way, ProfilerCategory category)
+            {
                 var recorder = new ProfilerRecorder(category, name, 8192, Ways[way]);
                 if (recorder.Valid && !recorder.IsRunning) recorder.Start();
                 return recorder;
@@ -249,18 +283,14 @@ namespace Blockiverse.UI
 
             public void Begin()
             {
-                if (loopNames == null)
-                {
-                    OpenLoopCounters();
-                    for (int i = 0; i < renderCounters.Length; i++)
-                        renderCounters[i] = ProfilerRecorder.StartNew(ProfilerCategory.Render, RenderNames[i]);
-                }
+                Prepare();
                 Peak = new LoopPeak { names = loopNames, durationsMs = new float[loopCounters.Count] };
                 for (int i = 0; i < Names.Length; i++)
                 {
                     if (!counters[i].Valid)
                     {
-                        counters[i] = Start(Names[i], way);
+                        counters[i] = Start(Names[i], way, categories.TryGetValue(Names[i], out var category)
+                            ? category : ProfilerCategory.Scripts);
                         if (!counters[i].Valid) Debug.Log("[ReviewRoute] no profiler marker " + Names[i]);
                     }
                     else
@@ -277,11 +307,11 @@ namespace Blockiverse.UI
             public void Row(float[] extra)
             {
                 int width = Extra.Length + Names.Length, at = row++ * width;
-                Array.Copy(extra, 0, rows, at, Extra.Length - renderCounters.Length);
-                for (int i = 0; i < renderCounters.Length; i++)
+                Array.Copy(extra, 0, rows, at, Extra.Length - countRecorders.Length);
+                for (int i = 0; i < countRecorders.Length; i++)
                 {
-                    var counter = renderCounters[i];
-                    rows[at + Extra.Length - renderCounters.Length + i] =
+                    var counter = countRecorders[i];
+                    rows[at + Extra.Length - countRecorders.Length + i] =
                         counter.Valid && counter.Count > 0 ? counter.LastValue : -1;
                 }
                 for (int i = 0; i < counters.Length; i++)
@@ -297,6 +327,7 @@ namespace Blockiverse.UI
             public void Write(string path, string leg)
             {
                 using var file = new StreamWriter(path, append: true);
+                var number = new char[48];
                 if (file.BaseStream.Position == 0) file.WriteLine("leg," + string.Join(",", Extra) + "," + string.Join(",", Names));
                 int width = Extra.Length + Names.Length;
                 for (int i = 0; i < row; i++)
@@ -305,7 +336,9 @@ namespace Blockiverse.UI
                     for (int j = 0; j < width; j++)
                     {
                         file.Write(',');
-                        file.Write(rows[i * width + j].ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                        if (!rows[i * width + j].TryFormat(number, out int length, "0.###", System.Globalization.CultureInfo.InvariantCulture))
+                            throw new InvalidOperationException("Frame sample exceeds the output buffer.");
+                        file.Write(number, 0, length);
                     }
                     file.WriteLine();
                 }
@@ -330,7 +363,7 @@ namespace Blockiverse.UI
 
             public void Dispose()
             {
-                foreach (var recorder in renderCounters)
+                foreach (var recorder in countRecorders)
                     if (recorder.Valid) recorder.Dispose();
                 foreach (var recorder in loopCounters) recorder.Dispose();
                 loopCounters.Clear();
@@ -526,7 +559,14 @@ namespace Blockiverse.UI
         void AutomaticResolution(bool on)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            AutomaticDynamicResolutionFeature.SetUsingSuggestedResolutionScale(on);
+            var feature = UnityEngine.XR.OpenXR.OpenXRSettings.Instance?.GetFeature<AutomaticDynamicResolutionFeature>();
+            if (feature != null && feature.enabled)
+            {
+                AutomaticDynamicResolutionFeature.SetUsingSuggestedResolutionScale(on);
+                report.automaticResolutionSupported = AutomaticDynamicResolutionFeature.IsAutomaticDynamicResolutionScalingSupported();
+                report.automaticResolution = AutomaticDynamicResolutionFeature.usingSuggestedResolutionScale;
+            }
+            else on = false;
 #endif
             origin.Camera.allowDynamicResolution = on;
             // The headset may have lowered it before this was switched off.
@@ -601,10 +641,6 @@ namespace Blockiverse.UI
             if (coarse > 0) voxels.CoarseChunks = coarse;
             report.coarseChunks = voxels.CoarseChunks;
             AutomaticResolution(automatic);
-#if UNITY_ANDROID && !UNITY_EDITOR
-            report.automaticResolutionSupported = AutomaticDynamicResolutionFeature.IsAutomaticDynamicResolutionScalingSupported();
-            report.automaticResolution = AutomaticDynamicResolutionFeature.usingSuggestedResolutionScale;
-#endif
             frontier = new FrontierGenerator(seed, world.World.Bounds.Height);
             home = origin.transform.position;
             heading = origin.transform.rotation;
@@ -621,6 +657,7 @@ namespace Blockiverse.UI
             {
                 var choosing = stages.ChooseWay();
                 while (choosing.MoveNext()) yield return null;
+                stages.Prepare();
             }
             allocations = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
 

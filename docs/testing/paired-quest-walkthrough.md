@@ -19,10 +19,10 @@ Timing shows the latest development performance samples from the selected PID. U
 
 ### Unattended renderer and terrain measurements
 
-Keep the headset off the wearer throughout the synthetic route. Launch from a stopped **Blockiverse Review** process. The review build alone includes this driver. It requires a fresh one-use file in that app's private storage and an explicit launch argument. The script leaves a running app alone. The route waits for a focused, running XR display and a tracked headset reporting no wearer. If the device suspends, loses tracking or reports a wearer, discard the interrupted run. Leave all OS power, proximity and tracking settings intact.
+Keep the headset off the wearer throughout the synthetic route. Launch from a stopped **Blockiverse Review** process. The review build alone includes this driver. It requires a fresh one-use file in that app's private storage and an explicit launch argument. The script leaves a running app alone. The route requires a focused, running XR display and a tracked headset. Normal runs require the sensor to report no wearer throughout. Discard interrupted runs, including loss of focus or tracking, suspension, and unexpected presence changes.
 
-If Horizon OS withholds tracking while unworn, record the interruption and stop. Never override proximity.
-Historical runs with a presence override are a distinct measurement cohort. Do not mix them with normal sensor
+If Horizon OS withholds tracking while unworn, record the interruption and stop. A separate, explicitly approved [stationary desk capture](../../scripts/diagnostics/README.md) can use the launcher's timed developer proximity setting. Keep tracking and boundary checks enabled. Stop if the device moves.
+Runs with a presence override are a distinct measurement cohort. Do not mix them with normal sensor
 runs in matched comparisons. Select the authorized USB serial explicitly when using adb.
 
 ~~~powershell

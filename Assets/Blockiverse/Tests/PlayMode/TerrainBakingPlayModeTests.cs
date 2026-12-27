@@ -151,9 +151,17 @@ namespace Blockiverse.Tests.PlayMode
             int caught = 0;
             for (int round = 0; round < 20; round++)
             {
+                // Hold the actual landing surface until its visuals are ready.
+                // Neighbouring lighting no longer queues unrelated collision jobs.
+                int budget = terrain.ColliderRebuildBudget;
+                terrain.ColliderRebuildBudget = 0;
                 world.SetBlock(new BlockPosition(20, ++top[20, 20], 20), BlockRegistry.Graystone);
-                // Collision follows the visible mesh, so that has to be up to date.
                 for (int frame = 0; terrain.PendingVisualRebuildCount > 0 && frame < 50; frame++) yield return null;
+                Assert.That(terrain.PendingVisualRebuildCount, Is.Zero);
+                Assert.That(terrain.PendingColliderRebuildCount, Is.Positive);
+                yield return null;
+                terrain.ColliderRebuildBudget = budget;
+                terrain.ProcessPendingColliderRebuilds(budget);
                 if (terrain.BakingColliderCount > 0) caught++;
                 rig.NotifyRelocation();
                 AssertSolid("Right after landing");
@@ -161,6 +169,44 @@ namespace Blockiverse.Tests.PlayMode
                 if (top[20, 20] > 26) break;
             }
             Assert.That(caught, Is.GreaterThan(3), "Setup: the landing must meet running bakes.");
+        }
+
+        [UnityTest]
+        [Timeout(60000)]
+        public IEnumerator PausedPublicationReleasesFinishedBakeHandles() => PauseDuringBake(false);
+
+        [UnityTest]
+        [Timeout(60000)]
+        public IEnumerator DisabledRendererReturnsBakeHandlesBeforeResume() => PauseDuringBake(true);
+
+        IEnumerator PauseDuringBake(bool disable)
+        {
+            Build();
+            int budget = terrain.ColliderRebuildBudget;
+            terrain.ColliderRebuildBudget = 0;
+            for (int frame = 0; terrain.PendingVisualRebuildCount > 0 && frame < 500; frame++)
+                yield return null;
+            Assert.That(terrain.PendingVisualRebuildCount, Is.Zero);
+            terrain.ColliderRebuildBudget = budget;
+            for (int frame = 0; terrain.BakingColliderCount == 0 && frame < 100; frame++)
+                yield return null;
+            Assert.That(terrain.BakingColliderCount, Is.Positive, "Expected an outstanding collision bake.");
+            int pending = terrain.PendingColliderRebuildCount, cooked = terrain.CookedColliders;
+            if (disable) terrain.enabled = false;
+            else terrain.ColliderRebuildBudget = 0;
+
+            // Leave colliders unpublished past the temporary allocator's four-frame limit.
+            for (int frame = 0; frame < 60 && (frame < 8 || terrain.BakingColliderCount != 0); frame++)
+                yield return null;
+            Assert.That(terrain.BakingColliderCount, Is.Zero, "Paused publication retained worker handles.");
+            Assert.That(terrain.PendingColliderRebuildCount, Is.EqualTo(pending));
+            Assert.That(terrain.CookedColliders, Is.EqualTo(cooked), "Publication must respect the pause.");
+
+            terrain.ColliderRebuildBudget = budget;
+            terrain.enabled = true;
+            for (int frame = 0; Pending && frame < 500; frame++) yield return null;
+            Assert.That(Pending, Is.False);
+            AssertSolid("After resuming publication");
         }
 
         [UnityTest]

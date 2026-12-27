@@ -24,14 +24,37 @@ namespace Blockiverse.Gameplay
         {
             public readonly ChunkCoordinate Chunk;
             public readonly CollisionLayers Layer;
-            public readonly JobHandle Handle;
-            public Bake(ChunkCoordinate chunk, CollisionLayers layer, JobHandle handle) => (Chunk, Layer, Handle) = (chunk, layer, handle);
+            // A null handle means the mesh is ready but still awaits its publication turn.
+            public readonly JobHandle? Handle;
+            public Bake(ChunkCoordinate chunk, CollisionLayers layer, JobHandle? handle) => (Chunk, Layer, Handle) = (chunk, layer, handle);
         }
 
         readonly List<Bake> baking = new(MaxBakes);
 
         /// <summary>Collision meshes being prepared on worker threads right now.</summary>
-        public int BakingColliderCount => baking.Count;
+        public int BakingColliderCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var bake in baking)
+                    if (bake.Handle.HasValue) count++;
+                return count;
+            }
+        }
+
+        // Return worker ownership independently of the collider budget. Keep the result in
+        // its original slot so edits, landing and teardown still find the right mesh.
+        void ReleaseBakeHandles(bool wait)
+        {
+            for (int i = 0; i < baking.Count; i++)
+            {
+                var bake = baking[i];
+                if (bake.Handle is not JobHandle handle || (!wait && !handle.IsCompleted)) continue;
+                handle.Complete();
+                baking[i] = new Bake(bake.Chunk, bake.Layer, null);
+            }
+        }
 
         int QueuedColliders => pendingColliderRebuilds.Count + pendingFluidColliderRebuilds.Count + pendingFoliageColliderRebuilds.Count;
 
@@ -51,7 +74,7 @@ namespace Blockiverse.Gameplay
         {
             for (int i = 0; i < baking.Count;)
             {
-                if (!baking[i].Handle.IsCompleted) { i++; continue; }
+                if (baking[i].Handle is { IsCompleted: false }) { i++; continue; }
                 TerrainWorkBudget.Charge charge = default;
                 if (TerrainBudget != null && !TerrainBudget.TryBegin(TerrainWorkBudget.Work.Collider, out charge)) return;
                 using (charge) PublishBake(i);
@@ -62,7 +85,7 @@ namespace Blockiverse.Gameplay
         {
             var bake = baking[index];
             baking.RemoveAt(index);
-            bake.Handle.Complete();
+            bake.Handle?.Complete();
             Cook(bake.Chunk, bake.Layer);
         }
 
@@ -83,14 +106,14 @@ namespace Blockiverse.Gameplay
             for (int i = baking.Count - 1; i >= 0; i--)
             {
                 if (!baking[i].Chunk.Equals(chunk)) continue;
-                baking[i].Handle.Complete();
+                baking[i].Handle?.Complete();
                 baking.RemoveAt(i);
             }
         }
 
         void DropAllBakes()
         {
-            foreach (var bake in baking) bake.Handle.Complete();
+            foreach (var bake in baking) bake.Handle?.Complete();
             baking.Clear();
         }
     }

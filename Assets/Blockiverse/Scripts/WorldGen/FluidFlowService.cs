@@ -90,7 +90,7 @@ namespace Blockiverse.WorldGen
         // every source, then activate each fluid cell that can still act and every orphaned
         // flowing cell (no support path) so it retracts. `worldTick` is the synced clock's
         // current absolute tick (the simulation resumes from there).
-        public void Configure(VoxelWorld world, int seed, long worldTick = 0)
+        public void Configure(VoxelWorld world, int seed, long worldTick = 0, int flowCapacity = 0)
         {
             if (world == null)
                 throw new ArgumentNullException(nameof(world));
@@ -98,7 +98,7 @@ namespace Blockiverse.WorldGen
             worldSeed = seed;
             lastWorldTick = worldTick;
             // A detached world must never sample the replacement world's levels.
-            flowLevels = new Dictionary<BlockPosition, int>();
+            flowLevels = new Dictionary<BlockPosition, int>(flowCapacity);
             frontierCells.Clear();
             foreach (HashSet<BlockPosition> set in active)
                 set.Clear();

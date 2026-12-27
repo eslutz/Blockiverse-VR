@@ -10,6 +10,36 @@ namespace Blockiverse.Tests.EditMode
     public sealed class ChunkLightingInvalidationEditModeTests
     {
         [Test]
+        public void OccluderKeepsDiagonalReceiversButExcludesTheOtherSideOfTheSource()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(64, 64, 64), 16, 17);
+            world.SetBlock(new BlockPosition(25, 25, 25), BlockRegistry.SparkFlare);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, registry),
+                new VoxelEmitterIndex(world, registry));
+            var wall = new BlockPosition(26, 26, 26);
+            foreach (var block in new[] { BlockRegistry.Graystone, BlockRegistry.Air })
+            {
+                world.SetBlock(wall, block);
+                var dirty = queue.DrainDirtyChunks();
+                Assert.That(dirty, Does.Contain(new ChunkCoordinate(2, 2, 2)), "Far end of a ray through this corner");
+                Assert.That(dirty, Has.No.Member(new ChunkCoordinate(0, 0, 0)), "Behind the source");
+            }
+        }
+
+        [Test]
+        public void AnEmitterBeyondOpticalReachDoesNotInvalidateUnrelatedColumns()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(64, 64, 64), 16, 17);
+            world.SetBlock(new BlockPosition(10, 10, 10), BlockRegistry.LumenLamp);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, registry),
+                new VoxelEmitterIndex(world, registry));
+            world.SetBlock(new BlockPosition(26, 26, 26), BlockRegistry.Graystone);
+            Assert.That(queue.DrainDirtyChunks(), Has.No.Member(new ChunkCoordinate(2, 2, 2)));
+        }
+
+        [Test]
         public void SurfacePlacementStopsAtOpaqueFloorAndEqualLightSwapStaysLocal()
         {
             var registry = BlockRegistry.CreateDefault();

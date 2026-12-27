@@ -605,7 +605,8 @@ namespace Blockiverse.Gameplay
             World.Calendar = worldTimeClock.Calendar;
 
             fluidFlowService = new FluidFlowService();
-            fluidFlowService.Configure(World, settings != null ? settings.Seed : World.Seed, CurrentWorldTick);
+            int flowCapacity = frontier == null ? 0 : FrontierStreamer.ViewColumns * World.ChunkSize;
+            fluidFlowService.Configure(World, settings != null ? settings.Seed : World.Seed, CurrentWorldTick, flowCapacity);
         }
 
         void OnBlockChanged(BlockChange change)

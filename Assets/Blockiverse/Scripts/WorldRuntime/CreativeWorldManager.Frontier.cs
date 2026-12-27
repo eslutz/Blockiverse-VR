@@ -42,6 +42,9 @@ namespace Blockiverse.Gameplay
                 World.ChunkSize != WorldConstants.ChunkSize || World.Bounds.Height <= WorldConstants.SeaLevel)
                 return;
 
+            // A newly revealed column can wake a full edge of flowing water.
+            // Allow a second edge for changes to terrain and vegetation.
+            World.ReserveChanges(2 * FrontierStreamer.ViewColumns * World.ChunkSize);
             frontierWorld = World;
             frontier = new FrontierStreamer(World, settings != null ? settings.Seed : World.Seed);
             frontier.ColumnLoaded += OnFrontierColumnLoaded;

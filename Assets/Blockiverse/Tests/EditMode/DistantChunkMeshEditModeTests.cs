@@ -11,6 +11,7 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class DistantChunkMeshEditModeTests
     {
+        static readonly DistantChunkMesh distant = new();
         static readonly BlockRegistry Registry = BlockRegistry.Default;
         readonly List<Object> made = new();
 
@@ -31,8 +32,8 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(new BlockPosition(x * 16, y * 16, z * 16), BlockRegistry.Graystone);
             var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _);
             Assert.That(full.FaceCount, Is.Positive);
-            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid), Is.False);
-            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid, coarse: true), Is.False);
+            Assert.That(distant.Build(world, Registry, chunk, full, fluid), Is.False);
+            Assert.That(distant.Build(world, Registry, chunk, full, fluid, coarse: true), Is.False);
         }
 
         [TestCase(-1)]
@@ -44,10 +45,10 @@ namespace Blockiverse.Tests.EditMode
             world.LoadFrontierColumn(x, 0);
             world.SetBlock(new BlockPosition(x * 16, 2, 2), BlockRegistry.Graystone);
             var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _);
-            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid), Is.True);
-            Assert.That(DistantChunkMesh.SolidIndices, Is.Not.Empty);
+            Assert.That(distant.Build(world, Registry, chunk, full, fluid), Is.True);
+            Assert.That(distant.SolidIndices, Is.Not.Empty);
             world.UnloadFrontierColumn(x, 0);
-            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid), Is.False);
+            Assert.That(distant.Build(world, Registry, chunk, full, fluid), Is.False);
         }
 
         [Test]
@@ -56,13 +57,13 @@ namespace Blockiverse.Tests.EditMode
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 1);
             Fill(world, Vector3Int.zero, new Vector3Int(15, 3, 15), BlockRegistry.Graystone);
             Build(world, default);
-            Assert.That(DistantChunkMesh.SolidIndices.Count, Is.EqualTo(6 * 6));
-            Assert.That(DistantChunkMesh.WaterIndices, Is.Empty);
-            var top = DistantChunkMesh.Vertices.Where(v => v.Ny > 0).ToArray();
+            Assert.That(distant.SolidIndices.Count, Is.EqualTo(6 * 6));
+            Assert.That(distant.WaterIndices, Is.Empty);
+            var top = distant.Vertices.Where(v => v.Ny > 0).ToArray();
             Assert.That(top.Select(v => Mathf.HalfToFloat(v.U)).Max(), Is.EqualTo(16));
             Assert.That(top.Select(v => Mathf.HalfToFloat(v.V)).Max(), Is.EqualTo(16));
             Assert.That(top.All(v => Mathf.Abs(v.Position.y - 4) < 1e-4f), Is.True);
-            foreach (var v in DistantChunkMesh.Vertices)
+            foreach (var v in distant.Vertices)
                 Assert.That(v.Position.x is > -.03f and < 16.03f && v.Position.z is > -.03f and < 16.03f, Is.True);
         }
 
@@ -74,14 +75,14 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(new BlockPosition(6, 6, 6), BlockRegistry.BranchwoodLog);
             var full = Build(world, default);
             Assert.That(full.CutoutTriangleCount, Is.GreaterThan(600), "Setup: the full canopy keeps its inside.");
-            Assert.That(Area(DistantChunkMesh.SolidIndices), Is.EqualTo(6 * 25).Within(5), "Only the outside of the canopy is left, plus the overlap.");
+            Assert.That(Area(distant.SolidIndices), Is.EqualTo(6 * 25).Within(5), "Only the outside of the canopy is left, plus the overlap.");
 
             world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 1);
             Fill(world, Vector3Int.zero, new Vector3Int(15, 5, 15), BlockRegistry.PaleSand);
             Fill(world, new Vector3Int(2, 2, 2), new Vector3Int(13, 5, 13), BlockRegistry.Freshwater);
             Build(world, default);
-            Assert.That(DistantChunkMesh.WaterIndices.Count, Is.EqualTo(6), "One flat lake.");
-            Assert.That(DistantChunkMesh.SolidIndices.Select(i => DistantChunkMesh.Vertices[i]).Where(v => v.Position is { x: > 1.5f and < 14.5f, z: > 1.5f and < 14.5f })
+            Assert.That(distant.WaterIndices.Count, Is.EqualTo(6), "One flat lake.");
+            Assert.That(distant.SolidIndices.Select(i => distant.Vertices[i]).Where(v => v.Position is { x: > 1.5f and < 14.5f, z: > 1.5f and < 14.5f })
                 .All(v => v.Position.y > 5.9f), Is.True, "No bed or bank below the surface.");
         }
 
@@ -95,18 +96,18 @@ namespace Blockiverse.Tests.EditMode
             foreach (int x in new[] { 0, 1 })
             {
                 Build(world, new ChunkCoordinate(x, 0, 0));
-                var wall = DistantChunkMesh.WaterIndices.Where(i => DistantChunkMesh.Vertices[i].Family < 0).ToList();
+                var wall = distant.WaterIndices.Where(i => distant.Vertices[i].Family < 0).ToList();
                 Assert.That(Area(wall), Is.EqualTo(8 * 4).Within(1));
                 foreach (int i in wall)
                 {
-                    var v = DistantChunkMesh.Vertices[i];
+                    var v = distant.Vertices[i];
                     Assert.That((v.Position.x, (int)v.Nx), Is.EqualTo((16f, x == 0 ? 127 : -127)));
                 }
             }
             // The bank under the border keeps its side, for clear water next to it.
             world.SetBlock(new BlockPosition(16, 4, 6), BlockRegistry.PaleSand);
             Build(world, new ChunkCoordinate(1, 0, 0));
-            Assert.That(DistantChunkMesh.SolidIndices.Any(i => DistantChunkMesh.Vertices[i] is { Nx: < 0, Position: { x: 16, y: > 3.9f and < 4.1f } }), Is.True);
+            Assert.That(distant.SolidIndices.Any(i => distant.Vertices[i] is { Nx: < 0, Position: { x: 16, y: > 3.9f and < 4.1f } }), Is.True);
         }
 
         // Real terrain: joining may neither lose nor invent any surface, in any direction or tile.
@@ -127,11 +128,11 @@ namespace Blockiverse.Tests.EditMode
                 if (full.CutoutTriangles != null) Expect(full.CutoutTriangles, full, false);
                 Expect(fluid.Triangles, fluid, true);
                 before += full.TriangleCount + full.CutoutTriangleCount + fluid.TriangleCount;
-                Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid), Is.True);
-                after += (DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count) / 3;
+                Assert.That(distant.Build(world, Registry, chunk, full, fluid), Is.True);
+                after += (distant.SolidIndices.Count + distant.WaterIndices.Count) / 3;
                 var actual = new Dictionary<(int, int, int, int), float>();
-                Actual(DistantChunkMesh.SolidIndices, false);
-                Actual(DistantChunkMesh.WaterIndices, true);
+                Actual(distant.SolidIndices, false);
+                Actual(distant.WaterIndices, true);
                 Assert.That(actual.Keys, Is.EquivalentTo(expected.Keys), chunk.ToString());
                 foreach (var pair in expected)
                     Assert.That(actual[pair.Key], Is.EqualTo(pair.Value).Within(pair.Value * .09f + .01f), $"{chunk} {pair.Key}");
@@ -161,7 +162,7 @@ namespace Blockiverse.Tests.EditMode
 
                 void Actual(IReadOnlyList<ushort> triangles, bool water)
                 {
-                    var v = DistantChunkMesh.Vertices;
+                    var v = distant.Vertices;
                     for (int i = 0; i < triangles.Count; i += 3)
                     {
                         var a = v[triangles[i]];
@@ -198,10 +199,10 @@ namespace Blockiverse.Tests.EditMode
                 var chunk = new ChunkCoordinate(x, y, z);
                 if (world.IsChunkEmpty(chunk)) continue;
                 var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _, sky);
-                DistantChunkMesh.Build(world, Registry, chunk, full, fluid, coarse: true);
-                if (DistantChunkMesh.HasCoarse)
+                distant.Build(world, Registry, chunk, full, fluid, coarse: true);
+                if (distant.HasCoarse)
                 {
-                    var mesh = Make(DistantChunkMesh.Upload("Test"));
+                    var mesh = Make(distant.Upload("Test"));
                     Assert.That(mesh.lodCount, Is.EqualTo(2));
                     long inFine = 0, inCoarse = 0;
                     for (int part = 0; part < mesh.subMeshCount; part++)
@@ -209,25 +210,25 @@ namespace Blockiverse.Tests.EditMode
                         inFine += mesh.GetLod(part, DistantChunkMesh.Fine).indexCount;
                         inCoarse += mesh.GetLod(part, DistantChunkMesh.Coarse).indexCount;
                     }
-                    Assert.That(inFine, Is.EqualTo(DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count));
-                    Assert.That(inCoarse, Is.EqualTo(DistantChunkMesh.CoarseSolidIndices.Count + DistantChunkMesh.CoarseWaterIndices.Count));
+                    Assert.That(inFine, Is.EqualTo(distant.SolidIndices.Count + distant.WaterIndices.Count));
+                    Assert.That(inCoarse, Is.EqualTo(distant.CoarseSolidIndices.Count + distant.CoarseWaterIndices.Count));
                 }
-                fine += (DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count) / 3;
+                fine += (distant.SolidIndices.Count + distant.WaterIndices.Count) / 3;
                 // Areas of the coarse surface by plane, as cells of two blocks.
                 var shown = new HashSet<(int, int, int, int)>();
                 var shaped = new HashSet<(int, int, int)>();
                 foreach (bool wet in new[] { false, true })
                 {
-                    var list = wet ? DistantChunkMesh.CoarseWaterIndices : DistantChunkMesh.CoarseSolidIndices;
+                    var list = wet ? distant.CoarseWaterIndices : distant.CoarseSolidIndices;
                     coarse += list.Count / 3;
-                    int firstCoarse = DistantChunkMesh.SolidIndices.Concat(DistantChunkMesh.WaterIndices).Select(i => i + 1).DefaultIfEmpty(0).Max();
+                    int firstCoarse = distant.SolidIndices.Concat(distant.WaterIndices).Select(i => i + 1).DefaultIfEmpty(0).Max();
                     for (int i = 0; i < list.Count; i += 6)
                     {
                         if (list[i] < firstCoarse) { shaped.Add((list[i], list[i + 1], list[i + 2])); i -= 3; continue; }
-                        var turned = DistantChunkMesh.Vertices[list[i]];
+                        var turned = distant.Vertices[list[i]];
                         int face = turned.Nx > 0 ? 0 : turned.Nx < 0 ? 1 : turned.Ny > 0 ? 2 : turned.Ny < 0 ? 3 : turned.Nz > 0 ? 4 : 5;
                         Vector3 low = Vector3.one * 1e9f, high = -low;
-                        for (int k = i; k < i + 6; k++) { low = Vector3.Min(low, DistantChunkMesh.Vertices[list[k]].Position); high = Vector3.Max(high, DistantChunkMesh.Vertices[list[k]].Position); }
+                        for (int k = i; k < i + 6; k++) { low = Vector3.Min(low, distant.Vertices[list[k]].Position); high = Vector3.Max(high, distant.Vertices[list[k]].Position); }
                         var a = Vector3Int.RoundToInt((low - new Vector3(x, y, z) * 16) / 2);
                         var b = Vector3Int.RoundToInt((high - new Vector3(x, y, z) * 16) / 2);
                         for (int p = a.x; p < Mathf.Max(b.x, a.x + 1); p++) for (int q = a.y; q < Mathf.Max(b.y, a.y + 1); q++) for (int r = a.z; r < Mathf.Max(b.z, a.z + 1); r++)
@@ -235,11 +236,11 @@ namespace Blockiverse.Tests.EditMode
                     }
                 }
                 // Whatever the fine picture draws is still there: as it was, or inside a coarse block.
-                foreach (var list in new[] { DistantChunkMesh.SolidIndices, DistantChunkMesh.WaterIndices })
+                foreach (var list in new[] { distant.SolidIndices, distant.WaterIndices })
                 for (int i = 0; i < list.Count; i += 3)
                 {
                     if (shaped.Contains((list[i], list[i + 1], list[i + 2]))) { kept++; continue; }
-                    var v = DistantChunkMesh.Vertices;
+                    var v = distant.Vertices;
                     Vector3 p = v[list[i]].Position, q = v[list[i + 1]].Position, r = v[list[i + 2]].Position;
                     Vector3 behind = Vector3.Cross(q - p, r - p).normalized * -.5f;
                     // Pebbles, shells and crusts strewn on the ground are left out, like plants.
@@ -428,7 +429,7 @@ namespace Blockiverse.Tests.EditMode
         static ChunkMeshData Build(VoxelWorld world, ChunkCoordinate chunk)
         {
             var full = ChunkMeshBuilder.Build(world, Registry, chunk, out var fluid, out _);
-            Assert.That(DistantChunkMesh.Build(world, Registry, chunk, full, fluid), Is.True);
+            Assert.That(distant.Build(world, Registry, chunk, full, fluid), Is.True);
             return full;
         }
 
@@ -437,8 +438,8 @@ namespace Blockiverse.Tests.EditMode
             float area = 0;
             for (int i = 0; i < triangles.Count; i += 3)
             {
-                Vector3 a = DistantChunkMesh.Vertices[triangles[i]].Position;
-                area += Vector3.Cross(DistantChunkMesh.Vertices[triangles[i + 1]].Position - a, DistantChunkMesh.Vertices[triangles[i + 2]].Position - a).magnitude / 2;
+                Vector3 a = distant.Vertices[triangles[i]].Position;
+                area += Vector3.Cross(distant.Vertices[triangles[i + 1]].Position - a, distant.Vertices[triangles[i + 2]].Position - a).magnitude / 2;
             }
             return area;
         }

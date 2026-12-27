@@ -6,7 +6,24 @@ namespace Blockiverse.Gameplay
 {
     public static partial class ChunkMeshBuilder
     {
+        // Fixture geometry is keyed by canonical ID. Resolve it once instead
+        // of probing the furniture map for every voxel in every mesh.
+        static class FixtureIds
+        {
+            public static readonly bool[] Table = BuildTable();
+
+            static bool[] BuildTable()
+            {
+                var result = new bool[BlockRegistry.Default.CachedDefinitions.Length];
+                for (int i = 0; i < result.Length; i++) result[i] = IsFixture(new BlockId(i));
+                return result;
+            }
+        }
+
         internal static bool HasFixtureMesh(BlockId id) =>
+            id.Value < FixtureIds.Table.Length ? FixtureIds.Table[id.Value] : IsFixture(id);
+
+        static bool IsFixture(BlockId id) =>
             SurfaceFind(id) || Furniture.IsDoor(id) || FurnitureGeometry.HasParts(id) ||
             id == BlockRegistry.Glowwick || id == BlockRegistry.LumenLamp ||
             id == BlockRegistry.SparkFlare || id == BlockRegistry.Campfire ||

@@ -73,6 +73,26 @@ def frames(folder, label, report):
             raise ValueError(f"{label}: unexpected extra rows")
 
 
+def population_work(rows):
+    # A count recorder can be unavailable (-1) or flush one frame away
+    # from a timing marker. Never silently pair such rows with a decision.
+    marker = COLUMNS["decisions"]
+    fields = ("actors", "decisions", "localSearches", "localNodes", "deferredPaths")
+    available = bool(rows and marker in rows[0] and all(k in rows[0] for k in fields))
+    active = [r for r in rows if float(r[marker]) > 0 and float(r["actors"]) > 0
+              and float(r["decisions"]) > 0] if available else []
+    actors = [int(r["actors"]) for r in active]
+
+    def total(key):
+        counts = [int(r[key]) for r in active]
+        return sum(counts) if counts and min(counts) >= 0 else None
+
+    return dict(npcMatchedSamples=len(active) if available else None,
+                npcActorsMin=min(actors, default=None), npcActorsMax=max(actors, default=None),
+                npcDecisions=total("decisions"), npcSearches=total("localSearches"),
+                npcNodes=total("localNodes"), npcDeferred=total("deferredPaths"))
+
+
 def peaks(rows):
     result = {}
     for title, key in COLUMNS.items():
@@ -88,6 +108,7 @@ def peaks(rows):
     count, p95 = active_samples(float(r[name]) for r in rows if name in r)
     result["decisionSamples"] = count if rows and name in rows[0] else None
     result["decisionActiveP95Ms"] = p95
+    result.update(population_work(rows))
     return result
 
 

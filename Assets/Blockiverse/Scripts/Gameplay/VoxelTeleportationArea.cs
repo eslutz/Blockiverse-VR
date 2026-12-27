@@ -26,6 +26,10 @@ namespace Blockiverse.Gameplay
     {
         protected override void Awake()
         {
+            // XRI discovers child colliders when this list is empty. A chunk's
+            // water and vegetation have their own, different targeting rules.
+            if (colliders.Count == 0 && TryGetComponent(out MeshCollider surface))
+                colliders.Add(surface);
             base.Awake();
             matchOrientation = MatchOrientation.WorldSpaceUp;
             teleportTrigger = TeleportTrigger.OnSelectExited;

@@ -22,6 +22,7 @@ namespace Blockiverse.Editor.Diagnostics
     {
         const int Core = 24;
         // Triangles of shaped parts from 12 chunks on, by block.
+        static readonly DistantChunkMesh distant = new();
         static readonly Stopwatch FineTime = new(), BothTime = new();
         static int built;
         static readonly Dictionary<string, int> ShapedBy = new();
@@ -88,7 +89,7 @@ namespace Blockiverse.Editor.Diagnostics
             int count = 0;
             for (int i = 0; i < indices.Count; i += 3)
             {
-                var v = DistantChunkMesh.Vertices[indices[i]];
+                var v = distant.Vertices[indices[i]];
                 if (v.Nx > 100 && eye.x < box.min.x || v.Nx < -100 && eye.x > box.max.x ||
                     v.Ny > 100 && eye.y < box.min.y || v.Ny < -100 && eye.y > box.max.y ||
                     v.Nz > 100 && eye.z < box.min.z || v.Nz < -100 && eye.z > box.max.z) count++;
@@ -135,25 +136,25 @@ namespace Blockiverse.Editor.Diagnostics
                     var c = new C { Box = box, X = x, Z = z, Plant = plants.TriangleCount,
                         Full = dryT + wetT + solid.GlassTriangleCount + solid.CutoutTriangleCount + 2 * fluid.TriangleCount,
                         FullDraws = Math.Sign(dryT) + Math.Sign(wetT) + Math.Sign(solid.CutoutTriangleCount) + Math.Sign(solid.GlassTriangleCount) + 2 * Math.Sign(fluid.TriangleCount) };
-                    FineTime.Start(); DistantChunkMesh.Build(world, registry, chunk, solid, fluid); FineTime.Stop();
-                    BothTime.Start(); c.FarOk = DistantChunkMesh.Build(world, registry, chunk, solid, fluid, coarse: true); BothTime.Stop(); built++;
-                    if (c.FarOk) { c.Away = Away(DistantChunkMesh.SolidIndices, box, eye) + Away(DistantChunkMesh.WaterIndices, box, eye); foreach (bool wet in new[] { false, true })
+                    FineTime.Start(); distant.Build(world, registry, chunk, solid, fluid); FineTime.Stop();
+                    BothTime.Start(); c.FarOk = distant.Build(world, registry, chunk, solid, fluid, coarse: true); BothTime.Stop(); built++;
+                    if (c.FarOk) { c.Away = Away(distant.SolidIndices, box, eye) + Away(distant.WaterIndices, box, eye); foreach (bool wet in new[] { false, true })
                     {
-                        var part = wet ? DistantChunkMesh.CoarseWaterIndices : DistantChunkMesh.CoarseSolidIndices;
+                        var part = wet ? distant.CoarseWaterIndices : distant.CoarseSolidIndices;
                         c.Coarse += part.Count / 3; c.CoarseAway += Away(part, box, eye);
-                        int fine = 0; foreach (int i in DistantChunkMesh.SolidIndices) fine = Mathf.Max(fine, i + 1); foreach (int i in DistantChunkMesh.WaterIndices) fine = Mathf.Max(fine, i + 1);
+                        int fine = 0; foreach (int i in distant.SolidIndices) fine = Mathf.Max(fine, i + 1); foreach (int i in distant.WaterIndices) fine = Mathf.Max(fine, i + 1);
                         for (int i = 0; i < part.Count; i += 3) if (part[i] < fine)
                         {
                             c.Shaped++;
-                            var v = DistantChunkMesh.Vertices; Vector3 p0 = v[part[i]].Position, n = Vector3.Cross(v[part[i + 1]].Position - p0, v[part[i + 2]].Position - p0).normalized;
+                            var v = distant.Vertices; Vector3 p0 = v[part[i]].Position, n = Vector3.Cross(v[part[i + 1]].Position - p0, v[part[i + 2]].Position - p0).normalized;
                             Vector3 m = (p0 + v[part[i + 1]].Position + v[part[i + 2]].Position) / 3 - n * .02f;
                             string id = registry.Get(world.GetBlock(new BlockPosition(Mathf.FloorToInt(m.x), Mathf.FloorToInt(m.y), Mathf.FloorToInt(m.z)))).CanonicalId + (wet ? " (water)" : "");
                             if (new Vector2(box.center.x - eye.x, box.center.z - eye.z).magnitude >= 192) ShapedBy[id] = ShapedBy.GetValueOrDefault(id) + 1;
                         }
                     }
-                    foreach (var indices in new[] { DistantChunkMesh.SolidIndices, DistantChunkMesh.WaterIndices })
-                        for (int i = 0; i < indices.Count; i += 3) { var v = DistantChunkMesh.Vertices[indices[i]]; if (v.Ny > 100) c.Up++; else if (v.Ny < -100) c.Down++; }
-                    c.Far = (DistantChunkMesh.SolidIndices.Count + DistantChunkMesh.WaterIndices.Count) / 3; c.FarDraws = Math.Sign(DistantChunkMesh.SolidIndices.Count) + Math.Sign(DistantChunkMesh.WaterIndices.Count); }
+                    foreach (var indices in new[] { distant.SolidIndices, distant.WaterIndices })
+                        for (int i = 0; i < indices.Count; i += 3) { var v = distant.Vertices[indices[i]]; if (v.Ny > 100) c.Up++; else if (v.Ny < -100) c.Down++; }
+                    c.Far = (distant.SolidIndices.Count + distant.WaterIndices.Count) / 3; c.FarDraws = Math.Sign(distant.SolidIndices.Count) + Math.Sign(distant.WaterIndices.Count); }
                     list.Add(c);
                 }
                 var row = new StringBuilder($"return {second,2} s x {at.x:F0}: ");

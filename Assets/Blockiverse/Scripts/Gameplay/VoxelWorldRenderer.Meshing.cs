@@ -26,7 +26,7 @@ namespace Blockiverse.Gameplay
             public readonly ChunkMeshWork Work;
             public readonly Action Run;
             public long Revision;
-            public bool Initial, Dropped, DistantOnly;
+            public bool Initial, Dropped, DistantOnly, LightingOnly;
             public Task Task;
 
             public ChunkBuild(ChunkMeshWork work)
@@ -56,7 +56,7 @@ namespace Blockiverse.Gameplay
             if (rebuildQueue != null) rebuildQueue.Simulating = simulating;
         }
 
-        void StartBuild(ChunkCoordinate chunk, bool initial, bool distantOnly = false)
+        void StartBuild(ChunkCoordinate chunk, bool initial, bool distantOnly = false, bool lighting = false)
         {
             using var scope = CopyMarker.Auto();
             // Clearing a dirty request transfers it to this worker. Supersede an
@@ -64,10 +64,11 @@ namespace Blockiverse.Gameplay
             if (!distantOnly && MakingDistant && building.Peek().Work.Chunk.Equals(chunk))
                 building.Peek().Dropped = true;
             var build = idleBuilds.Count > 0 ? idleBuilds.Pop() : new ChunkBuild(new ChunkMeshWork(world, registry, skyLight, emitterIndex));
-            build.Work.Take(chunk);
+            build.Work.Take(chunk, NeedsDistantMesh(chunk), InStartArea(chunk));
             build.Initial = initial;
             build.Dropped = false;
             build.DistantOnly = distantOnly;
+            build.LightingOnly = lighting;
             build.Revision = distantOnly ? rebuildQueue.Revisions(chunk).visual : rebuildQueue.NextRevision();
             build.Task = Task.Run(build.Run);
             building.Enqueue(build);
@@ -112,7 +113,7 @@ namespace Blockiverse.Gameplay
                 {
                     if (finished)
                     {
-                        UpdateDistantMesh(chunk, target, work.Blocks, work.Terrain, work.Fluid);
+                        UpdateDistantMesh(chunk, target, work.Blocks, work.Terrain, work.Fluid, work);
                         ShowOrHide(chunk, target, force: true);
                     }
                     else BuildDistantNow(chunk, target);
@@ -121,7 +122,7 @@ namespace Blockiverse.Gameplay
             else if (finished && !build.Dropped)
             {
                 ++RebuiltChunks;
-                Publish(chunk, work.Blocks, work.Openings, work.Terrain, work.Fluid, work.Foliage, build.Revision);
+                Publish(chunk, work.Blocks, work.Openings, work.Terrain, work.Fluid, work.Foliage, build.Revision, work);
             }
             work.Release();
             idleBuilds.Push(build);
@@ -152,7 +153,7 @@ namespace Blockiverse.Gameplay
         bool IsBuildingNear(ChunkCoordinate chunk)
         {
             foreach (var build in building)
-                if (!build.Dropped && !build.DistantOnly && Within(build.Work.Chunk, chunk, 1)) return true;
+                if (!build.Dropped && !build.DistantOnly && !build.LightingOnly && Within(build.Work.Chunk, chunk, 1)) return true;
             return false;
         }
 

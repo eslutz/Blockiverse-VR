@@ -20,7 +20,7 @@ namespace Blockiverse.Gameplay
     ///
     /// Like the full mesh it only names tiles, so changing the atlas needs no rebuild.
     /// </summary>
-    public static class DistantChunkMesh
+    public sealed class DistantChunkMesh
     {
         [StructLayout(LayoutKind.Sequential)]
         public struct Vertex
@@ -52,15 +52,16 @@ namespace Blockiverse.Gameplay
         const int SkySteps = 16;
         static readonly ProfilerMarker Marker = new("Blockiverse.DistantChunkMesh.Build");
 
-        static readonly List<Vertex> vertices = new();
-        static readonly List<ushort> solid = new(), water = new();
-        static readonly List<ushort> coarseSolid = new(), coarseWater = new();
+        // One set of lists per in-flight build. Only Upload touches a Unity mesh.
+        readonly List<Vertex> vertices = new();
+        readonly List<ushort> solid = new(), water = new();
+        readonly List<ushort> coarseSolid = new(), coarseWater = new();
         // The fine faces of ground and water, kept for the coarse picture.
-        static readonly ulong[] groundFaces = new ulong[6 * Cells], waterFaces = new ulong[6 * Cells];
+        readonly ulong[] groundFaces = new ulong[6 * Cells], waterFaces = new ulong[6 * Cells];
         // The coarse picture's blocks: whether any of the eight inside is one the far picture draws whole.
         const int Half = Size / 2;
-        static readonly bool[] filled = new bool[Half * Half * Half];
-        static readonly List<(int at, int layer, ulong key)> wetFaces = new();
+        readonly bool[] filled = new bool[Half * Half * Half];
+        readonly List<(int at, int layer, ulong key)> wetFaces = new();
         // For a coarse face with nothing to go by. It lies inside the ground.
         static readonly ulong hiddenLook = HiddenLook();
         static ulong HiddenLook()
@@ -69,23 +70,23 @@ namespace Blockiverse.Gameplay
             int tile = Mathf.FloorToInt(middle.x * BlockVisualAtlas.Columns) + Mathf.FloorToInt(middle.y * BlockVisualAtlas.Rows) * BlockVisualAtlas.Columns;
             return 1UL << 63 | (ulong)tile << 32 | 0xff0000ffu;
         }
-        static bool hasCoarse;
+        bool hasCoarse;
         // One entry per face direction and cell. Zero is no face.
-        static readonly ulong[] faces = new ulong[6 * Cells];
+        readonly ulong[] faces = new ulong[6 * Cells];
         // How many of them each layer of each direction holds.
-        static readonly int[] layers = new int[6 * Size];
+        readonly int[] layers = new int[6 * Size];
 
-        public static IReadOnlyList<Vertex> Vertices => vertices;
-        public static IReadOnlyList<ushort> SolidIndices => solid;
-        public static IReadOnlyList<ushort> WaterIndices => water;
-        public static IReadOnlyList<ushort> CoarseSolidIndices => coarseSolid;
-        public static IReadOnlyList<ushort> CoarseWaterIndices => coarseWater;
+        public IReadOnlyList<Vertex> Vertices => vertices;
+        public IReadOnlyList<ushort> SolidIndices => solid;
+        public IReadOnlyList<ushort> WaterIndices => water;
+        public IReadOnlyList<ushort> CoarseSolidIndices => coarseSolid;
+        public IReadOnlyList<ushort> CoarseWaterIndices => coarseWater;
 
         /// <summary>
         /// Builds the picture from the lists of the last <see cref="ChunkMeshBuilder"/> call. Returns
         /// false if this chunk has to keep its full mesh. The result is valid until the next call.
         /// </summary>
-        public static bool Build(VoxelWorld world, BlockRegistry registry, ChunkCoordinate chunk, ChunkMeshData terrain, ChunkMeshData fluid, bool coarse = false)
+        public bool Build(VoxelWorld world, BlockRegistry registry, ChunkCoordinate chunk, ChunkMeshData terrain, ChunkMeshData fluid, bool coarse = false)
         {
             hasCoarse = false;
             // Panes need blending and their own shader. Few chunks have any.
@@ -419,15 +420,15 @@ namespace Blockiverse.Gameplay
         public const int Fine = 0, Coarse = 1;
 
         /// <summary>Whether the last result has a coarse picture.</summary>
-        public static bool HasCoarse => hasCoarse;
+        public bool HasCoarse => hasCoarse;
         /// <summary>Whether the last upload has a submesh for ground and one for water, in this order.</summary>
-        public static bool HasGround { get; private set; }
-        public static bool HasWater { get; private set; }
+        public bool HasGround { get; private set; }
+        public bool HasWater { get; private set; }
 
-        static readonly List<ushort> laidOut = new();
+        readonly List<ushort> laidOut = new();
 
         /// <summary>Uploads the last result. The mesh keeps no copy in main memory.</summary>
-        public static Mesh Upload(string name)
+        public Mesh Upload(string name)
         {
             var mesh = new Mesh { name = name };
             const MeshUpdateFlags quiet = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds;
