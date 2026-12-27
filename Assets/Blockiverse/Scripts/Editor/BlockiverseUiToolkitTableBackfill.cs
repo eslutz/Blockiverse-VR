@@ -112,8 +112,8 @@ namespace Blockiverse.Editor
             ("ui.pack.preview", "{action} {count} into {area} slot {slot}", "Pack · transfer preview"),
             ("ui.pack.backpack", "Backpack", "Pack · slot location"),
             ("ui.pack.belt_name", "Belt", "Pack · slot location"),
-            ("ui.pack.done", "Done", "Pack · confirm both hand choices"),
-            ("ui.pack.choose_hands", "Point at a Belt item with the hand that will hold it", "Pack · preview hand selection"),
+            ("ui.pack.done", "Done", "Pack button confirming the equipment chosen for either or both hands"),
+            ("ui.pack.choose_hands", "Point at a Belt item with the hand that will hold it", "Pack instruction to aim each controller at the Belt item for that hand"),
             ("ui.pack.left", "Equip Left", "Pack · held by left controller"),
             ("ui.pack.right", "Equip Right", "Pack · held by right controller"),
             ("ui.pack.drop_start", "Drop", "Pack · open quantity selector"),
@@ -313,10 +313,10 @@ namespace Blockiverse.Editor
             ("ui.hint.needs_striker", "Needs a striker · raise a light", "Quest hint · needs striker"),
             ("ui.hint.recovering", "Wait for the next strike", "Quest hint · recovering"),
             ("ui.hint.working", "Working", "Quest hint · working"),
-            ("ui.hint.check_lamp", "Checking the lamp", "Current worker activity"),
-            ("ui.hint.cut_stone", "Cutting stone", "Current worker activity"),
-            ("ui.hint.draw_routes", "Drawing routes", "Current worker activity"),
-            ("ui.hint.sort_rubble", "Sorting rubble", "Current worker activity"),
+            ("ui.hint.check_lamp", "Checking the lamp", "Lamptender activity label while inspecting a lamp"),
+            ("ui.hint.cut_stone", "Cutting stone", "Mason activity label while shaping stone blocks"),
+            ("ui.hint.draw_routes", "Drawing routes", "Archivist activity label while mapping travel routes"),
+            ("ui.hint.sort_rubble", "Sorting rubble", "Salvager activity label while sorting debris"),
             ("ui.hint.sleeping", "Sleeping", "Current worker activity"),
             ("ui.hint.sitting", "Sitting", "Current worker activity"),
             ("ui.hint.walking", "Walking", "Current worker activity"),
@@ -833,6 +833,7 @@ namespace Blockiverse.Editor
                         collection.RemoveEntry(key);
 
             int added = 0;
+            bool repairedComments = false;
 
             foreach ((string key, string value, string commentText) in Entries.OrderBy(e => e.key, StringComparer.Ordinal))
             {
@@ -844,7 +845,12 @@ namespace Blockiverse.Editor
                     added++;
                 }
                 else if (addMissingOnly)
+                {
+                    // A key may already exist after a manual import. Repair missing
+                    // translator context without rewriting localized copy or smart flags.
+                    repairedComments |= EnsureComment(entry.SharedEntry, commentText);
                     continue;
+                }
 
                 entry.Value = value;
                 // New formatted Journal strings use named arguments, e.g. {slot}.
@@ -853,7 +859,10 @@ namespace Blockiverse.Editor
             }
 
             if (addMissingOnly && added == 0)
+            {
+                if (repairedComments) EditorUtility.SetDirty(table.SharedData);
                 return;
+            }
 
             EditorUtility.SetDirty(table);
             EditorUtility.SetDirty(table.SharedData);
@@ -864,7 +873,7 @@ namespace Blockiverse.Editor
                 $"UI Toolkit table backfill: {added} entries added, {Entries.Length - added} already present.");
         }
 
-        static void EnsureComment(SharedTableData.SharedTableEntry shared, string text)
+        static bool EnsureComment(SharedTableData.SharedTableEntry shared, string text)
         {
             Comment comment = shared.Metadata.GetMetadata<Comment>();
 
@@ -876,8 +885,10 @@ namespace Blockiverse.Editor
 
             // The enforcement suite rejects empty and constructor-default comments; a
             // hand-written comment that already exists is left alone.
-            if (string.IsNullOrWhiteSpace(comment.CommentText) || comment.CommentText == "Comment Text")
-                comment.CommentText = text;
+            if (!string.IsNullOrWhiteSpace(comment.CommentText) && comment.CommentText != "Comment Text")
+                return false;
+            comment.CommentText = text;
+            return true;
         }
     }
 }

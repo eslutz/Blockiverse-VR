@@ -3678,19 +3678,23 @@ MonoBehaviour:
   - m_Id: 7000056042050
     m_Key: ui.hint.check_lamp
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736734
   - m_Id: 7000056042051
     m_Key: ui.hint.cut_stone
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736735
   - m_Id: 7000056042052
     m_Key: ui.hint.draw_routes
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736736
   - m_Id: 7000056042053
     m_Key: ui.hint.sort_rubble
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736737
   - m_Id: 44726587654750211
     m_Key: ui.hint.sleeping
     m_Metadata:
@@ -3844,11 +3848,13 @@ MonoBehaviour:
   - m_Id: 7000056042001
     m_Key: ui.pack.done
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736738
   - m_Id: 7000056042002
     m_Key: ui.pack.choose_hands
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736739
   - m_Id: 44727926266871818
     m_Key: ui.pack.left
     m_Metadata:
@@ -7259,3 +7265,27 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest wrist \xB7 time of day"
+    - rid: 7453110494721736734
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Lamptender activity label while inspecting a lamp
+    - rid: 7453110494721736735
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Mason activity label while shaping stone blocks
+    - rid: 7453110494721736736
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Archivist activity label while mapping travel routes
+    - rid: 7453110494721736737
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Salvager activity label while sorting debris
+    - rid: 7453110494721736738
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Pack button confirming the equipment chosen for either or both hands
+    - rid: 7453110494721736739
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Pack instruction to aim each controller at the Belt item for that hand

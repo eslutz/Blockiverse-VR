@@ -323,10 +323,14 @@ namespace Blockiverse.Tests.PlayMode
             InputState.Change(other.trackingState, 0);
             for (int i = 0; i < 3; i++) yield return null;
             Assert.That(bag.Root.Q("bv-hand-choices").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(rig.CanPoint(Role.Right), Is.True, "A missing spare with a held trigger must not lock the owner.");
+            Assert.That(rig.CanUseHand(Role.Left), Is.False);
             Press(other.isTracked);
             InputState.Change(other.trackingState, 3);
             for (int i = 0; i < 3; i++) yield return null;
             Assert.That(rig.CanPoint(Role.Left), Is.False);
+            Assert.That(rig.CanUseHand(Role.Left), Is.False, "A returning hand needs a tracked release.");
+            Assert.That(rig.CanPoint(Role.Right), Is.True);
             Release(left.Trigger);
             yield return Until(() => rig.CanPoint(Role.Right) && rig.CanUseHand(Role.Left), () => "rearmed after release");
             Assert.That(rig.CanPoint(Role.Left), Is.False);

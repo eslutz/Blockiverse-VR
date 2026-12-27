@@ -16,11 +16,17 @@ namespace Blockiverse.VR
         double lostAt = -1;
         bool DualEquip => equipPointers && PanelOwnsInput && !SingleControllerEnabled;
 
+        // An absent controller can retain a pressed value. Its own release
+        // gate keeps it disarmed on return without blocking the tracked hand.
+        bool EquipPressHeld => IsUiPressHeld ||
+            (leftButtons.Working && CanUseHand(Role.Left)) ||
+            (rightButtons.Working && CanUseHand(Role.Right));
+
         public void SetEquipPointers(bool active)
         {
             if (equipPointers == active) return;
             equipPointers = active;
-            waitForEquipRelease = leftButtons.Working || rightButtons.Working;
+            waitForEquipRelease = EquipPressHeld;
             leftPress = rightPress = default;
         }
 
@@ -68,7 +74,7 @@ namespace Blockiverse.VR
         {
             if (waitForEquipRelease)
             {
-                if (IsUiPressHeld || leftButtons.Working || rightButtons.Working) return;
+                if (EquipPressHeld) return;
                 waitForEquipRelease = false;
             }
             if (DualEquip)
