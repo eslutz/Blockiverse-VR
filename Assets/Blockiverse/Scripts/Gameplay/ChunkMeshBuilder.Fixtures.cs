@@ -6,6 +6,8 @@ namespace Blockiverse.Gameplay
 {
     public static partial class ChunkMeshBuilder
     {
+        internal const float CampfireTop = 6f / 16f;
+
         // Fixture geometry is keyed by canonical ID. Resolve it once instead
         // of probing the furniture map for every voxel in every mesh.
         static class FixtureIds
@@ -36,6 +38,7 @@ namespace Blockiverse.Gameplay
         // to another small fixture, a thin snow cap or an open patch of water.
         internal static BlockPosition LightSupport(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId light)
         {
+            if (BlockState.IsStair(light)) return BlockState.StairDirection(world.GetBlockState(cell));
             if (light == BlockRegistry.Bench) return FurnitureGeometry.BenchFacing(world, cell);
             // Both panels take their alignment from the same pair of jambs.
             if (Furniture.IsDoor(light) && !Furniture.IsHatch(light))
@@ -116,11 +119,12 @@ namespace Blockiverse.Gameplay
                 light = VoxelLightSampler.ToVertexColor(sky, reach, 0, pool);
             }
 
-            public int Draw(BlockId id, float emission, BlockPosition support)
+            public int Draw(BlockId id, float emission, BlockPosition support, VoxelWorld world = null)
             {
                 int first = positions.Count;
                 var oak = BlockRegistry.BranchwoodLog;
                 var dark = BlockRegistry.CharredLog;
+                if (BlockState.IsStair(id)) return DrawStairs(id, support, world);
                 if (support != default && !Furniture.IsWoodwork(id)) Mount(id, support, dark);
                 if (Furniture.IsDoor(id)) DrawPanel(id, support);
                 else if (SurfaceFind(id)) DrawFind(id);
@@ -134,8 +138,8 @@ namespace Blockiverse.Gameplay
                     Box(id, 1, 0, 1, 14, 2, 14, .38f);
                     Box(dark, 1, 2, 3, 14, 2, 2, .16f);
                     Box(dark, 1, 2, 11, 14, 2, 2, .16f);
-                    Box(oak, 3, 4, 1, 2, 2, 14, .16f);
-                    Box(oak, 11, 4, 1, 2, 2, 14, .16f);
+                    Box(oak, 3, 4, 1, 2, CampfireTop * 16 - 4, 14, .16f);
+                    Box(oak, 11, 4, 1, 2, CampfireTop * 16 - 4, 14, .16f);
                 }
                 else if (id == BlockRegistry.Glowwick)
                 {
@@ -308,6 +312,58 @@ namespace Blockiverse.Gameplay
                     }
                     Quad(start);
                 }
+            }
+
+            int DrawStairs(BlockId id, BlockPosition uphill, VoxelWorld world)
+            {
+                if (uphill == default) uphill = BlockState.StairDirection(0);
+                int high = uphill.X > 0 ? 0 : uphill.X < 0 ? 1 : uphill.Z > 0 ? 4 : 5;
+                int hidden = 0;
+                if (world != null)
+                {
+                    var cell = new BlockPosition((int)origin.x, (int)origin.y, (int)origin.z);
+                    for (int side = 0; side < 6; side++)
+                    {
+                        var p = cell + NeighborOffsets[side];
+                        if (!world.Contains(p)) continue;
+                        var block = world.GetBlock(p);
+                        bool parallel = side / 2 != high / 2 && side / 2 != 1 && BlockState.IsStair(block) &&
+                            BlockState.StairDirection(world.GetBlockState(p)) == uphill;
+                        if (parallel || BlockRegistry.Default.TryGet(block, out var other) && other.OccludesFaces)
+                            hidden |= 1 << side;
+                    }
+                }
+
+                // Emit only the exposed riser above the prior tread. Map every
+                // face into its original fraction of the material tile.
+                int count = 0;
+                foreach (var part in FurnitureGeometry.Parts(id, uphill))
+                {
+                    for (int side = 0; side < 6; side++)
+                    {
+                        bool front = side == (high ^ 1);
+                        if (side == high && part.Height != 16) continue;
+                        bool boundary = front ? part.Height == 4 : side != TopFaceIndex || part.Height == 16;
+                        if (boundary && (hidden & (1 << side)) != 0) continue;
+
+                        var offset = new Vector3(part.X, front ? part.Height - 4 : 0, part.Z);
+                        var size = new Vector3(part.Width, front ? 4 : part.Height, part.Depth);
+                        Rect uv = BlockVisualAtlas.GetTileRect(part.Tile, side);
+                        int start = positions.Count;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            var local = (offset + Vector3.Scale(FaceVertices[side, k], size)) / 16f;
+                            positions.Add(origin + local);
+                            float u = side / 2 == 0 ? local.z : local.x;
+                            float v = side / 2 == 1 ? local.z : local.y;
+                            texCoords.Add(new Vector2(uv.x + uv.width * u, uv.y + uv.height * v));
+                            colors.Add(light);
+                        }
+                        Quad(start);
+                        count++;
+                    }
+                }
+                return count;
             }
 
             static Rect Window(Rect tile, float x, float y, float w, float h) =>

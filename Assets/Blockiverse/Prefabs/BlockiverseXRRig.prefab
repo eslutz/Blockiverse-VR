@@ -4164,6 +4164,7 @@ MonoBehaviour:
   - crown_bladderweed
   - crown_bladderweed_pod
   - cutstone_block
+  - cutstone_stairs
   - dark_slate
   - deep_locker
   - deeplamp_cap
@@ -4339,6 +4340,7 @@ MonoBehaviour:
   - windglass
   - windglass_inlay
   - wooden_bed
+  - wooden_stairs
   - work_plank
   sprites:
   - {fileID: 21300000, guid: 0481b3110481b3110481b3110481b311, type: 3}
@@ -4401,6 +4403,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: be4ecd14be4ecd14be4ecd14be4ecd14, type: 3}
   - {fileID: 21300000, guid: f5d9dc33f5d9dc33f5d9dc33f5d9dc33, type: 3}
   - {fileID: 21300000, guid: 0eb36f440eb36f440eb36f440eb36f44, type: 3}
+  - {fileID: 21300000, guid: d004b27c19dc7a845a47db243210f0eb, type: 3}
   - {fileID: 21300000, guid: 25337700253377002533770025337700, type: 3}
   - {fileID: 21300000, guid: 9c9bfa7c272344a6a6952d7265e1a92c, type: 3}
   - {fileID: 21300000, guid: 0736318e0736318e0736318e0736318e, type: 3}
@@ -4576,6 +4579,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 23d8656823d8656823d8656823d86568, type: 3}
   - {fileID: 21300000, guid: cd6dafdecd6dafdecd6dafdecd6dafde, type: 3}
   - {fileID: 21300000, guid: 7e51e256376e3524981ebe24dc5f680a, type: 3}
+  - {fileID: 21300000, guid: 14175f6f190113c469d20826897d3549, type: 3}
   - {fileID: 21300000, guid: e1f6c15ee1f6c15ee1f6c15ee1f6c15e, type: 3}
   atlasMaterial: {fileID: 2100000, guid: 4d5cd674d4ec742bfa27f01c9b1f16fe, type: 2}
   silhouettes:

@@ -9,6 +9,17 @@ namespace Blockiverse.Voxel
         public static bool IsSeat(BlockId id) => id == B.Stool || id == B.Bench;
         public static bool IsBed(BlockId id) =>
             id == B.Bedroll || id == B.WoodenBed || id == B.WoodenBedFoot;
+
+        // A rolled mat occupies one block, but a sleeper extends past its
+        // short edge opposite the pillow. Edits can obstruct either cell.
+        public static bool BedrollLegsClear(VoxelWorld world, BlockPosition mat)
+        {
+            var leg = mat + new BlockPosition(0, 0, -1);
+            var above = mat + new BlockPosition(0, 1, -1);
+            return world.Contains(leg) && world.Contains(above) &&
+                world.GetBlock(leg) == B.Air && world.GetBlock(above) == B.Air;
+        }
+
         public static bool IsSurface(BlockId id) => id == B.Table || id == B.Shelf;
         public static bool IsHatch(BlockId id) => id == B.TrapHatch || id == B.TrapHatchOpen;
         public static bool IsUpper(BlockId id) => id == B.DoorleafUpper || id == B.DoorleafUpperOpen;
@@ -57,7 +68,8 @@ namespace Blockiverse.Voxel
             floor.Id != B.StorageCrate && floor.Id != B.PantryJar && floor.Id != B.ReedBasket &&
             floor.Id != B.PondBasket && floor.Id != B.ToolRack;
 
-        public static bool CanStandOn(BlockDefinition floor) => floor.SupportsWalking;
+        // A seat exit needs flat footing. Walkers can also use individual treads.
+        public static bool CanStandOn(BlockDefinition floor) => floor.SupportsWalking && !BlockState.IsStair(floor.Id);
 
         public static BlockId Toggle(BlockId id)
         {

@@ -202,6 +202,8 @@ namespace Blockiverse.Survival
             // ── Additional canonical crafted blocks ──────────────────────────
             rules.RegisterForBlock(BlockRegistry.WorkPlank,          HarvestToolKind.Axe);
             rules.RegisterForBlock(BlockRegistry.CutstoneBlock,      HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.WoodenStairs,       HarvestToolKind.Axe);
+            rules.RegisterForBlock(BlockRegistry.CutstoneStairs,     HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.FiredBrickBlock,    HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.ClearpaneGlass,     HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.MirrorPane,         HarvestToolKind.Mallet);

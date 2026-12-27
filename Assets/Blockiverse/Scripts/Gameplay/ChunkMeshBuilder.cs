@@ -444,7 +444,7 @@ namespace Blockiverse.Gameplay
                                 VoxelLightSampler.SampleMeshEmitters(world, registry, position, default, lights.At(position), out fixturePool);
                             var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach, fixturePool);
                             faceCount += fixture.Draw(definition.Id, selfEmission,
-                                LightSupport(world, registry, position, definition.Id));
+                                LightSupport(world, registry, position, definition.Id), world);
                             if (definition.Id == BlockRegistry.Campfire && selfEmission > 0f)
                             {
                                 // Only the logs support players. Keep the always-visible flame in the

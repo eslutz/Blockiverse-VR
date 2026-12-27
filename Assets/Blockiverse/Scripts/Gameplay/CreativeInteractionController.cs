@@ -154,7 +154,23 @@ namespace Blockiverse.Gameplay
             return ComputePlacementPosition(targetPosition, faceNormal);
         }
 
-        public bool TryPlaceBlock(BlockPosition targetPosition, Vector3 faceNormal)
+        // A freestanding flight has no target cell diagonally above its end.
+        // Extend from either end without requiring temporary scaffolding.
+        // Side faces widen the same flight. Other supports use the hand bearing.
+        public BlockPosition ResolveStairPlacement(BlockPosition target, Vector3 normal, BlockId stair, ref int facing)
+        {
+            if (!BlockState.IsStair(stair) || !TryGetBlock(target, out var support) || !BlockState.IsStair(support))
+                return ResolvePlacementPosition(target, normal);
+            facing = world.GetBlockState(target);
+            var rise = BlockState.StairDirection(facing);
+            var step = new BlockPosition(rise.X, 1, rise.Z);
+            float end = normal.x * rise.X + normal.z * rise.Z;
+            if (normal.y > .5f || end > .5f) return target + step;
+            if (normal.y < -.5f || end < -.5f) return target + new BlockPosition(-rise.X, -1, -rise.Z);
+            return ComputePlacementPosition(target, normal);
+        }
+
+        public bool TryPlaceBlock(BlockPosition targetPosition, Vector3 faceNormal, int placementState = 0)
         {
             if (TryGetBlock(targetPosition, out var target) && Furniture.IsDoor(target))
             {
@@ -164,10 +180,11 @@ namespace Blockiverse.Gameplay
                     return false;
                 return TryMutate(targetPosition, Furniture.Toggle(target), pushUndo: true);
             }
-            return TryPlaceAt(ResolvePlacementPosition(targetPosition, faceNormal));
+            var cell = ResolveStairPlacement(targetPosition, faceNormal, SelectedBlock ?? BlockRegistry.Air, ref placementState);
+            return TryPlaceAt(cell, placementState);
         }
 
-        public bool TryPlaceAt(BlockPosition position)
+        public bool TryPlaceAt(BlockPosition position, int placementState = 0)
         {
             EnsureConfigured();
 
@@ -182,7 +199,7 @@ namespace Blockiverse.Gameplay
             if (selectedBlock == BlockRegistry.Air)
                 return false;
 
-            return TryMutate(position, selectedBlock, pushUndo: true);
+            return TryMutate(position, selectedBlock, pushUndo: true, placementState);
         }
 
         public bool CanPlaceBlock(BlockPosition position) => CanPlaceBlock(position, hotbar?.SelectedBlockId ?? BlockRegistry.Air);
@@ -320,15 +337,17 @@ namespace Blockiverse.Gameplay
                 return;
             }
 
-            BlockPosition placement = ResolvePlacementPosition(targetPosition, faceNormal);
             if (!equipped.HasValue && TryGetBlock(targetPosition, out var target) && Furniture.IsDoor(target))
             {
                 UpdatePreviewAtTarget(targetPosition);
                 return;
             }
             BlockId id = equipped ?? hotbar?.SelectedBlockId ?? BlockRegistry.Air;
+            int facing = 0;
+            var placement = ResolveStairPlacement(targetPosition, faceNormal, id, ref facing);
             bool valid = CanPlaceBlock(placement, id);
-            BlockPosition support = valid ? ChunkMeshBuilder.LightSupport(world, registry, placement, id) : default;
+            BlockPosition support = BlockState.IsStair(id) ? BlockState.StairDirection(facing) :
+                valid ? ChunkMeshBuilder.LightSupport(world, registry, placement, id) : default;
             placementPreview.ShowAt(placement, valid, id, support);
         }
 
@@ -360,7 +379,7 @@ namespace Blockiverse.Gameplay
                 throw new InvalidOperationException("Creative interaction controller has not been configured.");
         }
 
-        bool TryMutate(BlockPosition position, BlockId newBlock, bool pushUndo)
+        bool TryMutate(BlockPosition position, BlockId newBlock, bool pushUndo, int placementState = 0)
         {
             if (!BlockiverseRuntimeState.AllowWorldInput)
                 return RejectWorldInputBlocked(position);
@@ -372,7 +391,7 @@ namespace Blockiverse.Gameplay
                 return false;
             }
 
-            BlockMutationRequest request = CreateMutationRequest(position, newBlock);
+            BlockMutationRequest request = CreateMutationRequest(position, newBlock, placementState);
             BlockMutationResult result = SubmitMutation(request, out SetBlockCommand command, out bool requestSentToHost);
             LastMutationResult = result;
 
@@ -410,12 +429,15 @@ namespace Blockiverse.Gameplay
             return mutationAuthority.TryCommit(request, out command);
         }
 
-        BlockMutationRequest CreateMutationRequest(BlockPosition position, BlockId newBlock)
+        BlockMutationRequest CreateMutationRequest(BlockPosition position, BlockId newBlock, int placementState)
         {
             ChunkAuthorityBoundary boundary = ResolveEffectiveBoundary();
 
             if (world.Contains(position))
             {
+                if (BlockState.IsStair(newBlock) || BlockState.IsStair(world.GetBlock(position)))
+                    return new BlockMutationRequest(boundary.LocalClientId, new BlockChange(position,
+                        world.GetBlock(position), newBlock, world.GetBlockState(position), placementState));
                 return new BlockMutationRequest(
                     boundary.LocalClientId,
                     position,

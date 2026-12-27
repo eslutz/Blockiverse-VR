@@ -1910,6 +1910,8 @@ namespace Blockiverse.Networking
 
             if (liveEdit.HasValue)
                 world.ApplyPlayerEdit(liveEdit.Value, trackChange);
+            else if (BlockState.IsStair(block))
+                world.SetBlock(position, block, trackChange, blockState);
             else
             {
                 world.SetBlock(position, block, trackChange);
@@ -2101,7 +2103,7 @@ namespace Blockiverse.Networking
         {
             if (playerOccupancy == null) playerOccupancy = GetComponent<MultiplayerSurvivalSync>();
             if (playerOccupancy != null && request.NewBlock != BlockRegistry.Air && !Furniture.IsOpen(request.NewBlock) &&
-                (playerOccupancy.AnyPlayerOccupies(request.Position) ||
+                (playerOccupancy.AnyPlayerOccupies(request.Position, request.NewBlock, request.NewState) ||
                  Furniture.TryPartner(request.Position, request.NewBlock, out var partner, out _) &&
                  playerOccupancy.AnyPlayerOccupies(partner)))
             {

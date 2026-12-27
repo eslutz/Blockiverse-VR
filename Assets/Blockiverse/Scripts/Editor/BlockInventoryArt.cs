@@ -26,12 +26,15 @@ namespace Blockiverse.Editor
 
         public static void Verify() => Process(true);
 
+        static bool Furnishing(BlockId id) =>
+            Furniture.IsWoodwork(id) || id == BlockRegistry.ToolRack || BlockState.IsStair(id);
+
         public static void RebuildFurniture()
         {
             Process(false, furnitureOnly: true);
             foreach (var item in ItemRegistry.Default.All.Where(UsesBlockGeometry))
             {
-                if (!Furniture.IsWoodwork(item.BlockId.Value)) continue;
+                if (!Furnishing(item.BlockId.Value)) continue;
                 string path = $"Assets/Blockiverse/Art/Textures/Items/{item.CanonicalId}.png";
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
                 importer.textureType = TextureImporterType.Sprite;
@@ -58,7 +61,7 @@ namespace Blockiverse.Editor
                 Color32[] texels = atlas.GetPixels32();
                 foreach (var item in ItemRegistry.Default.All.Where(UsesBlockGeometry))
                 {
-                    if (furnitureOnly && !Furniture.IsWoodwork(item.BlockId.Value)) continue;
+                    if (furnitureOnly && !Furnishing(item.BlockId.Value)) continue;
                     byte[] png = Render(item.BlockId.Value, texels, atlas.width, atlas.height);
                     string path = $"Assets/Blockiverse/Art/Textures/Items/{item.CanonicalId}.png";
                     if (verify && !png.SequenceEqual(File.ReadAllBytes(path)))

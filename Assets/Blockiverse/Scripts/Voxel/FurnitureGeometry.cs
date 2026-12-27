@@ -8,6 +8,11 @@ namespace Blockiverse.Voxel
     // dedicated server support and line of sight. Build once for all mesh workers.
     public static class FurnitureGeometry
     {
+        // Shared rest surfaces, in the same sixteenths as the fixture parts.
+        public const float MattressTop = 8.6f, RollTop = 3;
+        public const float PillowCenter = 4.75f, RollPillowCenter = 13;
+        public const float PillowRise = 1.7f, RollPillowRise = 1.65f;
+
         public readonly struct Part
         {
             public readonly BlockId Tile;
@@ -29,6 +34,7 @@ namespace Blockiverse.Voxel
         static readonly BlockPosition[] directions = { new(1, 0, 0), new(-1, 0, 0), new(0, 0, 1), new(0, 0, -1) };
         static readonly Dictionary<BlockId, Part[]> parts = new();
         static readonly Dictionary<BlockPosition, Part[]> benches = new();
+        static readonly Dictionary<(BlockId, BlockPosition), Part[]> stairs = new();
 
         static FurnitureGeometry()
         {
@@ -37,11 +43,25 @@ namespace Blockiverse.Voxel
                 parts.Add(id, Build(id, default));
             foreach (var direction in directions)
                 benches.Add(direction, Build(B.Bench, direction));
+            foreach (var id in new[] { B.WoodenStairs, B.CutstoneStairs })
+                foreach (var direction in directions)
+                    stairs.Add((id, direction), Build(id, direction));
         }
 
-        public static bool HasParts(BlockId id) => parts.ContainsKey(id);
+        // Shaped blocks inherit the material of their source in every texture
+        // pack. The atlas, generated mesh and source checks must agree.
+        public static BlockId PrimaryTile(BlockId id)
+        {
+            if (id == B.WoodenStairs) return B.WorkPlank;
+            if (id == B.CutstoneStairs) return B.CutstoneBlock;
+            if (!Furniture.IsWoodwork(id)) return id;
+            return Furniture.IsBed(id) ? B.Bedroll : B.WorkPlank;
+        }
+
+        public static bool HasParts(BlockId id) => BlockState.IsStair(id) || parts.ContainsKey(id);
 
         public static ReadOnlySpan<Part> Parts(BlockId id, BlockPosition support) =>
+            BlockState.IsStair(id) ? stairs[(id, support == default ? BlockState.StairDirection(0) : support)] :
             id == B.Bench && benches.TryGetValue(support, out var bench) ? bench : parts[id];
 
         public static BlockPosition BenchFacing(VoxelWorld world, BlockPosition cell,
@@ -58,10 +78,23 @@ namespace Blockiverse.Voxel
 
         public static ReadOnlySpan<Part> At(VoxelWorld world, BlockPosition cell, BlockId id,
             BlockPosition? removed = null, BlockPosition? companion = null) =>
-            Parts(id, id == B.Bench ? BenchFacing(world, cell, removed, companion) : default);
+            Parts(id, BlockState.IsStair(id) ? BlockState.StairDirection(world.GetBlockState(cell)) :
+                id == B.Bench ? BenchFacing(world, cell, removed, companion) : default);
 
         static Part[] Build(BlockId id, BlockPosition support)
         {
+            if (BlockState.IsStair(id))
+            {
+                var treads = new Part[4];
+                var tile = PrimaryTile(id);
+                for (int i = 0; i < treads.Length; i++)
+                {
+                    int start = (support.X + support.Z > 0 ? i : 3 - i) * 4;
+                    treads[i] = support.X != 0 ? new Part(tile, start, 0, 0, 4, 4 + i * 4, 16, 0) :
+                        new Part(tile, 0, 0, start, 16, 4 + i * 4, 4, 0);
+                }
+                return treads;
+            }
             var boxes = new List<Part>(12);
             // Default front is -Z. Rotate every plank, including the collider.
             void Box(BlockId tile, float x, float y, float z, float w, float h, float d, float emission = 0f)
@@ -89,11 +122,11 @@ namespace Blockiverse.Voxel
                     // posts so their long outer edges do not share a plane.
                     Box(dark, .75f, 4, 0, 14.5f, 1, 16);
                     Box(board, 1.5f, 5, 0, 13, 1.6f, 16);
-                    Box(B.Bedroll, 1.25f, 6.6f, head ? 2 : 0, 13.5f, 2, head ? 14 : 15);
+                    Box(B.Bedroll, 1.25f, MattressTop - 2, head ? 2 : 0, 13.5f, 2, head ? 14 : 15);
                     if (head)
                     {
                         Box(board, 3, 6, .75f, 10, 5.5f, 1.5f);
-                        Box(B.PaleSand, 2, 8.6f, 2.25f, 12, 1.7f, 5);
+                        Box(B.PaleSand, 2, MattressTop, PillowCenter - 2.5f, 12, PillowRise, 5);
                     }
                     else
                         Box(B.SmoothBranchwood, .9f, 8.55f, 10, 14.2f, .35f, 2.5f);
@@ -138,8 +171,8 @@ namespace Blockiverse.Voxel
                 if (id == B.Bedroll)
                 {
                     Box(trim, 1, 0, .5f, 14, 1, 15);
-                    Box(id, 1.5f, 1, 1, 13, 2, 14);
-                    Box(B.PaleSand, 2, 3, 11, 12, 1.65f, 4);
+                    Box(id, 1.5f, RollTop - 2, 1, 13, 2, 14);
+                    Box(B.PaleSand, 2, RollTop, RollPillowCenter - 2, 12, RollPillowRise, 4);
                     Box(id, 1.25f, 2.9f, 7, 13.5f, .8f, 2.3f);
                 }
                 else if (id == B.ToolRack)
@@ -149,7 +182,9 @@ namespace Blockiverse.Voxel
                         Box(trim, x, 0, 3, 2, 2, 10);
                         Box(oak, x, 2, 7, 2, 13, 2);
                     }
-                    Box(plank, .5f, 4, 7, 15, 2, 2);
+                    // Butt the cross rail into the uprights instead of drawing their
+                    // front and rear faces on the very same planes.
+                    Box(plank, 3, 4, 7, 10, 2, 2);
                     Box(id, .5f, 11, 6.5f, 15, 3, 3);
                     for (int x = 4; x <= 10; x += 3)
                     {

@@ -75,6 +75,8 @@ namespace Blockiverse.Survival
         public static readonly ItemId Sapling              = new("sapling");
         public static readonly ItemId WorkPlank            = new("work_plank");
         public static readonly ItemId CutstoneBlock        = new("cutstone_block");
+        public static readonly ItemId WoodenStairs         = new("wooden_stairs");
+        public static readonly ItemId CutstoneStairs       = new("cutstone_stairs");
         public static readonly ItemId FiredBrick           = new("fired_brick");
         public static readonly ItemId FiredBrickBlock      = new("fired_brick_block");
         public static readonly ItemId ClearpaneGlass       = new("clearpane_glass");

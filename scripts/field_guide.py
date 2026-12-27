@@ -57,6 +57,8 @@ DESCRIPTIONS = {
     "doorleaf": "Leave the cell above clear. Use either half with an empty hand to open or close the door.",
     "trap_hatch": "Cover a shaft with a folding hatch. Use an empty hand to open or close it.",
     "bedroll": "Set one down to sleep at night or use as a respawn point.",
+    "wooden_stairs": "Point uphill and follow the preview. Each piece climbs one block in four short steps. Place another one block higher to continue the flight.",
+    "cutstone_stairs": "Build a stone flight to a cellar or hillside. Point uphill and line up the next step with the last tread. Walk either way without jumping.",
     "wooden_bed": "Place the pillow first. Leave the next cell along +Z clear for the foot of the bed.",
     "stool": "Set a stool by a table. You and the villagers can use any free seat.",
     "bench": "A seat with a backrest for one person. Villagers can sit here too.",

@@ -185,7 +185,7 @@ namespace Blockiverse.WorldGen
             var head = new BlockPosition(bed.X, bed.Y + 2, bed.Z);
             return world.Contains(bed) && world.Contains(head) &&
                 world.GetBlock(bed) == BlockRegistry.Bedroll && world.GetBlock(feet) == BlockRegistry.Air &&
-                world.GetBlock(head) == BlockRegistry.Air;
+                world.GetBlock(head) == BlockRegistry.Air && Furniture.BedrollLegsClear(world, bed);
         }
 
         public bool TryFind(string id, out BlockPosition feet)

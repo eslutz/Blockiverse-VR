@@ -28,6 +28,7 @@ namespace Blockiverse.Networking
             public ItemId Output;
             public CraftingStation Station;
             public bool Crouching;
+            public int PlacementState;
             public bool? EquipLeft;
             public HandSelection Selection;
             public SwingContact Contact;
@@ -99,9 +100,10 @@ namespace Blockiverse.Networking
                     case SurvivalCommandKind.PourBucket:
                         reader.ReadValueSafe(out Slot);
                         if (Kind != SurvivalCommandKind.PlaceBlock) return true;
-                        if (!reader.TryBeginRead(sizeof(bool))) return false;
+                        if (!reader.TryBeginRead(sizeof(bool) + sizeof(int))) return false;
                         reader.ReadValueSafe(out Crouching);
-                        return true;
+                        reader.ReadValueSafe(out PlacementState);
+                        return (PlacementState & ~BlockState.StairMask) == 0;
                     case SurvivalCommandKind.ContainerOpen:
                     case SurvivalCommandKind.StationOpen:
                         reader.ReadValueSafe(out Visit);
@@ -182,7 +184,7 @@ namespace Blockiverse.Networking
                     ProcessHostHarvest(client, id, position, ItemStack.Empty, true, slot);
                     break;
                 case SurvivalCommandKind.PlaceBlock:
-                    ProcessHostPlace(client, id, position, slot, true, command.Crouching);
+                    ProcessHostPlace(client, id, position, slot, true, command.Crouching, command.PlacementState);
                     break;
                 case SurvivalCommandKind.StripLog:
                     ProcessHostStripLog(client, id, position, slot, true);

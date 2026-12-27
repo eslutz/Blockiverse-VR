@@ -26,10 +26,36 @@ namespace Blockiverse.Voxel
         /// the player can see. This bit is what separates the two.</summary>
         public const int Persistent = 1 << 0;
 
+        // Clockwise quarter turns from +Z. Keep bit zero exclusive to leaf persistence.
+        public const int StairMask = 3 << 1;
+        public static bool IsStair(BlockId block) =>
+            block == BlockRegistry.WoodenStairs || block == BlockRegistry.CutstoneStairs;
+
+        public static BlockPosition StairDirection(int state) => (state & StairMask) switch
+        {
+            2 => new BlockPosition(1, 0, 0),
+            4 => new BlockPosition(0, 0, -1),
+            6 => new BlockPosition(-1, 0, 0),
+            _ => new BlockPosition(0, 0, 1)
+        };
+
+        public static int StairFacing(float x, float z, int last) =>
+            x * x + z * z < .01f ? last & StairMask :
+            System.Math.Abs(x) > System.Math.Abs(z) ? x > 0 ? 2 : 6 : z < 0 ? 4 : 0;
+
+        public static float StairHeight(int state, float localX, float localZ)
+        {
+            var direction = StairDirection(state);
+            float run = direction.X != 0 ? direction.X > 0 ? localX : 1 - localX :
+                direction.Z > 0 ? localZ : 1 - localZ;
+            return .25f * (1 + System.Math.Clamp((int)(run * 4), 0, 3));
+        }
+
         // Only durable voxel properties transfer. Containers, owners and simulation
         // identities live outside this value and are never part of a clipboard.
         public static int ForPlacement(BlockId block, BlockRegistry registry, int source = Default)
         {
+            if (IsStair(block)) return source & StairMask;
             if (registry.TryGet(block, out var definition) && definition.DecaysWithoutSupport)
                 return Persistent;
             return block == BlockRegistry.SparkFlare ? BurnFlare(source, 0, false) : Default;

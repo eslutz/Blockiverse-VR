@@ -69,7 +69,8 @@ namespace Blockiverse.Npc
             var b = world.GetBlock(p);
             if (!sleep) return Furniture.IsSeat(b) && Vacant(Offset(p, 0, 1, 0));
             var end = Offset(p, 0, 0, 1);
-            return b == B.Bedroll || b == B.WoodenBed && Vacant(end) && world.GetBlock(end) == B.WoodenBedFoot;
+            return b == B.Bedroll ? Furniture.BedrollLegsClear(world, p) :
+                b == B.WoodenBed && Vacant(end) && world.GetBlock(end) == B.WoodenBedFoot;
 
             bool Vacant(BlockPosition cell)
             {
@@ -122,8 +123,6 @@ namespace Blockiverse.Npc
         // across a wall. Every route step is checked against the live world.
         bool TakeBreak(NpcActor a, bool rest, BlockPosition destination)
         {
-            if (a.kind == NpcKind.Kate) rest = false;
-            if (a.kind == NpcKind.Lamptender) rest = phase >= .69f && phase < .96f;
             // Finish the trip home before settling down. Otherwise the closest
             // bunk at the end of a visit can keep a resident in another town.
             if (!rest) a.arrivedHome = false;

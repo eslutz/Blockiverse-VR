@@ -31,6 +31,7 @@ namespace Blockiverse.Gameplay
         public bool Refused;
         public BlockHarvestResult Harvest;
         public BlockId? Ghost;
+        public int PlacementState;
         public ItemId Pickup;
         // The stack can be beside the palm or off the centre of the ray.
         public Vector3 PickupOrigin;

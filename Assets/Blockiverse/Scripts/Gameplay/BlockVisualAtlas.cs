@@ -132,6 +132,8 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.Reedgrass.Value,          0x1C },
             { BlockRegistry.WorkPlank.Value,          0x1D },
             { BlockRegistry.CutstoneBlock.Value,      0x1E },
+            { BlockRegistry.WoodenStairs.Value,       0x1D },
+            { BlockRegistry.CutstoneStairs.Value,     0x1E },
             { BlockRegistry.FiredBrickBlock.Value,    0x1F },
             { BlockRegistry.ClearpaneGlass.Value,     0x20 },
             { BlockRegistry.SurfacePebbles.Value,     0x21 },

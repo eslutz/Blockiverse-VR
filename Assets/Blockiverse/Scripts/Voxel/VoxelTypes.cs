@@ -369,6 +369,8 @@ namespace Blockiverse.Voxel
         public static readonly BlockId DoorleafOpen = new(108);
         public static readonly BlockId DoorleafUpperOpen = new(109);
         public static readonly BlockId TrapHatchOpen = new(110);
+        public static readonly BlockId WoodenStairs = new(111);
+        public static readonly BlockId CutstoneStairs = new(112);
 
         public static int SnowDepth(BlockId block) =>
             block == SnowDust ? 1 : block == SnowCover ? 2 : block == SnowDrift ? 3 : 0;
@@ -456,6 +458,8 @@ namespace Blockiverse.Voxel
             // â”€â”€ Additional canonical crafted (atlas tiles generated) â”€â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(WorkPlank,     "work_plank",     "Work Plank",     BlockCategory.Crafted, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(CutstoneBlock, "cutstone_block", "Cutstone Block", BlockCategory.Crafted, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
+            registry.Register(new BlockDefinition(WoodenStairs, "wooden_stairs", "Wooden Stairs", BlockCategory.Crafted, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
+            registry.Register(new BlockDefinition(CutstoneStairs, "cutstone_stairs", "Cutstone Stairs", BlockCategory.Crafted, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(FiredBrickBlock, "fired_brick_block", "Fired Brick Block", BlockCategory.Crafted, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, harvestTierMin: 1, hardness: 2.6f));
             registry.Register(new BlockDefinition(ClearpaneGlass,"clearpane_glass","Clearpane Glass",BlockCategory.Crafted, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft,  harvestTierMin: 1));
             registry.Register(new BlockDefinition(MirrorPane,    "mirror_pane",    "Mirror Pane",    BlockCategory.Crafted, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft,  harvestTierMin: 1, hardness: 0.4f));

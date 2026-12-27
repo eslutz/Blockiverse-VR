@@ -146,6 +146,8 @@ namespace Blockiverse.Gameplay
 
                 // Crafted
                 new(BlockRegistry.CutstoneBlock,    CreativeCatalogCategory.Crafted),
+                new(BlockRegistry.WoodenStairs,     CreativeCatalogCategory.Crafted),
+                new(BlockRegistry.CutstoneStairs,   CreativeCatalogCategory.Crafted),
                 new(BlockRegistry.FiredBrickBlock,  CreativeCatalogCategory.Crafted),
                 new(BlockRegistry.ClearpaneGlass,   CreativeCatalogCategory.Crafted),
                 new(BlockRegistry.MirrorPane,       CreativeCatalogCategory.Crafted),

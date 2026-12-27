@@ -364,7 +364,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 12. Version 12 adds two independent belt references, inventory revisions and confirmed seat exits. Retain body height, stateful edits and simulation markers. Reject version 11 and earlier before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 13. Version 13 carries stair facing. Version 12 added two independent belt references, inventory revisions and confirmed seat exits. Retain body height, stateful edits and simulation markers. Reject version 12 and earlier before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
 | `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
@@ -744,6 +744,14 @@ arrives. Speculative predicted edits are deferred — see §7.5.
 ---
 
 ## 9. Survival command protocol
+
+For protocol 13, append one signed 32-bit placement state to the `PlaceBlock`
+request after the crouch flag. Bits 1 and 2 hold the number of clockwise
+quarter turns uphill from +Z. Wooden and cutstone stairs accept 0, 2, 4 or 6.
+Every other item requires zero. The host checks the held slot before applying
+the edit and owns leaf persistence and flare fuel. Creative uses the existing
+expected and requested state fields. A new save keeps stair state in the
+schema 1 per-cell state array. There is no conversion of old stair layouts.
 
 Survival commands use host-authoritative validation just like block edits.
 

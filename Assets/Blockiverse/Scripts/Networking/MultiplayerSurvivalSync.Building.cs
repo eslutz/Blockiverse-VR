@@ -11,7 +11,8 @@ namespace Blockiverse.Networking
             BlockPosition position,
             int equippedSlotIndex,
             bool sendResponse,
-            bool requesterCrouching)
+            bool requesterCrouching,
+            int placementState)
         {
             ReceivedPlaceRequestCount++;
             // The crouch flag on a REMOTE placement request is client-asserted. Taking it verbatim
@@ -48,7 +49,8 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            if (TryRejectPlacementOverlappingPlayer(clientId, requestId, position, requesterCrouching, sendResponse, out SurvivalCommandResult overlapFailure))
+            if (TryRejectPlacementOverlappingPlayer(clientId, requestId, position, requesterCrouching, sendResponse,
+                out SurvivalCommandResult overlapFailure, def.BlockId.Value, placementState))
                 return overlapFailure;
 
             // Read the live cell rather than assuming Air, so a block can be placed into water --
@@ -75,11 +77,21 @@ namespace Blockiverse.Networking
             }
 
             BlockId block = def.BlockId.Value;
+            if (placementState != 0 && (!BlockState.IsStair(block) || (placementState & ~BlockState.StairMask) != 0))
+            {
+                var invalid = SurvivalCommandResult.Reject(SurvivalCommandKind.PlaceBlock,
+                    SurvivalCommandFailureReason.PlacementRejected, requestId);
+                SendCommandFailure(clientId, invalid, sendResponse);
+                return invalid;
+            }
             if (Furniture.TryPartner(position, block, out var second, out _) &&
                 TryRejectPlacementOverlappingPlayer(clientId, requestId, second, requesterCrouching, sendResponse, out overlapFailure))
                 return overlapFailure;
             BlockMutationResult mutation = ResolveChunkAuthoritySync().TrySubmitMutation(
-                new BlockMutationRequest(clientId, position, block, existing),
+                BlockState.IsStair(block) && placementWorld != null && placementWorld.Contains(position)
+                    ? new BlockMutationRequest(clientId, new BlockChange(position, existing, block,
+                        placementWorld.GetBlockState(position), placementState))
+                    : new BlockMutationRequest(clientId, position, block, existing),
                 out _,
                 out _,
                 BlockMutationSubmissionKind.SurvivalCommand);

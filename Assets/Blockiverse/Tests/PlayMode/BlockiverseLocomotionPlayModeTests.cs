@@ -4,6 +4,7 @@ using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Survival;
 using Blockiverse.UI;
 using Blockiverse.VR;
 using Blockiverse.Voxel;
@@ -424,6 +425,177 @@ namespace Blockiverse.Tests.PlayMode
                 yield return unload;
         }
 
+        [UnityTest]
+        public IEnumerator GeneratedInnStairsWalkBothWaysWithoutJumpOrTeleport()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
+            var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            var world = preset.GenerateNewWorld();
+            Assert.That(preset.Sites.TryFind(WorldSites.Market, out var market));
+            Assert.That(preset.Sites.TryFind(WorldSites.Village, out var village));
+            Assert.That(preset.Sites.TryFind(WorldSites.Kiln, out var kiln));
+            yield return WalkFlights(world, true,
+                (market + new BlockPosition(3, 0, 9), 4),
+                (market + new BlockPosition(3, -4, 9), 4),
+                (village + new BlockPosition(-4, 0, 5), 4),
+                (market + new BlockPosition(12, 0, 9), 4),
+                (kiln + new BlockPosition(4, -8, -2), 8));
+        }
+
+        [UnityTest]
+        public IEnumerator BuiltStairsCrossChunkSeamBothWaysAtWalkAndSprint()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            var settings = new WorldGenerationSettings(32, 16, 32, 16, 6401, 1);
+            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+            var wood = new BlockPosition(4, 2, 14);
+            var stone = new BlockPosition(8, 2, 14);
+            var builder = new GameObject("Stair builders");
+            bool paused = BlockiverseRuntimeState.IsGamePaused, allowed = BlockiverseRuntimeState.AllowWorldInput;
+            bool title = BlockiverseRuntimeState.InTitleWorld;
+            try
+            {
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                var hotbar = builder.AddComponent<CreativeHotbar>();
+                var lumber = new List<BlockId>();
+                foreach (var entry in CreativeCatalog.CreateDefault().InCategory(CreativeCatalogCategory.Crafted))
+                    if (entry.BlockId == BlockRegistry.WoodenStairs) lumber.Add(entry.BlockId);
+                Assert.That(lumber.Count, Is.EqualTo(1));
+                hotbar.Configure(BlockRegistry.Default, lumber, null);
+                var edit = builder.AddComponent<CreativeInteractionController>();
+                edit.Configure(world, BlockRegistry.Default, hotbar, null, null);
+                world.SetBlock(wood + new BlockPosition(0, -1, 0), BlockRegistry.WorkPlank);
+                var first = wood + new BlockPosition(0, 0, 1);
+                Assert.That(edit.TryPlaceAt(first, 0));
+                for (int i = 0; i < 3; i++)
+                    Assert.That(edit.TryPlaceBlock(first + new BlockPosition(0, i, i), Vector3.up));
+                var middle = first + new BlockPosition(0, 1, 1);
+                Assert.That(edit.TryBreakBlock(middle));
+                Assert.That(world.GetBlock(middle), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(edit.UndoLast());
+                Assert.That(edit.RedoLast());
+                Assert.That(edit.TryPlaceBlock(first + new BlockPosition(0, 2, 2), Vector3.back));
+                Assert.That(world.GetBlock(middle), Is.EqualTo(BlockRegistry.WoodenStairs));
+
+                var manager = builder.AddComponent<CreativeWorldManager>();
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    world, CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var chunks = builder.AddComponent<MultiplayerChunkAuthoritySync>();
+                chunks.Configure(null, manager);
+                var sync = builder.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, chunks, manager);
+                world.SetBlock(stone + new BlockPosition(0, -1, 0), BlockRegistry.CutstoneBlock);
+                sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.CutstoneStairs, 4));
+                for (int i = 0; i < 4; i++)
+                {
+                    var placed = sync.TrySubmitPlace(stone + new BlockPosition(0, i, i + 1), out _, 0, 0);
+                    Assert.That(placed.Accepted, Is.True, placed.FailureReason.ToString());
+                }
+                Assert.That(sync.LocalInventory.GetSlot(0).IsEmpty);
+            }
+            finally
+            {
+                Object.DestroyImmediate(builder);
+                BlockiverseRuntimeState.SetRouterState(paused, allowed, title);
+            }
+            yield return WalkFlights(world, false, (wood, 4), (stone, 4));
+        }
+
+        static IEnumerator WalkFlights(VoxelWorld world, bool generated,
+            params (BlockPosition landing, int rise)[] routes)
+        {
+            var rig = CreateXrOrigin(out var origin);
+            var body = ScriptableObject.CreateInstance<BlockiversePlayerBodyManipulator>();
+            var meshes = new List<Mesh>();
+            var room = new GameObject("Stair collider test");
+            float priorStep = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = 1f / 72f;
+                var built = new HashSet<ChunkCoordinate>();
+                foreach (var (landing, rise) in routes)
+                for (int i = 0; i <= rise; i++)
+                for (int y = -1; y <= 2; y++)
+                for (int z = -1; z <= 1; z++)
+                for (int x = -1; x <= 1; x++)
+                {
+                    var chunk = world.GetChunkCoordinate(landing + new BlockPosition(x, i + y, i + z));
+                    if (!built.Add(chunk)) continue;
+                    var data = ChunkMeshBuilder.Build(world, BlockRegistry.Default, chunk);
+                    var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                    meshes.Add(mesh);
+                    mesh.SetVertices(data.Vertices);
+                    mesh.SetTriangles(data.Triangles, 0);
+                    room.AddComponent<MeshCollider>().sharedMesh = mesh;
+                }
+                origin.CameraYOffset = 1.7f;
+                ConfigureXriLocomotionStack(rig, origin, out var transformer, out _, out var teleport,
+                    out var move, out _);
+                transformer.constrainedBodyManipulator = body;
+                teleport.enabled = false;
+                move.moveSpeed = 2f;
+                var controller = rig.GetComponent<CharacterController>();
+                bool checkWall = generated;
+                foreach (var (landing, rise) in routes)
+                foreach (float speed in generated ? new[] { 2f } : new[] { 2f, 4f })
+                {
+                    move.moveSpeed = speed;
+                    var start = new Vector3(landing.X + (generated ? .5f : .32f), landing.Y, landing.Z + .5f);
+                    controller.enabled = false;
+                    rig.transform.position = start;
+                    controller.enabled = true;
+                    Physics.SyncTransforms();
+                    yield return null;
+                    if (checkWall)
+                    {
+                        checkWall = false;
+                        // Same approach and walk input, with the first tread filled to a full block.
+                        var cube = room.AddComponent<BoxCollider>();
+                        cube.center = start + new Vector3(0f, .5f, 1f);
+                        Physics.SyncTransforms();
+                        move.leftHandMoveInput = CreateManualVector2Reader("Walk", Vector2.up);
+                        yield return new WaitForSeconds(.8f);
+                        move.leftHandMoveInput = CreateUnusedVector2Reader("Stop");
+                        var stopped = rig.transform.position - start;
+                        Assert.That(stopped.z, Is.InRange(.01f, .45f), "Walk must stop at a full block.");
+                        Assert.That(stopped.y, Is.EqualTo(0f).Within(.12f));
+                        Object.DestroyImmediate(cube);
+                        controller.enabled = false;
+                        rig.transform.position = start;
+                        controller.enabled = true;
+                        Physics.SyncTransforms();
+                        yield return null;
+                    }
+                    foreach (int direction in new[] { 1, -1 })
+                    {
+                        float end = direction == 1 ? rise + .14f : 0f;
+                        float limit = Time.time + rise + 2f;
+                        // Built runs start close to one side, cross the chunk
+                        // boundary at an angle and finish near the other side.
+                        var input = new Vector2(generated ? 0f : .08f, 1f).normalized;
+                        move.leftHandMoveInput = CreateManualVector2Reader("Walk", input * direction);
+                        while ((end - (rig.transform.position.z - start.z)) * direction > .05f && Time.time < limit)
+                            yield return null;
+                        move.leftHandMoveInput = CreateUnusedVector2Reader("Stop");
+                        yield return new WaitForSeconds(.4f);
+                        Vector3 displacement = rig.transform.position - start;
+                        Assert.That(displacement.z, Is.EqualTo(end).Within(.28f), $"landing {landing} speed {speed}, travel {displacement}");
+                        Assert.That(displacement.y, Is.EqualTo(direction == 1 ? rise : 0).Within(.12f), $"landing {landing} speed {speed}, travel {displacement}");
+                    }
+                }
+            }
+            finally
+            {
+                Time.captureDeltaTime = priorStep;
+                DestroyRigImmediate(rig);
+                Object.DestroyImmediate(body);
+                Object.DestroyImmediate(room);
+                foreach (var mesh in meshes) Object.DestroyImmediate(mesh);
+            }
+        }
+
         static GameObject CreateXrOrigin(out XROrigin origin)
         {
             GameObject rigObject = new("Test XR Origin");
@@ -602,7 +774,9 @@ namespace Blockiverse.Tests.PlayMode
                 root.transform.position = new Vector3(5.35f, 3f, 5.5f);
                 eye.localPosition = new Vector3(.15f, 1.1f, 0f);
                 sync.ConfigureLocalTrackedHead(eye);
-                root.AddComponent<BlockiverseCreativeInputBridge>().Configure(rig, null, null, sync);
+                var seats = home.AddComponent<CreativeInteractionController>();
+                seats.Configure(world.World, BlockRegistry.Default, null, null, null);
+                root.AddComponent<BlockiverseCreativeInputBridge>().Configure(rig, null, seats, sync);
                 var probe = root.AddComponent<SeatFrameProbe>();
                 BlockiverseRuntimeState.SetRouterState(false, true);
                 yield return null;
@@ -672,6 +846,18 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(eye.position.z, Is.EqualTo(5.5f).Within(.02f));
                     Assert.That(rig.MoveInputMagnitude, Is.Zero);
                 }
+
+                // A known table changes the entry heading once. Subsequent head
+                // motion must remain independent, even when the stool is held.
+                world.World.SetBlock(new BlockPosition(6, 3, 6), BlockRegistry.Table);
+                Assert.That(sync.TrySubmitUse(seat, default, out _).Accepted, Is.True);
+                yield return null;
+                Assert.That(Vector3.Angle(Vector3.ProjectOnPlane(eye.forward, Vector3.up), Vector3.right),
+                    Is.LessThan(.1f), "Face the adjacent table on entry.");
+                eye.localRotation = Quaternion.Euler(0f, 30f, 0f);
+                var lookingAway = eye.rotation;
+                yield return null;
+                Assert.That(Quaternion.Angle(eye.rotation, lookingAway), Is.LessThan(.01f));
             }
             finally
             {

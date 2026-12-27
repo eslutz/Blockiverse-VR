@@ -4,7 +4,7 @@
 
 Choose an output to see its ingredients, quantities, station and any additional products. The station pages below are grouped by where you work.
 
-141 recipes. The ingredient links open the relevant field notes or recipe.
+143 recipes. The ingredient links open the relevant field notes or recipe.
 
 ## Bellows Forge
 
@@ -60,6 +60,7 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Bench](bench.md)
 - [Clay Kiln](clay_kiln.md)
 - [Cutstone Block](cutstone_block.md)
+- [Cutstone Stairs](cutstone_stairs.md)
 - [Deep Locker](deep_locker.md)
 - [Doorleaf](doorleaf.md)
 - [Embercoal Block](embercoal_block.md)
@@ -101,6 +102,7 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Waterproof Stake Lamp](waterproof_stake_lamp.md)
 - [Windglass Inlay](windglass_inlay.md)
 - [Wooden Bed](wooden_bed.md)
+- [Wooden Stairs](wooden_stairs.md)
 
 ## Campfire
 

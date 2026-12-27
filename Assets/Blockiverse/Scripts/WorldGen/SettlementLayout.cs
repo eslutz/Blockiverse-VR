@@ -415,14 +415,15 @@ namespace Blockiverse.WorldGen
                     bool shell = x == -1 || x == 5 || z == -2 || z == 4 || y == -9 || y == -5;
                     Put(x, y, z, shell ? B.CutstoneBlock : B.Air);
                 }
-                // A walkable stair, one block per step. Clear headroom on both
-                // sides of each riser so a tall character can actually descend.
-                for (int step = 0; step <= 8; step++)
+                // The bottom landing occupies the back wall. Leave a level
+                // turn into the room instead of forcing a step off the side.
+                for (int y = -8; y <= -6; y++)
                 {
-                    int z = 6 - step;
-                    Put(4, -step - 1, z, B.CutstoneBlock);
-                    for (int h = 0; h < 3; h++) Put(4, -step + h, z, B.Air);
+                    Put(3, y, -2, B.Air);
+                    Put(3, y, -3, B.CutstoneBlock);
+                    Put(4, y, -3, B.CutstoneBlock);
                 }
+                SettlementBuilding.Flight(world, origin + new BlockPosition(4, -8, -2), 8, B.CutstoneStairs, false);
             }
 
             public void Post(int x, int z)

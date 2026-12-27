@@ -504,6 +504,12 @@ namespace Blockiverse.Voxel
                 BlockChanged?.Invoke(change);
         }
 
+        public void SetBlock(BlockPosition position, BlockId block, bool trackChange, int state)
+        {
+            if (WriteCell(position, block, trackChange, out var change, state))
+                BlockChanged?.Invoke(change);
+        }
+
         public void ApplyCell(BlockChange edit)
         {
             if (WriteCell(edit.Position, edit.NewBlock, true, out _, edit.NewState))
@@ -557,6 +563,7 @@ namespace Blockiverse.Voxel
             {
                 if (previousState == state) return false;
                 SetBlockState(position, state);
+                if (BlockState.IsStair(block)) ContentStamp++;
                 return true;
             }
 

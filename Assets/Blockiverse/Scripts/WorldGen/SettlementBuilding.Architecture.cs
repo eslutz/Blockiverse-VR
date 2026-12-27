@@ -74,12 +74,27 @@ namespace Blockiverse.WorldGen
             for (int step = 0; step <= 4; step++)
             {
                 int z = step + 1;
-                // Reserve the stairwell through both floor slabs. Keep
-                // three air blocks above each step for the player's jump.
+                // Clear the reserved shaft through both slabs. In the inn the
+                // underside of one flight is the ceiling over the next.
                 for (int y = inn ? -4 : 0; y <= 6; y++) Put(stair, y, z, B.Air);
-                Put(stair, step - 1, z, B.WorkPlank);
-                if (inn) Put(stair, step - 5, z, B.CutstoneBlock);
-                else for (int y = 0; y < step - 1; y++) Put(stair, y, z, B.WorkPlank);
+                if (!inn)
+                    for (int y = 0; y < step - 1; y++) Put(stair, y, z, B.WorkPlank);
+            }
+            Flight(world, front + new BlockPosition(stair, 0, 1), 4, B.WoodenStairs, true);
+            if (inn) Flight(world, front + new BlockPosition(stair, -4, 1), 4, B.CutstoneStairs, true);
+        }
+
+        // The first cell is the lower landing at foot height. Every storey
+        // rises toward +Z, the zero-facing direction shared with placement.
+        internal static void Flight(VoxelWorld world, BlockPosition start, int rise, BlockId stair, bool tracked)
+        {
+            for (int step = 0; step <= rise; step++)
+            {
+                var feet = start + new BlockPosition(0, step, step);
+                world.SetBlock(feet + new BlockPosition(0, -1, 0), step > 0 ? stair :
+                    stair == B.WoodenStairs ? B.WorkPlank : B.CutstoneBlock, tracked);
+                for (int h = 0; h < 3; h++)
+                    world.SetBlock(feet + new BlockPosition(0, h, 0), B.Air, tracked);
             }
         }
 

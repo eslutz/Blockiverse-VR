@@ -47,6 +47,22 @@ namespace Blockiverse.Voxel
             return dx * dx + dy * dy + dz * dz < Radius * Radius - .000001f;
         }
 
+        // Check the solid treads, leaving the space above the lower runs clear.
+        public bool Intersects(BlockPosition cell, BlockId block, int state)
+        {
+            if (!Intersects(cell)) return false;
+            if (!BlockState.IsStair(block)) return true;
+            foreach (var part in FurnitureGeometry.Parts(block, BlockState.StairDirection(state)))
+            {
+                float x0 = cell.X + part.X / 16f, z0 = cell.Z + part.Z / 16f;
+                float dx = Math.Max(0f, Math.Max(x0 - x, x - (x0 + part.Width / 16f)));
+                float dz = Math.Max(0f, Math.Max(z0 - z, z - (z0 + part.Depth / 16f)));
+                float dy = Math.Max(0f, Math.Max(cell.Y - upper, lower - (cell.Y + part.Height / 16f)));
+                if (dx * dx + dy * dy + dz * dz < Radius * Radius - .000001f) return true;
+            }
+            return false;
+        }
+
         // True for every cell that ReserveForWalking adds.
         public bool BlocksWalking(BlockPosition cell) =>
             Intersects(cell) || Intersects(new BlockPosition(cell.X, cell.Y + 1, cell.Z));

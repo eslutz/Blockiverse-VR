@@ -16,6 +16,39 @@ namespace Blockiverse.Tests.EditMode
     public sealed class WorldSaveEditModeTests
     {
         [Test]
+        public void StairFacingAndRemovedMiddlePieceSurviveReload()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                var a = new BlockPosition(5, world.Bounds.Height - 6, 6);
+                var middle = a + new BlockPosition(-1, 1, 0);
+                var b = a + new BlockPosition(-2, 2, 0);
+                world.SetBlock(a, BlockRegistry.WoodenStairs, true, 6);
+                world.SetBlock(middle, BlockRegistry.WoodenStairs, true, 6);
+                world.SetBlock(b, BlockRegistry.CutstoneStairs, true, 6);
+                world.SetBlock(middle, BlockRegistry.Air);
+                service.Save(path, "Stairs", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = CreateDefaultWorld();
+                var save = service.Load(path);
+                Assert.That(save.Success);
+                save.ApplyTo(loaded);
+                Assert.That(loaded.GetBlock(a), Is.EqualTo(BlockRegistry.WoodenStairs));
+                Assert.That(loaded.GetBlockState(a), Is.EqualTo(6));
+                Assert.That(loaded.GetBlock(middle), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(loaded.GetBlockState(middle), Is.Zero);
+                Assert.That(loaded.GetBlock(b), Is.EqualTo(BlockRegistry.CutstoneStairs));
+                Assert.That(loaded.GetBlockState(b), Is.EqualTo(6));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
         public void IncompatibleModeIsRejectedBeforeWritingAndBeforeLoading()
         {
             string path = CreateTempSavePath();

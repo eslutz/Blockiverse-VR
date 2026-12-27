@@ -65,9 +65,27 @@ namespace Blockiverse.Voxel
                         shared.Add(chunk);
                         if (core) filled.Add(at);
                         if (flowing && cy >= flowMin.Y >> Shift && cy <= flowMax.Y >> Shift) CopyFlows(chunk, cx << Shift, cy << Shift, cz << Shift);
+                        if (source.blockStates.Count > 0) CopyFacings(chunk, cx << Shift, cy << Shift, cz << Shift);
                     }
                 }
                 World.lastKey = long.MinValue;
+            }
+
+            // Copy sparse orientation along with the palette, never read the
+            // mutable state map from a worker. Most palettes have no stairs.
+            void CopyFacings(Chunk chunk, int x, int y, int z)
+            {
+                for (int i = 0; i < chunk.Count; i++)
+                {
+                    if (!BlockState.IsStair(chunk.Palette[i])) continue;
+                    for (int j = 0; j < CellsPerChunk; j++)
+                    {
+                        if (!BlockState.IsStair(chunk.Get(j))) continue;
+                        var p = new BlockPosition(x + (j & Mask), y + (j >> (2 * Shift)), z + (j >> Shift & Mask));
+                        if (source.blockStates.TryGetValue(p, out int state)) World.blockStates[p] = state;
+                    }
+                    break;
+                }
             }
 
             // Heights change without a change of block, so these cannot be shared.
@@ -103,6 +121,7 @@ namespace Blockiverse.Voxel
                 filled.Clear();
                 loaded.Clear();
                 flows.Clear();
+                World.blockStates.Clear();
                 World.lastKey = long.MinValue;
                 World.lastColumn = null;
             }

@@ -80,7 +80,11 @@ namespace Blockiverse.Tests.Survival.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(itemRegistry);
 
-            Assert.That(recipeBook.All.Count, Is.EqualTo(141));
+            Assert.That(recipeBook.All.Count, Is.EqualTo(143));
+            AssertRecipe(recipeBook, ItemId.WoodenStairs, CraftingStation.BuildTable, new ItemStack(ItemId.WoodenStairs, 4),
+                new ItemStack(ItemId.WorkPlank, 3));
+            AssertRecipe(recipeBook, ItemId.CutstoneStairs, CraftingStation.BuildTable, new ItemStack(ItemId.CutstoneStairs, 4),
+                new ItemStack(ItemId.CutstoneBlock, 3));
 
             // §9.1 basics are handcraft (no station).
             AssertRecipe(recipeBook, ItemId.WorkPlank, CraftingStation.None, new ItemStack(ItemId.WorkPlank, 6), new ItemStack(ItemId.BranchwoodLog, 1));

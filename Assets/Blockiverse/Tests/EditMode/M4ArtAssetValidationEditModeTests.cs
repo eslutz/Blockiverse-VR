@@ -82,9 +82,34 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        // Woodwork reuses the existing per-pack plank, log, stone and bedding tiles.
         static string TileSource(BlockDefinition block) =>
-            Furniture.IsWoodwork(block.Id) ? (Furniture.IsBed(block.Id) ? "bedroll" : "work_plank") : block.CanonicalId;
+            BlockRegistry.Default.Get(FurnitureGeometry.PrimaryTile(block.Id)).CanonicalId;
+
+        [Test]
+        public void EveryStairTreadUsesItsSourceMaterialAcrossAllPacks()
+        {
+            foreach (var (stair, material) in new[] {
+                (BlockRegistry.WoodenStairs, BlockRegistry.WorkPlank),
+                (BlockRegistry.CutstoneStairs, BlockRegistry.CutstoneBlock)
+            })
+            {
+                Assert.That(FurnitureGeometry.PrimaryTile(stair), Is.EqualTo(material));
+                Assert.That(BlockVisualAtlas.GetTileIndex(stair), Is.EqualTo(BlockVisualAtlas.GetTileIndex(material)));
+                for (int facing = 0; facing <= 6; facing += 2)
+                    foreach (var tread in FurnitureGeometry.Parts(stair, BlockState.StairDirection(facing)))
+                        Assert.That(tread.Tile, Is.EqualTo(material));
+                string filename = BlockRegistry.Default.Get(material).CanonicalId + ".png";
+                foreach (string pack in new[] { "original", "enhanced", "ai_simplified", "ai", "grove" })
+                {
+                    string path = $"Assets/Blockiverse/Art/Textures/Blocks/TextureSets/{pack}/Source/{filename}";
+                    var source = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                    Assert.That(source, Is.Not.Null, path);
+                    Assert.That(source.width, Is.EqualTo(BlockVisualAtlas.TilePixels), path);
+                    Assert.That(source.height, Is.EqualTo(BlockVisualAtlas.TilePixels), path);
+                    Assert.That(File.Exists(path + ".meta"), Is.True, path);
+                }
+            }
+        }
 
         [Test]
         public void AuthoredBlockSourceTilesUseProductionResolution()
@@ -147,7 +172,7 @@ namespace Blockiverse.Tests.EditMode
                     definition.Id == BlockRegistry.PantryJar || definition.Id == BlockRegistry.LumenLamp ||
                     definition.Id == BlockRegistry.BuildTable || definition.Id == BlockRegistry.ToolRack ||
                     definition.Id == BlockRegistry.BellowsForge || definition.Id == BlockRegistry.PrepBoard ||
-                    definition.Id == BlockRegistry.MendBench;
+                    definition.Id == BlockRegistry.MendBench || BlockState.IsStair(definition.Id);
                 if (inset || leaves)
                     Assert.That(definition.IsSolid, Is.True, definition.CanonicalId);
 

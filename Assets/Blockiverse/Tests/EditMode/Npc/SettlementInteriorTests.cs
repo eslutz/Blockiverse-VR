@@ -66,6 +66,9 @@ namespace Blockiverse.Tests.EditMode
 
         public int LightAt(BlockPosition p) => 15;
 
+        [TestCase(128, 123)]
+        [TestCase(128, 42)]
+        [TestCase(128, 2718)]
         [TestCase(128, 6401)]
         [TestCase(192, 6401)]
         [TestCase(256, 6401)]
@@ -103,6 +106,18 @@ namespace Blockiverse.Tests.EditMode
             House(market, 10, -10);
             Room(market, -4, 4, 9, 13, 8);
             Room(camp, -3, 3, -1, 3, -2);
+            Assert.That(sites.TryFind(WorldSites.Kiln, out var kiln));
+            var surveyBase = Offset(kiln, 4, -8, -2);
+            Assert.That(nav.Step(surveyBase, -1, 0, out var turn) && turn == Offset(surveyBase, -1, 0, 0));
+            Assert.That(nav.Step(turn, 0, 1, out var room) && room == Offset(turn, 0, 0, 1));
+            for (int step = 1; step <= 8; step++)
+            {
+                var next = Offset(surveyBase, 0, step, step);
+                var last = Offset(next, 0, -1, -1);
+                Assert.That(world.GetBlock(Offset(next, 0, -1, 0)), Is.EqualTo(B.CutstoneStairs));
+                Assert.That(nav.Step(last, 0, 1, out var up) && up == next, $"Survey ascent {next}");
+                Assert.That(nav.Step(next, 0, -1, out var down) && down == last, $"Survey descent {last}");
+            }
             foreach (int face in new[] { -2, 4 })
             for (int x = -1; x <= 0; x++)
             {
@@ -120,6 +135,8 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(sites.IsPublicEntrance(wall) || nav.Walkable(wall), Is.False);
             }
             Assert.That(sites.TryInnBed(out var guest) && WorldSites.UsableBed(world, guest));
+            Assert.That(world.GetBlock(Offset(guest, 0, 0, -1)), Is.EqualTo(B.Air), "Bedroll foot clearance");
+            Assert.That(world.GetBlock(Offset(guest, 0, 1, -1)), Is.EqualTo(B.Air), "Bedroll foot headroom");
             Assert.That(sites.TryFind(WorldSites.Inn, out var inn));
             for (int i = 0; i < NpcSimulation.LightPathCount; i++)
             {
@@ -252,6 +269,14 @@ namespace Blockiverse.Tests.EditMode
                     {
                         var feet = Offset(center, stair, flight + step, back + step);
                         Assert.That(reached.Contains(feet), Is.True, $"Stair landing {feet}");
+                        if (step > 0)
+                        {
+                            var support = Offset(feet, 0, -1, 0);
+                            Assert.That(B.Default.Get(world.GetBlock(support)).CanonicalId,
+                                Is.EqualTo(flight == 0 ? "wooden_stairs" : "cutstone_stairs"), $"Flight at {feet}");
+                            Assert.That(nav.Step(feet, 0, -1, out var below) && below == Offset(feet, 0, -1, -1),
+                                Is.True, $"Descent at {feet}");
+                        }
                         Assert.That(world.GetBlock(Offset(feet, 0, 2, 0)), Is.EqualTo(B.Air), $"Headroom {feet}");
                     }
                     if (center == market)

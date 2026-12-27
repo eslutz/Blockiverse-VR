@@ -1,5 +1,5 @@
 {
-  "registry": "364c4ef648096c83099c3484b19709bb65950f4b6bda6398450353b27030a504",
+  "registry": "4be99d285003941af1d8f925cb6705dbe65b41a44e8ad667deb5ff36896ac0fb",
   "entries": [
     {
       "slug": "people/nell_alder",
@@ -596,12 +596,13 @@
       "title": "Cutstone Block",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "A dressed masonry block.\n\nWhere to find it\n\nCraft at a Build Table using Stone Rubble.\n\nHow to make it\n\nProcessed stone.\n\nUses and field notes\n\nWalls and crafting, including Deep Lockers.\n\nHarvest data\n\nTool · Hand or Mallet (faster)\n\nDrops · Cutstone Block ×1\n\nRecipe · Cutstone Block at Build Table.\n\nUsed to make\n\nDeep Locker, Pearl Inlay.",
+      "body": "A dressed masonry block.\n\nWhere to find it\n\nCraft at a Build Table using Stone Rubble.\n\nHow to make it\n\nProcessed stone.\n\nUses and field notes\n\nWalls and crafting, including Deep Lockers.\n\nHarvest data\n\nTool · Hand or Mallet (faster)\n\nDrops · Cutstone Block ×1\n\nRecipe · Cutstone Block at Build Table.\n\nUsed to make\n\nDeep Locker, Cutstone Stairs, Pearl Inlay.",
       "icon": "cutstone_block",
       "actor": "",
       "related": [
         "crafting/cutstone_block",
         "crafting/deep_locker",
+        "crafting/cutstone_stairs",
         "crafting/pearl_inlay"
       ],
       "keywords": ""
@@ -2324,7 +2325,7 @@
       "title": "Work Plank",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "Basic sawn timber.\n\nWhere to find it\n\nHandcraft with Branchwood Log.\n\nHow to make it\n\nProcess timber by hand. Grow trees to renew the raw supply.\n\nUses and field notes\n\nEarly workstations and building.\n\nHarvest data\n\nTool · Hand or Axe (faster)\n\nDrops · Work Plank ×1\n\nRecipe · Work Plank at Handcraft.\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
+      "body": "Basic sawn timber.\n\nWhere to find it\n\nHandcraft with Branchwood Log.\n\nHow to make it\n\nProcess timber by hand. Grow trees to renew the raw supply.\n\nUses and field notes\n\nEarly workstations and building.\n\nHarvest data\n\nTool · Hand or Axe (faster)\n\nDrops · Work Plank ×1\n\nRecipe · Work Plank at Handcraft.\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Wooden Stairs, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
       "icon": "work_plank",
       "actor": "",
       "related": [
@@ -2335,6 +2336,7 @@
         "crafting/tool_rack",
         "crafting/prep_board",
         "crafting/mend_bench",
+        "crafting/wooden_stairs",
         "crafting/doorleaf",
         "crafting/trap_hatch",
         "crafting/wooden_bed",
@@ -2362,7 +2364,7 @@
       "title": "Work Plank",
       "category": "Recipes",
       "subtitle": "Handcraft",
-      "body": "Sawn wood for tools and construction.\n\nMakes Work Plank ×6  ·  Instant\n\nIngredients\nBranchwood Log ×1\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
+      "body": "Sawn wood for tools and construction.\n\nMakes Work Plank ×6  ·  Instant\n\nIngredients\nBranchwood Log ×1\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Wooden Stairs, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
       "icon": "work_plank",
       "actor": "",
       "related": [
@@ -2374,6 +2376,7 @@
         "crafting/tool_rack",
         "crafting/prep_board",
         "crafting/mend_bench",
+        "crafting/wooden_stairs",
         "crafting/doorleaf",
         "crafting/trap_hatch",
         "crafting/wooden_bed",
@@ -2711,17 +2714,44 @@
       "keywords": ""
     },
     {
+      "slug": "crafting/wooden_stairs",
+      "title": "Wooden Stairs",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Point uphill and follow the preview. Each piece climbs one block in four short steps. Place another one block higher to continue the flight.\n\nMakes Wooden Stairs ×4  ·  Instant\n\nIngredients\nWork Plank ×3",
+      "icon": "wooden_stairs",
+      "actor": "",
+      "related": [
+        "crafting-materials/work_plank"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/cutstone_stairs",
+      "title": "Cutstone Stairs",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Build a stone flight to a cellar or hillside. Point uphill and line up the next step with the last tread. Walk either way without jumping.\n\nMakes Cutstone Stairs ×4  ·  Instant\n\nIngredients\nCutstone Block ×3",
+      "icon": "cutstone_stairs",
+      "actor": "",
+      "related": [
+        "crafting-materials/cutstone_block"
+      ],
+      "keywords": ""
+    },
+    {
       "slug": "crafting/cutstone_block",
       "title": "Cutstone Block",
       "category": "Recipes",
       "subtitle": "Build Table",
-      "body": "Dressed stone for building.\n\nMakes Cutstone Block ×4  ·  Instant\n\nIngredients\nStone Rubble ×8\n\nUsed to make\n\nDeep Locker, Pearl Inlay.",
+      "body": "Dressed stone for building.\n\nMakes Cutstone Block ×4  ·  Instant\n\nIngredients\nStone Rubble ×8\n\nUsed to make\n\nDeep Locker, Cutstone Stairs, Pearl Inlay.",
       "icon": "cutstone_block",
       "actor": "",
       "related": [
         "raw-materials/stone_rubble",
         "crafting-materials/cutstone_block",
         "crafting/deep_locker",
+        "crafting/cutstone_stairs",
         "crafting/pearl_inlay"
       ],
       "keywords": ""

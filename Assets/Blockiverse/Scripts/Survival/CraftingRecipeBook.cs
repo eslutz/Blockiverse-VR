@@ -66,6 +66,11 @@ namespace Blockiverse.Survival
                 new ItemStack(ItemId.WorkPlank, 4), new ItemStack(ItemId.FlintyShingle, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.MendBench, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.WorkPlank, 10), new ItemStack(ItemId.StoneRubble, 6), new ItemStack(ItemId.ResinKnot, 2)));
+            // Four stairs contain 2.5 blocks of material. The remaining half is offcut.
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.WoodenStairs, 4), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 3)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.CutstoneStairs, 4), CraftingStation.BuildTable,
+                new ItemStack(ItemId.CutstoneBlock, 3)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.CutstoneBlock, 4), CraftingStation.BuildTable,
                 new ItemStack(ItemId.StoneRubble, 8)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.FiredBrickBlock, 4), CraftingStation.BuildTable,

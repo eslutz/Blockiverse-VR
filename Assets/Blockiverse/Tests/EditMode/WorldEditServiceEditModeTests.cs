@@ -16,6 +16,80 @@ namespace Blockiverse.Tests.EditMode
             service = new WorldEditService();
         }
 
+        [TestCase(0, 0, 1)]
+        [TestCase(2, 1, 0)]
+        [TestCase(4, 0, -1)]
+        [TestCase(6, -1, 0)]
+        public void StairFacingSurvivesClipboardReplayAndWorkerSnapshot(int facing, int dx, int dz)
+        {
+            var a = new BlockPosition(6, 3, 6);
+            var b = a + new BlockPosition(dz, 0, -dx);
+            Assert.That(BlockState.StairFacing(dx, dz, 0), Is.EqualTo(facing));
+            Assert.That(BlockState.StairFacing(.01f, .01f, facing), Is.EqualTo(facing));
+            foreach (var block in new[] { BlockRegistry.WoodenStairs, BlockRegistry.CutstoneStairs })
+            {
+                Assert.That(EnvironmentDynamicsController.CanHoldSnowLayer(block), Is.False);
+                Assert.That(Furniture.CanStandOn(BlockRegistry.Default.Get(block)), Is.False);
+                world.SetBlock(a, block, true, facing);
+                var treads = FurnitureGeometry.At(world, a, block);
+                Assert.That(treads.Length, Is.EqualTo(4));
+                for (int i = 0; i < 4; i++)
+                {
+                    var part = treads[i];
+                    Assert.That(part.Height, Is.EqualTo(4 * (i + 1)));
+                    var x = (part.X + .5f * part.Width) / 16;
+                    var z = (part.Z + .5f * part.Depth) / 16;
+                    Assert.That(BlockState.StairHeight(facing, x, z), Is.EqualTo(part.Height / 16f));
+                    Assert.That((x - .5f) * dx + (z - .5f) * dz, Is.EqualTo((i - 1.5f) * .25f));
+                }
+                Assert.That(ChunkMeshBuilder.Build(world, BlockRegistry.Default, default).FaceCount, Is.EqualTo(21));
+                Assert.That(service.Copy(world, a, a), Is.EqualTo(WorldEditResult.Success));
+                Assert.That(service.Paste(world, b), Is.EqualTo(WorldEditResult.Success));
+                var snapshot = new VoxelWorld.Snapshot(world);
+                snapshot.Take(0, 0, 15, 15, default, new BlockPosition(15, 7, 15));
+                try
+                {
+                    Assert.That(service.Undo(world), Is.EqualTo(WorldEditResult.Success));
+                    Assert.That(world.GetBlock(b), Is.EqualTo(BlockRegistry.Air));
+                    Assert.That(snapshot.World.GetBlockState(b), Is.EqualTo(facing));
+                    Assert.That(ChunkMeshBuilder.Build(snapshot.World, BlockRegistry.Default, default).FaceCount,
+                        Is.EqualTo(34), "The side-by-side flight omits both internal sides.");
+                }
+                finally { snapshot.Release(); }
+                Assert.That(service.Redo(world), Is.EqualTo(WorldEditResult.Success));
+                Assert.That(world.GetBlockState(b), Is.EqualTo(facing));
+                var host = BlockMutationAuthority.CreateHost(world, BlockRegistry.Default);
+                BlockMutationResult Rotate(int state) => host.TryCommit(new BlockMutationRequest(0,
+                    new BlockChange(b, block, block, facing, state)));
+                Assert.That(Rotate(facing | 1).Accepted, Is.False);
+                Assert.That(Rotate(facing | 8).Accepted, Is.False);
+                Assert.That(Rotate(facing ^ 2).Accepted, Is.True);
+                Assert.That(Rotate(facing).Accepted, Is.False, "Stale rotation");
+                Assert.That(service.Undo(world), Is.EqualTo(WorldEditResult.Conflict));
+                world.SetBlock(b, BlockRegistry.Air);
+            }
+        }
+
+        [Test]
+        public void StairContactUsesTreadsAndToolRackRailDoesNotOverlapPosts()
+        {
+            var capsule = new PlayerCapsule(.5f, .65f, .1f, PlayerCapsule.StandingHeight);
+            Assert.That(capsule.Intersects(default(BlockPosition)), Is.True);
+            Assert.That(capsule.Intersects(default, BlockRegistry.WoodenStairs, 0), Is.False);
+            Assert.That(capsule.Intersects(default, BlockRegistry.WoodenStairs, 4), Is.True);
+            var rack = FurnitureGeometry.Parts(BlockRegistry.ToolRack, default);
+            for (int i = 0; i < rack.Length; i++)
+            for (int j = i + 1; j < rack.Length; j++)
+            {
+                var a = rack[i];
+                var b = rack[j];
+                if (a.Z != b.Z || a.Depth != b.Depth) continue;
+                Assert.That(a.X + a.Width <= b.X || b.X + b.Width <= a.X ||
+                    a.Y + a.Height <= b.Y || b.Y + b.Height <= a.Y, Is.True,
+                    $"Coplanar front faces on tool rack parts {i} and {j}");
+            }
+        }
+
         [Test]
         public void PersistentFoliageSurvivesClipboardDeletionAndReplayAndRejectsStateConflicts()
         {

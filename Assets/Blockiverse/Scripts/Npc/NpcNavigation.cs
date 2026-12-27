@@ -213,14 +213,27 @@ namespace Blockiverse.Npc
             if (walkable) return true;
             if (next.Y > 0 && foot == BlockRegistry.Doorleaf && CanOpenEntrance != null && CanOpenEntrance(next) &&
                 registry.Get(world.GetBlock(Offset(next, 0, -1, 0))).SupportsWalking) return true;
+            var riser = foot;
             if (Open(Offset(from, 0, 2, 0)) && Walkable(Offset(next, 0, 1, 0), out foot))
             {
+                if (BlockState.IsStair(riser) && !AllowsRise(next, dx, dz)) return false;
                 next = Offset(next, 0, 1, 0);
                 return true;
             }
             if (!Open(Offset(next, 0, 1, 0))) return false;
             next = Offset(next, 0, -1, 0);
-            return Walkable(next, out foot);
+            if (!Walkable(next, out foot)) return false;
+            var support = Offset(from, 0, -1, 0);
+            return !world.Contains(support) || !BlockState.IsStair(world.GetBlock(support)) ||
+                AllowsRise(support, -dx, -dz);
+        }
+
+        // The cell above a stair represents its high edge. A level approach from
+        // the landing is legal. A change in height must cross the low edge.
+        bool AllowsRise(BlockPosition support, int dx, int dz)
+        {
+            var uphill = BlockState.StairDirection(world.GetBlockState(support));
+            return uphill.X == dx && uphill.Z == dz;
         }
 
         // The thin collider and interaction mesh occupy only the hinged edge

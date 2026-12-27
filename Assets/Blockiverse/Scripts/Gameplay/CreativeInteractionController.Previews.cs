@@ -62,7 +62,9 @@ namespace Blockiverse.Gameplay
                 return;
             }
             if (frame == null) frame = placementPreview.Sibling(name);
-            frame.ShowAt(cell.Value, true, BlockRegistry.Air, default, highlightTarget: true);
+            if (TryGetBlock(cell.Value, out var target) && BlockState.IsStair(target))
+                frame.ShowAt(cell.Value, true, target, BlockState.StairDirection(world.GetBlockState(cell.Value)), highlightTarget: true);
+            else frame.ShowAt(cell.Value, true, BlockRegistry.Air, default, highlightTarget: true);
         }
 
         void ShowGhost(PlacementPreview preview, in InteractionAim aim)
@@ -70,7 +72,8 @@ namespace Blockiverse.Gameplay
             if (aim.Ghost is not { } id) { preview.Hide(); return; }
             var cell = aim.Context.Placement;
             bool valid = aim.Decision.HasGhost;
-            var support = valid ? ChunkMeshBuilder.LightSupport(world, registry, cell, id) : default;
+            var support = BlockState.IsStair(id) ? BlockState.StairDirection(aim.PlacementState) :
+                valid ? ChunkMeshBuilder.LightSupport(world, registry, cell, id) : default;
             preview.ShowAt(cell, valid, id, support);
         }
 
