@@ -31,7 +31,9 @@ namespace Blockiverse.VR
         public const float VerticalAccelerationMetersPerSecondSquared = 6.0f;
 
         public const float SwimSpeedFactor = .55f;
-        public const float SwimSprintFactor = 1.4f;
+        // Held sprint approaches the player's selected walk speed (0.55 x 1.8).
+        // Vertical controls, descent, wading and molten water remain independent.
+        public const float SwimSprintFactor = 1.8f;
         public const float PassiveDescentMetersPerSecond = .10f;
         public const float SurfaceArrivalSeconds = 1.5f;
 

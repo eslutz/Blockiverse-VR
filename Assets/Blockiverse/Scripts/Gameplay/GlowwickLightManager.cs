@@ -327,11 +327,16 @@ namespace Blockiverse.Gameplay
                 foreach (var cell in bucket)
                 {
                     Vector3 point = FlamePosition(cell);
+                    BlockId block = world.GetBlock(cell);
+                    // The flame root is between the crossed logs. Emit sound
+                    // above the highest log, so the obstruction ray cannot
+                    // strike the source itself at shallow listening angles.
+                    if (block == BlockRegistry.Campfire)
+                        point.y = cell.Y + ChunkMeshBuilder.CampfireTop + .06f;
                     float distance = (point - listener).sqrMagnitude;
                     if (distance >= campDistance && distance >= torchDistance && distance >= moltenDistance)
                         continue;
 
-                    BlockId block = world.GetBlock(cell);
                     bool liquid = block == BlockRegistry.Emberflow || (block == BlockRegistry.EmberflowFlow &&
                         (!world.HasFlowField || world.FlowLevel(cell) > 0));
                     if (!liquid && !IsFlame(block))

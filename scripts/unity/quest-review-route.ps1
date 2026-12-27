@@ -13,6 +13,7 @@ param(
     [switch] $Probe,
     # Night, weather, turning, digging, water and an open panel instead of the standard legs.
     [switch] $Scenarios,
+    [ValidateSet('dry-walk','dry-sprint')] [string] $Pace,
     # Another world. The standard route is only comparable on 6401.
     [int] $Seed = 6401,
     # From how many chunks away two blocks are drawn as one. 0 keeps the game's own distance.
@@ -85,7 +86,7 @@ if ($Action -eq 'Start') {
     $null = New-Item -ItemType Directory -Force -Path $root
     $null = Invoke-ReviewShell @('run-as',$package,'mkdir','-p','files')
     $null = Invoke-ReviewShell @('run-as',$package,'touch','files/review-6401.once')
-    $profile = if ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
+    $profile = if ($Pace) { $Pace } elseif ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
     $extra = if ($Seed -ne 6401) { @('--es','blockiverse_review_seed',"$Seed") } else { @() }
     if ($CoarseChunks) { $extra += @('--es','blockiverse_review_coarse',"$CoarseChunks") }
     if ($FixedResolution) { $extra += @('--es','blockiverse_review_resolution','fixed') }
@@ -115,7 +116,15 @@ if ($receipt.status -ceq 'complete' -and $Scenarios) {
         Where-Object { $_ -cne $receipt.skipped }
     if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered scenarios.' }
 }
-if ($receipt.status -ceq 'complete' -and -not $Probe -and -not $Scenarios) {
+if ($receipt.status -ceq 'complete' -and $Pace) {
+    if (($receipt.legs.name -join ',') -cne "cold-$Pace,return-$Pace,repeat-$Pace") { throw 'Missing pace segment.' }
+    foreach ($leg in $receipt.legs) {
+        if ($leg.seconds -lt 30 -or $leg.frames -lt 1 -or $leg.intervalMs.samples -ne $leg.frames) {
+            throw "Incomplete pace segment $($leg.name)."
+        }
+    }
+}
+if ($receipt.status -ceq 'complete' -and -not $Probe -and -not $Scenarios -and -not $Pace) {
     $expected = 'spawn','camp','uphill','recovery','return','frontier-arrival','cold','cold-return','repeat','repeat-return','settle'
     if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered route segments.' }
     foreach ($leg in $receipt.legs) {

@@ -54,7 +54,9 @@ namespace Blockiverse.UI
             route.report.profileStages = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "stages";
             route.probe = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "probe";
             route.scenarios = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "scenarios";
-            route.report.profileStages |= route.scenarios;
+            string mode = intent.Call<string>("getStringExtra", "blockiverse_review_profile");
+            route.pace = mode is "dry-walk" or "dry-sprint" ? mode : null;
+            route.report.profileStages |= route.scenarios || route.pace != null;
             // Another world shows whether a result holds beyond the one that was tuned.
             if (int.TryParse(intent.Call<string>("getStringExtra", "blockiverse_review_seed"), out int other)) route.seed = other;
             route.keepAlive = route.seed != StandardSeed;
@@ -421,6 +423,7 @@ namespace Blockiverse.UI
         bool driving, interrupted;
         ulong lastFrameStart;
         bool probe;
+        string pace;
 
         // Run unattended only. Do not synthesize a pose or override any
         // runtime power, proximity, tracking, focus or suspension signal here.
@@ -676,6 +679,25 @@ namespace Blockiverse.UI
                 Position(spawn);
                 yield return null;
             }
+            if (pace != null)
+            {
+                // Use a fresh world per speed. Check the longer transect in both modes.
+                int start = world.World.Bounds.Width - 48;
+                const int seconds = 30;
+                float sprint = BlockiverseComfortSettings.RunSpeed(Walk);
+                int row = DryRow(start, Mathf.CeilToInt(seconds * sprint));
+                var from = new Vector2(start, row);
+                var to = from + Vector2.right * (seconds * (pace == "dry-walk" ? Walk : sprint));
+                weather = WeatherState.Clear;
+                world.SetWeather(weather.Value);
+                foreach (string prefix in new[] { "cold", "return", "repeat" })
+                {
+                    var leg = prefix == "return" ? Measure(prefix + "-" + pace, to, from, seconds)
+                        : Measure(prefix + "-" + pace, from, to, seconds);
+                    while (leg.MoveNext()) yield return null;
+                }
+                yield break;
+            }
             if (probe)
             {
                 // The hill top is left out: standing there hurts the player within a minute.
@@ -739,6 +761,22 @@ namespace Blockiverse.UI
             if (end == camp) throw new InvalidOperationException("No uphill endpoint.");
             return end;
             int Ground(Vector2 p) => sites.SurfaceY(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y));
+        }
+
+        int DryRow(int start, int distance)
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                int z = 192 + (i % 2 == 0 ? i / 2 : -(i + 1) / 2);
+                int x = start;
+                for (; x <= start + distance; x++)
+                {
+                    int floor = x < world.World.Bounds.Width ? world.Sites.SurfaceY(x, z) : frontier.SurfaceY(x, z);
+                    if (floor <= WorldConstants.SeaLevel) break;
+                }
+                if (x > start + distance) return z;
+            }
+            throw new InvalidOperationException("No dry frontier transect for the matched pair.");
         }
 
         bool Position(Vector2 point)

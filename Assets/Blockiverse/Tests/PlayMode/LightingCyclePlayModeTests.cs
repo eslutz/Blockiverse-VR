@@ -151,6 +151,7 @@ namespace Blockiverse.Tests.PlayMode
                 manager.enabled = true;
                 manager.FindHeatSources(eye, out fire, out wick, out _);
                 Assert.That(fire.HasValue && wick.HasValue, Is.True);
+                Assert.That(fire.Value.y, Is.GreaterThan(camp.Y + 6f / 16f), "Acoustic origin must clear the crossed logs.");
                 Assert.That(manager.ActiveLightCount, Is.EqualTo(2));
 
                 manager.Configure(new VoxelWorld(world.Bounds, world.ChunkSize, 4), registry);
@@ -322,6 +323,7 @@ namespace Blockiverse.Tests.PlayMode
 
                 var held = GameObject.CreatePrimitive(PrimitiveType.Cube).GetComponent<Renderer>();
                 held.transform.SetParent(host.transform);
+                held.SetPropertyBlock(baseline);
                 // Held blocks and tools carry their own exposure (A56-11).
                 Vector4 Held()
                 {
@@ -342,6 +344,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(props.GetColor("_BaseColor").a, Is.GreaterThan(0f));
                 Assert.That(props.GetFloat("_HandLightTest"), Is.EqualTo(0.375f));
                 driver.enabled = false;
+                Assert.That(Held(), Is.EqualTo(Vector4.zero));
+                held.GetPropertyBlock(props);
+                Assert.That(props.GetFloat("_HandLightTest"), Is.EqualTo(0.375f));
                 hand.GetPropertyBlock(props);
                 Assert.That(props.GetColor("_BaseColor").a, Is.Zero);
                 Assert.That(props.GetFloat("_HandLightTest"), Is.EqualTo(0.375f));
@@ -366,6 +371,8 @@ namespace Blockiverse.Tests.PlayMode
                 rig.RightHandAnchor.position = new Vector3(8.5f, 8.5f, 8.5f);
                 yield return new WaitForSecondsRealtime(.55f);
                 Assert.That(Mathf.Abs(Held().y), Is.GreaterThan(.001f), "Lit by the lamp.");
+                driver.BindHeld(true, null);
+                Assert.That(Held(), Is.EqualTo(Vector4.zero), "Unequip restores the pooled renderer.");
                 foreach (var anchor in new[] { rig.LeftHandAnchor, rig.RightHandAnchor })
                 {
                     anchor.GetComponentInChildren<Renderer>(true).GetPropertyBlock(props);

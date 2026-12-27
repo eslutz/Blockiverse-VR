@@ -51,6 +51,12 @@ namespace Blockiverse.Gameplay
         public Color UnderwaterFogColor => environment.WaterColor(SubmergedFamily);
         public float UnderwaterFogDensity => FogDensityFor(SubmergedFamily);
 
+        // The eye-side plane is needed for dry faces viewed through water.
+        // UV1 describes the far end of the ray only for submerged surfaces.
+        public Vector4 EyeWaterParameters => IsSubmerged && FluidBlocks.IsWater(SubmergedFamily)
+            ? new Vector4(EyeDepthMeters, UnderwaterFogDensity * SubmergedBlend, 0f, 0f)
+            : Vector4.zero;
+
         internal void SetEnvironment(WorldMediumSample sample)
         {
             environment = sample;

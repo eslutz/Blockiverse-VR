@@ -147,6 +147,15 @@ Shader "Blockiverse/Voxel Lit"
             float4 _BlockiverseAir;
             float4 _BlockiverseFreshwater;
             float4 _BlockiverseBrine;
+            float4 _BlockiverseEyeWater; // x: metres below the surface, y: blended extinction
+
+            // Near-horizontal rays immediately below the waterline otherwise
+            // go from all air to all water in one frame. Ease the first metre
+            // of the sunlit layer, retaining the full density on deep rays.
+            float WaterOpticalDepth(float wet, float density, float deepest)
+            {
+                return density * wet * lerp(0.22, 1.0, smoothstep(0.0, 1.25, deepest));
+            }
 
             struct Attributes
             {
@@ -303,6 +312,22 @@ Shader "Blockiverse/Voxel Lit"
                 output.normalWS = NormalizeNormalPerVertex(normalWS);
                 output.color = input.color;
                 output.fogCoord = ComputeFogFactor(positionInputs.positionCS.z);
+                #if !defined(_BLOCKIVERSE_SKY) && !defined(_BLOCKIVERSE_SUBMERGED)
+                    // A bridge or dry support extends above the waterline.
+                    // Use the distance to the exit plane, not full underwater
+                    // fog on every vertex up to the far clip. URP expects the
+                    // square root of base-two optical depth in exp2 mode.
+                    if (_BlockiverseEyeWater.y > 0.0)
+                    {
+                        float3 ray = positionInputs.positionWS - GetCameraPositionWS();
+                        float distanceWS = length(ray);
+                        float depth = _BlockiverseEyeWater.x;
+                        float wet = distanceWS * saturate(depth / max(0.0001, ray.y));
+                        float optical = WaterOpticalDepth(wet, _BlockiverseEyeWater.y, depth - min(0.0, ray.y));
+                        float air = _BlockiverseAir.w * max(0.0, distanceWS - wet);
+                        output.fogCoord = sqrt(1.442695 * (air + optical * optical));
+                    }
+                #endif
 
                 #if defined(_BLOCKIVERSE_SUBMERGED) && !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
                     output.mediumFog.a = -1.0h;
@@ -317,7 +342,7 @@ Shader "Blockiverse/Voxel Lit"
                         float wet = distanceWS * saturate((input.waterContact.x - lowerY)
                             / max(0.0001, abs(ray.y)));
                         float4 water = input.waterContact.y > 1.5 ? _BlockiverseBrine : _BlockiverseFreshwater;
-                        float optical = water.w * wet;
+                        float optical = WaterOpticalDepth(wet, water.w, input.waterContact.x - lowerY);
                         float waterT = exp(-optical * optical);
                         float airT = exp(-_BlockiverseAir.w * (distanceWS - wet));
                         output.mediumFog.rgb = water.rgb * ((1.0 - waterT) * airT)

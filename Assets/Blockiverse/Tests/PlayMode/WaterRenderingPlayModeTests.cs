@@ -367,6 +367,15 @@ namespace Blockiverse.Tests.PlayMode
                     far |= difference.magnitude > 5f;
                 }
                 Assert.That(middle && far, Is.True, "Expect surrounding vents, including distant water.");
+                Assert.That(count, Is.LessThanOrEqualTo(8), "At most two small clusters in the first burst.");
+                for (int i = 0; i < count; i++)
+                {
+                    bool clustered = false;
+                    for (int j = 0; j < count; j++)
+                        if (i != j && Vector3.ProjectOnPlane(samples[i].position - samples[j].position,
+                            Vector3.up).magnitude < .6f) clustered = true;
+                    Assert.That(clustered, Is.True, "Ambient bubbles must rise in clusters from the bed.");
+                }
                 var original = samples[0];
                 cameraObject.transform.Rotate(0f, 120f, 0f);
                 yield return null;
@@ -391,6 +400,25 @@ namespace Blockiverse.Tests.PlayMode
                 yield return BlendTo(view, 0f);
                 Assert.That(view.BubbleVolume.LiveCount, Is.Zero);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SeabedVentsRestBetweenBurstsWhileTheHeadIsStillUnderwater()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: false);
+            var world = managerObject.GetComponent<CreativeWorldManager>().World;
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            for (int y = 1; y < 8; y++)
+                world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Freshwater);
+            MoveEyeTo(new Vector3(8.5f, 5.5f, 8.5f));
+            yield return BlendTo(view, 1f);
+            yield return new WaitForSeconds(1.3f);
+            Assert.That(view.BubbleVolume.LiveCount, Is.InRange(4, 8));
+            yield return new WaitForSeconds(4f);
+            Assert.That(view.EyeUnderwater);
+            Assert.That(view.BubbleVolume.LiveCount, Is.Zero, "Quiet water between bursts.");
         }
 
         [UnityTest]
@@ -804,6 +832,9 @@ namespace Blockiverse.Tests.PlayMode
                             ? "_BlockiverseFreshwater" : "_BlockiverseBrine");
                         Assert.That(medium.w, Is.EqualTo(BlockiverseWaterView.FogDensityFor(family)).Within(.001f));
                         Assert.That(view.EyeDepthMeters, Is.EqualTo(Mathf.Max(0f, 6f - height)).Within(.001f));
+                        Vector4 eyeWater = Shader.GetGlobalVector("_BlockiverseEyeWater");
+                        Assert.That(eyeWater.x, Is.EqualTo(Mathf.Max(0f, 6f - height)).Within(.001f));
+                        Assert.That(eyeWater.y, Is.EqualTo(height < 6f ? medium.w : 0f).Within(.001f));
                         if (height < 6f)
                         {
                             Assert.That(view.SubmergedFamily, Is.EqualTo(family));

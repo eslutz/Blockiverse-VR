@@ -447,12 +447,50 @@ namespace Blockiverse.Tests.PlayMode
                 float speed = movement.moveSpeed;
                 Press(sprint);
                 yield return WaitFrames(3);
-                Assert.That(movement.moveSpeed, Is.EqualTo(speed * 1.4f).Within(.001f));
+                Assert.That(movement.moveSpeed, Is.EqualTo(speed * 1.8f).Within(.001f));
                 Release(sprint);
                 yield return WaitFrames(3);
                 Assert.That(movement.moveSpeed, Is.EqualTo(speed).Within(.001f));
                 Set(stick, Vector2.zero);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SwimSprintCoversMoreDistanceAndReturnsToCruisingOnRelease()
+        {
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var swim = CreateSubmergedRig(out var origin);
+            var rig = rigObject.GetComponent<BlockiverseInputRig>();
+            rig.ComfortSettings.LocomotionMode = BlockiverseLocomotionMode.Glide;
+            // Extend the normal swim fixture into one unobstructed, level lane.
+            var world = managerObject.GetComponent<CreativeWorldManager>().World;
+            for (int z = 6; z <= 14; z++)
+            for (int x = 3; x <= 5; x++)
+            for (int y = 1; y <= 8; y++)
+                world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Freshwater, trackChange: false);
+            yield return WaitFrames(SettleFrames);
+            Set(pad.leftStick, Vector2.up);
+            // XRI smooths movement from rest when the body is ungrounded.
+            // At 60 Hz and its default 0.5 air-control modifier, the initial
+            // velocity error decays by 11/12 per frame. Allow a 1.2 s run-up
+            // before timing three steady, equal 0.4 s intervals.
+            yield return WaitFrames(72);
+            float cruise = rig.ContinuousMoveProvider.moveSpeed;
+            var distance = new float[3];
+            for (int leg = 0; leg < 3; leg++)
+            {
+                if (leg == 1) Press(pad.leftStickButton);
+                if (leg == 2) Release(pad.leftStickButton);
+                yield return WaitFrames(4);
+                float start = origin.transform.position.z;
+                yield return WaitFrames(24);
+                distance[leg] = origin.transform.position.z - start;
+                Assert.That(swim.IsSwimming);
+            }
+            Assert.That(distance[0], Is.Positive);
+            Assert.That(distance[0], Is.EqualTo(cruise * .4f).Within(.015f));
+            Assert.That(distance[1] / distance[0], Is.EqualTo(1.8f).Within(.06f));
+            Assert.That(distance[2], Is.EqualTo(distance[0]).Within(.02f));
         }
 
         // A56-63: a held sprint must not outlast the swim or the player's control.

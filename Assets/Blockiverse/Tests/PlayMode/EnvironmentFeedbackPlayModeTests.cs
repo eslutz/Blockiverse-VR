@@ -724,6 +724,100 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(steam.clip, Is.Null, "Disabled players must not re-open a voice.");
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator CampfireApproachAndReturnUseOneLinearRolloffAndNoSelfObstruction()
+        {
+            Time.captureDeltaTime = 0;
+            if (Camera.main == null)
+            {
+                viewer.tag = "MainCamera";
+                viewer.AddComponent<Camera>().enabled = true;
+            }
+            var ear = Camera.main.transform;
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 6401);
+            var cell = new BlockPosition(3, 1, 3);
+            world.SetBlock(cell, BlockRegistry.Campfire);
+            var lights = host.AddComponent<GlowwickLightManager>();
+            lights.Configure(world, BlockRegistry.Default);
+            lights.FindHeatSources(new Vector3(3, 2, 3), out var fire, out _, out _);
+            Assert.That(fire.HasValue);
+            var mesh = new Mesh();
+            var data = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default);
+            mesh.SetVertices(data.Vertices);
+            mesh.SetTriangles(data.Triangles, 0);
+            var stove = new GameObject("Campfire collision");
+            stove.transform.SetParent(host.transform);
+            stove.layer = BlockiverseProject.InteractionLayerIndex;
+            stove.AddComponent<MeshCollider>().sharedMesh = mesh;
+            try
+            {
+                // Use a steady signal so the output-level probe can distinguish
+                // changes in the mixer from the natural gaps in a fire recording.
+                clip = AudioClip.Create("Hearth reference", 8000, 1, 8000, false);
+                var samples = new float[8000];
+                for (int i = 0; i < samples.Length; i++) samples[i] = .02f * Mathf.Sin(i * Mathf.PI / 8);
+                Assert.That(clip.SetData(samples, 0));
+                var audio = host.AddComponent<BlockiverseAudioCuePlayer>();
+                audio.ConfigureClip(BlockiverseAudioCue.CampfireLoop, clip);
+                var buffer = new float[1024];
+                float previous = 0;
+                int starts = 0;
+                AudioSource source = null;
+                // Walk along the local X axis, across the upper logs. Keep the
+                // real XR camera still and translate the source and mesh together.
+                for (int i = 0; i <= 32; i++)
+                {
+                    float x = .6f + Mathf.Abs(16 - i) * .4f;
+                    var origin = ear.position + new Vector3(x, -1.18f, 0);
+                    stove.transform.position = origin - fire.Value;
+                    Physics.SyncTransforms();
+                    Assert.That(Physics.Linecast(origin, ear.position, BlockiverseProject.VoxelGroundLayerMask,
+                        QueryTriggerInteraction.Ignore), Is.False, $"Own log blocked at {x} m.");
+                    if (audio.StartLoopAt(BlockiverseAudioCue.CampfireLoop, origin)) starts++;
+                    if (i == 0)
+                    {
+                        source = Object.FindObjectsByType<AudioSource>().Single(s => s.clip == clip);
+                        Assert.That(source.rolloffMode, Is.EqualTo(AudioRolloffMode.Linear));
+                        Assert.That(source.spatialBlend, Is.EqualTo(1));
+                        Assert.That(source.minDistance, Is.EqualTo(1f));
+                        Assert.That(source.maxDistance, Is.EqualTo(10f));
+                        yield return new WaitForSecondsRealtime(.15f);
+                    }
+                    yield return null;
+                    var channel = source.GetComponent<SpatialSoundObstruction>();
+                    float distance = Vector3.Distance(ear.position, source.transform.position);
+                    float rolloff = Mathf.InverseLerp(source.maxDistance, source.minDistance, distance);
+                    float level = source.volume * rolloff;
+                    Assert.That(channel.Obstruction, Is.Zero);
+                    Assert.That(channel.DryGain, Is.GreaterThan(0));
+                    Assert.That(source.volume, Is.EqualTo(channel.DryGain).Within(.0001f));
+                    if (i != 0)
+                    {
+                        Assert.That(Mathf.Abs(level - previous), Is.LessThanOrEqualTo(channel.DryGain * .045f));
+                        Assert.That((level - previous) * (i <= 16 ? 1 : -1), Is.GreaterThanOrEqualTo(-.0001f));
+                    }
+                    previous = level;
+                    if (i % 4 != 0) continue;
+                    source.GetOutputData(buffer, 0);
+                    float rms = Mathf.Sqrt(buffer.Sum(v => v * v) / buffer.Length);
+                    AudioListener.GetOutputData(buffer, 0);
+                    float mixRms = Mathf.Sqrt(buffer.Sum(v => v * v) / buffer.Length);
+                    string mixer = source.outputAudioMixerGroup ? source.outputAudioMixerGroup.name : "direct";
+                    TestContext.WriteLine($"fire distance={distance:F2} dry={channel.DryGain:F3} rolloff={rolloff:F3} " +
+                        $"obstruction={channel.Obstruction:F3} mixer={mixer} virtual={source.isVirtual} " +
+                        $"sourceRms={rms:F6} listenerRms={mixRms:F6} simulatedGain={level:F3}");
+                }
+                Assert.That(starts, Is.EqualTo(1), "A distance change cannot restart the loop.");
+            }
+            finally
+            {
+                Object.Destroy(stove);
+                Object.Destroy(mesh);
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator WallMufflesSpatialLoopsAndShotsAndReopeningRestoresTheOriginalMix()
         {
@@ -769,6 +863,26 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(emitters[i].GetComponent<AudioLowPassFilter>().enabled, Is.False);
             }
             Assert.That(SpatialSoundObstruction.QueriesLastFrame, Is.LessThanOrEqualTo(SpatialSoundObstruction.MaxQueries));
+
+            // Exercise the speech-priority path with a synthetic clip, alongside
+            // the dry rain bed and the fire. The second source stays independent.
+            var speech = emitters.Single(s => !s.loop);
+            speech.priority = 24;
+            float speechDry = speech.volume;
+            var fire = emitters.Single(s => s.loop);
+            float fireDry = fire.volume;
+            audio.ConfigureClip(BlockiverseAudioCue.RainLightLoop, clip);
+            Assert.That(audio.StartLoop(BlockiverseAudioCue.RainLightLoop));
+            var rain = host.GetComponentsInChildren<AudioSource>().Single(s => s.clip == clip);
+            float rainDry = rain.volume;
+            door.enabled = true;
+            Physics.SyncTransforms();
+            yield return new WaitForSecondsRealtime(.55f);
+            Assert.That(fire.volume, Is.EqualTo(.52f * fireDry).Within(.001f));
+            Assert.That(speech.volume, Is.EqualTo(.76f * speechDry).Within(.001f));
+            Assert.That(speech.GetComponent<AudioLowPassFilter>().cutoffFrequency, Is.EqualTo(4200f).Within(1f));
+            Assert.That(rain.volume, Is.EqualTo(rainDry).Within(.001f));
+            Assert.That(rain.spatialBlend, Is.Zero);
         }
 
         [UnityTest]

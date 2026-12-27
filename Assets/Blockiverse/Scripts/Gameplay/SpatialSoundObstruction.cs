@@ -23,6 +23,11 @@ namespace Blockiverse.Gameplay
         Vector3 listenerAtProbe, sourceAtProbe;
         bool blocked;
 
+#if UNITY_EDITOR
+        public float DryGain => gain;
+        public float Obstruction => amount;
+#endif
+
         internal static void Register(AudioSource emitter)
         {
             if (!Application.isPlaying || Channels.ContainsKey(emitter)) return;
@@ -69,7 +74,8 @@ namespace Blockiverse.Gameplay
 
         // Urgent cues and speech retain more intelligibility, at any user gain.
         bool Important => source.priority <= 32;
-        float Gain => Mathf.Lerp(1f, Important ? .76f : .52f, amount);
+        float Blend => amount * amount * (3f - 2f * amount);
+        float Gain => Mathf.Lerp(1f, Important ? .76f : .52f, Blend);
 
         void Mix()
         {
@@ -78,7 +84,10 @@ namespace Blockiverse.Gameplay
                 filter = gameObject.AddComponent<AudioLowPassFilter>();
             if (filter != null)
             {
-                float hz = Mathf.Lerp(OpenHz, Important ? 4200f : 1750f, amount);
+                // Equal pitch intervals along the sweep prevent most of the
+                // audible change from landing in the last low-frequency step.
+                float closed = Important ? 4200f : 1750f;
+                float hz = amount <= 0 ? OpenHz : amount >= 1 ? closed : OpenHz * Mathf.Pow(closed / OpenHz, Blend);
                 ApplyCutoff(filter, Mathf.Min(baseCutoff, hz));
             }
         }
@@ -150,7 +159,10 @@ namespace Blockiverse.Gameplay
             foreach (var channel in Channels.Values)
             {
                 if (channel.clip == null || channel.source == null) continue;
-                float next = Mathf.MoveTowards(channel.amount, channel.blocked ? 1f : 0f, delta / .12f);
+                // A long frame should not toggle directly between open and
+                // closed. Keep the same 120 ms response at normal cadence.
+                float next = Mathf.MoveTowards(channel.amount, channel.blocked ? 1f : 0f,
+                    Mathf.Min(.25f, delta / .12f));
                 if (next == channel.amount) continue;
                 channel.amount = next;
                 channel.Mix();

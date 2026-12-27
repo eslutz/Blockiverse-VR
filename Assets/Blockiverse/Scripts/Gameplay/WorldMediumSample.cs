@@ -22,7 +22,7 @@ namespace Blockiverse.Gameplay
             // At the horizon both key lights are at zero. Hold the outdoor floor
             // through twilight, then ease it out as the sun takes over.
             float night = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.55f, .95f, day));
-            DiffuseFloor = new Vector3(.029f, .038f, .052f) * (night * Mathf.Lerp(.85f, 1f, weather));
+            DiffuseFloor = new Vector3(.025f, .033f, .045f) * (night * Mathf.Lerp(.85f, 1f, weather));
             ScatteredLight = Mathf.Lerp(.14f, 1f, day * weather);
         }
 

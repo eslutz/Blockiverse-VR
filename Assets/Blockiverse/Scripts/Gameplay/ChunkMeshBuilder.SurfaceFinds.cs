@@ -62,8 +62,6 @@ namespace Blockiverse.Gameplay
                     int first = positions.Count;
                     Rect uv = BlockVisualAtlas.GetTileRect(id, side);
                     if (resin) uv = Window(uv, .38f, .36f, .26f, .33f);
-                    var tint = light;
-                    if (resin) tint.b = .07f;
                     for (int k = 0; k < 4; k++)
                     {
                         Vector3 v = FaceVertices[side, k];
@@ -74,7 +72,7 @@ namespace Blockiverse.Gameplay
                         float lift = h * v.y * (.92f + (v.x - .5f) * .15f);
                         positions.Add(origin + new Vector3(8 + a, y + lift, 8 + b) / 16f);
                         texCoords.Add(TileCorner(uv, k));
-                        colors.Add(tint);
+                        colors.Add(light);
                     }
                     Quad(first);
                 }

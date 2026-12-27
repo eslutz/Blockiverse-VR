@@ -26,7 +26,10 @@ namespace Blockiverse.Gameplay
 
         const int Capacity = 96;
         float spawnCredit;
-        int sequence;
+        int sequence, beadsLeft;
+        float nextVent;
+        Vector3 vent;
+        bool farVent;
         readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[Capacity];
         ParticleSystem particles;
         Transform head;
@@ -100,7 +103,9 @@ namespace Blockiverse.Gameplay
         public void StopImmediately()
         {
             spawnCredit = currentRate = targetRate = 0f;
-            sequence = 0;
+            sequence = beadsLeft = 0;
+            nextVent = 0f;
+            farVent = false;
             if (particles == null || (particles.isStopped && particles.particleCount == 0))
                 return;
             particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -120,40 +125,83 @@ namespace Blockiverse.Gameplay
             return worldManager.TryGetFluidFamilyAt(point + Vector3.up * .045f, out var top) && top == family;
         }
 
+        // Only search when a new cluster is due. One jittered source per
+        // three-metre tile, anchored to the bed of the actual water column.
+        // Looking around during a burst never moves its source.
+        bool TryFindVent(Vector3 eye, out Vector3 source)
+        {
+            source = default;
+            int seed = worldManager.World.Seed;
+            int cx = Mathf.FloorToInt(eye.x / 3f), cz = Mathf.FloorToInt(eye.z / 3f);
+            float best = float.NegativeInfinity;
+            for (int i = cx - 3; i <= cx + 3; i++)
+            for (int j = cz - 3; j <= cz + 3; j++)
+            {
+                uint hash = DeterministicHash.Hash(seed, i, 0, j, 57064);
+                float x = i * 3 + 1.25f + (hash & 255) / 510f;
+                float z = j * 3 + 1.25f + ((hash >> 8) & 255) / 510f;
+                var delta = new Vector3(x - eye.x, 0f, z - eye.z);
+                float r2 = delta.sqrMagnitude;
+                if (farVent ? r2 < 27f || r2 > 64f : r2 < 4f || r2 > 14f) continue;
+
+                // Prefer one visible distant source, with quieter, scattered
+                // activity elsewhere. No transforms follow the swimmer.
+                uint roll = DeterministicHash.Hash(seed, i, sequence, j, 57065);
+                float score = (roll & 255) / 255f;
+                if (farVent) score += 2f * Vector3.Dot(head.forward, delta.normalized);
+                if (score <= best) continue;
+                int y = Mathf.FloorToInt(eye.y);
+                var world = worldManager.World;
+                for (int depth = 0; depth <= 12 && y > 0; depth++, y--)
+                {
+                    var below = new BlockPosition(Mathf.FloorToInt(x), y - 1, Mathf.FloorToInt(z));
+                    if (!world.Contains(below)) break;
+                    var bottom = world.GetBlock(below);
+                    if (FluidBlocks.IsFluid(bottom)) continue;
+                    if (!BlockRegistry.Default.Get(bottom).HasGroundCollider) break;
+                    var point = new Vector3(x, y + .10f, z);
+                    if (!InWater(point, eye)) break;
+                    source = point;
+                    best = score;
+                    break;
+                }
+            }
+            return best > float.NegativeInfinity;
+        }
+
         void EmitAmbient(Vector3 eye)
         {
-            Vector3Int cell = Vector3Int.FloorToInt(eye);
-            int seed = worldManager.World.Seed;
-            int sample = sequence++;
-            // Rotate through three distance bands. Vents are anchored by
-            // world coordinates, even if the camera crosses a cell boundary.
-            // The final attempts stay in nearby shallows for small pools.
-            for (int attempt = 0; attempt < 9; attempt++)
+            if (beadsLeft == 0)
             {
-                int band = attempt < 6 ? (sample + attempt) % 3 : 0;
-                int reach = 2 + band * 2;
-                uint roll = DeterministicHash.Hash(seed, cell.x, sample, cell.z, attempt);
-                int along = (roll & 1) == 0 ? reach : -reach;
-                int across = (int)((roll >> 2) % (2 * reach + 1)) - reach;
-                int x = cell.x + ((roll & 2) == 0 ? along : across);
-                int z = cell.z + ((roll & 2) == 0 ? across : along);
-                int y = cell.y - (attempt < 6 ? (int)(roll >> 30) : 0);
-                uint vent = DeterministicHash.Hash(seed, x, y, z, 57064);
-                var point = new Vector3(x + .17f + .66f * ((vent & 255) / 255f),
-                    y + .12f + .18f * (((vent >> 8) & 255) / 255f),
-                    z + .17f + .66f * (((vent >> 16) & 255) / 255f));
-                if (!InWater(point, eye)) continue;
-                float size = (vent >> 24) / 255f;
-                float speed = RiseSpeedMetersPerSecond * (.8f + .4f * size);
-                particles.Emit(new ParticleSystem.EmitParams
+                if (nextVent > 0f)
                 {
-                    position = point,
-                    velocity = Vector3.up * (activeFamily == FluidFamily.Emberflow ? speed * .45f : speed),
-                    startSize = .034f + .051f * size,
-                    randomSeed = roll | 1u
-                }, 1);
-                break;
+                    nextVent -= Time.deltaTime;
+                    return;
+                }
+                bool found = TryFindVent(eye, out vent);
+                nextVent = farVent ? 5f + (DeterministicHash.Hash(worldManager.World.Seed,
+                    Mathf.FloorToInt(eye.x), sequence, Mathf.FloorToInt(eye.z), 57066) & 255) / 85f : .31f;
+                farVent = !farVent;
+                sequence++;
+                if (!found) return;
+                beadsLeft = reduced ? 1 : activeFamily == FluidFamily.Emberflow ? 2 : 4;
             }
+
+            spawnCredit += currentRate * Time.deltaTime;
+            if (spawnCredit < 1f) return;
+            spawnCredit = 0f;
+            uint roll = DeterministicHash.Hash(worldManager.World.Seed, sequence, beadsLeft--, 0, 57067);
+            float size = (roll >> 24) / 255f;
+            var point = vent + new Vector3((roll & 255) / 1800f, 0f, ((roll >> 8) & 255) / 1800f);
+            if (!InWater(point, eye)) return;
+            float speed = RiseSpeedMetersPerSecond * (.8f + .4f * size);
+            particles.Emit(new ParticleSystem.EmitParams
+            {
+                position = point,
+                velocity = Vector3.up * (activeFamily == FluidFamily.Emberflow ? speed * .45f : speed),
+                startSize = .034f + .051f * size,
+                randomSeed = roll | 1u
+            }, 1);
         }
 
         void LateUpdate()
@@ -169,10 +217,7 @@ namespace Blockiverse.Gameplay
             currentRate = Mathf.MoveTowards(currentRate, targetRate, (MaxBubblesPerSecond / RampSeconds) * Time.deltaTime);
             if (!particles.isPlaying)
                 particles.Play(false);
-            spawnCredit += currentRate * Time.deltaTime;
-            int due = Mathf.FloorToInt(spawnCredit);
-            spawnCredit -= due;
-            for (int i = 0; i < Mathf.Min(due, 4); i++) EmitAmbient(eye);
+            EmitAmbient(eye);
 
             // Pop at the real surface or a solid boundary. Do not let a large
             // billboard intersect either eye. A single fixed buffer covers all bubbles.

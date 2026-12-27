@@ -214,7 +214,10 @@ namespace Blockiverse.Tests.EditMode
                 float normal = BlockiverseSwimMotion.HorizontalSpeedFactor(state, family);
                 bool boosted = FluidBlocks.IsWater(family) && BlockiverseSwimMotion.OwnsVerticalMotion(state);
                 Assert.That(BlockiverseSwimMotion.HorizontalSpeedFactor(state, family, true),
-                    Is.EqualTo(normal * (boosted ? 1.4f : 1f)).Within(.0001f));
+                    Is.EqualTo(normal * (boosted ? 1.8f : 1f)).Within(.0001f));
+                if (boosted)
+                    Assert.That(BlockiverseSwimMotion.HorizontalSpeedFactor(state, family, true),
+                        Is.EqualTo(.99f).Within(.0001f), "Sprint approaches normal walking speed.");
             }
         }
 

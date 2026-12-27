@@ -352,7 +352,7 @@ namespace Blockiverse.Gameplay
 
         // A flat cap needs a full-width top. Leave the open basket, lid and bail exposed.
         public static bool CanHoldSnowLayer(BlockId surface) =>
-            surface != BlockRegistry.Air && surface != BlockRegistry.Snowpack && BlockRegistry.SnowDepth(surface) == 0 &&
+            surface != BlockRegistry.Air && !BlockState.IsStair(surface) && surface != BlockRegistry.Snowpack && BlockRegistry.SnowDepth(surface) == 0 &&
             surface != BlockRegistry.LumenLamp && surface != BlockRegistry.PantryJar && surface != BlockRegistry.ReedBasket && surface != BlockRegistry.PondBasket &&
             !FluidBlocks.IsFluid(surface);
 

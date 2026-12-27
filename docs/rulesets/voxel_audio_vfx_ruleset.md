@@ -114,6 +114,11 @@ doors. Blend obstruction over 120 ms, retaining at least 52% of the source
 gain and a 1,750 Hz low pass. Speech and urgent calls retain at least 76%
 and 4,200 Hz. Apply the more restrictive of a listener filter and a source
 filter once. Keep UI, music and listener-relative beds outside this pass.
+Sweep the low-pass cutoff in equal pitch intervals with eased endpoints.
+Limit each frame to a quarter of the transition so a hitch cannot make
+the entire switch audible at once. Campfire audio starts six centimeters
+above the crossed logs to keep their collider out of the path to the listener.
+Distance gain comes from the Unity spatial source alone.
 Mute All or a zero master must silence game audio. On restore, play the current
 environment and never replay an impact missed during mute.
 
@@ -335,7 +340,7 @@ class AudioOneShotPool {
 | Block break/place | 12 m | Linear or logarithmic, gentle. |
 | Remote footsteps | 8 m | Linear. |
 | Container open/close | 8 m | Linear. |
-| Campfire loop | 10 m | Logarithmic. |
+| Campfire loop | 10 m | Linear from 1 m to 10 m. |
 | Torch loop | 4 m | Very subtle. |
 | Thunder near | Global with distance-based delay. | Custom. |
 

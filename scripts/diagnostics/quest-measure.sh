@@ -7,7 +7,7 @@
 # It never dismisses a headset message and never retries after one.
 #
 # Usage: quest-measure.sh --serial <serial> --adb <adb> --apk <review.apk> --out <folder> --label <name>
-#                         [--mode timing|stages|probe|scenarios] [--seed 6401]
+#                         [--mode timing|stages|probe|scenarios|dry-walk|dry-sprint] [--seed 6401]
 #                         [--coarse <chunks>] [--resolution fixed] [--desk approved [--startup-wait approved]]
 # Exit codes: 2 usage, 3 wrong package or build, 4 headset in use, 5 no start, 6 route incomplete,
 #             10 the headset needs its wearer.
@@ -25,7 +25,7 @@ while [ $# -gt 1 ]; do
 done
 [ $# -eq 0 ] && [ -n "$SERIAL" ] && [ -x "$ADB" ] && [ -f "$APK" ] && [ -n "$OUT" ] && [ -n "$LABEL" ] || { sed -n '2,15p' "$0"; exit 2; }
 [ "$WAIT" = no ] || [ "$DESK" = approved ] || exit 2
-case "$MODE" in timing|stages|probe|scenarios) ;; *) echo "Unknown mode $MODE" >&2; exit 2 ;; esac
+case "$MODE" in timing|stages|probe|scenarios|dry-walk|dry-sprint) ;; *) echo "Unknown mode $MODE" >&2; exit 2 ;; esac
 case "$RESOLUTION" in ''|fixed) ;; *) echo "Unknown resolution $RESOLUTION" >&2; exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 P=dev.ericslutz.blockiversevr.review FAMILY=dev.ericslutz.blockiversevr
@@ -169,6 +169,7 @@ run() { grep -oE '"run":"[^"]*"' | head -1; }
 WAS=$(q run-as $P cat files/review-6401.json | run)
 ARGS=()
 [ "$DESK" = approved ] && ARGS+=(-PresenceOverridden)
+[[ "$MODE" = dry-* ]] && ARGS+=(-Pace "$MODE")
 [ "$MODE" = stages ] && ARGS+=(-ProfileStages); [ "$MODE" = probe ] && ARGS+=(-Probe); [ "$MODE" = scenarios ] && ARGS+=(-Scenarios)
 [ "$SEED" = 6401 ] || ARGS+=(-Seed "$SEED")
 [ -n "$COARSE" ] && ARGS+=(-CoarseChunks "$COARSE")
@@ -211,7 +212,7 @@ sleep 2
 JSON=$(q run-as $P cat files/review-6401.json)
 [ "$(echo "$JSON" | run)" = "$WAS" ] && { echo "STOP: the receipt is from an earlier run."; exit 6; }
 printf '%s' "$JSON" > "$OUT/$LABEL.json"
-[[ "$MODE" = stages || "$MODE" = scenarios ]] && "$ADB" -s "$SERIAL" exec-out run-as $P cat files/review-6401.frames.csv </dev/null > "$OUT/$LABEL.frames.csv"
+[[ "$MODE" = stages || "$MODE" = scenarios || "$MODE" = dry-* ]] && "$ADB" -s "$SERIAL" exec-out run-as $P cat files/review-6401.frames.csv </dev/null > "$OUT/$LABEL.frames.csv"
 q dumpsys meminfo $P | grep -E 'TOTAL PSS|Native Heap:|Graphics:' > "$OUT/$LABEL.mem.txt"
 state after >> "$OUT/$LABEL.device.txt"
 echo "$JSON" | grep -q '"status":"complete"' || { echo "STOP: $(echo "$JSON" | grep -oE '"status":"[^"]*"' | head -1)"; exit 6; }
