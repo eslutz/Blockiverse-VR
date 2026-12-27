@@ -22,7 +22,7 @@ On Quest, the game can briefly reduce image resolution during demanding views. I
 
 Fresh Survival worlds use a 20-minute day and a 12-minute night. Compatible older worlds retain their calendar and terrain generation. Start a new world if your slot is marked incompatible. Keep the original slot. Underwater, watch your air, expect a gentle descent and hold Sprint to swim faster.
 
-For multiplayer, use matching versions. This candidate uses protocol 12. Alpha 56 uses protocol 11. The on-disk schema remains version 1.
+For multiplayer, use matching versions. This candidate uses protocol 13. Alpha 56 uses protocol 11. The on-disk schema remains version 1.
 
 ## Website preview
 

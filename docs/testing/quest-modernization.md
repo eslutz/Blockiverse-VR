@@ -924,7 +924,7 @@ specific boundaries exercised in this checkout.
   store access lock. Revisit that product decision against the
   [recommended ownership check](https://developers.meta.com/vr/resources/vrc-quest-security-1/)
   before distribution.
-- Use matching protocol 12 builds for the client and server. The host checks
+- Use matching protocol 13 builds for the client and server. The host checks
   admission, reach, slots, stacks, operation limits and world state. The save
   reader bounds input before restoring it. Reconnect files use derived keys
   and migrate legacy identities. Treat old saves and bookmarks as private.

@@ -12,7 +12,7 @@ See [Grove art and gameplay review](grove-art-review.md) for texture pack
 archives, paired tool views, stereo recording and checks for snow, lights
 and liquids.
 
-Use the [protocol 12 capability table](../architecture/player-capabilities.md)
+Use the [protocol 13 capability table](../architecture/player-capabilities.md)
 for session permissions, control recovery and release verification.
 
 ## C# diagnostics and review receipts
@@ -451,7 +451,7 @@ because Android rejects only a LOWER code, never an equal one.
 
 Match both the application version and the wire protocol on the host and guest.
 A matching `Application.version` alone is insufficient. This revision uses
-protocol 12. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
+protocol 13. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
 
 The scripted entry point is
 `Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`.
@@ -549,3 +549,14 @@ Release-signed builds are intentionally not produced by local scripts. Use `.git
 Record the selected validation tier, exact commands, result summary, output APK path when applicable, promoted Meta build ID when applicable, intentionally deferred validation, and any residual risk in the pull request or linked issue. Local development APKs usually use `/tmp/blockiverse-vr-development.apk`; alpha channel release-signed APKs are uploaded by the alpha release workflow.
 
 The hosted `Unity validation` job checks project files without running the Unity editor. Keep the local NUnit results and simulator evidence with the review. The two desktop sessions and the graphics control require a compatible local runtime.
+
+## December walkthrough follow-up
+
+Use [the R01–R44 checks](walkthrough-44.md), [stairs and room clearance](walkthrough-stairs.md)
+and [shadow controls](walkthrough-shadows.md) alongside the original Alpha 56 register.
+For a cleared, authorized avatar review, compare open reach, palms down and chest
+approach in each height mode, with and without an item. The local Android
+`[ArmCheck]` record includes joint availability, flexion, separation, near-grip
+flexion, segment change and wrist alignment flags. It does not store poses.
+A flag is a diagnostic clue. Compare both hands against the rendered model.
+Stop if uncomfortable. Do not repeat the known double-vision or smooth-turn triggers.

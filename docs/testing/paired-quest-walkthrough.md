@@ -43,7 +43,7 @@ The probe holds a fixed view and removes one part of the picture at a time, so i
 
 ### Seat exit regression
 
-In Survival, sit on a bench beside a table and use A to stand. Repeat with the movement stick, including a sustained push. Both must return the standing body to open adjacent ground with no dip, jump, forced turn or continued movement before neutral. Repeat with each height setting after crouching. With every side blocked, stay seated and show a reason. Clear one side and retry. Test a removed seat, delayed guest acknowledgement and two players competing for the same floor cell. The host reserves the floor and clearance until the guest confirms the move or reports failure. In protocol 12 the rest state carries a destination and serial for the offer or a blocked result. Death and disconnect release outstanding reservations.
+In Survival, approach a bench beside a table at an angle. Entry should face the table once and leave free head movement. Use A to stand. Repeat with the movement stick, including a sustained push. Both must return the standing body to open adjacent ground with no dip, jump, forced turn or continued movement before neutral. Repeat with each height setting after crouching. With every side blocked, stay seated and show a reason. Clear one side and retry. Test a removed seat, delayed guest acknowledgement and two players competing for the same floor cell. The host reserves the floor and clearance until the guest confirms the move or reports failure. Since protocol 12 the rest state carries a destination and serial for the offer or a blocked result. Death and disconnect release outstanding reservations.
 
 ## Historical walking route for seed 6401
 

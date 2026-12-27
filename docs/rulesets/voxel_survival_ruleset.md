@@ -198,6 +198,8 @@ Blocks stack to `99` unless otherwise noted.
 | Freshwater | `freshwater` | Drinkable fluid. Flows up to 8 blocks horizontally. | — | Bucket | `freshwater_bucket` |
 | Brine | `brine` | Salty water. Can be boiled into brightsalt. | — | Bucket | `brine_bucket` |
 | Emberflow | `emberflow` | Hot damaging fluid. Flows slowly. Creates basalt when cooled. | — | Special | None |
+| Wooden Stairs | `wooden_stairs` | One metre of rise in four treads. | 2.0 | Axe / 0 | `wooden_stairs ×1` |
+| Cutstone Stairs | `cutstone_stairs` | Stone flight with four treads. | 2.0 | Mallet / 0 | `cutstone_stairs ×1` |
 | Work Plank | `work_plank` | Basic crafted wood block. | 1.2 | Axe / 0 | `work_plank ×1` |
 | Cutstone Block | `cutstone_block` | Refined stone building block. | 2.8 | Mallet / 1 | `cutstone_block ×1` |
 | Fired Brick | `fired_brick_block` | Strong clay brick block. | 2.6 | Mallet / 1 | `fired_brick_block ×1` |
@@ -478,7 +480,7 @@ The single-controller layout retains its full-forward run gesture.
 | Descend | Down held | 1.2 m/s | 0.6 m/s |
 | Rise | Up held | 1.0 m/s | 0.7 m/s |
 | Horizontal | move stick | ×0.55 of walking | ×0.275 of walking |
-| Swim faster | move stick and hold Sprint | ×1.4 of swimming | No change |
+| Swim faster | move stick and hold Sprint | ×1.8 of swimming (99% of walking speed) | No change |
 
 In Survival a tracked head 6 cm beneath freshwater or brine starts consuming
 air. The surface transition uses the same 6 cm exit margin as swimming and
@@ -763,6 +765,8 @@ the station to collect. Timed recipes remain pinned until explicitly unpinned.
 | `doorleaf ×1` | Build Table | `work_plank ×6`, `fiber_cord ×1` | Two-block-high hinged door |
 | `trap_hatch ×2` | Build Table | `work_plank ×6`, `resin_knot ×1` | Horizontal door |
 | `bedroll ×1` | Build Table | `leafmoss ×6`, `reed_fiber ×8`, `fiber_cord ×4` | Sleep and respawn |
+| `wooden_stairs ×4` | Build Table | `work_plank ×3` | Timber stairs |
+| `cutstone_stairs ×4` | Build Table | `cutstone_block ×3` | Stone stairs |
 | `wooden_bed ×1` | Build Table | `work_plank ×4`, `bedroll ×1` | Raised bed with a two-block footprint |
 | `stool ×1` | Build Table | `work_plank ×3` | One seat |
 | `bench ×1` | Build Table | `work_plank ×5` | One seat with a backrest |
@@ -771,6 +775,13 @@ the station to collect. Timed recipes remain pinned until explicitly unpinned.
 | `wayflag ×3` | Build Table | `reed_fiber ×2`, `fiber_cord ×1`, `stout_pole ×1` | Map marker |
 | `cutstone_block ×4` | Build Table | `stone_rubble ×8` | Building block |
 | `fired_brick_block ×4` | Build Table | `fired_brick ×8` | Strong building block |
+
+Aim uphill to turn a stair in quarter turns. A vertical ray keeps the last
+direction for that hand. Aim at a tread or its high end to continue uphill.
+Aim at the front riser or underside to continue downhill. A side face widens
+the same flight. Check the preview before placing. Both stair types use four equal
+quarter-block treads. Keep both landings and overhead space clear. Harvest
+returns the stair itself.
 
 Place a Doorleaf at the bottom of a two-cell opening. Both panels follow the jambs
 beside the lower cell. Place a Wooden Bed at its pillow. The foot occupies the
