@@ -86,19 +86,22 @@ namespace Blockiverse.Tests.EditMode
             BlockRegistry.Default.Get(FurnitureGeometry.PrimaryTile(block.Id)).CanonicalId;
 
         [Test]
-        public void EveryStairTreadUsesItsSourceMaterialAcrossAllPacks()
+        public void EveryStairTreadUsesItsOwnTileAcrossAllPacks()
         {
             foreach (var (stair, material) in new[] {
                 (BlockRegistry.WoodenStairs, BlockRegistry.WorkPlank),
                 (BlockRegistry.CutstoneStairs, BlockRegistry.CutstoneBlock)
             })
             {
-                Assert.That(FurnitureGeometry.PrimaryTile(stair), Is.EqualTo(material));
-                Assert.That(BlockVisualAtlas.GetTileIndex(stair), Is.EqualTo(BlockVisualAtlas.GetTileIndex(material)));
+                Assert.That(FurnitureGeometry.PrimaryTile(stair), Is.EqualTo(stair));
+                Assert.That(BlockVisualAtlas.GetTileIndex(stair), Is.Not.EqualTo(BlockVisualAtlas.GetTileIndex(material)));
+                var name = BlockRegistry.Default.Get(stair).CanonicalId;
+                Assert.That(BlockAtlasTileNames.TryGetTileIndex(name, out int index), Is.True);
+                Assert.That(BlockVisualAtlas.GetTileIndex(stair), Is.EqualTo(index));
                 for (int facing = 0; facing <= 6; facing += 2)
                     foreach (var tread in FurnitureGeometry.Parts(stair, BlockState.StairDirection(facing)))
-                        Assert.That(tread.Tile, Is.EqualTo(material));
-                string filename = BlockRegistry.Default.Get(material).CanonicalId + ".png";
+                        Assert.That(tread.Tile, Is.EqualTo(stair));
+                string filename = name + ".png";
                 foreach (string pack in new[] { "original", "enhanced", "ai_simplified", "ai", "grove" })
                 {
                     string path = $"Assets/Blockiverse/Art/Textures/Blocks/TextureSets/{pack}/Source/{filename}";

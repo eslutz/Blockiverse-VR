@@ -12,7 +12,7 @@ namespace Blockiverse.Gameplay
 {
     public static class BlockVisualAtlas
     {
-        // 16x10 = 160 slots for 98 used. Mirrors ATLAS_COLUMNS/ATLAS_ROWS in
+        // 16x10 = 160 slots for 100 used. Mirrors ATLAS_COLUMNS/ATLAS_ROWS in
         // scripts/art/generate-art-assets.py; the two must agree or every UV rect addresses the
         // wrong pixels.
         //
@@ -132,8 +132,8 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.Reedgrass.Value,          0x1C },
             { BlockRegistry.WorkPlank.Value,          0x1D },
             { BlockRegistry.CutstoneBlock.Value,      0x1E },
-            { BlockRegistry.WoodenStairs.Value,       0x1D },
-            { BlockRegistry.CutstoneStairs.Value,     0x1E },
+            { BlockRegistry.WoodenStairs.Value,       0x62 },
+            { BlockRegistry.CutstoneStairs.Value,     0x63 },
             { BlockRegistry.FiredBrickBlock.Value,    0x1F },
             { BlockRegistry.ClearpaneGlass.Value,     0x20 },
             { BlockRegistry.SurfacePebbles.Value,     0x21 },

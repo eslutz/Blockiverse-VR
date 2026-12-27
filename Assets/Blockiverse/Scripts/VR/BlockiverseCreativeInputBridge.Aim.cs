@@ -257,7 +257,7 @@ namespace Blockiverse.VR
             {
                 c.CanPlace = (c.Creative || c.CanPlace) && ghost.Value != BlockRegistry.Air &&
                     CreativeInteractionController.IsBlockWithinInteractionReach(path.origin, placement) &&
-                    interactionController.CanPlaceBlock(placement, ghost.Value);
+                    interactionController.CanPlaceBlock(placement, ghost.Value, aim.PlacementState);
             }
             aim.Ghost = ghost;
             aim.Visible = hasUse || actor.HasValue || site != UseVerb.None || c.Drop != 0 ||

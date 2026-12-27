@@ -206,12 +206,12 @@ namespace Blockiverse.Gameplay
         public WorldEditResult Redo(VoxelWorld world) => History.Replay(world, false, null, true);
 
         internal static WorldEditResult ReplayRegion(VoxelWorld world, BlockChange[] changes, bool undo,
-            Func<BlockPosition, bool> occupied)
+            CreativeEditHistory history)
         {
             if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
             if (!PreservesPairs(world, changes, undo)) return WorldEditResult.IncompleteFixture;
             // Check every cell first, so a conflict cannot leave a half-applied selection.
-            if (WouldEnclosePlayer(changes, undo, occupied)) return WorldEditResult.Occupied;
+            if (WouldEnclosePlayer(changes, undo, history)) return WorldEditResult.Occupied;
 
             foreach (var change in changes)
                 if (world.GetBlock(change.Position) != (undo ? change.NewBlock : change.PreviousBlock) ||
@@ -238,7 +238,7 @@ namespace Blockiverse.Gameplay
         {
             if (History.Waiting) return WorldEditResult.Pending;
             if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
-            if (WouldEnclosePlayer(changes, false, History.Occupied)) return WorldEditResult.Occupied;
+            if (WouldEnclosePlayer(changes, false, History)) return WorldEditResult.Occupied;
             changes.RemoveAll(change => change.PreviousBlock == change.NewBlock && change.PreviousState == change.NewState);
             if (changes.Count == 0) return WorldEditResult.Success;
             foreach (var edit in changes) world.ApplyCell(edit);
@@ -247,15 +247,13 @@ namespace Blockiverse.Gameplay
         }
 
         static bool WouldEnclosePlayer(IReadOnlyList<BlockChange> changes, bool undo,
-            Func<BlockPosition, bool> occupied)
+            CreativeEditHistory history)
         {
-            if (occupied == null) return false;
+            if (history.Occupied == null && history.StairOccupied == null) return false;
             for (int i = 0; i < changes.Count; ++i)
             {
                 var cell = changes[i];
-                var next = undo ? cell.PreviousBlock : cell.NewBlock;
-                if (cell.PreviousBlock != cell.NewBlock && next != BlockRegistry.Air &&
-                    !BlockRegistry.Default.Get(next).IsPassable && occupied(cell.Position)) return true;
+                if (history.WouldEnclosePlayer(undo ? cell.Reverse() : cell)) return true;
             }
             return false;
         }

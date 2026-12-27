@@ -48,12 +48,10 @@ namespace Blockiverse.Voxel
                     stairs.Add((id, direction), Build(id, direction));
         }
 
-        // Shaped blocks inherit the material of their source in every texture
-        // pack. The atlas, generated mesh and source checks must agree.
+        // Composite furniture borrows the active pack's wood or bedding.
+        // Stairs have their own surface so a pack can change just the treads.
         public static BlockId PrimaryTile(BlockId id)
         {
-            if (id == B.WoodenStairs) return B.WorkPlank;
-            if (id == B.CutstoneStairs) return B.CutstoneBlock;
             if (!Furniture.IsWoodwork(id)) return id;
             return Furniture.IsBed(id) ? B.Bedroll : B.WorkPlank;
         }

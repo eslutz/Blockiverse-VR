@@ -328,6 +328,55 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [Test]
+        public void StairPlacementAndReplayCheckTheFacingBeingApplied()
+        {
+            var world = new VoxelWorld(new WorldBounds(4, 4, 4), chunkSize: 16, seed: 5);
+            var go = new GameObject("Stair occupancy");
+            try
+            {
+                var stairs = BlockRegistry.WoodenStairs;
+                var cell = new BlockPosition(1, 1, 1);
+                var bar = go.AddComponent<CreativeHotbar>();
+                bar.Configure(BlockRegistry.Default, new[] { stairs }, null);
+                var controller = go.AddComponent<CreativeInteractionController>();
+                controller.Configure(world, BlockRegistry.Default, bar, null, null);
+                var body = new PlayerCapsule(1.5f, 1.65f, 1.1f, PlayerCapsule.StandingHeight);
+                controller.ConfigurePlayerOccupancy(p => body.Intersects(p),
+                    (p, block, state) => body.Intersects(p, block, state));
+
+                Assert.That(controller.CanPlaceBlock(cell, BlockRegistry.Graystone), Is.False);
+                Assert.That(controller.CanPlaceBlock(cell, stairs, 0), Is.True);
+                Assert.That(controller.CanPlaceBlock(cell, stairs, 4), Is.False);
+                Assert.That(controller.TryPlaceAt(cell, 4), Is.False);
+                Assert.That(controller.TryPlaceAt(cell, 0), Is.True);
+                Assert.That(controller.UndoLast(), Is.True);
+                body = new PlayerCapsule(1.5f, 1.65f, 1.9f, PlayerCapsule.StandingHeight);
+                Assert.That(controller.Replay(false), Is.EqualTo(WorldEditResult.Occupied));
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Air));
+                body = new PlayerCapsule(1.5f, 1.65f, 1.1f, PlayerCapsule.StandingHeight);
+                Assert.That(controller.RedoLast(), Is.True);
+                Assert.That(world.GetBlock(cell), Is.EqualTo(stairs));
+
+                // A paste can rotate an existing stair without changing the block ID.
+                var source = new BlockPosition(3, 1, 1);
+                world.SetBlock(source, stairs, true, 4);
+                var edits = controller.Edits;
+                Assert.That(edits.Copy(world, source, source), Is.EqualTo(WorldEditResult.Success));
+                Assert.That(edits.Paste(world, cell), Is.EqualTo(WorldEditResult.Occupied));
+                Assert.That(world.GetBlockState(cell), Is.Zero);
+                body = new PlayerCapsule(1.5f, 1.65f, 1.9f, PlayerCapsule.StandingHeight);
+                Assert.That(edits.Paste(world, cell), Is.EqualTo(WorldEditResult.Success));
+                Assert.That(world.GetBlockState(cell), Is.EqualTo(4));
+                Assert.That(controller.Replay(true), Is.EqualTo(WorldEditResult.Occupied));
+                Assert.That(world.GetBlockState(cell), Is.EqualTo(4));
+                body = new PlayerCapsule(1.5f, 1.65f, 1.1f, PlayerCapsule.StandingHeight);
+                Assert.That(controller.UndoLast(), Is.True);
+                Assert.That(world.GetBlockState(cell), Is.Zero);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void CapsuleProtectsPartialCellsWithoutBlockingClearCornersOrSupportingFloor()
         {
             var body = new PlayerCapsule(-.25f, 0f, .25f, 2.1f);

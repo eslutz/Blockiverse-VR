@@ -323,7 +323,7 @@ namespace Blockiverse.VR
         void ApplyPlayerOccupancyPredicate()
         {
             if (interactionController != null)
-                interactionController.ConfigurePlayerOccupancy(IsLocalPlayerOccupyingBlock);
+                interactionController.ConfigurePlayerOccupancy(IsLocalPlayerOccupyingBlock, IsLocalPlayerOccupyingShape);
 
             if (survivalSync != null)
             {
@@ -338,7 +338,10 @@ namespace Blockiverse.VR
             }
         }
 
-        bool IsLocalPlayerOccupyingBlock(BlockPosition targetPosition)
+        bool IsLocalPlayerOccupyingBlock(BlockPosition targetPosition) =>
+            IsLocalPlayerOccupyingShape(targetPosition, default, 0);
+
+        bool IsLocalPlayerOccupyingShape(BlockPosition targetPosition, BlockId block, int state)
         {
             Transform head = inputRig != null && inputRig.HeadPoseDriver != null
                 ? inputRig.HeadPoseDriver.transform
@@ -350,7 +353,7 @@ namespace Blockiverse.VR
                 return false;
 
             return BlockiverseNetworkAvatarRig.LocalCapsule(head.position,
-                inputRig.CharacterController, IsCrouching()).Intersects(targetPosition);
+                inputRig.CharacterController, IsCrouching()).Intersects(targetPosition, block, state);
         }
 
         // The current interaction mode for this player (resolved from the survival sync).

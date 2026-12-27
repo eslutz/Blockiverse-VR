@@ -23,6 +23,24 @@ namespace Blockiverse.Gameplay
         public bool Waiting => pendingUndo.HasValue;
         public bool LastReplayAccepted { get; private set; }
         public Func<BlockPosition, bool> Occupied { get; set; }
+        public Func<BlockPosition, BlockId, int, bool> StairOccupied { get; set; }
+
+        // Keep a conservative fallback for tools without a tracked capsule.
+        public bool IsOccupied(BlockPosition cell, BlockId block, int state) =>
+            StairOccupied != null && BlockState.IsStair(block)
+                ? StairOccupied(cell, block, state)
+                : Occupied?.Invoke(cell) == true;
+
+        internal bool WouldEnclosePlayer(BlockChange change)
+        {
+            var next = change.NewBlock;
+            if (Occupied == null && StairOccupied == null) return false;
+            if (change.PreviousBlock == next &&
+                (!BlockState.IsStair(next) || change.PreviousState == change.NewState)) return false;
+            if (next == BlockRegistry.Air || BlockRegistry.Default.Get(next).IsPassable) return false;
+            return IsOccupied(change.Position, next, change.NewState) ||
+                Furniture.TryPartner(change.Position, next, out var partner, out _) && Occupied?.Invoke(partner) == true;
+        }
 
         public void Clear()
         {
@@ -55,7 +73,7 @@ namespace Blockiverse.Gameplay
             if (entry.Region != null)
             {
                 if (!allowRegions) return WorldEditResult.Unavailable;
-                result = WorldEditService.ReplayRegion(world, entry.Region, reverse, Occupied);
+                result = WorldEditService.ReplayRegion(world, entry.Region, reverse, this);
             }
             else
             {
@@ -63,9 +81,9 @@ namespace Blockiverse.Gameplay
                 var change = entry.Block;
                 // Even an undo is a normal conditional mutation. A stale
                 // expectation never overwrites another player's intervening edit.
-                result = submit(reverse
-                    ? change.Reverse()
-                    : change);
+                var edit = reverse ? change.Reverse() : change;
+                if (WouldEnclosePlayer(edit)) return WorldEditResult.Occupied;
+                result = submit(edit);
             }
             if (result == WorldEditResult.Pending) pendingUndo = reverse;
             else if (result == WorldEditResult.Success) Complete(reverse);

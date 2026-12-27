@@ -10,6 +10,7 @@ GROVE_TILES = frozenset(
         "campfire",
         "snowpack",
         "work_plank",
+        "wooden_stairs",
         "build_table",
         "prep_board",
         "storage_crate",
@@ -188,7 +189,7 @@ def paint(name, x, y):
             c = "d09552"
         if y in (3, 28) or x in (9, 22):
             c = "332d36"
-    elif name in ("build_table", "prep_board", "work_plank", "storage_crate", "tool_rack", "mend_bench"):
+    elif name in ("build_table", "prep_board", "work_plank", "wooden_stairs", "storage_crate", "tool_rack", "mend_bench"):
         line = (x + 11 * (y // 8)) % 24
         c = (
             "563225"
@@ -199,7 +200,12 @@ def paint(name, x, y):
         )
         if y % 8 in (3, 6) and (line + y) % 11 < 6:
             c = "87502d"
-        if name != "work_plank":
+        if name == "wooden_stairs":
+            if y % 8 == 4 and x in (3, 28):
+                c = "573526"
+            if y % 8 == 1:
+                c = "dcaa69"
+        elif name != "work_plank":
             if min(x, y, 31 - x, 31 - y) < 3:
                 c = "392d2a" if min(x, y, 31 - x, 31 - y) == 0 else "67422a"
             if abs(u) > 12 and abs(v) > 12:

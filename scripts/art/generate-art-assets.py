@@ -16,7 +16,7 @@ ITEM_DIR = "Assets/Blockiverse/Art/Textures/Items"
 UI_DIR = "Assets/Blockiverse/Art/Sprites/UI"
 VFX_DIR = "Assets/Blockiverse/Art/Sprites/VFX"
 ATLAS_COLUMNS = 16
-# 16x10 = 160 slots for 98 used. Mirrored by BlockVisualAtlas.Columns/Rows in C#.
+# 16x10 = 160 slots for 100 used. Mirrored by BlockVisualAtlas.Columns/Rows in C#.
 #
 # COLUMNS IS 16 SO A TILE INDEX IS ITS OWN COORDINATE IN HEX: index = row << 4 | column, so
 # 0x63 is row 6, column 3. That is why the indices below are written as hex -- in decimal the
@@ -131,6 +131,8 @@ BLOCKS = [
     ("branchwood_log_end", 0x5F, (143, 91, 45), (220, 161, 82), "rings", 641),
     ("smooth_branchwood_end", 0x60, (145, 94, 49), (218, 158, 81), "rings", 643),
     ("pond_basket", 0x61, (92, 63, 40), (249, 190, 98), "pond_weave", 647),
+    ("wooden_stairs", 0x62, (132, 82, 42), (212, 145, 70), "wood_tread", 653),
+    ("cutstone_stairs", 0x63, (100, 106, 112), (175, 181, 187), "stone_tread", 659),
 ]
 
 FOLIAGE_TILE_NAMES = frozenset(
@@ -503,6 +505,14 @@ def block_pixel(base, accent, pattern, seed, x, y):
     elif pattern == "planks":
         factor += 0.32 if y % 10 <= 1 or h % 19 == 0 else 0.0
         dark = y % 10 == 0 or x % 15 == 0
+    elif pattern == "wood_tread":
+        # One board per quarter-block tread, with a worn edge and two inset pegs.
+        factor += 0.42 if y % 8 == 1 else 0.12 if (x // 6 + y) % 3 == 0 else 0.0
+        dark = y % 8 == 0 or (x in (3, 28) and y % 8 == 4)
+    elif pattern == "stone_tread":
+        joint = (x + (y // 8 % 2) * 16) % 32
+        factor += 0.40 if y % 8 == 1 or joint == 1 else 0.12 if cell2 % 5 == 0 else 0.0
+        dark = y % 8 == 0 or joint == 0
     elif pattern == "smooth_planks":
         factor += 0.26 if y % 12 <= 1 or h % 23 == 0 else 0.0
         dark = y % 12 == 0
