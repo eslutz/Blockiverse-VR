@@ -438,7 +438,8 @@ namespace Blockiverse.Gameplay
 
             if (HasAudio)
             {
-                audioCuePlayer.BlendLoop(BlockiverseAudioCue.CampfireLoop, fire.HasValue ? 1f : 0f, worldPosition: fire);
+                audioCuePlayer.BlendLoop(BlockiverseAudioCue.CampfireLoop, fire.HasValue ? 1f : 0f,
+                    worldPosition: fire.HasValue ? GlowwickLightManager.CampfireSoundPosition(fire.Value) : null);
                 Vector3? audibleWick = torch;
                 if (movingWick != null && (movingWick.position - viewer.position).sqrMagnitude <
                     (torch.HasValue ? (torch.Value - viewer.position).sqrMagnitude : 16f))

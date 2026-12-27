@@ -191,8 +191,38 @@ namespace Blockiverse.Tests.PlayMode
                         var floor = view.FloorMaterial();
                         var originalTexture = floor.GetTexture("_BaseMap");
                         floor.SetTexture("_BaseMap", Texture2D.whiteTexture);
-                        try { atlas = Changed(original, Picture("plain")); }
-                        finally { floor.SetTexture("_BaseMap", originalTexture); }
+                        try
+                        {
+                            var plain = Picture("plain");
+                            atlas = Changed(original, plain);
+                            sun.shadows = LightShadows.None;
+                            int sunDelta = Changed(plain, Picture("plain-no-sun-shadows"));
+                            Assert.That(sunDelta, Is.GreaterThan(64), "Lodge floor must receive sun shadows.");
+                            // Two flat strips under the lodge roof in the 384-square
+                            // reference view. Compare across each strip, away from
+                            // walls or openings. This catches light leaks even on
+                            // a plain surface with a stationary sun.
+                            int leaks = Spikes(112, 168, 124, 133, 10) + Spikes(64, 123, 215, 224, 12);
+                            Assert.That(leaks, Is.Zero, "Bright pinholes under a closed roof.");
+
+                            int Spikes(int x0, int x1, int y0, int y1, int offset)
+                            {
+                                int count = 0;
+                                for (int y = y0; y < y1; y++)
+                                for (int x = x0; x < x1; x++)
+                                {
+                                    int i = (383 - y) * 384 + x;
+                                    if (plain[i].g > 25 + Mathf.Max(plain[i - offset * 384].g,
+                                        plain[i + offset * 384].g)) count++;
+                                }
+                                return count;
+                            }
+                        }
+                        finally
+                        {
+                            sun.shadows = LightShadows.Hard;
+                            floor.SetTexture("_BaseMap", originalTexture);
+                        }
                     }
                     TestContext.WriteLine($"{name} eye {side} changed pixels, fixed {still}, advanced {moved}, afternoon {afternoon}, " +
                         $"restored {restored}, directional {directional}, head {head}, hearth {fire}, atlas {atlas}");

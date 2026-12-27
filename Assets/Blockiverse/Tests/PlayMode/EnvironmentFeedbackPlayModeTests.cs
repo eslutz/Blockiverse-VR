@@ -770,7 +770,7 @@ namespace Blockiverse.Tests.PlayMode
                 {
                     float x = .6f + Mathf.Abs(16 - i) * .4f;
                     var origin = ear.position + new Vector3(x, -1.18f, 0);
-                    stove.transform.position = origin - fire.Value;
+                    stove.transform.position = origin - GlowwickLightManager.CampfireSoundPosition(fire.Value);
                     Physics.SyncTransforms();
                     Assert.That(Physics.Linecast(origin, ear.position, BlockiverseProject.VoxelGroundLayerMask,
                         QueryTriggerInteraction.Ignore), Is.False, $"Own log blocked at {x} m.");

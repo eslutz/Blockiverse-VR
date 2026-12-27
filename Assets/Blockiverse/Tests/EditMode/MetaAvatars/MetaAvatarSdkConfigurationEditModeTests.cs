@@ -181,6 +181,13 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
                             : "Blockiverse/Avatar/Style2Meta"));
                         Assert.That(AssetDatabase.GetAssetPath(config.Shader), Is.EqualTo(path));
                         Assert.That(ShaderUtil.ShaderHasError(config.Shader), Is.False);
+                        if (!cel)
+                        {
+                            int light = config.Shader.FindPropertyIndex("_BvGripRadiance");
+                            Assert.That(light, Is.GreaterThanOrEqualTo(0));
+                            Assert.That(config.Shader.GetPropertyType(light),
+                                Is.EqualTo(UnityEngine.Rendering.ShaderPropertyType.Vector));
+                        }
                         Assert.That(config.KeywordsToEnable, Does.Contain(
                             vertex ? "MATERIAL_MODE_VERTEX" : "MATERIAL_MODE_TEXTURE"));
                         Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(

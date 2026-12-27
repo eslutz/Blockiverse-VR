@@ -51,7 +51,7 @@ establish physical acceptance.
 | R29 | 16 | Group compact inline name and seed inputs and reduce selector widths. NewWorldScreen checks layout. | Review text fit in both themes. |
 | R30 | 16,17 | Compact options and remove technical world dimensions. Check expanded panel and scroll. | Check native keyboard return. |
 | R31 | 31 | Clicking the turn stick closes the visible wrist or front menu until rearmed. WristLauncher checks latching. | Binocular acceptance remains separate. |
-| R32 | 14,19,39 | Isolate fixed solar angle, head motion, texture and fire in the lodge. See shadow controls below. | Moving rows were not reproduced. No speculative global shader change. |
+| R32 | 14,19,39 | Isolate fixed solar angle, head motion, texture and fire in the lodge. See shadow controls below. | Reproduced and removed in both synthetic eyes. Check the real floor at dusk. |
 | R33 | 14 | Eliminate overlapping fixture surfaces at the tool rack. Check fixture geometry and art. | Confirm from oblique angles. |
 | R34 | 20,38 | Place fire audio above its logs and smooth obstruction. EnvironmentFeedback samples approach, return and obstruction. | Verify audible slope through a door and beside the fire. |
 | R35 | 61,66 | Attenuate by submerged path at the surface. WaterRendering checks transition, depth and seams. | Revisit path supports at fixed light. |

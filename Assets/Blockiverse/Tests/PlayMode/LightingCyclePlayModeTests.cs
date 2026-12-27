@@ -151,7 +151,7 @@ namespace Blockiverse.Tests.PlayMode
                 manager.enabled = true;
                 manager.FindHeatSources(eye, out fire, out wick, out _);
                 Assert.That(fire.HasValue && wick.HasValue, Is.True);
-                Assert.That(fire.Value.y, Is.GreaterThan(camp.Y + 6f / 16f), "Acoustic origin must clear the crossed logs.");
+                Assert.That(GlowwickLightManager.CampfireSoundPosition(fire.Value).y, Is.GreaterThan(camp.Y + 6f / 16f), "Acoustic origin must clear the crossed logs.");
                 Assert.That(manager.ActiveLightCount, Is.EqualTo(2));
 
                 manager.Configure(new VoxelWorld(world.Bounds, world.ChunkSize, 4), registry);

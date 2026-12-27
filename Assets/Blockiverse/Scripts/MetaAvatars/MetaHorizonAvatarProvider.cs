@@ -154,7 +154,7 @@ namespace Blockiverse.MetaAvatars
             if (avatarEntity == null || avatarEntity.Material == null) return;
             if (litEntity == avatarEntity && Mathf.Abs(appliedExposure - value) < .015f &&
                 ((Vector4)(appliedLight - light)).sqrMagnitude < .0002f) return;
-            avatarEntity.Material.SetColor(LocalLight, light);
+            avatarEntity.Material.SetVector(LocalLight, (Vector4)light);
             appliedLight = light;
             avatarEntity.Material.SetFloat(Exposure, value);
             avatarEntity.ApplyMaterial();

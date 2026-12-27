@@ -302,6 +302,11 @@ namespace Blockiverse.Gameplay
 
         // A flame can be in earshot even when nearby lamps or underground
         // fluid own every realtime light. Look up just the cells within reach.
+        // Keep particles and heat queries rooted between the logs. Only
+        // the acoustic ray needs to originate above their top surface.
+        public static Vector3 CampfireSoundPosition(Vector3 flame) =>
+            new Vector3(flame.x, Mathf.Floor(flame.y) + ChunkMeshBuilder.CampfireTop + .06f, flame.z);
+
         public void FindHeatSources(Vector3 listener, out Vector3? campfire, out Vector3? torch, out Vector3? molten)
         {
             campfire = torch = molten = null;
@@ -328,11 +333,6 @@ namespace Blockiverse.Gameplay
                 {
                     Vector3 point = FlamePosition(cell);
                     BlockId block = world.GetBlock(cell);
-                    // The flame root is between the crossed logs. Emit sound
-                    // above the highest log, so the obstruction ray cannot
-                    // strike the source itself at shallow listening angles.
-                    if (block == BlockRegistry.Campfire)
-                        point.y = cell.Y + ChunkMeshBuilder.CampfireTop + .06f;
                     float distance = (point - listener).sqrMagnitude;
                     if (distance >= campDistance && distance >= torchDistance && distance >= moltenDistance)
                         continue;

@@ -850,7 +850,16 @@ Shader "Blockiverse/Voxel Lit"
                 float3 lightDirectionWS = _LightDirection;
             #endif
 
-                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
+            #if defined(_BLOCKIVERSE_CUTOUT) || defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                positionWS = ApplyShadowBias(positionWS, normalWS, lightDirectionWS);
+            #else
+                // At a hard voxel corner one position has multiple normals.
+                // A normal inset pulls those faces apart in the shadow map,
+                // projecting moving pinholes into otherwise closed rooms.
+                // Keep the pipeline's light-space depth bias on the solid mesh.
+                positionWS += lightDirectionWS * _ShadowBias.x;
+            #endif
+                float4 positionCS = TransformWorldToHClip(positionWS);
                 return ApplyShadowClamping(positionCS);
             }
 
