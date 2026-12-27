@@ -13,6 +13,17 @@ namespace Blockiverse.MetaAvatars
     /// </summary>
     public sealed class BlockiverseXriInputControlDelegate : OvrAvatarInputControlDelegate
     {
+        readonly BlockiverseXriAvatarInputManager rig;
+        public BlockiverseXriInputControlDelegate(BlockiverseXriAvatarInputManager rig = null) => this.rig = rig;
+
+        static void Grasp(ref OvrAvatarControllerState state, float curl)
+        {
+            if (!state.isActive || curl <= 0) return;
+            state.handTrigger = UnityEngine.Mathf.Max(curl, state.handTrigger);
+            state.indexTrigger = UnityEngine.Mathf.Max(curl * .55f, state.indexTrigger);
+            state.touchMask |= CAPI.ovrAvatar2Touch.Index;
+        }
+
         public override bool GetInputControlState(out OvrAvatarInputControlState inputControlState)
         {
             inputControlState = default;
@@ -21,6 +32,11 @@ namespace Blockiverse.MetaAvatars
             bool anyController = false;
             anyController |= TryReadController(XRController.leftHand, ref inputControlState.leftControllerState);
             anyController |= TryReadController(XRController.rightHand, ref inputControlState.rightControllerState);
+            if (rig != null)
+            {
+                Grasp(ref inputControlState.leftControllerState, rig.LeftGrip);
+                Grasp(ref inputControlState.rightControllerState, rig.RightGrip);
+            }
             return anyController;
         }
 

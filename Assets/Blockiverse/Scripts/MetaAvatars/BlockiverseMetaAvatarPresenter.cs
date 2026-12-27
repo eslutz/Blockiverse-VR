@@ -16,7 +16,19 @@ namespace Blockiverse.MetaAvatars
         [SerializeField] bool hideFirstPersonHead = true;
         [SerializeField] string lastFallbackReason = "Meta avatar provider is not configured.";
 
+        BlockiverseXriAvatarInputManager poses;
+        public void SetHeldGrip(bool left, float curl)
+        {
+            if (poses == null) poses = GetComponent<BlockiverseXriAvatarInputManager>();
+            if (poses != null) poses.SetHeldGrip(left, curl);
+        }
+
         IBlockiverseMetaAvatarProvider provider;
+        // Cold starts and explicit provider changes may use the fallback immediately.
+        // A short pose/LOD gap on an already loaded local entity should hide the
+        // stale model without flashing the block hands for a frame.
+        float retainLocalUntil;
+        internal const float PoseGrace = .35f;
 
         public MetaAvatarPresentationMode PresentationMode => presentationMode;
         public bool AvatarReady => ActiveProvider?.IsAvatarReady == true;
@@ -49,6 +61,7 @@ namespace Blockiverse.MetaAvatars
 
         void OnDisable()
         {
+            retainLocalUntil = 0;
             LiveProvider?.SetEntityVisible(false);
             if (fallbackRig != null && fallbackRig.isActiveAndEnabled)
                 fallbackRig.SetMetaAvatarAvailable(false);
@@ -67,8 +80,11 @@ namespace Blockiverse.MetaAvatars
             MetaAvatarTrackingSources sources,
             MetaAvatarPresentationMode mode)
         {
-            if (!ReferenceEquals(provider, avatarProvider))
+            if (!ReferenceEquals(provider, avatarProvider) || presentationMode != mode)
+            {
+                retainLocalUntil = 0;
                 LiveProvider?.SetEntityVisible(false);
+            }
             if (fallbackRig != null && fallbackRig != avatarFallbackRig)
                 fallbackRig.SetMetaAvatarAvailable(false);
             provider = avatarProvider;
@@ -124,9 +140,12 @@ namespace Blockiverse.MetaAvatars
             if (fallbackRig != null)
             {
                 fallbackRig.ConfigureFallbackProxy(true);
-                fallbackRig.SetMetaAvatarAvailable(avatarReady);
+                bool local = presentationMode == MetaAvatarPresentationMode.LocalFirstPerson && ActiveProvider != null;
+                if (!local) retainLocalUntil = 0;
+                else if (avatarReady) retainLocalUntil = Time.unscaledTime + PoseGrace;
+                fallbackRig.SetMetaAvatarAvailable(avatarReady || Time.unscaledTime < retainLocalUntil);
                 if (avatarReady && ActiveProvider is MetaHorizonAvatarProvider horizon)
-                    horizon.SetLocalExposure(fallbackRig.GripExposure);
+                    horizon.SetLocalExposure(fallbackRig.GripExposure, fallbackRig.GripRadiance);
             }
 
             // The presenter owns entity visibility (via view flags, never the GameObject:

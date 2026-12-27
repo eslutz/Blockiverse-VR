@@ -47,6 +47,29 @@ namespace Blockiverse.Tests.PlayMode
             return presenter;
         }
 
+        [UnityTest]
+        public IEnumerator LocalTransientPoseGapsHideTheStaleMeshWithoutFlashingFallback()
+        {
+            var presenter = CreatePresenter(MetaAvatarPresentationMode.LocalFirstPerson, out var provider, out var proxy);
+            for (int i = 0; i < 30; i++)
+            {
+                provider.IsAvatarReady = true;
+                presenter.RefreshAvatarState();
+                Assert.That(provider.LastEntityVisible, Is.True);
+                provider.IsAvatarReady = false;
+                presenter.RefreshAvatarState();
+                Assert.That(provider.LastEntityVisible, Is.False);
+                Assert.That(proxy.IsUsingFallbackProxy, Is.False);
+                yield return null;
+            }
+            yield return new WaitForSecondsRealtime(.4f);
+            Assert.That(proxy.IsUsingFallbackProxy, Is.True);
+            provider.IsAvatarReady = true;
+            presenter.RefreshAvatarState();
+            Assert.That(proxy.IsUsingFallbackProxy, Is.False);
+            Assert.That(provider.LastEntityVisible, Is.True);
+        }
+
         static byte[] MakePattern(int length)
         {
             byte[] data = new byte[length];

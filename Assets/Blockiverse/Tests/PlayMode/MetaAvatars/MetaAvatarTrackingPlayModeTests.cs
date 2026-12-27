@@ -53,6 +53,14 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(Vector3.Distance(pose.leftController.position, gripL.localPosition), Is.LessThan(.0001f));
                     Assert.That(Quaternion.Angle(pose.rightController.orientation, gripR.localRotation), Is.LessThan(.1f));
                 }
+                var equipped = new BlockiverseXriInputControlDelegate(manager);
+                manager.SetHeldGrip(true, .63f);
+                Assert.That(equipped.GetInputControlState(out var held), Is.True);
+                Assert.That(held.leftControllerState.handTrigger, Is.EqualTo(.63f).Within(.001f));
+                Assert.That(held.rightControllerState.handTrigger, Is.Zero);
+                manager.SetHeldGrip(true, 0);
+                Assert.That(equipped.GetInputControlState(out held), Is.True);
+                Assert.That(held.leftControllerState.handTrigger, Is.Zero);
                 InputState.Change(left.trackingState, 2); // Rotation alone is an incomplete grip.
                 Assert.That(tracking.GetRawInputTrackingState(out pose), Is.True);
                 Assert.That(pose.leftControllerActive || pose.leftControllerVisible, Is.False);

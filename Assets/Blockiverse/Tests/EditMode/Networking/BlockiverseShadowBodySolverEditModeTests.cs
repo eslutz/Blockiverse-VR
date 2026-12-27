@@ -77,6 +77,21 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
+        public void LoweringGripThroughBendPlanePreservesBothLinks()
+        {
+            var head = HeadAt(0, 1.7f, 0);
+            var initial = BlockiverseShadowBodySolver.Solve(head, head, head).RightArm;
+            var shoulder = initial.LocalPosition - initial.LocalRotation * Vector3.up * (.5f * initial.LocalScale.y);
+            foreach (float z in new[] { -.01f, 0f, .01f })
+            {
+                var grip = new Pose(shoulder + new Vector3(.56f, -1, z) * .32f, Quaternion.identity);
+                var body = BlockiverseShadowBodySolver.Solve(head, head, grip);
+                Assert.That(body.RightArm.LocalScale.y, Is.EqualTo(.34f).Within(.001f));
+                Assert.That(body.RightForearm.LocalScale.y, Is.EqualTo(.34f).Within(.001f));
+            }
+        }
+
+        [Test]
         public void BothElbowsBendAtTheFaceAndExtendToTheTrackedGripInEitherHeightMode()
         {
             foreach (float height in new[] { 1.1f, 1.7f })

@@ -372,6 +372,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(server.GroundItems.Find(id).Stack, Is.EqualTo(stack));
                 Assert.That(late.VisibleGroundItems[0].Id, Is.EqualTo(id));
 
+                var receipts = new System.Collections.Generic.List<(SurvivalCommandResult result, BlockPosition location)>();
+                player.CommandFeedback += (result, location) =>
+                {
+                    if (result.Accepted && result.CommandKind is SurvivalCommandKind.CollectItem or SurvivalCommandKind.PickupItem)
+                        receipts.Add((result, location));
+                };
                 player.CollectNearbyDrops(source.transform.position, 1);
                 yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
                     player.LastCommandResult.CommandKind == SurvivalCommandKind.CollectItem,
@@ -390,6 +396,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(player.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(1));
                 Assert.That(player.LocalInventory.CountOf(ItemId.Graystone), Is.Zero);
                 Assert.That(late.LocalInventory.CountOf(ItemId.WorkPlank), Is.Zero);
+                Assert.That(receipts, Has.Count.EqualTo(1), "Only the accepted deliberate pickup should produce feedback.");
+                Assert.That(receipts[0].result.Item.Count, Is.EqualTo(stack.Count));
 
                 player.SetSelectedHotbarSlot(1);
                 Assert.That(player.EquippedItem.IsEmpty, Is.True);
@@ -398,9 +406,15 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     position.x, position.y, position.z + .4f, 0);
                 yield return WaitFor(() => player.VisibleGroundItems.Count == 1 &&
                     player.VisibleGroundItems[0].Id == nearby.Id, "The new stack was not mirrored.");
+                Vector3 dropPoint = player.VisibleGroundItems[0].Position;
                 player.CollectNearbyDrops(position, 2);
                 yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
                     player.LocalInventory.CountOf(ItemId.Graystone) == 1, "Guest collection was not replicated.");
+                Assert.That(receipts, Has.Count.EqualTo(2));
+                Assert.That(receipts[1].result.CommandKind, Is.EqualTo(SurvivalCommandKind.CollectItem));
+                Assert.That(receipts[1].result.Item.Count, Is.EqualTo(1));
+                Assert.That(receipts[1].location, Is.EqualTo(new BlockPosition(Mathf.FloorToInt(dropPoint.x),
+                    Mathf.FloorToInt(dropPoint.y), Mathf.FloorToInt(dropPoint.z))));
                 Assert.That(inventory.GetSlot(1).IsEmpty && player.EquippedItem.IsEmpty, Is.True);
                 Assert.That(player.SelectedHotbarSlotIndex, Is.EqualTo(1));
                 Assert.That(server.GroundItems.Count, Is.Zero);
@@ -419,6 +433,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 player.SetHandFocus(false);
                 yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
                     player.LocalInventory.CountOf(ItemId.BerryCluster) == 2, "The guest never received the berries.");
+                Assert.That(receipts, Has.Count.EqualTo(3));
+                Assert.That(receipts[2].result.Item.Count, Is.EqualTo(2));
                 Assert.That(inventory.LeftSlot, Is.EqualTo(3));
                 Assert.That(player.HandSlot(true), Is.EqualTo(3));
                 Assert.That(player.FocusedSlot, Is.EqualTo(1), "Receipt of the grab cannot change pointer focus.");

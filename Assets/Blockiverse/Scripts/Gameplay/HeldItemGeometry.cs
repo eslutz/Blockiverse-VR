@@ -58,6 +58,13 @@ namespace Blockiverse.Gameplay
             }
         }
 
+        public static float FingerCurl(string id)
+        {
+            if (string.IsNullOrEmpty(id) || !ItemRegistry.Default.TryGetByCanonicalId(id, out var item)) return 0;
+            if (id is "lumen_lamp" or "glowwick") return .9f;
+            return UsesBlockGeometry(item) ? .48f : ConsumableEffects.IsFood(item.Id) ? .61f : .84f;
+        }
+
         public static Grip GripFor(string id, bool left, Bounds bounds, bool prefab, float artworkScale = 1f)
         {
             if (prefab) return new Grip(default, default, ToolGripRotation(id), 1f);
@@ -73,8 +80,8 @@ namespace Blockiverse.Gameplay
             // Hold the lower third between the fingers, rather than balancing
             // a fixed-size image above the proxy palm. Sprite fallbacks have
             // their own authored size and the same physical grip.
-            var socket = bounds.center - Vector3.up * (bounds.extents.y * (block ? .65f : .5f));
-            var fingers = new Vector3(side * .006f, .017f, .021f);
+            var socket = bounds.center - Vector3.up * (bounds.extents.y * (block ? .46f : .38f));
+            var fingers = new Vector3(-side * .009f, .008f, .030f);
             Vector3? bite = item != null && ConsumableEffects.IsFood(item.Id)
                 ? bounds.center + Vector3.up * (bounds.extents.y * .54f) : null;
             var rotation = block ? Quaternion.Euler(2f, side * 19f, 0f) : Quaternion.Euler(18f, side * 30f, 0f);

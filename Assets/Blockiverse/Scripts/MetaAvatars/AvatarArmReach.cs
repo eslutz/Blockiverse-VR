@@ -10,6 +10,12 @@ namespace Blockiverse.MetaAvatars
     {
         public readonly Vector3 Shoulder, Elbow, Wrist;
         public readonly float Upper, Forearm;
+        // Compare segments in rig space. Never drive the tracked controller
+        // from the previous skeleton or record a person's arm measurements.
+        public bool ChangesLength(in AvatarArmReach reference) => Valid && reference.Valid &&
+            (Mathf.Abs(Upper - reference.Upper) > .03f || Mathf.Abs(Forearm - reference.Forearm) > .03f);
+        public bool WristKink(Vector3 grip) => Valid && (grip - Wrist).sqrMagnitude > .0025f &&
+            Vector3.Angle(Wrist - Elbow, grip - Wrist) > 75f;
 
         public AvatarArmReach(Vector3 shoulder, Vector3 elbow, Vector3 wrist)
         {

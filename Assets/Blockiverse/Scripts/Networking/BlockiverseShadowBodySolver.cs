@@ -143,8 +143,8 @@ namespace Blockiverse.Networking
             Vector3 rightShoulder = headXZ + new Vector3(0.0f, neckY - ShoulderDropMeters, 0.0f)
                 + yaw * new Vector3(ShoulderHalfSpanMeters, 0.0f, 0.0f);
 
-            var leftElbow = Elbow(leftShoulder, leftHand.position, yaw * Vector3.left);
-            var rightElbow = Elbow(rightShoulder, rightHand.position, yaw * Vector3.right);
+            var leftElbow = Elbow(leftShoulder, leftHand.position, yaw * Vector3.left, yaw * Vector3.forward);
+            var rightElbow = Elbow(rightShoulder, rightHand.position, yaw * Vector3.right, yaw * Vector3.forward);
             return new ShadowBodyLayout(
                 head: new ShadowBodyPart(head.position, head.rotation, HeadScale),
                 torso: torso,
@@ -169,16 +169,19 @@ namespace Blockiverse.Networking
         // The block model has no Animator or wrist bones. In tracking
         // metres its two equal links bend down and out as the grip comes
         // in. Head elevation changes the shoulder, never the arm length.
-        // Keep the grip exact at full extension and fade out the bend at
-        // the pole singularity rather than snapping to a different plane.
-        static Vector3 Elbow(Vector3 shoulder, Vector3 grip, Vector3 outside)
+        // Transport the bend plane with the grip direction. Projecting a
+        // downward pole directly onto the arm collapsed both links when
+        // the user lowered a controller parallel to that pole.
+        static Vector3 Elbow(Vector3 shoulder, Vector3 grip, Vector3 outside, Vector3 forward)
         {
             const float length = .34f;
             var axis = grip - shoulder;
             var midpoint = (shoulder + grip) * .5f;
             float lift = Mathf.Sqrt(Mathf.Max(0, length * length - axis.sqrMagnitude * .25f));
-            var pole = Vector3.ProjectOnPlane(Vector3.down + outside * .56f, axis);
-            return midpoint + pole * (lift / Mathf.Max(.15f, pole.magnitude));
+            var swing = axis.sqrMagnitude > 1e-10f
+                ? Quaternion.FromToRotation(forward, axis) : Quaternion.identity;
+            var pole = swing * (Vector3.down + outside * .56f).normalized;
+            return midpoint + pole * lift;
         }
 
         static ShadowBodyPart BuildArm(Vector3 shoulder, Vector3 hand)

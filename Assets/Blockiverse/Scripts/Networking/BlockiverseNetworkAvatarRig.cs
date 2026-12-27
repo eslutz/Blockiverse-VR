@@ -156,8 +156,10 @@ namespace Blockiverse.Networking
         // provider consumes one exposure while separate held meshes retain both.
         public float GripExposure { get; private set; } = 1f;
 
-        public void SetGripExposure(float sky, float local)
+        public Color GripRadiance { get; private set; }
+        public void SetGripExposure(float sky, float local, Color radiance = default)
         {
+            GripRadiance = radiance;
             GripExposure = Mathf.Clamp(sky + 2f * local, .1f, 2f);
         }
 

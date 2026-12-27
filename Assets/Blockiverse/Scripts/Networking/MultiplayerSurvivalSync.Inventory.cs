@@ -78,9 +78,18 @@ namespace Blockiverse.Networking
             bool? equipLeft = null, int count = 0)
         {
             sent = false;
+            // Save the origin before the host updates or removes the stack.
+            // The accepted count always comes from the command result.
+            BlockPosition origin = default;
+            if (kind is SurvivalCommandKind.PickupItem or SurvivalCommandKind.CollectItem)
+            {
+                RefreshHostGroundView();
+                foreach (var drop in groundView)
+                    if (drop.Id == id) { origin = ToBlockPosition(drop.Position); break; }
+            }
             if (!IsActiveClientOnly())
                 return CompleteLocalCommand(ProcessInventoryCommand(ResolveLocalClientId(), 0, kind, slot, other,
-                    id, false, equipLeft: equipLeft, count: count));
+                    id, false, equipLeft: equipLeft, count: count), origin);
 
             if (chunkAuthoritySync != null && !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
                 return LastCommandResult = SurvivalCommandResult.Reject(kind, SurvivalCommandFailureReason.AwaitingHostWorldSnapshot);
@@ -101,7 +110,7 @@ namespace Blockiverse.Networking
                 }
                 if (kind != SurvivalCommandKind.DropItem)
                     writer.WriteByteSafe((byte)(!equipLeft.HasValue ? 0 : equipLeft.Value ? 1 : 2));
-            });
+            }, origin);
             return sent ? LastCommandResult = SurvivalCommandResult.RequestSent(kind, requestId)
                 : RejectPendingCommandLimit(kind, requestId);
         }

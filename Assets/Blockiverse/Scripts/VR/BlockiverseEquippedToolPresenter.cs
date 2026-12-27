@@ -56,6 +56,7 @@ namespace Blockiverse.VR
         BlockiverseNetworkAvatarRig remoteRig;
         HandView left, right;
         BlockiverseHandLightDriver receiver;
+        Blockiverse.MetaAvatars.BlockiverseMetaAvatarPresenter avatarInput;
 
         public BlockiverseControllerAnchor ToolHand => inputRig != null ? inputRig.ToolHandAnchor : null;
 
@@ -93,6 +94,7 @@ namespace Blockiverse.VR
             left = new HandView(this, true);
             right = new HandView(this, false);
             inputRig = GetComponent<BlockiverseInputRig>();
+            avatarInput = GetComponent<Blockiverse.MetaAvatars.BlockiverseMetaAvatarPresenter>();
             icons = GetComponent<BlockiverseItemIconLibrary>();
         }
 
@@ -133,6 +135,9 @@ namespace Blockiverse.VR
                 if (BlockiverseRuntimeState.AllowWorldInput || !BlockiverseRuntimeState.InTitleWorld)
                     id = catalog ? (role == inputRig.ActingHand ? survival.LocalEquippedItemId : null)
                         : survival.HandItem(role == BlockiverseControllerRole.Left);
+                if (avatarInput != null)
+                    avatarInput.SetHeldGrip(role == BlockiverseControllerRole.Left,
+                        tracked && anchor != null ? HeldItemGeometry.FingerCurl(id) : 0);
                 view.Show(id, anchor != null ? anchor.transform : null, tracked);
                 view.UpdateLightGrip();
             }
@@ -151,6 +156,11 @@ namespace Blockiverse.VR
         void OnDisable()
         {
             if (inputRig != null && survival != null) survival.SetLocalToolHand(false, false);
+            if (avatarInput != null)
+            {
+                avatarInput.SetHeldGrip(true, 0);
+                avatarInput.SetHeldGrip(false, 0);
+            }
             left?.Show(null, null);
             right?.Show(null, null);
         }

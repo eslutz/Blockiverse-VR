@@ -33,12 +33,21 @@ namespace Blockiverse.VR
             public float Pool, TargetPool;
             public Renderer Held;
             public bool HeldDirty;
-            public MaterialPropertyBlock Original;
+            public MaterialPropertyBlock Original, HeldOriginal;
             public float Target = 1f;
             public float Light = 1f;
 
+            public void RestoreHeld()
+            {
+                if (Held != null && HeldOriginal != null)
+                    Held.SetPropertyBlock(HeldOriginal.isEmpty ? null : HeldOriginal);
+                HeldOriginal = null;
+                HeldDirty = true;
+            }
+
             public void Release()
             {
+                RestoreHeld();
                 if (Renderer != null && Original != null)
                     Renderer.SetPropertyBlock(Original.isEmpty ? null : Original);
                 Anchor = null;
@@ -76,8 +85,8 @@ namespace Blockiverse.VR
         {
             Hand hand = isLeft ? left : right;
             if (hand.Held == model) return;
+            hand.RestoreHeld();
             hand.Held = model;
-            hand.HeldDirty = true;
             nextSampleTime = 0;
         }
 
@@ -110,7 +119,8 @@ namespace Blockiverse.VR
             Advance(left, avatarRig != null ? avatarRig.LeftHandAnchor : null, sample, Time.unscaledDeltaTime);
             Advance(right, avatarRig != null ? avatarRig.RightHandAnchor : null, sample, Time.unscaledDeltaTime);
             if (avatarRig != null)
-                avatarRig.SetGripExposure((left.Light + right.Light) * .5f, Mathf.Max(Mathf.Abs(left.Pool), Mathf.Abs(right.Pool)));
+                avatarRig.SetGripExposure((left.Light + right.Light) * .5f, Mathf.Max(Mathf.Abs(left.Pool), Mathf.Abs(right.Pool)),
+                    (LocalRadiance(left.Pool) + LocalRadiance(right.Pool)) * .5f);
         }
 
         // Approach 90% of the sampled change in BlendSeconds at any refresh rate.
@@ -155,6 +165,11 @@ namespace Blockiverse.VR
             if (hand.Held != null)
             {
                 tint ??= new MaterialPropertyBlock();
+                if (hand.HeldOriginal == null)
+                {
+                    hand.HeldOriginal = new MaterialPropertyBlock();
+                    hand.Held.GetPropertyBlock(hand.HeldOriginal);
+                }
                 hand.Held.GetPropertyBlock(tint);
                 tint.SetVector(MovingLight, new Vector4(1f - hand.Light, hand.Pool, 0f, 0f));
                 var material = hand.Held.sharedMaterial;

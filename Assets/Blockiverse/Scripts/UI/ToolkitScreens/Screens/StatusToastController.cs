@@ -82,7 +82,14 @@ namespace Blockiverse.UI
         // it at show time.
         public void OnCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
-            if (result.Accepted || result.PendingHostValidation || result.IsDuplicate) return;
+            if (result.PendingHostValidation || result.IsDuplicate) return;
+            if (result.Accepted)
+            {
+                if (result.CommandKind is SurvivalCommandKind.PickupItem or SurvivalCommandKind.CollectItem &&
+                    result.Item.Count > 0 && ItemRegistry.Default.TryGet(result.Item.ItemId, out var item))
+                    ShowTimedStatus($"+{result.Item.Count} {item.Name}", StatusSeverity.Confirmed);
+                return;
+            }
 
             string message = result.HarvestFailureReason switch
             {

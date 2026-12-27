@@ -31,17 +31,24 @@ namespace Blockiverse.MetaAvatars
         // body dimensions, account identifiers, or microphone data.
         struct ArmCheck
         {
-            bool joints, flexed, detached;
+            bool joints, flexed, detached, compressed, wristKink, near, nearFlexed;
+            AvatarArmReach reference;
             int frames, streak;
 
             public void Sample(bool left, in AvatarArmReach arm, Vector3 grip)
             {
+                if (arm.Valid && !reference.Valid) reference = arm;
+                compressed |= arm.ChangesLength(reference);
+                wristKink |= arm.WristKink(grip);
+                bool close = arm.Valid && (grip - arm.Shoulder).sqrMagnitude < .35f * .35f;
+                near |= close;
+                nearFlexed |= close && arm.Flexion >= 50;
                 joints |= arm.Valid;
                 flexed |= arm.Valid && arm.Flexion >= 32;
                 streak = arm.Detached(grip) ? streak + 1 : 0;
                 detached |= streak >= 12;
                 if (++frames < 720) return;
-                Debug.Log($"[ArmCheck] {(left ? "left" : "right")} joints={joints} bent={flexed} detached={detached}");
+                Debug.Log($"[ArmCheck] {(left ? "left" : "right")} joints={joints} bent={flexed} detached={detached} near={near} bentNear={nearFlexed} changedLength={compressed} wristKink={wristKink}");
                 this = default;
             }
         }

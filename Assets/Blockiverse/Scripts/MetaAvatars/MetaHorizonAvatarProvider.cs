@@ -143,14 +143,19 @@ namespace Blockiverse.MetaAvatars
 
         static readonly int Exposure = Shader.PropertyToID("u_Exposure");
         BlockiverseMetaAvatarEntity litEntity;
+        static readonly int LocalLight = Shader.PropertyToID("_BvGripRadiance");
+        Color appliedLight;
         float appliedExposure;
 
         // Use the Style 2 entity material API. The SDK owns its property blocks
         // (including skinning data) and reapplies these values on LOD switches.
-        internal void SetLocalExposure(float value)
+        internal void SetLocalExposure(float value, Color light)
         {
             if (avatarEntity == null || avatarEntity.Material == null) return;
-            if (litEntity == avatarEntity && Mathf.Abs(appliedExposure - value) < .015f) return;
+            if (litEntity == avatarEntity && Mathf.Abs(appliedExposure - value) < .015f &&
+                ((Vector4)(appliedLight - light)).sqrMagnitude < .0002f) return;
+            avatarEntity.Material.SetColor(LocalLight, light);
+            appliedLight = light;
             avatarEntity.Material.SetFloat(Exposure, value);
             avatarEntity.ApplyMaterial();
             litEntity = avatarEntity;
