@@ -12,6 +12,50 @@ related historical numbers. A dash marks additional scope. Keep physical
 comfort, paired headsets and the moon open. Leave Creative and crafting
 permutations automated and hostile encounters for a separate walkthrough.
 
+## Candidate results
+
+The December 27 candidate is `ace699c1`. The isolated build is
+`Builds/Android/ace699c1-review.apk`, labelled Blockiverse Review, package
+`dev.ericslutz.blockiversevr.review`, version code `209332236`. Its SHA-256
+is `984bc83398db755c475deb6e2e0f84293bacbe1e7b9d180391c2518a38c3171a`.
+The signer and two network permissions match the prior Delivery4 Review.
+The ordinary development APK was built only for validation. Both passed
+the resident audit with 993 timed clips and 82 field sounds.
+
+| Check | Result |
+| --- | --- |
+| EditMode | 3,115 passed, zero failed or skipped |
+| PlayMode | 505 passed, zero failed or skipped |
+| Meta XR Simulator 210 | 153 passed, zero failed or skipped |
+| Protocol and discovery | Protocol 13 and all expected assemblies verified |
+| Field guide | 351 entries and 143 recipes |
+
+The full validation script returned a nonzero exit because it compared
+literal case names against `661e17f3`. The old Editor case
+`ChunkMeshWorkEditModeTests.AFrozenCopyMakesTheSameDistantPicture`
+already had separate False and True cases at the start of this follow-up.
+Both passed. The historical comparison identified no other missing case.
+The simulator stage ran separately on the same revision. No assertion or
+comparison rule was relaxed. The XML, name comparison, logs and package
+records are local in `TestResults/Walkthrough44/ace699c1/`.
+
+- Automated traversal covered the inn, cellar and three other generated
+  routes in both directions without jumping. Player-built stairs crossed
+  a chunk boundary at walking and sprint speeds. Ordinary cubes still block
+  walking at their full height.
+- The two synthetic lodge views went from 465 and 509 anomalous floor
+  pixels to zero in both views while retaining the reference shadow. The
+  cost of up to four nearby directional shadows still needs a device check.
+- The 64-actor Editor stress run measured 0.360 ms and 0.204 ms p95 in
+  the light and dark fixtures with zero managed bytes allocated. These
+  measurements cover the simulation workload only.
+- R34 passed the simulated attenuation checks. The batch audio output
+  measured zero RMS, so the audible result remains open.
+- R05 and R06 still need account-avatar joint evidence. The fallback
+  arm correction cannot establish how the Meta avatar bends. R28 remains
+  a prototype and keeps the accessible Move action and backpack access.
+  No headset timing, paired-device result or wearer acceptance is claimed.
+
 ## What to verify
 
 The checks below describe automated coverage and limits. Report results

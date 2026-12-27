@@ -5,9 +5,12 @@ Updated 2026-12-27 UTC. Keep durable decisions here and detailed checks in [test
 ## Quest interaction and Alpha 56 walkthrough
 
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
-(`554f11a3`, protocol 11). This branch uses protocol 12 for two distinct,
-authority-validated belt references. Save schema 1 accepts older single-slot
-saves. Keep pending inputs and pointer focus local. The host checks permissions.
+(`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
+authority-validated belt references. Protocol 13 adds directional stairs.
+Use fresh worlds for stairs. There is no stair migration. The [December
+follow-up](docs/testing/walkthrough-44.md) records the R01 through R44
+candidate, test results and remaining headset checks.
+Keep pending inputs and pointer focus local. The host checks permissions.
 Use the [isolated review build](docs/testing/paired-quest-walkthrough.md)
 for technical checks. It does not replace Alpha or the private pilot.
 The [performance follow-up](docs/testing/quest-performance-review.md#implementation-and-evidence-after-the-review)
