@@ -112,6 +112,26 @@ def peaks(rows):
     return result
 
 
+def cadence(leg, values):
+    # One-period jitter around 13.888889 ms can dominate the strict budget
+    # count. Attribute a missed tick only when the nearest whole number of
+    # display periods is at least two. Keep runtime stale frames independent.
+    long_count = leg.get("multiPeriodIntervals")
+    extra = leg.get("estimatedExtraPeriods")
+    source = "receipt"
+    if long_count is None and values:
+        source = "csv"
+        intervals = [float(row["interval"]) for row in values]
+        long_count = sum(ms > LONG_INTERVAL_MS for ms in intervals)
+        extra = sum(max(0, math.ceil(ms * 72 / 1000 - .5) - 1) for ms in intervals)
+    if long_count is None and extra is None:
+        return dict(cadenceSource=None, multiPeriodIntervals=None, multiPeriodPct=None, estimatedExtraPeriods=None)
+    if not isinstance(long_count, int) or not isinstance(extra, int) or not 0 <= long_count <= leg["frames"] or extra < long_count:
+        raise ValueError("Invalid multi-period counts")
+    return dict(cadenceSource=source, multiPeriodIntervals=long_count,
+                multiPeriodPct=round(100 * long_count / leg["frames"], 3), estimatedExtraPeriods=extra)
+
+
 def delivery(folder, label, windows=False):
     legs = list(runtime_legs(folder, label))
     report = legs[0][0]
@@ -124,7 +144,7 @@ def delivery(folder, label, windows=False):
         base = dict(run=label, build=report["build"], mode="stages" if profiled else "timing",
                     presenceOverride=report.get("presenceOverridden"), seed=report["seed"], leg=leg["name"],
                     warmupSec=leg.get("warmupSeconds"), appFps=round(leg["fps"], 3),
-                    appOverBudget=leg["overBudget"], latePct=round(late, 3),
+                    **cadence(leg, values), appOverBudget=leg["overBudget"], strictOverBudgetPct=round(late, 3),
                     appPass=leg["fps"] >= 71.5 and late <= 1, emptyFrames=leg.get("emptyColumnFrames"),
                     xrDrops=leg["dropped"] if leg["dropped"] >= 0 else None, thermalEnd=thermal if thermal >= 0 else None)
         if windows:

@@ -72,7 +72,11 @@ namespace Blockiverse.Tests.PlayMode
                         Assert.That(Get(legs[i], "from"), Is.EqualTo(i == 1 ? to : from));
                         Assert.That(Get(legs[i], "to"), Is.EqualTo(i == 1 ? from : to));
                         Assert.That((float)Get(legs[i], "seconds"), Is.GreaterThanOrEqualTo(30));
-                        Assert.That((int)Get(legs[i], "frames"), Is.Positive);
+                        int count = (int)Get(legs[i], "frames");
+                        Assert.That(count, Is.Positive);
+                        int multi = (int)Get(legs[i], "multiPeriodIntervals");
+                        Assert.That(multi, Is.InRange(0, (int)Get(legs[i], "overBudget")));
+                        Assert.That((int)Get(legs[i], "estimatedExtraPeriods"), Is.GreaterThanOrEqualTo(multi));
                     }
                 }
                 finally { if (route != null) Object.Destroy(route.gameObject); }

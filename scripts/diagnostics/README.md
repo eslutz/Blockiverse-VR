@@ -91,10 +91,21 @@ samples at matched scale before changing materials, shadows or batching. Compare
 crop growth, frontier fluid registration, NPC view synchronization, voice and snapshot publication
 independently. Their parent markers overlap them.
 
-The JSON `overBudget` count uses full-precision intervals above 1000/72 ms. Both tools preserve that
-count. The frame CSV rounds to 0.001 ms, so counting rows above 13.888… ms misclassifies near misses.
-`longIntervals` instead counts recorded intervals over 1.5 periods (20.833… ms) for attribution. It is
-independent of the acceptance threshold. `decisionActiveP95Ms` is the nearest-rank p95 among positive
+Keep three different measurements separate at the 72 Hz target.
+
+- `strictOverBudgetPct` (formerly `latePct`) uses the full-precision JSON `overBudget`
+  count above 1000/72 ms. This retains the original `appPass` threshold. It can
+  classify a nominal 13.88891 ms display tick as over budget even at full cadence.
+- `multiPeriodPct` counts application intervals longer than 1.5 periods. The
+  estimated extra periods use the nearest whole number of periods per interval,
+  with ties rounded down. For example, a single 41.667 ms interval adds one
+  multi-period interval and two estimated extra periods. `cadenceSource` names the
+  full-precision receipt or a reconstruction from older 0.001 ms frame CSVs.
+  Neither metric replaces the strict gate. `longIntervals` uses the CSV alone.
+- Runtime stale frames come directly from VrApi in aligned one-second windows.
+  An application interval does not establish which frames reached the display.
+
+`decisionActiveP95Ms` is the nearest-rank p95 among positive
 `Blockiverse.Npc.Advance` samples only. Check `decisionSamples` against the expected 5 Hz cadence.
 Compare `npcMatchedSamples` with `decisionSamples` before interpreting a population.
 Actor minima and maxima cover the host population on rows with both positive decision time and
@@ -209,6 +220,12 @@ past it. Across the 300 rows, prefer the smallest eastward shift from X 336, bre
 ties from the center out. Stop at X 640 for the start and reject a pair with no dry
 path. The search reads heights without streaming new chunks. Check that both receipts
 have the same first origin. A shifted path can begin in the frontier.
+The dry route keeps short legs together in the existing 8,192-frame buffer. At
+72 Hz, all three legs fit, so trace formatting happens after the last sample.
+Earlier builds wrote a CSV at each turn. Compare the first eligible runtime
+second separately as well as including it in totals. The test keeps the
+same path, five warm-up frames per leg, sample windows and acceptance rule.
+
 Each run pins clear weather and time and travels east, west and east from that row. Compare
 like legs (cold, return, repeat) for 30 seconds each. Walking and sprinting
 cover different distances. A fresh run can still have chunks prepared ahead

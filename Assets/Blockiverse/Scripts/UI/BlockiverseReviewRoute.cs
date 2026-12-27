@@ -92,6 +92,7 @@ namespace Blockiverse.UI
             public Vector2 from, to;
             public float seconds, fps, phase, warmupSeconds;
             public int frames, overBudget, longestMissStreak, dropped = -1, emptyColumnFrames;
+            public int multiPeriodIntervals, estimatedExtraPeriods;
             public int peakVisualQueue, peakColliderQueue, finalColumns, loaded, released, rebuilt, cooked;
             public float lastBusySecond;
             public long unityAllocatedBytes, managedHeapBytes;
@@ -177,7 +178,8 @@ namespace Blockiverse.UI
             };
             readonly ProfilerRecorder[] countRecorders = new ProfilerRecorder[CountNames.Length];
             readonly float[] rows = new float[8192 * (Extra.Length + Names.Length)];
-            int row;
+            readonly string[] legNames = new string[8192];
+            int row, buffered;
             readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
             readonly List<ProfilerRecorderSample> samples = new(8192);
             readonly float[] duration = new float[8192];
@@ -308,7 +310,8 @@ namespace Blockiverse.UI
             // arrive at different offsets on Quest. Correlate nearby samples offline.
             public void Row(float[] extra)
             {
-                int width = Extra.Length + Names.Length, at = row++ * width;
+                if (buffered + row >= legNames.Length) throw new InvalidOperationException("Frame trace capacity exceeded.");
+                int width = Extra.Length + Names.Length, at = (buffered + row++) * width;
                 Array.Copy(extra, 0, rows, at, Extra.Length - countRecorders.Length);
                 for (int i = 0; i < countRecorders.Length; i++)
                 {
@@ -326,15 +329,26 @@ namespace Blockiverse.UI
                     Peak.durationsMs[i] = loopCounters[i].LastValue * 1e-6f;
             }
 
-            public void Write(string path, string leg)
+            // Formatting hundreds of thousands of cells on a turn can stall the compositor
+            // across the next leg's first sample. Keep the short route in the existing buffer.
+            public void EndLeg(string path, string leg, bool shortRoute)
             {
+                Array.Fill(legNames, leg, buffered, row);
+                buffered += row;
+                // Always have room to record the next 30 seconds at up to 120 Hz.
+                if (!shortRoute || legNames.Length - buffered < 30 * 120 + 1) Flush(path);
+            }
+
+            public void Flush(string path)
+            {
+                if (buffered == 0) return;
                 using var file = new StreamWriter(path, append: true);
                 var number = new char[48];
                 if (file.BaseStream.Position == 0) file.WriteLine("leg," + string.Join(",", Extra) + "," + string.Join(",", Names));
                 int width = Extra.Length + Names.Length;
-                for (int i = 0; i < row; i++)
+                for (int i = 0; i < buffered; i++)
                 {
-                    file.Write(leg);
+                    file.Write(legNames[i]);
                     for (int j = 0; j < width; j++)
                     {
                         file.Write(',');
@@ -344,6 +358,7 @@ namespace Blockiverse.UI
                     }
                     file.WriteLine();
                 }
+                buffered = 0;
             }
 
             public Stage[] Finish()
@@ -695,6 +710,7 @@ namespace Blockiverse.UI
                         : Measure(prefix + "-" + pace, from, to, seconds);
                     while (leg.MoveNext()) yield return null;
                 }
+                stages?.Flush(FramesPath);
                 yield break;
             }
             if (probe)
@@ -840,6 +856,14 @@ namespace Blockiverse.UI
                 }
                 float interval = Time.unscaledDeltaTime * 1000f;
                 frames[active.frames++] = interval;
+                // Preserve the exact 72 Hz budget count for earlier comparisons.
+                // Quantized XR ticks can straddle it by nanoseconds. Estimate
+                // extra periods separately, before rounding the CSV samples.
+                if (interval > 1500f / 72)
+                {
+                    active.multiPeriodIntervals++;
+                    active.estimatedExtraPeriods += Mathf.CeilToInt(interval * (72f / 1000f) - .5f) - 1;
+                }
                 if (interval > 1000f / 72)
                 {
                     active.overBudget++;
@@ -921,7 +945,7 @@ namespace Blockiverse.UI
             active.gcBytes = Distribution.Read(gc, a);
             active.viewportScale = Distribution.Read(scale, sc);
             active.lowestViewportScale = sc > 0 ? scale[0] : 0;
-            stages?.Write(FramesPath, name);
+            stages?.EndLeg(FramesPath, name, pace != null);
             active.stages = stages?.Finish();
             active.slowestLoop = stages?.Peak;
             active.unityAllocatedBytes = Profiler.GetTotalAllocatedMemoryLong();

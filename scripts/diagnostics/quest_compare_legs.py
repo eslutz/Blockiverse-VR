@@ -6,7 +6,7 @@ if not runs:
     sys.exit(__doc__)
 for i, path in enumerate(sys.argv[1:]):
     print(f'run {i + 1}: {path}')
-print('each run: fps, frame interval p99 ms, late frames, longest run of late frames, app CPU p95 ms')
+print('each run: fps, frame interval p99 ms, strict over-budget share, longest strict over-budget run, app CPU p95 ms')
 for name in [leg['name'] for leg in runs[0]]:
     row = []
     for legs in runs:

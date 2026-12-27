@@ -117,6 +117,30 @@ class ReviewEvidence(unittest.TestCase):
         self.report.unlink()
         self.assertIn("over budget (receipt) unavailable", subprocess.check_output(cmd, text=True))
 
+    def test_cadence_keeps_nominal_ticks_separate_from_strict_gate_and_runtime(self):
+        raw = self.make_run(True)
+        raw.write_text(raw.read_text().replace("spawn,14,", "spawn,13.889,"))
+        self.receipt["legs"][0]["overBudget"] = 3
+        self.report.write_text(json.dumps(self.receipt))
+        first, _ = delivery(self.path, "example")
+        self.assertEqual((100, False), (first["strictOverBudgetPct"], first["appPass"]))
+        self.assertEqual(("csv", 1, 33.333, 15),
+                         tuple(first[k] for k in ("cadenceSource", "multiPeriodIntervals", "multiPeriodPct", "estimatedExtraPeriods")))
+        self.assertEqual(0, first["stalePerSample"])
+
+    def test_timing_only_preserves_full_precision_cadence_and_missing_history(self):
+        self.make_run(False)
+        first = self.receipt["legs"][0]
+        first.update(multiPeriodIntervals=2, estimatedExtraPeriods=3)
+        self.report.write_text(json.dumps(self.receipt))
+        new, old = delivery(self.path, "example")
+        self.assertEqual(("receipt", 2, 3), (new["cadenceSource"], new["multiPeriodIntervals"], new["estimatedExtraPeriods"]))
+        self.assertIsNone(old["multiPeriodPct"])
+        first["estimatedExtraPeriods"] = 1
+        self.report.write_text(json.dumps(self.receipt))
+        with self.assertRaises(ValueError):
+            list(delivery(self.path, "example"))
+
     def test_stage_tool_rejects_interleaved_legs_even_with_correct_counts(self):
         raw = self.make_run(True)
         rows = raw.read_text().splitlines()
