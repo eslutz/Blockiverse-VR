@@ -191,3 +191,29 @@ Keep the results outside the repository. Do not run Unity on the same PC meanwhi
   difference is the noise. `everything` minus `shipped` is what hiding and simplifying terrain save.
 - Check the `map` lines. They show the eye size and geometry each look really had.
 - Do not stand the route on the hill top at (180, 324). The player takes damage there and dies within a minute.
+
+## Matched dry routes
+
+After separate hardware approval, use the same isolated Review APK with
+`--mode dry-walk` and `--mode dry-sprint` in two fresh starts. Use different
+output labels, the same serial, seed 6401, a stationary headset and no cast.
+Keep automatic resolution for ordinary delivery. Use `--resolution fixed`
+only for a separate attribution pair. Do not mix settings in a pair.
+
+Each run checks the longer dry transect before measuring, pins clear weather
+and time, and travels east, west and east from the same initial row. Compare
+like legs (cold, return, repeat) for 30 seconds each. Walking and sprinting
+cover different distances. A fresh run can still have chunks prepared ahead
+of the player. Check actual chunk rebuild and cooking counts. These paths
+move the XR origin for a repeatable rendering workload, so the separate
+walking and stair fixtures still own collision checks.
+
+Require a fresh completed receipt, three named legs and matching per-frame
+logs. Inspect application intervals, compositor repeats and longest burst,
+CPU/GPU levels, allocation, thermal state and render scale. Report any missing
+metric. At 72 Hz each section needs at least 71.5 application FPS and at
+most 1% late application intervals. Treat compositor repeats separately.
+Compare against the earlier mixed walk only as context. A guard interruption
+invalidates the capture. Leave sensing enabled unless the specific desk
+run and temporary proximity override have been authorized. Stop at a
+boundary, tracking loss or suspension. Do not retry or dismiss system UI.
