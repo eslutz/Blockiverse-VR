@@ -76,10 +76,10 @@ namespace Blockiverse.Tests.EditMode
 
         // ---- #40: wildlife cap ---------------------------------------------------
 
-        [TestCase(0, 12)]
-        [TestCase(1, 12)]
-        [TestCase(2, 18)]
-        [TestCase(3, 24)]
+        [TestCase(0, 24)]
+        [TestCase(1, 24)]
+        [TestCase(2, 30)]
+        [TestCase(3, 30)]
         [TestCase(4, 30)]
         [TestCase(5, 30)]
         [TestCase(16, 30)]
@@ -87,6 +87,17 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(NpcSimulation.WildlifeCap(players), Is.EqualTo(cap));
             Assert.That(NpcSimulation.WildlifeCap(players), Is.LessThan(NpcCatalog.MaxActors));
+        }
+
+        [Test]
+        public void MixedHabitatsTargetEighteenAndBorrowOnlyBetweenLandAndSky()
+        {
+            Assert.That(NpcSimulation.HabitatRoom(0, 0, 0, NpcMotion.Walk, false), Is.EqualTo(8));
+            Assert.That(NpcSimulation.HabitatRoom(8, 0, 0, NpcMotion.Fly, false), Is.EqualTo(4));
+            Assert.That(NpcSimulation.HabitatRoom(8, 1, 6, NpcMotion.Walk, true), Is.EqualTo(2));
+            Assert.That(NpcSimulation.HabitatRoom(8, 4, 0, NpcMotion.Walk, true), Is.Zero);
+            Assert.That(NpcSimulation.HabitatRoom(8, 4, 6, NpcMotion.Fly, true), Is.Zero);
+            Assert.That(NpcSimulation.HabitatRoom(6, 4, 6, NpcMotion.Fly, true), Is.EqualTo(2));
         }
 
         [Test]

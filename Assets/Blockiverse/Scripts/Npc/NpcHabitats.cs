@@ -16,13 +16,13 @@ namespace Blockiverse.Npc
         bool Dusk => phase >= .45f && phase <= .64f;
         TerrainBiome Biome(BlockPosition p) => (TerrainBiome)biomes.BiomeIndexAt(p.X, p.Z);
 
-        public const int WildlifeBaseCap = 12, WildlifePerExtraPlayer = 6, WildlifeMaxCap = 30;
+        public const int WildlifeBaseCap = 24, WildlifePerExtraPlayer = 6, WildlifeMaxCap = 30;
+        public const int LandTarget = 8, AirTarget = 4, WaterTarget = 6;
+        public const int WildlifeTarget = LandTarget + AirTarget + WaterTarget;
+        public const int WildlifePeak = 22;
 
-        // The world-wide cap on roaming wild animals. One player keeps the original
-        // 12; each further connected player adds 6, so a second player's bubble is
-        // not starved by the first. It stops at 30 (four players): 20 residents,
-        // the pasture pair, 8 hostiles and 8 pets still leave headroom under the
-        // 64-actor limit, which SpawnWildlife also enforces separately.
+        // Shared across players. Pending births and total actor reservations
+        // take precedence, even where several habitats overlap.
         public static int WildlifeCap(int connectedPlayers) =>
             Math.Min(WildlifeMaxCap, WildlifeBaseCap + WildlifePerExtraPlayer * Math.Max(0, connectedPlayers - 1));
 
@@ -30,6 +30,20 @@ namespace Blockiverse.Npc
         // every player, so they never count against the roaming cap.
         public static bool CountsTowardWildlifeCap(NpcActor a) =>
             a.kind.Animal() && !a.Tamed && !a.pasture && a.feeds == 0;
+
+        public static int HabitatRoom(int ground, int sky, int water, NpcMotion motion, bool borrow)
+        {
+            if (ground + sky + water >= WildlifeTarget) return 0;
+            int available = motion switch
+            {
+                NpcMotion.Walk or NpcMotion.Shorebird => Math.Min(LandTarget + (borrow ? 2 : 0) - ground,
+                    LandTarget + AirTarget - ground - sky),
+                NpcMotion.Fly => Math.Min(AirTarget + (borrow ? 2 : 0) - sky,
+                    LandTarget + AirTarget - ground - sky),
+                _ => WaterTarget - water
+            };
+            return Math.Max(0, available);
+        }
 
         // Reserve headroom for the first hostile and for pending births. Select
         // one habitat per opportunity, with a cap per family in a busy area.
@@ -47,19 +61,28 @@ namespace Blockiverse.Npc
                 else if (a.kind.Motion() == NpcMotion.Fly) sky++;
                 else water++;
             }
-            int room = Math.Min(Math.Min(WildlifeCap(players.Count) - count, 6 - near), NpcCatalog.MaxActors - actors.Count -
+            int room = Math.Min(Math.Min(WildlifeCap(players.Count) - count, WildlifeTarget - near), NpcCatalog.MaxActors - actors.Count -
                 (CountPets(true) - CountPets(false)) - 2);
             if (room <= 0) return;
-            int first = (int)(now / 40 % 3);
+            int first = (int)(now / 40 / Math.Max(1, players.Count) % 3);
+            int swimmers = Math.Min(room, WaterTarget - water);
+            int fliers = Math.Min(room, HabitatRoom(ground, sky, water, NpcMotion.Fly, false));
+            int walkers = Math.Min(room, HabitatRoom(ground, sky, water, NpcMotion.Walk, false));
             for (int pass = 0; pass < 3; pass++)
             {
                 switch ((first + pass) % 3)
                 {
-                    case 0: if (water < 3 && SpawnSchool(player, Math.Min(3 - water, room))) return; break;
-                    case 1: if (sky < 2 && SpawnFlock(player, Math.Min(2 - sky, room))) return; break;
-                    default: if (ground < 3 && SpawnForager(player, Math.Min(3 - ground, room))) return; break;
+                    case 0: if (swimmers > 0 && SpawnSchool(player, swimmers)) return; break;
+                    case 1: if (fliers > 0 && SpawnFlock(player, fliers)) return; break;
+                    default: if (walkers > 0 && SpawnForager(player, walkers)) return; break;
                 }
             }
+            // Borrow only after the preferred family failed to find habitat.
+            // Never run a second search for the same family in one tick.
+            if (walkers == 0 && HabitatRoom(ground, sky, water, NpcMotion.Walk, true) > 0)
+                SpawnForager(player, Math.Min(room, HabitatRoom(ground, sky, water, NpcMotion.Walk, true)));
+            else if (fliers == 0 && HabitatRoom(ground, sky, water, NpcMotion.Fly, true) > 0)
+                SpawnFlock(player, Math.Min(room, HabitatRoom(ground, sky, water, NpcMotion.Fly, true)));
         }
 
         bool UnseenSpawn(BlockPosition at, NpcPlayer player, int minimum = 10)
@@ -91,12 +114,34 @@ namespace Blockiverse.Npc
             var motion = kind.Motion();
             int distance = motion == NpcMotion.Fly ? 16 : 11;
             if (!UnseenSpawn(at, player, distance) || !nav.Passable(at, motion)) return false;
+            bool walking = motion is NpcMotion.Walk or NpcMotion.Shorebird;
+            if (walking && sites.OnTrail(at.X, at.Z)) return false;
+            // Another viewer may already have a full population. Reserve
+            // the whole group, including neighbours just inside their radius.
+            foreach (var viewer in players)
+            {
+                if (viewer.Key == player.Key || Distance2(viewer.Feet, at) > 44 * 44) continue;
+                int total = 0, family = 0;
+                foreach (var other in actors)
+                {
+                    if (!other.kind.Animal() || other.Tamed || Distance2(other.Feet, viewer.Feet) >=
+                        NpcCatalog.ViewRadius * NpcCatalog.ViewRadius) continue;
+                    total++;
+                    var m = other.kind.Motion();
+                    if (walking ? m is NpcMotion.Walk or NpcMotion.Shorebird :
+                        motion == NpcMotion.Fly ? m == NpcMotion.Fly :
+                        m is not (NpcMotion.Fly or NpcMotion.Walk or NpcMotion.Shorebird)) family++;
+                }
+                size = Math.Min(size, Math.Min(WildlifePeak - total,
+                    (walking ? 10 : motion == NpcMotion.Fly ? 6 : 8) - family));
+                if (size <= 0) return false;
+            }
             // Leave space between foraging patches, even on the edge of
             // adjacent players' bubbles. Test once for the whole family.
             foreach (var a in actors)
             {
                 if (!a.kind.Animal() || a.Tamed) continue;
-                int spacing = a.kind == kind ? 30 : a.kind.Motion() == motion ? 12 : 6;
+                int spacing = a.kind == kind ? 16 : a.kind.Motion() == motion ? 9 : 5;
                 if (Distance2(a.Home, at) < spacing * spacing || Distance2(a.Feet, at) < spacing * spacing)
                     return false;
             }
@@ -110,7 +155,7 @@ namespace Blockiverse.Npc
                 for (int i = 0; i < 4; i++)
                 {
                     if (!nav.Neighbor(at, (i + turn) % 4, motion, out var mate) ||
-                        !UnseenSpawn(mate, player, distance)) continue;
+                        sites.OnTrail(mate.X, mate.Z) || !UnseenSpawn(mate, player, distance)) continue;
                     return Add(kind, at, 0) != null && Add(kind, mate, 0) != null;
                 }
                 return false;
@@ -119,6 +164,7 @@ namespace Blockiverse.Npc
             for (int i = 0; i < 4 && size > 1; i++)
             {
                 if (!nav.Neighbor(at, (i + turn) % 4, motion, out var other) ||
+                    (walking && sites.OnTrail(other.X, other.Z)) ||
                     !UnseenSpawn(other, player, distance) || Add(kind, other, 0) == null) continue;
                 size--;
             }
