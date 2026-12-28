@@ -80,7 +80,11 @@ tracking() { q "dumpsys tracking && cat /proc/uptime" | awk '
     fresh = valid && NF == 2 && $1 ~ /^[0-9]+[.][0-9]+$/ && stamp > 0 && $1 >= stamp && $1 - stamp < 1
     if (map == "MapTracking" && (last == "" || last == "6dof") && (seen ? fresh : last == "6dof")) print "6dof"
     else if (map == "NotTracking" || (map == "MapTracking" && last == "3dof" && !seen)) print "idle"
-    else print "unavailable"
+    else if (map != "MapTracking") print "map-unavailable"
+    else if (last == "3dof") print "conflicting-mode"
+    else if (!seen) print "no-pose"
+    else if (!valid) print "invalid-pose"
+    else print "stale-pose"
   }'; }
 route() { pwsh -NoProfile -File "$(native "$ROOT/scripts/unity/quest-review-route.ps1")" "$@" -AdbPath "$ADB" -Serial "$SERIAL"; }
 LOGPID= RESTORE=0 STARTED=0
@@ -175,6 +179,12 @@ check_headset() {
       { echo "STOP: need idle Home."; return 10; }
   fi
   mode=$(tracking) || { echo "STOP: tracking service unavailable."; return 10; }
+  # Keep only classifications, never positions or a raw tracking dump.
+  # Distinguish a cold idle map from a loss after the first good sample.
+  if [ "$STARTED" = 0 ] || [ "$mode" != 6dof ]; then
+    printf 'tracking t=%ss mode=%s acquiring=%s presence=%s launched=%s\n' \
+      "$SECONDS" "$mode" "$acquiring" "$RESTORE" "$STARTED" >> "$OUT/$LABEL.device.txt"
+  fi
   if [ "$mode" = 6dof ]; then
     acquiring=0
     return 0
@@ -187,7 +197,7 @@ check_headset() {
     fi
     if [ "$acquiring" = 1 ] && [ $((SECONDS - began_override)) -lt "$initial_limit" ]; then return 0; fi
   fi
-  echo "STOP: tracking unavailable."
+  echo "STOP: tracking unavailable ($mode)."
   return 10
 }
 check_headset || exit 10

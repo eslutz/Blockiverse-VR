@@ -158,7 +158,11 @@ for mode in idle-normal idle-guardian idle-lost idle-ready; do
   else
     [ "$code" = 10 ] || exit 1
     if grep -E 'install|start|force-stop|run-as' "$CALLS"; then exit 1; fi
-    if [ "$mode" = idle-lost ]; then [ "$(wc -l < "$CALLS.$mode.samples")" = 3 ] || exit 1; fi
+    if [ "$mode" = idle-lost ]; then
+      [ "$(wc -l < "$CALLS.$mode.samples")" = 3 ] || exit 1
+      grep -q 'mode=6dof acquiring=1 presence=1 launched=0' "$fixture/$mode.device.txt"
+      grep -q 'mode=idle acquiring=0 presence=1 launched=0' "$fixture/$mode.device.txt"
+    fi
   fi
 done
 echo "Desk startup, first lock, subsequent loss, Guardian and restoration checks passed."
@@ -184,6 +188,11 @@ for mode in pose-lost pose-conflict pose-stale pose-ready; do
     [ "$code" = 5 ] && [ -f "$CALLS.$mode.restored" ] && [ "$(grep -c '^start$' "$CALLS")" = 3 ] || exit 1
   else
     [ "$code" = 10 ] && [ ! -f "$CALLS.$mode.restored" ] && [ "$(grep -c '^start$' "$CALLS")" = 2 ] || exit 1
+    case "$mode" in
+      pose-stale) grep -q 'mode=stale-pose ' "$fixture/$mode.device.txt" ;;
+      pose-lost) grep -q 'mode=invalid-pose ' "$fixture/$mode.device.txt" ;;
+      pose-conflict) grep -q 'mode=conflicting-mode ' "$fixture/$mode.device.txt" ;;
+    esac
   fi
 done
 echo "Live HMD without history, stale pose, loss and conflicting mode checks passed."

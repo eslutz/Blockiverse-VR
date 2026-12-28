@@ -57,3 +57,31 @@ delivery materially worsens. Keep strict and precision-aware counts in the
 report alongside compositor repeats. A matched soft-shadow cost above
 0.5 ms warrants review of caster complexity. Stop after local technical
 review. No publication or release is authorized.
+
+## Local candidate fc329389
+
+The installed Review APK has SHA-256
+`760bd5583d2c491493e1d7cd82850d6c670a02958f87eb4c151b6e7eb1c90281`.
+The Alpha and private pilot hashes were unchanged. See the local
+`Review-fc329389` evidence folder for `Review.md`, `VillageCalls/index.html`,
+the signed package receipt, raw timing files, profiler summaries and test XML.
+
+| Scope | Evidence |
+|---|---|
+| Integrated implementation before the final art, sound and shadow work, `8854b98a` | 3,162 EditMode, 515 PlayMode and 155 Meta XR Simulator passes. Eight superseded cases mapped to ten replacements. |
+| Current creature and lighting checks | 116 EditMode, 112 PlayMode on Meta XR Simulator, 30 model and 23 audio checks passed. The focused suites overlap earlier coverage. |
+| Motion and recordings | Confirmed the same 175 WAVs, 60 changed hostile pose strips, and 120 pairwise take comparisons with a fixed test envelope. Inspected Veilpaw 3–5. Each mouth opens behind the canines. No human trials are active. |
+| Quest 3, seed 6401, three walking legs and three sprint legs | 71.85–72.00 app FPS, at most 0.65% late after accounting for timer precision, zero missing terrain columns. Walking repeats totaled 30 against 39 on `0ec6dee5`. Sprinting totaled 79 against 80. The first and third sprint legs rose individually. |
+| Four fixed views | No repeated frames. At GPU level 4 and 545 MHz the soft setting added 0.415 ms at the shore and 0.600 ms at camp. Small sample counts and changing animal visibility limit attribution. |
+
+The camp cost is 0.100 ms above target. Both modes use the same 30 m range,
+one 1024 map and at most four nearby NPC casters. Investigate unnecessary
+local shadow sampling for unlit surfaces before reducing coverage. The
+solar clock and sun movement are unchanged. The earlier 64-actor daylight
+stress case also exceeded its 0.5 ms objective at 0.559 ms p95.
+
+The first integrated-session startup stopped before launch when tracking
+was unavailable. Normal sensing was verified after exit. Preserve the
+interrupted receipt. The remaining hardware check is the integrated session
+under a fresh label, followed by the comparison against the retained ten
+scenarios. Worn acceptance remains open.

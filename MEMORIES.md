@@ -69,6 +69,11 @@ up to 30 seconds for the first system screen to clear **on its own** when acquir
 dormant map. Default behavior stops on a prompt. Never dismiss a prompt, retry an
 interrupted route automatically or launch without confirmed tracking. A later
 prompt, movement, tracking loss, suspension or focus loss stops the capture.
+Preflight records tracking classifications in the run’s `.device.txt` file.
+Keep each stopped receipt. Use a fresh label for any later authorized start.
+Do not restart a completed batch to fill in a different one. See the latest
+[local Review evidence](docs/testing/walkthrough-final.md#local-candidate-fc329389)
+for the creature audition, paused human reactions and outstanding checks.
 Verify `hzdb --device "$SERIAL" device proximity status` reports normal behavior after
 every exit. Require a fresh, complete ten-scenario receipt with the matching build and
 run, `presenceOverridden=true` and zero startup pauses. Keep desk results separate
