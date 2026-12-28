@@ -841,6 +841,16 @@ namespace Blockiverse.Tests.PlayMode
                 .Where(s => s.clip == clip && s.spatialBlend == 1f).ToArray();
             Assert.That(emitters.Length, Is.EqualTo(2));
             var dry = emitters.Select(s => s.volume).ToArray();
+            var contact = NpcContactBody.Attach(host.transform);
+            var proxy = contact.GetComponent<CapsuleCollider>();
+            proxy.radius = .45f;
+            proxy.height = 1.8f;
+            contact.transform.position = origin + Vector3.forward * 2.1f;
+            Physics.SyncTransforms();
+            yield return new WaitForSecondsRealtime(.55f);
+            for (int i = 0; i < emitters.Length; ++i)
+                Assert.That(emitters[i].volume, Is.EqualTo(dry[i]).Within(.001f), "Passersby must not muffle audio.");
+            // Leave the actor between the source and the wall for the next assertion.
             var door = host.AddComponent<BoxCollider>();
             door.gameObject.layer = BlockiverseProject.InteractionLayerIndex;
             door.center = origin + Vector3.forward * 1.5f;

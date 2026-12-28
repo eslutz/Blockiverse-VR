@@ -115,10 +115,27 @@ namespace Blockiverse.Gameplay
             return 1f;
         }
 
+        // Actor contact proxies share the terrain layer for physics and
+        // teleport. Keep the nearest structural hit even behind a crowd.
+        static readonly RaycastHit[] hits = new RaycastHit[96];
         static float Probe(VoxelWorld world, Vector3 source, Vector3 ear)
         {
-            if (!Physics.Linecast(source, ear, out var hit,
-                BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore)) return 0f;
+            Vector3 delta = ear - source;
+            float length = delta.magnitude;
+            if (length < .001f) return 0f;
+            int count = Physics.RaycastNonAlloc(source, delta / length, hits, length,
+                BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore);
+            float closest = float.PositiveInfinity;
+            RaycastHit hit = default;
+            for (int i = 0; i < count; i++)
+            {
+                if (hits[i].distance >= closest) continue;
+                Collider collider = hits[i].collider;
+                if (collider is CharacterController || collider.TryGetComponent<NpcContactBody>(out _)) continue;
+                closest = hits[i].distance;
+                hit = hits[i];
+            }
+            if (float.IsPositiveInfinity(closest)) return 0f;
             if (world == null) return 1f;
             Vector3 p = hit.point - hit.normal * .025f;
             var cell = new BlockPosition(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Mathf.FloorToInt(p.z));
