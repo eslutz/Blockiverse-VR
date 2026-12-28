@@ -446,6 +446,75 @@ namespace Blockiverse.Tests.Networking.EditMode
             }
         }
 
+        [Test]
+        public void PendingSnapshotReplaysLongContiguousRunOnceAndHoldsFutureEditsUntilGapCloses()
+        {
+            var root = new GameObject("Snapshot live edits");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(width: 6, height: 4, depth: 6,
+                    chunkSize: 2, seed: 47, groundHeight: 1);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    world, CreativeWorldGenerationPreset.FlatCreative));
+                var sync = root.AddComponent<MultiplayerChunkAuthoritySync>();
+                sync.Configure(null, manager);
+
+                // Hold generation open deterministically, without scheduling a worker or a network session.
+                const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                var type = typeof(MultiplayerChunkAuthoritySync);
+                var pending = type.GetField("pendingSnapshot", flags);
+                var snapshot = System.Activator.CreateInstance(pending.FieldType, nonPublic: true);
+                const uint baseline = 11;
+                pending.FieldType.GetField("HostDeltaSequence").SetValue(snapshot, baseline);
+                pending.SetValue(sync, snapshot);
+                var buffer = type.GetMethod("BufferChunkDeltaMessage", flags);
+                var messageType = buffer.GetParameters()[0].ParameterType;
+                var cell = new BlockPosition(2, 1, 2);
+                var chunk = ChunkCoordinate.FromBlockPosition(cell, world.ChunkSize);
+                object[] Message(uint index)
+                {
+                    BlockId before = index == 1 ? BlockRegistry.Air :
+                        index % 2 == 0 ? BlockRegistry.Graystone : BlockRegistry.WorkPlank;
+                    BlockId after = index % 2 == 0 ? BlockRegistry.WorkPlank : BlockRegistry.Graystone;
+                    var delta = new ChunkDelta(baseline + index, chunk, new BlockChange(cell, before, after));
+                    return new[] { System.Activator.CreateInstance(messageType, 0UL, 0u, delta) };
+                }
+
+                const uint count = MultiplayerChunkAuthoritySync.MaxBufferedChunkDeltas + 1;
+                for (uint i = 1; i <= count; i++)
+                    buffer.Invoke(sync, Message(i));
+                buffer.Invoke(sync, Message(count + 3));
+                buffer.Invoke(sync, Message(count + 2));
+                buffer.Invoke(sync, Message(count + 2));
+                Assert.That(sync.Diagnostics.AppliedChunkDeltaCount, Is.Zero);
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Air));
+
+                // Finalization installs the snapshot's baseline before replaying live edits.
+                pending.SetValue(sync, null);
+                type.GetProperty("LastAppliedChunkDeltaSequence", flags).SetValue(sync, baseline);
+                FinishGeneration(sync);
+                Assert.That(sync.HasHostGenerationSnapshotForSession, Is.True);
+                Assert.That(sync.Diagnostics.LastAppliedChunkDeltaSequence, Is.EqualTo(baseline + count));
+                Assert.That(sync.Diagnostics.AppliedChunkDeltaCount, Is.EqualTo(count));
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Graystone));
+
+                type.GetMethod("ApplyChunkDeltaMessageOrBuffer", flags).Invoke(sync, Message(count + 1));
+                type.GetMethod("ApplyBufferedChunkDeltas", flags).Invoke(sync, null);
+                Assert.That(sync.Diagnostics.LastAppliedChunkDeltaSequence, Is.EqualTo(baseline + count + 3));
+                Assert.That(sync.Diagnostics.AppliedChunkDeltaCount, Is.EqualTo(count + 3));
+                Assert.That(sync.Diagnostics.AppliedRemoteDeltaCount, Is.EqualTo(count + 3));
+                Assert.That(sync.Diagnostics.IgnoredOutOfOrderChunkDeltaCount, Is.Zero);
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.WorkPlank));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
         static Material CreateBlockAtlasMaterial(out Texture2D atlasTexture)
         {
             atlasTexture = new Texture2D(

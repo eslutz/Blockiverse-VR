@@ -196,6 +196,9 @@ namespace Blockiverse.Networking
         readonly PerClientRequestRateLimiter hostResyncRateLimiter =
             new(HostResyncRateLimitMaxRequests, HostResyncRateLimitWindowSeconds);
         readonly List<PendingChunkDeltaMessage> bufferedChunkDeltas = new();
+        // Reliable edits following a snapshot can arrive while its world is still generating.
+        // This ordered run has no sequence gap. Bound it to one host log of live changes.
+        readonly List<PendingChunkDeltaMessage> snapshotEdits = new();
         // Reused by SendToRemoteClients so each broadcast avoids a per-delta list allocation.
         readonly List<ulong> remoteClientIdsScratch = new();
         readonly ChunkDeltaLog chunkDeltaLog = new();
@@ -998,6 +1001,7 @@ namespace Blockiverse.Networking
 
             hasHostGenerationSnapshotForSession = false;
             pendingEnvironment = null;
+            snapshotEdits.Clear();
             pendingSnapshot = new PendingWorldSnapshot
             {
                 Preset = header.GenerationPreset,
@@ -1357,6 +1361,7 @@ namespace Blockiverse.Networking
             pendingEnvironment = null;
             needsSimulationResync = false;
             bufferedChunkDeltas.Clear();
+            snapshotEdits.Clear();
             LastAppliedChunkDeltaSequence = 0;
             chunkDeltaGapTimer = 0.0f;
         }
@@ -1826,6 +1831,9 @@ namespace Blockiverse.Networking
                 if (!ApplyEnvironmentSnapshot(snapshot))
                     return;
             }
+            foreach (PendingChunkDeltaMessage edit in snapshotEdits)
+                ApplyChunkDeltaMessageOrBuffer(edit);
+            snapshotEdits.Clear();
             ApplyBufferedChunkDeltas();
             hasHostGenerationSnapshotForSession = true;
         }
@@ -2015,6 +2023,20 @@ namespace Blockiverse.Networking
 
         void BufferChunkDeltaMessage(PendingChunkDeltaMessage message)
         {
+            if (pendingSnapshot != null)
+            {
+                int count = snapshotEdits.Count;
+                uint last = count == 0 ? pendingSnapshot.HostDeltaSequence : snapshotEdits[count - 1].Delta.SequenceId;
+                if (message.Delta.SequenceId == NextChunkDeltaSequence(last))
+                {
+                    if (count >= ChunkDeltaLog.MaxRetainedDeltas)
+                        RequestWorldResync();
+                    else
+                        snapshotEdits.Add(message);
+                    return;
+                }
+            }
+
             for (int index = 0; index < bufferedChunkDeltas.Count; index++)
             {
                 if (bufferedChunkDeltas[index].Delta.SequenceId == message.Delta.SequenceId)
