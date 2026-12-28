@@ -46,13 +46,31 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(wrist.IsWristMenuOpen, Is.False);
             Assert.That(wrist.GetComponent<Collider>().enabled, Is.False, "The hidden wrist cannot catch a world ray.");
 
-            // Glance at the other wrist, then put it down. The surface must stay put.
+            // Looking reveals only the wrist button. Use the other tracked
+            // hand's real interactor to open the stationary panel.
+            // Cover both an already active pointer and a consumed handoff.
+            if (player.PressingHand == Role.Left) yield return AcquirePointer(OtherHand(player, other));
+            var initialPointer = rig.PointerHand;
             float side = player.PressingHand == Role.Left ? 1 : -1;
             var glance = head.position + forward * new Vector3(.05f * side, -.08f, .51f);
             var rotation = Quaternion.LookRotation(glance - head.position) * Quaternion.Euler(-50, 0, 0);
             InputState.Change(other.devicePosition, space.InverseTransformPoint(glance));
             InputState.Change(other.deviceRotation, Quaternion.Inverse(space.rotation) * rotation);
-            yield return Until(() => wrist.IsWristMenuOpen, () => "the other wrist to open on a deliberate glance");
+            var launch = wrist.Root.Q<Button>("bv-wrist-launch");
+            var wristBox = wrist.GetComponent<BoxCollider>();
+            Assert.That(launch, Is.Not.Null);
+            yield return Until(() => wristBox.enabled && launch.resolvedStyle.display == DisplayStyle.Flex &&
+                launch.layout.width > 0f, () => "a clickable wrist button after a deliberate glance");
+            Assert.That(wrist.IsWristMenuOpen, Is.False);
+            Assert.That(rig.PointerHand, Is.EqualTo(initialPointer));
+            Assert.That(wristBox.size.x, Is.EqualTo(.56f).Within(.02f));
+            Assert.That(wristBox.size.y, Is.EqualTo(.56f).Within(.02f));
+            yield return AcquirePointer(player);
+            Assert.That(wristBox.enabled && !wrist.IsWristMenuOpen, Is.True,
+                "Switching pointers must leave the button visible without activating it.");
+            yield return PointAndClick(player, wrist, launch, checkGrip: true);
+            yield return Until(() => wrist.IsWristMenuOpen, () => "selection to open the wrist menu");
+            Assert.That(launch.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
             var still = wrist.transform.position;
             InputState.Change(other.devicePosition, space.InverseTransformPoint(idle));
             InputState.Change(other.deviceRotation, Quaternion.Euler(0, 180, 0));
@@ -65,7 +83,6 @@ namespace Blockiverse.Tests.PlayMode
             // The ray passes through the status band to the world, even though
             // the same controller can select the controls directly below it.
             var status = wrist.Root.Q("bv-status-band");
-            var wristBox = wrist.GetComponent<BoxCollider>();
             var from = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
             yield return Aim(player, from, (CentreInWorld(wrist, status) - from).normalized);
             Assert.That(player.Ray.TryGetCurrent3DRaycastHit(out var top) && top.collider == wristBox, Is.False);

@@ -138,7 +138,8 @@ namespace Blockiverse.VR
                 if (avatarInput != null)
                 {
                     var curl = HeldItemGeometry.FingerCurl(tracked && anchor != null ? id : null, out var block);
-                    avatarInput.SetHeldGrip(role == BlockiverseControllerRole.Left, curl, block);
+                    avatarInput.SetHeldGrip(role == BlockiverseControllerRole.Left, curl, block,
+                        relax: tracked && anchor != null && string.IsNullOrEmpty(id));
                 }
                 view.Show(id, anchor != null ? anchor.transform : null, tracked);
                 view.UpdateLightGrip();

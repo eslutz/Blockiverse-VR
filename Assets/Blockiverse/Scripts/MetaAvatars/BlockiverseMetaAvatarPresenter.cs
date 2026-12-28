@@ -17,12 +17,13 @@ namespace Blockiverse.MetaAvatars
         [SerializeField] string lastFallbackReason = "Meta avatar provider is not configured.";
 
         BlockiverseXriAvatarInputManager poses;
-        public void SetHeldGrip(bool left, float curl, bool block = false)
+        public void SetHeldGrip(bool left, float curl, bool block = false, bool relax = false)
         {
+            if (!isActiveAndEnabled) return;
             if (poses == null) poses = GetComponent<BlockiverseXriAvatarInputManager>();
             if (poses == null) return;
             poses.SetHeldGrip(left, curl);
-            if (poses.LocalEntity != null) poses.LocalEntity.SetBlockGrasp(left, block && curl > 0);
+            if (poses.LocalEntity != null) poses.LocalEntity.SetBlockGrasp(left, block && curl > 0, relax);
         }
 
         IBlockiverseMetaAvatarProvider provider;
@@ -64,6 +65,16 @@ namespace Blockiverse.MetaAvatars
         void OnDisable()
         {
             retainLocalUntil = 0;
+            if (poses != null)
+            {
+                poses.SetHeldGrip(true, 0);
+                poses.SetHeldGrip(false, 0);
+                if (poses.LocalEntity != null)
+                {
+                    poses.LocalEntity.SetBlockGrasp(true, false, false);
+                    poses.LocalEntity.SetBlockGrasp(false, false, false);
+                }
+            }
             LiveProvider?.SetEntityVisible(false);
             if (fallbackRig != null && fallbackRig.isActiveAndEnabled)
                 fallbackRig.SetMetaAvatarAvailable(false);

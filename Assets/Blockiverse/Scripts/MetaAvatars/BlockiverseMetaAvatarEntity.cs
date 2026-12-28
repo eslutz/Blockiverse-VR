@@ -39,14 +39,14 @@ namespace Blockiverse.MetaAvatars
         [SerializeField] OvrAvatarCustomHandPose leftBlockPose, rightBlockPose;
         BlockGrasp leftGrasp, rightGrasp;
 
-        internal void SetBlockGrasp(bool left, bool holding)
+        internal void SetBlockGrasp(bool left, bool holding, bool relax)
         {
             var pose = left ? leftBlockPose : rightBlockPose;
             if (pose == null || configuredMode != MetaAvatarPresentationMode.LocalFirstPerson) return;
-            bool available = IsCreated && !IsApplyingModels &&
+            bool available = isActiveAndEnabled && IsCreated && !IsApplyingModels && HasJoints &&
                 CurrentState is AvatarState.UserAvatar or AvatarState.FastLoad or AvatarState.DefaultAvatar;
-            if (left) leftGrasp.Set(pose, true, available && holding, CurrentState);
-            else rightGrasp.Set(pose, false, available && holding, CurrentState);
+            ref var grasp = ref (left ? ref leftGrasp : ref rightGrasp);
+            grasp.Set(pose, left, available && holding, available && relax, CurrentState, Time.unscaledDeltaTime);
         }
         AvatarLOD localLod;
         Shader errorShader;

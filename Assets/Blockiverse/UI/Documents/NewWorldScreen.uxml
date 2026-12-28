@@ -10,7 +10,7 @@
 
         <engine:ScrollView name="bv-content" class="hs-screen__content" mode="Vertical">
             <engine:VisualElement name="bv-row-name" class="nw-row" picking-mode="Ignore">
-                <engine:Label name="bv-name-label" text="World Name" picking-mode="Ignore" class="hs-body nw-row__name">
+                <engine:Label name="bv-name-label" text="World Name" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
                     <Bindings>
                         <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.name" />
                     </Bindings>
@@ -18,7 +18,7 @@
                 <engine:TextField name="bv-name-field" class="hs-field nw-row__field" />
             </engine:VisualElement>
             <engine:VisualElement name="bv-row-game-mode" class="nw-row" picking-mode="Ignore">
-                <engine:Label name="bv-game-mode-label" text="Game Mode" picking-mode="Ignore" class="hs-body nw-row__name">
+                <engine:Label name="bv-game-mode-label" text="Game Mode" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
                     <Bindings>
                         <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.game_mode" />
                     </Bindings>
@@ -30,7 +30,7 @@
             <engine:Button name="bv-more" class="hs-button nw-toggle" />
             <engine:VisualElement name="bv-options" picking-mode="Ignore" style="display: none;">
                 <engine:VisualElement name="bv-row-seed" class="nw-row" picking-mode="Ignore">
-                    <engine:Label name="bv-seed-label" text="Seed" picking-mode="Ignore" class="hs-body nw-row__name">
+                    <engine:Label name="bv-seed-label" text="Seed" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.seed" />
                         </Bindings>
@@ -38,7 +38,7 @@
                     <engine:TextField name="bv-seed-field" class="hs-field nw-row__field hs-figures" />
                 </engine:VisualElement>
                 <engine:VisualElement name="bv-row-difficulty" class="nw-row" picking-mode="Ignore">
-                    <engine:Label name="bv-difficulty-label" text="Difficulty" picking-mode="Ignore" class="hs-body nw-row__name">
+                    <engine:Label name="bv-difficulty-label" text="Difficulty" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.difficulty" />
                         </Bindings>
@@ -49,7 +49,7 @@
                 </engine:VisualElement>
 
                 <engine:VisualElement name="bv-row-world-preset" class="nw-row" picking-mode="Ignore">
-                    <engine:Label name="bv-world-preset-label" text="World Preset" picking-mode="Ignore" class="hs-body nw-row__name">
+                    <engine:Label name="bv-world-preset-label" text="World Preset" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.preset" />
                         </Bindings>
@@ -60,7 +60,7 @@
                 </engine:VisualElement>
 
                 <engine:VisualElement name="bv-row-texture-set" class="nw-row" picking-mode="Ignore">
-                    <engine:Label name="bv-texture-set-label" text="Texture Set" picking-mode="Ignore" class="hs-body nw-row__name">
+                    <engine:Label name="bv-texture-set-label" text="Texture Set" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.texture_set" />
                         </Bindings>

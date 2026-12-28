@@ -4,50 +4,75 @@ using Bone = OvrAvatarHandJointType.HandJointType;
 
 namespace Blockiverse.MetaAvatars
 {
-    // Static SDK pose. Only the local avatar owns these joints. Never rotate the SDK's
+    // Only the local avatar owns these pose joints. Never rotate the SDK's
     // monitored skeleton, the input device or the shared object to fake finger contact.
     public struct BlockGrasp
     {
-        bool prepared;
+        public const float BlendSeconds = .125f;
+        (Transform joint, Quaternion closed)[] fingers;
+        float progress;
         bool applied;
+        bool settling;
         OvrAvatarEntity.AvatarState model;
 
-        public void Set(OvrAvatarCustomHandPose pose, bool left, bool hold, OvrAvatarEntity.AvatarState state)
+        // Blend only a deliberate empty-hand release. Loss of tracking, another
+        // item, an unavailable SDK entity or disable must immediately yield control.
+        // Returns whether a pose submission or clear was requested this frame.
+        public bool Set(OvrAvatarCustomHandPose pose, bool left, bool hold, bool relax,
+            OvrAvatarEntity.AvatarState state, float deltaTime)
         {
-            if (!hold)
+            if (!hold && !applied) return false;
+            bool activate = !applied || state != model;
+            if (!activate && hold && progress >= 1 && !settling) return false;
+            float previous = activate ? 0 : progress;
+            float next = !hold && (!relax || activate) ? 0 :
+                Mathf.MoveTowards(previous, hold ? 1f : 0f, Mathf.Max(0, deltaTime) / BlendSeconds);
+            if (!hold && next <= 0)
             {
-                if (applied) pose.ClearHandPose();
-                applied = false;
-                return;
+                pose.ClearHandPose();
+                progress = 0;
+                applied = settling = false;
+                return true;
             }
-            if (applied && state == model) return;
+            if (!activate && next == previous && !settling) return false;
 
-            // The SDK reads skeleton forward in world space, but expects local bone
-            // transforms. Isolate from rig yaw and scale for the synchronous upload.
+            // Meta reads bind direction in world space and pose in local space.
+            // Isolate only the bind from rig yaw and scale. Steady grips cost
+            // no uploads, and the transition reuses the same fifteen joints.
             Transform wrist = pose._handPose.transform;
-            var owner = wrist.parent;
-            wrist.SetParent(null, false);
-            try
+            if (activate)
             {
-                if (!prepared)
+                var owner = wrist.parent;
+                wrist.SetParent(null, false);
+                try
                 {
-                    Prepare(pose, left);
-                    prepared = true;
+                    fingers ??= Prepare(pose, left).fingers;
+                    pose.SetHandSkeleton();
                 }
-                pose.UpdateHandPose();
-                applied = true;
-                model = state;
+                finally
+                {
+                    wrist.SetParent(owner, false);
+                }
             }
-            finally
-            {
-                wrist.SetParent(owner, false);
-            }
+            // A relaxed hand has a slight natural curl. These phalanges all
+            // have identity bind rotations relative to their own parent.
+            float weight = Mathf.SmoothStep(.15f, 1f, next);
+            foreach (var (joint, closed) in fingers)
+                joint.localRotation = Quaternion.Slerp(Quaternion.identity, closed, weight);
+            pose.UpdateHandPose();
+            // The SDK exposes no success result. Submit the final shape on
+            // one more sample even if the first frame took the whole interval.
+            settling = next >= 1 && previous < 1;
+            progress = next;
+            applied = true;
+            model = state;
+            return true;
         }
 
         // Use Meta's wrist-rooted hand convention: right fingers along +X, thumb
         // towards +Z, curl towards -Y. The left hand inverts all three rest axes.
         // Initialize saves the open bind pose before we close around the held cube.
-        public static void Prepare(OvrAvatarCustomHandPose pose, bool left)
+        public static BlockGrasp Prepare(OvrAvatarCustomHandPose pose, bool left)
         {
             var root = pose._handPose.transform;
             float mirror = left ? -1f : 1f;
@@ -103,6 +128,14 @@ namespace Blockiverse.MetaAvatars
             Curl(Bone.MiddleProximal, 38, 54, 44);
             Curl(Bone.RingProximal, 43, 54, 40);
             Curl(Bone.PinkyProximal, 49, 50, 36);
+
+            var grasp = new BlockGrasp { fingers = new (Transform, Quaternion)[15] };
+            int index = 0;
+            // Wrist and the five spread / opposition bases keep their bind rotations.
+            for (int start = (int)Bone.ThumbMeta; start < joints.Length; start += 4)
+            for (int i = start; i < start + 3; ++i)
+                grasp.fingers[index++] = (joints[i], joints[i].localRotation);
+            return grasp;
         }
     }
 }
