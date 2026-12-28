@@ -89,7 +89,7 @@ def main():
         ),
         "",
         (
-            "Music, classic block cues, the bandage, the snow gusts, the quench hiss, falling liquids and the Field Journal interactions "
+            "Music, classic block cues, the bandage, the snow gusts, the quench hiss, falling liquids, Field Journal interactions and incidental village calls "
             "are project originals under the [repository license](../../LICENSE.md). "
             "Apart from the fire recordings below, other cues are edited from licensed third-party "
             "recordings by `scripts/audio/build-audio-assets.py`, driven by "
@@ -175,6 +175,32 @@ def main():
     for cue, (variant, key, trigger) in JOURNAL.items():
         length, channels = clip_info(cue)
         lines.append(f"| `{cue}` | {trigger} | `{variant}/{key}` | {length} | {channels} |")
+    with open(os.path.join(AUDIO_DIR, "Resources", "VillageCalls.json"), encoding="utf-8") as handle:
+        village = json.load(handle)
+
+    lines += [
+        "",
+        "## Village voices and wildlife",
+        "",
+        "Original, under the [repository license](../../LICENSE.md). "
+        "See [cast, timing and audition](ambient-calls.md). "
+        "All clips use mono 24 kHz PCM. The last digit is the take number.",
+        "",
+        "| File under `Resources/VillageCalls` | Trigger | Seconds | Source |",
+        "|---|---|---:|---|",
+    ]
+    for row in village["rows"]:
+        root = row["key"].rsplit("_", 1)[0]
+        if root == "breath":
+            role = "Resting land animal"
+        elif root[-1].isdigit():
+            name, profile = root.rsplit("_", 1)
+            role = f"Human {name}, voice {profile}"
+        else:
+            role = root.replace("_", " ").title() + " activity"
+        seconds = row["samples"] / village["rate"]
+        lines.append(f"| `{row['key']}.wav` | {role} | {seconds:.3f} | `ambient_calls.py` |")
+
     lines += ["", "## Licensed effects", ""]
 
     lines += [
@@ -256,7 +282,10 @@ def main():
         "# 6. Field Journal synthesis only. Tested with NumPy 2.5.5 in an isolated environment.",
         "python3 scripts/audio/generate-journal.py",
         "python3 scripts/audio/generate-journal.py --check",
-        "# 7. Validate all committed WAVs without NumPy and refresh the provenance table.",
+        "# 7. Village and wildlife synthesis only. Standard Python, no external inputs.",
+        "python3 scripts/audio/ambient_calls.py --bake",
+        "python3 scripts/audio/ambient_calls.py --check",
+        "# 8. Validate all committed WAVs without NumPy and refresh the provenance table.",
         "python3 scripts/audio/validate-audio-assets.py",
         "python3 scripts/audio/make-audio-docs.py",
         "```",

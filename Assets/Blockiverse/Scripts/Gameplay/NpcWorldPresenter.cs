@@ -19,6 +19,7 @@ namespace Blockiverse.Gameplay
             public int lod;
             public float refreshLightAt;
             public bool audible;
+            public NpcSoundscape.Incidental incidental;
             public bool casting;
             public float sky;
             public float nextPose, posedAt;
@@ -51,6 +52,8 @@ namespace Blockiverse.Gameplay
         Camera viewer;
         Material markerMaterial;
         NpcSoundscape audioField;
+        public (NpcKind Kind, string Text, float Progress) Caption =>
+            speaker == 0 && audioField != null ? audioField.AmbientCaption : Speech;
         NpcWaymarks marks;
         GardenPresentation gardens;
         NpcContactShadows shadows;
@@ -64,6 +67,15 @@ namespace Blockiverse.Gameplay
         float clock;
 
         public int VisibleCount => actors.Count;
+        public int ShadowCasterCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var actor in actors.Values) if (actor.casting) count++;
+                return count;
+            }
+        }
 
         public bool TryAimAtSite(Ray ray, float limit, out UseVerb action, out BlockPosition cell, out Vector3 point)
         {
@@ -179,7 +191,12 @@ namespace Blockiverse.Gameplay
                     if (actor.attentionFrame == Time.frameCount && mood.HasValue)
                         actor.rig.Attend(actor.state.Kind, viewer.transform.position, clock, clock - actor.attentionStart,
                             mood.Value, actor.hearing, actor.thinking, poseDelta);
-                    else actor.rig.PoseBody(clock, poseDelta, mood);
+                    else
+                    {
+                        actor.rig.PoseBody(clock, poseDelta, mood);
+                        if (actor.audible && audioField != null)
+                            audioField.AnimateCall(entry.Key, actor.rig);
+                    }
                     // Preserve fractional cadence through ordinary frame jitter.
                     actor.nextPose = actor.nextPose > 0 && actor.nextPose + interval > clock
                         ? actor.nextPose + interval : clock + interval;
@@ -278,9 +295,10 @@ namespace Blockiverse.Gameplay
                 // mesh. A known actor that fails is left unsampled and recycled below.
                 var model = ResolveModel(state.Kind, state.Variant, lod, sample);
                 if (model == null) continue;
-                if (known && actor.state.Kind != state.Kind && actor.audible)
+                if (known && actor.state.Kind != state.Kind)
                 {
-                    if (audioField != null) audioField.Silence(state.Id);
+                    if (actor.audible && audioField != null) audioField.Silence(state.Id);
+                    actor.incidental = default;
                     actor.audible = false;
                 }
                 if (!known)
@@ -292,6 +310,7 @@ namespace Blockiverse.Gameplay
                     actor.posedAt = clock;
                     actor.audible = false;
                     actor.state = default;
+                    actor.incidental = default;
                     actors.Add(state.Id, actor);
                 }
                 if (!known || actor.state.Id != state.Id || actor.lod != lod || actor.state.Kind != state.Kind ||
@@ -302,7 +321,6 @@ namespace Blockiverse.Gameplay
                     // SetModel returns the joints to the bind pose. Pose on this frame.
                     actor.nextPose = 0;
                 }
-                if (!state.Kind.Named())
                 {
                     float radius = NpcSoundscape.ReactionRange(state.Kind, state.Action);
                     bool audible = d < radius * radius;
@@ -313,6 +331,8 @@ namespace Blockiverse.Gameplay
                         source.y = state.Feet.Y + NpcCatalog.Get(state.Kind).Height *
                             (state.Kind.Worker() && state.Action == NpcAction.Warn ? .91f : .57f);
                         audioField.React(state, source, !actor.audible || actor.state.Action != state.Action);
+                        if (speaker == 0 && actor.attentionFrame < Time.frameCount - 1)
+                            audioField.Consider(state, source, d, ref actor.incidental);
                     }
                     else if (actor.audible && audioField != null) audioField.Silence(state.Id);
                     actor.audible = audible;

@@ -75,7 +75,7 @@ namespace Blockiverse.UI
                 captionWorld.Presentation is BlockiverseWorldPresentation visual && visual != null)
                 presenter = visual.GetComponent<NpcWorldPresenter>();
             int size = mix != null ? mix.CaptionPercent : 100;
-            var speech = presenter != null ? presenter.Speech : default;
+            var speech = presenter != null ? presenter.Caption : default;
             if (lastUtterance != speech.Text || lastSpeaker != speech.Kind)
             {
                 lastUtterance = speech.Text;

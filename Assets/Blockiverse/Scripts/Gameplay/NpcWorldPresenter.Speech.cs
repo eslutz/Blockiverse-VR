@@ -126,6 +126,7 @@ namespace Blockiverse.Gameplay
             StopLine();
             SpeechUnavailable = false;
             if (file != null) PrepareSpeech(kind);
+            audioField?.InterruptAmbient();
             speaker = id;
             speakerKind = kind;
             expression = mood;

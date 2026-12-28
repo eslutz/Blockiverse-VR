@@ -4,7 +4,7 @@
 
 Every sound in Blockiverse VR, what triggers it, where it came from, and under what license. This is the provenance record required by [`voxel_audio_vfx_ruleset.md`](../rulesets/voxel_audio_vfx_ruleset.md) §7 — a committed cue with no row here fails `scripts/audio/validate-audio-assets.py`.
 
-Music, classic block cues, the bandage, the snow gusts, the quench hiss, falling liquids and the Field Journal interactions are project originals under the [repository license](../../LICENSE.md). Apart from the fire recordings below, other cues are edited from licensed third-party recordings by `scripts/audio/build-audio-assets.py`, driven by `scripts/audio/audio-manifest.json`. Raw source bundles are staged outside the repository and are never committed.
+Music, classic block cues, the bandage, the snow gusts, the quench hiss, falling liquids, Field Journal interactions and incidental village calls are project originals under the [repository license](../../LICENSE.md). Apart from the fire recordings below, other cues are edited from licensed third-party recordings by `scripts/audio/build-audio-assets.py`, driven by `scripts/audio/audio-manifest.json`. Raw source bundles are staged outside the repository and are never committed.
 
 ## Sources
 
@@ -75,6 +75,8 @@ family has three takes. Unity keeps their relative levels on import.
 | `ui_swap` | Move, exchange, transfer or drop a stack | `A/swap` | 0.14s | mono |
 | `ui_pin` | Pin or replace a recipe | `A/pin` | 0.14s | mono |
 | `ui_unpin` | Remove a recipe pin | `A/unpin` | 0.13s | mono |
+| `listen_start` | A held press starts recording | `A/listen_start` | 0.15s | mono |
+| `listen_stop` | Recording has stopped | `A/listen_stop` | 0.15s | mono |
 | `wrist_open` | Set down the wrist menu | `A/wrist` | 0.16s | mono |
 | `vital_half` | Health, food, water or stamina falls to half | `A/half` | 0.29s | mono |
 | `vital_quarter` | Health, food, water or stamina falls to a quarter | `A/quarter` | 0.41s | mono |
@@ -98,6 +100,277 @@ family has three takes. Unity keeps their relative levels on import.
 | `tool_hit_stone_01` | Tool contact with stone material, take 1 | `World/tool_hit_stone_01` | 0.17s | mono |
 | `tool_hit_stone_02` | Tool contact with stone material, take 2 | `World/tool_hit_stone_02` | 0.17s | mono |
 | `tool_hit_stone_03` | Tool contact with stone material, take 3 | `World/tool_hit_stone_03` | 0.17s | mono |
+
+## Village voices and wildlife
+
+Original, under the [repository license](../../LICENSE.md). See [cast, timing and audition](ambient-calls.md). All clips use mono 24 kHz PCM. The last digit is the take number.
+
+| File under `Resources/VillageCalls` | Trigger | Seconds | Source |
+|---|---|---:|---|
+| `breath_0.wav` | Resting land animal | 1.604 | `ambient_calls.py` |
+| `breath_1.wav` | Resting land animal | 1.649 | `ambient_calls.py` |
+| `breath_2.wav` | Resting land animal | 1.694 | `ambient_calls.py` |
+| `tuftback_0.wav` | Tuftback activity | 0.765 | `ambient_calls.py` |
+| `tuftback_1.wav` | Tuftback activity | 0.649 | `ambient_calls.py` |
+| `tuftback_2.wav` | Tuftback activity | 0.525 | `ambient_calls.py` |
+| `chimehorn_0.wav` | Chimehorn activity | 0.726 | `ambient_calls.py` |
+| `chimehorn_1.wav` | Chimehorn activity | 0.626 | `ambient_calls.py` |
+| `chimehorn_2.wav` | Chimehorn activity | 0.496 | `ambient_calls.py` |
+| `ironcrest_ibex_0.wav` | Ironcrest Ibex activity | 0.726 | `ambient_calls.py` |
+| `ironcrest_ibex_1.wav` | Ironcrest Ibex activity | 0.626 | `ambient_calls.py` |
+| `ironcrest_ibex_2.wav` | Ironcrest Ibex activity | 0.496 | `ambient_calls.py` |
+| `brambleback_0.wav` | Brambleback activity | 0.726 | `ambient_calls.py` |
+| `brambleback_1.wav` | Brambleback activity | 0.626 | `ambient_calls.py` |
+| `brambleback_2.wav` | Brambleback activity | 0.496 | `ambient_calls.py` |
+| `sunpelt_0.wav` | Sunpelt activity | 0.726 | `ambient_calls.py` |
+| `sunpelt_1.wav` | Sunpelt activity | 0.626 | `ambient_calls.py` |
+| `sunpelt_2.wav` | Sunpelt activity | 0.496 | `ambient_calls.py` |
+| `frostpad_0.wav` | Frostpad activity | 1.356 | `ambient_calls.py` |
+| `frostpad_1.wav` | Frostpad activity | 0.566 | `ambient_calls.py` |
+| `frostpad_2.wav` | Frostpad activity | 0.496 | `ambient_calls.py` |
+| `sailbill_0.wav` | Sailbill activity | 0.276 | `ambient_calls.py` |
+| `sailbill_1.wav` | Sailbill activity | 0.506 | `ambient_calls.py` |
+| `sailbill_2.wav` | Sailbill activity | 0.736 | `ambient_calls.py` |
+| `windcrest_0.wav` | Windcrest activity | 0.419 | `ambient_calls.py` |
+| `windcrest_1.wav` | Windcrest activity | 0.499 | `ambient_calls.py` |
+| `windcrest_2.wav` | Windcrest activity | 0.429 | `ambient_calls.py` |
+| `reedwing_0.wav` | Reedwing activity | 0.419 | `ambient_calls.py` |
+| `reedwing_1.wav` | Reedwing activity | 0.499 | `ambient_calls.py` |
+| `reedwing_2.wav` | Reedwing activity | 0.429 | `ambient_calls.py` |
+| `lantern_swift_0.wav` | Lantern Swift activity | 0.419 | `ambient_calls.py` |
+| `lantern_swift_1.wav` | Lantern Swift activity | 0.499 | `ambient_calls.py` |
+| `lantern_swift_2.wav` | Lantern Swift activity | 0.429 | `ambient_calls.py` |
+| `snowkite_0.wav` | Snowkite activity | 0.419 | `ambient_calls.py` |
+| `snowkite_1.wav` | Snowkite activity | 0.499 | `ambient_calls.py` |
+| `snowkite_2.wav` | Snowkite activity | 0.429 | `ambient_calls.py` |
+| `siftfoot_0.wav` | Siftfoot activity | 0.419 | `ambient_calls.py` |
+| `siftfoot_1.wav` | Siftfoot activity | 0.499 | `ambient_calls.py` |
+| `siftfoot_2.wav` | Siftfoot activity | 0.429 | `ambient_calls.py` |
+| `mossback_hare_0.wav` | Mossback Hare activity | 0.419 | `ambient_calls.py` |
+| `mossback_hare_1.wav` | Mossback Hare activity | 0.499 | `ambient_calls.py` |
+| `mossback_hare_2.wav` | Mossback Hare activity | 0.429 | `ambient_calls.py` |
+| `quartzwing_moth_0.wav` | Quartzwing Moth activity | 0.464 | `ambient_calls.py` |
+| `quartzwing_moth_1.wav` | Quartzwing Moth activity | 0.554 | `ambient_calls.py` |
+| `quartzwing_moth_2.wav` | Quartzwing Moth activity | 0.644 | `ambient_calls.py` |
+| `gloam_snail_0.wav` | Gloam Snail activity | 0.394 | `ambient_calls.py` |
+| `gloam_snail_1.wav` | Gloam Snail activity | 0.479 | `ambient_calls.py` |
+| `gloam_snail_2.wav` | Gloam Snail activity | 0.564 | `ambient_calls.py` |
+| `ribbonfin_0.wav` | Ribbonfin activity | 0.394 | `ambient_calls.py` |
+| `ribbonfin_1.wav` | Ribbonfin activity | 0.479 | `ambient_calls.py` |
+| `ribbonfin_2.wav` | Ribbonfin activity | 0.564 | `ambient_calls.py` |
+| `glass_minnow_0.wav` | Glass Minnow activity | 0.394 | `ambient_calls.py` |
+| `glass_minnow_1.wav` | Glass Minnow activity | 0.479 | `ambient_calls.py` |
+| `glass_minnow_2.wav` | Glass Minnow activity | 0.564 | `ambient_calls.py` |
+| `siltback_terrapin_0.wav` | Siltback Terrapin activity | 0.394 | `ambient_calls.py` |
+| `siltback_terrapin_1.wav` | Siltback Terrapin activity | 0.479 | `ambient_calls.py` |
+| `siltback_terrapin_2.wav` | Siltback Terrapin activity | 0.564 | `ambient_calls.py` |
+| `saltfan_shrimp_0.wav` | Saltfan Shrimp activity | 0.394 | `ambient_calls.py` |
+| `saltfan_shrimp_1.wav` | Saltfan Shrimp activity | 0.479 | `ambient_calls.py` |
+| `saltfan_shrimp_2.wav` | Saltfan Shrimp activity | 0.564 | `ambient_calls.py` |
+| `duskfin_0.wav` | Duskfin activity | 0.394 | `ambient_calls.py` |
+| `duskfin_1.wav` | Duskfin activity | 0.479 | `ambient_calls.py` |
+| `duskfin_2.wav` | Duskfin activity | 0.564 | `ambient_calls.py` |
+| `kelpback_ray_0.wav` | Kelpback Ray activity | 0.394 | `ambient_calls.py` |
+| `kelpback_ray_1.wav` | Kelpback Ray activity | 0.479 | `ambient_calls.py` |
+| `kelpback_ray_2.wav` | Kelpback Ray activity | 0.564 | `ambient_calls.py` |
+| `ponder_0_0.wav` | Human ponder, voice 0 | 0.574 | `ambient_calls.py` |
+| `ponder_0_1.wav` | Human ponder, voice 0 | 0.678 | `ambient_calls.py` |
+| `ponder_0_2.wav` | Human ponder, voice 0 | 0.782 | `ambient_calls.py` |
+| `query_0_0.wav` | Human query, voice 0 | 0.401 | `ambient_calls.py` |
+| `query_0_1.wav` | Human query, voice 0 | 0.473 | `ambient_calls.py` |
+| `query_0_2.wav` | Human query, voice 0 | 0.546 | `ambient_calls.py` |
+| `sigh_0_0.wav` | Human sigh, voice 0 | 1.009 | `ambient_calls.py` |
+| `sigh_0_1.wav` | Human sigh, voice 0 | 1.009 | `ambient_calls.py` |
+| `sigh_0_2.wav` | Human sigh, voice 0 | 1.009 | `ambient_calls.py` |
+| `cough_0_0.wav` | Human cough, voice 0 | 0.371 | `ambient_calls.py` |
+| `cough_0_1.wav` | Human cough, voice 0 | 0.735 | `ambient_calls.py` |
+| `cough_0_2.wav` | Human cough, voice 0 | 0.371 | `ambient_calls.py` |
+| `sneeze_0_0.wav` | Human sneeze, voice 0 | 0.972 | `ambient_calls.py` |
+| `sneeze_0_1.wav` | Human sneeze, voice 0 | 0.972 | `ambient_calls.py` |
+| `sneeze_0_2.wav` | Human sneeze, voice 0 | 0.972 | `ambient_calls.py` |
+| `laugh_0_0.wav` | Human laugh, voice 0 | 0.790 | `ambient_calls.py` |
+| `laugh_0_1.wav` | Human laugh, voice 0 | 1.019 | `ambient_calls.py` |
+| `laugh_0_2.wav` | Human laugh, voice 0 | 1.249 | `ambient_calls.py` |
+| `giggle_0_0.wav` | Human giggle, voice 0 | 0.590 | `ambient_calls.py` |
+| `giggle_0_1.wav` | Human giggle, voice 0 | 0.747 | `ambient_calls.py` |
+| `giggle_0_2.wav` | Human giggle, voice 0 | 0.904 | `ambient_calls.py` |
+| `greet_0_0.wav` | Human greet, voice 0 | 0.585 | `ambient_calls.py` |
+| `greet_0_1.wav` | Human greet, voice 0 | 0.643 | `ambient_calls.py` |
+| `greet_0_2.wav` | Human greet, voice 0 | 0.765 | `ambient_calls.py` |
+| `snore_0_0.wav` | Human snore, voice 0 | 1.851 | `ambient_calls.py` |
+| `snore_0_1.wav` | Human snore, voice 0 | 1.851 | `ambient_calls.py` |
+| `snore_0_2.wav` | Human snore, voice 0 | 1.851 | `ambient_calls.py` |
+| `hum_0_0.wav` | Human hum, voice 0 | 2.059 | `ambient_calls.py` |
+| `hum_0_1.wav` | Human hum, voice 0 | 1.721 | `ambient_calls.py` |
+| `hum_0_2.wav` | Human hum, voice 0 | 2.397 | `ambient_calls.py` |
+| `grunt_0_0.wav` | Human grunt, voice 0 | 0.335 | `ambient_calls.py` |
+| `grunt_0_1.wav` | Human grunt, voice 0 | 0.392 | `ambient_calls.py` |
+| `grunt_0_2.wav` | Human grunt, voice 0 | 0.449 | `ambient_calls.py` |
+| `ponder_1_0.wav` | Human ponder, voice 1 | 0.556 | `ambient_calls.py` |
+| `ponder_1_1.wav` | Human ponder, voice 1 | 0.656 | `ambient_calls.py` |
+| `ponder_1_2.wav` | Human ponder, voice 1 | 0.756 | `ambient_calls.py` |
+| `query_1_0.wav` | Human query, voice 1 | 0.389 | `ambient_calls.py` |
+| `query_1_1.wav` | Human query, voice 1 | 0.459 | `ambient_calls.py` |
+| `query_1_2.wav` | Human query, voice 1 | 0.529 | `ambient_calls.py` |
+| `sigh_1_0.wav` | Human sigh, voice 1 | 0.974 | `ambient_calls.py` |
+| `sigh_1_1.wav` | Human sigh, voice 1 | 0.974 | `ambient_calls.py` |
+| `sigh_1_2.wav` | Human sigh, voice 1 | 0.974 | `ambient_calls.py` |
+| `cough_1_0.wav` | Human cough, voice 1 | 0.361 | `ambient_calls.py` |
+| `cough_1_1.wav` | Human cough, voice 1 | 0.711 | `ambient_calls.py` |
+| `cough_1_2.wav` | Human cough, voice 1 | 0.361 | `ambient_calls.py` |
+| `sneeze_1_0.wav` | Human sneeze, voice 1 | 0.938 | `ambient_calls.py` |
+| `sneeze_1_1.wav` | Human sneeze, voice 1 | 0.938 | `ambient_calls.py` |
+| `sneeze_1_2.wav` | Human sneeze, voice 1 | 0.938 | `ambient_calls.py` |
+| `laugh_1_0.wav` | Human laugh, voice 1 | 0.763 | `ambient_calls.py` |
+| `laugh_1_1.wav` | Human laugh, voice 1 | 0.984 | `ambient_calls.py` |
+| `laugh_1_2.wav` | Human laugh, voice 1 | 1.205 | `ambient_calls.py` |
+| `giggle_1_0.wav` | Human giggle, voice 1 | 0.571 | `ambient_calls.py` |
+| `giggle_1_1.wav` | Human giggle, voice 1 | 0.722 | `ambient_calls.py` |
+| `giggle_1_2.wav` | Human giggle, voice 1 | 0.873 | `ambient_calls.py` |
+| `greet_1_0.wav` | Human greet, voice 1 | 0.566 | `ambient_calls.py` |
+| `greet_1_1.wav` | Human greet, voice 1 | 0.622 | `ambient_calls.py` |
+| `greet_1_2.wav` | Human greet, voice 1 | 0.739 | `ambient_calls.py` |
+| `snore_1_0.wav` | Human snore, voice 1 | 1.784 | `ambient_calls.py` |
+| `snore_1_1.wav` | Human snore, voice 1 | 1.784 | `ambient_calls.py` |
+| `snore_1_2.wav` | Human snore, voice 1 | 1.784 | `ambient_calls.py` |
+| `hum_1_0.wav` | Human hum, voice 1 | 1.984 | `ambient_calls.py` |
+| `hum_1_1.wav` | Human hum, voice 1 | 1.659 | `ambient_calls.py` |
+| `hum_1_2.wav` | Human hum, voice 1 | 2.309 | `ambient_calls.py` |
+| `grunt_1_0.wav` | Human grunt, voice 1 | 0.326 | `ambient_calls.py` |
+| `grunt_1_1.wav` | Human grunt, voice 1 | 0.381 | `ambient_calls.py` |
+| `grunt_1_2.wav` | Human grunt, voice 1 | 0.436 | `ambient_calls.py` |
+| `ponder_2_0.wav` | Human ponder, voice 2 | 0.633 | `ambient_calls.py` |
+| `ponder_2_1.wav` | Human ponder, voice 2 | 0.750 | `ambient_calls.py` |
+| `ponder_2_2.wav` | Human ponder, voice 2 | 0.867 | `ambient_calls.py` |
+| `query_2_0.wav` | Human query, voice 2 | 0.438 | `ambient_calls.py` |
+| `query_2_1.wav` | Human query, voice 2 | 0.519 | `ambient_calls.py` |
+| `query_2_2.wav` | Human query, voice 2 | 0.601 | `ambient_calls.py` |
+| `sigh_2_0.wav` | Human sigh, voice 2 | 1.122 | `ambient_calls.py` |
+| `sigh_2_1.wav` | Human sigh, voice 2 | 1.122 | `ambient_calls.py` |
+| `sigh_2_2.wav` | Human sigh, voice 2 | 1.122 | `ambient_calls.py` |
+| `cough_2_0.wav` | Human cough, voice 2 | 0.405 | `ambient_calls.py` |
+| `cough_2_1.wav` | Human cough, voice 2 | 0.814 | `ambient_calls.py` |
+| `cough_2_2.wav` | Human cough, voice 2 | 0.405 | `ambient_calls.py` |
+| `sneeze_2_0.wav` | Human sneeze, voice 2 | 1.080 | `ambient_calls.py` |
+| `sneeze_2_1.wav` | Human sneeze, voice 2 | 1.080 | `ambient_calls.py` |
+| `sneeze_2_2.wav` | Human sneeze, voice 2 | 1.080 | `ambient_calls.py` |
+| `laugh_2_0.wav` | Human laugh, voice 2 | 0.875 | `ambient_calls.py` |
+| `laugh_2_1.wav` | Human laugh, voice 2 | 1.134 | `ambient_calls.py` |
+| `laugh_2_2.wav` | Human laugh, voice 2 | 1.392 | `ambient_calls.py` |
+| `giggle_2_0.wav` | Human giggle, voice 2 | 0.651 | `ambient_calls.py` |
+| `giggle_2_1.wav` | Human giggle, voice 2 | 0.827 | `ambient_calls.py` |
+| `giggle_2_2.wav` | Human giggle, voice 2 | 1.004 | `ambient_calls.py` |
+| `greet_2_0.wav` | Human greet, voice 2 | 0.645 | `ambient_calls.py` |
+| `greet_2_1.wav` | Human greet, voice 2 | 0.710 | `ambient_calls.py` |
+| `greet_2_2.wav` | Human greet, voice 2 | 0.847 | `ambient_calls.py` |
+| `snore_2_0.wav` | Human snore, voice 2 | 2.070 | `ambient_calls.py` |
+| `snore_2_1.wav` | Human snore, voice 2 | 2.070 | `ambient_calls.py` |
+| `snore_2_2.wav` | Human snore, voice 2 | 2.070 | `ambient_calls.py` |
+| `hum_2_0.wav` | Human hum, voice 2 | 2.304 | `ambient_calls.py` |
+| `hum_2_1.wav` | Human hum, voice 2 | 1.924 | `ambient_calls.py` |
+| `hum_2_2.wav` | Human hum, voice 2 | 2.684 | `ambient_calls.py` |
+| `grunt_2_0.wav` | Human grunt, voice 2 | 0.364 | `ambient_calls.py` |
+| `grunt_2_1.wav` | Human grunt, voice 2 | 0.428 | `ambient_calls.py` |
+| `grunt_2_2.wav` | Human grunt, voice 2 | 0.493 | `ambient_calls.py` |
+| `ponder_3_0.wav` | Human ponder, voice 3 | 0.615 | `ambient_calls.py` |
+| `ponder_3_1.wav` | Human ponder, voice 3 | 0.728 | `ambient_calls.py` |
+| `ponder_3_2.wav` | Human ponder, voice 3 | 0.841 | `ambient_calls.py` |
+| `query_3_0.wav` | Human query, voice 3 | 0.426 | `ambient_calls.py` |
+| `query_3_1.wav` | Human query, voice 3 | 0.505 | `ambient_calls.py` |
+| `query_3_2.wav` | Human query, voice 3 | 0.584 | `ambient_calls.py` |
+| `sigh_3_0.wav` | Human sigh, voice 3 | 1.087 | `ambient_calls.py` |
+| `sigh_3_1.wav` | Human sigh, voice 3 | 1.087 | `ambient_calls.py` |
+| `sigh_3_2.wav` | Human sigh, voice 3 | 1.087 | `ambient_calls.py` |
+| `cough_3_0.wav` | Human cough, voice 3 | 0.395 | `ambient_calls.py` |
+| `cough_3_1.wav` | Human cough, voice 3 | 0.790 | `ambient_calls.py` |
+| `cough_3_2.wav` | Human cough, voice 3 | 0.395 | `ambient_calls.py` |
+| `sneeze_3_0.wav` | Human sneeze, voice 3 | 1.047 | `ambient_calls.py` |
+| `sneeze_3_1.wav` | Human sneeze, voice 3 | 1.047 | `ambient_calls.py` |
+| `sneeze_3_2.wav` | Human sneeze, voice 3 | 1.047 | `ambient_calls.py` |
+| `laugh_3_0.wav` | Human laugh, voice 3 | 0.849 | `ambient_calls.py` |
+| `laugh_3_1.wav` | Human laugh, voice 3 | 1.099 | `ambient_calls.py` |
+| `laugh_3_2.wav` | Human laugh, voice 3 | 1.348 | `ambient_calls.py` |
+| `giggle_3_0.wav` | Human giggle, voice 3 | 0.632 | `ambient_calls.py` |
+| `giggle_3_1.wav` | Human giggle, voice 3 | 0.802 | `ambient_calls.py` |
+| `giggle_3_2.wav` | Human giggle, voice 3 | 0.973 | `ambient_calls.py` |
+| `greet_3_0.wav` | Human greet, voice 3 | 0.626 | `ambient_calls.py` |
+| `greet_3_1.wav` | Human greet, voice 3 | 0.690 | `ambient_calls.py` |
+| `greet_3_2.wav` | Human greet, voice 3 | 0.822 | `ambient_calls.py` |
+| `snore_3_0.wav` | Human snore, voice 3 | 2.003 | `ambient_calls.py` |
+| `snore_3_1.wav` | Human snore, voice 3 | 2.003 | `ambient_calls.py` |
+| `snore_3_2.wav` | Human snore, voice 3 | 2.003 | `ambient_calls.py` |
+| `hum_3_0.wav` | Human hum, voice 3 | 2.229 | `ambient_calls.py` |
+| `hum_3_1.wav` | Human hum, voice 3 | 1.861 | `ambient_calls.py` |
+| `hum_3_2.wav` | Human hum, voice 3 | 2.596 | `ambient_calls.py` |
+| `grunt_3_0.wav` | Human grunt, voice 3 | 0.355 | `ambient_calls.py` |
+| `grunt_3_1.wav` | Human grunt, voice 3 | 0.417 | `ambient_calls.py` |
+| `grunt_3_2.wav` | Human grunt, voice 3 | 0.479 | `ambient_calls.py` |
+| `ponder_4_0.wav` | Human ponder, voice 4 | 0.520 | `ambient_calls.py` |
+| `ponder_4_1.wav` | Human ponder, voice 4 | 0.612 | `ambient_calls.py` |
+| `ponder_4_2.wav` | Human ponder, voice 4 | 0.704 | `ambient_calls.py` |
+| `query_4_0.wav` | Human query, voice 4 | 0.366 | `ambient_calls.py` |
+| `query_4_1.wav` | Human query, voice 4 | 0.431 | `ambient_calls.py` |
+| `query_4_2.wav` | Human query, voice 4 | 0.495 | `ambient_calls.py` |
+| `sigh_4_0.wav` | Human sigh, voice 4 | 0.905 | `ambient_calls.py` |
+| `sigh_4_1.wav` | Human sigh, voice 4 | 0.905 | `ambient_calls.py` |
+| `sigh_4_2.wav` | Human sigh, voice 4 | 0.905 | `ambient_calls.py` |
+| `cough_4_0.wav` | Human cough, voice 4 | 0.341 | `ambient_calls.py` |
+| `cough_4_1.wav` | Human cough, voice 4 | 0.663 | `ambient_calls.py` |
+| `cough_4_2.wav` | Human cough, voice 4 | 0.341 | `ambient_calls.py` |
+| `sneeze_4_0.wav` | Human sneeze, voice 4 | 0.871 | `ambient_calls.py` |
+| `sneeze_4_1.wav` | Human sneeze, voice 4 | 0.871 | `ambient_calls.py` |
+| `sneeze_4_2.wav` | Human sneeze, voice 4 | 0.871 | `ambient_calls.py` |
+| `laugh_4_0.wav` | Human laugh, voice 4 | 0.710 | `ambient_calls.py` |
+| `laugh_4_1.wav` | Human laugh, voice 4 | 0.914 | `ambient_calls.py` |
+| `laugh_4_2.wav` | Human laugh, voice 4 | 1.117 | `ambient_calls.py` |
+| `giggle_4_0.wav` | Human giggle, voice 4 | 0.534 | `ambient_calls.py` |
+| `giggle_4_1.wav` | Human giggle, voice 4 | 0.673 | `ambient_calls.py` |
+| `giggle_4_2.wav` | Human giggle, voice 4 | 0.812 | `ambient_calls.py` |
+| `greet_4_0.wav` | Human greet, voice 4 | 0.529 | `ambient_calls.py` |
+| `greet_4_1.wav` | Human greet, voice 4 | 0.581 | `ambient_calls.py` |
+| `greet_4_2.wav` | Human greet, voice 4 | 0.688 | `ambient_calls.py` |
+| `snore_4_0.wav` | Human snore, voice 4 | 1.650 | `ambient_calls.py` |
+| `snore_4_1.wav` | Human snore, voice 4 | 1.650 | `ambient_calls.py` |
+| `snore_4_2.wav` | Human snore, voice 4 | 1.650 | `ambient_calls.py` |
+| `hum_4_0.wav` | Human hum, voice 4 | 1.834 | `ambient_calls.py` |
+| `hum_4_1.wav` | Human hum, voice 4 | 1.535 | `ambient_calls.py` |
+| `hum_4_2.wav` | Human hum, voice 4 | 2.133 | `ambient_calls.py` |
+| `grunt_4_0.wav` | Human grunt, voice 4 | 0.308 | `ambient_calls.py` |
+| `grunt_4_1.wav` | Human grunt, voice 4 | 0.359 | `ambient_calls.py` |
+| `grunt_4_2.wav` | Human grunt, voice 4 | 0.410 | `ambient_calls.py` |
+| `ponder_5_0.wav` | Human ponder, voice 5 | 0.529 | `ambient_calls.py` |
+| `ponder_5_1.wav` | Human ponder, voice 5 | 0.623 | `ambient_calls.py` |
+| `ponder_5_2.wav` | Human ponder, voice 5 | 0.717 | `ambient_calls.py` |
+| `query_5_0.wav` | Human query, voice 5 | 0.372 | `ambient_calls.py` |
+| `query_5_1.wav` | Human query, voice 5 | 0.438 | `ambient_calls.py` |
+| `query_5_2.wav` | Human query, voice 5 | 0.504 | `ambient_calls.py` |
+| `sigh_5_0.wav` | Human sigh, voice 5 | 0.922 | `ambient_calls.py` |
+| `sigh_5_1.wav` | Human sigh, voice 5 | 0.922 | `ambient_calls.py` |
+| `sigh_5_2.wav` | Human sigh, voice 5 | 0.922 | `ambient_calls.py` |
+| `cough_5_0.wav` | Human cough, voice 5 | 0.346 | `ambient_calls.py` |
+| `cough_5_1.wav` | Human cough, voice 5 | 0.675 | `ambient_calls.py` |
+| `cough_5_2.wav` | Human cough, voice 5 | 0.346 | `ambient_calls.py` |
+| `sneeze_5_0.wav` | Human sneeze, voice 5 | 0.888 | `ambient_calls.py` |
+| `sneeze_5_1.wav` | Human sneeze, voice 5 | 0.888 | `ambient_calls.py` |
+| `sneeze_5_2.wav` | Human sneeze, voice 5 | 0.888 | `ambient_calls.py` |
+| `laugh_5_0.wav` | Human laugh, voice 5 | 0.724 | `ambient_calls.py` |
+| `laugh_5_1.wav` | Human laugh, voice 5 | 0.931 | `ambient_calls.py` |
+| `laugh_5_2.wav` | Human laugh, voice 5 | 1.139 | `ambient_calls.py` |
+| `giggle_5_0.wav` | Human giggle, voice 5 | 0.543 | `ambient_calls.py` |
+| `giggle_5_1.wav` | Human giggle, voice 5 | 0.685 | `ambient_calls.py` |
+| `giggle_5_2.wav` | Human giggle, voice 5 | 0.827 | `ambient_calls.py` |
+| `greet_5_0.wav` | Human greet, voice 5 | 0.538 | `ambient_calls.py` |
+| `greet_5_1.wav` | Human greet, voice 5 | 0.591 | `ambient_calls.py` |
+| `greet_5_2.wav` | Human greet, voice 5 | 0.701 | `ambient_calls.py` |
+| `snore_5_0.wav` | Human snore, voice 5 | 1.683 | `ambient_calls.py` |
+| `snore_5_1.wav` | Human snore, voice 5 | 1.683 | `ambient_calls.py` |
+| `snore_5_2.wav` | Human snore, voice 5 | 1.683 | `ambient_calls.py` |
+| `hum_5_0.wav` | Human hum, voice 5 | 1.871 | `ambient_calls.py` |
+| `hum_5_1.wav` | Human hum, voice 5 | 1.566 | `ambient_calls.py` |
+| `hum_5_2.wav` | Human hum, voice 5 | 2.177 | `ambient_calls.py` |
+| `grunt_5_0.wav` | Human grunt, voice 5 | 0.313 | `ambient_calls.py` |
+| `grunt_5_1.wav` | Human grunt, voice 5 | 0.365 | `ambient_calls.py` |
+| `grunt_5_2.wav` | Human grunt, voice 5 | 0.416 | `ambient_calls.py` |
 
 ## Licensed effects
 
@@ -292,7 +565,10 @@ python3 scripts/audio/validate-generated-audio.py
 # 6. Field Journal synthesis only. Tested with NumPy 2.5.5 in an isolated environment.
 python3 scripts/audio/generate-journal.py
 python3 scripts/audio/generate-journal.py --check
-# 7. Validate all committed WAVs without NumPy and refresh the provenance table.
+# 7. Village and wildlife synthesis only. Standard Python, no external inputs.
+python3 scripts/audio/ambient_calls.py --bake
+python3 scripts/audio/ambient_calls.py --check
+# 8. Validate all committed WAVs without NumPy and refresh the provenance table.
 python3 scripts/audio/validate-audio-assets.py
 python3 scripts/audio/make-audio-docs.py
 ```

@@ -47,6 +47,7 @@ namespace Blockiverse.Gameplay
         // A live visit temporarily makes room for the microphone. The fade follows
         // the unscaled clock, even if the player leaves before it has finished.
         bool liveDialogue, residentSpeech, creatureWarning;
+        internal bool ForegroundAudio => liveDialogue || residentSpeech || creatureWarning;
         float fadeFrom, fadeTo;
         double fadeStarted;
 

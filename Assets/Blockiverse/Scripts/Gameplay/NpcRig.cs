@@ -60,6 +60,7 @@ namespace Blockiverse.Gameplay
 
         public void ReturnToPool()
         {
+            offsets = 0;
             initialized = takingOff = false;
             onStair = crossingStair = false;
             lastStep = -1;
@@ -80,6 +81,7 @@ namespace Blockiverse.Gameplay
         public void SetModel(NpcRigArt next)
         {
             if (rig == next) return;
+            offsets = 0;
             rig = next;
             Skin.sharedMesh = null;
             Skin.sharedMaterial = rig.Surface;
@@ -344,6 +346,7 @@ namespace Blockiverse.Gameplay
         // use the server phase, independent of the walk cycle and render frame rate.
         public void Pose(NpcKind kind, NpcAction action, float time, float age, bool walking)
         {
+            UndoCall();
             ResetExpression();
             PoseFieldModel(kind, action, time, age, walking);
             if (kind.Animal() || kind.Hostile()) return;
