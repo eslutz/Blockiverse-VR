@@ -73,6 +73,7 @@ the signed package receipt, raw timing files, profiler summaries and test XML.
 | Motion and recordings | Confirmed the same 175 WAVs, 60 changed hostile pose strips, and 120 pairwise take comparisons with a fixed test envelope. Inspected Veilpaw 3–5. Each mouth opens behind the canines. No human trials are active. |
 | Quest 3, seed 6401, three walking legs and three sprint legs | 71.85–72.00 app FPS, at most 0.65% late after accounting for timer precision, zero missing terrain columns. Walking repeats totaled 30 against 39 on `0ec6dee5`. Sprinting totaled 79 against 80. The first and third sprint legs rose individually. |
 | Four fixed views | No repeated frames. At GPU level 4 and 545 MHz the soft setting added 0.415 ms at the shore and 0.600 ms at camp. Small sample counts and changing animal visibility limit attribution. |
+| Integrated gameplay, seed 6401, `features2` | All 12 scenarios completed on the same build with zero startup pauses, 71.71–72.01 app FPS, at most 0.79% late after timer precision and zero missing terrain columns. The night walk needs separate review below. |
 
 The camp cost is 0.100 ms above target. Both modes use the same 30 m range,
 one 1024 map and at most four nearby NPC casters. Investigate unnecessary
@@ -80,8 +81,16 @@ local shadow sampling for unlit surfaces before reducing coverage. The
 solar clock and sun movement are unchanged. The earlier 64-actor daylight
 stress case also exceeded its 0.5 ms objective at 0.559 ms p95.
 
-The first integrated-session startup stopped before launch when tracking
-was unavailable. Normal sensing was verified after exit. Preserve the
-interrupted receipt. The remaining hardware check is the integrated session
-under a fresh label, followed by the comparison against the retained ten
-scenarios. Worn acceptance remains open.
+The first integrated startup stopped when tracking was unavailable. Its
+receipt is retained. The approved next start completed all 12 scenarios.
+Normal sensing was verified after both exits. Compare ten shared scenarios
+against `0ec6dee5`. The lodge and shoreline lack earlier equivalents.
+
+Keep technical review open. At 41.9 seconds the night walk had a 180.6 ms
+application interval versus 27.8 ms previously. Its longest compositor burst
+rose from four to 16 repeated frames. The trace also shows a nearby 36.6 ms
+job wait. Its role in the pause is unknown. Underwater still
+peaked at 41.7 ms. Digging repeats fell from 64 to 40 and storm repeats from
+34 to 26. Check allocation stacks in the Pack, lodge and blizzard cases.
+See `Remaining-work-plan.md` beside the local report for the investigation
+order, including moon shape and visibility. Worn acceptance remains open.

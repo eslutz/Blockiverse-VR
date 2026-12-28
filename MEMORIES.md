@@ -73,12 +73,14 @@ Preflight records tracking classifications in the run’s `.device.txt` file.
 Keep each stopped receipt. Use a fresh label for any later authorized start.
 Do not restart a completed batch to fill in a different one. See the latest
 [local Review evidence](docs/testing/walkthrough-final.md#local-candidate-fc329389)
-for the creature audition, paused human reactions and outstanding checks.
+for the creature audition and paused human reactions. All 12 integrated
+scenarios completed on `fc329389` with normal sensing restored. Investigate
+the 180.6 ms night-walk pause and camp shadow cost before worn review.
 Verify `hzdb --device "$SERIAL" device proximity status` reports normal behavior after
-every exit. Require a fresh, complete ten-scenario receipt with the matching build and
-run, `presenceOverridden=true` and zero startup pauses. Keep desk results separate
-from worn acceptance. The one passive-start approval was used. Obtain fresh approval
-for a new diagnostic session.
+every exit. Require a fresh receipt matching the build, run and expected
+sections (ten for scenarios, twelve for integrated), `presenceOverridden=true`
+and zero startup pauses. Keep desk results separate from worn acceptance.
+The approved sessions are complete. Obtain fresh approval for a new session.
 
 Single USB runs on Quest 3 of `661e17f3` on 26 December met 71.5 FPS with at most
 1% late application intervals across eleven legs and twenty scenarios. Three matched pairs are open, and battery is not measured.
