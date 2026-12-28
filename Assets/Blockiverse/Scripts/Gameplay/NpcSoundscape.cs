@@ -95,11 +95,19 @@ namespace Blockiverse.Gameplay
             var cue = Select(view.Kind, view.Action);
             if (changed) Silence(view.Id);
             if (cue == Cue.None || BlockiverseRuntimeState.IsGamePaused) return;
-            // The older activity accents remain eligible on action entry.
-            // Additional incidental calls run on their own staggered schedule.
-            if (cue == Cue.Ambient && (!changed || Suppressed || AmbientCount >= AmbientLimit)) return;
             float now = Time.time;
             int kind = (int)view.Kind;
+            if (cue == Cue.Ambient)
+            {
+                // Action entry and idle calls use the same mastered takes, pose
+                // envelopes and cooldowns. Movement belongs to the rig's stroke.
+                if (!changed || now < nextCall[kind] || now < nextAmbient ||
+                    NpcAmbientCalls.AnimalGesture(view.Kind) != AmbientGesture.Call ||
+                    !TryAmbient(view, position, AmbientGesture.Call)) return;
+                nextCall[kind] = now + 9 + (view.Id * 3 + (int)now) % 7;
+                nextAmbient = now + 1.9f;
+                return;
+            }
             // Commit a telegraph only once, including when observers receive
             // multiple snapshots of the same windup. A school shares its call.
             if (cue is Cue.Warning or Cue.Recoil)
@@ -113,11 +121,9 @@ namespace Blockiverse.Gameplay
             }
             else
             {
-                bool work = cue == Cue.Work;
-                if (now < nextCall[kind] || now < (work ? nextWork : nextAmbient)) return;
-                nextCall[kind] = now + (work ? 5 : 9) + (view.Id * 3 + (int)now) % 7;
-                if (work) nextWork = now + 1.4f;
-                else nextAmbient = now + 1.9f;
+                if (now < nextCall[kind] || now < nextWork) return;
+                nextCall[kind] = now + 5 + (view.Id * 3 + (int)now) % 7;
+                nextWork = now + 1.4f;
             }
 
             var category = cue switch
@@ -155,7 +161,7 @@ namespace Blockiverse.Gameplay
             emitter.asset = new NpcAsset<AudioClip>(Recording(view.Kind, view.Action, look));
             emitter.actor = view.Id;
             emitter.warning = urgent;
-            emitter.incidental = cue == Cue.Ambient;
+            emitter.incidental = false;
             emitter.category = category;
             emitter.gain = cue switch
             {
@@ -276,7 +282,11 @@ namespace Blockiverse.Gameplay
                 ref var v = ref voices[i];
                 if (v.source == null || v.actor == 0) continue;
                 SpatialSoundObstruction.SetGain(v.source, Gain(v.category) * v.gain);
-                if (v.asset != null && v.source.clip == null) BeginCue(ref v);
+                if (v.asset != null && v.source.clip == null)
+                {
+                    // A pending stroke must recheck the current pose before it can start.
+                    if (!NpcAmbientCalls.FollowsMotion(v.gesture)) BeginCue(ref v);
+                }
                 else if (!v.source.isPlaying && !AudioListener.pause) Release(ref v);
                 warning |= v.warning && v.source.clip != null && v.source.volume > 0f;
             }

@@ -7,7 +7,22 @@ namespace Blockiverse.Gameplay
 {
     public sealed partial class NpcRig
     {
-        bool ashore;
+        bool ashore, wet;
+
+        static bool WaterAt(VoxelWorld world, BlockPosition cell) =>
+            world != null && world.Contains(cell) && FluidBlocks.TryGetFamily(world.GetBlock(cell), out var family)
+            && FluidBlocks.IsWater(family);
+
+        // The snail crawls on land. Its quiet wet rustle belongs only at a water's edge.
+        static bool WetEdge(VoxelWorld world, BlockPosition cell)
+        {
+            for (int y = 0; y >= -1; y--)
+                if (WaterAt(world, NpcNavigation.Offset(cell, 1, y, 0)) ||
+                    WaterAt(world, NpcNavigation.Offset(cell, -1, y, 0)) ||
+                    WaterAt(world, NpcNavigation.Offset(cell, 0, y, 1)) ||
+                    WaterAt(world, NpcNavigation.Offset(cell, 0, y, -1))) return true;
+            return false;
+        }
 
         // The network cell is a floor for walkers, but a volume for swimmers
         // and fliers. Move the visual anchor only. Keep selection, navigation
@@ -16,6 +31,8 @@ namespace Blockiverse.Gameplay
         {
             var motion = next.Kind.Motion();
             ashore = false;
+            wet = next.Kind.Animal() && NpcAmbientCalls.AnimalGesture(next.Kind) == AmbientGesture.Swim &&
+                (WaterAt(world, next.Feet) || next.Kind == NpcKind.GloamSnail && WetEdge(world, next.Feet));
             if (motion == NpcMotion.Walk) return 0;
             float height = NpcCatalog.Get(next.Kind).Height;
             if (motion == NpcMotion.Fly)
@@ -66,6 +83,7 @@ namespace Blockiverse.Gameplay
             switch (kind)
             {
                 case NpcKind.GloamSnail:
+                    Stroke(AmbientGesture.Swim, moving && wet, bob);
                     // Feelers recoil first, the head draws back under the shell.
                     float hide = Mathf.Max(fear, Mathf.Max(alert, rest));
                     delta.y = .004f * Mathf.Abs(stride);
@@ -86,6 +104,7 @@ namespace Blockiverse.Gameplay
                 case NpcKind.Saltclaw:
                 case NpcKind.Siltmaw:
                 case NpcKind.SiltbackTerrapin:
+                    Stroke(AmbientGesture.Swim, moving && wet, bob);
                     float speed = moving ? 1 : .36f;
                     float wave = speed * bob;
                     delta.y += .038f * breath + .025f * wave;
@@ -173,6 +192,8 @@ namespace Blockiverse.Gameplay
                     if (!insect && kind != NpcKind.RiftSkimmer)
                         glide *= Mathf.Lerp(.08f, 1, Mathf.SmoothStep(0, 1, .72f + .75f * Mathf.Sin(time * 2.35f)));
                     float flap = (1 - rest) * glide;
+                    Stroke(insect ? AmbientGesture.Wing : AmbientGesture.Flap,
+                        kind.Animal() && rest == 0 && flap >= .35f, bob);
                     if (kind == NpcKind.RiftSkimmer) flap *= .81f - .22f * warn - .11f * hit;
                     float stroke = (insect ? 48 : 29) * bob * flap + 18 * warn - 10 * hit + 10 * rest;
                     float lag = 23 * Mathf.Sin(phase - 1.21f) * flap;

@@ -126,6 +126,77 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator GrazingPlaysAMasteredCallAndKeepsTheWarningDistinct()
+        {
+            var owner = new GameObject("Activity calls");
+            try
+            {
+                var mix = owner.AddComponent<NpcSoundscape>();
+                NpcView View(NpcAction action) => new(1, NpcKind.Chimehorn, default, action, 0, 0, 10, 0);
+                mix.React(View(NpcAction.Graze), Vector3.forward);
+                var voice = owner.GetComponentInChildren<AudioSource>();
+                Assert.That(mix.AmbientCount, Is.EqualTo(1));
+                float until = Time.realtimeSinceStartup + 5f;
+                while (!voice.clip && Time.realtimeSinceStartup < until) yield return null;
+                Assert.That(voice.clip, Is.Not.Null);
+                Assert.That(voice.clip.name, Does.Match("^chimehorn_[012]$"));
+                mix.React(View(NpcAction.Warn), Vector3.forward);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                var warning = owner.GetComponentsInChildren<AudioSource>().Single(v => v.priority == 16);
+                until = Time.realtimeSinceStartup + 5f;
+                while (!warning.clip && Time.realtimeSinceStartup < until) yield return null;
+                Assert.That(warning.clip, Is.Not.Null);
+                Assert.That(warning.clip.name, Is.EqualTo("chimehorn_warn"));
+            }
+            finally { Object.Destroy(owner); }
+        }
+
+        [UnityTest]
+        public IEnumerator MovementUsesOneSoftVoiceAndNeverCompetesWithWarnings()
+        {
+            var owner = new GameObject("Wing and water sound budget");
+            try
+            {
+                var mix = owner.AddComponent<NpcSoundscape>();
+                var rig = new NpcRig(owner.transform);
+                NpcView View(int id, NpcKind kind) => new(id, kind, default, NpcAction.Walk, 0, 0, 10, 0);
+                var insect = View(1, NpcKind.Reedwing);
+                var bird = View(2, NpcKind.Windcrest);
+                mix.React(insect, Vector3.right);
+                mix.React(View(3, NpcKind.Ribbonfin), Vector3.left);
+                Assert.That(mix.AmbientCount, Is.Zero, "Old action cues must not duplicate movement.");
+                rig.SetModel(new NpcRigArt(insect.Kind, 0, 0));
+                rig.Pose(insect.Kind, insect.Action, .01f, 1, true);
+                mix.AnimateCall(insect, rig, 144);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                mix.AnimateCall(insect, rig, 4);
+                Assert.That(mix.AmbientCount, Is.EqualTo(1));
+                var wing = owner.GetComponentInChildren<AudioSource>();
+                Assert.That(wing.maxDistance, Is.EqualTo(NpcSoundscape.FootfallRange));
+                Assert.That(wing.priority, Is.EqualTo(185));
+                Assert.That(wing.spatialBlend, Is.EqualTo(1));
+                // The recording can still be loading when the insect lands.
+                rig.Pose(insect.Kind, NpcAction.Rest, 1, 1, false);
+                mix.AnimateCall(insect, rig, 4);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                Assert.That(wing.clip, Is.Null);
+                yield return new WaitForSeconds(.35f);
+                Assert.That(wing.clip, Is.Null, "A late load must not play after landing.");
+
+                mix.React(bird, Vector3.forward);
+                rig.SetModel(new NpcRigArt(bird.Kind, 0, 0));
+                rig.Pose(bird.Kind, bird.Action, .01f, 1, true);
+                mix.AnimateCall(bird, rig, 4);
+                Assert.That(mix.AmbientCount, Is.EqualTo(NpcSoundscape.AmbientLimit), "Song plus flap.");
+                mix.React(new NpcView(4, NpcKind.SlateRattler, default, NpcAction.Telegraph, 0, 0, 10, 0, 0),
+                    Vector3.back);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                Assert.That(owner.GetComponentsInChildren<AudioSource>().Count(v => v.priority == 16), Is.EqualTo(1));
+            }
+            finally { Object.Destroy(owner); }
+        }
+
+        [UnityTest]
         public IEnumerator WarningPressureRetainsDirectionsAndPreemptsOnlyLowerPriorityVoices()
         {
             var owner = new GameObject("Field mix under pressure");

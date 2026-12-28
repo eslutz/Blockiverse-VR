@@ -8,7 +8,7 @@ namespace Blockiverse.Gameplay
     public enum AmbientGesture
     {
         None, Ponder, Query, Sigh, Cough, Sneeze, Laugh, Giggle, Greet, Snore, Hum, Grunt,
-        Call, Wing, Swim, Breathe
+        Call, Wing, Swim, Flap, Huff, Breathe
     }
 
     // A clip and its envelope are one lease. Time follows the actual audio cursor,
@@ -61,11 +61,17 @@ namespace Blockiverse.Gameplay
 
         public static AmbientGesture AnimalGesture(NpcKind kind) => kind switch
         {
-            NpcKind.QuartzwingMoth => AmbientGesture.Wing,
+            NpcKind.Reedwing or NpcKind.QuartzwingMoth => AmbientGesture.Wing,
             NpcKind.Sailbill => AmbientGesture.Call,
             NpcKind.GloamSnail => AmbientGesture.Swim,
             _ => NpcCatalog.Get(kind).Family == NpcFamily.Water ? AmbientGesture.Swim : AmbientGesture.Call
         };
+
+        public static bool HasFlap(NpcKind kind) =>
+            kind is NpcKind.Sailbill or NpcKind.LanternSwift or NpcKind.Snowkite or NpcKind.Windcrest;
+
+        public static bool FollowsMotion(AmbientGesture gesture) =>
+            gesture is AmbientGesture.Swim or AmbientGesture.Wing or AmbientGesture.Flap;
 
         // No key formatting in the frame loop. Cache only the small timing metadata,
         // never PCM. The six-source soundscape owns the actual clip leases.
@@ -73,25 +79,39 @@ namespace Blockiverse.Gameplay
         {
             bool animal = kind.Animal();
             if (gesture == AmbientGesture.None || kind.Hostile() || take < 0 || take >= Takes) return null;
-            if (animal && gesture != AnimalGesture(kind) && gesture != AmbientGesture.Breathe) return null;
+            if (animal && gesture != AnimalGesture(kind) &&
+                !(gesture == AmbientGesture.Breathe && kind.Motion() == NpcMotion.Walk && kind != NpcKind.GloamSnail) &&
+                !(gesture == AmbientGesture.Huff && kind == NpcKind.SiltbackTerrapin) &&
+                !(gesture == AmbientGesture.Flap && HasFlap(kind))) return null;
+            if (!animal && (gesture < AmbientGesture.Ponder || gesture > AmbientGesture.Grunt)) return null;
             int profile = animal ? 0 : VoiceProfile(kind, variant);
             var id = (animal ? kind : NpcKind.Nell, gesture, profile);
             if (!sets.TryGetValue(id, out var calls))
             {
                 calls = new NpcCall[Takes];
-                string name = gesture == AmbientGesture.Breathe ? "breath" :
-                    animal ? NpcCatalog.Get(kind).Id : gesture.ToString().ToLowerInvariant() + "_" + profile;
+                string name = gesture switch
+                {
+                    AmbientGesture.Breathe => "breath",
+                    AmbientGesture.Huff => "terrapin_huff",
+                    AmbientGesture.Flap => "flap",
+                    _ => animal ? NpcCatalog.Get(kind).Id : gesture.ToString().ToLowerInvariant() + "_" + profile
+                };
                 for (int i = 0; i < Takes; i++) index.TryGetValue(name + "_" + i, out calls[i]);
                 sets.Add(id, calls);
             }
             return calls[take];
         }
 
-        public static AmbientGesture Select(NpcKind kind, NpcAction action, bool greet, int choice)
+        public static AmbientGesture Select(NpcKind kind, NpcAction action, bool greet, int choice, bool ashore = false)
         {
             if (kind.Hostile()) return AmbientGesture.None;
             if (kind.Animal())
             {
+                if (kind == NpcKind.SiltbackTerrapin && ashore &&
+                    action is NpcAction.Rest or NpcAction.Idle or NpcAction.Walk or NpcAction.Watch)
+                    return AmbientGesture.Huff;
+                // Stroke sounds are emitted by the actual pose, never the idle timer.
+                if (FollowsMotion(AnimalGesture(kind))) return AmbientGesture.None;
                 if (action == NpcAction.Rest)
                     return kind.Motion() == NpcMotion.Walk ? AmbientGesture.Breathe : AmbientGesture.None;
                 return action is NpcAction.Idle or NpcAction.Walk or NpcAction.Graze or NpcAction.Dig or

@@ -8,8 +8,25 @@ namespace Blockiverse.Gameplay
     {
         // Some species animate only a subset of joints each tick. Undo just
         // these offsets before the next normal pose, even on an interrupted call.
-        readonly (Joint joint, Quaternion rotation)[] beforeCall = new (Joint, Quaternion)[5];
+        // A bird can call (four joints) and beat both wings on the same pose.
+        readonly (Joint joint, Quaternion rotation)[] beforeCall = new (Joint, Quaternion)[6];
         int offsets;
+
+        public AmbientGesture MotionSound { get; private set; }
+        public bool StrokeStarted { get; private set; }
+        internal bool Ashore => ashore;
+        bool downstroke;
+
+        // Follow the same phase sampled by the skeleton at every detail tier.
+        // A swimmer can start a short burst partway through a tail sweep.
+        void Stroke(AmbientGesture gesture, bool active, float wave)
+        {
+            bool down = active && wave >= 0;
+            StrokeStarted = down && !downstroke ||
+                active && gesture == AmbientGesture.Swim && MotionSound == AmbientGesture.None;
+            downstroke = down;
+            MotionSound = active ? gesture : AmbientGesture.None;
+        }
 
         void UndoCall()
         {
@@ -53,6 +70,15 @@ namespace Blockiverse.Gameplay
                         Accent(Joint.Back, -4 * voice);
                         Accent(Joint.LeftArm, 0, 0, -17 * voice);
                         Accent(Joint.RightArm, 0, 0, 17 * voice);
+                        break;
+                    case AmbientGesture.Flap:
+                        Accent(Joint.LeftArm, 0, 0, 7 * voice);
+                        Accent(Joint.RightArm, 0, 0, -7 * voice);
+                        break;
+                    case AmbientGesture.Huff:
+                        Accent(Joint.Jaw, 6 * voice);
+                        Accent(Joint.Head, -5 * voice);
+                        Accent(Joint.Back, 1.5f * voice);
                         break;
                     default:
                         Accent(Joint.Jaw, 12 * voice);

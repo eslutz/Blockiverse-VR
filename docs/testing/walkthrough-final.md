@@ -27,9 +27,9 @@ for the paired shadow check.
 | N03 | Low-quality URP directional filtering. Local lights keep hard shadows. The solar clock, direction, shadow range and bias are unchanged. Compare both eyes at fixed and advancing times, with the camera fixed and shifted. | Judge moving leaves, floors, water and ground contact. |
 | N04 | Ignore actor bodies in bounded obstruction probes and keep the nearest structural hit. Check a resident in front of a sound and a wall behind the resident. | Listen at a fire as someone walks by and through a doorway. |
 | N05 | Target 18 within 42 blocks in mixed habitat. Share 12 land/air slots and reserve six for water. Test actual spawning, a temporary peak of 22, and the 64-actor limit. | Density and variety along a normal route. |
-| N06 | Three original variations per animal species with quieter calls for resting animals. | Species recognition, repetition and mix. |
-| N07 | Six synthetic voice sets with stable profiles for ten named residents and ten worker types. Occasional greetings and original tunes. | Intelligibility and naturalness. |
-| N08 | Animate from playback timing. Limit incidental reactions to two and preserve warning channels. See [audio manifest and preview](../audio/ambient-calls.md). | Motion timing, social reactions and interruptions. |
+| N06 | Three takes per species. Recorded mammals, breath, swimming strokes, terrapin huffs on land, Reedwing buzzing and soft flaps alongside the retained bird calls. | Species recognition, repetition and mix. |
+| N07 | Six registers for ten named residents and ten worker types. Offline AI greetings, recorded human reactions and three original hummed tunes. | Intelligibility, naturalness and consistency across gestures. |
+| N08 | Animate from playback timing. Trigger movement sounds on swimming and wing strokes. Limit incidental reactions to two and preserve warning channels. See [audio manifest and preview](../audio/ambient-calls.md). | Motion timing, social reactions and interruptions. |
 | N09 | Dirt, gravel and stone use one surface representation. Remove a surface to expose the existing terrain. | Readability at edges and material transitions. |
 | N10 | A surfaced top keeps the host block, sides and lighting. Mesh tests compare the covered area and worker snapshot. | Appearance in different biomes. |
 | N11 | Deterministic town connections and branches with graded roads and stairs. Check navigation across generated sites in multiple seeds. | Continuity through a settlement. |

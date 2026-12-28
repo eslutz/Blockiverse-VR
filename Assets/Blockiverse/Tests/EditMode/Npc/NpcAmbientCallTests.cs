@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
+using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -27,7 +28,9 @@ namespace Blockiverse.Tests.EditMode
                 {
                     animals++;
                     Check(NpcAmbientCalls.AnimalGesture(kind));
-                    if (kind.Motion() == NpcMotion.Walk) Check(AmbientGesture.Breathe);
+                    if (kind.Motion() == NpcMotion.Walk && kind != NpcKind.GloamSnail) Check(AmbientGesture.Breathe);
+                    if (kind == NpcKind.SiltbackTerrapin) Check(AmbientGesture.Huff);
+                    if (NpcAmbientCalls.HasFlap(kind)) Check(AmbientGesture.Flap);
                 }
                 else
                 {
@@ -58,7 +61,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(animals, Is.EqualTo(21));
             Assert.That(humans, Is.EqualTo(20));
             Assert.That(voices.Count, Is.EqualTo(humans));
-            Assert.That(keys.Count, Is.EqualTo(264));
+            Assert.That(keys.Count, Is.EqualTo(270));
             Assert.That(keys.Count, Is.EqualTo(bank.Count));
         }
 
@@ -80,11 +83,89 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(NpcSoundscape.Pitch(NpcKind.Kate, 0), Is.EqualTo(NpcSoundscape.Pitch(NpcKind.Kate, 3)));
         }
 
+        [Test]
+        public void WaterSoundsFollowTravelAndTerrapinOnlyHuffsOnTheBank()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var cell = new BlockPosition(4, 3, 4);
+            var next = new BlockPosition(5, 3, 4);
+            var rig = new NpcRig(null);
+            const NpcKind turtle = NpcKind.SiltbackTerrapin;
+            try
+            {
+                foreach (NpcKind kind in System.Enum.GetValues(typeof(NpcKind)))
+                {
+                    if (!kind.Animal() || NpcAmbientCalls.AnimalGesture(kind) != AmbientGesture.Swim) continue;
+                    Assert.That(NpcAmbientCalls.Select(kind, NpcAction.Idle, false, 0), Is.EqualTo(AmbientGesture.None));
+                    Assert.That(NpcAmbientCalls.Select(kind, NpcAction.Walk, false, 0), Is.EqualTo(AmbientGesture.None));
+                    var water = kind.Motion() is NpcMotion.Brine or NpcMotion.Ray ? BlockRegistry.Brine : BlockRegistry.Freshwater;
+                    world.SetBlock(cell, water, false);
+                    world.SetBlock(next, kind == NpcKind.GloamSnail ? BlockRegistry.Air : water, false);
+                    rig.SetModel(new NpcRigArt(kind, 0, 0));
+                    NpcView View(BlockPosition where) => new(1, kind, where, NpcAction.Walk, 0, 0, 1, 0);
+                    rig.UpdateView(View(cell), 0, world);
+                    rig.Animate(.01f, .01f);
+                    Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.None), "A Walk snapshot alone is silent.");
+                    rig.UpdateView(View(next), .02f, world);
+                    rig.Animate(.04f, .02f);
+                    Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.Swim), kind.ToString());
+                    Assert.That(rig.StrokeStarted, Is.True);
+                    rig.Animate(.8f, .02f);
+                    Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.None), "Travel ended before the action changed.");
+                    world.SetBlock(cell, BlockRegistry.Air, false);
+                    world.SetBlock(next, BlockRegistry.Air, false);
+                    rig.UpdateView(View(cell), .81f, world);
+                    rig.Animate(.83f, .02f);
+                    Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.None), "Dry motion never splashes.");
+                }
+                Assert.That(NpcAmbientCalls.Select(turtle, NpcAction.Rest, false, 0, true), Is.EqualTo(AmbientGesture.Huff));
+                Assert.That(NpcAmbientCalls.Select(turtle, NpcAction.Rest, false, 0, false), Is.EqualTo(AmbientGesture.None));
+                Assert.That(NpcAmbientCalls.Select(turtle, NpcAction.Retreat, false, 0, true), Is.EqualTo(AmbientGesture.None));
+            }
+            finally { Object.DestroyImmediate(rig.Root.gameObject); }
+        }
+
+        [TestCase(NpcKind.Reedwing, AmbientGesture.Wing)]
+        [TestCase(NpcKind.QuartzwingMoth, AmbientGesture.Wing)]
+        [TestCase(NpcKind.Windcrest, AmbientGesture.Flap)]
+        [TestCase(NpcKind.LanternSwift, AmbientGesture.Flap)]
+        [TestCase(NpcKind.Snowkite, AmbientGesture.Flap)]
+        [TestCase(NpcKind.Sailbill, AmbientGesture.Flap)]
+        public void WingSoundRequiresAStrokeAndKeepsBirdCalls(NpcKind kind, AmbientGesture sound)
+        {
+            var rig = new NpcRig(null);
+            try
+            {
+                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                bool bird = sound == AmbientGesture.Flap;
+                Assert.That(NpcAmbientCalls.Select(kind, NpcAction.Walk, false, 0),
+                    Is.EqualTo(bird ? AmbientGesture.Call : AmbientGesture.None));
+                int strokes = 0, glides = 0;
+                for (int i = 0; i < 144; i++)
+                {
+                    rig.Pose(kind, kind == NpcKind.Sailbill ? NpcAction.Retreat : NpcAction.Walk, i / 24f, 1, true);
+                    if (rig.MotionSound == AmbientGesture.None) glides++;
+                    if (!rig.StrokeStarted) continue;
+                    strokes++;
+                    Assert.That(rig.MotionSound, Is.EqualTo(sound));
+                }
+                Assert.That(strokes, Is.InRange(1, 40), "Only new strokes emit sounds.");
+                if (kind == NpcKind.Snowkite) Assert.That(glides, Is.Positive);
+                rig.Pose(kind, NpcAction.Rest, 1, 1, false);
+                Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.None));
+                Assert.That(rig.StrokeStarted, Is.False);
+            }
+            finally { Object.DestroyImmediate(rig.Root.gameObject); }
+        }
+
         [TestCase(NpcKind.Nell, AmbientGesture.Greet)]
         [TestCase(NpcKind.Archivist, AmbientGesture.Cough)]
         [TestCase(NpcKind.Tuftback, AmbientGesture.Call)]
         [TestCase(NpcKind.Ribbonfin, AmbientGesture.Swim)]
         [TestCase(NpcKind.QuartzwingMoth, AmbientGesture.Wing)]
+        [TestCase(NpcKind.Reedwing, AmbientGesture.Wing)]
+        [TestCase(NpcKind.SiltbackTerrapin, AmbientGesture.Huff)]
+        [TestCase(NpcKind.Windcrest, AmbientGesture.Flap)]
         public void PerformanceFollowsRecordedPeakAndRestoresRegularPose(NpcKind kind, AmbientGesture gesture)
         {
             var rig = new NpcRig(null);
@@ -98,6 +179,11 @@ namespace Blockiverse.Tests.EditMode
                 Pose();
                 var bones = rig.Skin.bones;
                 var rotations = System.Array.ConvertAll(bones, b => b.localRotation);
+                if (gesture == AmbientGesture.Flap)
+                {
+                    var song = new NpcAmbientCalls().Get(kind, 0, AmbientGesture.Call, 1);
+                    rig.PerformCall(kind, AmbientGesture.Call, song, song.samples / 2);
+                }
                 rig.PerformCall(kind, gesture, call, peak);
                 bool changed = false;
                 for (int i = 0; i < bones.Length; i++)

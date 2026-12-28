@@ -69,7 +69,8 @@ namespace Blockiverse.Gameplay
             stridePhase = strideWeight = bow = bank = 0;
             restAttention = restYaw = restFold = 0;
             StepContact = posingTravel = false;
-            ashore = false;
+            ashore = wet = false;
+            Stroke(AmbientGesture.None, false, 0);
             ClearGrips();
             ReleaseImplements();
             Skin.sharedMesh = null;
@@ -81,6 +82,7 @@ namespace Blockiverse.Gameplay
         public void SetModel(NpcRigArt next)
         {
             if (rig == next) return;
+            Stroke(AmbientGesture.None, false, 0);
             offsets = 0;
             rig = next;
             Skin.sharedMesh = null;
@@ -349,6 +351,7 @@ namespace Blockiverse.Gameplay
             UndoCall();
             ResetExpression();
             PoseFieldModel(kind, action, time, age, walking);
+            if (action is NpcAction.Rest or NpcAction.Recover) Stroke(AmbientGesture.None, false, 0);
             if (kind.Animal() || kind.Hostile()) return;
             if ((action == NpcAction.Sleep && (!initialized || reclined)) || bedTransition)
             {

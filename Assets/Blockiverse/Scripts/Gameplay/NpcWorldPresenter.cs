@@ -159,6 +159,7 @@ namespace Blockiverse.Gameplay
 #endif
             using (SpeakerMarker.Auto()) AnimateSpeaker();
             if (BlockiverseRuntimeState.IsGamePaused) return;
+            Vector3 eye = viewer.transform.position;
             foreach (var entry in actors)
             {
                 var actor = entry.Value;
@@ -175,7 +176,7 @@ namespace Blockiverse.Gameplay
                     if (actor.rig.StepContact) contacts.Value++;
 #endif
                     if (actor.audible && actor.rig.StepContact && audioField != null &&
-                        (actor.rig.Root.position - viewer.transform.position).sqrMagnitude <
+                        (actor.rig.Root.position - eye).sqrMagnitude <
                         NpcSoundscape.FootfallRange * NpcSoundscape.FootfallRange)
                         audioField.Footfall(actor.state, actor.rig.Root.position, world.World);
                 }
@@ -185,17 +186,18 @@ namespace Blockiverse.Gameplay
                     float poseDelta = Mathf.Max(clock - actor.posedAt, Time.deltaTime);
                     actor.posedAt = clock;
                     if (actor.state.Kind == NpcKind.Tuftback && actor.state.Action == NpcAction.Rest)
-                        actor.rig.ObserveWhileResting(viewer.transform.position, poseDelta);
+                        actor.rig.ObserveWhileResting(eye, poseDelta);
                     NpcMood? mood = actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null &&
                         actor.state.Action != NpcAction.Sleep ? sync.Journal.Feelings(actor.state.Kind).mood : null;
                     if (actor.attentionFrame == Time.frameCount && mood.HasValue)
-                        actor.rig.Attend(actor.state.Kind, viewer.transform.position, clock, clock - actor.attentionStart,
+                        actor.rig.Attend(actor.state.Kind, eye, clock, clock - actor.attentionStart,
                             mood.Value, actor.hearing, actor.thinking, poseDelta);
                     else
                     {
                         actor.rig.PoseBody(clock, poseDelta, mood);
-                        if (actor.audible && audioField != null)
-                            audioField.AnimateCall(entry.Key, actor.rig);
+                        if (actor.audible && audioField != null && speaker == 0)
+                            audioField.AnimateCall(actor.state, actor.rig,
+                                (actor.rig.Root.position - eye).sqrMagnitude);
                     }
                     // Preserve fractional cadence through ordinary frame jitter.
                     actor.nextPose = actor.nextPose > 0 && actor.nextPose + interval > clock
@@ -321,6 +323,7 @@ namespace Blockiverse.Gameplay
                     // SetModel returns the joints to the bind pose. Pose on this frame.
                     actor.nextPose = 0;
                 }
+                actor.rig.UpdateView(state, clock, world.World, sync.ActorSample);
                 {
                     float radius = NpcSoundscape.ReactionRange(state.Kind, state.Action);
                     bool audible = d < radius * radius;
@@ -332,12 +335,11 @@ namespace Blockiverse.Gameplay
                             (state.Kind.Worker() && state.Action == NpcAction.Warn ? .91f : .57f);
                         audioField.React(state, source, !actor.audible || actor.state.Action != state.Action);
                         if (speaker == 0 && actor.attentionFrame < Time.frameCount - 1)
-                            audioField.Consider(state, source, d, ref actor.incidental);
+                            audioField.Consider(state, source, d, ref actor.incidental, actor.rig.Ashore);
                     }
                     else if (actor.audible && audioField != null) audioField.Silence(state.Id);
                     actor.audible = audible;
                 }
-                actor.rig.UpdateView(state, clock, world.World, sync.ActorSample);
 #if ENABLE_PROFILER
                 if (actor.rig.Corrected) corrections.Value++;
 #endif
