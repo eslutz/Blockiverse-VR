@@ -15,8 +15,11 @@ namespace Blockiverse.Gameplay
         [SerializeField] BlockiverseWaterView waterView;
 
         [Header("Shadows")]
-        [Tooltip("Shadow style for the sun/moon directional light. Hard is the Quest default; the URP asset ships with soft shadows unsupported, which would silently downgrade Soft anyway.")]
-        [SerializeField] LightShadows directionalShadows = LightShadows.Hard;
+        [Tooltip("Sun and moon share the low-cost filtered directional map.")]
+        [SerializeField] LightShadows directionalShadows = LightShadows.Soft;
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+        public LightShadows ReviewShadowStyle { get => directionalShadows; set => directionalShadows = value; }
+#endif
         [Range(0f, 1f)][SerializeField] float daytimeShadowStrength = 0.80f;
         [Range(0f, 1f)][SerializeField] float nighttimeShadowStrength = 0.45f;
 

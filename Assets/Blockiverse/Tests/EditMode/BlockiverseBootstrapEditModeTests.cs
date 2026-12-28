@@ -272,9 +272,9 @@ namespace Blockiverse.Tests.EditMode
                 BlockiverseProjectBootstrapper.QuestShadowDistanceMeters.ToString("0.###"));
             AssertUrpValue(asset, "m_ShadowCascadeCount", "1");
 
-            // Hard shadows only: Unity flags soft shadows as a significant cost on tile-based
-            // mobile/XR GPUs, and Meta's mobile-VR guidance says hard-or-none.
-            AssertUrpValue(asset, "m_SoftShadowsSupported", "0");
+            // Directional edges use URP's lowest filtered tier.
+            AssertUrpValue(asset, "m_SoftShadowsSupported", "1");
+            AssertUrpValue(asset, "m_SoftShadowQuality", "1");
 
             // Unused atlases that only cost memory and shader variants.
             AssertUrpValue(asset, "m_SupportsLightCookies", "0");

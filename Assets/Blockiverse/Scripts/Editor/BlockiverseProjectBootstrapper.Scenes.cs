@@ -648,7 +648,7 @@ namespace Blockiverse.Editor
             light.intensity = 1.0f;
             // The sun/moon is the scene's only shadow-casting directional light.
             // BlockiverseLightingCycleController re-applies style and strength every frame.
-            light.shadows = LightShadows.Hard;
+            light.shadows = LightShadows.Soft;
             light.shadowStrength = 0.8f;
             // Deliberately no per-light shadowBias here: UniversalAdditionalLightData defaults
             // usePipelineSettings = true, so URP reads m_ShadowDepthBias / m_ShadowNormalBias off

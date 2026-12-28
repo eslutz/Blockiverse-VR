@@ -2934,7 +2934,7 @@ MonoBehaviour:
   sunLight: {fileID: 1590357434}
   environmentSource: {fileID: 597296391}
   waterView: {fileID: 1712000008}
-  directionalShadows: 1
+  directionalShadows: 2
   daytimeShadowStrength: 0.8
   nighttimeShadowStrength: 0.45
   skyMaterial: {fileID: 2100000, guid: 83cdcfed6d3e944169185ddf2ee84342, type: 2}

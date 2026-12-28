@@ -892,10 +892,8 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             SetSerializedBool(serializedAsset, "m_AdditionalLightShadowsSupported", true);
             SetSerializedInt(serializedAsset, "m_AdditionalLightsShadowmapResolution", 1024);
 
-            // Hard shadows only. Unity warns that soft shadows cost significantly on tile-based
-            // mobile/untethered XR GPUs, and Meta's mobile-VR guidance is "Hard Shadows Only or
-            // Disable Shadows". Hard edges also suit a hard-edged voxel world.
-            SetSerializedBool(serializedAsset, "m_SoftShadowsSupported", false);
+            // Low PCF for the shared directional map. Local lights remain hard.
+            SetSerializedBool(serializedAsset, "m_SoftShadowsSupported", true);
             SetSerializedInt(serializedAsset, "m_SoftShadowQuality", 1);
 
             // Nothing in the project sets Light.cookie or uses reflection probes, so these only
