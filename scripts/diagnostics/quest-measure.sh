@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the review route once on an unattended headset and collect its receipt and runtime log.
+# Run the review route or an approved comma-separated batch on an unattended headset and collect its receipt and runtime log.
 #
 # After owner approval, measure only an already installed, hash-matched review APK.
 # Installation is a separate operation. Desk mode requires separate, explicit approval.
@@ -25,15 +25,32 @@ while [ $# -gt 1 ]; do
 done
 [ $# -eq 0 ] && [ -n "$SERIAL" ] && [ -x "$ADB" ] && [ -f "$APK" ] && [ -n "$OUT" ] && [ -n "$LABEL" ] || { sed -n '2,15p' "$0"; exit 2; }
 [ "$WAIT" = no ] || [ "$DESK" = approved ] || exit 2
+[[ "$MODE" =~ ^[a-z-]+(,[a-z-]+)*$ ]] || exit 2
+IFS=, read -ra modes <<< "$MODE"
+prefix=$LABEL
+select_label() {
+  LABEL=$prefix
+  if (( ${#modes[@]} > 1 )); then LABEL="$prefix-$1"; fi
+}
+if (( ${#modes[@]} > 1 )); then
+  [ "$DESK" = approved ] || exit 2
+  [ "$(printf '%s\n' "${modes[@]}" | sort -u | wc -l)" -eq "${#modes[@]}" ] || exit 2
+fi
+for MODE in "${modes[@]}"; do
 case "$MODE" in timing|stages|probe|scenarios|dry-walk|dry-sprint) ;; *) echo "Unknown mode $MODE" >&2; exit 2 ;; esac
+done
 case "$RESOLUTION" in ''|fixed) ;; *) echo "Unknown resolution $RESOLUTION" >&2; exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 P=dev.ericslutz.blockiversevr.review FAMILY=dev.ericslutz.blockiversevr
 [[ "$LABEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Use a simple label."; exit 2; }
 mkdir -p "$OUT" && OUT=$(cd "$OUT" && pwd) || exit 2
+for MODE in "${modes[@]}"; do
+select_label "$MODE"
 for ext in json device.txt log frames.csv mem.txt; do
   [ ! -e "$OUT/$LABEL.$ext" ] || { echo "Label already used. Keep the earlier evidence."; exit 2; }
 done
+done
+select_label "${modes[0]}"
 native() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 # PowerShell needs a Windows path here, and Git Bash runs one just as well.
 ADB=$(native "$ADB")
@@ -43,8 +60,7 @@ others() { for p in $(q pm list packages | sed 's/package://' | grep "^$FAMILY" 
 state() { echo "== $1 $(date +%T)"; q dumpsys vrpowermanager | grep -E '^State:|Virtual prox|LastEvent'
   q dumpsys battery | grep -E ' level| temperature'; q dumpsys thermalservice | grep -m1 'Thermal Status'; }
 # Off-head standby can suspend the map while the last mode is still 6DoF.
-# Only a separately approved, idle desk start may acquire the map. A 3DoF
-# transition, an unknown mode or a loss after acquisition is terminal.
+# Only known startup states at idle Home can wait before first lock.
 # Transition history can roll off while tracking is stable. Accept a live
 # replacement only from the Hmd entry, timestamped against device uptime.
 tracking() { q "dumpsys tracking && cat /proc/uptime" | awk '
@@ -63,14 +79,14 @@ tracking() { q "dumpsys tracking && cat /proc/uptime" | awk '
   END {
     fresh = valid && NF == 2 && $1 ~ /^[0-9]+[.][0-9]+$/ && stamp > 0 && $1 >= stamp && $1 - stamp < 1
     if (map == "MapTracking" && (last == "" || last == "6dof") && (seen ? fresh : last == "6dof")) print "6dof"
-    else if (last == "6dof" && map == "NotTracking") print "idle"
+    else if (map == "NotTracking" || (map == "MapTracking" && last == "3dof" && !seen)) print "idle"
     else print "unavailable"
   }'; }
 route() { pwsh -NoProfile -File "$(native "$ROOT/scripts/unity/quest-review-route.ps1")" "$@" -AdbPath "$ADB" -Serial "$SERIAL"; }
 LOGPID= RESTORE=0 STARTED=0
 proximity() { hzdb --device "$SERIAL" device proximity "$@"; }
-finish() {
-  local result=$?
+stop_review() {
+  local result=0
   if [ "$STARTED" = 1 ]; then
     q am force-stop "$P" || result=10
     if [ "$(q "pidof $P || echo cold")" != cold ]; then
@@ -80,6 +96,12 @@ finish() {
   fi
   [ -n "$LOGPID" ] && kill "$LOGPID" 2>/dev/null
   LOGPID=
+  STARTED=0
+  return "$result"
+}
+finish() {
+  local result=$?
+  stop_review || result=10
   if [ "$RESTORE" = 1 ]; then
     proximity enable || result=10
     state restored >> "$OUT/$LABEL.device.txt"
@@ -98,7 +120,7 @@ BEFORE=$(others); echo "$BEFORE"
 [[ "$WANT" =~ ^[0-9a-f]{64}$ ]] && [ "$(installed $P)" = "$WANT" ] ||
   { echo "STOP: the installed review APK must already match the supplied file."; exit 3; }
 state before > "$OUT/$LABEL.device.txt"
-acquiring=0 prompt=0 wait_open=0 initial_limit=18
+acquiring=0 prompt=0 wait_open=0 initial_limit=30 woke=0
 check_headset() {
   local state activity mode
   state=$(q dumpsys vrpowermanager) && activity=$(q dumpsys activity activities) ||
@@ -115,6 +137,23 @@ check_headset() {
       { echo "STOP: need an unworn headset with the real sensor active."; return 10; }
   fi
   activity=$(grep -E 'topResumedActivity|mResumedActivity|mFocusedApp' <<< "$activity")
+  if [ "$DESK" = approved ] && [ "$RESTORE" = 0 ] && [ "$woke" = 0 ] &&
+     grep -q '^State: STANDBY$' <<< "$state" && ! grep -Eq 'GuardianDialogActivity|LaunchCheck' <<< "$activity"; then
+    woke=1
+    wake_at=$SECONDS
+    q input keyevent KEYCODE_WAKEUP || return 10
+    while (( SECONDS - wake_at < 30 )); do
+      sleep 1
+      activity=$(q dumpsys activity activities) || return 10
+      activity=$(grep -E 'topResumedActivity|mResumedActivity|mFocusedApp' <<< "$activity")
+      if grep -Eq 'GuardianDialogActivity|LaunchCheck' <<< "$activity"; then echo "STOP: boundary at wake."; return 10; fi
+      if grep -Eq '(topResumedActivity|mResumedActivity).*[^ ]+/[^ ]+' <<< "$activity"; then
+        check_headset
+        return $?
+      fi
+    done
+    echo "STOP: wake timed out."; return 10
+  fi
   grep -Eq '(topResumedActivity|mResumedActivity).*[^ ]+/[^ ]+' <<< "$activity" ||
     { echo "STOP: active headset application unknown."; return 10; }
   # A separately approved cold start can observe one initial system
@@ -131,6 +170,10 @@ check_headset() {
     prompt=0
     wait_open=0
   fi
+  if [ "$DESK" = approved ] && [ "$RESTORE" = 0 ]; then
+    grep -Eq '(topResumedActivity|mResumedActivity).*com.oculus.vrshell/' <<< "$activity" ||
+      { echo "STOP: need idle Home."; return 10; }
+  fi
   mode=$(tracking) || { echo "STOP: tracking service unavailable."; return 10; }
   if [ "$mode" = 6dof ]; then
     acquiring=0
@@ -138,8 +181,6 @@ check_headset() {
   fi
   if [ "$mode" = idle ] && [ "$DESK" = approved ] && [ "$STARTED" = 0 ]; then
     if [ "$RESTORE" = 0 ]; then
-      grep -E 'topResumedActivity|mResumedActivity' <<< "$activity" | grep -q 'com.oculus.vrshell/' ||
-        { echo "STOP: unconfirmed idle shell."; return 10; }
       acquiring=1
       echo "Desk startup: idle off-head map. Waiting for initial tracking after presence."
       return 0
@@ -155,19 +196,21 @@ trap 'exit 130' HUP INT TERM
 if [ "$DESK" = approved ]; then
   command -v hzdb >/dev/null || exit 2
   began_override=$SECONDS
+  if [ "$woke" = 1 ]; then initial_limit=$((30 - (SECONDS - wake_at))); fi
   RESTORE=1
   proximity disable --duration-ms 900000 || exit 10
   if [ "$WAIT" = approved ] && [ "$acquiring" = 1 ]; then
     wait_open=1
-    initial_limit=30
+
   fi
   stable=0
   while [ "$stable" -lt 3 ]; do
-    if [ "$wait_open" = 1 ] && [ $((SECONDS - began_override)) -ge 30 ]; then
+    if (( SECONDS - began_override >= initial_limit )); then
       echo "STOP: startup wait expired."; exit 10
     fi
-    sleep 3
+    sleep 1
     check_headset || { state interrupted >> "$OUT/$LABEL.device.txt"; exit 10; }
+    if (( SECONDS - began_override >= initial_limit )); then echo "STOP: startup wait expired."; exit 10; fi
     if [ "$acquiring" = 0 ] && [ "$prompt" = 0 ]; then
       stable=$((stable + 1))
     else
@@ -179,6 +222,19 @@ if [ "$DESK" = approved ]; then
   state desk >> "$OUT/$LABEL.device.txt"
 fi
 run() { grep -oE '"run":"[^"]*"' | head -1; }
+for MODE in "${modes[@]}"; do
+if [ "$STARTED" = 1 ]; then
+  check_headset || exit 10
+  stop_review || exit 10
+  select_label "$MODE"
+  state before > "$OUT/$LABEL.device.txt"
+  [ "$(installed "$P")" = "$WANT" ] || exit 3
+  for sample in 1 2 3; do
+    sleep 1
+    check_headset || exit 10
+  done
+  state desk >> "$OUT/$LABEL.device.txt"
+fi
 WAS=$(q run-as $P cat files/review-6401.json | run)
 ARGS=()
 [ "$DESK" = approved ] && ARGS+=(-PresenceOverridden)
@@ -232,3 +288,4 @@ echo "$JSON" | grep -q '"status":"complete"' || { echo "STOP: $(echo "$JSON" | g
 echo "$JSON" | grep -oE '"skipped":"[^"]+"' && echo "NOTE: that scenario was not measured."
 route Read "${ARGS[@]}" || exit 6
 echo "Complete: $OUT/$LABEL.json"
+done

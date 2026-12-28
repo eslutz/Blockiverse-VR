@@ -176,9 +176,10 @@ Measurement requires the exact APK to be installed separately. By default the la
 For a **separately approved** stationary desk capture only, append `--desk approved`. Keep Unity closed,
 the Quest stationary and unworn in a lit room and its real sensor enabled. The launcher checks the
 installed Review hash and cold state, a normal off-head sensor and the current foreground activity.
-With Home showing and no active game, an idle map with a last 6DoF transition may reflect standby.
-A USB wake by itself can leave it idle. Only approved desk startup can use Meta hzdb's 15-minute
-proximity override to request an initial map. A missing mode or a change to 3DoF stops the attempt.
+From standby the launcher sends one USB wake and waits for Home. Before the first lock,
+a dormant map or orientation-only transition without a conflicting live pose can settle
+during the 30-second startup window. Only approved desk startup can use Meta hzdb's
+15-minute temporary proximity override. Unknown tracking reports fail closed.
 If transition history has rolled off, the launcher can confirm an active map from the live HMD
 entry. Position and orientation must both be tracked and valid, and device uptime must put
 the valid pose less than a second old. A conflicting 3DoF transition still stops startup.
@@ -186,7 +187,11 @@ After acquisition the launcher needs three consecutive 6DoF samples on an active
 again immediately before launch. A lost map after the first good sample always stops the run.
 The app monitors the tracked pose for movement. Cleanup restores normal sensing and records
 the restored device state. Check that state even after an error.
-Keep these receipts separate from normal sensor results. This switch never authorizes another run.
+Keep these receipts separate from normal sensor results. When all three routes are approved together, use
+`--mode dry-walk,dry-sprint,scenarios --desk approved` with one fresh label. Each route
+gets a mode suffix and its own receipt. Review stops between routes, while the same
+15-minute sensor timer continues without renewal. A failed check ends the batch.
+Use a single mode for a single approval.
 
 The default is an immediate stop on a boundary prompt. For one separately authorized cold start
 only, `--desk approved --startup-wait approved` permits a passive initial wait of up to 30 seconds

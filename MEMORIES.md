@@ -54,7 +54,11 @@ bash scripts/diagnostics/quest-measure.sh --serial "$SERIAL" --adb "$ADB" --apk 
   --out "$OUT" --label "desk-6401-$(date +%Y%m%d-%H%M%S)" --mode scenarios --seed 6401 --resolution fixed --desk approved
 ```
 
-The launcher manages a 15-minute Meta proximity timeout and restores the sensor on exit.
+For an approved set use one invocation with `--mode dry-walk,dry-sprint,scenarios`
+instead of separate runs. Include only approved modes. The launcher wakes standby once,
+allows up to 30 seconds for initial tracking at Home, and checks three consecutive
+samples before each launch. Never retry after loss of lock. The batch shares one
+15-minute Meta proximity timeout and restores the sensor on exit.
 If explicitly authorized for a single cold start, add `--startup-wait approved` to allow
 up to 30 seconds for the first system screen to clear **on its own** when acquiring a
 dormant map. Default behavior stops on a prompt. Never dismiss a prompt, retry an

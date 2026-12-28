@@ -10,9 +10,15 @@ export MATCH=$(sha256sum "$fixture/sample" | cut -d' ' -f1)
 export CALLS="$fixture/calls"
 cat > "$fixture/mock" <<'MOCK'
 #!/usr/bin/env bash
+if [[ "$1 $2 $3" == "-s TEST logcat" ]]; then echo '[ReviewRoute] complete'; exit 0; fi
+if [[ "$1 $2 $3" == "-s TEST exec-out" ]]; then echo frames; exit 0; fi
 [[ "$1 $2 $3" == "-s TEST shell" ]] || exit 2
 echo "$4" >> "$CALLS"
 case "$4" in
+  "input keyevent KEYCODE_WAKEUP") touch "$CALLS.woken" ;;
+  "run-as "*) if [ -f "$CALLS.receipt" ]; then cat "$CALLS.receipt"; fi ;;
+  "pidof dev.ericslutz.blockiversevr.review") if [ -f "$CALLS.running" ]; then echo 123; fi ;;
+  "am force-stop "*) if [ -f "$CALLS.running" ]; then mv "$CALLS.running" "$CALLS.stopped"; fi ;;
   "pidof "*" || echo cold") echo cold ;;
   "pm path "*) echo 'package:/app/base.apk' ;;
   "sha256sum /app/base.apk") if [ "$FIXTURE_MODE" = wrong ]; then echo wrong; else echo "$MATCH"; fi ;;
@@ -23,7 +29,7 @@ case "$4" in
       exit 0
     fi
     echo 'Virtual proximity state: DISABLED'
-    echo 'State: HEADSET_UNMOUNTED'
+    if [[ "$FIXTURE_MODE" = batch && ! -f "$CALLS.woken" ]]; then echo 'State: STANDBY'; else echo 'State: HEADSET_UNMOUNTED'; fi
     echo 'LastEvent: PROX_OFF' ;;
   "dumpsys activity activities")
     if [ "$FIXTURE_MODE" = guardian ] || { [ "$FIXTURE_MODE" = idle-guardian ] && [ -f "$CALLS.desk" ]; }; then
@@ -42,6 +48,16 @@ case "$4" in
       echo 'topResumedActivity com.oculus.vrshell/.HomeActivity'
     fi ;;
   "dumpsys tracking && cat /proc/uptime")
+    if [[ "$FIXTURE_MODE" = batch* ]]; then
+      if [[ ! -f "$CALLS.desk" || ( "$FIXTURE_MODE" = batch-loss && -f "$CALLS.stopped" ) ]]; then
+        echo 'MapTrackingStatus : NotTracking'
+        echo 'HMD tracking 6DoF -> 3DoF'
+      else
+        echo 'MapTrackingStatus : MapTracking'
+        echo 'HMD tracking 3DoF -> 6DoF'
+      fi
+      exit 0
+    fi
     if [[ "$FIXTURE_MODE" = pose-* ]]; then
       echo 'MapTrackingStatus : MapTracking'
       valid=1
@@ -171,3 +187,31 @@ for mode in pose-lost pose-conflict pose-stale pose-ready; do
   fi
 done
 echo "Live HMD without history, stale pose, loss and conflicting mode checks passed."
+
+cat > "$fixture/pwsh" <<'MOCK'
+#!/usr/bin/env bash
+if [ "$4" = Start ]; then
+  echo start >> "$CALLS.batch"
+  touch "$CALLS.running"
+  printf '{"run":"%s","status":"complete"}' "$(wc -l < "$CALLS.batch")" > "$CALLS.receipt"
+fi
+MOCK
+for mode in batch batch-loss; do
+  if [ -f "$CALLS.stopped" ]; then mv "$CALLS.stopped" "$CALLS.previous"; fi
+  before=$(wc -l < "$CALLS.proximity")
+  code=0
+  FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$mode" --mode dry-sprint,scenarios --desk approved || code=$?
+  [ "$(wc -l < "$CALLS.proximity")" -eq "$((before+3))" ]
+  [ -f "$CALLS.$mode.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+  [ -s "$fixture/$mode-dry-sprint.json" ]
+  if [ "$mode" = batch ]; then
+    [ "$code" = 0 ] && [ -s "$fixture/$mode-scenarios.json" ] || exit 1
+    [ "$(grep -c KEYCODE_WAKEUP "$CALLS")" = 1 ]
+    [ "$(wc -l < "$CALLS.batch")" = 2 ]
+  else
+    [ "$code" = 10 ] && [ ! -f "$fixture/$mode-scenarios.json" ] || exit 1
+    [ "$(wc -l < "$CALLS.batch")" = 3 ]
+  fi
+done
+echo "Single wake, initial 3DoF, shared desk timeout, separate receipts and between-route loss passed."
