@@ -51,7 +51,7 @@ namespace Blockiverse.Gameplay
 
         // Accent only the sound-producing parts, leaving the root, feet and
         // combat silhouettes to the locomotion and encounter controllers.
-        void CreatureCall(NpcKind kind, NpcCall call, float voice, float beat, float time)
+        void AnimalCall(NpcCall call, float voice, float beat, float time)
         {
             if (call.performance == "howl")
             {
@@ -74,65 +74,6 @@ namespace Blockiverse.Gameplay
                 Accent(Joint.RightEar, -22 * voice);
                 return;
             }
-            float pulse = voice * Mathf.Sin(10 * Mathf.PI * time);
-            switch (kind)
-            {
-                case NpcKind.Hollowbell:
-                    Accent(Joint.Trim, 10 * beat + 4 * pulse, 0, 5 * voice);
-                    Accent(Joint.LeftEar, 0, 0, 7 * voice);
-                    Accent(Joint.RightEar, 0, 0, -7 * voice);
-                    return;
-                case NpcKind.SlateRattler:
-                    Accent(Joint.Tail, 0, 8 * pulse);
-                    Accent(Joint.Tip, 0, -14 * pulse);
-                    Accent(Joint.Brush, 0, 17 * pulse);
-                    Accent(Joint.Head, -3 * voice, 3 * beat);
-                    return;
-                case NpcKind.Reedcaller:
-                    Accent(Joint.Head, -8 * voice);
-                    Accent(Joint.Jaw, 14 * voice);
-                    Accent(Joint.Trim, 6 * voice);
-                    Accent(Joint.LeftEar, -6 * voice, 0, 8 * voice);
-                    Accent(Joint.RightEar, -6 * voice, 0, -8 * voice);
-                    return;
-                case NpcKind.RiftSkimmer:
-                    Accent(Joint.Head, -7 * voice, 5 * beat);
-                    Accent(Joint.Jaw, 9 * voice);
-                    Accent(Joint.LeftHand, 0, 0, 5 * pulse);
-                    Accent(Joint.RightHand, 0, 0, -5 * pulse);
-                    return;
-                case NpcKind.Rootlurker:
-                    Accent(Joint.Trim, -6 * pulse);
-                    Accent(Joint.Head, -4 * voice, 9 * beat);
-                    Accent(Joint.Jaw, 7 * voice);
-                    return;
-                case NpcKind.Dunewheel:
-                case NpcKind.Vaultback:
-                    Accent(Joint.Trim, 5 * voice, 0, 3 * pulse);
-                    Accent(Joint.Head, -6 * voice, 4 * beat);
-                    Accent(Joint.Jaw, 6 * voice);
-                    return;
-                case NpcKind.Siltmaw:
-                case NpcKind.Saltclaw:
-                    Accent(Joint.Head, -6 * voice, 4 * beat);
-                    Accent(Joint.Jaw, 15 * voice);
-                    Accent(Joint.Tail, 0, 6 * pulse);
-                    return;
-                case NpcKind.Shadehorn:
-                    Accent(Joint.Head, -5 * voice, 5 * beat, 4 * pulse);
-                    Accent(Joint.Jaw, 9 * voice);
-                    Accent(Joint.LeftEar, -7 * voice);
-                    Accent(Joint.RightEar, -7 * voice);
-                    return;
-                case NpcKind.Veilpaw:
-                case NpcKind.RimeProwler:
-                    Accent(Joint.Head, 3 * voice, 6 * beat);
-                    Accent(Joint.Jaw, 12 * voice);
-                    Accent(Joint.LeftEar, -12 * voice);
-                    Accent(Joint.RightEar, -10 * voice);
-                    Accent(Joint.Tail, 0, 8 * beat);
-                    return;
-            }
             bool bark = call.performance == "bark";
             Accent(Joint.Jaw, (bark ? 19 : 12) * voice);
             Accent(Joint.Head, (bark ? -13 : -7) * voice, 0, 3 * beat);
@@ -149,7 +90,12 @@ namespace Blockiverse.Gameplay
             float ease = Mathf.SmoothStep(0, 1, Mathf.Min(sample, call.samples - sample) / 2400f);
             float voice = call.Strength(sample) * ease;
             float beat = Mathf.Sin(2 * Mathf.PI * sample / call.samples) * ease;
-            if (kind.Animal() || kind.Hostile())
+            if (kind.Hostile())
+            {
+                HostileCall(kind, call, sample, ease, voice, beat);
+                return;
+            }
+            if (kind.Animal())
             {
                 switch (gesture)
                 {
@@ -173,7 +119,7 @@ namespace Blockiverse.Gameplay
                         Accent(Joint.Back, 1.1f * voice);
                         break;
                     default:
-                        CreatureCall(kind, call, voice, beat, sample / (float)call.samples);
+                        AnimalCall(call, voice, beat, sample / (float)call.samples);
                         break;
                 }
                 return;

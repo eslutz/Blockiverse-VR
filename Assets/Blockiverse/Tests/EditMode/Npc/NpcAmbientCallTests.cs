@@ -241,6 +241,84 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void HostileTakesHaveDistinctMotionEvenWithTheSameVolumeCurve()
+        {
+            var bank = new NpcAmbientCalls();
+            var rig = new NpcRig(null);
+            try
+            {
+                foreach (NpcKind kind in System.Enum.GetValues(typeof(NpcKind)))
+                {
+                    if (!kind.Hostile()) continue;
+                    rig.SetModel(new NpcRigArt(kind, 0, 0));
+                    var bones = rig.Skin.bones;
+                    const int frames = 24, takes = 5;
+                    var samples = new Quaternion[takes, frames, bones.Length];
+                    for (int i = 0; i < takes; i++)
+                    {
+                        var call = bank.Get(kind, 0, AmbientGesture.Call, i);
+                        Assert.That(call.TakeNumber, Is.EqualTo(i + 1));
+                        // Remove all recorded dynamics from the test copy. Two calls
+                        // cannot pass just because one recording is louder or longer.
+                        var flat = new NpcCall { TakeNumber = call.TakeNumber, samples = 48000,
+                            envelope = new string('U', 101) };
+                        for (int f = 0; f < frames; f++)
+                        {
+                            rig.Pose(kind, NpcAction.Idle, 1.5f, 1, false);
+                            rig.PerformCall(kind, AmbientGesture.Call, flat, f * 2000);
+                            for (int b = 0; b < bones.Length; b++) samples[i, f, b] = bones[b].localRotation;
+                        }
+                        for (int other = 0; other < i; other++)
+                        {
+                            int different = 0;
+                            for (int f = 0; f < frames; f++)
+                            {
+                                for (int b = 1; b < bones.Length; b++)
+                                    if (Quaternion.Angle(samples[i, f, b], samples[other, f, b]) > 7)
+                                    {
+                                        different++;
+                                        break;
+                                    }
+                            }
+                            Assert.That(different, Is.GreaterThanOrEqualTo(2), $"{kind} takes {i + 1} and {other + 1}");
+                        }
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(rig.Root.gameObject); }
+        }
+
+        [TestCase(3, .48f)]
+        [TestCase(4, .48f)]
+        [TestCase(4, .84f)]
+        [TestCase(5, .90f)]
+        [TestCase(5, 1.14f)]
+        public void VeilpawSnarlsOnTheStressedNotesWithoutStartingALunge(int take, float seconds)
+        {
+            const NpcKind kind = NpcKind.Veilpaw;
+            var call = new NpcAmbientCalls().Get(kind, 0, AmbientGesture.Call, take - 1);
+            var rig = new NpcRig(null);
+            try
+            {
+                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                var bones = rig.Skin.bones;
+                rig.Pose(kind, NpcAction.Stalk, 1.5f, 1, true);
+                var basePose = System.Array.ConvertAll(bones, b => b.localRotation);
+                var basePosition = System.Array.ConvertAll(bones, b => b.position);
+                rig.PerformCall(kind, AmbientGesture.Call, call, Mathf.RoundToInt(seconds * 24000));
+                float Change(NpcRigArt.Joint j) => Quaternion.Angle(basePose[(int)j], bones[(int)j].localRotation);
+                Assert.That(Change(NpcRigArt.Joint.Jaw), Is.GreaterThan(15));
+                Assert.That(Change(NpcRigArt.Joint.Head), Is.GreaterThan(14));
+                Assert.That(Change(NpcRigArt.Joint.LeftEar), Is.GreaterThan(30));
+                Assert.That(Change(NpcRigArt.Joint.RightEar), Is.GreaterThan(30));
+                foreach (var joint in new[] { NpcRigArt.Joint.Root, NpcRigArt.Joint.LeftWrist, NpcRigArt.Joint.RightWrist,
+                    NpcRigArt.Joint.LeftAnkle, NpcRigArt.Joint.RightAnkle })
+                    Assert.That(bones[(int)joint].position, Is.EqualTo(basePosition[(int)joint]));
+            }
+            finally { Object.DestroyImmediate(rig.Root.gameObject); }
+        }
+
+        [Test]
         public void HostileCallsAnimateBeforeAnEncounterAndNeverReplaceWarnings()
         {
             var bank = new NpcAmbientCalls();

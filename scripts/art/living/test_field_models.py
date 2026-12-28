@@ -67,6 +67,23 @@ def crossings(m, part, a, b):
 
 
 class FieldModels(unittest.TestCase):
+    def test_veilpaw_mouth_opens_between_the_fangs_at_each_lod(self):
+        for lod in range(3):
+            m = author("veilpaw", 0, lod, paint_atlas("veilpaw", False))
+            part = next(i for name, i in m.groups.items() if name.startswith("mouth"))
+            points, _, _, _, bones, weight, _, _ = m.parts[part]
+            self.assertTrue((bones[:, 0] == BONES.index("Head")).all())
+            self.assertTrue((bones[:, 1] == BONES.index("Jaw")).all())
+            rim = points.reshape(5, -1, 3)
+            center = rim.shape[1] // 2
+            self.assertLess(np.ptp(rim[:, center, 1]), 0.3)
+            self.assertTrue((weight.reshape(5, -1)[:, [0, -1]] == 0).all())
+            pivot = m.pivots[BONES.index("Jaw")]
+            y, z = (points - pivot)[:, 1:].T
+            a = np.radians(24)
+            opened = y + weight * ((np.cos(a) - 1) * y - np.sin(a) * z)
+            self.assertGreater(np.ptp(opened.reshape(5, -1)[:, center]), 7)
+
     def test_grazing_nape_is_closed_at_every_lod(self):
         for lod in range(3):
             m = author("tuftback", 0, lod, paint_atlas("tuftback", False))

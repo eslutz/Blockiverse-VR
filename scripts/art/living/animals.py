@@ -473,6 +473,27 @@ def jaw(y, cat):
     return ("Head", "Jaw", fade(y, 55.16 if cat else 65.42, 51.12 if cat else 60.18))
 
 
+def snarl(m):
+    # A narrow seam at rest opens behind the fixed canines. The upper rim
+    # follows the muzzle line and the lower rim swings with the chin. Keep
+    # the corners joined to the cheeks as the mandible opens.
+    m.group("mouth")
+    u, v = angles(m.select(20, 14, 10), 4)
+    t = abs(2 * u - 1)
+    x = (2 * u - 1) * 6.97
+    rim = 55.82 + 1.41 * t**2 + 0.77 * np.exp(-t * 6)
+    width = 1 - fade(t, 0.52, 1)
+    y = rim - v * (0.06 + 0.19 * width)
+    z = face_z(x, rim, True) + 0.24 + 0.16 * np.sin(pi * v)
+    lining = mix(rgb("1a0e20"), rgb("763042"), (v**3 * width)[..., None])
+    m.surface(
+        vec(x, y, z),
+        color=lining,
+        bones=("Head", "Jaw", v * width),
+        outward=(0, 0, 1),
+    )
+
+
 def muzzle(m, cat):
     m.group("muzzle")
     m.bone = "Head"
@@ -861,6 +882,7 @@ def build(m):
         gaze(m, s, cat)
     muzzle(m, cat)
     if cat:
+        snarl(m)
         ruff(m)
     else:
         mane(m)

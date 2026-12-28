@@ -19,6 +19,8 @@ namespace Blockiverse.Gameplay
         public string key, envelope, performance;
         public int samples;
         [NonSerialized] public string Path;
+        // One-based to match the audition buttons. Resolve once per set.
+        [NonSerialized] public int TakeNumber;
         public float Strength(int sample)
         {
             if (sample < 0 || sample >= samples) return 0;
@@ -133,7 +135,8 @@ namespace Blockiverse.Gameplay
                     AmbientGesture.Flap => "flap",
                     _ => animal ? NpcCatalog.Get(kind).Id : gesture.ToString().ToLowerInvariant() + "_" + profile
                 };
-                for (int i = 0; i < takes; i++) index.TryGetValue(name + "_" + i, out calls[i]);
+                for (int i = 0; i < takes; i++)
+                    if (index.TryGetValue(name + "_" + i, out calls[i])) calls[i].TakeNumber = i + 1;
                 sets.Add(id, calls);
             }
             return calls[take];
