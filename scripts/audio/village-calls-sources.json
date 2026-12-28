@@ -49,56 +49,6 @@
     "title": "Pig - Grunt 2 - 96kHz.wav by JarredGibb",
     "url": "https://freesound.org/people/JarredGibb/sounds/233170/"
   },
-  "breath_0.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/461/461839_9681913-hq.mp3",
-    "author": "15GPanskaCepelak_Adam",
-    "edits": "Extracted 4.125–5.155 s of sleeping dog breath from HQ preview, mono mixdown, 24 kHz resampling, 201–5700 Hz bandpass. Gentle 17 ms envelope expansion below -20 dB relative to peak RMS to reduce room tone. 69 ms / 90 ms cosine fades, +11.38 dB gain, PCM16 WAV.",
-    "license": "CC0-1.0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "ef0fdbad77f1b3aa40ee9e7611857fef5f19f1853f1d9fa22b928d3ad4763fa4",
-    "title": "2-1 dog breathing- sleeping.wav by 15GPanskaCepelak_Adam",
-    "url": "https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/"
-  },
-  "breath_1.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/461/461839_9681913-hq.mp3",
-    "author": "15GPanskaCepelak_Adam",
-    "edits": "Extracted 7.180–8.207 s of sleeping dog breath from HQ preview, mono mixdown, 24 kHz resampling, 201–5700 Hz bandpass. Gentle 17 ms envelope expansion below -20 dB relative to peak RMS to reduce room tone. 69 ms / 90 ms cosine fades, +10.76 dB gain, PCM16 WAV.",
-    "license": "CC0-1.0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "422332dbf232a3622bc5f06134dc8c9f46ea54d5bdd1227268a8b7fb7c6a9c75",
-    "title": "2-1 dog breathing- sleeping.wav by 15GPanskaCepelak_Adam",
-    "url": "https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/"
-  },
-  "breath_2.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/461/461839_9681913-hq.mp3",
-    "author": "15GPanskaCepelak_Adam",
-    "edits": "Extracted 9.788–10.859 s of sleeping dog breath from HQ preview, mono mixdown, 24 kHz resampling, 201–5700 Hz bandpass. Gentle 17 ms envelope expansion below -20 dB relative to peak RMS to reduce room tone. 69 ms / 90 ms cosine fades, +20.81 dB gain, PCM16 WAV.",
-    "license": "CC0-1.0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "f9c5ed281f9eadf0c1fb8b59443581e4962d3fd706906d62b5ab56a1248cd9c3",
-    "title": "2-1 dog breathing- sleeping.wav by 15GPanskaCepelak_Adam",
-    "url": "https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/"
-  },
-  "breath_3.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/766/766729_5287430-hq.mp3",
-    "author": "Sadiquecat",
-    "edits": "Extracted 142.850–144.790 s of sleeping cat breath from HQ preview, mono mixdown, 24 kHz resampling, 225–5200 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +30.98 dB gain, PCM16 WAV.",
-    "license": "CC0-1.0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "05d5c1baa2aa1afd70d3ac136a554b3960c7189a40abdf29cd5065243d5be03e",
-    "title": "Sleepy cat breathing by Sadiquecat",
-    "url": "https://freesound.org/people/Sadiquecat/sounds/766729/"
-  },
-  "breath_4.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/624/624342_13582756-hq.mp3",
-    "author": "wwstudioswastaken",
-    "edits": "Extracted 0.314–1.831 s of sleeping pig breath from HQ preview, mono mixdown, 24 kHz resampling, 225–5200 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +8.96 dB gain, PCM16 WAV.",
-    "license": "CC0-1.0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "864ec45eb284c0e614e8840df5cae146b9b0d00205273566f2f79dacc40b8176",
-    "title": "sleeping_pig_05.flac by wwstudioswastaken",
-    "url": "https://freesound.org/people/wwstudioswastaken/sounds/624342/"
-  },
   "chimehorn_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/700/700378_13818935-hq.mp3",
     "author": "manofham",
@@ -347,6 +297,156 @@
     "title": "Cough cough",
     "url": "https://freesound.org/people/1980supra/sounds/326096/"
   },
+  "dunewheel_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/263/263889_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Shell flex with a dry rolling rattle and a labored exhale. Lead 5.500–5.990 s at 0.550× speed, 0.28 relative RMS, offset 0.000 s, 75–1800 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/528/528177_3302313-hq.mp3",
+        "author": "fthgurdy",
+        "edits": "0.910–1.350 s at 0.700× speed, 0.97 relative RMS, offset 0.130 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Angry hedgehog huffing snorting 1 by fthgurdy",
+        "url": "https://freesound.org/people/fthgurdy/sounds/528177/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/438/438684_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "27.430–28.190 s at 0.830× speed, 0.42 relative RMS, offset 0.030 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "G43-05-Small Rockslide.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/438684/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "e537df6b9f553bb51b74d5a42d0664d3ecab182712b8723ce69078a5bd20fe02",
+    "title": "Rattle Drum by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/263889/"
+  },
+  "dunewheel_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/233/233184_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Shell flex with a dry rolling rattle and a labored exhale. Lead 0.620–1.040 s at 0.700× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/219/219042_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "1.270–1.890 s at 0.690× speed, 0.44 relative RMS, offset 0.120 s, 110–2700 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Cracks.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/219042/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263888_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "0.550–0.810 s at 0.590× speed, 0.19 relative RMS, offset 0.610 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Shaker by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263888/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "6c8e5a97c39253fe3088085085d5328bdd17beb56cb63fc0661f48dce595c731",
+    "title": "Pig - Multiple Snorts 1 - 96kHz.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/233184/"
+  },
+  "dunewheel_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
+    "author": "BeeProductive",
+    "edits": "Shell flex with a dry rolling rattle and a labored exhale. Lead 58.020–58.800 s at 0.690× speed, 0.60 relative RMS, offset 0.040 s, 80–2550 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/233/233186_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "1.140–1.620 s at 0.770× speed, 0.88 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Pig - Multiple Breaths 1 - 96kHz.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/233186/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263884_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "31.150–31.510 s at 0.820× speed, 0.18 relative RMS, offset 0.370 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Large Bamboo Maraca by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263884/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "196f0d1a579016be719036d514fe0cc1708536a167f66bfebab2501d16b2ac6a",
+    "title": "rabbit eating grass.wav by BeeProductive",
+    "url": "https://freesound.org/people/BeeProductive/sounds/430027/"
+  },
+  "dunewheel_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/528/528178_3302313-hq.mp3",
+    "author": "fthgurdy",
+    "edits": "Shell flex with a dry rolling rattle and a labored exhale. Lead 4.250–4.940 s at 0.650× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263889_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "40.560–40.990 s at 0.600× speed, 0.26 relative RMS, offset 0.090 s, 75–1850 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Rattle Drum by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263889/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/438/438684_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "22.540–23.020 s at 0.770× speed, 0.45 relative RMS, offset 0.380 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "G43-05-Small Rockslide.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/438684/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "07d952b4ce523e2226924eb68bee7f5429c709fee1e4f39a6c9a40b7f366604a",
+    "title": "Angry hedgehog huffing snorting 2 by fthgurdy",
+    "url": "https://freesound.org/people/fthgurdy/sounds/528178/"
+  },
+  "dunewheel_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/219/219042_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Shell flex with a dry rolling rattle and a labored exhale. Lead 2.040–2.650 s at 0.630× speed, 0.46 relative RMS, offset 0.000 s, 80–2640 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/233/233137_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "1.050–1.590 s at 0.730× speed, 0.84 relative RMS, offset 0.210 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Cow - Breath Multiple 1 - 96kHz.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/233137/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263888_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "18.550–18.900 s at 0.700× speed, 0.19 relative RMS, offset 0.360 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Shaker by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263888/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "c74d50e9b1c7c237fb3d381b3c75841fbfaa8cf6d97e89f6000e42c2f6ded6d8",
+    "title": "Cracks.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/219042/"
+  },
   "duskfin_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/372/372518_6941033-hq.mp3",
     "author": "dawidwmika",
@@ -468,14 +568,15 @@
     "url": "https://freesound.org/people/ilmari_freesound/sounds/664636/"
   },
   "frostpad_2.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/664/664638_12458758-hq.mp3",
-    "author": "ilmari_freesound",
-    "edits": "Extracted 0.000–0.931 s of dog howl from HQ preview, mono mixdown, 24 kHz resampling, 184–8500 Hz bandpass. 5 ms / 48 ms cosine fades, +3.79 dB gain, PCM16 WAV.",
+    "audio_url": "https://cdn.freesound.org/previews/479/479642_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Extracted 5.469–5.907 s of single close dog bark from HQ preview, mono mixdown, 24 kHz resampling, 145–7900 Hz bandpass. 24 ms / 74 ms cosine fades, -0.37 dB gain, PCM16 WAV.",
     "license": "CC0-1.0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "0a40cbb40c8f8b9f5ecbfd38acdee9bb9b440f4847adb8941055f5eb3928b673",
-    "title": "2022-12-14-luca-pre-walk-zoom-h5-mic-009.wav by ilmari_freesound",
-    "url": "https://freesound.org/people/ilmari_freesound/sounds/664638/"
+    "performance": "bark",
+    "sha256": "ed31d3c30968ba2a2e339813698658dc0248c48ce2b5010f471a3c84b253ae41",
+    "title": "R29-51-Large Dog Barks.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479642/"
   },
   "frostpad_3.wav": {
     "audio_url": "https://cdn.freesound.org/previews/518/518566_6767177-hq.mp3",
@@ -483,19 +584,43 @@
     "edits": "Extracted 0.113–1.994 s of gentle dog howl from HQ preview, mono mixdown, 24 kHz resampling, 184–8200 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, -12.05 dB gain, PCM16 WAV.",
     "license": "CC0-1.0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "performance": "howl",
     "sha256": "c4d6dee0661955dcf5fa899dc32d769f7aa68ea155ba488085717750bc08656c",
     "title": "Dog Howl by Latranz",
     "url": "https://freesound.org/people/Latranz/sounds/518566/"
   },
   "frostpad_4.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/546/546948_266678-hq.mp3",
-    "author": "timsc",
-    "edits": "Extracted 1.916–2.674 s of fox barking gently from HQ preview, mono mixdown, 24 kHz resampling, 184–8200 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, +0.17 dB gain, PCM16 WAV.",
+    "audio_url": "https://cdn.freesound.org/previews/625/625500_13366994-hq.mp3",
+    "author": "abhisheky948",
+    "edits": "Extracted 0.015–2.196 s of sustained dog growl from HQ preview, mono mixdown, 24 kHz resampling, 74–8600 Hz bandpass. 35 ms / 122 ms cosine fades, -3.13 dB gain, PCM16 WAV.",
     "license": "CC0-1.0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "6b825bd87af8198c0c8c21a08e84bd6306b6d3ce1e9b695912849d4894e68cb3",
-    "title": "urban fox call by timsc",
-    "url": "https://freesound.org/people/timsc/sounds/546948/"
+    "performance": "growl",
+    "sha256": "ce961db69f77007e4eb6e9d91aa826cfa41aae6270909e3898b66df7fa218490",
+    "title": "Animal Dog Growl 01.wav by abhisheky948",
+    "url": "https://freesound.org/people/abhisheky948/sounds/625500/"
+  },
+  "frostpad_5.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/340/340991_843915-hq.mp3",
+    "author": "Filmscore",
+    "edits": "Extracted 5.395–6.806 s of rising and falling dog howl from HQ preview, mono mixdown, 24 kHz resampling, 192–8000 Hz bandpass. 36 ms / 157 ms cosine fades, -8.87 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "performance": "howl",
+    "sha256": "87b9f9fbbc81a59f6b9a3a416226e48dc282ecc727f344ddbc66e22ae7de66d7",
+    "title": "Dog talking or howling by Filmscore",
+    "url": "https://freesound.org/people/Filmscore/sounds/340991/"
+  },
+  "frostpad_6.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/625/625499_13366994-hq.mp3",
+    "author": "abhisheky948",
+    "edits": "Extracted 0.026–2.770 s of hound howl from HQ preview, mono mixdown, 24 kHz resampling, 115–8500 Hz bandpass. Gentle 40 ms RMS compression lifting the sustained howl by up to 12 dB. 28 ms / 217 ms cosine fades, -8.52 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "performance": "howl",
+    "sha256": "74133d755663dc59ea3c61dda4d01792b9c159e2c666f2384f670331cec3bb56",
+    "title": "Animal Dog Hound Howl 01.wav by abhisheky948",
+    "url": "https://freesound.org/people/abhisheky948/sounds/625499/"
   },
   "giggle_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/463/463814_8472935-hq.mp3",
@@ -1154,6 +1279,111 @@
     "source_sha256": "91832eb7de0a7452b233a2137107305ff19ff2ec965b19183384a1bb7d53af88",
     "title": "female grunts breaths",
     "url": "https://freesound.org/people/martian/sounds/218908/"
+  },
+  "hollowbell_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/438/438202_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Resonant bronze throat and a hollow descending moan. Lead 2.420–3.520 s at 0.640× speed, 1.00 relative RMS, offset 0.080 s, 76–1770 Hz bandpass, 48/400 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.24 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/382/382736_954919-hq.mp3",
+        "author": "schots",
+        "edits": "0.490–1.980 s at 0.840× speed, 0.60 relative RMS, offset 0.000 s, 135–1930 Hz bandpass, 140/280 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Dog howl by schots",
+        "url": "https://freesound.org/people/schots/sounds/382736/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "011f4afc0cf22a51f1a5dd08ddf9f2bc0e5c34adf01a13a9fb6d215ea6f83b25",
+    "title": "G19-05-Metallic Bell Tone.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/438202/"
+  },
+  "hollowbell_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479978_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Resonant bronze throat and a hollow descending moan. Lead 2.730–3.420 s at 0.390× speed, 1.00 relative RMS, offset 0.070 s, 100–2110 Hz bandpass, 34/380 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.24 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263489_2663250-hq.mp3",
+        "author": "lwdickens",
+        "edits": "5.970–6.770 s at 0.590× speed, 0.59 relative RMS, offset 0.140 s, 135–2370 Hz bandpass, 94/240 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "elk.1.wav by lwdickens",
+        "url": "https://freesound.org/people/lwdickens/sounds/263489/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "8bd07ba7a181e794dbb4053832e01a48eb2acdc6e0f97219722ca5ce8dc6b56b",
+    "title": "R04-35-Brass Bell.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479978/"
+  },
+  "hollowbell_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/438/438202_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Resonant bronze throat and a hollow descending moan. Lead 20.430–21.530 s at 0.740× speed, 1.00 relative RMS, offset 0.150 s, 100–2110 Hz bandpass, 60/370 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.24 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/518/518566_6767177-hq.mp3",
+        "author": "Latranz",
+        "edits": "0.470–1.780 s at 0.880× speed, 0.62 relative RMS, offset 0.000 s, 125–2010 Hz bandpass, 80/280 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Dog Howl by Latranz",
+        "url": "https://freesound.org/people/Latranz/sounds/518566/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "1eace210611881031a2da1e925b464ce7585da13c6b38232f5a9a89096c792d7",
+    "title": "G19-05-Metallic Bell Tone.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/438202/"
+  },
+  "hollowbell_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479978_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Resonant bronze throat and a hollow descending moan. Lead 5.370–6.180 s at 0.420× speed, 0.98 relative RMS, offset 0.120 s, 70–2110 Hz bandpass, 70/410 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.24 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/518/518566_6767177-hq.mp3",
+        "author": "Latranz",
+        "edits": "1.470–2.680 s at 0.740× speed, 0.52 relative RMS, offset 0.100 s, 90–2160 Hz bandpass, 100/240 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Dog Howl by Latranz",
+        "url": "https://freesound.org/people/Latranz/sounds/518566/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "a2a35d35be9102d8709c2f8c7d134b895e9a67abe7874c369e71ca354e6b78ef",
+    "title": "R04-35-Brass Bell.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479978/"
+  },
+  "hollowbell_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/438/438202_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Resonant bronze throat and a hollow descending moan. Lead 3.250–4.730 s at 0.770× speed, 1.00 relative RMS, offset 0.000 s, 80–1820 Hz bandpass, 80/420 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.24 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/407/407631_3216899-hq.mp3",
+        "author": "IchBinChrist",
+        "edits": "11.270–12.400 s at 0.770× speed, 0.44 relative RMS, offset 0.170 s, 130–1930 Hz bandpass, 90/360 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Bellowing deer - Animal - Nature - Hirsch - Röhren - Tiere - Wald by IchBinChrist",
+        "url": "https://freesound.org/people/IchBinChrist/sounds/407631/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "a736382b36f8e9b900e2cf302b29e984bae3c53f4cc0e59d4ea4a2a9d8ba9ee4",
+    "title": "G19-05-Metallic Bell Tone.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/438202/"
   },
   "hum_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/469/469603_2927958-hq.mp3",
@@ -2134,6 +2364,120 @@
     "title": "Hmm question.wav by esperar",
     "url": "https://freesound.org/people/esperar/sounds/170768/"
   },
+  "reedcaller_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479833_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Frog frill carrying a quiet bubbling undertone. Lead 4.270–4.830 s at 0.720× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.13 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/583/583077_9159316-hq.mp3",
+        "author": "Breviceps",
+        "edits": "4.200–4.820 s at 0.880× speed, 0.45 relative RMS, offset 0.000 s, 145–2390 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Purring Guinea Pig by Breviceps",
+        "url": "https://freesound.org/people/Breviceps/sounds/583077/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "aab619b17a6377bace65145b548d56fd2a0c2a91559c9518525c8faeda76da83",
+    "title": "R28-18-Single Frog Chirps.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479833/"
+  },
+  "reedcaller_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479833_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Frog frill carrying a quiet bubbling undertone. Lead 11.990–12.490 s at 0.810× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.13 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/709/709431_15221465-hq.mp3",
+        "author": "alexdecastro",
+        "edits": "2.300–2.930 s at 0.920× speed, 0.40 relative RMS, offset 0.220 s, 90–2300 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Fishes in croatia by alexdecastro",
+        "url": "https://freesound.org/people/alexdecastro/sounds/709431/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "58ebf4c3cb12fa3d915c5c271f3d77e96ebb9a771e44fa9c7906cc7fd724d102",
+    "title": "R28-18-Single Frog Chirps.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479833/"
+  },
+  "reedcaller_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/583/583077_9159316-hq.mp3",
+    "author": "Breviceps",
+    "edits": "Frog frill carrying a quiet bubbling undertone. Lead 2.350–2.980 s at 0.790× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.13 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479833_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "7.410–7.890 s at 0.630× speed, 0.85 relative RMS, offset 0.180 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R28-18-Single Frog Chirps.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479833/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "36f7aa5b5932201a6c471a5acb0392d1c0e3b345d0bad908ad87bb99fc29f9a7",
+    "title": "Purring Guinea Pig by Breviceps",
+    "url": "https://freesound.org/people/Breviceps/sounds/583077/"
+  },
+  "reedcaller_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479833_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Frog frill carrying a quiet bubbling undertone. Lead 9.870–10.450 s at 0.740× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.13 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479833_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "5.290–5.850 s at 0.890× speed, 0.65 relative RMS, offset 0.680 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R28-18-Single Frog Chirps.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479833/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/316/316598_2291325-hq.mp3",
+        "author": "EpicWizard",
+        "edits": "0.310–0.790 s at 0.870× speed, 0.16 relative RMS, offset 0.440 s, 180–2750 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Water_Paddle_soft_023.wav by EpicWizard",
+        "url": "https://freesound.org/people/EpicWizard/sounds/316598/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "2a1b4e4f21c6de9d793aa20045f98f99344b64ac5410572823dd08231f57ffd7",
+    "title": "R28-18-Single Frog Chirps.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479833/"
+  },
+  "reedcaller_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479833_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Frog frill carrying a quiet bubbling undertone. Lead 0.600–1.210 s at 0.680× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.13 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/430/430055_4298084-hq.mp3",
+        "author": "BeeProductive",
+        "edits": "1.160–1.660 s at 0.540× speed, 0.54 relative RMS, offset 0.160 s, 160–3370 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Guinea pig.wav by BeeProductive",
+        "url": "https://freesound.org/people/BeeProductive/sounds/430055/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "4bc04cb2b0b83d7c7b14f97e1b0682620ccb76b4dd63f825a5f423482ed3db14",
+    "title": "R28-18-Single Frog Chirps.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479833/"
+  },
   "reedwing_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/328/328398_2341984-hq.mp3",
     "author": "bajko",
@@ -2234,6 +2578,384 @@
     "title": "200906 Water waves lapping, lake, gentle, close, PEC 9am.flac by TRP",
     "url": "https://freesound.org/people/TRP/sounds/568819/"
   },
+  "rift_skimmer_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/640/640992_392990-hq.mp3",
+    "author": "burgersmoke",
+    "edits": "Short cave chirr with papery close wing texture. Lead 0.050–0.560 s at 0.540× speed, 0.79 relative RMS, offset 0.090 s, 400–5830 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.26 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/570/570203_12508711-hq.mp3",
+        "author": "RatBird",
+        "edits": "0.800–1.490 s at 0.740× speed, 0.62 relative RMS, offset 0.000 s, 125–4200 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Dragonfly Flying By.wav by RatBird",
+        "url": "https://freesound.org/people/RatBird/sounds/570203/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "68226a8f3d1832c13d4eb95fb7baeb319b95f186c98d99fc056bafc7010088d9",
+    "title": "Ground Squirrel First Chirp by burgersmoke",
+    "url": "https://freesound.org/people/burgersmoke/sounds/640992/"
+  },
+  "rift_skimmer_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/435/435748_3450800-hq.mp3",
+    "author": "RICHERlandTV",
+    "edits": "Short cave chirr with papery close wing texture. Lead 0.750–1.250 s at 0.540× speed, 0.84 relative RMS, offset 0.100 s, 420–4730 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.26 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479605_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "16.190–16.800 s at 0.840× speed, 0.50 relative RMS, offset 0.000 s, 130–4340 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R21-40b-Bird Wings Flapping.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479605/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "f96d4c482239da2d8b4b21ac63bb3c1d9b194af8ea391aa8ee61d8065da2e822",
+    "title": "Guineapig by RICHERlandTV",
+    "url": "https://freesound.org/people/RICHERlandTV/sounds/435748/"
+  },
+  "rift_skimmer_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/372/372075_4521595-hq.mp3",
+    "author": "kessir",
+    "edits": "Short cave chirr with papery close wing texture. Lead 11.700–12.320 s at 0.910× speed, 0.78 relative RMS, offset 0.060 s, 420–5400 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.26 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/414/414671_6651484-hq.mp3",
+        "author": "zouzmusic",
+        "edits": "0.020–0.680 s at 0.800× speed, 0.58 relative RMS, offset 0.000 s, 175–4010 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "short pigeon wing flap by zouzmusic",
+        "url": "https://freesound.org/people/zouzmusic/sounds/414671/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "3d5db6f025263ea606b76f6a45ffbd8c7b55eb84ad2d849ead35a92bb97c60f4",
+    "title": "Rabbit oinks and squeaks by kessir",
+    "url": "https://freesound.org/people/kessir/sounds/372075/"
+  },
+  "rift_skimmer_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/205/205929_341440-hq.mp3",
+    "author": "Bansemer",
+    "edits": "Short cave chirr with papery close wing texture. Lead 8.760–9.240 s at 0.670× speed, 0.84 relative RMS, offset 0.100 s, 460–5250 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.26 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/482/482733_2161107-hq.mp3",
+        "author": "kalhan",
+        "edits": "16.260–16.800 s at 0.680× speed, 0.57 relative RMS, offset 0.000 s, 185–5200 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Insect Superfast Wing Flap by kalhan",
+        "url": "https://freesound.org/people/kalhan/sounds/482733/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "ae1a63b6e1d774d635db545ba358cdee5b0059f48c246a6747a981c204844460",
+    "title": "Prairie Dogs from Bad Lands-South Dakota by Bansemer",
+    "url": "https://freesound.org/people/Bansemer/sounds/205929/"
+  },
+  "rift_skimmer_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/640/640990_392990-hq.mp3",
+    "author": "burgersmoke",
+    "edits": "Short cave chirr with papery close wing texture. Lead 0.340–0.950 s at 0.600× speed, 0.90 relative RMS, offset 0.130 s, 400–5540 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.26 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/570/570203_12508711-hq.mp3",
+        "author": "RatBird",
+        "edits": "0.370–1.090 s at 0.810× speed, 0.54 relative RMS, offset 0.000 s, 140–5100 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Dragonfly Flying By.wav by RatBird",
+        "url": "https://freesound.org/people/RatBird/sounds/570203/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "b0a5fd3f068f346bb13c5f7d63d68aa90d735fccaa8a8c8f2d17334c7f3321b8",
+    "title": "Ground Squirrel 2 Chirps Near Its Den by burgersmoke",
+    "url": "https://freesound.org/people/burgersmoke/sounds/640990/"
+  },
+  "rime_prowler_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/455/455495_1138747-hq.mp3",
+    "author": "Wrenasmir",
+    "edits": "Feline growl and hiss supported by a lower throat rumble. Lead 5.960–6.900 s at 0.520× speed, 1.00 relative RMS, offset 0.040 s, 70–4840 Hz bandpass, 54/140 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.10 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479633_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "24.880–25.800 s at 0.620× speed, 0.69 relative RMS, offset 0.000 s, 73–910 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R01-63-Dog Snarling and Attacking.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479633/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "95082a6c2686948db3abfef1a1ad172ab328d36cc4789e398568569b1f44438a",
+    "title": "Cat Growl into Hiss.aif by Wrenasmir",
+    "url": "https://freesound.org/people/Wrenasmir/sounds/455495/"
+  },
+  "rime_prowler_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/656/656619_2247456-hq.mp3",
+    "author": "Kinoton",
+    "edits": "Feline growl and hiss supported by a lower throat rumble. Lead 0.090–0.900 s at 0.410× speed, 0.92 relative RMS, offset 0.000 s, 85–3360 Hz bandpass, 120/240 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.10 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479633_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "12.980–13.720 s at 0.690× speed, 0.55 relative RMS, offset 0.350 s, 85–702 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R01-63-Dog Snarling and Attacking.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479633/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "8772f1d9ae95616cc33b2c8bba0d71d1d9f7b7bac2df9378bed0c37c6792dde7",
+    "title": "Angry Cat by Kinoton",
+    "url": "https://freesound.org/people/Kinoton/sounds/656619/"
+  },
+  "rime_prowler_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/455/455495_1138747-hq.mp3",
+    "author": "Wrenasmir",
+    "edits": "Feline growl and hiss supported by a lower throat rumble. Lead 1.450–2.340 s at 0.490× speed, 0.89 relative RMS, offset 0.130 s, 90–3450 Hz bandpass, 110/210 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.10 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/201/201584_1138806-hq.mp3",
+        "author": "tjandrasounds",
+        "edits": "3.870–4.710 s at 0.530× speed, 0.47 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "cat_breath.wav by tjandrasounds",
+        "url": "https://freesound.org/people/tjandrasounds/sounds/201584/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/407/407631_3216899-hq.mp3",
+        "author": "IchBinChrist",
+        "edits": "11.000–11.860 s at 0.720× speed, 0.39 relative RMS, offset 0.200 s, 70–710 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Bellowing deer - Animal - Nature - Hirsch - Röhren - Tiere - Wald by IchBinChrist",
+        "url": "https://freesound.org/people/IchBinChrist/sounds/407631/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "a59dc5bdd5982cd586916d60ae323686ad5bd614a5cb5afb15beaafd68099824",
+    "title": "Cat Growl into Hiss.aif by Wrenasmir",
+    "url": "https://freesound.org/people/Wrenasmir/sounds/455495/"
+  },
+  "rime_prowler_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/656/656619_2247456-hq.mp3",
+    "author": "Kinoton",
+    "edits": "Feline growl and hiss supported by a lower throat rumble. Lead 7.480–8.380 s at 0.430× speed, 0.95 relative RMS, offset 0.000 s, 95–3570 Hz bandpass, 83/280 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.10 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479633_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "7.710–8.500 s at 0.590× speed, 0.71 relative RMS, offset 0.200 s, 60–840 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R01-63-Dog Snarling and Attacking.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479633/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/455/455495_1138747-hq.mp3",
+        "author": "Wrenasmir",
+        "edits": "6.660–7.190 s at 0.720× speed, 0.43 relative RMS, offset 1.210 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Cat Growl into Hiss.aif by Wrenasmir",
+        "url": "https://freesound.org/people/Wrenasmir/sounds/455495/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "73151756a983b28d6f99011896eca6bf9bd66db5b969ef43872c85769288f403",
+    "title": "Angry Cat by Kinoton",
+    "url": "https://freesound.org/people/Kinoton/sounds/656619/"
+  },
+  "rime_prowler_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/455/455495_1138747-hq.mp3",
+    "author": "Wrenasmir",
+    "edits": "Feline growl and hiss supported by a lower throat rumble. Lead 3.850–4.850 s at 0.540× speed, 0.83 relative RMS, offset 0.030 s, 85–3830 Hz bandpass, 120/210 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.10 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/407/407631_3216899-hq.mp3",
+        "author": "IchBinChrist",
+        "edits": "11.260–12.490 s at 0.770× speed, 0.74 relative RMS, offset 0.000 s, 61–830 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Bellowing deer - Animal - Nature - Hirsch - Röhren - Tiere - Wald by IchBinChrist",
+        "url": "https://freesound.org/people/IchBinChrist/sounds/407631/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "13f0b304dbf969eb1dae65bdd672c2388635d5523255bdd0aa1cd9cff823b4a9",
+    "title": "Cat Growl into Hiss.aif by Wrenasmir",
+    "url": "https://freesound.org/people/Wrenasmir/sounds/455495/"
+  },
+  "rootlurker_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/656/656033_2247456-hq.mp3",
+    "author": "Kinoton",
+    "edits": "Tension in wooden fibers with a small chattering voice. Lead 5.980–6.550 s at 0.730× speed, 0.77 relative RMS, offset 0.110 s, 145–2300 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.06 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/219/219042_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "0.290–0.770 s at 0.700× speed, 0.53 relative RMS, offset 0.000 s, 120–4330 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Cracks.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/219042/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/583/583077_9159316-hq.mp3",
+        "author": "Breviceps",
+        "edits": "6.760–7.400 s at 0.720× speed, 0.69 relative RMS, offset 0.160 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Purring Guinea Pig by Breviceps",
+        "url": "https://freesound.org/people/Breviceps/sounds/583077/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "57383a1261861337354910d1393501e1a8c8fdeef8fc29b5283f9f0bac60bb5c",
+    "title": "Wooden Chair, Stand Up by Kinoton",
+    "url": "https://freesound.org/people/Kinoton/sounds/656033/"
+  },
+  "rootlurker_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/656/656033_2247456-hq.mp3",
+    "author": "Kinoton",
+    "edits": "Tension in wooden fibers with a small chattering voice. Lead 9.420–10.050 s at 0.660× speed, 0.83 relative RMS, offset 0.080 s, 115–2400 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.06 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
+        "author": "BeeProductive",
+        "edits": "11.940–12.320 s at 0.730× speed, 0.44 relative RMS, offset 0.290 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "rabbit eating grass.wav by BeeProductive",
+        "url": "https://freesound.org/people/BeeProductive/sounds/430027/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/430/430055_4298084-hq.mp3",
+        "author": "BeeProductive",
+        "edits": "3.040–3.610 s at 0.660× speed, 0.76 relative RMS, offset 0.000 s, 175–2890 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Guinea pig.wav by BeeProductive",
+        "url": "https://freesound.org/people/BeeProductive/sounds/430055/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "648e0204a98e2860fc856dd14535a486c844496c158a8cd5b6df043eedfd669a",
+    "title": "Wooden Chair, Stand Up by Kinoton",
+    "url": "https://freesound.org/people/Kinoton/sounds/656033/"
+  },
+  "rootlurker_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/219/219042_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Tension in wooden fibers with a small chattering voice. Lead 1.140–1.770 s at 0.560× speed, 0.75 relative RMS, offset 0.050 s, 160–3490 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.06 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/528/528177_3302313-hq.mp3",
+        "author": "fthgurdy",
+        "edits": "3.030–3.700 s at 0.700× speed, 0.70 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Angry hedgehog huffing snorting 1 by fthgurdy",
+        "url": "https://freesound.org/people/fthgurdy/sounds/528177/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/372/372075_4521595-hq.mp3",
+        "author": "kessir",
+        "edits": "20.820–21.280 s at 0.750× speed, 0.43 relative RMS, offset 0.290 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Rabbit oinks and squeaks by kessir",
+        "url": "https://freesound.org/people/kessir/sounds/372075/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "bd1188142d8cb98929146ea16ae7c82a3a68b40663bdf30e0e0c20de26c2b82a",
+    "title": "Cracks.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/219042/"
+  },
+  "rootlurker_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/656/656033_2247456-hq.mp3",
+    "author": "Kinoton",
+    "edits": "Tension in wooden fibers with a small chattering voice. Lead 14.520–15.140 s at 0.730× speed, 0.67 relative RMS, offset 0.110 s, 140–2090 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.06 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/219/219042_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "2.690–3.260 s at 0.720× speed, 0.41 relative RMS, offset 0.360 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Cracks.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/219042/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/547/547393_9159316-hq.mp3",
+        "author": "Breviceps",
+        "edits": "62.690–63.410 s at 0.760× speed, 0.78 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Guinea Pigs #2 by Breviceps",
+        "url": "https://freesound.org/people/Breviceps/sounds/547393/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "bb508cc58c1e0ee037fe874d69d61f02857b519ad8f77aacbc073f56be0aa01b",
+    "title": "Wooden Chair, Stand Up by Kinoton",
+    "url": "https://freesound.org/people/Kinoton/sounds/656033/"
+  },
+  "rootlurker_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/219/219042_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Tension in wooden fibers with a small chattering voice. Lead 1.880–2.570 s at 0.610× speed, 0.86 relative RMS, offset 0.030 s, 115–3550 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.06 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/583/583077_9159316-hq.mp3",
+        "author": "Breviceps",
+        "edits": "9.630–10.310 s at 0.750× speed, 0.71 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Purring Guinea Pig by Breviceps",
+        "url": "https://freesound.org/people/Breviceps/sounds/583077/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/656/656033_2247456-hq.mp3",
+        "author": "Kinoton",
+        "edits": "12.390–12.970 s at 0.870× speed, 0.47 relative RMS, offset 0.340 s, 100–2310 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Wooden Chair, Stand Up by Kinoton",
+        "url": "https://freesound.org/people/Kinoton/sounds/656033/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "1f2943e7e51f0361d84afc0d56326409e80c114425d997f2f8d0169883a58a5a",
+    "title": "Cracks.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/219042/"
+  },
   "sailbill_0.wav": {
     "author": "Blockiverse",
     "edits": "Seeded original master retained from a6517d2e, scripts/audio/ambient_calls.py.",
@@ -2280,6 +3002,156 @@
     "sha256": "72e7067756698e251ab8ad29b1232e2cf8d1de55bd28709c30ba5641ba4655fe",
     "title": "single quack from a duck by Mikes-MultiMedia",
     "url": "https://freesound.org/people/Mikes-MultiMedia/sounds/418509/"
+  },
+  "saltclaw_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
+    "author": "BeeProductive",
+    "edits": "Clattering pincers with small clicks and wet gurgle. Lead 53.370–54.240 s at 0.940× speed, 0.80 relative RMS, offset 0.000 s, 230–4780 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263888_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "0.590–0.930 s at 0.680× speed, 0.42 relative RMS, offset 0.190 s, 200–4110 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Shaker by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263888/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/709/709431_15221465-hq.mp3",
+        "author": "alexdecastro",
+        "edits": "10.020–10.660 s at 0.970× speed, 0.58 relative RMS, offset 0.230 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Fishes in croatia by alexdecastro",
+        "url": "https://freesound.org/people/alexdecastro/sounds/709431/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "545af970166a4beed59029747d83709f63db34030922155bd355c502d8e6fa28",
+    "title": "rabbit eating grass.wav by BeeProductive",
+    "url": "https://freesound.org/people/BeeProductive/sounds/430027/"
+  },
+  "saltclaw_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/219/219042_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Clattering pincers with small clicks and wet gurgle. Lead 0.200–0.720 s at 1.040× speed, 1.00 relative RMS, offset 0.090 s, 260–5160 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
+        "author": "BeeProductive",
+        "edits": "62.000–62.570 s at 0.760× speed, 0.65 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "rabbit eating grass.wav by BeeProductive",
+        "url": "https://freesound.org/people/BeeProductive/sounds/430027/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/805/805676_1738686-hq.mp3",
+        "author": "giddster",
+        "edits": "36.470–37.020 s at 1.090× speed, 0.59 relative RMS, offset 0.230 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Tiny swimstrokes by giddster",
+        "url": "https://freesound.org/people/giddster/sounds/805676/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "4b95859a8d23211ee00b80a439bbcbae34828fac7455bdc7ba51beeee75b96eb",
+    "title": "Cracks.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/219042/"
+  },
+  "saltclaw_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
+    "author": "BeeProductive",
+    "edits": "Clattering pincers with small clicks and wet gurgle. Lead 63.520–64.340 s at 0.880× speed, 0.90 relative RMS, offset 0.000 s, 190–4870 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263889_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "39.730–40.130 s at 0.890× speed, 0.37 relative RMS, offset 0.060 s, 180–3150 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Rattle Drum by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263889/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/709/709431_15221465-hq.mp3",
+        "author": "alexdecastro",
+        "edits": "16.820–17.410 s at 0.920× speed, 0.75 relative RMS, offset 0.260 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Fishes in croatia by alexdecastro",
+        "url": "https://freesound.org/people/alexdecastro/sounds/709431/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "18814289adddf007b1c59a0f797ddf3a87ef4967303a479aaa0397a02429a0aa",
+    "title": "rabbit eating grass.wav by BeeProductive",
+    "url": "https://freesound.org/people/BeeProductive/sounds/430027/"
+  },
+  "saltclaw_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/219/219042_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Clattering pincers with small clicks and wet gurgle. Lead 2.000–2.450 s at 1.110× speed, 0.84 relative RMS, offset 0.060 s, 310–5350 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
+        "author": "BeeProductive",
+        "edits": "41.010–41.780 s at 0.980× speed, 0.60 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "rabbit eating grass.wav by BeeProductive",
+        "url": "https://freesound.org/people/BeeProductive/sounds/430027/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/316/316598_2291325-hq.mp3",
+        "author": "EpicWizard",
+        "edits": "0.390–1.170 s at 0.880× speed, 0.59 relative RMS, offset 0.160 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Water_Paddle_soft_023.wav by EpicWizard",
+        "url": "https://freesound.org/people/EpicWizard/sounds/316598/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "8cfeec6bdec9835592be5b98516bf653657fa22281de8ff82ce90cac08952a90",
+    "title": "Cracks.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/219042/"
+  },
+  "saltclaw_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
+    "author": "BeeProductive",
+    "edits": "Clattering pincers with small clicks and wet gurgle. Lead 77.280–77.970 s at 0.820× speed, 0.89 relative RMS, offset 0.040 s, 210–5200 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263888_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "27.020–27.390 s at 0.790× speed, 0.52 relative RMS, offset 0.040 s, 200–4800 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Shaker by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263888/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/316/316596_2291325-hq.mp3",
+        "author": "EpicWizard",
+        "edits": "0.170–0.800 s at 1.050× speed, 0.69 relative RMS, offset 0.140 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Water_Paddle_med_013.wav by EpicWizard",
+        "url": "https://freesound.org/people/EpicWizard/sounds/316596/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "e0aa8f7c69517c770db6e02972e8e1ff4ffd1050dc3799f254c023bd8bce690e",
+    "title": "rabbit eating grass.wav by BeeProductive",
+    "url": "https://freesound.org/people/BeeProductive/sounds/430027/"
   },
   "saltfan_shrimp_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/372/372518_6941033-hq.mp3",
@@ -2330,6 +3202,120 @@
     "sha256": "52692ade89d0b438679fd71dd4d74b8375370bbd5620c26db83cea3dd27c2492",
     "title": "Small_Splashes.wav by N-RAZM",
     "url": "https://freesound.org/people/N-RAZM/sounds/390391/"
+  },
+  "shadehorn_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/407/407631_3216899-hq.mp3",
+    "author": "IchBinChrist",
+    "edits": "Bellow with a dry ram snort or horse breath. Lead 11.180–12.040 s at 0.880× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.11 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/233/233137_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "0.170–0.810 s at 0.940× speed, 0.38 relative RMS, offset 0.450 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Cow - Breath Multiple 1 - 96kHz.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/233137/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "b443537dccaef963e5028d4a954cea9e4bfe6e63f79863024aead648383d707c",
+    "title": "Bellowing deer - Animal - Nature - Hirsch - Röhren - Tiere - Wald by IchBinChrist",
+    "url": "https://freesound.org/people/IchBinChrist/sounds/407631/"
+  },
+  "shadehorn_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/186/186921_545448-hq.mp3",
+    "author": "ReadeOnly",
+    "edits": "Bellow with a dry ram snort or horse breath. Lead 2.240–2.790 s at 0.660× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.11 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/275/275388_1053041-hq.mp3",
+        "author": "metaepitome",
+        "edits": "1.720–2.290 s at 0.810× speed, 0.59 relative RMS, offset 0.370 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Horse Breathing.wav by metaepitome",
+        "url": "https://freesound.org/people/metaepitome/sounds/275388/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "bce486aa210ac56c308ffd4229ee4bd5d78766437f6a9d1f10c422c914d6fde0",
+    "title": "Angry Ram by ReadeOnly",
+    "url": "https://freesound.org/people/ReadeOnly/sounds/186921/"
+  },
+  "shadehorn_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/263/263489_2663250-hq.mp3",
+    "author": "lwdickens",
+    "edits": "Bellow with a dry ram snort or horse breath. Lead 5.920–6.860 s at 0.630× speed, 0.83 relative RMS, offset 0.060 s, 100–2870 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.11 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479677_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "1.280–2.210 s at 0.760× speed, 0.69 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R13-05-Horse Breathing.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479677/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "7ce686ca5769dc858d8fd124c9c3f0d687dc09a4483ee33954a115033ee978fd",
+    "title": "elk.1.wav by lwdickens",
+    "url": "https://freesound.org/people/lwdickens/sounds/263489/"
+  },
+  "shadehorn_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/407/407631_3216899-hq.mp3",
+    "author": "IchBinChrist",
+    "edits": "Bellow with a dry ram snort or horse breath. Lead 0.450–1.370 s at 0.910× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.11 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479792_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "15.150–15.700 s at 0.780× speed, 0.40 relative RMS, offset 0.510 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R23-49-Horse Breathing.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479792/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "bb60ecc72f2b1d3f89f66ddf0017fe4f1f6cad10c942442c9f557bf7d1b37a6b",
+    "title": "Bellowing deer - Animal - Nature - Hirsch - Röhren - Tiere - Wald by IchBinChrist",
+    "url": "https://freesound.org/people/IchBinChrist/sounds/407631/"
+  },
+  "shadehorn_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/825/825399_15895934-hq.mp3",
+    "author": "TheKingOfGeeks360",
+    "edits": "Bellow with a dry ram snort or horse breath. Lead 0.740–1.490 s at 0.630× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.11 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/186/186921_545448-hq.mp3",
+        "author": "ReadeOnly",
+        "edits": "3.800–4.250 s at 0.840× speed, 0.51 relative RMS, offset 0.320 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Angry Ram by ReadeOnly",
+        "url": "https://freesound.org/people/ReadeOnly/sounds/186921/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/233/233137_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "4.430–4.990 s at 0.870× speed, 0.34 relative RMS, offset 0.680 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Cow - Breath Multiple 1 - 96kHz.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/233137/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "53fbba1c6b917bf1006d3da2d7c9a0ad11a298649774ad43ab70405e588d95bc",
+    "title": "Goats - Billy Goat Bleat by TheKingOfGeeks360",
+    "url": "https://freesound.org/people/TheKingOfGeeks360/sounds/825399/"
   },
   "siftfoot_0.wav": {
     "author": "Blockiverse",
@@ -2607,6 +3593,261 @@
     "sha256": "403b5c833109cbfff3e346c23c03f9d194e775452f94cf5a21375c317d06f53b",
     "title": "200906 Water waves lapping, lake, gentle, close, PEC 9am.flac by TRP",
     "url": "https://freesound.org/people/TRP/sounds/568819/"
+  },
+  "siltmaw_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/233/233169_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Short wet jaw with a sucking splash following the grunt. Lead 0.020–0.710 s at 0.840× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/709/709431_15221465-hq.mp3",
+        "author": "alexdecastro",
+        "edits": "2.330–2.900 s at 0.790× speed, 0.57 relative RMS, offset 0.130 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Fishes in croatia by alexdecastro",
+        "url": "https://freesound.org/people/alexdecastro/sounds/709431/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/316/316596_2291325-hq.mp3",
+        "author": "EpicWizard",
+        "edits": "0.020–0.260 s at 0.920× speed, 0.32 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Water_Paddle_med_013.wav by EpicWizard",
+        "url": "https://freesound.org/people/EpicWizard/sounds/316596/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "6f06b2af973245326d7cd55c6fe01d4d711aff89c556956e34df536f92e5f315",
+    "title": "Pig - Grunt 1 - 96kHz.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/233169/"
+  },
+  "siltmaw_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/233/233184_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Short wet jaw with a sucking splash following the grunt. Lead 1.380–1.860 s at 0.720× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/390/390391_6673115-hq.mp3",
+        "author": "N-RAZM",
+        "edits": "1.400–2.020 s at 0.910× speed, 0.48 relative RMS, offset 0.230 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Small_Splashes.wav by N-RAZM",
+        "url": "https://freesound.org/people/N-RAZM/sounds/390391/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/430/430027_4298084-hq.mp3",
+        "author": "BeeProductive",
+        "edits": "53.550–53.710 s at 0.640× speed, 0.28 relative RMS, offset 0.150 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "rabbit eating grass.wav by BeeProductive",
+        "url": "https://freesound.org/people/BeeProductive/sounds/430027/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "7a83aa3178db6df738f128c29444dc98e568119b42620f33e6390401a85f3d2d",
+    "title": "Pig - Multiple Snorts 1 - 96kHz.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/233184/"
+  },
+  "siltmaw_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/709/709431_15221465-hq.mp3",
+    "author": "alexdecastro",
+    "edits": "Short wet jaw with a sucking splash following the grunt. Lead 5.010–5.670 s at 0.750× speed, 0.82 relative RMS, offset 0.160 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/233/233172_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "0.060–0.790 s at 0.830× speed, 0.98 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Pig - Grunt 4 - 96kHz.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/233172/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/316/316590_2291325-hq.mp3",
+        "author": "EpicWizard",
+        "edits": "0.090–0.430 s at 1.130× speed, 0.27 relative RMS, offset 0.070 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Water_Paddle_med_003.wav by EpicWizard",
+        "url": "https://freesound.org/people/EpicWizard/sounds/316590/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "3b3cd49b11783c604aca6d7beff8171073b7770dcda085bb022c91e5dac7e511",
+    "title": "Fishes in croatia by alexdecastro",
+    "url": "https://freesound.org/people/alexdecastro/sounds/709431/"
+  },
+  "siltmaw_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/233/233186_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Short wet jaw with a sucking splash following the grunt. Lead 2.540–3.050 s at 0.710× speed, 0.84 relative RMS, offset 0.160 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/583/583077_9159316-hq.mp3",
+        "author": "Breviceps",
+        "edits": "0.630–1.280 s at 0.800× speed, 0.63 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Purring Guinea Pig by Breviceps",
+        "url": "https://freesound.org/people/Breviceps/sounds/583077/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/316/316594_2291325-hq.mp3",
+        "author": "EpicWizard",
+        "edits": "0.530–0.980 s at 0.870× speed, 0.61 relative RMS, offset 0.200 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Water_Paddle_med_007.wav by EpicWizard",
+        "url": "https://freesound.org/people/EpicWizard/sounds/316594/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "dd295b1674425872418ed55b2b072f91f0340817f9d7d8c5dbdb97cb24497fe1",
+    "title": "Pig - Multiple Breaths 1 - 96kHz.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/233186/"
+  },
+  "siltmaw_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/709/709431_15221465-hq.mp3",
+    "author": "alexdecastro",
+    "edits": "Short wet jaw with a sucking splash following the grunt. Lead 11.690–12.240 s at 0.620× speed, 0.78 relative RMS, offset 0.220 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/233/233184_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "0.000–0.390 s at 0.710× speed, 0.89 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Pig - Multiple Snorts 1 - 96kHz.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/233184/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/316/316598_2291325-hq.mp3",
+        "author": "EpicWizard",
+        "edits": "0.270–0.620 s at 0.840× speed, 0.29 relative RMS, offset 0.110 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Water_Paddle_soft_023.wav by EpicWizard",
+        "url": "https://freesound.org/people/EpicWizard/sounds/316598/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "9e194b877176a6690eb1beaf84dbb70e3cc922a6cb232986aa3aa1fded192709",
+    "title": "Fishes in croatia by alexdecastro",
+    "url": "https://freesound.org/people/alexdecastro/sounds/709431/"
+  },
+  "slate_rattler_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/528/528177_3302313-hq.mp3",
+    "author": "fthgurdy",
+    "edits": "Soft dry scale chatter over sustained animal hiss. Lead 0.890–1.740 s at 1.110× speed, 0.82 relative RMS, offset 0.080 s, 300–6200 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.09 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263884_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "23.590–24.390 s at 0.930× speed, 0.77 relative RMS, offset 0.000 s, 385–5810 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Large Bamboo Maraca by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263884/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "2db0fd60008248b4e2cdb50733f679588936bcbc21ebb8adc2e4b250f81156cf",
+    "title": "Angry hedgehog huffing snorting 1 by fthgurdy",
+    "url": "https://freesound.org/people/fthgurdy/sounds/528177/"
+  },
+  "slate_rattler_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/263/263888_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Soft dry scale chatter over sustained animal hiss. Lead 19.650–20.480 s at 1.060× speed, 0.73 relative RMS, offset 0.020 s, 390–6100 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.09 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/528/528178_3302313-hq.mp3",
+        "author": "fthgurdy",
+        "edits": "2.720–3.620 s at 0.930× speed, 0.95 relative RMS, offset 0.090 s, 245–5840 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Angry hedgehog huffing snorting 2 by fthgurdy",
+        "url": "https://freesound.org/people/fthgurdy/sounds/528178/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "0af0abdf88d1bbc37afaa3d45237d5cddd22ffcb73f59169180d3b1a52facb20",
+    "title": "Shaker by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/263888/"
+  },
+  "slate_rattler_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/455/455495_1138747-hq.mp3",
+    "author": "Wrenasmir",
+    "edits": "Soft dry scale chatter over sustained animal hiss. Lead 6.440–7.420 s at 0.980× speed, 0.76 relative RMS, offset 0.000 s, 670–6360 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.09 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263884_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "27.920–28.570 s at 0.900× speed, 0.76 relative RMS, offset 0.020 s, 460–6350 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Large Bamboo Maraca by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263884/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "90385d29ab73f04b49a47e805321174cb294760081e58e26db382b21e0faadee",
+    "title": "Cat Growl into Hiss.aif by Wrenasmir",
+    "url": "https://freesound.org/people/Wrenasmir/sounds/455495/"
+  },
+  "slate_rattler_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/528/528177_3302313-hq.mp3",
+    "author": "fthgurdy",
+    "edits": "Soft dry scale chatter over sustained animal hiss. Lead 4.110–4.840 s at 0.930× speed, 0.86 relative RMS, offset 0.160 s, 300–6280 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.09 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/263/263888_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "29.440–30.080 s at 0.900× speed, 0.80 relative RMS, offset 0.000 s, 400–5950 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Shaker by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/263888/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "565e5977998675013704004cb36f2f155a6d72cecf0b3e89cb2a33edf5e2791b",
+    "title": "Angry hedgehog huffing snorting 1 by fthgurdy",
+    "url": "https://freesound.org/people/fthgurdy/sounds/528177/"
+  },
+  "slate_rattler_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/263/263884_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Soft dry scale chatter over sustained animal hiss. Lead 32.230–33.080 s at 0.880× speed, 0.89 relative RMS, offset 0.100 s, 460–6170 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.09 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/528/528178_3302313-hq.mp3",
+        "author": "fthgurdy",
+        "edits": "1.480–2.210 s at 0.870× speed, 0.78 relative RMS, offset 0.000 s, 280–6310 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Angry hedgehog huffing snorting 2 by fthgurdy",
+        "url": "https://freesound.org/people/fthgurdy/sounds/528178/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "7a00f18cc4086fc63c8c0a4e9c7128523720a243c38441bd8357877c8f7df1b8",
+    "title": "Large Bamboo Maraca by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/263884/"
   },
   "sneeze_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/777/777233_16716889-hq.mp3",
@@ -3102,54 +4343,34 @@
     "url": "https://freesound.org/people/burgersmoke/sounds/640990/"
   },
   "terrapin_huff_0.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/233/233137_4056007-hq.mp3",
-    "author": "JarredGibb",
-    "edits": "Extracted 1.159–1.543 s of short bovine nasal huff from HQ preview, mono mixdown, 24 kHz resampling, 380–7800 Hz bandpass. Gentle 17 ms envelope expansion below -20 dB relative to peak RMS to reduce room tone. 69 ms / 90 ms cosine fades, +9.46 dB gain, PCM16 WAV.",
+    "audio_url": "https://cdn.freesound.org/previews/461/461839_9681913-hq.mp3",
+    "author": "15GPanskaCepelak_Adam",
+    "edits": "Extracted 12.544–12.850 s of unvoiced breath from HQ preview, mono mixdown, 24 kHz resampling, 710–6500 Hz bandpass. 41 ms / 116 ms cosine fades, +29.46 dB gain, PCM16 WAV.",
     "license": "CC0-1.0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "4c48966cddc9a6696a6a4e8001236aabad2fed507738e6ccced1f7b8bfd4baa5",
-    "title": "Cow - Breath Multiple 1 - 96kHz.wav by JarredGibb",
-    "url": "https://freesound.org/people/JarredGibb/sounds/233137/"
+    "sha256": "77680681b378c30171e71f7a31bc73da9d7cb10f529cd729b539e58a81fa3e81",
+    "title": "2-1 dog breathing- sleeping.wav by 15GPanskaCepelak_Adam",
+    "url": "https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/"
   },
   "terrapin_huff_1.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/233/233137_4056007-hq.mp3",
-    "author": "JarredGibb",
-    "edits": "Extracted 2.642–3.398 s of short bovine nasal huff from HQ preview, mono mixdown, 24 kHz resampling, 380–7800 Hz bandpass. Gentle 17 ms envelope expansion below -20 dB relative to peak RMS to reduce room tone. 69 ms / 90 ms cosine fades, +2.79 dB gain, PCM16 WAV.",
+    "audio_url": "https://cdn.freesound.org/previews/336/336531_1738686-hq.mp3",
+    "author": "giddster",
+    "edits": "Extracted 1.078–1.335 s of short nasal breath from HQ preview, mono mixdown, 24 kHz resampling, 610–5930 Hz bandpass. 56 ms / 109 ms cosine fades, +44.53 dB gain, PCM16 WAV.",
     "license": "CC0-1.0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "c73f468703dd24d46c15b80634a3e61bcade5ff92e42f8fa3e88f9cadd915852",
-    "title": "Cow - Breath Multiple 1 - 96kHz.wav by JarredGibb",
-    "url": "https://freesound.org/people/JarredGibb/sounds/233137/"
+    "sha256": "3d3de41d7936aa1c1e5ade53458ad5bfbadb9b4277e3c147e7dc06d8953a5814",
+    "title": "Breathing, nose, calm by giddster",
+    "url": "https://freesound.org/people/giddster/sounds/336531/"
   },
   "terrapin_huff_2.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/233/233137_4056007-hq.mp3",
-    "author": "JarredGibb",
-    "edits": "Extracted 4.431–4.918 s of short bovine nasal huff from HQ preview, mono mixdown, 24 kHz resampling, 380–7800 Hz bandpass. Gentle 17 ms envelope expansion below -20 dB relative to peak RMS to reduce room tone. 69 ms / 90 ms cosine fades, +13.08 dB gain, PCM16 WAV.",
+    "audio_url": "https://cdn.freesound.org/previews/766/766729_5287430-hq.mp3",
+    "author": "Sadiquecat",
+    "edits": "Extracted 83.756–84.094 s of unvoiced breath from HQ preview, mono mixdown, 24 kHz resampling, 780–7020 Hz bandpass. 27 ms / 154 ms cosine fades, +35.20 dB gain, PCM16 WAV.",
     "license": "CC0-1.0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "9e98904af45d4111aadefa146680719d4eacab10b64c89e37a12ef6d47939f19",
-    "title": "Cow - Breath Multiple 1 - 96kHz.wav by JarredGibb",
-    "url": "https://freesound.org/people/JarredGibb/sounds/233137/"
-  },
-  "terrapin_huff_3.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/764/764587_15688424-hq.mp3",
-    "author": "elricadavis",
-    "edits": "Extracted 2.000–2.570 s of bovine snort from HQ preview, mono mixdown, 24 kHz resampling, 350–7500 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +24.58 dB gain, PCM16 WAV.",
-    "license": "CC0-1.0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "155f12bcc2e3fcb22fac2f5d94b0246afb14413f58634d14b8df790de0011e88",
-    "title": "Cow Breathing and Chewing by elricadavis",
-    "url": "https://freesound.org/people/elricadavis/sounds/764587/"
-  },
-  "terrapin_huff_4.wav": {
-    "audio_url": "https://cdn.freesound.org/previews/479/479792_2524442-hq.mp3",
-    "author": "craigsmith",
-    "edits": "Extracted 9.580–10.310 s of horse huff from HQ preview, mono mixdown, 24 kHz resampling, 350–7500 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +1.78 dB gain, PCM16 WAV.",
-    "license": "CC0-1.0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "sha256": "b82c9c0c5aee451914cf331473f55f7823d39582255787152d673325c0630b5e",
-    "title": "R23-49-Horse Breathing.wav by craigsmith",
-    "url": "https://freesound.org/people/craigsmith/sounds/479792/"
+    "sha256": "cbaf027f3e748eaa6e9ba2dbc05465639314a4e63a8827e139746254898d2752",
+    "title": "Sleepy cat breathing by Sadiquecat",
+    "url": "https://freesound.org/people/Sadiquecat/sounds/766729/"
   },
   "tuftback_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/710/710296_201532-hq.mp3",
@@ -3200,6 +4421,225 @@
     "sha256": "24fd97f96597cd6d896f65d1db01dccaceba3f2aa99969fe5ad22aac779474a8",
     "title": "Sheep bleating by zachrau",
     "url": "https://freesound.org/people/zachrau/sounds/362283/"
+  },
+  "vaultback_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/675/675737_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Mineral plates grinding over a deep animal resonation. Lead 28.490–29.430 s at 0.730× speed, 1.00 relative RMS, offset 0.110 s, 115–3700 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.20 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/233/233173_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "0.750–1.520 s at 0.640× speed, 0.80 relative RMS, offset 0.000 s, 55–2100 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Pig - Grunt 5 (deep) - 96kHz.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/233173/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "ed50546a8793e1cc847a6b5d65c5f1d2cc75fcdd87019d35b14d8c2e0db26a28",
+    "title": "S24-19 rocks falling.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/675737/"
+  },
+  "vaultback_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/438/438684_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Mineral plates grinding over a deep animal resonation. Lead 27.400–28.390 s at 0.610× speed, 0.94 relative RMS, offset 0.000 s, 85–2900 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.20 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/407/407631_3216899-hq.mp3",
+        "author": "IchBinChrist",
+        "edits": "10.840–11.870 s at 0.760× speed, 0.83 relative RMS, offset 0.190 s, 80–1980 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Bellowing deer - Animal - Nature - Hirsch - Röhren - Tiere - Wald by IchBinChrist",
+        "url": "https://freesound.org/people/IchBinChrist/sounds/407631/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "69ca8acfb89bc7173d546e7db8b4acda7d7a5192b59e2d848ddf228c03dbeaa5",
+    "title": "G43-05-Small Rockslide.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/438684/"
+  },
+  "vaultback_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/675/675741_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Mineral plates grinding over a deep animal resonation. Lead 2.690–3.570 s at 0.780× speed, 0.35 relative RMS, offset 0.200 s, 80–1770 Hz bandpass, 90/230 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.20 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/624/624342_13582756-hq.mp3",
+        "author": "wwstudioswastaken",
+        "edits": "30.240–30.990 s at 0.640× speed, 1.00 relative RMS, offset 0.000 s, 75–2450 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "sleeping_pig_05.flac by wwstudioswastaken",
+        "url": "https://freesound.org/people/wwstudioswastaken/sounds/624342/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "7acd14bcb392cebbb7326d0b317294ab66b410b94748f65d548cc76f57d253f8",
+    "title": "S10-20 Heavy stone falling onto stone.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/675741/"
+  },
+  "vaultback_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/675/675737_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Mineral plates grinding over a deep animal resonation. Lead 34.970–35.960 s at 0.670× speed, 0.88 relative RMS, offset 0.220 s, 80–3600 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.20 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479677_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "4.670–5.540 s at 0.600× speed, 1.00 relative RMS, offset 0.000 s, 75–2040 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R13-05-Horse Breathing.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479677/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "9235468d1ed058280de6ca7d8e6dfeb3bbd3aa82e106ed6aaaebc081aa161ea8",
+    "title": "S24-19 rocks falling.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/675737/"
+  },
+  "vaultback_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/675/675741_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Mineral plates grinding over a deep animal resonation. Lead 8.460–9.310 s at 0.730× speed, 0.70 relative RMS, offset 0.090 s, 90–2300 Hz bandpass, 20/85 ms fades. Mixed with 2 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.20 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/438/438684_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "21.490–22.330 s at 0.710× speed, 0.39 relative RMS, offset 0.180 s, 180–2830 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "G43-05-Small Rockslide.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/438684/"
+      },
+      {
+        "audio_url": "https://cdn.freesound.org/previews/233/233170_4056007-hq.mp3",
+        "author": "JarredGibb",
+        "edits": "0.040–0.880 s at 0.640× speed, 1.00 relative RMS, offset 0.000 s, 65–1950 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Pig - Grunt 2 - 96kHz.wav by JarredGibb",
+        "url": "https://freesound.org/people/JarredGibb/sounds/233170/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "aa7655e36c1695d4f1fc31e8cc0c29ed5cd88589ff779f608cb96562455d3885",
+    "title": "S10-20 Heavy stone falling onto stone.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/675741/"
+  },
+  "veilpaw_0.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479633_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Low canine throat with a close breath and a fox-like edge. Lead 12.900–13.680 s at 0.800× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/397/397882_4290897-hq.mp3",
+        "author": "dmnvz",
+        "edits": "5.490–5.860 s at 0.670× speed, 0.22 relative RMS, offset 0.230 s, 160–3200 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Dog Breathing by dmnvz",
+        "url": "https://freesound.org/people/dmnvz/sounds/397882/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "f93d9d7b9f61bbb636b2f2b384b0ea1d28ae01197b69c3d75a4f1d284a142be2",
+    "title": "R01-63-Dog Snarling and Attacking.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479633/"
+  },
+  "veilpaw_1.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479633_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Low canine throat with a close breath and a fox-like edge. Lead 5.870–6.460 s at 0.730× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/126/126037_2258946-hq.mp3",
+        "author": "mhtaylor67",
+        "edits": "1.820–2.170 s at 0.770× speed, 0.18 relative RMS, offset 0.260 s, 150–4400 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Dog Huffing by mhtaylor67",
+        "url": "https://freesound.org/people/mhtaylor67/sounds/126037/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "12afac726409dc17787294fc8c052ea189974e62df6ceb5484beb6c508402540",
+    "title": "R01-63-Dog Snarling and Attacking.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479633/"
+  },
+  "veilpaw_2.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/455/455492_1138747-hq.mp3",
+    "author": "Wrenasmir",
+    "edits": "Low canine throat with a close breath and a fox-like edge. Lead 0.970–1.540 s at 0.510× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/479/479633_2524442-hq.mp3",
+        "author": "craigsmith",
+        "edits": "14.320–15.120 s at 0.850× speed, 0.64 relative RMS, offset 0.210 s, 75–5650 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "R01-63-Dog Snarling and Attacking.wav by craigsmith",
+        "url": "https://freesound.org/people/craigsmith/sounds/479633/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "8c0845b805e8884bd4ee0a75bb86ff9d45d228df48cbec53cf1da64e2bd6d311",
+    "title": "Dog Bark and Yip.aif by Wrenasmir",
+    "url": "https://freesound.org/people/Wrenasmir/sounds/455492/"
+  },
+  "veilpaw_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479633_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Low canine throat with a close breath and a fox-like edge. Lead 24.860–25.750 s at 0.800× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/397/397655_44431-hq.mp3",
+        "author": "gadzooks",
+        "edits": "15.410–15.960 s at 0.710× speed, 0.32 relative RMS, offset 0.110 s, 285–3000 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "Fox Barking by gadzooks",
+        "url": "https://freesound.org/people/gadzooks/sounds/397655/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "3cedf7efd8dd4abc94416bcbb083ffc78a2c6c54ca8a4191794de4a1c02df07c",
+    "title": "R01-63-Dog Snarling and Attacking.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479633/"
+  },
+  "veilpaw_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479633_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Low canine throat with a close breath and a fox-like edge. Lead 7.380–8.520 s at 0.890× speed, 1.00 relative RMS, offset 0.000 s, 75–5650 Hz bandpass, 20/85 ms fades. Mixed with 1 recorded layer(s) documented below. Mono 24 kHz PCM16, edge fades, RMS mastering and soft limiter. Five early reflections at 0.07 mix.",
+    "layers": [
+      {
+        "audio_url": "https://cdn.freesound.org/previews/461/461839_9681913-hq.mp3",
+        "author": "15GPanskaCepelak_Adam",
+        "edits": "7.210–7.920 s at 0.730× speed, 0.19 relative RMS, offset 0.280 s, 160–2800 Hz bandpass, 20/85 ms fades.",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "title": "2-1 dog breathing- sleeping.wav by 15GPanskaCepelak_Adam",
+        "url": "https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/"
+      }
+    ],
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "08e4e2bb6efbb104abcd3ac26c4adbbab8b7a6ca133a4d94bc268bdd4307ecfc",
+    "title": "R01-63-Dog Snarling and Attacking.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479633/"
   },
   "windcrest_0.wav": {
     "author": "Blockiverse",

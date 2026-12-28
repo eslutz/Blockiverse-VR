@@ -15,21 +15,22 @@ namespace Blockiverse.Tests.EditMode
             var bank = new NpcAmbientCalls();
             var keys = new HashSet<string>();
             var voices = new HashSet<(int, float)>();
-            int humans = 0, animals = 0;
+            int humans = 0, animals = 0, hostiles = 0;
             for (int k = 0; k < NpcCatalog.SpeciesCount; k++)
             {
                 var kind = (NpcKind)k;
-                Assert.That(NpcAmbientCalls.Enabled(kind), Is.EqualTo(kind.Animal() && !kind.Hostile()));
+                Assert.That(NpcAmbientCalls.Enabled(kind), Is.EqualTo(kind.Animal() || kind.Hostile()));
                 if (kind.Hostile())
                 {
-                    Assert.That(bank.Get(kind, 0, AmbientGesture.Call, 0), Is.Null);
+                    hostiles++;
+                    Check(AmbientGesture.Call);
+                    Assert.That(bank.Get(kind, 0, AmbientGesture.Huff, 0), Is.Null);
                     continue;
                 }
                 if (kind.Animal())
                 {
                     animals++;
                     Check(NpcAmbientCalls.AnimalGesture(kind));
-                    if (kind.Motion() == NpcMotion.Walk && kind != NpcKind.GloamSnail) Check(AmbientGesture.Breathe);
                     if (kind == NpcKind.SiltbackTerrapin) Check(AmbientGesture.Huff);
                     if (NpcAmbientCalls.HasFlap(kind)) Check(AmbientGesture.Flap);
                 }
@@ -42,7 +43,8 @@ namespace Blockiverse.Tests.EditMode
 
                 void Check(AmbientGesture gesture)
                 {
-                    int takes = kind.Animal() ? 5 : 3;
+                    int takes = gesture == AmbientGesture.Huff ? 3 : kind == NpcKind.Frostpad ? 7 :
+                        kind.Animal() || kind.Hostile() ? 5 : 3;
                     Assert.That(bank.Get(kind, 0, gesture, takes), Is.Null);
                     for (int i = 0; i < takes; i++)
                     {
@@ -62,14 +64,17 @@ namespace Blockiverse.Tests.EditMode
                 }
             }
             Assert.That(animals, Is.EqualTo(21));
+            Assert.That(hostiles, Is.EqualTo(12));
             Assert.That(humans, Is.EqualTo(20));
             Assert.That(voices.Count, Is.EqualTo(humans));
-            Assert.That(keys.Count, Is.EqualTo(24 * 5 + 6 * 11 * 3));
+            Assert.That(keys.Count, Is.EqualTo(115 + 12 * 5 + 6 * 11 * 3));
             Assert.That(keys.Count, Is.EqualTo(bank.Count));
         }
 
-        [Test]
-        public void AllFiveAnimalTakesPlayBeforeRefillAndTheLastTwoStayOutOfRotation()
+        [TestCase(3)]
+        [TestCase(5)]
+        [TestCase(7)]
+        public void EachAnimalSetPlaysBeforeRefillAndAvoidsImmediateRepeats(int size)
         {
             var rng = new System.Random(6401);
             var deck = new NpcAmbientCalls.TakeDeck();
@@ -78,18 +83,19 @@ namespace Blockiverse.Tests.EditMode
             for (int cycle = 0; cycle < 200; cycle++)
             {
                 var seen = new HashSet<int>();
-                for (int i = 0; i < 5; i++)
+                for (int i = 0; i < size; i++)
                 {
-                    int take = deck.Draw(rng.Next(60));
+                    int take = deck.Draw(rng.Next(420), size);
                     if (i == 0) starts.Add(take);
-                    Assert.That(take, Is.InRange(0, 4));
+                    Assert.That(take, Is.InRange(0, size - 1));
                     Assert.That(seen.Add(take), Is.True);
-                    Assert.That(take, Is.Not.EqualTo(last).And.Not.EqualTo(older));
+                    Assert.That(take, Is.Not.EqualTo(last));
+                    if (size > 3) Assert.That(take, Is.Not.EqualTo(older));
                     older = last;
                     last = take;
                 }
             }
-            Assert.That(starts.Count, Is.EqualTo(5));
+            Assert.That(starts.Count, Is.EqualTo(size));
             Assert.That(NpcAmbientCalls.Enabled(NpcKind.Nell), Is.False);
             Assert.That(NpcAmbientCalls.Enabled(NpcKind.Baker), Is.False);
         }
@@ -103,7 +109,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(NpcAmbientCalls.Select(NpcKind.Mason, NpcAction.Warn, true, choice), Is.EqualTo(AmbientGesture.None));
                 Assert.That(NpcAmbientCalls.Select(NpcKind.Chimehorn, NpcAction.Warn, false, choice), Is.EqualTo(AmbientGesture.None));
                 Assert.That(NpcAmbientCalls.Select(NpcKind.Nell, NpcAction.Sleep, true, choice), Is.EqualTo(AmbientGesture.Snore));
-                Assert.That(NpcAmbientCalls.Select(NpcKind.Tuftback, NpcAction.Rest, true, choice), Is.EqualTo(AmbientGesture.Breathe));
+                Assert.That(NpcAmbientCalls.Select(NpcKind.Tuftback, NpcAction.Rest, true, choice), Is.EqualTo(AmbientGesture.None));
                 Assert.That(NpcAmbientCalls.Select(NpcKind.Baker, NpcAction.Idle, true, choice), Is.EqualTo(AmbientGesture.Greet));
                 for (int i = 0; i < 3; i++)
                     Assert.That(NpcSoundscape.DifferentTake(i, choice), Is.Not.EqualTo(i).And.InRange(0, 2));
@@ -183,6 +189,89 @@ namespace Blockiverse.Tests.EditMode
                 rig.Pose(kind, NpcAction.Rest, 1, 1, false);
                 Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.None));
                 Assert.That(rig.StrokeStarted, Is.False);
+            }
+            finally { Object.DestroyImmediate(rig.Root.gameObject); }
+        }
+
+        [Test]
+        public void FrostpadLiftsItsMuzzleThroughThreeHowlsAndSettlesAfterward()
+        {
+            var bank = new NpcAmbientCalls();
+            var rig = new NpcRig(null);
+            var lengths = new HashSet<int>();
+            const NpcKind kind = NpcKind.Frostpad;
+            try
+            {
+                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                var head = rig.Skin.bones[(int)NpcRigArt.Joint.Head];
+                void Neutral() => rig.Pose(kind, NpcAction.Idle, 1.4f, 1, false);
+                Neutral();
+                var neutral = head.localRotation;
+                Assert.That(bank.Get(kind, 0, AmbientGesture.Call, 2).performance, Is.EqualTo("bark"));
+                Assert.That(bank.Get(kind, 0, AmbientGesture.Call, 4).performance, Is.EqualTo("growl"));
+                foreach (int take in new[] { 3, 5, 6 })
+                {
+                    var call = bank.Get(kind, 0, AmbientGesture.Call, take);
+                    Assert.That(call.performance, Is.EqualTo("howl"));
+                    lengths.Add(call.samples / 2400);
+                    for (int i = 1; i < 4; i++)
+                    {
+                        rig.PerformCall(kind, AmbientGesture.Call, call, call.samples * i / 4);
+                        Vector3 muzzle = Quaternion.Inverse(neutral) * head.localRotation * Vector3.forward;
+                        Assert.That(muzzle.y, Is.GreaterThan(.7f));
+                        Neutral();
+                        Assert.That(Quaternion.Angle(head.localRotation, neutral), Is.LessThan(.1f));
+                    }
+                }
+                Assert.That(lengths.Count, Is.EqualTo(3));
+                for (int i = 0; i < 3; i++)
+                    Assert.That(bank.Get(NpcKind.SiltbackTerrapin, 0, AmbientGesture.Huff, i).samples,
+                        Is.LessThanOrEqualTo(8640));
+            }
+            finally { Object.DestroyImmediate(rig.Root.gameObject); }
+        }
+
+        [Test]
+        public void HostileCallsAnimateBeforeAnEncounterAndNeverReplaceWarnings()
+        {
+            var bank = new NpcAmbientCalls();
+            var rig = new NpcRig(null);
+            int species = 0;
+            try
+            {
+                foreach (NpcKind kind in System.Enum.GetValues(typeof(NpcKind)))
+                {
+                    if (!kind.Hostile()) continue;
+                    species++;
+                    foreach (var action in new[] { NpcAction.Warn, NpcAction.Telegraph, NpcAction.Strike,
+                        NpcAction.Recoil, NpcAction.Hesitate, NpcAction.Recover })
+                        Assert.That(NpcAmbientCalls.Select(kind, action, false, 0), Is.EqualTo(AmbientGesture.None));
+                    Assert.That(NpcAmbientCalls.Select(kind, NpcAction.Stalk, false, 0),
+                        Is.EqualTo(AmbientGesture.Call));
+                    rig.SetModel(new NpcRigArt(kind, 0, 0));
+                    var bones = rig.Skin.bones;
+                    void Idle() => rig.Pose(kind, NpcAction.Idle, 1.5f, 1, false);
+                    Idle();
+                    var idle = System.Array.ConvertAll(bones, b => b.localRotation);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        var call = bank.Get(kind, 0, AmbientGesture.Call, i);
+                        bool moved = false;
+                        for (int sample = 480; sample < call.samples; sample += 480)
+                        {
+                            rig.PerformCall(kind, AmbientGesture.Call, call, sample);
+                            for (int b = 1; b < bones.Length; b++)
+                                moved |= Quaternion.Angle(idle[b], bones[b].localRotation) > .5f;
+                            Assert.That(bones[0].localRotation, Is.EqualTo(idle[0]));
+                            Idle();
+                            if (moved) break;
+                        }
+                        Assert.That(moved, Is.True, call.key);
+                        for (int b = 0; b < bones.Length; b++)
+                            Assert.That(bones[b].localRotation, Is.EqualTo(idle[b]), call.key);
+                    }
+                }
+                Assert.That(species, Is.EqualTo(12));
             }
             finally { Object.DestroyImmediate(rig.Root.gameObject); }
         }

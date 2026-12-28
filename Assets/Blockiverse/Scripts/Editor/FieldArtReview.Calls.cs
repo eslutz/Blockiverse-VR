@@ -29,15 +29,15 @@ button{flex:1;border-radius:9px;border:1px solid #547775;color:inherit;font:inhe
 button:hover{background:#416668}button[aria-pressed=true]{background:#b8e5c7;color:#173a32}
 button:focus-visible{outline:3px solid #f7cd84}audio{width:100%;height:42px}h2{font-size:1rem;margin:.2rem 0 .6rem}</style>
 <small>BLOCKIVERSE VR &nbsp; / &nbsp; VILLAGE CALLS</small><h1>Wildlife</h1>
-<p>Choose a number to hear a take with its animation. In the game, all five play in shuffled order. Birds share a set of soft wingbeats.</p><main>");
+<p>Choose a number to hear a take with its animation. Each set plays in shuffled order. Birds share soft wingbeats. Frostpad takes 4, 6 and 7 are howls. The hostile calls are separate from attack warnings.</p><main>");
             const int fps = 15, side = 224;
             var habitat = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
             var cell = new BlockPosition(4, 3, 4);
             void Card(NpcKind kind, AmbientGesture gesture, NpcAction action = NpcAction.Idle)
             {
-                var label = NpcCatalog.Get(kind).Name + " · " + gesture;
+                var label = NpcCatalog.Get(kind).Name + " · " + (kind.Hostile() ? "Hostile call" : gesture.ToString());
                 html.WriteLine($"<article><h2>{label}</h2><div></div><nav aria-label='{label} takes'>");
-                for (int take = 0; take < NpcAmbientCalls.AnimalTakes; take++)
+                for (int take = 0; take < NpcAmbientCalls.TakeCount(kind, gesture); take++)
                     Take(kind, gesture, take, action);
                 html.WriteLine("</nav><audio controls preload=none></audio></article>");
             }
@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid #f7cd84}audio{width:100%;height:42px}h2{f
                 booth.sequenceSpan = 0;
                 booth.rig.SetLight(1);
                 var height = NpcCatalog.Get(kind).Height;
-                bool animal = kind.Animal();
+                bool animal = NpcAmbientCalls.Enabled(kind);
                 bool moving = NpcAmbientCalls.FollowsMotion(gesture);
                 if (moving) action = kind == NpcKind.Sailbill ? NpcAction.Retreat : NpcAction.Walk;
                 if (animal)
@@ -85,7 +85,7 @@ button:focus-visible{outline:3px solid #f7cd84}audio{width:100%;height:42px}h2{f
                 File.Copy($"Assets/Blockiverse/Audio/Resources/{call.Path}.wav",
                     Path.Combine(directory, call.key + ".wav"), true);
                 html.WriteLine($"<button data-sheet='{sheet}.png' data-frames={frames} " +
-                    $"data-wav='{call.key}.wav' aria-label='Take {take+1}'>{take+1}</button>");
+                    $"data-wav='{call.key}.wav' title='{call.performance ?? gesture.ToString()}' aria-label='Take {take+1}'>{take+1}</button>");
             }
             foreach (NpcKind kind in Cast)
             {
@@ -94,7 +94,19 @@ button:focus-visible{outline:3px solid #f7cd84}audio{width:100%;height:42px}h2{f
                 if (NpcAmbientCalls.HasFlap(kind)) Card(kind, AmbientGesture.Flap);
             }
             Card(NpcKind.SiltbackTerrapin, AmbientGesture.Huff, NpcAction.Rest);
-            Card(NpcKind.Tuftback, AmbientGesture.Breathe, NpcAction.Rest);
+            // Resting is silent. Show two views with actual ground contact.
+            booth.Select(NpcKind.Tuftback);
+            booth.rig.SetLight(1);
+            booth.rig.Pose(NpcKind.Tuftback, NpcAction.Rest, 4, 3, false);
+            float h = NpcCatalog.Get(NpcKind.Tuftback).Height;
+            foreach (int yaw in new[] { 90, 38 })
+            {
+                booth.Format(336, 224, 1);
+                booth.DrawPose(0, NpcKind.Tuftback, yaw, Vector3.up * h * .36f, h * 1.35f, 6);
+                string name = "tuftback-rest-" + yaw;
+                booth.Save(Path.Combine("VillageCalls", name));
+                html.WriteLine($"<article class='rest'><h2>Tuftback · Resting</h2><img alt='Resting Tuftback' style='width:100%' src='{name}.png'></article>");
+            }
             html.WriteLine("</main><script>const fps=" + fps + ",side=" + side + @";
 const sounds = document.querySelectorAll('audio');
 for(const a of sounds) {

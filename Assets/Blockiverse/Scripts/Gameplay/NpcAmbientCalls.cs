@@ -8,7 +8,7 @@ namespace Blockiverse.Gameplay
     public enum AmbientGesture
     {
         None, Ponder, Query, Sigh, Cough, Sneeze, Laugh, Giggle, Greet, Snore, Hum, Grunt,
-        Call, Wing, Swim, Flap, Huff, Breathe
+        Call, Wing, Swim, Flap, Huff, Count
     }
 
     // A clip and its envelope are one lease. Time follows the actual audio cursor,
@@ -16,7 +16,7 @@ namespace Blockiverse.Gameplay
     [Serializable]
     public sealed class NpcCall
     {
-        public string key, envelope;
+        public string key, envelope, performance;
         public int samples;
         [NonSerialized] public string Path;
         public float Strength(int sample)
@@ -34,7 +34,12 @@ namespace Blockiverse.Gameplay
 
         // Keep the resident auditions available for authoring. The held bank
         // cannot trigger in play. Dialogue, work audio and warnings are separate.
-        public static bool Enabled(NpcKind kind) => kind.Animal();
+        public static bool Enabled(NpcKind kind) => kind.Animal() || kind.Hostile();
+
+        public static int TakeCount(NpcKind kind, AmbientGesture gesture) =>
+            gesture == AmbientGesture.Huff ? 3 :
+            kind == NpcKind.Frostpad && gesture == AmbientGesture.Call ? 7 :
+            Enabled(kind) ? AnimalTakes : HumanTakes;
 
         // The last two choices survive the refill. All animals sharing a
         // recording set share one deck, including birds' common wing strokes.
@@ -42,14 +47,16 @@ namespace Blockiverse.Gameplay
         {
             int remaining, last, penultimate;
 
-            public int Draw(int roll)
+            public int Draw(int roll, int size = AnimalTakes)
             {
-                if (remaining == 0) remaining = (1 << AnimalTakes) - 1;
-                int choices = remaining & ~(last | penultimate);
+                if (size < 3 || size > 30 || roll < 0) throw new ArgumentOutOfRangeException();
+                if (remaining == 0) remaining = (1 << size) - 1;
+                // Excluding two on a three-sound set would force a fixed cycle.
+                int choices = remaining & ~(last | (size > 3 ? penultimate : 0));
                 int count = 0;
                 for (int mask = choices; mask != 0; mask &= mask - 1) count++;
                 int ordinal = roll % count;
-                for (int i = 0; i < AnimalTakes; i++)
+                for (int i = 0; i < size; i++)
                 {
                     int bit = 1 << i;
                     if ((choices & bit) == 0 || ordinal-- != 0) continue;
@@ -107,11 +114,11 @@ namespace Blockiverse.Gameplay
         // never PCM. The six-source soundscape owns the actual clip leases.
         public NpcCall Get(NpcKind kind, int variant, AmbientGesture gesture, int take)
         {
-            bool animal = kind.Animal();
-            int takes = animal ? AnimalTakes : HumanTakes;
-            if (gesture == AmbientGesture.None || kind.Hostile() || take < 0 || take >= takes) return null;
+            bool animal = Enabled(kind);
+            int takes = TakeCount(kind, gesture);
+            if (gesture == AmbientGesture.None || take < 0 || take >= takes) return null;
+            if (kind.Hostile() && gesture != AmbientGesture.Call) return null;
             if (animal && gesture != AnimalGesture(kind) &&
-                !(gesture == AmbientGesture.Breathe && kind.Motion() == NpcMotion.Walk && kind != NpcKind.GloamSnail) &&
                 !(gesture == AmbientGesture.Huff && kind == NpcKind.SiltbackTerrapin) &&
                 !(gesture == AmbientGesture.Flap && HasFlap(kind))) return null;
             if (!animal && (gesture < AmbientGesture.Ponder || gesture > AmbientGesture.Grunt)) return null;
@@ -122,7 +129,6 @@ namespace Blockiverse.Gameplay
                 calls = new NpcCall[takes];
                 string name = gesture switch
                 {
-                    AmbientGesture.Breathe => "breath",
                     AmbientGesture.Huff => "terrapin_huff",
                     AmbientGesture.Flap => "flap",
                     _ => animal ? NpcCatalog.Get(kind).Id : gesture.ToString().ToLowerInvariant() + "_" + profile
@@ -135,7 +141,9 @@ namespace Blockiverse.Gameplay
 
         public static AmbientGesture Select(NpcKind kind, NpcAction action, bool greet, int choice, bool ashore = false)
         {
-            if (kind.Hostile()) return AmbientGesture.None;
+            // Only uncommitted movement can have an incidental call.
+            if (kind.Hostile()) return action is NpcAction.Watch or NpcAction.Idle or
+                NpcAction.Walk or NpcAction.Stalk ? AmbientGesture.Call : AmbientGesture.None;
             if (kind.Animal())
             {
                 if (kind == NpcKind.SiltbackTerrapin && ashore &&
@@ -143,8 +151,7 @@ namespace Blockiverse.Gameplay
                     return AmbientGesture.Huff;
                 // Stroke sounds are emitted by the actual pose, never the idle timer.
                 if (FollowsMotion(AnimalGesture(kind))) return AmbientGesture.None;
-                if (action == NpcAction.Rest)
-                    return kind.Motion() == NpcMotion.Walk ? AmbientGesture.Breathe : AmbientGesture.None;
+                if (action == NpcAction.Rest) return AmbientGesture.None;
                 return action is NpcAction.Idle or NpcAction.Walk or NpcAction.Graze or NpcAction.Dig or
                     NpcAction.Guide or NpcAction.Follow or NpcAction.Watch or NpcAction.Play
                     ? AnimalGesture(kind) : AmbientGesture.None;

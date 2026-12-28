@@ -16,10 +16,10 @@ namespace Blockiverse.Gameplay
 
         NpcAmbientCalls calls;
         readonly System.Random random = new();
-        readonly int[,] previousTake = new int[NpcCatalog.SpeciesCount, (int)AmbientGesture.Breathe + 1];
+        readonly int[,] previousTake = new int[NpcCatalog.SpeciesCount, (int)AmbientGesture.Count];
         readonly NpcAmbientCalls.TakeDeck[,] animalTakes =
-            new NpcAmbientCalls.TakeDeck[NpcCatalog.SpeciesCount, (int)AmbientGesture.Breathe + 1];
-        readonly float[] nextGesture = new float[(int)AmbientGesture.Breathe + 1];
+            new NpcAmbientCalls.TakeDeck[NpcCatalog.SpeciesCount, (int)AmbientGesture.Count];
+        readonly float[] nextGesture = new float[(int)AmbientGesture.Count];
         float nextGreeting, nextReaction, captionUntil, nextStroke, strokeStartBy;
         NpcKind greeter;
         string caption;
@@ -70,8 +70,10 @@ namespace Blockiverse.Gameplay
         internal void Consider(NpcView view, Vector3 position, float distanceSquared, ref Incidental state, bool ashore)
         {
             float now = Time.time;
-            bool animal = view.Kind.Animal();
+            bool animal = view.Kind.Animal() || view.Kind.Hostile();
             if (!NpcAmbientCalls.Enabled(view.Kind)) return;
+            // The longer warning radius is reserved for encounter cues.
+            if (view.Kind.Hostile() && distanceSquared >= CallRange * CallRange) return;
             if (state.next == 0) state.next = now + .6f + (view.Id % 17) * .19f;
             if (distanceSquared > 36) state.close = false;
             bool greet = !animal && !state.close && distanceSquared < 12.25f &&
@@ -101,7 +103,7 @@ namespace Blockiverse.Gameplay
         bool TryAmbient(NpcView view, Vector3 position, AmbientGesture gesture)
         {
             if (!NpcAmbientCalls.Enabled(view.Kind) || AmbientCount >= AmbientLimit) return false;
-            bool animal = view.Kind.Animal();
+            bool animal = view.Kind.Animal() || view.Kind.Hostile();
             bool motion = NpcAmbientCalls.FollowsMotion(gesture);
             int slot = -1;
             for (int i = 2; i < voices.Length; i++)
@@ -122,10 +124,11 @@ namespace Blockiverse.Gameplay
             if (volume <= 0 || Suppressed) return false;
             calls ??= new NpcAmbientCalls();
             int group = animal ? (int)view.Kind : NpcAmbientCalls.VoiceProfile(view.Kind, view.Variant);
-            if (gesture is AmbientGesture.Flap or AmbientGesture.Breathe) group = 0;
+            if (gesture == AmbientGesture.Flap) group = 0;
             ref int last = ref previousTake[group, (int)gesture];
-            // Each possible number of choices divides 60, avoiding modulo bias.
-            int take = animal ? animalTakes[group, (int)gesture].Draw(random.Next(60)) :
+            // Each possible number of choices through seven divides 420, avoiding modulo bias.
+            int take = animal ? animalTakes[group, (int)gesture].Draw(random.Next(420),
+                NpcAmbientCalls.TakeCount(view.Kind, gesture)) :
                 DifferentTake(last - 1, random.Next(6));
             var call = calls.Get(view.Kind, view.Variant, gesture, take);
             if (call == null) return false;
@@ -143,7 +146,6 @@ namespace Blockiverse.Gameplay
             v.category = category;
             v.gain = gesture switch
             {
-                AmbientGesture.Breathe => .13f,
                 AmbientGesture.Swim => view.Kind == NpcKind.GloamSnail ? .06f : .15f,
                 AmbientGesture.Flap => .14f,
                 AmbientGesture.Wing => .17f,

@@ -101,9 +101,11 @@ namespace Blockiverse.Gameplay
             float alert = action is NpcAction.Watch or NpcAction.Hesitate ? ease : 0;
             float flee = action == NpcAction.Retreat ? 1 : 0;
             float phase = posingTravel ? stridePhase : time * (cat ? 9.2f + 5 * flee : 7.9f);
-            float duck = warn * .067f + fear * .071f + rest * .042f + graze * .031f + settle * .174f;
+            // The Tuftback's lowest wool is 25 cm above the ground at rest in
+            // the bind pose. Lower the chest onto the grass as the knees fold.
+            float duck = warn * .067f + fear * .071f + rest * .042f + graze * .031f + settle * .203f;
             var offset = new Vector3(0, .003f * breath - duck + strike * .048f, -.053f * warn + strike * .088f);
-            float weight = posingTravel ? strideWeight : walking ? 1 : 0;
+            float weight = (posingTravel ? strideWeight : walking ? 1 : 0) * (1 - settle);
             float sway = Mathf.Sin(phase) * weight;
             offset.x += .013f * sway;
             offset.y += (.011f * Mathf.Sin(phase * 2 - .45f) - .008f) * weight;
@@ -129,16 +131,16 @@ namespace Blockiverse.Gameplay
             Rotate(Joint.Tip, 7 * Mathf.Sin(time * 2.13f - .6f) - 13 * warn, 9 * Mathf.Sin(time * 2 - .7f));
             Rotate(Joint.Brush, 7 * Mathf.Cos(time * 2.4f - 1.1f), 14 * Mathf.Sin(time * 2.3f - 1.1f));
             float reach = weight * (cat ? .175f + .08f * flee : .13f);
-            Plant(Joint.LeftArm, Joint.LeftHand, Joint.LeftWrist, pitch, offset, phase, reach, strike);
-            Plant(Joint.RightArm, Joint.RightHand, Joint.RightWrist, pitch, offset, phase + Mathf.PI, reach, strike);
-            Plant(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, 0, offset, phase + 3.49f, reach, 0);
-            Plant(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, 0, offset, phase + .35f, reach, 0);
+            Plant(Joint.LeftArm, Joint.LeftHand, Joint.LeftWrist, pitch, offset, phase, reach, strike, !cat, settle);
+            Plant(Joint.RightArm, Joint.RightHand, Joint.RightWrist, pitch, offset, phase + Mathf.PI, reach, strike, !cat, settle);
+            Plant(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, 0, offset, phase + 3.49f, reach, 0, fold: settle);
+            Plant(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, 0, offset, phase + .35f, reach, 0, fold: settle);
         }
 
         // Solve in the sagittal plane. Keeping the planted paws at ankle height
         // lets the animal move its shoulders to graze or crouch before a pounce.
         void Plant(Joint upper, Joint lower, Joint paw, float pitch, Vector3 offset, float phase, float reach, float pounce,
-            bool kneeForward = false)
+            bool kneeForward = false, float fold = 0)
         {
             var p = rig.Pivots;
             Vector3 hip = p[(int)upper], knee = p[(int)lower], ankle = p[(int)paw];
@@ -154,6 +156,18 @@ namespace Blockiverse.Gameplay
                 if (stance <= 1) advance = 1 - 2 * stance;
             }
             Vector3 target = ankle + new Vector3(0, lift + .153f * pounce, reach * advance + .25f * pounce);
+            float hoof = 80 * lift - 18 * pounce;
+            if (fold > 0)
+            {
+                // Roll the hoof from sole to toe in front, sole to heel at
+                // the back. Keep the contact edge on the floor as it rotates.
+                float roll = 90 * fold;
+                float edge = kneeForward ? .085f : .052f;
+                target.y = ankle.y * Mathf.Cos(roll * Mathf.Deg2Rad) +
+                    edge * Mathf.Sin(roll * Mathf.Deg2Rad) + lift;
+                target.z = Mathf.Lerp(target.z, start.z + offset.z + (kneeForward ? -.031f : .037f), fold);
+                hoof += kneeForward ? roll : -roll;
+            }
             Vector3 d = target - start - offset;
             Vector3 a = knee - hip, b = ankle - knee;
             float l1 = Length(a), l2 = Length(b), length = Mathf.Max(.001f, Length(d));
@@ -161,9 +175,22 @@ namespace Blockiverse.Gameplay
             float direction = kneeForward ? -1 : 1;
             float first = theta + direction * Bend(l1, length, l2) - Angle(a);
             float second = theta - direction * Bend(l2, length, l1) - Angle(b);
-            Rotate(upper, first - pitch);
-            Rotate(lower, second - first);
-            Rotate(paw, -second + 80 * lift - 18 * pounce);
+            if (fold > 0)
+            {
+                // Spread the knees on either side of the belly. Undo the
+                // outward yaw below the joint so both shins lie fore-and-aft.
+                float spread = Mathf.Sign(hip.x) * (kneeForward ? 24 : -31) * fold;
+                joints[(int)upper].localRotation =
+                    Quaternion.Euler(-pitch, 0, 0) * Quaternion.Euler(first, spread, 0);
+                joints[(int)lower].localRotation =
+                    Quaternion.Euler(-first, 0, 0) * Quaternion.Euler(second, -spread, 0);
+            }
+            else
+            {
+                Rotate(upper, first - pitch);
+                Rotate(lower, second - first);
+            }
+            Rotate(paw, -second + hoof);
 
             static float Length(Vector3 v) => Mathf.Sqrt(v.y * v.y + v.z * v.z);
             static float Angle(Vector3 v) => Mathf.Atan2(-v.z, -v.y) * Mathf.Rad2Deg;

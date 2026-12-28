@@ -17,18 +17,20 @@ BANK = BASE / "VillageCalls"
 CUES = BASE / "VillageCalls.json"
 RATE = 24000
 SOURCES = Path(__file__).with_name("village-calls-sources.json")
-ANIMALS = ("breath", "tuftback", "chimehorn", "ironcrest_ibex", "brambleback", "sunpelt",
+HOSTILES = ("veilpaw", "reedcaller", "dunewheel", "hollowbell", "vaultback", "shadehorn",
+            "rootlurker", "slate_rattler", "siltmaw", "rime_prowler", "rift_skimmer", "saltclaw")
+ANIMALS = ("tuftback", "chimehorn", "ironcrest_ibex", "brambleback", "sunpelt",
            "frostpad", "sailbill", "windcrest", "reedwing", "lantern_swift", "snowkite",
            "siftfoot", "mossback_hare", "quartzwing_moth", "gloam_snail", "ribbonfin",
            "glass_minnow", "siltback_terrapin", "saltfan_shrimp", "duskfin", "kelpback_ray",
-           "flap", "terrapin_huff")
+           "flap", "terrapin_huff") + HOSTILES
 REACT = ("ponder", "query", "sigh", "cough", "sneeze", "laugh", "giggle",
          "greet", "snore", "hum", "grunt")
 
 
 def listing():
     for cue in ANIMALS:
-        for take in range(5):
+        for take in range({"frostpad":7, "terrapin_huff":3}.get(cue,5)):
             yield f"{cue}_{take}"
     for voice in range(6):
         for gesture in REACT:
@@ -126,6 +128,12 @@ def main():
     sources = json.loads(SOURCES.read_bytes())
     assert set(sources) == {name + ".wav" for name in listing()}
     for cue in ANIMALS:
+        if cue in HOSTILES or cue == "terrapin_huff":
+            count = 3 if cue == "terrapin_huff" else 5
+            group = [sources[f"{cue}_{i}.wav"] for i in range(count)]
+            assert len({v["url"] for v in group}) >= 2, cue
+            assert all(v["license"] == "CC0-1.0" for v in group), cue
+            continue
         # Both additional variations must have credited, independent recordings.
         additions = [sources[f"{cue}_{take}.wav"] for take in (3, 4)]
         assert all(s["license"] == "CC0-1.0" for s in additions), cue
@@ -138,7 +146,16 @@ def main():
             save(path.with_suffix(".wav.meta"),metadata(name,"Audio"))
         wav = path.read_bytes()
         output.append(describe(name,wav))
-        check_source(path, sources[path.name], output[-1]["sha256"])
+        source = sources[path.name]
+        check_source(path, source, output[-1]["sha256"])
+        for layer in source.get("layers", []):
+            assert layer["license"] == "CC0-1.0" and layer["url"].startswith("https://freesound.org/people/")
+            assert layer["title"] and layer["author"]
+        if source.get("performance"):
+            assert source["performance"] in ("bark", "growl", "howl")
+            output[-1]["performance"] = source["performance"]
+        if name.startswith("terrapin_huff"):
+            assert output[-1]["samples"] <= RATE*.36, name
         assert metadata(name,"Audio").splitlines()[1] in path.with_suffix(".wav.meta").read_bytes()
         if mode.reel and name.rsplit("_", 1)[0] in ANIMALS:
             with wave.open(io.BytesIO(wav)) as reader:

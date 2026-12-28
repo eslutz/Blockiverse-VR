@@ -148,15 +148,16 @@ def leg(m, s, front, cat):
             ]
             elbow = (x, 26.67, z - 7)
     else:
-        dz = -4.45 if front else 3.16
+        # The carpus folds forward and the hock folds back. Rounded, overlapping
+        # ends keep their volume through a full fold. Blending across this much
+        # rotation would collapse the outside of the joint to a narrow crease.
+        dz = 3.2 if front else -3.2
         line = [
-            (x, 5.17, z, 0.1, 0.24),
-            (x, 6.67, z, 4.56, 4.4),
-            (x, 11, z - 0.81, 4.15, 4.66),
-            (x, 18, z - 1.07, 4.68, 4.41),
-            (x, 23, z + dz * 0.78, 5.68, 5.7),
-            (x, 28.22, z + dz, 6.29, 6.63),
-            (x, 33, z + dz, 7.41, 8.47),
+            (x, 18.45, z + dz, 0.31, 0.28),
+            (x, 20.07, z + dz, 4.24, 4.18),
+            (x, 24, z + dz, 5.78, 5.82),
+            (x, 29, z + dz * 0.87, 6.29, 6.63),
+            (x, 33, z + dz * 0.66, 7.41, 8.47),
             (x, 39, z + dz * 0.4, 8.35, 9.4),
             (x * 0.94, 48, z, 8.32, 9.34),
             (x * 0.91, 56, z, 0.31, 0.28),
@@ -173,14 +174,43 @@ def leg(m, s, front, cat):
         target = np.where(y < 16, BONES.index(ankle), BONES.index(arm))
         return shin, target, upper + lower
 
-    m.sweep(
-        line,
-        m.select(13, 9, 6),
-        m.select(18, 12, 8),
-        swatch="leg",
-        weights=weights,
-        horizontal=True,
-    )
+    if cat:
+        m.sweep(
+            line,
+            m.select(13, 9, 6),
+            m.select(18, 12, 8),
+            swatch="leg",
+            weights=weights,
+            horizontal=True,
+        )
+    else:
+        def segment(points, rings, **options):
+            lo, hi = points[0][1], points[-1][1]
+            m.sweep(
+                points,
+                m.select(13, 9, 6),
+                rings,
+                horizontal=True,
+                caps=True,
+                swatch="leg",
+                uvmap=lambda u, v: (u, (lo + v * (hi - lo) - 5) / 51),
+                **options,
+            )
+
+        segment(line, m.select(11, 8, 5), bones=arm)
+        segment(
+            [
+                (x, 5.17, z, 0.1, 0.24),
+                (x, 6.67, z, 4.56, 4.4),
+                (x, 11, z + dz * 0.15, 4.15, 4.66),
+                (x, 18, z + dz * 0.66, 4.68, 4.41),
+                (x, 24, z + dz, 5.35, 5.47),
+                (x, 27.6, z + dz, 3.67, 3.78),
+                (x, 29, z + dz, 0.1, 0.24),
+            ],
+            m.select(9, 6, 5),
+            weights=lambda p, u, v: (shin, ankle, fade(p[..., 1], 12, 5)),
+        )
     m.bone = ankle
     if cat:
         m.sweep(

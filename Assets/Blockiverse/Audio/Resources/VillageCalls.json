@@ -4,36 +4,6 @@
   "rate": 24000,
   "rows": [
     {
-      "key": "breath_0",
-      "envelope": "AABBAAAABBDGJOMQTSTZSMLIILJFHEFDEDCCCBBBBAAAAAAAAAAAA",
-      "samples": 24720,
-      "sha256": "ef0fdbad77f1b3aa40ee9e7611857fef5f19f1853f1d9fa22b928d3ad4763fa4"
-    },
-    {
-      "key": "breath_1",
-      "envelope": "AAAAAAAABBCCGHNLPYZYONLJIGHGEECDEDCDCCBDBBBBBBAAAAAAA",
-      "samples": 24648,
-      "sha256": "422332dbf232a3622bc5f06134dc8c9f46ea54d5bdd1227268a8b7fb7c6a9c75"
-    },
-    {
-      "key": "breath_2",
-      "envelope": "ABBCEBDBBBKFJFMSWVZURRRNMMNHMNHIFIIJGGGGEEDCFEDDDCCBAAA",
-      "samples": 25704,
-      "sha256": "f9c5ed281f9eadf0c1fb8b59443581e4962d3fd706906d62b5ab56a1248cd9c3"
-    },
-    {
-      "key": "breath_3",
-      "envelope": "ABBBBBBBBBBBBBCDFFHGIIJIKKJKKJKKJKMLLKKLJLLJJKKJHFFCBBBBBCCEEGJKMSTUSZTXYXXWORQNKLMJHHGHEDGMFEDBAA",
-      "samples": 46560,
-      "sha256": "05d5c1baa2aa1afd70d3ac136a554b3960c7189a40abdf29cd5065243d5be03e"
-    },
-    {
-      "key": "breath_4",
-      "envelope": "BCCFNWWROUZMHIJSSSTQRWTQRNLMLLLKJMKLKJIJJIKJJKMKKKJJJHIHHJGHHFFFFGGEDEEEDCBAA",
-      "samples": 36408,
-      "sha256": "864ec45eb284c0e614e8840df5cae146b9b0d00205273566f2f79dacc40b8176"
-    },
-    {
       "key": "tuftback_0",
       "envelope": "ACCCCDDEELNQPUWWYZYXXXWVUTSRSRQQRRPPONMNLKJJGDCCBBBAAAA",
       "samples": 25920,
@@ -197,21 +167,38 @@
     },
     {
       "key": "frostpad_2",
-      "envelope": "CCSWRRTPMJKKKMJPOMMOMJMRONVTZURNJLNONLIEFDCBBAAA",
-      "samples": 22344,
-      "sha256": "0a40cbb40c8f8b9f5ecbfd38acdee9bb9b440f4847adb8941055f5eb3928b673"
+      "envelope": "BBBBDKWZXZYZWRNKIGEECBA",
+      "samples": 10512,
+      "sha256": "ed31d3c30968ba2a2e339813698658dc0248c48ce2b5010f471a3c84b253ae41",
+      "performance": "bark"
     },
     {
       "key": "frostpad_3",
       "envelope": "AAACFNPVRRSMMMROOHJKLNNPRPIMPNLIMNPQQQSRRMNQLKKILNUVVVVRSVVXZZYWUOLKIJKJLNNLGHKFKJIHHEGFDDEGEBAA",
       "samples": 45144,
-      "sha256": "c4d6dee0661955dcf5fa899dc32d769f7aa68ea155ba488085717750bc08656c"
+      "sha256": "c4d6dee0661955dcf5fa899dc32d769f7aa68ea155ba488085717750bc08656c",
+      "performance": "howl"
     },
     {
       "key": "frostpad_4",
-      "envelope": "CCDOWYWNMNKJHFFEEDCCCGRZZQPMLNORRTSOJDA",
-      "samples": 18192,
-      "sha256": "6b825bd87af8198c0c8c21a08e84bd6306b6d3ce1e9b695912849d4894e68cb3"
+      "envelope": "BFMPOQMJNPQOKPLQPMQQSSRORRTSWRWTVRSVRYUZWXUVUTRSTVRQRRPQQNONNNNMLLLLKKJJJKKKKJJKKKJJJJKKKKKKKKJLLJLJKJJJIGECBAA",
+      "samples": 52344,
+      "sha256": "ce961db69f77007e4eb6e9d91aa826cfa41aae6270909e3898b66df7fa218490",
+      "performance": "growl"
+    },
+    {
+      "key": "frostpad_5",
+      "envelope": "AAAABJWXVYYYVZYWRUOPPTXTSSLIJJIKTXUSPLMKKLMMMNMMLKKKIJIIHHIJLIFGEDDCBAAA",
+      "samples": 33864,
+      "sha256": "87b9f9fbbc81a59f6b9a3a416226e48dc282ecc727f344ddbc66e22ae7de66d7",
+      "performance": "howl"
+    },
+    {
+      "key": "frostpad_6",
+      "envelope": "BEFFJLNTWVWYYZNONMMMMMMMMLLLMLKLLLLLLKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKJJJJJJJJJJJJJJJJJJJJJJJIIHGFEDCBAAA",
+      "samples": 65856,
+      "sha256": "74133d755663dc59ea3c61dda4d01792b9c159e2c666f2384f670331cec3bb56",
+      "performance": "howl"
     },
     {
       "key": "sailbill_0",
@@ -695,33 +682,381 @@
     },
     {
       "key": "terrapin_huff_0",
-      "envelope": "BEKSWZYZVUPJFFFEECBAA",
-      "samples": 9216,
-      "sha256": "4c48966cddc9a6696a6a4e8001236aabad2fed507738e6ccced1f7b8bfd4baa5"
+      "envelope": "BDEINQVXZWVSOHCAA",
+      "samples": 7344,
+      "sha256": "77680681b378c30171e71f7a31bc73da9d7cb10f529cd729b539e58a81fa3e81"
     },
     {
       "key": "terrapin_huff_1",
-      "envelope": "BCCCDEIKNPTVWXWZXYVTRMIGGGGFFEDCCCBBBAA",
-      "samples": 18144,
-      "sha256": "c73f468703dd24d46c15b80634a3e61bcade5ff92e42f8fa3e88f9cadd915852"
+      "envelope": "CHNPSTWZYUMHBA",
+      "samples": 6168,
+      "sha256": "3d3de41d7936aa1c1e5ade53458ad5bfbadb9b4277e3c147e7dc06d8953a5814"
     },
     {
       "key": "terrapin_huff_2",
-      "envelope": "BDGGGIMOUVXZZYVOJIGHHFDBAA",
-      "samples": 11688,
-      "sha256": "9e98904af45d4111aadefa146680719d4eacab10b64c89e37a12ef6d47939f19"
+      "envelope": "IQNNXXSSPZGDCCBBAA",
+      "samples": 8112,
+      "sha256": "cbaf027f3e748eaa6e9ba2dbc05465639314a4e63a8827e139746254898d2752"
     },
     {
-      "key": "terrapin_huff_3",
-      "envelope": "BFJGGGHLQTVXWZVSQQOMJHJLIHECAA",
-      "samples": 13680,
-      "sha256": "155f12bcc2e3fcb22fac2f5d94b0246afb14413f58634d14b8df790de0011e88"
+      "key": "veilpaw_0",
+      "envelope": "BHHIHJPJQSYVZXYZVWRSTUWSTURVTVXVUVWUVSTQQTNRMPOJECCBBBAAA",
+      "samples": 26776,
+      "sha256": "f93d9d7b9f61bbb636b2f2b384b0ea1d28ae01197b69c3d75a4f1d284a142be2"
     },
     {
-      "key": "terrapin_huff_4",
-      "envelope": "AECBBBBCDKUXXYYZXUUUUQSPNOOMLGDCBBBAAA",
-      "samples": 17520,
-      "sha256": "b82c9c0c5aee451914cf331473f55f7823d39582255787152d673325c0630b5e"
+      "key": "veilpaw_1",
+      "envelope": "AEHQSVQNPPQOUVYYSZURVRSQPULJIJHJHIGHIHHCBBAAA",
+      "samples": 21100,
+      "sha256": "12afac726409dc17787294fc8c052ea189974e62df6ceb5484beb6c508402540"
+    },
+    {
+      "key": "veilpaw_2",
+      "envelope": "ABCCBCBBBBBBCEHGIIHKPTVYZYZXVTQUOPPNNNNMLLLLKLKJKKLKJIIIFCBBBAAA",
+      "samples": 29959,
+      "sha256": "8c0845b805e8884bd4ee0a75bb86ff9d45d228df48cbec53cf1da64e2bd6d311"
+    },
+    {
+      "key": "veilpaw_3",
+      "envelope": "AFFFEHNLMLPMOOPPPQQRRTXYZXSRTVSSSPPQOQSQTVUUTRSSRRRPRMIECCBBAAA",
+      "samples": 29527,
+      "sha256": "3cedf7efd8dd4abc94416bcbb083ffc78a2c6c54ca8a4191794de4a1c02df07c"
+    },
+    {
+      "key": "veilpaw_4",
+      "envelope": "BLNMLKJJIFFEDEFDDFFFEEEGLKKIKIHKKLMPPTQVSSXVWZWTKKJLSTROPQOQQOJFCCBBBBAAA",
+      "samples": 34287,
+      "sha256": "08e4e2bb6efbb104abcd3ac26c4adbbab8b7a6ca133a4d94bc268bdd4307ecfc"
+    },
+    {
+      "key": "reedcaller_0",
+      "envelope": "BJFJNSRSUVTLLNEPTZTGGFEIFCCCBBEHBCBBBAAAA",
+      "samples": 18736,
+      "sha256": "aab619b17a6377bace65145b548d56fd2a0c2a91559c9518525c8faeda76da83"
+    },
+    {
+      "key": "reedcaller_1",
+      "envelope": "AHQRTVUURKFFNVZSIFFFFGKOQPLJFFGFEFGDDDDCCCCBBAAA",
+      "samples": 22144,
+      "sha256": "58ebf4c3cb12fa3d915c5c271f3d77e96ebb9a771e44fa9c7906cc7fd724d102"
+    },
+    {
+      "key": "reedcaller_2",
+      "envelope": "AOPEENQEGOUFFPXPGKXTGGTXRRRYXWWZZQHKVRUWXOIGEDCCBBAA",
+      "samples": 24358,
+      "sha256": "36f7aa5b5932201a6c471a5acb0392d1c0e3b345d0bad908ad87bb99fc29f9a7"
+    },
+    {
+      "key": "reedcaller_3",
+      "envelope": "ABDGNRRTVUTLHFERVZMGFEEGHFDCDDCCCBDDEFHIOPOQNGFDPSKFEDCBCBBBBBBAAA",
+      "samples": 31197,
+      "sha256": "2a1b4e4f21c6de9d793aa20045f98f99344b64ac5410572823dd08231f57ffd7"
+    },
+    {
+      "key": "reedcaller_4",
+      "envelope": "ABBBBBBBDDCCFIOPPUWWTULGFEEVXZLHGJLNXSFFEECCBCCBBGEDCBAAA",
+      "samples": 26649,
+      "sha256": "4bc04cb2b0b83d7c7b14f97e1b0682620ccb76b4dd63f825a5f423482ed3db14"
+    },
+    {
+      "key": "dunewheel_0",
+      "envelope": "ACEGHJMJNPQPPOORXSWVZVOIMLMLMMKTMRROJHHGGGDDGCBAAA",
+      "samples": 23282,
+      "sha256": "e537df6b9f553bb51b74d5a42d0664d3ecab182712b8723ce69078a5bd20fe02"
+    },
+    {
+      "key": "dunewheel_1",
+      "envelope": "AEEFGKLQSYZVPRNLKLKJKKKHKHKILGJGEEIFEHJHHGFGGJJIEDCBAAAA",
+      "samples": 25957,
+      "sha256": "6c8e5a97c39253fe3088085085d5328bdd17beb56cb63fc0661f48dce595c731"
+    },
+    {
+      "key": "dunewheel_2",
+      "envelope": "AFEEFEFEEGZYMNNPQPQOPNNKKLJIFFFECDFEDFEEDDCCDCCCCCCIDEECCBAAA",
+      "samples": 28582,
+      "sha256": "196f0d1a579016be719036d514fe0cc1708536a167f66bfebab2501d16b2ac6a"
+    },
+    {
+      "key": "dunewheel_3",
+      "envelope": "AFEFLMNNJIIJFORZYUIJMILPRPMLKIHIJKJKGHIIKHHHGFGFEDDCBAAA",
+      "samples": 26222,
+      "sha256": "07d952b4ce523e2226924eb68bee7f5429c709fee1e4f39a6c9a40b7f366604a"
+    },
+    {
+      "key": "dunewheel_4",
+      "envelope": "COHIHTQLQMIKIJINQOKNKNQRVVZVXXUURMKGGNJLMKIIIGGCBAA",
+      "samples": 23979,
+      "sha256": "c74d50e9b1c7c237fb3d381b3c75841fbfaa8cf6d97e89f6000e42c2f6ded6d8"
+    },
+    {
+      "key": "hollowbell_0",
+      "envelope": "ABDGINVWWYZXXXVWXYWVVWVXUWWXUWVVWUTUUTTXTSRSVVWTWUUUVUUWTSXWVVVXTSUTTUTUTTTTPPPNLKIHGEEDCBBBAA",
+      "samples": 44611,
+      "sha256": "011f4afc0cf22a51f1a5dd08ddf9f2bc0e5c34adf01a13a9fb6d215ea6f83b25"
+    },
+    {
+      "key": "hollowbell_1",
+      "envelope": "ABCDCDDGNMINSTVTROQXZYVWZWUVUVXWTQNPQRQONMMKIIKKJKJIJKKJJJJJJIIIIIIIIHGEEEEEDEDDDDCCCBBAAA",
+      "samples": 42432,
+      "sha256": "8bd07ba7a181e794dbb4053832e01a48eb2acdc6e0f97219722ca5ce8dc6b56b"
+    },
+    {
+      "key": "hollowbell_2",
+      "envelope": "ABDFIIJLMKGFIJJHGIJKXZXUURTTTRPPNNMNPPSVUUTSSTVTQTTROPPMKQQONNMMNMKJJJGGFEEFFEDCBBAAA",
+      "samples": 40090,
+      "sha256": "1eace210611881031a2da1e925b464ce7585da13c6b38232f5a9a89096c792d7"
+    },
+    {
+      "key": "hollowbell_3",
+      "envelope": "ABDHORRUTTSQPSUSUXZWONPOMLORTSRPPSSNNNOPQRPNMMOOONNMLJIKLLKJLKKMLMNPSUPTQRLKKJIIHHFFEEEEDDCCBBBBBAAA",
+      "samples": 47419,
+      "sha256": "a2a35d35be9102d8709c2f8c7d134b895e9a67abe7874c369e71ca354e6b78ef"
+    },
+    {
+      "key": "hollowbell_4",
+      "envelope": "AGOUZYWVVWXZWUTTSTSUTUUVVTSQTVUVSWWRSQOPRTTRPQRSMOKLLKKJIKKJJKJJKJJIJJIIIIIJJJJIIIHHGGFEEDDCCCBBAAA",
+      "samples": 46683,
+      "sha256": "a736382b36f8e9b900e2cf302b29e984bae3c53f4cc0e59d4ea4a2a9d8ba9ee4"
+    },
+    {
+      "key": "vaultback_0",
+      "envelope": "ABGGIJJUQSPUNRTRWTWZVSTSPQSTXWNOOOMONQKONOTQMTQTRNPPONMMMLIKMMLKJPLHGFDCCCBBAAA",
+      "samples": 37056,
+      "sha256": "ed50546a8793e1cc847a6b5d65c5f1d2cc75fcdd87019d35b14d8c2e0db26a28"
+    },
+    {
+      "key": "vaultback_1",
+      "envelope": "BGGHHHJLNNJNLMLLQKMKQRZNOKKJJIGEEDCDDFDDEGSVJHHGEEDDDDFJJHKKPMJROKKKIIIOMJIJEFEDCBBBAAA",
+      "samples": 41137,
+      "sha256": "69ca8acfb89bc7173d546e7db8b4acda7d7a5192b59e2d848ddf228c03dbeaa5"
+    },
+    {
+      "key": "vaultback_2",
+      "envelope": "ACCDCDCCCCDEFHJJJJMKLYRQYPOYNYQPZNNXNLTKJIFFEEEDDDDDDDDDCCBAAA",
+      "samples": 28803,
+      "sha256": "7acd14bcb392cebbb7326d0b317294ab66b410b94748f65d548cc76f57d253f8"
+    },
+    {
+      "key": "vaultback_3",
+      "envelope": "ADCDDDDCDDDDIILKLMLKJIJJIKMQQSVQUTQSSNWVSVWSVZYWVXSSTWRXVSSRPMQOMJKLJOOLQKIKIKIHIJIGDDCCBBAAA",
+      "samples": 44030,
+      "sha256": "9235468d1ed058280de6ca7d8e6dfeb3bbd3aa82e106ed6aaaebc081aa161ea8"
+    },
+    {
+      "key": "vaultback_4",
+      "envelope": "ABRKTWWSUSSRTTUUVTQUTTUZVSUURTTSSRQPONOLMNLMMLLKLMLKJKHJIHHJGGFGEDCBBAAA",
+      "samples": 34061,
+      "sha256": "aa7655e36c1695d4f1fc31e8cc0c29ed5cd88589ff779f608cb96562455d3885"
+    },
+    {
+      "key": "shadehorn_0",
+      "envelope": "ABDFKNMPVUQZWOPLLLUSPRUTRQLHHGGFEEFEFCCBAAA",
+      "samples": 19948,
+      "sha256": "b443537dccaef963e5028d4a954cea9e4bfe6e63f79863024aead648383d707c"
+    },
+    {
+      "key": "shadehorn_1",
+      "envelope": "ABLQSRRUVZZQKHIGGFDDCBBDEEGIJLLMNLJKKJMJIJHIGFECBBBAAA",
+      "samples": 25094,
+      "sha256": "bce486aa210ac56c308ffd4229ee4bd5d78766437f6a9d1f10c422c914d6fde0"
+    },
+    {
+      "key": "shadehorn_2",
+      "envelope": "ACFHGGEEEFGJLMOLOLOLNNKLNNVUUZZZYWRNLLLLKIGHHJKNLNMMLLLJKLIJFFGHIKMORTMKJJJIFCCCBBAAA",
+      "samples": 39886,
+      "sha256": "7ce686ca5769dc858d8fd124c9c3f0d687dc09a4483ee33954a115033ee978fd"
+    },
+    {
+      "key": "shadehorn_3",
+      "envelope": "ABCFILPRPRZVWZPYXYQQQSNIJHNIIJGEGKLMMMLLKKIHHGHDDCBAAA",
+      "samples": 25135,
+      "sha256": "bb60ecc72f2b1d3f89f66ddf0017fe4f1f6cad10c942442c9f557bf7d1b37a6b"
+    },
+    {
+      "key": "shadehorn_4",
+      "envelope": "BIKNGFDEFJKMLGEGJMLQYNLKJJILLNORVQNNRVXZWONIKJKKJKJJIGGGEEDDEDEDCBBAAA",
+      "samples": 32869,
+      "sha256": "53fbba1c6b917bf1006d3da2d7c9a0ad11a298649774ad43ab70405e588d95bc"
+    },
+    {
+      "key": "rootlurker_0",
+      "envelope": "ACDDDJNPTRNMMQQRLMURTPPLIGGFOOZEFEDCBBDKTDDCCCBBHEGBBAA",
+      "samples": 25787,
+      "sha256": "57383a1261861337354910d1393501e1a8c8fdeef8fc29b5283f9f0bac60bb5c"
+    },
+    {
+      "key": "rootlurker_1",
+      "envelope": "ADDDDDDCCDFFEEFHJKJJJKKMKNORZONOOOLNKJKJKIJIJHIGFFCBAAA",
+      "samples": 25442,
+      "sha256": "648e0204a98e2860fc856dd14535a486c844496c158a8cd5b6df043eedfd669a"
+    },
+    {
+      "key": "rootlurker_2",
+      "envelope": "BKLPONONOPQPPKGJNLKKKKKZNLLNSTQQMQOMQMMQOQQLOLHHKLHHJHPJKGDCBBAAA",
+      "samples": 30586,
+      "sha256": "bd1188142d8cb98929146ea16ae7c82a3a68b40663bdf30e0e0c20de26c2b82a"
+    },
+    {
+      "key": "rootlurker_3",
+      "envelope": "ACCBBEFFFFDDCCCBBCEHGHTZSPMVUOPPNKHHOIKHIIHMNIHGHGGFEEEFECAAAA",
+      "samples": 28935,
+      "sha256": "bb508cc58c1e0ee037fe874d69d61f02857b519ad8f77aacbc073f56be0aa01b"
+    },
+    {
+      "key": "rootlurker_4",
+      "envelope": "BCPQOJNVVHJZRTVSSTSWPSRXMILOOOJLMOOLRLPLLSORMKJIIGFEEFJKHDBAAA",
+      "samples": 28904,
+      "sha256": "1f2943e7e51f0361d84afc0d56326409e80c114425d997f2f8d0169883a58a5a"
+    },
+    {
+      "key": "slate_rattler_0",
+      "envelope": "AFINHPXTPPOQUXZRLLUZMKJJJJKKLTNJKUZNMMLLHDCBBAA",
+      "samples": 21915,
+      "sha256": "2db0fd60008248b4e2cdb50733f679588936bcbc21ebb8adc2e4b250f81156cf"
+    },
+    {
+      "key": "slate_rattler_1",
+      "envelope": "ABDDEINNONOPVZQPORPOIEHJMWOMJIIJKLLMLMMNMMNLKLKHGGHFBBAAA",
+      "samples": 26655,
+      "sha256": "0af0abdf88d1bbc37afaa3d45237d5cddd22ffcb73f59169180d3b1a52facb20"
+    },
+    {
+      "key": "slate_rattler_2",
+      "envelope": "ABBEOYQNLKKJJKNQNQOLMLMNZRNKGFEDCCBBAAA",
+      "samples": 18173,
+      "sha256": "90385d29ab73f04b49a47e805321174cb294760081e58e26db382b21e0faadee"
+    },
+    {
+      "key": "slate_rattler_3",
+      "envelope": "ABCEJDDKFFGXPUMZXTSPKEGIKKJJJJJJKJIKLHHFFGFDBAAA",
+      "samples": 22254,
+      "sha256": "565e5977998675013704004cb36f2f155a6d72cecf0b3e89cb2a33edf5e2791b"
+    },
+    {
+      "key": "slate_rattler_4",
+      "envelope": "BMNNONQQRSPRQRPWRQOKNJKSMIPXLSXKKNWPKZQKMVLITPHIMLFJJCCBBAAA",
+      "samples": 27972,
+      "sha256": "7a00f18cc4086fc63c8c0a4e9c7128523720a243c38441bd8357877c8f7df1b8"
+    },
+    {
+      "key": "siltmaw_0",
+      "envelope": "ACENPVWWTRPONONNNOSTZWPSQOROPQQRPQKIIEEECBAAA",
+      "samples": 20959,
+      "sha256": "6f06b2af973245326d7cd55c6fe01d4d711aff89c556956e34df536f92e5f315"
+    },
+    {
+      "key": "siltmaw_1",
+      "envelope": "BFFFEFEFEFGJJPPTPRZVQTLMJKJHIHIGGIKMMILIHGHHFBAAA",
+      "samples": 22613,
+      "sha256": "7a83aa3178db6df738f128c29444dc98e568119b42620f33e6390401a85f3d2d"
+    },
+    {
+      "key": "siltmaw_2",
+      "envelope": "ABCBCKLRTTTRTPRQYSZTSQMJKLNORPOONNSRPPNOMMGJHIJLJIDBAAA",
+      "samples": 25697,
+      "sha256": "3b3cd49b11783c604aca6d7beff8171073b7770dcda085bb022c91e5dac7e511"
+    },
+    {
+      "key": "siltmaw_3",
+      "envelope": "ACCPTEDOSIGMSQLMTWVSUZYTWUXQURQSOKIGGFFFGGECAAA",
+      "samples": 21820,
+      "sha256": "dd295b1674425872418ed55b2b072f91f0340817f9d7d8c5dbdb97cb24497fe1"
+    },
+    {
+      "key": "siltmaw_4",
+      "envelope": "ADDHKNPXQRXQWVRUQSKNKKLMJIJJHLRZPKJHFFHGITMIOKMIJINNHGEBAA",
+      "samples": 27312,
+      "sha256": "9e194b877176a6690eb1beaf84dbb70e3cc922a6cb232986aa3aa1fded192709"
+    },
+    {
+      "key": "rime_prowler_0",
+      "envelope": "ACCDHKNOQUVWVUQQQRUVXTSUVWWZYYYVUWZUWUVUUTRRQLLNLKONPQOOONTUSSQPPNOOOMLLMMNRPTOPUNPMKMMMJHHDCBBAAA",
+      "samples": 46301,
+      "sha256": "95082a6c2686948db3abfef1a1ad172ab328d36cc4789e398568569b1f44438a"
+    },
+    {
+      "key": "rime_prowler_1",
+      "envelope": "ABEDHIOONPNOQOMLJINJPMKLNNLNOQSUZZZVVVXVWVWXXUUYUUVVXXXWWWWWWXVUSQRPQSRPPSQQMNKHFDCCBAAA",
+      "samples": 41618,
+      "sha256": "8772f1d9ae95616cc33b2c8bba0d71d1d9f7b7bac2df9378bed0c37c6792dde7"
+    },
+    {
+      "key": "rime_prowler_2",
+      "envelope": "ADDCDCDDDGHLLKKKLNLMOLNZTNONOPOONONPNOQPPTRPPQTRSUTSTOOTTPQQOPOPSQQRQPOPPOONLNOLMMJKLLJKKKJIGFECCBAAA",
+      "samples": 47569,
+      "sha256": "a59dc5bdd5982cd586916d60ae323686ad5bd614a5cb5afb15beaafd68099824"
+    },
+    {
+      "key": "rime_prowler_3",
+      "envelope": "ADKLKLLIKIPKNJJHLILJKLMNRUUUURTPPPSQQOSNRQQQOVRRSXXWYZZVUMLKPSRSRSSTUPSQXSXNVQTRSMOONONNJKKKIMIGIHGFDDCBAAA",
+      "samples": 50603,
+      "sha256": "73151756a983b28d6f99011896eca6bf9bd66db5b969ef43872c85769288f403"
+    },
+    {
+      "key": "rime_prowler_4",
+      "envelope": "ABCEGGIJIJJIHHKLMOPQPUSQZZRTPOPMUUSSVUWSTRRRRRQPQPNONLMLKJIJJIIIHHHGHGIKKLIJMHIIIIIJJIIGFECCBBAAA",
+      "samples": 45753,
+      "sha256": "13f0b304dbf969eb1dae65bdd672c2388635d5523255bdd0aa1cd9cff823b4a9"
+    },
+    {
+      "key": "rift_skimmer_0",
+      "envelope": "ADGFIIFHHGEHHFGGIYZRNMMKLKJONJLIJGEFFECCCBBBCBAAA",
+      "samples": 22716,
+      "sha256": "68226a8f3d1832c13d4eb95fb7baeb319b95f186c98d99fc056bafc7010088d9"
+    },
+    {
+      "key": "rift_skimmer_1",
+      "envelope": "BHKGGKLJIJLIIHHGKJKQIKMMJMZYQPWRUJHGGECDCBBAAA",
+      "samples": 21173,
+      "sha256": "f96d4c482239da2d8b4b21ac63bb3c1d9b194af8ea391aa8ee61d8065da2e822"
+    },
+    {
+      "key": "rift_skimmer_2",
+      "envelope": "ADFHPKNOMNOLMOTVXZXUSOKHJJKMHHHHFFGHIJJGEEDCCBBBAAA",
+      "samples": 23977,
+      "sha256": "3d5db6f025263ea606b76f6a45ffbd8c7b55eb84ad2d849ead35a92bb97c60f4"
+    },
+    {
+      "key": "rift_skimmer_3",
+      "envelope": "BIKKKJFGKJLJKKLKHFEEPZYUMJHGFEEDDJIEEGFDCCCBBBAAA",
+      "samples": 22756,
+      "sha256": "ae1a63b6e1d774d635db545ba358cdee5b0059f48c246a6747a981c204844460"
+    },
+    {
+      "key": "rift_skimmer_4",
+      "envelope": "ADBBBCBBBBBCFHCDCCCBBBBBFIFDEHGZTNLIIGIIIIGEDCCCBBBAAA",
+      "samples": 25440,
+      "sha256": "b0a5fd3f068f346bb13c5f7d63d68aa90d735fccaa8a8c8f2d17334c7f3321b8"
+    },
+    {
+      "key": "saltclaw_0",
+      "envelope": "ABBBBBCBBCCCHZXHGFHJNJJLMKHHFGEFFDDIFIHJHGEDBAAA",
+      "samples": 22448,
+      "sha256": "545af970166a4beed59029747d83709f63db34030922155bd355c502d8e6fa28"
+    },
+    {
+      "key": "saltclaw_1",
+      "envelope": "AVZSSNIHGEGIGUWIGIYUNVQXQKIJIHEFDEIFDBAAA",
+      "samples": 18742,
+      "sha256": "4b95859a8d23211ee00b80a439bbcbae34828fac7455bdc7ba51beeee75b96eb"
+    },
+    {
+      "key": "saltclaw_2",
+      "envelope": "ACCDCHEJDDCCGZGFEEFGIFIHHLJKJHJJLGIFKHFFEEEDDCBAAA",
+      "samples": 23374,
+      "sha256": "18814289adddf007b1c59a0f797ddf3a87ef4967303a479aaa0397a02429a0aa"
+    },
+    {
+      "key": "saltclaw_3",
+      "envelope": "ADDEFOMKZMOIHGFELLNJMIKPILJGJIGFGEFJHGIFFHGEFGEEGFDBBAAA",
+      "samples": 26303,
+      "sha256": "8cfeec6bdec9835592be5b98516bf653657fa22281de8ff82ce90cac08952a90"
+    },
+    {
+      "key": "saltclaw_4",
+      "envelope": "ACFFFJUNMMNQKLOJHJLVZMKIIIHIKKHIIIIGEEEEEDCAAA",
+      "samples": 21237,
+      "sha256": "e0aa8f7c69517c770db6e02972e8e1ff4ffd1050dc3799f254c023bd8bce690e"
     },
     {
       "key": "ponder_0_0",

@@ -6,6 +6,7 @@ using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Joint = Blockiverse.Gameplay.NpcRigArt.Joint;
 using Object = UnityEngine.Object;
 
 namespace Blockiverse.Tests.PlayMode
@@ -150,6 +151,55 @@ namespace Blockiverse.Tests.PlayMode
             rig.ObserveWhileResting(at + Vector3.forward * 8, 1);
             rig.Animate(2.5f, 1);
             Assert.That(eyes.localScale.y, Is.LessThan(.1f));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void TuftbackFoldsFourFullLengthLegsUnderItsChestThenStands(int lod)
+        {
+            var model = new NpcRigArt(NpcKind.Tuftback, 0, lod);
+            rig.SetModel(model);
+            var bones = rig.Skin.bones;
+            Vector3 At(Joint joint) => rig.Root.InverseTransformPoint(bones[(int)joint].position);
+            NpcView View(NpcAction action) => new(1, NpcKind.Tuftback, cell, action, 2, 0, 8, 0);
+            void CheckFold(Joint upper, Joint knee, Joint hoof, float forward)
+            {
+                var thigh = At(knee) - At(upper);
+                var shin = At(hoof) - At(knee);
+                var pivots = model.Pivots;
+                Assert.That(thigh.magnitude, Is.EqualTo((pivots[(int)knee] - pivots[(int)upper]).magnitude).Within(.001f));
+                Assert.That(shin.magnitude, Is.EqualTo((pivots[(int)hoof] - pivots[(int)knee]).magnitude).Within(.001f));
+                // Front knees point ahead, rear hocks behind. The shins run
+                // almost parallel to the turf and return under the belly.
+                Assert.That(thigh.z * forward, Is.GreaterThan(.09f));
+                Assert.That(shin.z * forward, Is.LessThan(-.14f));
+                Assert.That(Mathf.Abs(shin.y), Is.LessThan(.04f));
+                Assert.That(Mathf.Abs(At(knee).x), Is.GreaterThan(Mathf.Abs(At(upper).x) + .04f));
+                Assert.That(At(knee).y, Is.InRange(.045f, .095f));
+            }
+
+            rig.UpdateView(View(NpcAction.Idle), 0, world);
+            rig.Animate(0, .05f);
+            var standing = At(Joint.Back);
+            rig.UpdateView(View(NpcAction.Rest), 0, world);
+            for (int i = 1; i <= 20; i++)
+            {
+                rig.Animate(i * .05f, .05f);
+                Assert.That(Sample().min.y, Is.InRange(-.008f, .02f), $"Settling frame {i}");
+            }
+            Assert.That(standing.y - At(Joint.Back).y, Is.GreaterThan(.235f));
+            CheckFold(Joint.LeftArm, Joint.LeftHand, Joint.LeftWrist, 1);
+            CheckFold(Joint.RightArm, Joint.RightHand, Joint.RightWrist, 1);
+            CheckFold(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, -1);
+            CheckFold(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, -1);
+            rig.UpdateView(View(NpcAction.Idle), 1, world);
+            for (int i = 1; i <= 6; i++)
+            {
+                rig.Animate(1 + i * .05f, .05f);
+                Assert.That(Sample().min.y, Is.InRange(-.008f, .02f), $"Rising frame {i}");
+            }
+            Assert.That(At(Joint.Back).y, Is.EqualTo(standing.y).Within(.01f));
         }
 
         [Test]

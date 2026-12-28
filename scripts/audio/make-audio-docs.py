@@ -193,9 +193,7 @@ def main():
     ]
     for row in village["rows"]:
         root = row["key"].rsplit("_", 1)[0]
-        if root == "breath":
-            role = "Resting land animal"
-        elif root == "flap":
+        if root == "flap":
             role = "Bird wing stroke"
         elif root == "terrapin_huff":
             role = "Terrapin on land"
@@ -213,8 +211,13 @@ def main():
         source = credits[row["key"] + ".wav"]
         author = source["author"].replace("|", "&#124;")
         label = source["title"] if root.startswith("greet_") else author
-        lines.append(f"| `{row['key']}.wav` | {role} | {seconds:.3f} | "
-                     f"[{label}]({source['url']}) · [{source['license']}]({source['license_url']}) |")
+        if source.get("performance"):
+            role = root.title() + " · " + source["performance"]
+        credit = f"[{label}]({source['url']}) · [{source['license']}]({source['license_url']})"
+        for layer in source.get("layers", []):
+            artist = layer["author"].replace("|", "&#124;")
+            credit += f" + [{artist}]({layer['url']}) · [{layer['license']}]({layer['license_url']})"
+        lines.append(f"| `{row['key']}.wav` | {role} | {seconds:.3f} | {credit} |")
 
     lines += ["", "## Licensed effects", ""]
 
