@@ -25,6 +25,9 @@ namespace Blockiverse.UI
         };
 
         bool scenarios;
+        bool comparison;
+        bool integrated;
+        int? measuredFeet;
         WeatherState? weather;      // held against the world's own changes
         float turnRate;             // degrees a second
         int depth;                  // eye below the water surface, in blocks. 0 stands on the ground
@@ -42,6 +45,89 @@ namespace Blockiverse.UI
             if (!keepAlive) return;
             if (vitals == null) vitals = FindAnyObjectByType<SurvivalVitalsRuntime>();
             if (vitals != null && !vitals.HealthView.IsDead) vitals.ResetVitalsToFull();
+        }
+
+        // Fixed resolution, same clock and direction in each pair. Reverse
+        // the order on the coast to expose warm-up and thermal effects.
+        IEnumerator CompareShadows(Vector2 camp)
+        {
+            keepAlive = true;
+            sun = Noon;
+            weather = WeatherState.Clear;
+            tendAt = 0;
+            var lighting = FindAnyObjectByType<BlockiverseLightingCycleController>();
+            if (lighting == null) throw new InvalidOperationException("Missing sun controller.");
+            var original = lighting.ReviewShadowStyle;
+            int width = world.World.Bounds.Width;
+            var shore = Vector2.zero;
+            float best = float.PositiveInfinity;
+            for (int z = 16; z < width - 20; z++)
+            for (int x = 16; x < width - 16; x++)
+            {
+                var point = new Vector2(x, z);
+                float distance = (point - camp).sqrMagnitude;
+                int y = world.Sites.SurfaceY(x, z);
+                if (distance >= best || y <= WorldConstants.SeaLevel || y > WorldConstants.SeaLevel + 3 ||
+                    world.Sites.SurfaceY(x, z + 4) >= WorldConstants.SeaLevel) continue;
+                best = distance;
+                shore = point;
+            }
+            if (shore == Vector2.zero) throw new InvalidOperationException("No open shoreline.");
+            try
+            {
+                foreach (var (name, at, style) in new[] {
+                    ("camp-hard", camp, LightShadows.Hard), ("camp-soft", camp, LightShadows.Soft),
+                    ("shore-soft", shore, LightShadows.Soft), ("shore-hard", shore, LightShadows.Hard) })
+                {
+                    lighting.ReviewShadowStyle = style;
+                    var ready = Settle(at, at);
+                    while (ready.MoveNext()) yield return null;
+                    var leg = Measure(name, at, at, 12);
+                    while (leg.MoveNext()) yield return null;
+                }
+            }
+            finally { lighting.ReviewShadowStyle = original; }
+        }
+
+        // Resolve geometry in the current seed. These are camera paths, not
+        // physics tests. The lodge aisle passes the indoor fire and both doors.
+        IEnumerator VisitSettlement()
+        {
+            if (!world.Sites.TryFind(WorldSites.Shelter, out var lodge))
+                throw new InvalidOperationException("No camp for integrated run.");
+            var centre = new Vector2(lodge.X, lodge.Z);
+            float nearest = float.PositiveInfinity;
+            var shore = Vector2.zero;
+            var facing = Vector2.up;
+            foreach (var trail in world.Sites.Trails)
+            for (int i = 1; i < trail.Length; i++)
+            {
+                var p = trail[i];
+                if (p.Y != WorldConstants.SeaLevel ||
+                    world.World.GetBlock(new BlockPosition(p.X, p.Y - 1, p.Z)) != BlockRegistry.WorkPlank) continue;
+                var point = new Vector2(p.X, p.Z);
+                float distance = (point - centre).sqrMagnitude;
+                if (distance >= nearest) continue;
+                nearest = distance;
+                shore = point;
+                facing = (new Vector2(trail[i - 1].X, trail[i - 1].Z) - point).normalized;
+            }
+            if (shore == Vector2.zero) throw new InvalidOperationException("No generated water-level walkway.");
+            try
+            {
+                foreach (var (name, from, to, feet) in new[] {
+                    ("lodge", centre - 5 * Vector2.up, centre + 6 * Vector2.up, lodge.Y),
+                    ("shoreline", shore, shore + facing * .01f, WorldConstants.SeaLevel) })
+                {
+                    measuredFeet = feet;
+                    turnRate = name == "shoreline" ? 12 : 0;
+                    var ready = Settle(from, to);
+                    while (ready.MoveNext()) yield return null;
+                    var leg = Measure(name, from, to, 30);
+                    while (leg.MoveNext()) yield return null;
+                }
+            }
+            finally { measuredFeet = null; turnRate = 0; }
         }
 
         IEnumerator RunScenarios(Vector2 camp, Vector2 uphill, Vector2 bank, Vector2 meadow)
@@ -65,6 +151,11 @@ namespace Blockiverse.UI
                     _ => WeatherState.Clear
                 };
                 tendAt = 0;
+                if (integrated && name == "pack-open")
+                {
+                    var extraLegs = VisitSettlement();
+                    while (extraLegs.MoveNext()) yield return null;
+                }
                 Vector2 from = camp, to = camp;
                 if (name == "night-walk") to = climb;
                 if (name == "storm-new-terrain") (from, to) = (fresh, fresh + Vector2.right * walked);

@@ -214,6 +214,24 @@ namespace Blockiverse.Tests.PlayMode
                     int directional = Changed(original, Picture("no-sun-shadows"));
                     sun.shadows = LightShadows.Hard;
                     int head = Changed(original, Picture("moved-head", .035f));
+                    // Keep the original hard-shadow reference and its seam
+                    // assertions. Compare native filtering with identical
+                    // stereo poses and the production sun evaluator.
+                    sun.shadows = LightShadows.Soft;
+                    view.Render(side);
+                    var soft = Picture("soft");
+                    int filtered = Changed(original, soft);
+                    Assert.That(Changed(soft, Picture("soft-repeat")), Is.Zero, name + " unstable filtered shadow.");
+                    sun.transform.rotation = LightingCycleEvaluator.Evaluate(.161f).PrimaryRotation;
+                    int softenedMotion = Changed(soft, Picture("soft-advanced"));
+                    sun.transform.rotation = LightingCycleEvaluator.Evaluate(.25f).PrimaryRotation;
+                    Picture("soft-noon");
+                    sun.transform.rotation = LightingCycleEvaluator.Evaluate(.41f).PrimaryRotation;
+                    Picture("soft-evening");
+                    sun.transform.rotation = LightingCycleEvaluator.Evaluate(.16f).PrimaryRotation;
+                    Assert.That(Changed(soft, Picture("soft-restored")), Is.Zero, name + " retained old soft shadows.");
+                    TestContext.WriteLine($"{name} eye {side} filtered pixels {filtered}, advanced with filtering {softenedMotion}");
+                    sun.shadows = LightShadows.Hard;
                     int fire = 0, atlas = 0;
                     if (lodge)
                     {

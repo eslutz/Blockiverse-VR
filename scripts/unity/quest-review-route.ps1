@@ -13,6 +13,8 @@ param(
     [switch] $Probe,
     # Night, weather, turning, digging, water and an open panel instead of the standard legs.
     [switch] $Scenarios,
+    [switch] $ShadowComparison,
+    [switch] $Integrated,
     [ValidateSet('dry-walk','dry-sprint')] [string] $Pace,
     # Another world. The standard route is only comparable on 6401.
     [int] $Seed = 6401,
@@ -86,7 +88,7 @@ if ($Action -eq 'Start') {
     $null = New-Item -ItemType Directory -Force -Path $root
     $null = Invoke-ReviewShell @('run-as',$package,'mkdir','-p','files')
     $null = Invoke-ReviewShell @('run-as',$package,'touch','files/review-6401.once')
-    $profile = if ($Pace) { $Pace } elseif ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
+    $profile = if ($Pace) { $Pace } elseif ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ShadowComparison) { 'comparison' } elseif ($Integrated) { 'integrated' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
     $extra = if ($Seed -ne 6401) { @('--es','blockiverse_review_seed',"$Seed") } else { @() }
     if ($CoarseChunks) { $extra += @('--es','blockiverse_review_coarse',"$CoarseChunks") }
     if ($FixedResolution) { $extra += @('--es','blockiverse_review_resolution','fixed') }
@@ -111,9 +113,19 @@ if ($receipt.startupPauses -gt 0 -or $receipt.status -ceq 'suspended during star
     $receipt.presenceOverridden -isnot [bool] -or $receipt.presenceOverridden -ne $PresenceOverridden.IsPresent) {
     throw 'Capture interrupted or unexpected presence mode. Do not resume or reuse the result.'
 }
-if ($receipt.status -ceq 'complete' -and $Scenarios) {
+if ($receipt.status -ceq 'complete' -and ($Scenarios -or $Integrated)) {
     $expected = 'day-camp','night-camp','night-walk','rain-camp','storm-new-terrain','blizzard-camp','turn-heavy-view','digging','underwater','pack-open' |
         Where-Object { $_ -cne $receipt.skipped }
+    if ($Integrated) {
+        if ($receipt.skipped) { throw "Skipped scenario $($receipt.skipped)." }
+        $expected = $expected[0..8] + @('lodge','shoreline','pack-open')
+        foreach ($leg in $receipt.legs) {
+            $length = if ($leg.name -in 'lodge','shoreline') { 30 } else { 45 }
+            if ($leg.seconds -lt $length -or $leg.frames -lt 1 -or $leg.intervalMs.samples -ne $leg.frames) {
+                throw "Incomplete scenario $($leg.name)."
+            }
+        }
+    }
     if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered scenarios.' }
 }
 if ($receipt.status -ceq 'complete' -and $Pace) {
@@ -124,7 +136,17 @@ if ($receipt.status -ceq 'complete' -and $Pace) {
         }
     }
 }
-if ($receipt.status -ceq 'complete' -and -not $Probe -and -not $Scenarios -and -not $Pace) {
+if ($receipt.status -ceq 'complete' -and $ShadowComparison) {
+    if (($receipt.legs.name -join ',') -cne 'camp-hard,camp-soft,shore-soft,shore-hard' -or $receipt.automaticResolution) {
+        throw 'Shadow comparison requires two ordered pairs with fixed resolution.'
+    }
+    foreach ($leg in $receipt.legs) {
+        if ($leg.seconds -lt 12 -or $leg.frames -lt 1 -or $leg.intervalMs.samples -ne $leg.frames) {
+            throw "Incomplete shadow segment $($leg.name)."
+        }
+    }
+}
+if ($receipt.status -ceq 'complete' -and -not $Probe -and -not $Scenarios -and -not $Pace -and -not $ShadowComparison -and -not $Integrated) {
     $expected = 'spawn','camp','uphill','recovery','return','frontier-arrival','cold','cold-return','repeat','repeat-return','settle'
     if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered route segments.' }
     foreach ($leg in $receipt.legs) {

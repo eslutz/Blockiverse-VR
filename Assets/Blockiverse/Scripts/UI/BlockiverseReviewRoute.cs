@@ -6,6 +6,7 @@ using System.IO;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using Unity.Profiling;
@@ -56,14 +57,17 @@ namespace Blockiverse.UI
             route.scenarios = intent.Call<string>("getStringExtra", "blockiverse_review_profile") == "scenarios";
             string mode = intent.Call<string>("getStringExtra", "blockiverse_review_profile");
             route.pace = mode is "dry-walk" or "dry-sprint" ? mode : null;
-            route.report.profileStages |= route.scenarios || route.pace != null;
+            route.comparison = mode == "comparison";
+            route.integrated = mode == "integrated";
+            route.scenarios |= route.integrated;
+            route.report.profileStages |= route.scenarios || route.comparison || route.pace != null;
             // Another world shows whether a result holds beyond the one that was tuned.
             if (int.TryParse(intent.Call<string>("getStringExtra", "blockiverse_review_seed"), out int other)) route.seed = other;
             route.keepAlive = route.seed != StandardSeed;
             route.report.seed = route.seed; // A receipt can be written before the first frame.
             // Two settings a run can change without another build.
             int.TryParse(intent.Call<string>("getStringExtra", "blockiverse_review_coarse"), out route.coarse);
-            route.automatic = intent.Call<string>("getStringExtra", "blockiverse_review_resolution") != "fixed";
+            route.automatic = !route.comparison && intent.Call<string>("getStringExtra", "blockiverse_review_resolution") != "fixed";
             route.report.presenceOverridden = intent.Call<string>("getStringExtra", "blockiverse_review_presence") == "overridden";
             route.report.run = intent.Call<string>("getStringExtra", "blockiverse_review_run");
             route.power = activity.Call<AndroidJavaObject>("getSystemService", "power");
@@ -92,6 +96,8 @@ namespace Blockiverse.UI
             public Vector2 from, to;
             public float seconds, fps, phase, warmupSeconds;
             public int frames, overBudget, longestMissStreak, dropped = -1, emptyColumnFrames;
+            public int overBudgetBeyondPrecision, visibleLand, visibleAir, visibleWater;
+            public int presentedActors, npcShadowCasters, gen0Collections;
             public int multiPeriodIntervals, estimatedExtraPeriods;
             public int peakVisualQueue, peakColliderQueue, finalColumns, loaded, released, rebuilt, cooked;
             public float lastBusySecond;
@@ -713,6 +719,12 @@ namespace Blockiverse.UI
                 stages?.Flush(FramesPath);
                 yield break;
             }
+            if (comparison)
+            {
+                var pair = CompareShadows(camp);
+                while (pair.MoveNext()) yield return null;
+                yield break;
+            }
             if (probe)
             {
                 // The hill top is left out: standing there hurts the player within a minute.
@@ -813,12 +825,17 @@ namespace Blockiverse.UI
             int x = Mathf.RoundToInt(point.x), z = Mathf.RoundToInt(point.y);
             int surface = Surface(x, z);
             int feet = Mathf.Max(surface, WorldConstants.SeaLevel) + 1;
+            if (measuredFeet.HasValue) feet = measuredFeet.Value;
             if (depth > 0) feet = WorldConstants.SeaLevel - depth - 1;
             if (!origin.MoveCameraToWorldLocation(new Vector3(point.x + .5f,
                 feet + BlockiverseComfortSettings.FixedStandingEyeHeight, point.y + .5f)))
                 throw new InvalidOperationException("XR origin rejected the route pose.");
             return world.World.Contains(new BlockPosition(x, feet, z));
         }
+
+        // Quantized timestamps may differ by a microsecond. Keep the original
+        // counter too so older receipts remain directly comparable.
+        public static bool BeyondClockPrecision(float ms) => ms > 1000f / 72 + .001f;
 
         IEnumerator Measure(string name, Vector2 from, Vector2 to, int seconds)
         {
@@ -838,6 +855,7 @@ namespace Blockiverse.UI
             int rebuiltBefore = voxels.RebuiltChunks, cookedBefore = voxels.CookedColliders;
             var water = stages == null ? null : origin.GetComponent<BlockiverseWaterView>();
             stages?.Begin();
+            int collections = GC.CollectionCount(0);
             double started = Time.realtimeSinceStartupAsDouble;
             active.warmupSeconds = (float)(started - announced);
             double elapsed;
@@ -856,6 +874,7 @@ namespace Blockiverse.UI
                 }
                 float interval = Time.unscaledDeltaTime * 1000f;
                 frames[active.frames++] = interval;
+                if (BeyondClockPrecision(interval)) active.overBudgetBeyondPrecision++;
                 // Preserve the exact 72 Hz budget count for earlier comparisons.
                 // Quantized XR ticks can straddle it by nanoseconds. Estimate
                 // extra periods separately, before rounding the CSV samples.
@@ -933,6 +952,7 @@ namespace Blockiverse.UI
                 perform?.Invoke((float)elapsed);
             } while (elapsed < seconds);
             active.seconds = (float)elapsed;
+            active.gen0Collections = GC.CollectionCount(0) - collections;
             active.fps = active.frames / active.seconds;
             active.intervalMs = Distribution.Read(frames, active.frames);
             active.cpuFrameMs = Distribution.Read(cpu, c);
@@ -951,6 +971,25 @@ namespace Blockiverse.UI
             active.unityAllocatedBytes = Profiler.GetTotalAllocatedMemoryLong();
             active.managedHeapBytes = Profiler.GetMonoUsedSizeLong();
             active.finalColumns = world.World.FrontierColumnCount;
+            var sync = FindAnyObjectByType<MultiplayerSurvivalSync>();
+            var presenter = FindAnyObjectByType<NpcWorldPresenter>();
+            if (presenter != null)
+            {
+                active.presentedActors = presenter.VisibleCount;
+                active.npcShadowCasters = presenter.ShadowCasterCount;
+            }
+            if (sync != null)
+                foreach (var npc in sync.VisibleNpcs)
+                {
+                    if (!npc.Kind.Animal() || npc.Tamed) continue;
+                    switch (npc.Kind.Motion())
+                    {
+                        case NpcMotion.Walk:
+                        case NpcMotion.Shorebird: active.visibleLand++; break;
+                        case NpcMotion.Fly: active.visibleAir++; break;
+                        default: active.visibleWater++; break;
+                    }
+                }
             if (power != null) active.thermalStatus = power.Call<int>("getCurrentThermalStatus");
             report.legs.Add(active);
             active = null;

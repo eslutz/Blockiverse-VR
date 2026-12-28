@@ -61,6 +61,16 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RoutePreservesRealMissesBeyondTheTimestampQuantum()
+        {
+            const float budget = 1000f / 72;
+            Assert.IsFalse(UI.BlockiverseReviewRoute.BeyondClockPrecision(budget));
+            Assert.IsFalse(UI.BlockiverseReviewRoute.BeyondClockPrecision(budget + .0001f));
+            Assert.IsTrue(UI.BlockiverseReviewRoute.BeyondClockPrecision(budget + .002f));
+            Assert.IsTrue(UI.BlockiverseReviewRoute.BeyondClockPrecision(budget * 2));
+        }
+
+        [Test]
         public void IsolatedRoutePrefersDryUphillGroundAndReportsOnlyCollectedSamples()
         {
             var heights = Enumerable.Repeat(65, 384 * 384).ToArray();
