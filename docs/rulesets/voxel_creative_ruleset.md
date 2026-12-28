@@ -21,7 +21,7 @@ These behaviors are implementation requirements for Creative mode because they a
 | Movement | Use local XR locomotion that never waits on network round trips: continuous movement, snap or continuous turn, height reset, and target-based teleport where enabled. |
 | Block targeting | Use each tracked controller's own interaction ray for the target, highlight, preview and action. Trigger places or uses. Grip breaks. |
 | UI safety | The active panel owns input. A wrist control consumes only the eligible ray. Releasing a press never edits through a control. |
-| Reaching tools | Raise either wrist or click the turn stick. Open Blocks, Tools or Menu. An armed tool owns the next eligible Trigger press. Menu cancels it. |
+| Reaching tools | Select the button on a turned wrist with the other hand or click the turn stick. Open Blocks, Tools or Menu. An armed tool owns the next eligible Trigger press. Menu cancels it. |
 | Stairs | Choose Wooden Stairs or Cutstone Stairs in Crafted. Aim uphill to rotate by quarter turns. A vertical ray keeps the last facing. Continue uphill from the top or high end, downhill from the front riser or underside, or widen a flight from its side. Undo, redo and clipboard copies preserve the uphill direction. |
 | Player collision | Check every occupied player capsule for placement, replay and region editing. |
 | Multiplayer | Clients send edit commands to the host; only accepted host deltas apply final world changes. |

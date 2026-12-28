@@ -16,6 +16,9 @@ namespace Blockiverse.UI
     public sealed partial class HotbarStripController
     {
         readonly WristLauncher launcher = new();
+        Button launchButton;
+        Role? pressedBy;
+        bool selected;
         readonly Label[] values = new Label[4];
         readonly VisualElement[] bars = new VisualElement[4];
         readonly VisualElement[] meters = new VisualElement[4];
@@ -59,6 +62,7 @@ namespace Blockiverse.UI
         void BindWrist(VisualElement root, ref bool found)
         {
             popup = Require<VisualElement>(root, "bv-wrist", ref found);
+            launchButton = Require<Button>(root, "bv-wrist-launch", ref found);
             vitalsBand = Require<VisualElement>(root, "bv-vitals", ref found);
             flight = Require<Label>(root, "bv-flight", ref found);
             clock = Require<Label>(root, "bv-day-time", ref found);
@@ -99,11 +103,26 @@ namespace Blockiverse.UI
 
         void Dismiss()
         {
+            pressedBy = null;
+            selected = false;
+            launchButton?.AddToClassList("hb-closed");
             ClosePins();
             Source?.SetWristPointer(null);
             launcher.Close();
             popup?.AddToClassList("hb-closed");
             RefreshInputCollider();
+        }
+
+        void ArmButton(PointerDownEvent evt)
+        {
+            pressedBy = launcher.ButtonVisible && Source is IEquipPointers p &&
+                p.PointerHand == launcher.Opposite ? p.PointerHand : null;
+        }
+
+        void SelectButton()
+        {
+            selected = pressedBy == launcher.Opposite && launcher.ButtonVisible;
+            pressedBy = null;
         }
 
         void LateUpdate()
@@ -112,29 +131,50 @@ namespace Blockiverse.UI
             IWristInput input = Source;
             if (input == null || input.WristUnavailable || !AcceptsInput)
             {
-                if (launcher.Open) Dismiss();
+                if (launcher.Visible) Dismiss();
                 return;
             }
-            bool wasOpen = launcher.Open;
+            bool wasVisible = launcher.Visible;
+            var previous = launcher.Summoner;
             var left = input.ReadWrist(Role.Left);
             var right = input.ReadWrist(Role.Right);
             bool summoned = launcher.Tick(Time.unscaledTime, new Pose(head.position, head.rotation),
                 left, right, false, input.OneController,
                 input.TurnHand, input.WristClick, comfort != null ? comfort.UiScale : 1);
-            if (!launcher.Open)
+            if (selected && launcher.ButtonVisible && previous == launcher.Summoner &&
+                input is IEquipPointers p && p.PointerHand == launcher.Opposite)
+                summoned = launcher.SelectButton(p.PointerHand, new Pose(head.position, head.rotation),
+                    left, right, comfort != null ? comfort.UiScale : 1);
+            selected = false;
+            if (!launcher.Visible)
             {
-                if (wasOpen) Dismiss();
+                if (wasVisible) Dismiss();
                 return;
             }
 
+            if (launcher.ButtonVisible)
+            {
+                if (previous != launcher.Summoner) pressedBy = null;
+                transform.SetPositionAndRotation(launcher.Anchor.position, launcher.Anchor.rotation);
+                transform.localScale = Vector3.one * (WorldSpaceUiPlacementController.BasePanelScale * launcher.Size);
+                if (!wasVisible)
+                {
+                    launchButton.RemoveFromClassList("hb-closed");
+                    RefreshInputCollider();
+                }
+                UpdateWorldPanelAccess(input, launcher.CanPoint(Role.Left, left), launcher.CanPoint(Role.Right, right));
+                return;
+            }
             if (summoned)
             {
+                pressedBy = null;
+                launchButton.AddToClassList("hb-closed");
                 ResetPointerEntry();
                 popup.RemoveFromClassList("hb-closed");
                 InteractionLearning.Complete(Lesson.Wrist);
                 input.SetWristPointer(launcher.InFront ? null :
                     launcher.Summoner == Role.Left ? Role.Right : Role.Left);
-                input.SignalWrist(launcher.Summoner);
+                if (launcher.InFront) input.SignalWrist(launcher.Summoner);
                 PlayFeedback(BlockiverseAudioCue.WristOpen);
                 Refresh();
                 RefreshStatus(true);

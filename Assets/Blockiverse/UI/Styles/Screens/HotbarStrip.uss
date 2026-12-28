@@ -1,3 +1,14 @@
+.hb-root .hb-launch {
+    position: absolute; left: 50%; top: 50%; margin: -28px 0 0 -28px;
+    padding: 0; width: 56px; height: 56px; min-height: 56px; min-width: 56px;
+    border-width: 0; background-color: transparent; justify-content: center; align-items: center;
+}
+.hb-launch .hb-launch-icon {
+    width: 45px; height: 45px; border-radius: 23px; border-width: 3px;
+    border-color: var(--hs-accent); background-color: var(--hs-chip); color: var(--hs-ink);
+}
+.hb-launch:hover .hb-launch-icon, .hb-launch:active .hb-launch-icon { border-color: var(--hs-ink); }
+.hb-root .hb-launch.hb-closed { display: none; }
 /* Metres at the one-metre pose. The launcher scales all rows together at the wrist. */
 .hb-popup { width: 445px; height: 410px; flex-shrink: 0; justify-content: space-between; overflow: visible; }
 .hb-status { width: 100%; height: 134px; margin-bottom: 6px; flex-shrink: 0; justify-content: center; padding: 1px 9px; }

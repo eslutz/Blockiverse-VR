@@ -43,7 +43,7 @@ namespace Blockiverse.UI
 
         public override string ScreenId => MenuActions.GameplayHudScreen;
 
-        protected override bool AcceptsInputNow => launcher.Open;
+        protected override bool AcceptsInputNow => launcher.Visible;
 
         // The sync is the authority whenever there IS one — it clamps to its own hotbar size, and
         // rendering what was asked for rather than what was accepted is how a HUD ends up showing a
@@ -168,6 +168,8 @@ namespace Blockiverse.UI
         protected override void OnRegisterCallbacks()
         {
             GameTextTable.Ready += RefreshWristLocale;
+            launchButton.RegisterCallback<PointerDownEvent>(ArmButton, TrickleDown.TrickleDown);
+            launchButton.clicked += SelectButton;
             showPins.clicked += OpenPins;
             backFromPins.clicked += ClosePins;
             tiles[0].clicked += FirstTile;
@@ -193,6 +195,8 @@ namespace Blockiverse.UI
         protected override void OnUnregisterCallbacks()
         {
             GameTextTable.Ready -= RefreshWristLocale;
+            launchButton.UnregisterCallback<PointerDownEvent>(ArmButton, TrickleDown.TrickleDown);
+            launchButton.clicked -= SelectButton;
             if (showPins != null) showPins.clicked -= OpenPins;
             if (backFromPins != null) backFromPins.clicked -= ClosePins;
             if (tiles[0] != null) tiles[0].clicked -= FirstTile;

@@ -1,5 +1,8 @@
 <engine:UXML xmlns:engine="UnityEngine.UIElements" xmlns:bv="Blockiverse.UI" editor-extension-mode="False">
     <engine:VisualElement name="bv-screen-root" class="hs-screen hs-air hb-root" picking-mode="Ignore">
+        <engine:Button name="bv-wrist-launch" class="hb-launch bv-input-surface hb-closed">
+            <bv:JournalSymbol symbol="Menu" class="hb-launch-icon" picking-mode="Ignore" />
+        </engine:Button>
         <engine:VisualElement name="bv-wrist" class="hb-popup hb-closed" picking-mode="Ignore">
             <engine:VisualElement name="bv-status-band" class="hs-paper hb-status" picking-mode="Ignore">
                 <engine:VisualElement name="bv-vitals" class="hb-line hb-meters" picking-mode="Ignore">

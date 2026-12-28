@@ -51,7 +51,7 @@ sticks. Trigger and Grip always work the same way on either tracked Touch contro
 | Right stick click | Open the wrist menu at one metre. Click again to dismiss it. |
 | A | Jump, stand from a seat or bed, or rise in water or flight. In Creative press again while airborne to start flight. |
 | B | Toggle crouch on land, sink while swimming, descend in flight. Landing while descending ends flight. |
-| Either wrist | Look at a raised, turned wrist to summon the wrist menu. |
+| Either wrist | Turn your wrist toward you and select its menu button with the other hand. |
 | Left Menu | Open Menu from play, cancel an armed tool, cancel the top dialog, or return to the root of the current stack. |
 | Meta button | Reserved for the system. |
 
@@ -198,7 +198,11 @@ another slot. Confirm destructive changes and report failures.
 
 ### 6.6 Wrist menu and target feedback
 
-Look within 35° of a turned wrist for 0.25 s. Its stick must be centred and its
+Look within 35° of a turned wrist for 0.25 s to reveal a small menu button.
+Looking alone never opens the panel or changes pointer ownership. Aim the other
+hand and select the button. If necessary, press once to transfer the pointer,
+release, then press again to select. One-controller mode uses the stick shortcut.
+The raised hand's stick must be centred and its
 buttons released. Suppress glances during mining, a recent swing or other active
 hand work. Suppress both summons during a teleport, loading, a routed panel,
 keyboard entry or suspended input. A turn-stick click needs no wrist gesture.

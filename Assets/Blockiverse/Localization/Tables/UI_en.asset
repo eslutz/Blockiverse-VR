@@ -2050,7 +2050,7 @@ MonoBehaviour:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43764212717928453
-    m_Localized: Look at your wrist for Pack. Select a belt item and choose Left or Right to equip it.
+    m_Localized: Select the menu button on your wrist for Pack. Select Equip and choose items with each hand.
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928454
@@ -2782,7 +2782,7 @@ MonoBehaviour:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735823
-    m_Localized: Turn a wrist toward you and look at it.
+    m_Localized: Turn a wrist and select its menu button with your other hand.
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735824
