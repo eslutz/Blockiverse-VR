@@ -384,6 +384,10 @@ namespace Blockiverse.Gameplay
                 var at = new BlockPosition(Mathf.FloorToInt(inside.x), Mathf.FloorToInt(inside.y), Mathf.FloorToInt(inside.z));
                 if (!world.Contains(at)) return false;
                 var kind = registry.Get(world.GetBlock(at));
+                // The coarse grid already owns the entire top of a path
+                // block. Carrying its narrow edge strips over draws twice.
+                if (BlockState.CanSurface(kind.Id) && BlockState.Surface(world.GetBlockState(at)) != PathSurface.None)
+                    return false;
                 return kind.IsSolid || kind.EmissiveLight > 0;
             }
 

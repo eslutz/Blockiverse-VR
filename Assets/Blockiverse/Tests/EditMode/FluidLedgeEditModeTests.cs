@@ -19,11 +19,12 @@ namespace Blockiverse.Tests.EditMode
             var preset = new SurvivalTerrainPreset(registry, settings);
             var world = preset.GenerateNewWorld();
             int wet = 0, supports = 0;
-            foreach (var trail in preset.Sites.Trails)
-            foreach (var feet in trail)
+            // A public through-route also includes the inn and lodge floors. Check
+            // every generated bridge cell, including the lane outside the NPC route.
+            foreach (var deck in preset.Sites.CrossingDecks)
             {
-                var deck = new BlockPosition(feet.X, feet.Y - 1, feet.Z);
-                if (world.GetBlock(deck) != BlockRegistry.WorkPlank) continue;
+                var feet = deck + new BlockPosition(0, 1, 0);
+                Assert.That(world.GetBlock(deck), Is.EqualTo(BlockRegistry.WorkPlank), $"Deck missing at {deck}.");
                 Assert.That(deck.Y + 1, Is.EqualTo(WorldConstants.SeaLevel), "Walkway must meet the top of the water.");
                 Assert.That(world.GetBlock(feet), Is.EqualTo(BlockRegistry.Air));
                 var below = new BlockPosition(feet.X, deck.Y - 1, feet.Z);
@@ -41,6 +42,24 @@ namespace Blockiverse.Tests.EditMode
             }
             Assert.That(wet, Is.Positive);
             Assert.That(supports, Is.Positive);
+            // The only other boards permitted on the centreline are inside
+            // settlements (including the inn's floor above its cellar).
+            int centerline = 0;
+            foreach (var trail in preset.Sites.Trails)
+            foreach (var feet in trail)
+            {
+                var floor = feet + new BlockPosition(0, -1, 0);
+                if (world.GetBlock(floor) != BlockRegistry.WorkPlank) continue;
+                var below = world.GetBlock(floor + new BlockPosition(0, -1, 0));
+                if (!preset.Sites.InSettlement(feet) ||
+                    FluidBlocks.TryGetFamily(below, out var family) && FluidBlocks.IsWater(family))
+                {
+                    Assert.That(feet.Y, Is.EqualTo(WorldConstants.SeaLevel), $"Raised water crossing at {floor}.");
+                    Assert.That(preset.Sites.CrossingDecks, Does.Contain(floor));
+                    centerline++;
+                }
+            }
+            Assert.That(centerline, Is.Positive, "The integrated walk needs a waterline crossing on the NPC route.");
         }
 
         static (VoxelWorld world, BlockRegistry registry) CreatePool()

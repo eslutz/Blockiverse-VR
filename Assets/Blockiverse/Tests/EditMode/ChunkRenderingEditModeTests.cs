@@ -15,6 +15,24 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ChunkRenderingEditModeTests
     {
+        [Test]
+        public void PathSurfacesRefreshTheOtherEndOfStepsAtIntersectingChunkSeams()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 6401);
+            var p = new BlockPosition(15, 15, 15);
+            var id = BlockRegistry.MeadowTurf;
+            world.SetBlock(p, id, false);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, BlockRegistry.Default));
+            foreach (var surface in new[] { PathSurface.Gravel, PathSurface.None })
+            {
+                world.SetBlock(p, id, true, BlockState.PathState(surface));
+                var dirty = queue.DrainDirtyChunks();
+                Assert.That(dirty, Does.Contain(new ChunkCoordinate(1, 1, 0)));
+                Assert.That(dirty, Does.Contain(new ChunkCoordinate(0, 1, 1)));
+            }
+            queue.Detach();
+        }
+
         [TestCase(PathSurface.Dirt)]
         [TestCase(PathSurface.Gravel)]
         [TestCase(PathSurface.Stone)]

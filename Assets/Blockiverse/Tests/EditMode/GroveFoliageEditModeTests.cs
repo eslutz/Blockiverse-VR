@@ -105,6 +105,40 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void PlantAndGroundCoverTargetsRemainIdenticalAcrossPacksAtEveryStage()
+        {
+            var world = World();
+            int i = 0;
+            foreach (var def in B.Default.All)
+            {
+                if (def.RenderShape is not (BlockRenderShape.Cross or BlockRenderShape.Decal)) continue;
+                world.SetBlock(new BlockPosition(2 + i % 10, 3, 2 + i / 10), def.Id, trackChange: false);
+                i++;
+            }
+            var root = new GameObject("Plant interaction envelopes");
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Blockiverse/Materials/BlockiverseChunkAtlas.mat");
+                Mesh Targets(string pack)
+                {
+                    var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(BlockVisualAtlas.AtlasPathForTextureSet(pack));
+                    renderer.Configure(world, B.Default, material, -1, atlas, pack);
+                    return root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage").sharedMesh;
+                }
+
+                var enhanced = Targets(BlockTextureSetIds.Enhanced);
+                var vertices = enhanced.vertices;
+                var triangles = enhanced.triangles;
+                Assert.That(vertices.Length, Is.EqualTo(27 * 8 + 3 * 4));
+                var grove = Targets(BlockTextureSetIds.Grove);
+                Assert.That(grove.vertices, Is.EqualTo(vertices));
+                Assert.That(grove.triangles, Is.EqualTo(triangles));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void ChangingPackKeepsTheWorldAndOnlyQueuesChunksWithFoliage()
         {
             var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);

@@ -112,6 +112,19 @@ namespace Blockiverse.Tests.EditMode
 
         // Real terrain: joining may neither lose nor invent any surface, in any direction or tile.
         [Test]
+        public void PathSurfacesCoarsenToASingleCoverWithoutFineStrips()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var cell = new BlockPosition(4, 5, 6);
+            world.SetBlock(cell, BlockRegistry.MeadowTurf, false, BlockState.PathState(PathSurface.Gravel));
+            var full = ChunkMeshBuilder.Build(world, Registry, default, out var fluid, out _);
+            Assert.That(distant.Build(world, Registry, default, full, fluid, coarse: true), Is.True);
+            Assert.That(distant.HasCoarse, Is.True);
+            Assert.That(distant.CoarseSolidIndices.Count, Is.EqualTo(6 * 6), "One solid cube at coarse detail.");
+            Assert.That(distant.SolidIndices.Count, Is.GreaterThan(6 * 6), "Retain the bordered top at fine detail.");
+        }
+
+        [Test]
         public void GeneratedTerrainKeepsEveryVisibleSurface()
         {
             var preset = new SurvivalTerrainPreset(Registry, WorldGenerationSettings.CreateSurvivalTerrain(96, 128, 96, 16, 6401));

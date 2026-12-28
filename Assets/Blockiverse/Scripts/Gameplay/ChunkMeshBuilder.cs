@@ -886,22 +886,7 @@ namespace Blockiverse.Gameplay
             Color vertexColor)
         {
             Rect uvRect = BlockVisualAtlas.GetTileRect(blockId);
-            var origin = new Vector3(position.X, position.Y, position.Z);
-
-            // Every cross used to be the same two corner-to-corner quads at exactly 1.0 tall, so a
-            // field of grass was one silhouette stamped on a lattice: uniform height and a visible
-            // grid. Position-hashed so it is stable across remeshes and identical on every peer.
-            uint h = DeterministicHash.Hash(0, position.X, position.Y, position.Z, salt: CrossVariantSalt);
-
-            // Continuous yaw, not a 90-degree snap -- a snap still lines neighbours up.
-            float yaw = (h & 1023u) / 1024.0f * Mathf.PI;
-            float height = Mathf.Lerp(0.66f, 1.0f, ((h >> 10) & 255u) / 255.0f);
-            float offsetX = ((((h >> 18) & 63u) / 63.0f) - 0.5f) * 0.24f;
-            float offsetZ = ((((h >> 24) & 63u) / 63.0f) - 0.5f) * 0.24f;
-
-            var centre = origin + new Vector3(0.5f + offsetX, 0.0f, 0.5f + offsetZ);
-
-            targets.AddPlant(centre, height);
+            float yaw = PlacePlantTarget(targets, position, false, out var centre, out float height);
             for (int plane = 0; plane < CrossQuadsPerBlock; plane++)
             {
                 float angle = yaw + plane * (Mathf.PI / CrossQuadsPerBlock);
@@ -914,6 +899,22 @@ namespace Blockiverse.Gameplay
                     centre + half + top,
                     centre + half);
             }
+        }
+
+        // The ray target belongs to the voxel. A different art pack or a shorter
+        // growth stage must never move its top across a player's ground ray.
+        // Each model can scale its visible silhouette within this same envelope.
+        static float PlacePlantTarget(FoliageTargetGeometry targets, BlockPosition position, bool decal,
+            out Vector3 centre, out float height)
+        {
+            uint h = DeterministicHash.Hash(0, position.X, position.Y, position.Z, salt: CrossVariantSalt);
+            height = Mathf.Lerp(.66f, 1f, ((h >> 10) & 255u) / 255f);
+            float dx = decal ? 0f : (((h >> 18) & 63u) / 63f - .5f) * .24f;
+            float dz = decal ? 0f : (((h >> 24) & 63u) / 63f - .5f) * .24f;
+            centre = new Vector3(position.X, position.Y, position.Z) + new Vector3(.5f + dx, 0f, .5f + dz);
+            if (decal) targets.AddDecal(centre + Vector3.up * DecalGroundOffset);
+            else targets.AddPlant(centre, height);
+            return (h & 1023u) / 1024f * Mathf.PI;
         }
 
         // Distinct from the placement salts so orientation and placement cannot correlate.
@@ -996,6 +997,10 @@ namespace Blockiverse.Gameplay
         // Partition just the original top face. Border strips sample the biome's tile at
         // its original scale. Shared edges run through to the next cell, including grades
         // and junctions across chunk boundaries. All vertices remain on the collision plane.
+        internal static bool ConnectsPath(BlockId id, int state) =>
+            id == BlockRegistry.WorkPlank || BlockState.IsStair(id) ||
+            BlockState.CanSurface(id) && BlockState.Surface(state) != PathSurface.None;
+
         static int AddPathTop(VoxelWorld world, BlockPosition cell, PathSurface finish, BlockId ground,
             Color light, List<Vector3> vertices, List<int> triangles, List<Vector2> uvs, List<Color> colors)
         {
@@ -1019,8 +1024,7 @@ namespace Blockiverse.Gameplay
                     var p = cell + new BlockPosition(dx, dy, dz);
                     if (!world.Contains(p)) continue;
                     var id = world.GetBlock(p);
-                    if (id == BlockRegistry.WorkPlank ||
-                        BlockState.CanSurface(id) && BlockState.Surface(world.GetBlockState(p)) != PathSurface.None)
+                    if (ConnectsPath(id, world.GetBlockState(p)))
                         return 0;
                 }
                 return finish == PathSurface.Stone ? .0625f : (2 + ((seed >> bit) & 3u)) / 32f;
@@ -1427,6 +1431,21 @@ namespace Blockiverse.Gameplay
             MarkNeighborIfNeeded(local.Y == world.ChunkSize - 1, change.Position + new BlockPosition(0, 1, 0));
             MarkNeighborIfNeeded(local.Z == 0, change.Position + new BlockPosition(0, 0, -1));
             MarkNeighborIfNeeded(local.Z == world.ChunkSize - 1, change.Position + new BlockPosition(0, 0, 1));
+
+            // A path reads all four neighbours one step above and below.
+            // Where a horizontal and vertical seam meet, neither of the
+            // usual face neighbours contains the other end of that step.
+            int end = world.ChunkSize - 1;
+            if ((local.Y == 0 || local.Y == end) &&
+                ChunkMeshBuilder.ConnectsPath(change.PreviousBlock, change.PreviousState) !=
+                ChunkMeshBuilder.ConnectsPath(change.NewBlock, change.NewState))
+            {
+                int dy = local.Y == 0 ? -1 : 1;
+                MarkNeighborIfNeeded(local.X == 0, change.Position + new BlockPosition(-1, dy, 0));
+                MarkNeighborIfNeeded(local.X == end, change.Position + new BlockPosition(1, dy, 0));
+                MarkNeighborIfNeeded(local.Z == 0, change.Position + new BlockPosition(0, dy, -1));
+                MarkNeighborIfNeeded(local.Z == end, change.Position + new BlockPosition(0, dy, 1));
+            }
 
             BlockPosition p = change.Position;
             if (emitters != null && emitters.ApplyChange(change) &&

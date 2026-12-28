@@ -123,7 +123,11 @@ namespace Blockiverse.WorldGen
                 if (stairs.TryGetValue(center, out int facing) && facing >= 0)
                     world.SetBlock(new BlockPosition(feet.X, feet.Y - 1, feet.Z),
                         bridge ? B.WoodenStairs : B.CutstoneStairs, false, facing);
-                else if (bridge) stamp.Put(0, -1, 0, B.WorkPlank);
+                else if (bridge)
+                {
+                    stamp.Put(0, -1, 0, B.WorkPlank);
+                    sites.RecordCrossing(new BlockPosition(feet.X, feet.Y - 1, feet.Z));
+                }
                 else
                 {
                     var ground = SurvivalTerrainPreset.SurfaceBlock(settings.Seed, biomes[feet.X + feet.Z * width], feet.X, feet.Z);

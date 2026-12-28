@@ -24,14 +24,12 @@ namespace Blockiverse.Gameplay
             {
                 public readonly Point[] Points;
                 public readonly int[] Main, Detail;
-                public readonly float Height;
 
                 public Template(Shape shape)
                 {
                     Points = shape.Points.ToArray();
                     Main = shape.Main.ToArray();
                     Detail = shape.Detail.ToArray();
-                    foreach (var point in Points) Height = Mathf.Max(Height, point.Position.y);
                 }
             }
 
@@ -343,22 +341,8 @@ namespace Blockiverse.Gameplay
             {
                 faceCount = 0;
                 if (!models.TryGetValue(id, out var model)) return false;
-                // Same hash at every growth stage and after streaming back in.
-                uint h = DeterministicHash.Hash(0, position.X, position.Y, position.Z, salt: CrossVariantSalt);
-                float yaw = (h & 1023u) / 1024f * Mathf.PI * 2f;
+                float yaw = PlacePlantTarget(buffers.FoliageTargets, position, decal, out var centre, out float height) * 2f;
                 float c = Mathf.Cos(yaw), s = Mathf.Sin(yaw);
-                float height = Mathf.Lerp(.66f, 1f, ((h >> 10) & 255u) / 255f);
-                var centre = new Vector3(position.X + .5f, position.Y, position.Z + .5f);
-                if (decal)
-                {
-                    buffers.FoliageTargets.AddDecal(centre + Up * DecalGroundOffset);
-                }
-                else
-                {
-                    centre.x += (((h >> 18) & 63u) / 63f - .5f) * .24f;
-                    centre.z += (((h >> 24) & 63u) / 63f - .5f) * .24f;
-                    buffers.FoliageTargets.AddPlant(centre, height * model.Height);
-                }
 
                 int start = buffers.FoliageVertices.Count;
                 foreach (var point in model.Points)

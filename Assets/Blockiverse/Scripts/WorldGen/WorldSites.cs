@@ -146,6 +146,12 @@ namespace Blockiverse.WorldGen
         internal void AddEntrance(BlockPosition threshold) => entrances.Add(threshold);
         public bool IsPublicEntrance(BlockPosition threshold) => entrances.Contains(threshold);
 
+        // Trails include public aisles inside timber buildings and only the centre
+        // lane of a wide road. Record actual bridge deck cells on both lanes.
+        readonly List<BlockPosition> crossingDecks = new();
+        public IReadOnlyList<BlockPosition> CrossingDecks => crossingDecks;
+        internal void RecordCrossing(BlockPosition deck) => crossingDecks.Add(deck);
+
         readonly List<BlockPosition> pools = new();
         public IReadOnlyList<BlockPosition> Pools => pools;
         internal void RecordPool(BlockPosition surface) => pools.Add(surface);

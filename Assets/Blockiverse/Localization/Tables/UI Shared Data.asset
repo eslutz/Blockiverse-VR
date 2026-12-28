@@ -3258,19 +3258,23 @@ MonoBehaviour:
   - m_Id: 44851443360301060
     m_Key: ui.path.dirt
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736740
   - m_Id: 44851443360301061
     m_Key: ui.path.gravel
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736741
   - m_Id: 44851443360301062
     m_Key: ui.path.stone
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736742
   - m_Id: 44851443360301063
     m_Key: ui.path.remove
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110494721736743
   - m_Id: 43764212717928616
     m_Key: ui.trigger.till
     m_Metadata:
@@ -7305,3 +7309,19 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Pack instruction to aim each controller at the Belt item for that hand
+    - rid: 7453110494721736740
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Ground path action
+    - rid: 7453110494721736741
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Ground path action
+    - rid: 7453110494721736742
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Ground path action
+    - rid: 7453110494721736743
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Ground path action
