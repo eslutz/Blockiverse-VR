@@ -456,6 +456,53 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SwimOntoWaterlineDeckFromEitherFamilyWithoutJumping()
+        {
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var swim = CreateSubmergedRig(out var origin);
+            var rig = rigObject.GetComponent<BlockiverseInputRig>();
+            rig.ComfortSettings.LocomotionMode = BlockiverseLocomotionMode.Glide;
+            var world = managerObject.GetComponent<CreativeWorldManager>().World;
+            // Long edge on the right, end of a two-lane crossing ahead.
+            foreach (var (fluid, stick) in new[] { (BlockRegistry.Freshwater, Vector2.up),
+                (BlockRegistry.Brine, Vector2.right) })
+            {
+                bool side = stick == Vector2.right;
+                for (int x = 3; x <= 10; x++)
+                for (int z = 3; z <= 10; z++)
+                {
+                    for (int y = 1; y <= 7; y++)
+                        world.SetBlock(new BlockPosition(x, y, z), fluid, false);
+                    bool plank = side ? x >= 6 && x < 8 : z >= 6 && x < 5;
+                    world.SetBlock(new BlockPosition(x, 8, z), plank ? BlockRegistry.WorkPlank : fluid, false);
+                }
+                var deck = managerObject.AddComponent<BoxCollider>();
+                managerObject.layer = BlockiverseProject.InteractionLayerIndex;
+                deck.center = side ? new Vector3(7, 8.5f, 7) : new Vector3(4, 8.5f, 8.5f);
+                deck.size = side ? new Vector3(2, 1, 8) : new Vector3(2, 1, 5);
+                rigObject.transform.position = new Vector3(4.5f, 7.65f, 4.5f);
+                Physics.SyncTransforms();
+                yield return WaitFrames(SettleFrames);
+                Assert.That(swim.IsSwimming, Is.True);
+                Set(pad.leftStick, stick);
+                for (int i = 0; i < 180; ++i)
+                {
+                    yield return null;
+                    Vector3 p = origin.transform.position;
+                    if ((side ? p.x : p.z) > 6.55f) break;
+                }
+                Set(pad.leftStick, Vector2.zero);
+                yield return WaitFrames(SettleFrames);
+                var arrived = origin.transform.position;
+                Assert.That(side ? arrived.x : arrived.z, Is.GreaterThan(6.5f),
+                    $"Swim stalled at {arrived}, side approach = {side}");
+                Assert.That(arrived.y, Is.EqualTo(9f).Within(.08f));
+                Assert.That(swim.IsSwimming || swim.GravityLockHeld, Is.False);
+                Object.DestroyImmediate(deck);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SwimSprintCoversMoreDistanceAndReturnsToCruisingOnRelease()
         {
             var pad = InputSystem.AddDevice<Gamepad>();

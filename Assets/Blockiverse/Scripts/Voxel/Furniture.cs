@@ -10,12 +10,17 @@ namespace Blockiverse.Voxel
         public static bool IsBed(BlockId id) =>
             id == B.Bedroll || id == B.WoodenBed || id == B.WoodenBedFoot;
 
+        // Bedrolls face the opposite direction to the two-block wooden bed.
+        // Use the same footprint for clearance, lighting and occupancy.
+        public static BlockPosition SleepFoot(BlockPosition head, BlockId id) =>
+            head + new BlockPosition(0, 0, id == B.Bedroll ? -1 : 1);
+
         // A rolled mat occupies one block, but a sleeper extends past its
         // short edge opposite the pillow. Edits can obstruct either cell.
         public static bool BedrollLegsClear(VoxelWorld world, BlockPosition mat)
         {
-            var leg = mat + new BlockPosition(0, 0, -1);
-            var above = mat + new BlockPosition(0, 1, -1);
+            var leg = SleepFoot(mat, B.Bedroll);
+            var above = leg + new BlockPosition(0, 1, 0);
             return world.Contains(leg) && world.Contains(above) &&
                 world.GetBlock(leg) == B.Air && world.GetBlock(above) == B.Air;
         }

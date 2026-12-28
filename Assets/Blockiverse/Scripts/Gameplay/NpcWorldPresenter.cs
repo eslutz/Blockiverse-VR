@@ -228,6 +228,29 @@ namespace Blockiverse.Gameplay
             return distanceSquared <= near * near ? 0 : distanceSquared <= far * far ? 1 : 2;
         }
 
+        // Feet remains in the aisle. A nearby lantern can reach the lower
+        // half of a bed while the pillow is occluded by the headboard.
+        public static Vector2 ActorLight(CreativeWorldManager world, NpcView actor)
+        {
+            if (actor.Action != NpcAction.Sleep || actor.Furniture == 0 ||
+                !RestPlace.Usable(world.World, actor.InteractionCell, true))
+                return world.PresentationLight(actor.Feet);
+            var head = actor.InteractionCell;
+            var foot = Furniture.SleepFoot(head, world.World.GetBlock(head));
+            var light = world.PresentationLight(head);
+            Include(head + new BlockPosition(0, 1, 0));
+            Include(foot);
+            Include(foot + new BlockPosition(0, 1, 0));
+            return light;
+
+            void Include(BlockPosition cell)
+            {
+                Vector2 sample = world.PresentationLight(cell);
+                light.x = Mathf.Max(light.x, sample.x);
+                if (Mathf.Abs(sample.y) > Mathf.Abs(light.y)) light.y = sample.y;
+            }
+        }
+
         public static bool CanCastShadow(NpcKind kind, int lod, float sky) =>
             lod == 0 && sky > VoxelLightSampler.CaveEntranceLight &&
             (kind.Named() || kind.Worker() || kind.Motion() == NpcMotion.Walk &&
@@ -349,20 +372,7 @@ namespace Blockiverse.Gameplay
                 if (actor.state.Id != state.Id || actor.state.Light != state.Light || actor.state.Action != state.Action ||
                     actor.state.Furniture != state.Furniture || !actor.state.Feet.Equals(state.Feet) || clock >= actor.refreshLightAt)
                 {
-                    // Feet stays in the aisle when the presentation moves onto a bed.
-                    var cell = state.Action == NpcAction.Sleep && state.Furniture != 0 ? state.InteractionCell : state.Feet;
-                    if (!world.World.Contains(cell)) cell = state.Feet;
-                    Vector2 local = world.PresentationLight(cell);
-                    if (state.Action == NpcAction.Sleep)
-                    {
-                        var above = new BlockPosition(cell.X, cell.Y + 1, cell.Z);
-                        if (world.World.Contains(above))
-                        {
-                            Vector2 upper = world.PresentationLight(above);
-                            local.x = Mathf.Max(local.x, upper.x);
-                            if (Mathf.Abs(upper.y) > Mathf.Abs(local.y)) local.y = upper.y;
-                        }
-                    }
+                    Vector2 local = ActorLight(world, state);
                     actor.sky = local.x;
                     actor.rig.SetLight(local.x, local.y);
                     actor.refreshLightAt = clock + .65f + (i % 5) * .08f;

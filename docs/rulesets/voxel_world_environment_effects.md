@@ -178,6 +178,11 @@ weather attenuation read the same phase from elapsed ticks. Waxing and
 waning phases light opposite sides of the disc. Stars fade through dawn
 and dusk. The menu's Light or Dark preference is independent of this cycle.
 
+Keep the moon's angular diameter and outer edge consistent throughout the
+cycle. The illuminated area can narrow as the phase changes. A cloud can
+hide the disc while a bright moon still lights the cloud. Opaque structures
+block the view of both the disc and its glow.
+
 ```ts
 moonPhaseIndex = dayIndex % 8;
 ```

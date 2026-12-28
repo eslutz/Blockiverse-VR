@@ -22,6 +22,38 @@ namespace Blockiverse.VR
             public bool Found => Contact.collider != null;
             public bool OnPanel => Found && Contact.collider.gameObject.layer == BlockiverseProject.PanelLayerIndex;
             internal PointerHit(RaycastHit hit) => Contact = hit;
+
+            // XRI owns the target. A panel can move in LateUpdate between its
+            // physics sample and rendering. Re-intersect only that document
+            // with the current aim, without casting through it or acquiring
+            // another target. UI Toolkit's surface is at local z = 0.
+            public bool TryPanelPoint(XRRayInteractor ray, out Vector3 point)
+            {
+                point = default;
+                if (ray == null || !ray.isActiveAndEnabled || !OnPanel) return false;
+                var surface = Contact.collider;
+                if (!surface.enabled || !surface.gameObject.activeInHierarchy ||
+                    (ray.raycastMask.value & (1 << surface.gameObject.layer)) == 0) return false;
+                // The UI layer also hosts physical targets. A plain box's
+                // contact sits on its front face, not its transform origin.
+                if (surface is not BoxCollider box ||
+                    !surface.TryGetComponent<UnityEngine.UIElements.UIDocument>(out _))
+                {
+                    point = Contact.point;
+                    return true;
+                }
+                var panel = box.transform;
+                var origin = ray.rayOriginTransform != null ? ray.rayOriginTransform : ray.transform;
+                var path = new Ray(origin.position, origin.forward);
+                var plane = new Plane(panel.forward, panel.position);
+                if (!plane.Raycast(path, out float depth) || depth > ray.maxRaycastDistance) return false;
+                var candidate = path.GetPoint(depth);
+                var local = panel.InverseTransformPoint(candidate) - box.center;
+                var size = box.size;
+                if (Mathf.Abs(local.x) > size.x * .5f || Mathf.Abs(local.y) > size.y * .5f) return false;
+                point = candidate;
+                return true;
+            }
         }
 
         // XRI owns the physical cast. All consumers read the same cached contact.

@@ -5,6 +5,9 @@ and [second review](walkthrough-second-review.md). It records implementation
 separately from hands-on acceptance. N01 is excluded at Eric’s request.
 The arm solver, reach and elbow lengths stay as they were.
 
+See the [offline follow-up](walkthrough-offline.md) for the changes after
+the installed `fc329389` Review and the remaining device checks.
+
 ## Baseline
 
 The rollback build is `Builds/Android/0ec6dee5-review.apk`, SHA-256

@@ -96,17 +96,37 @@ namespace Blockiverse.Survival
             // the terrain does, so reading the store every frame stays cheap.
             if (terrain == null || supportStamp == terrain.ContentStamp) return;
             supportStamp = terrain.ContentStamp;
-            bool displaced = false;
+            // Resolve settled bases first, then the others bottom-up. Keep item
+            // order stable for IDs, pickups and save order. Both scratch spans
+            // are bounded by MaxSavedItems and never outlive this edit.
+            Span<int> settled = stackalloc int[items.Count];
+            Span<(int index, float x, float y, float z)> pending = stackalloc (int, float, float, float)[items.Count];
+            int bases = 0, moving = 0;
             for (int i = 0; i < items.Count; ++i)
             {
                 var item = items[i];
-                float y = SupportedHeight(item.X, item.Y, item.Z);
-                // A falling older drop may have landed against this stack.
-                if (!displaced && Math.Abs(item.Y - y) < .0001f) continue;
                 float x = item.X, z = item.Z;
-                Settle(ref x, ref y, ref z, i);
+                float y = SupportAndClearWalls(ref x, item.Y, ref z);
+                if (x == item.X && z == item.Z && Math.Abs(item.Y - y) < .0001f)
+                {
+                    settled[bases++] = i;
+                    continue;
+                }
+                int slot = moving++;
+                while (slot > 0 && items[pending[slot - 1].index].Y > item.Y)
+                {
+                    pending[slot] = pending[slot - 1];
+                    --slot;
+                }
+                pending[slot] = (i, x, y, z);
+            }
+            for (int n = 0; n < moving; ++n)
+            {
+                var (i, x, y, z) = pending[n];
+                var item = items[i];
+                Settle(ref x, ref y, ref z, bases, settled);
+                settled[bases++] = i;
                 if (item.X == x && item.Z == z && Math.Abs(item.Y - y) < .0001f) continue;
-                displaced = true;
                 items[i] = new GroundItem(item.Id, item.Stack, x, y, z, item.SpawnedTick,
                     item.DroppedByPlayerId, item.ProtectedUntilTick, item.DespawnTick);
                 Revision++;
@@ -116,29 +136,73 @@ namespace Blockiverse.Survival
         // Deterministic contact resolution runs on the authority and in the
         // harvest preflight. Keep the center and rotated footprint in the same
         // voxel on a deflection so a pile cannot push an item through a wall.
-        const float Clearance = .33f; // diagonal of the largest .23 m display
-        void Settle(ref float x, ref float y, ref float z, int count)
+        public const float Clearance = .33f; // diagonal of the largest .23 m display
+        public const float LayerHeight = .23f;
+
+        float SupportAndClearWalls(ref float x, float y, ref float z)
+        {
+            float height = SupportedHeight(x, y, z);
+            if (terrain == null) return height;
+            int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z), cy = (int)Math.Floor(height);
+            if (!terrain.Contains(new BlockPosition(cx, cy, cz))) return height;
+            bool Wall(int sx, int sz)
+            {
+                var cell = new BlockPosition(sx, cy, sz);
+                if (!terrain.Contains(cell) || cell == removed || cell == companion) return false;
+                return BlockRegistry.Default.Get(terrain.GetBlock(cell)).HasGroundCollider;
+            }
+            // Keep the item's corners out of the wall. Preserve an arbitrary
+            // drop point beside an open cell or on an unloaded frontier.
+            const float inset = Clearance * .5f;
+            float originalX = x, originalZ = z;
+            if (x < cx + inset && Wall(cx - 1, cz)) x = cx + inset;
+            if (x > cx + 1 - inset && Wall(cx + 1, cz)) x = cx + 1 - inset;
+            if (z < cz + inset && Wall(cx, cz - 1)) z = cz + inset;
+            if (z > cz + 1 - inset && Wall(cx, cz + 1)) z = cz + 1 - inset;
+            int dx = x < cx + inset ? -1 : x > cx + 1 - inset ? 1 : 0;
+            int dz = z < cz + inset ? -1 : z > cz + 1 - inset ? 1 : 0;
+            if (dx != 0 && dz != 0 && Wall(cx + dx, cz + dz))
+            {
+                x = dx < 0 ? cx + inset : cx + 1 - inset;
+                z = dz < 0 ? cz + inset : cz + 1 - inset;
+            }
+            return x == originalX && z == originalZ ? height : SupportedHeight(x, y, z);
+        }
+
+        // Closest approach in the horizontal plane during a deflection.
+        // Sweeping the entire segment catches a thin obstruction even if
+        // both endpoints are clear. This also runs in harvest preflight.
+        public static float SweepDistanceSquared(float x, float z, float endX, float endZ, float px, float pz)
+        {
+            float dx = endX - x, dz = endZ - z;
+            float span = dx * dx + dz * dz;
+            float t = span > 0 ? Math.Clamp(((px - x) * dx + (pz - z) * dz) / span, 0f, 1f) : 0f;
+            float toX = x + dx * t - px, toZ = z + dz * t - pz;
+            return toX * toX + toZ * toZ;
+        }
+        void Settle(ref float x, ref float y, ref float z, int count, ReadOnlySpan<int> settled = default)
         {
             if (terrain == null || count == 0) return;
             int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
             if (!terrain.Contains(new BlockPosition(cx, (int)Math.Floor(y), cz))) return;
             float floor = y;
-            float Height(float px, float pz)
+            float Height(float px, float pz, ReadOnlySpan<int> order)
             {
                 float height = floor;
                 for (int i = 0; i < count; i++)
                 {
-                    var other = items[i];
+                    var other = items[order.IsEmpty ? i : order[i]];
                     float dx = px - other.X, dz = pz - other.Z;
-                    if (dx * dx + dz * dz >= Clearance * Clearance || other.Y < floor - .23f ||
-                        other.Y > height + .23f) continue;
-                    height = Math.Max(height, other.Y + .23f);
+                    if (dx * dx + dz * dz >= Clearance * Clearance || other.Y < floor - LayerHeight ||
+                        other.Y > height + LayerHeight + .0001f) continue;
+                    height = Math.Max(height, other.Y + LayerHeight);
                 }
                 return height;
             }
 
-            float best = Height(x, z);
+            float best = Height(x, z, settled);
             if (best == floor) return;
+            float contact = best;
             float bx = x, bz = z, distance = 0;
             // Resolve a collision toward an open side first. Only stack up
             // when all neighbouring positions have support and are occupied.
@@ -147,9 +211,20 @@ namespace Blockiverse.Survival
                 float px = cx + .166f + i % 3 * .334f, pz = cz + .166f + i / 3 * .334f;
                 float d = (px - x) * (px - x) + (pz - z) * (pz - z);
                 if (best == floor && d >= distance) continue;
-                float candidate = Height(px, pz);
+                float candidate = Height(px, pz, settled);
                 if (candidate > best || (candidate == best && d >= distance)) continue;
                 if (Math.Abs(SupportedHeight(px, floor, pz) - floor) > .001f) continue;
+                bool blocked = false;
+                for (int j = 0; j < count; j++)
+                {
+                    var other = items[settled.IsEmpty ? j : settled[j]];
+                    if (other.Y + LayerHeight <= contact + .0001f ||
+                        other.Y >= contact + LayerHeight) continue;
+                    if (SweepDistanceSquared(x, z, px, pz, other.X, other.Z) >= Clearance * Clearance) continue;
+                    blocked = true;
+                    break;
+                }
+                if (blocked) continue;
                 distance = d;
                 best = candidate;
                 bx = px;
@@ -175,6 +250,15 @@ namespace Blockiverse.Survival
                 if (FluidBlocks.IsFluid(block)) return FluidSurface.WorldY(terrain, p, x, z);
                 int snow = BlockRegistry.SnowDepth(block);
                 if (snow > 0) return level + snow / 16f;
+                if (BlockState.IsStair(block))
+                {
+                    // The upstream corner can collide with the next tread
+                    // before the centre reaches the riser.
+                    int state = terrain.GetBlockState(p);
+                    var direction = BlockState.StairDirection(state);
+                    return level + BlockState.StairHeight(state,
+                        x - cx + direction.X * Clearance * .5f, z - cz + direction.Z * Clearance * .5f);
+                }
                 if (FurnitureGeometry.HasParts(block))
                 {
                     // A seat, mattress or table only supports a stack where its
@@ -295,7 +379,7 @@ namespace Blockiverse.Survival
                 throw new ArgumentOutOfRangeException(nameof(stack));
 
             RemoveExpired(worldTick);
-            y = SupportedHeight(x, y, z);
+            y = SupportAndClearWalls(ref x, y, ref z);
             // A new protected drop must never give the dropper ownership of a neighbour's items.
             string owner = droppedByPlayerId ?? string.Empty;
             for (int i = 0; i < items.Count; i++)
@@ -323,7 +407,7 @@ namespace Blockiverse.Survival
             {
                 // An overfull pile must reject a new drop before inventory
                 // changes, never push it up through a low ceiling.
-                for (int layer = (int)Math.Floor(surface) + 1; layer <= y + .23f - CenterHeight; ++layer)
+                for (int layer = (int)Math.Floor(surface) + 1; layer <= y + LayerHeight - CenterHeight; ++layer)
                 {
                     var cell = new BlockPosition((int)Math.Floor(x), layer, (int)Math.Floor(z));
                     if (!terrain.Contains(cell) || (cell != removed && cell != companion &&
@@ -358,7 +442,7 @@ namespace Blockiverse.Survival
                 throw new ArgumentException("Invalid stored ground item.");
 
             long expiry = worldTick + remainingTicks;
-            y = SupportedHeight(x, y, z);
+            y = SupportAndClearWalls(ref x, y, ref z);
             Settle(ref x, ref y, ref z, items.Count);
             items.Add(new GroundItem(nextId++, stack, x, y, z, expiry - DespawnTicks, owner,
                 worldTick + protectionTicks, expiry));

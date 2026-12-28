@@ -5,6 +5,7 @@ using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
+using Unity.Profiling;
 using static Blockiverse.Npc.NpcNavigation;
 
 namespace Blockiverse.Tests.EditMode
@@ -43,7 +44,9 @@ namespace Blockiverse.Tests.EditMode
             var bag = new Inventory();
             var observers = new NpcPlayer[1];
             long[] elapsed = new long[samples];
-            long allocated = 0;
+            using var allocations = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GC.Alloc", 4096,
+                ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+            allocations.Stop();
             int decisions = 0, deferred = 0, blocked = 0;
             var timer = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < warmup + samples; i++)
@@ -51,11 +54,12 @@ namespace Blockiverse.Tests.EditMode
                 if (i == warmup) probes = 0;
                 int dx = Math.Abs(i % 32 - 16) - 8;
                 observers[0] = new NpcPlayer("walker", Offset(center, dx, 0, 0), bag, moving: true);
-                long memory = GC.GetAllocatedBytesForCurrentThread();
+                if (i == warmup) allocations.Reset();
+                if (i >= warmup) allocations.Start();
                 long start = timer.ElapsedTicks;
                 bool ran = host.Advance(i * NpcSimulation.Period, light == 15 ? .25f : .75f, observers);
                 long duration = timer.ElapsedTicks - start;
-                if (i >= warmup) allocated += GC.GetAllocatedBytesForCurrentThread() - memory;
+                if (i >= warmup) allocations.Stop();
                 Assert.That(ran && host.Actors.Count == 64, Is.True);
                 if (i < warmup) continue;
                 elapsed[i - warmup] = duration;
@@ -66,7 +70,7 @@ namespace Blockiverse.Tests.EditMode
             Array.Sort(elapsed);
             double scale = 1000d / System.Diagnostics.Stopwatch.Frequency;
             Console.WriteLine($"NPC64 light={light} n={samples} p50={elapsed[79] * scale:F4}ms p95={elapsed[151] * scale:F4}ms " +
-                $"lightReads={probes} decisions={decisions} deferred={deferred} blocked={blocked} bytes={allocated}");
+                $"lightReads={probes} decisions={decisions} deferred={deferred} blocked={blocked} allocEvents={allocations.Count}");
             Assert.That(decisions, Is.GreaterThanOrEqualTo(samples * 56));
             Assert.That(host.Save().TryValidate(flat.Bounds, out var reason), Is.True, reason);
         }
@@ -134,7 +138,9 @@ namespace Blockiverse.Tests.EditMode
             var host = Shoreline(land, air, swimmers, false);
             var observers = new NpcPlayer[1];
             long[] elapsed = new long[samples];
-            long allocated = 0;
+            using var allocations = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GC.Alloc", 4096,
+                ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+            allocations.Stop();
             int decisions = 0, deferred = 0, blocked = 0;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < warmup + samples; i++)
@@ -142,11 +148,12 @@ namespace Blockiverse.Tests.EditMode
                 if (i == warmup) reads = 0;
                 int dx = Math.Abs(i % 32 - 16) - 8;
                 observers[0] = new NpcPlayer("walker", Offset(player, dx, 0, 0), bag, moving: true);
-                long memory = GC.GetAllocatedBytesForCurrentThread();
+                if (i == warmup) allocations.Reset();
+                if (i >= warmup) allocations.Start();
                 long start = clock.ElapsedTicks;
                 bool ran = host.Advance(i * NpcSimulation.Period, .18f, observers);
                 long duration = clock.ElapsedTicks - start;
-                if (i >= warmup) allocated += GC.GetAllocatedBytesForCurrentThread() - memory;
+                if (i >= warmup) allocations.Stop();
                 Assert.That(ran && host.Actors.Count == wildlife + 20, Is.True);
                 if (i < warmup) continue;
                 elapsed[i - warmup] = duration;
@@ -157,7 +164,7 @@ namespace Blockiverse.Tests.EditMode
             Array.Sort(elapsed);
             double scale = 1000d / System.Diagnostics.Stopwatch.Frequency;
             Console.WriteLine($"NPC shore residents=20 land={land} air={air} water={swimmers} n={samples} " +
-                $"p50={elapsed[79] * scale:F4}ms p95={elapsed[151] * scale:F4}ms bytes={allocated} " +
+                $"p50={elapsed[79] * scale:F4}ms p95={elapsed[151] * scale:F4}ms allocEvents={allocations.Count} " +
                 $"lightReads={reads} decisions={decisions} deferred={deferred} blocked={blocked}");
             Assert.That(host.Actors.Count(NpcSimulation.CountsTowardWildlifeCap), Is.EqualTo(wildlife));
             Assert.That(decisions, Is.GreaterThanOrEqualTo(samples * wildlife));

@@ -9,6 +9,7 @@ using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Blockiverse.Tests.EditMode
@@ -407,6 +408,139 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(result.Data.ChangedBlocks[0].Y, Is.EqualTo(2));
                 Assert.That(result.Data.ChangedBlocks[0].Z, Is.EqualTo(2));
                 Assert.That(result.Data.ChangedBlocks[0].CanonicalId, Is.EqualTo("lumen_quartz_cluster"));
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [Test]
+        public void SaveSnapshotMatchesLateJoinForStateOnlyAndUnloadedCells()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 6401);
+            var leaf = new BlockPosition(3, 7, 5);
+            var stairs = new BlockPosition(-5, 6, 5);
+            world.SetBlock(leaf, BlockRegistry.Leafmoss, false, BlockState.Persistent);
+            world.RecordUnloadedChange(stairs, BlockRegistry.WoodenStairs);
+            world.SetBlockState(stairs, 6);
+
+            var join = world.SnapshotChanges().ToArray();
+            Assert.That(join.Length, Is.EqualTo(2));
+            Assert.That(join[0].Position, Is.EqualTo(stairs));
+            Assert.That(join[0].PreviousBlock, Is.EqualTo(VoxelWorld.UnknownBlock));
+            Assert.That(join[1].Position, Is.EqualTo(leaf));
+            Assert.That(join[1].PreviousBlock, Is.EqualTo(BlockRegistry.Leafmoss));
+            var deltas = new WorldSaveService().CaptureSnapshot("inspection", "state", world).ChangedBlocks;
+            Assert.That(deltas.Length, Is.EqualTo(join.Length));
+            for (int i = 0; i < join.Length; i++)
+            {
+                var delta = deltas[i];
+                Assert.That(new BlockPosition(delta.X, delta.Y, delta.Z), Is.EqualTo(join[i].Position));
+                Assert.That(delta.CanonicalId, Is.EqualTo(BlockRegistry.Default.Get(join[i].NewBlock).CanonicalId));
+                Assert.That(delta.State, Is.EqualTo(world.GetBlockState(join[i].Position)));
+            }
+        }
+
+        [Test]
+        public void SaveSnapshotCapturesQuestSizedDeltasWithoutPerCellObjects()
+        {
+            // Match the final 6401 desk autosave count and dimensions. The mix is
+            // synthetic, including generated state-only cells and edited blocks
+            // whose state changed again without replacing their block IDs.
+            const int count = 11632;
+            var world = new VoxelWorld(new WorldBounds(384, 128, 384), 16, 6401);
+            for (int i = 0; i < count; ++i)
+            {
+                var position = new BlockPosition(i % 128, 60 + i % 3, i / 128);
+                bool generated = i < 4285;
+                bool leaf = generated || i % 4 == 0;
+                world.SetBlock(position, leaf ? BlockRegistry.Leafmoss : BlockRegistry.Glowwick, !generated);
+                if (leaf) world.SetBlockState(position, BlockState.Persistent);
+            }
+
+            // Old capture representation and the same source used for late joins.
+            SavedBlockDelta[] ReferenceDeltas()
+            {
+                var deltas = new System.Collections.Generic.List<SavedBlockDelta>(world.GetChangedBlocks().Count);
+                foreach (var change in world.SnapshotChanges())
+                {
+                    var p = change.Position;
+                    deltas.Add(new SavedBlockDelta
+                    {
+                        X = p.X, Y = p.Y, Z = p.Z,
+                        State = world.GetBlockState(p),
+                        CanonicalId = BlockRegistry.Default.Get(change.NewBlock).CanonicalId
+                    });
+                }
+                return deltas.ToArray();
+            }
+
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var request = new WorldSaveRequest(path, "autosave", world);
+                ReferenceDeltas();
+                service.CaptureSnapshot(request);
+                var timer = new System.Diagnostics.Stopwatch();
+                // The Editor's Mono runtime returns zero for GetAllocatedBytesForCurrentThread,
+                // even on the reference path that creates a class for every block.
+                // Heap pages also get reused. Count the actual events and compare the
+                // block buffers independently of other threads and collector timing.
+                using var events = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GC.Alloc", 16384,
+                    ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+                events.Stop();
+                events.Reset();
+                events.Start();
+                timer.Start();
+                var expected = ReferenceDeltas();
+                timer.Stop();
+                events.Stop();
+                int referenceEvents = events.Count;
+                double referenceMs = timer.Elapsed.TotalMilliseconds;
+
+                events.Reset();
+                events.Start();
+                timer.Restart();
+                var snapshot = service.CaptureSnapshot(request);
+                timer.Stop();
+                events.Stop();
+                // The old class held four ints, one string reference and a two-word
+                // header. The list grew at least once before its final array copy.
+                // Bound the new contiguous array by the entire edit + state union.
+                int word = System.IntPtr.Size, edits = world.GetChangedBlocks().Count;
+                int referenceBytes = count * (4 * sizeof(int) + 3 * word) + (edits + 2 * count) * word;
+                var record = typeof(WorldSaveService).GetNestedType("FrozenBlock", System.Reflection.BindingFlags.NonPublic);
+                int stride = System.Runtime.InteropServices.Marshal.SizeOf(record);
+                int capturedBytes = (edits + world.BlockStates.Count) * stride +
+                    (BlockRegistry.Default.All.Max(def => def.Id.Value) + 1) * word;
+                TestContext.WriteLine($"{count} cells, old block capture {referenceMs:F3} ms / >= {referenceBytes} B block payload / {referenceEvents} events, " +
+                    $"new full capture {timer.Elapsed.TotalMilliseconds:F3} ms / <= {capturedBytes} B block payload / {events.Count} events");
+                Assert.That(referenceEvents, Is.GreaterThanOrEqualTo(count));
+                Assert.That(events.Count, Is.InRange(1, 256));
+                Assert.That(capturedBytes, Is.Positive);
+                Assert.That(capturedBytes, Is.LessThan(referenceBytes / 2));
+                Assert.That(expected.Length, Is.EqualTo(count));
+
+                // A subsequent edit, second snapshot and mutation of a public
+                // inspection copy must all leave the write already queued intact.
+                world.SetBlock(new BlockPosition(0, 60, 0), BlockRegistry.Air);
+                world.ClearChangedBlocks();
+                var second = service.CaptureSnapshot(request);
+                Assert.That(second.ChangedBlocks.Length, Is.LessThan(count));
+                var copy = snapshot.ChangedBlocks;
+                Assert.That(copy.Length, Is.EqualTo(count));
+                copy[0].CanonicalId = "air";
+                service.Save(snapshot);
+                var result = service.Load(path);
+                Assert.That(result.Success, Is.True, result.Error);
+                var actual = result.Data.ChangedBlocks.ToDictionary(d => (d.X, d.Y, d.Z));
+                Assert.That(actual.Count, Is.EqualTo(count));
+                foreach (var d in expected)
+                    if (!actual.TryGetValue((d.X, d.Y, d.Z), out var saved) ||
+                        saved.State != d.State || saved.CanonicalId != d.CanonicalId)
+                        Assert.Fail($"Autosave differs at {d.X}, {d.Y}, {d.Z}");
             }
             finally
             {

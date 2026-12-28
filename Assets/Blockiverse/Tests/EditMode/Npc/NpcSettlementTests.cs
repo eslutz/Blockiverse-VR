@@ -64,6 +64,22 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(nav.Step(one, two.X - one.X, two.Z - one.Z, out var step) && step == two, Is.True,
                     $"Blocked path from {one} to {two}");
                 Assert.That(nav.Step(two, one.X - two.X, one.Z - two.Z, out var back) && back == one, Is.True);
+                // An NPC can climb a whole block. A player needs a bottom
+                // tread at the low end and a full-height exit on the high end.
+                CheckStair(one, two);
+                CheckStair(two, one);
+            }
+            void CheckStair(BlockPosition from, BlockPosition to)
+            {
+                var floor = from + new BlockPosition(0, -1, 0);
+                bool stair = BlockState.IsStair(world.GetBlock(floor));
+                if (from.Y > to.Y)
+                    Assert.That(stair, Is.True, $"Missing step {from} to {to} on {size}/{seed}");
+                if (!stair) return;
+                var face = BlockState.StairDirection(world.GetBlockState(floor));
+                int run = (to.X - from.X) * face.X + (to.Z - from.Z) * face.Z;
+                Assert.That(run, Is.EqualTo(to.Y < from.Y ? -1 : 1),
+                    $"Stair side entry {from} to {to} on {size}/{seed}");
             }
             var stair = Offset(kiln, 4, 0, 6);
             for (int i = 1; i <= 8; i++)

@@ -364,8 +364,27 @@ namespace Blockiverse.Persistence
         }
 #endif
 
+        // Only values cross the save queue. A busy world can have >10,000 edits
+        // and state-only cells. Keep the capture contiguous and let the writer
+        // translate IDs when it builds the region palettes.
+        internal readonly struct FrozenBlock
+        {
+            public readonly BlockPosition Position;
+            public readonly BlockId Block;
+            public readonly int State;
+
+            public FrozenBlock(BlockPosition position, BlockId block, int state)
+            {
+                Position = position;
+                Block = block;
+                State = state;
+            }
+        }
+
         public sealed class WorldSaveSnapshot
         {
+            readonly string[] canonicalIds;
+
             internal WorldSaveSnapshot(
                 string path,
                 string worldName,
@@ -383,7 +402,7 @@ namespace Blockiverse.Persistence
                 string textureSet,
                 bool hasSpawnPosition,
                 BlockPosition spawnPosition,
-                SavedBlockDelta[] changedBlocks,
+                ReadOnlyMemory<FrozenBlock> changedBlocks,
                 SavedContainer[] containers,
                 WorldSaveExtras extras,
                 VxlwPlayerSave playerSave,
@@ -407,7 +426,20 @@ namespace Blockiverse.Persistence
                 TextureSet = textureSet;
                 HasSpawnPosition = hasSpawnPosition;
                 SpawnPosition = spawnPosition;
-                ChangedBlocks = changedBlocks ?? Array.Empty<SavedBlockDelta>();
+                Blocks = changedBlocks;
+                // Snapshot the small registry once. A later registration cannot
+                // change an unknown block's fallback while a save is queued.
+                if (!changedBlocks.IsEmpty)
+                {
+                    var definitions = BlockRegistry.Default.All;
+                    int maxId = 0;
+                    foreach (var definition in definitions)
+                        maxId = Math.Max(maxId, definition.Id.Value);
+                    canonicalIds = new string[maxId + 1];
+                    foreach (var definition in definitions)
+                        canonicalIds[definition.Id.Value] = definition.CanonicalId;
+                }
+                else canonicalIds = Array.Empty<string>();
                 Containers = containers;
                 Extras = extras;
                 PlayerSave = playerSave;
@@ -432,7 +464,29 @@ namespace Blockiverse.Persistence
             public string TextureSet { get; }
             public bool HasSpawnPosition { get; }
             public BlockPosition SpawnPosition { get; }
-            public SavedBlockDelta[] ChangedBlocks { get; }
+            internal ReadOnlyMemory<FrozenBlock> Blocks { get; }
+            internal string ResolveCanonicalId(BlockId id) =>
+                id.Value < canonicalIds.Length ? canonicalIds[id.Value] ?? "air" : "air";
+
+            // A detached inspection copy. The asynchronous writer never shares
+            // mutable DTOs with a caller inspecting a queued snapshot.
+            public SavedBlockDelta[] ChangedBlocks
+            {
+                get
+                {
+                    var copy = new SavedBlockDelta[Blocks.Length];
+                    int i = 0;
+                    foreach (var block in Blocks.Span)
+                    {
+                        copy[i++] = new SavedBlockDelta
+                        {
+                            X = block.Position.X, Y = block.Position.Y, Z = block.Position.Z,
+                            CanonicalId = ResolveCanonicalId(block.Block), State = block.State
+                        };
+                    }
+                    return copy;
+                }
+            }
             internal SavedContainer[] Containers { get; }
             internal WorldSaveExtras Extras { get; }
             internal VxlwPlayerSave PlayerSave { get; }
@@ -560,7 +614,6 @@ namespace Blockiverse.Persistence
             if (world.ChunkSize > SectionSize)
                 throw new ArgumentException($"World chunk size {world.ChunkSize} exceeds the region section size {SectionSize}.", nameof(world));
 
-            BlockRegistry blockRegistry = BlockRegistry.Default;
             worldName = string.IsNullOrWhiteSpace(worldName) ? "Creative World" : worldName;
             bool hasSpawnPosition = extras != null && extras.HasSpawnPosition;
             BlockPosition spawnPosition = hasSpawnPosition ? extras.SpawnPosition : default;
@@ -587,7 +640,7 @@ namespace Blockiverse.Persistence
                 BlockiverseTextureSelection.NormalizeToken(textureSet),
                 hasSpawnPosition,
                 spawnPosition,
-                BuildChangedBlockDeltas(world, blockRegistry),
+                BuildChangedBlockDeltas(world),
                 CloneContainers(containers),
                 CloneExtras(extras),
                 CreatePlayerSave("local_player", gameMode, inventory, selectedHotbarSlotIndex, survivalSnapshot, extras?.PlayerState),
@@ -609,7 +662,7 @@ namespace Blockiverse.Persistence
             string sanitizedPath = SanitizeSavePath(snapshot.Path);
             BlockiverseLog.Info(
                 BlockiverseLogCategory.Persistence,
-                $"Saved world save file={sanitizedPath} world={snapshot.WorldName} schema={CurrentSchemaVersion} dimensions={snapshot.Width}x{snapshot.Height}x{snapshot.Depth} changedBlocks={snapshot.ChangedBlocks.Length} inventorySlots={snapshot.PlayerSave.SlotCount} occupiedInventorySlots={snapshot.OccupiedInventorySlots}");
+                $"Saved world save file={sanitizedPath} world={snapshot.WorldName} schema={CurrentSchemaVersion} dimensions={snapshot.Width}x{snapshot.Height}x{snapshot.Depth} changedBlocks={snapshot.Blocks.Length} inventorySlots={snapshot.PlayerSave.SlotCount} occupiedInventorySlots={snapshot.OccupiedInventorySlots}");
         }
 
         void WriteGeneration(WorldSaveSnapshot snapshot, string stage, string createdAt, string oldScope)
@@ -890,8 +943,9 @@ namespace Blockiverse.Persistence
         {
             var regionMap = new Dictionary<(int rx, int rz), Dictionary<(int cx, int cz), Dictionary<int, List<(int pos, string canonicalId, int state)>>>>();
 
-            foreach (SavedBlockDelta delta in snapshot.ChangedBlocks)
+            foreach (FrozenBlock block in snapshot.Blocks.Span)
             {
+                BlockPosition delta = block.Position;
                 // Floor division: frontier edits (ADR 0013) can sit at negative coordinates.
                 int chunkX = FloorDiv(delta.X, snapshot.ChunkSize);
                 int chunkZ = FloorDiv(delta.Z, snapshot.ChunkSize);
@@ -915,7 +969,7 @@ namespace Blockiverse.Persistence
                 if (!sectionMap.TryGetValue(sectionY, out var changes))
                     sectionMap[sectionY] = changes = new List<(int, string, int)>();
 
-                changes.Add((pos, delta.CanonicalId, delta.State));
+                changes.Add((pos, snapshot.ResolveCanonicalId(block.Block), block.State));
             }
 
             string regionsDir = Path.Combine(savePath, "dimensions", "main", "regions");
@@ -1513,26 +1567,26 @@ namespace Blockiverse.Persistence
 
         // â”€â”€ Shared helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-        static SavedBlockDelta[] BuildChangedBlockDeltas(VoxelWorld world, BlockRegistry blockRegistry)
+        static ReadOnlyMemory<FrozenBlock> BuildChangedBlockDeltas(VoxelWorld world)
         {
-            var deltas = new List<SavedBlockDelta>(world.GetChangedBlocks().Count);
-            foreach (BlockChange change in world.SnapshotChanges())
+            // SnapshotChanges also includes state-only cells (e.g. restored
+            // leaves). The sum bounds the union, so no growth or trimming copy
+            // is needed. Never pool a buffer still owned by a pending write.
+            int stateCount = world.BlockStates.Count;
+            int capacity = checked(world.GetChangedBlocks().Count + stateCount);
+            if (capacity == 0)
+                return ReadOnlyMemory<FrozenBlock>.Empty;
+            var deltas = new FrozenBlock[capacity];
+            int count = 0;
+            foreach (BlockChange change in world.GetChangedBlocks())
             {
-                string canonicalId = blockRegistry.TryGet(change.NewBlock, out BlockDefinition def)
-                    ? def.CanonicalId
-                    : "air";
-
-                deltas.Add(new SavedBlockDelta
-                {
-                    X = change.Position.X,
-                    Y = change.Position.Y,
-                    Z = change.Position.Z,
-                    CanonicalId = canonicalId,
-                    State = world.GetBlockState(change.Position)
-                });
+                int state = stateCount == 0 ? BlockState.Default : world.GetBlockState(change.Position);
+                deltas[count++] = new FrozenBlock(change.Position, change.NewBlock, state);
             }
-
-            return deltas.ToArray();
+            if (stateCount > 0)
+                foreach (var cell in world.SnapshotStateOnlyCells())
+                    deltas[count++] = new FrozenBlock(cell.Position, cell.Block, cell.State);
+            return new ReadOnlyMemory<FrozenBlock>(deltas, 0, count);
         }
 
         static SavedContainer[] CloneContainers(IReadOnlyList<SavedContainer> containers)

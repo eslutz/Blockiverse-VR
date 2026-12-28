@@ -58,6 +58,71 @@ namespace Blockiverse.Tests.PlayMode
             (System.Environment.GetEnvironmentVariable("BLOCKIVERSE_POINTER_PREVIEWS") == "1" ||
              System.Environment.GetEnvironmentVariable("UNITY_TEST_DIAGNOSTIC_LOGS") == "1");
 
+        // The visibility crops below follow the contact. Separately measure
+        // the untouched camera frusta, with the actual ray intersecting the
+        // UI plane. Projecting the front collider point back along its normal
+        // can hide a displaced cursor when the hand aims across the panel.
+        internal static void AssertWristDepth(Camera observer, XRRayInteractor ray, Transform document,
+            GameObject dot, string sample)
+        {
+            var pivot = ray.rayOriginTransform != null ? ray.rayOriginTransform : ray.transform;
+            var aim = new Ray(pivot.position, pivot.forward);
+            var plane = new Plane(document.forward, document.position);
+            Assert.That(plane.Raycast(aim, out float distance), Is.True, sample);
+            var target = aim.GetPoint(distance);
+            var rendered = dot.GetComponent<Renderer>().bounds.center;
+            Assert.That(Mathf.Abs(plane.GetDistanceToPoint(rendered)), Is.LessThan(.001f), sample);
+
+            // Use the OpenXR eye matrices when the runner is actually
+            // presenting stereo. A batch run can have no running display.
+            if (observer.stereoEnabled)
+            {
+                Matrix4x4 Eye(Camera.StereoscopicEye side) =>
+                    observer.GetStereoProjectionMatrix(side) * observer.GetStereoViewMatrix(side);
+                Compare("runtime", Eye(Camera.StereoscopicEye.Left), Eye(Camera.StereoscopicEye.Right));
+            }
+
+            // Cover the eye spacing range, a short lean and head roll, with
+            // opposite off-centre frusta. Keep the panel and ray in world space.
+            foreach (int sign in new[] { -1, 1 })
+            {
+                var head = observer.transform;
+                var turn = head.rotation * Quaternion.Euler(0, 5 * sign, 4 * sign);
+                var middle = head.position + head.rotation * new Vector3(.025f * sign, -.01f, .012f);
+                float halfSpacing = sign < 0 ? .029f : .035f;
+                Matrix4x4 Eye(int bias)
+                {
+                    var eye = middle + turn * Vector3.right * (halfSpacing * bias);
+                    var pose = Matrix4x4.TRS(eye, turn, new Vector3(1, 1, -1));
+                    float shift = bias * .002f;
+                    var projection = Matrix4x4.Frustum(-.021f + shift, .021f + shift, -.021f, .022f, .02f, 100f);
+                    return projection * pose.inverse;
+                }
+                Compare(sign < 0 ? "probe58" : "probe70", Eye(-1), Eye(1));
+            }
+
+            void Compare(string source, Matrix4x4 left, Matrix4x4 right)
+            {
+                // Compare displacements at a common 2048-pixel reference
+                // resolution, independently of the current dynamic viewport.
+                Vector2 Error(Matrix4x4 matrix)
+                {
+                    var clip = matrix * new Vector4(target.x, target.y, target.z, 1);
+                    Assert.That(clip.w, Is.Positive, $"{sample} behind {source} eye");
+                    return (Vector2)(matrix.MultiplyPoint(rendered) - matrix.MultiplyPoint(target)) * 1024f;
+                }
+                var a = Error(left);
+                var b = Error(right);
+                float disparityError = (a - b).magnitude;
+                string result = System.FormattableString.Invariant(
+                    $"[WristDepth] {source} {sample} {ray.name} range={Vector3.Distance(observer.transform.position, target):F3}m left={a.magnitude:F3}px right={b.magnitude:F3}px disparityError={disparityError:F3}px");
+                Debug.Log(result);
+                Assert.That(a.magnitude, Is.LessThanOrEqualTo(1f), result);
+                Assert.That(b.magnitude, Is.LessThanOrEqualTo(1f), result);
+                Assert.That(disparityError, Is.LessThanOrEqualTo(1f), result);
+            }
+        }
+
         internal static void AssertVisible(Transform observer, GameObject dot, Vector3 point,
             string sample = null, Transform document = null, bool dualEquip = false)
         {

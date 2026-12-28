@@ -68,7 +68,7 @@ namespace Blockiverse.Npc
             if (!world.Contains(p) || !Vacant(p)) return false;
             var b = world.GetBlock(p);
             if (!sleep) return Furniture.IsSeat(b) && Vacant(Offset(p, 0, 1, 0));
-            var end = Offset(p, 0, 0, 1);
+            var end = Furniture.SleepFoot(p, b);
             return b == B.Bedroll ? Furniture.BedrollLegsClear(world, p) :
                 b == B.WoodenBed && Vacant(end) && world.GetBlock(end) == B.WoodenBedFoot;
 
@@ -82,6 +82,20 @@ namespace Blockiverse.Npc
 
     public sealed partial class NpcSimulation
     {
+        // A bed can be removed after the last decision, before this tick's
+        // occupancy rebuild. Never infer a direction from air or a new block.
+        bool TrySleeperFoot(NpcActor actor, out BlockPosition foot)
+        {
+            foot = default;
+            if (actor.action != NpcAction.Sleep || actor.furniture == 0) return false;
+            var head = actor.InteractionCell;
+            if (!world.Contains(head)) return false;
+            var id = world.GetBlock(head);
+            if (id != B.Bedroll && id != B.WoodenBed) return false;
+            foot = Furniture.SleepFoot(head, id);
+            return true;
+        }
+
         public bool ResidentUsing(BlockPosition place)
         {
             foreach (var a in actors)
@@ -98,6 +112,9 @@ namespace Blockiverse.Npc
             foreach (var a in actors)
             {
                 if (a.Feet == cell || a.InteractionCell == cell) return true;
+                // The approach is retained for wake-up. A bedroll occupies a
+                // single voxel, but a sleeper's legs also block placement.
+                if (cell.Y == a.y && TrySleeperFoot(a, out var foot) && cell == foot) return true;
                 if (cell.Y < a.y || Math.Abs(cell.X - a.x) > 1 || Math.Abs(cell.Z - a.z) > 1) continue;
                 float scale = a.young ? .62f : 1;
                 var shape = new NpcFootprint(a.kind, a.action);
@@ -150,6 +167,11 @@ namespace Blockiverse.Npc
                 if (!rest && Distance2(p, a.Feet) > 24 * 24) continue;
                 if (distance > 24 * 24 && Distance2(p, a.Feet) > 24 * 24) continue;
                 if (p == a.failedPlace && now < a.retryPlace || !Available(p, rest) || ResidentUsing(p)) continue;
+                if (rest)
+                {
+                    var foot = Furniture.SleepFoot(p, world.GetBlock(p));
+                    if (reservedBodies.Contains(foot) || foot != a.Feet && occupied.Contains(foot)) continue;
+                }
                 for (int i = 1; i <= 4; i++)
                 {
                     var stand = RestPlace.At(p, i);
@@ -173,6 +195,7 @@ namespace Blockiverse.Npc
             }
 
             a.action = rest ? NpcAction.Sleep : NpcAction.Sit;
+            if (rest) occupied.Add(Furniture.SleepFoot(choice, world.GetBlock(choice)));
             a.facing = (byte)Facing(choice, approach);
             int surface = 0;
             int nearest = int.MaxValue;

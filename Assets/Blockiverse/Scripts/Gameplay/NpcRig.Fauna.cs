@@ -57,10 +57,14 @@ namespace Blockiverse.Gameplay
                     yaw += 114 * rest;
                     reach = .074f;
                     ear = 4 * breath + 21 * (rest + flee);
-                    float wing = 3 * breath + 5 * Mathf.Abs(swing) + 18 * flee;
                     // A shorebird paddles or walks with folded wings. Its escape
-                    // stroke is the one motion that spreads them.
-                    Stroke(AmbientGesture.Flap, walking && flee > 0, wing);
+                    // spread is always positive, so use the signed beat within
+                    // the spread for both motion and sound. Foot stride gets
+                    // much faster than wing cadence on the bank.
+                    bool beating = walking && flee > 0;
+                    float beat = beating ? Mathf.Sin(14.4f * time) : 0;
+                    float wing = 3 * breath + (beating ? 18 + 10 * beat : 5 * Mathf.Abs(swing));
+                    Stroke(AmbientGesture.Flap, beating, beat);
                     Rotate(Joint.LeftArm, 3 * swing, 0, wing);
                     Rotate(Joint.RightArm, -3 * swing, 0, -wing);
                     Rotate(Joint.Jaw, feed * (7 + 7 * Mathf.Sin(11 * time)));

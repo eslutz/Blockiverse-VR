@@ -196,7 +196,21 @@ namespace Blockiverse.UI
                         menu.DispatchAction(MenuActions.MenuPack);
                         if (BlockiverseRuntimeState.AllowWorldInput) throw new InvalidOperationException("The pack did not open.");
                     }
-                    var segment = Measure(name, from, to, scenarioSeconds);
+                    int duration = scenarioSeconds;
+#if UNITY_EDITOR
+                    // Preserve the original speed, positions and event times in the
+                    // profiled windows. Keep unrelated legs at their normal bench length.
+                    if (bench && report.profileStages)
+                        duration = name switch
+                        {
+                            "night-walk" => scenarioSeconds,
+                            "storm-new-terrain" => Math.Min(30, scenarioSeconds),
+                            "underwater" or "pack-open" => Math.Min(24, scenarioSeconds),
+                            _ => Math.Min(3, scenarioSeconds)
+                        };
+                    to = Vector2.Lerp(from, to, duration / (float)scenarioSeconds);
+#endif
+                    var segment = Measure(name, from, to, duration);
                     while (segment.MoveNext()) yield return null;
                     if (panel && BlockiverseRuntimeState.AllowWorldInput) throw new InvalidOperationException("The pack closed.");
                 }

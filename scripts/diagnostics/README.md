@@ -151,6 +151,34 @@ Read line/age pairs for temporary warnings, line/count pairs for persistent warn
 `stackLinesAndCounts` for allocation origins. A cleanup site can differ from the allocator.
 An intermittent warning can disappear under instrumentation. Repeat with tracing off for timing.
 
+### Profile short allocation windows on the desktop
+
+Close the W56 Editor. Archive any earlier `TestResults/Unity/RouteProfile` directory before starting.
+Use an isolated shell with the bridge settings above. No physical device or APK is needed.
+
+```sh
+BLOCKIVERSE_ROUTE_ALLOCATIONS=1 UNITY_PLAYMODE_NOGRAPHICS=0 UNITY_TEST_DIAGNOSTIC_LOGS=1 \
+  bash scripts/unity/run-tests.sh --platform PlayMode \
+  --filter FinalReviewModesExercisePairedSunAndActualWaterDeck --results-name AllocationReplay
+```
+
+The Editor replays the 12 gameplay legs and the paired views. On the gameplay route it uses the
+45-second path speed and shortens the unrelated sections. It records the night walk at 40.5–43 s,
+underwater and Pack at 17–20.5 s, lodge and blizzard at 0–1.8 s, and storm at 0–1 and 25.5–27 s.
+The reduced route changes elapsed session time, so a five-minute autosave need not fall in the
+same window. Use `SaveSnapshotCapturesQuestSizedDeltasWithoutPerCellObjects` to isolate capture cost.
+
+Keep `desktop.json`, `desktop.frames.csv`, the seven binary Profiler slices and `allocations.tsv` together.
+Each TOTAL row sums all managed allocation samples on the main thread of one recorded frame.
+Individual rows show allocations of at least 4 KiB, with their managed stack or the enclosing
+Profiler samples when symbols are unavailable. Frame indices are local to a slice. Stack recording
+changes timing. Use the unprofiled headset run for frame delivery.
+
+The stage CSV also includes `PreLateUpdate.EndGraphicsJobsAfterScriptUpdate`,
+`PostLateUpdate.PlayerSendFrameStarted` and `Blockiverse.WorldSession.StartAutoSave` on every frame.
+These three columns use milliseconds, with −1 when a marker is unavailable. Unity's loop markers
+can overlap job waits. Do not add them. Inspect the frame on either side of the longest interval.
+
 ### Isolate a crash before the first XR frame
 
 The runtime `--resolution fixed` switch takes effect after world startup. To isolate an OpenXR

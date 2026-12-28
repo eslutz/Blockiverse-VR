@@ -61,10 +61,9 @@ namespace Blockiverse.VR
         {
             point = default;
             if (surface == null || !CanPoint(hand)) return false;
-            var hit = BlockiverseRayDefaults.ReadHit(hand == Role.Left ? leftInteractionRay : rightInteractionRay);
-            if (!hit.OnPanel || hit.Contact.collider != surface) return false;
-            point = hit.Contact.point;
-            return true;
+            var ray = hand == Role.Left ? leftInteractionRay : rightInteractionRay;
+            var hit = BlockiverseRayDefaults.ReadHit(ray);
+            return hit.Contact.collider == surface && hit.TryPanelPoint(ray, out point);
         }
 
         public bool CanPoint(Role hand) => CanUseHand(hand) && (hand == PointerHand || DualEquip) && !waitForEquipRelease &&

@@ -76,7 +76,11 @@ namespace Blockiverse.VR
             else DiscoverInteractionRays();
         }
 
-        void OnEnable() => Bind();
+        void OnEnable()
+        {
+            Bind();
+            Application.onBeforeRender += RefreshPanelPointers;
+        }
 
         void Bind()
         {
@@ -106,6 +110,7 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
+            Application.onBeforeRender -= RefreshPanelPointers;
             if (inputRig != null)
             {
                 inputRig.SetSeated(false);
@@ -285,6 +290,28 @@ namespace Blockiverse.VR
         {
             if (aim.Decision.Trigger == UseVerb.Visit && aim.Context.Actor is { } actor)
                 population.Attend(actor.Id, false, false);
+        }
+
+        // After late wrist placement and controller pose updates, refresh
+        // only the passive marks. Never dispatch a second press or recast.
+        [BeforeRenderOrder(200)]
+        void RefreshPanelPointers()
+        {
+            if (inputRig == null) return;
+            var eye = inputRig.HeadPoseDriver != null ? inputRig.HeadPoseDriver.transform : null;
+            Refresh(right);
+            Refresh(left);
+
+            void Refresh(Hand hand)
+            {
+                if (!hand.Aim.Context.OverUi) return;
+                if (!inputRig.CanPoint(hand.Role) || !hand.PanelHit.TryPanelPoint(hand.Ray, out var point))
+                {
+                    hand.Reticle.Hide();
+                    return;
+                }
+                hand.Reticle.Draw(hand.Ray, hand.Role, eye != null ? eye : hand.Origin, point, false);
+            }
         }
 
         void DrawPointer(Hand hand, Transform eye)

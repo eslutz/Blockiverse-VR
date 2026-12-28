@@ -277,7 +277,11 @@ namespace Blockiverse.Npc
         {
             occupied.Clear();
             foreach (var cell in reservedBodies) occupied.Add(cell);
-            foreach (var actor in actors) occupied.Add(actor.Feet);
+            foreach (var actor in actors)
+            {
+                occupied.Add(actor.Feet);
+                if (TrySleeperFoot(actor, out var foot)) occupied.Add(foot);
+            }
         }
 
         public bool Advance(long tick, float normalizedTime, IReadOnlyList<NpcPlayer> observations)

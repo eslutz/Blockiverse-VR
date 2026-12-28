@@ -68,6 +68,42 @@ namespace Blockiverse.Tests.PlayMode
             yield return AcquirePointer(player);
             Assert.That(wristBox.enabled && !wrist.IsWristMenuOpen, Is.True,
                 "Switching pointers must leave the button visible without activating it.");
+            // Before selection the button follows the raised arm. An unpressed
+            // controller continues pointing through its centre as it drifts.
+            yield return PointAt(player, wrist, launch);
+            var beforeDrift = wrist.transform.position;
+            InputState.Change(other.devicePosition, space.InverseTransformPoint(glance + head.right * .01f));
+            yield return null;
+            yield return null;
+            Assert.That(Vector3.Distance(wrist.transform.position, beforeDrift), Is.GreaterThan(.005f));
+            Assert.That(wrist.IsWristMenuOpen, Is.False);
+            var movingButton = BlockiverseRayDefaults.ReadHit(player.Ray);
+            Assert.That(movingButton.OnPanel && movingButton.Contact.collider == wristBox, Is.True);
+            PointerRendering.AssertWristDepth(head.GetComponent<Camera>(), player.Ray, wrist.transform,
+                player.Cursor, "MovingButton");
+            // Force a depth change after XRI's sample. Invoke the render phase
+            // explicitly because a batch Editor need not submit an XR frame.
+            var inputBridge = Find<BlockiverseCreativeInputBridge>();
+            var buttonPosition = wrist.transform.position;
+            try
+            {
+                wrist.transform.position += wrist.transform.forward * .012f;
+                inputBridge.SendMessage("RefreshPanelPointers", SendMessageOptions.RequireReceiver);
+                Assert.That(player.Cursor.activeInHierarchy, Is.True);
+                PointerRendering.AssertWristDepth(head.GetComponent<Camera>(), player.Ray, wrist.transform,
+                    player.Cursor, "LateButton");
+                wrist.transform.position += wrist.transform.right * .12f;
+                inputBridge.SendMessage("RefreshPanelPointers", SendMessageOptions.RequireReceiver);
+                Assert.That(movingButton.TryPanelPoint(player.Ray, out _), Is.False);
+                Assert.That(player.Cursor.activeSelf, Is.False, "A late miss must hide the old mark.");
+                Assert.That(wrist.IsWristMenuOpen, Is.False);
+            }
+            finally
+            {
+                wrist.transform.position = buttonPosition;
+                inputBridge.SendMessage("RefreshPanelPointers", SendMessageOptions.RequireReceiver);
+            }
+            InputState.Change(other.devicePosition, space.InverseTransformPoint(glance));
             yield return PointAndClick(player, wrist, launch, checkGrip: true);
             yield return Until(() => wrist.IsWristMenuOpen, () => "selection to open the wrist menu");
             Assert.That(launch.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
@@ -115,6 +151,8 @@ namespace Blockiverse.Tests.PlayMode
                     Is.LessThan(.01f));
                 PointerRendering.AssertVisible(head, player.Cursor, hit.Contact.point,
                     $"NearWristMotion-{frame}", wrist.transform);
+                PointerRendering.AssertWristDepth(head.GetComponent<Camera>(), player.Ray, wrist.transform,
+                    player.Cursor, $"NearWristMotion-{frame}");
             }
             InputState.Change(other.devicePosition, space.InverseTransformPoint(idle));
             yield return PointAndClick(player, wrist, slotControl, true);
@@ -182,6 +220,8 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(contact.Raycast(new Ray(pivot.position, pivot.forward), out _, farHit.Contact.distance),
                     Is.True, "A nearer world body overlaps the button.");
                 PointerRendering.AssertVisible(head, player.Cursor, farHit.Contact.point, "FarWrist", wrist.transform);
+                PointerRendering.AssertWristDepth(head.GetComponent<Camera>(), player.Ray, wrist.transform,
+                    player.Cursor, "FarWrist");
                 yield return PointAndClick(player, wrist, originalControl);
                 Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(originalSlot));
                 Press(stick);
@@ -831,6 +871,8 @@ namespace Blockiverse.Tests.PlayMode
             if (player.Cursor != null) Assert.That(dot, Is.SameAs(player.Cursor));
             player.Cursor = dot;
             PointerRendering.AssertVisible(head, dot, hit.point, panel.GetType().Name + "-" + target.name, panel.transform, dualEquip);
+            if (panel is HotbarStripController)
+                PointerRendering.AssertWristDepth(head.GetComponent<Camera>(), player.Ray, panel.transform, dot, target.name);
             Assert.That(player.PanelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
             var document = panel.GetComponent<UIDocument>().visualTreeAsset;
             RecordInput("ui", "hit",

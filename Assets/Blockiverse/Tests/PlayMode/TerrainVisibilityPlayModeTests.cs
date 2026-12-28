@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Npc;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
@@ -280,6 +281,7 @@ namespace Blockiverse.Tests.PlayMode
                     {
                         Assert.That(directional, Is.GreaterThan(64), "The reference pillar must cast a visible shadow.");
                         Assert.That(afternoon, Is.GreaterThan(64), "The reference must respond to a large solar change.");
+                        view.CheckWetReceiverAndActors(side);
                     }
                     Assert.That(still, Is.Zero, name + " moved at fixed time and head pose.");
                     Assert.That(restored, Is.Zero, name + " retained a stale shadow after the sun returned.");
@@ -324,6 +326,7 @@ namespace Blockiverse.Tests.PlayMode
             readonly bool compiling = ShaderUtil.allowAsyncCompilation;
             readonly Light originalSun = RenderSettings.sun;
             Mesh referenceMesh;
+            MeshRenderer referenceRenderer;
 
             public TerrainPictures(int side, int size, int viewChunks = 0)
             {
@@ -401,9 +404,98 @@ namespace Blockiverse.Tests.PlayMode
                 marker.transform.position = ReferenceOrigin;
                 marker.AddComponent<MeshFilter>().sharedMesh = referenceMesh;
                 var renderer = marker.AddComponent<MeshRenderer>();
+                referenceRenderer = renderer;
                 renderer.sharedMaterial = FloorMaterial();
                 renderer.shadowCastingMode = ShadowCastingMode.On;
                 renderer.receiveShadows = true;
+            }
+
+            // The first natural pond can be completely unshadowed. Put the calibration
+            // floor at a known water depth, then vary the sun with the camera fixed.
+            public void CheckWetReceiverAndActors(float side)
+            {
+                var dry = referenceRenderer.sharedMaterial;
+                var wet = BlockVisualAtlas.CreateSubmergedMaterial(dry);
+                var light = Directional;
+                var saved = light.transform.rotation;
+                var style = light.shadows;
+                var casters = new List<MeshRenderer>();
+                try
+                {
+                    light.shadows = LightShadows.Soft;
+                    var lit = Render(side);
+                    light.shadows = LightShadows.None;
+                    double dryContrast = Difference(lit, Render(side));
+                    var contact = new Vector2(ReferenceOrigin.y + 3f, 1);
+                    referenceMesh.SetUVs(1, Enumerable.Repeat(contact, referenceMesh.vertexCount).ToArray());
+                    referenceRenderer.sharedMaterial = wet;
+                    var noShadow = Render(side);
+                    light.shadows = LightShadows.Soft;
+                    var fixedSun = Render(side);
+                    double wetContrast = Difference(noShadow, fixedSun);
+                    Assert.That(wetContrast, Is.GreaterThan(64), "The submerged fixture must receive sunlight and cast a shadow.");
+                    Assert.That(wetContrast, Is.LessThan(dryContrast), "Scattered skylight must lower submerged contrast.");
+                    Assert.That(Difference(fixedSun, Render(side)), Is.Zero);
+                    light.transform.rotation = LightingCycleEvaluator.Evaluate(.161f).PrimaryRotation;
+                    double advance = Difference(fixedSun, Render(side));
+                    light.shadows = LightShadows.Hard;
+                    var hardAdvanced = Render(side);
+                    light.transform.rotation = saved;
+                    double hardAdvance = Difference(hardAdvanced, Render(side));
+                    Assert.That(hardAdvance, Is.GreaterThan(64), "The post must cast a moving shadow on the submerged floor.");
+                    Assert.That(advance, Is.Positive);
+                    Assert.That(advance, Is.LessThan(hardAdvance), "Filtering should damp movement at the same submerged post.");
+                    TestContext.WriteLine($"Eye {side}: dry shadow energy {dryContrast}, wet {wetContrast}, wet sun advance hard {hardAdvance}, filtered {advance}");
+                    referenceRenderer.sharedMaterial = dry;
+                    foreach (var kind in new[] { NpcKind.Nell, NpcKind.Tuftback })
+                    {
+                        var art = new NpcRigArt(kind, 0, 0);
+                        var body = new GameObject(kind.ToString());
+                        body.transform.SetParent(referenceRenderer.transform, false);
+                        body.transform.localPosition = new Vector3(casters.Count == 0 ? 2f : 5.5f, 1 - art.Mesh.bounds.min.y, 3f);
+                        body.AddComponent<MeshFilter>().sharedMesh = art.Mesh;
+                        var caster = body.AddComponent<MeshRenderer>();
+                        caster.sharedMaterial = art.Surface;
+                        caster.shadowCastingMode = ShadowCastingMode.Off;
+                        casters.Add(caster);
+                    }
+                    foreach (var mode in new[] { LightShadows.Hard, LightShadows.Soft })
+                    {
+                        light.shadows = mode;
+                        var contactOnly = Render(side);
+                        foreach (var caster in casters)
+                        {
+                            caster.shadowCastingMode = ShadowCastingMode.On;
+                            double contribution = Difference(contactOnly, Render(side));
+                            TestContext.WriteLine($"Eye {side}: {caster.name} {mode} directional shadow energy {contribution}");
+                            Assert.That(contribution, Is.GreaterThan(64), $"{caster.name} did not cast in {mode} mode");
+                            caster.shadowCastingMode = ShadowCastingMode.Off;
+                        }
+                    }
+                }
+                finally
+                {
+                    foreach (var caster in casters)
+                    {
+                        caster.enabled = false;
+                        Object.Destroy(caster.gameObject);
+                    }
+                    referenceRenderer.sharedMaterial = dry;
+                    light.transform.rotation = saved;
+                    light.shadows = style;
+                    Object.Destroy(wet);
+                }
+
+                static double Difference(Color32[] a, Color32[] b)
+                {
+                    double sum = 0;
+                    for (int i = 0; i < a.Length; i++)
+                    {
+                        int r = a[i].r - b[i].r, g = a[i].g - b[i].g, blue = a[i].b - b[i].b;
+                        sum += r * r + g * g + blue * blue;
+                    }
+                    return sum;
+                }
             }
 
             public Material FloorMaterial() => root.GetComponentsInChildren<MeshRenderer>()

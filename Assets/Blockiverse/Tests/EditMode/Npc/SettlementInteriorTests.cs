@@ -403,6 +403,44 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(6401)]
         [TestCase(2)]
         [TestCase(4)]
+        public void InnLateShiftUsesBothCellsAt1257DuringABlizzardAndWakesOnSchedule(int seed)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, seed);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            var world = preset.GenerateNewWorld();
+            Assert.That(preset.Sites.TryFind(WorldSites.Market, out var market));
+            Assert.That(preset.Sites.TryInnBed(out var roll));
+            Assert.That(roll, Is.EqualTo(Offset(market, 2, 0, 13)));
+            Assert.That(world.GetBlock(roll), Is.EqualTo(B.Bedroll));
+            var foot = Offset(roll, 0, 0, -1);
+            var start = Offset(roll, -1, 0, 0);
+            var mara = new NpcActor { id = 1, kind = NpcKind.Mara, Home = start, Feet = start,
+                hp = NpcCatalog.Get(NpcKind.Mara).Health };
+            var sim = new NpcSimulation(world, B.Default, preset.Sites, settings.SpawnPosition, this,
+                new NpcSave { actors = new[] { mara }, nextId = 2, populated = true, nextSpawn = 90000 });
+            // The production adapter maps a blizzard to the Storm input.
+            sim.Storm = true;
+            sim.PlayerUsing = p => p != roll;
+            var visitor = new[] { new NpcPlayer("observer", Offset(market, 0, 0, 8), new Inventory()) };
+            const float time = (6 * 60 + 57.5f) / 1440;
+            for (int tick = 0; tick < 120; tick += NpcSimulation.Period) sim.Advance(tick, time, visitor);
+            var resident = sim.Actors[0];
+            TestContext.WriteLine($"seed={seed} clock=12:57 weather=Blizzard lateShift={NpcWhereabouts.SleepHours(resident.kind, time)} " +
+                $"action={resident.action} bed={resident.InteractionCell} type={world.GetBlock(roll)} reserved={sim.ResidentUsing(roll)}");
+            Assert.That(resident.action, Is.EqualTo(NpcAction.Sleep));
+            Assert.That(sim.ResidentUsing(roll), Is.True);
+            Assert.That(sim.ActorOccupies(foot), Is.True);
+            Assert.That(world.GetBlock(foot), Is.EqualTo(B.Air));
+            Assert.That(world.GetBlock(Offset(foot, 0, 1, 0)), Is.EqualTo(B.Air));
+            // The storm continues after the end of the shift's sleep window.
+            for (int tick = 120; tick < 160; tick += NpcSimulation.Period) sim.Advance(tick, .32f, visitor);
+            Assert.That(resident.action, Is.Not.EqualTo(NpcAction.Sleep));
+            Assert.That(sim.ResidentUsing(roll), Is.False);
+        }
+
+        [TestCase(6401)]
+        [TestCase(2)]
+        [TestCase(4)]
         public void DellaClimbsToTheOnlyAvailablePillowAndReturnsToWork(int seed)
         {
             var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, seed);

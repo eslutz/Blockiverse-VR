@@ -617,6 +617,11 @@ and tracked head to avoid footsteps from turning or leaning. Ignore gaps
 over 250 ms, teleports, invalid poses, underwater heads and unsupported feet.
 Sample the local world under that peer. Drop the tracker on despawn.
 
+Use the same walking surface for local players, remote players and residents.
+Exposed dirt paths sound like packed earth, gravel paths like gravel and
+stone paths like stone. Water, snow and other surface cover take precedence.
+Lifting the path restores the original ground sound.
+
 The canonical block registry maps block IDs to feedback families.
 
 | Canonical Block ID | Family | Break Audio Variant | VFX Tint / Shape |

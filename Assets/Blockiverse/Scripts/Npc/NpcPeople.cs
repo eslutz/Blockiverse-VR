@@ -65,6 +65,8 @@ namespace Blockiverse.Npc
                     a.furniture >= 16 && (!world.Contains(RestPlace.At(a.Feet, a.furniture >> 4)) ||
                         !Furniture.IsSurface(world.GetBlock(RestPlace.At(a.Feet, a.furniture >> 4)))))
                 {
+                    if (TrySleeperFoot(a, out var foot) && foot != a.Feet && !reservedBodies.Contains(foot))
+                        occupied.Remove(foot);
                     a.furniture = 0;
                     a.nextMove = now;
                     a.action = NpcAction.Idle;

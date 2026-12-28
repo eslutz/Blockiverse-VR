@@ -483,6 +483,53 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RemovingABankAndItsRoofPreservesTheSlopeAcrossChunksThenDrains()
+        {
+            foreach (var family in new[] { FluidFamily.Freshwater, FluidFamily.Brine })
+            foreach (int sign in new[] { 1, -1 })
+            {
+                var world = CreateFlooredWorld();
+                var block = new BlockPosition(sign > 0 ? 16 : 15, 1, 12);
+                var roof = block + new BlockPosition(0, 1, 0);
+                var spring = block + new BlockPosition(-sign, 0, 0);
+                world.SetBlock(block, BlockRegistry.MeadowTurf);
+                world.SetBlock(roof, BlockRegistry.MeadowTurf);
+                world.SetBlock(spring, FluidBlocks.SourceOf(family));
+                var service = CreateWiredService(world);
+                world.SetBlock(block, BlockRegistry.Air);
+                service.Tick(world, 120);
+                CheckBank();
+                world.SetBlock(roof, BlockRegistry.Air);
+                service.Tick(world, 240);
+                CheckBank();
+                world.SetBlock(spring, BlockRegistry.Air);
+                service.Tick(world, 480);
+                Assert.That(CountBlocks(world, FluidBlocks.FlowOf(family)), Is.Zero);
+
+                void CheckBank()
+                {
+                    var flow = FluidBlocks.FlowOf(family);
+                    var reach = FluidBlocks.FlowDistance(family);
+                    Assert.That(world.GetBlock(block), Is.EqualTo(flow));
+                    Assert.That(world.GetBlock(spring + new BlockPosition((reach - 1) * sign, 0, 0)), Is.EqualTo(flow));
+                    Assert.That(world.GetBlock(spring + new BlockPosition(reach * sign, 0, 0)), Is.EqualTo(BlockRegistry.Air));
+                    ChunkMeshBuilder.Build(world, BlockRegistry.Default, world.GetChunkCoordinate(block), out var mesh);
+                    float covered = 0f;
+                    for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                    {
+                        var a = mesh.Vertices[mesh.Triangles[i]];
+                        var b = mesh.Vertices[mesh.Triangles[i + 1]];
+                        var c = mesh.Vertices[mesh.Triangles[i + 2]];
+                        var center = (a + b + c) / 3;
+                        if ((int)center.x != block.X || (int)center.z != block.Z || center.y <= 1f) continue;
+                        covered += UnityEngine.Mathf.Max(0, UnityEngine.Vector3.Cross(b - a, c - a).y) * .5f;
+                    }
+                    Assert.That(covered, Is.EqualTo(1f).Within(.001f), $"Gap at {block}, roof {world.GetBlock(roof)}");
+                }
+            }
+        }
+
+        [Test]
         public void FlowUnderBankKeepsItsExposedSlopingTop()
         {
             var world = CreateFlooredWorld();

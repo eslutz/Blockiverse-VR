@@ -188,7 +188,11 @@ Shader "Blockiverse/Voxel Lit"
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 float4 color : COLOR;
-                float2 fogCoord : TEXCOORD3;
+                #if defined(_BLOCKIVERSE_SUBMERGED) && !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
+                    float3 fogCoord : TEXCOORD3;
+                #else
+                    float2 fogCoord : TEXCOORD3;
+                #endif
                 #if defined(_ADDITIONAL_LIGHTS_VERTEX)
                     half3 vertexLighting : TEXCOORD4;
                 #endif
@@ -337,8 +341,12 @@ Shader "Blockiverse/Voxel Lit"
 
                 #if defined(_BLOCKIVERSE_SUBMERGED) && !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
                     output.mediumFog.a = -1.0h;
+                    output.fogCoord.z = 0;
                     if (input.waterContact.y > 0.5 && _BlockiverseFreshwater.w > 0.0)
                     {
+                        // Scattering softens direct sun contrast at the receiver.
+                        // Anchor it to the face depth, independent of eye position.
+                        output.fogCoord.z = .32 * saturate((input.waterContact.x - positionInputs.positionWS.y) * .5);
                         // Intersect the ray from this face to this eye with its waterline.
                         // Only the portion below the surface contributes water extinction.
                         // No camera depth texture or extra pass is required on Quest.
@@ -414,9 +422,14 @@ Shader "Blockiverse/Voxel Lit"
                 return occlusion;
             }
 
-            half3 AccumulatePunctual(Light light, half3 normalWS, half occlusion)
+            half3 AccumulatePunctual(uint index, Light light, half3 normalWS, half emitterReach, float3 positionWS)
             {
                 half nDotL = saturate(dot(normalWS, light.direction));
+                // Only the direct term uses this sample. Baked fill and portable
+                // lights retain their own paths even when the face is unlit.
+                UNITY_BRANCH
+                if (nDotL <= 0.0h || light.distanceAttenuation <= 0.0) return 0.0h;
+                half occlusion = PunctualOcclusion(index, emitterReach, positionWS, light.direction);
                 return light.color * (nDotL * light.distanceAttenuation * occlusion);
             }
 
@@ -577,9 +590,15 @@ Shader "Blockiverse/Voxel Lit"
                 // Keep sky-exposed walking surfaces legible at night. Retain
                 // directional shape on vertical faces and darkness under cover.
                 half3 lighting = SurfaceAmbient(normalWS) * bakedSky;
+                half skyShadow = mainLight.shadowAttenuation;
+                #if defined(_BLOCKIVERSE_SUBMERGED) && !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_SKY)
+                    // Redistribute some directional light into diffuse fill under water.
+                    // Dry surfaces, caves without skylight and local lamps are unaffected.
+                    skyShadow = lerp(skyShadow, .65h, half(input.fogCoord.z));
+                #endif
                 lighting += mainLight.color *
                     (saturate(dot(normalWS, mainLight.direction)) *
-                     mainLight.distanceAttenuation * mainLight.shadowAttenuation * bakedSky);
+                     mainLight.distanceAttenuation * skyShadow * bakedSky);
 
                 // Realtime punctual lights (glowwick, lumen lamp, campfire, spark flare, emberflow).
                 // Deliberately NOT sky-gated: an enclosed room lit by a torch must read as lit.
@@ -599,16 +618,14 @@ Shader "Blockiverse/Voxel Lit"
                             // itself, so letting URP also compute a fade-mixed one would be both a
                             // second cube-map fetch and the wrong value.
                             Light light = GetAdditionalLight(lightIndex, input.positionWS);
-                            additional += AccumulatePunctual(light, normalWS,
-                                PunctualOcclusion(lightIndex, emitterReach, input.positionWS, light.direction));
+                            additional += AccumulatePunctual(lightIndex, light, normalWS, emitterReach, input.positionWS);
                         }
                     #endif
 
                     uint pixelLightCount = GetAdditionalLightsCount();
                     LIGHT_LOOP_BEGIN(pixelLightCount)
                         Light light = GetAdditionalLight(lightIndex, input.positionWS);
-                        additional += AccumulatePunctual(light, normalWS,
-                            PunctualOcclusion(lightIndex, emitterReach, input.positionWS, light.direction));
+                        additional += AccumulatePunctual(lightIndex, light, normalWS, emitterReach, input.positionWS);
                     LIGHT_LOOP_END
                 #elif defined(_ADDITIONAL_LIGHTS_VERTEX)
                     // Interpolated from the vertex stage. Per-vertex lighting gives a coarse 1 m

@@ -118,6 +118,25 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RemovingASleepingMatCannotClaimAnUnrelatedCellBeforeTheNextDecision()
+        {
+            var mat = Offset(home, 1, 0, 0);
+            var feet = Offset(mat, 0, 0, -1);
+            var beyondHead = Offset(mat, 0, 0, 1);
+            world.SetBlock(mat, BlockRegistry.Bedroll);
+            var sim = Simulation();
+            sim.Advance(0, .8f, player);
+            Assert.That(sim.ResidentUsing(mat), Is.True);
+            Assert.That(sim.ActorOccupies(feet), Is.True);
+            Assert.That(sim.ActorOccupies(beyondHead), Is.False);
+            world.SetBlock(mat, BlockRegistry.Air);
+            Assert.That(sim.ActorOccupies(feet), Is.False);
+            Assert.That(sim.ActorOccupies(beyondHead), Is.False);
+            sim.Advance(20, .8f, player);
+            Assert.That(sim.ResidentUsing(mat), Is.False);
+        }
+
+        [Test]
         public void ClaimsRespectPlayers()
         {
             var bed = Offset(home, 1, 0, 0);

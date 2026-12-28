@@ -765,6 +765,10 @@ A spade turns exposed ground into a dirt path with the trigger. Grip still mines
 
 Fresh worlds connect town squares with gravel routes and narrower dirt branches to outposts. Stone marks the main streets. Wooden spans meet the water surface so swimmers can climb onto them. Stairs carry the path up grades.
 
+Keep turns and junctions level wherever a single stair would put its high
+side across a connecting route. Walkers must be able to follow a grade in
+both directions without jumping.
+
 | Output | Station | Ingredients | Purpose |
 |---|---|---|---|
 | `build_table ×1` | Handcraft | `work_plank ×8`, `fiber_cord ×2` | Unlocks advanced crafting |

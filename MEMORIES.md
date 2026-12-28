@@ -4,6 +4,11 @@ Updated 2026-12-28 UTC. Keep durable decisions here and detailed checks in [test
 
 ## Quest interaction and Alpha 56 walkthrough
 
+The [offline follow-up](docs/testing/walkthrough-offline.md) covers work
+after the installed `fc329389` Review. Use a fresh world and a separate
+device receipt for the next approved build. The frame-start stalls and
+shadow GPU comparison remain open.
+
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 (`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
 authority-validated belt references. Protocol 13 introduced directional stairs.

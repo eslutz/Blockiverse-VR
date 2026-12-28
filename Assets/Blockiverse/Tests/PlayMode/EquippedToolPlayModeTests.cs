@@ -21,6 +21,23 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class EquippedToolPlayModeTests : BlockiverseInputPlayModeFixture
     {
+        [Test]
+        public void ABlockFallsToContactTurnsOverTheEdgeAndOnlyDescendsWhenClear()
+        {
+            Vector3 start = Vector3.up * .4f, end = Vector3.right * .334f;
+            const float half = GroundItemStore.CenterHeight;
+            for (int frame = 0; frame <= 100; frame++)
+            {
+                var point = BlockiverseGroundItemPresenter.Tumble(start, end, 2 * half, true, frame / 100f, out float turn);
+                float angle = -turn * Mathf.Deg2Rad;
+                float extent = half * (Mathf.Sin(angle) + Mathf.Cos(angle));
+                Assert.That(point.x >= half + extent || point.y >= half + extent - .0001f, Is.True, $"Contact {frame}");
+                if (frame == 38) Assert.That(point.y, Is.EqualTo(2 * half).Within(.0001f));
+                if (frame == 55) Assert.That(turn, Is.EqualTo(-45f).Within(.001f));
+                if (frame == 100) Assert.That(point, Is.EqualTo(end));
+            }
+        }
+
         [UnityTest]
         public IEnumerator DroppedModelsStayGroundedAndFixedWhileTheEyeCirclesAndFocusChanges()
         {

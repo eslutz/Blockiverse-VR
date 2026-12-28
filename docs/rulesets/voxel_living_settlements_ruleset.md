@@ -81,6 +81,10 @@ Long commutes follow the generated road connections between towns, including bri
 
 Residents finish the journey home before choosing a bed. Most sleep from phase 0.62 until morning. Mara and Owen work late, the lamptender closes after dusk and Kate keeps watch. Short breaks at 0.35–0.39 and 0.414–0.44 let people sit at a table. A worker may approach a bench, stool, bedroll or wooden bed near their route regardless of who built it. The approach must be walkable, the whole fixture clear and neither player nor resident already using it. Reserve the guest bedroll for the inn guest. Removing furniture cancels the claim. An inaccessible choice is retried after another route has had a chance.
 
+Reserve the head and foot space for the full duration of sleep, including
+on a single-cell mat. Sample illumination along the occupied bed so a lamp
+near the sleeper's feet can also light the body.
+
 The phase clock begins at 06:00. Mara's late shift permits sleep from phase 0.02 to 0.31, approximately 06:29 to 13:26. A midday sleep is expected. Routing, rest and work use the same sleep window. Workers without a task can idle and turn toward open space. A lamptender raises the pole and looks up while checking a lamp. The active work label describes what the worker is doing while the job title remains visible.
 
 ### Day plans and activities

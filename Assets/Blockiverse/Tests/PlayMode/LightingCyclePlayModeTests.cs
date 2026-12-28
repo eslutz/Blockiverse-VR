@@ -37,7 +37,9 @@ namespace Blockiverse.Tests.PlayMode
             var frame = new Texture2D(width, height, TextureFormat.RGBA32, false, true);
             var save = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") == "1";
             var directory = System.IO.Path.Combine("TestResults", "Unity", "Sky");
-            var csv = new System.Text.StringBuilder("eye,offset,phase,angularWidth,angularHeight,litRatio\n");
+            var csv = new System.Text.StringBuilder("eye,offset,phase,angularWidth,angularHeight,litRatio,outerWidth,outerHeight,litFraction\n");
+            var strip = save ? new Texture2D(128 * 8, 128, TextureFormat.RGBA32, false, true) : null;
+            var previousHalo = Shader.GetGlobalVector("_BlockiverseMoonHalo");
             try
             {
                 camera.enabled = false;
@@ -54,6 +56,11 @@ namespace Blockiverse.Tests.PlayMode
                 sky.SetFloat("_StarVisibility", 0);
                 if (save) System.IO.Directory.CreateDirectory(directory);
                 yield return null;
+                // Isolate the surface from the cloud halo. The production replay
+                // below checks the two layers together with the actual controller.
+                Shader.SetGlobalVector("_BlockiverseMoonHalo", Vector4.zero);
+                float size = sky.GetFloat("_SunSize");
+                float falloff = sky.GetFloat("_SunGlow");
                 foreach (int eye in new[] { -1, 1 })
                 foreach (int offset in new[] { 0, 30 })
                 {
@@ -66,40 +73,81 @@ namespace Blockiverse.Tests.PlayMode
                     Vector3 axis = orientation * Vector3.right;
                     Vector3 up = orientation * Vector3.up;
                     Vector3 pole = orientation * Vector3.forward;
-                    sky.SetVector("_SunDirection", pole);
-                    foreach (int phase in new[] { 4, 3, 5 })
+                    sky.SetVector("_SunDirection", new Vector4(pole.x, pole.y, pole.z, 1f));
+                    for (int phase = 0; phase < EnvironmentLightComputer.MoonPhaseCount; phase++)
                     {
-                        sky.SetVector("_LunarLight", SkyGradientSolver.MoonLightVector(phase, axis));
+                        var light = SkyGradientSolver.MoonLightVector(phase, axis);
+                        sky.SetVector("_LunarLight", light);
                         camera.Render();
                         RenderTexture.active = target;
                         frame.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                         frame.Apply();
                         var pixels = frame.GetPixels32();
                         float left = 90, right = -90, low = 90, high = -90;
+                        float limbLeft = 90, limbRight = -90, limbLow = 90, limbHigh = -90;
+                        float lit = 0, total = 0;
                         for (int i = 0; i < pixels.Length; i++)
                         {
-                            // Ignore the broad atmospheric glow at the limb.
-                            if (pixels[i].g < 204) continue;
+                            if (pixels[i].g < 12) continue;
                             Vector3 ray = inverse.MultiplyPoint(new Vector3(
                                 2f * (i % width + .5f) / width - 1, 2f * (i / width + .5f) / height - 1, 0));
                             ray.z = -ray.z;
+                            ray.Normalize();
                             float depth = Vector3.Dot(ray, pole);
+                            // Subtract just the analytic atmospheric component.
+                            // Half the 12% earthshine picks up even the dark rim.
+                            float glow = .35f * .5f * (1f + light.w) * Mathf.Pow(Mathf.Clamp01(depth), falloff);
+                            if (pixels[i].g / 255f - glow < .06f) continue;
                             float x = Mathf.Atan2(Vector3.Dot(ray, axis), depth) * Mathf.Rad2Deg;
                             float y = Mathf.Atan2(Vector3.Dot(ray, up), depth) * Mathf.Rad2Deg;
+                            limbLeft = Mathf.Min(limbLeft, x);
+                            limbRight = Mathf.Max(limbRight, x);
+                            limbLow = Mathf.Min(limbLow, y);
+                            limbHigh = Mathf.Max(limbHigh, y);
+                            // Equal pixel area subtends less solid angle off axis.
+                            float weight = ray.z * ray.z * ray.z;
+                            total += weight;
+                            if (pixels[i].g < 204) continue;
+                            lit += weight;
                             left = Mathf.Min(left, x);
                             right = Mathf.Max(right, x);
                             low = Mathf.Min(low, y);
                             high = Mathf.Max(high, y);
                         }
-                        float horizontal = right - left;
-                        float vertical = high - low;
+                        float horizontal = Mathf.Max(0, right - left);
+                        float vertical = Mathf.Max(0, high - low);
+                        float outerWidth = limbRight - limbLeft;
+                        float outerHeight = limbHigh - limbLow;
+                        float litRatio = vertical > 0 ? horizontal / vertical : 0f;
                         string side = eye < 0 ? "Left" : "Right";
                         csv.AppendLine(System.FormattableString.Invariant(
-                            $"{side},{offset},{phase},{horizontal:F4},{vertical:F4},{horizontal / vertical:F4}"));
+                            $"{side},{offset},{phase},{horizontal:F4},{vertical:F4},{litRatio:F4},{outerWidth:F4},{outerHeight:F4},{lit / total:F4}"));
                         if (save)
+                        {
                             System.IO.File.WriteAllBytes(System.IO.Path.Combine(directory,
                                 $"Moon-{side}-{offset}-{phase}.png"), frame.EncodeToPNG());
+                            if (eye < 0 && offset == 0)
+                            {
+                                var centre = camera.WorldToScreenPoint(camera.transform.position + pole);
+                                strip.SetPixels(phase * 128, 0, 128, 128,
+                                    frame.GetPixels((int)centre.x - 64, (int)centre.y - 64, 128, 128));
+                            }
+                        }
                         float pixel = 2f * Mathf.Rad2Deg / (height * projection.m11);
+                        // Midpoint of the dark and bright threshold radii within
+                        // the outer 5% feather. Account for pixel-centre sampling.
+                        float diameter = 2f * Mathf.Asin(.984f * Mathf.Sqrt(1f - size * size)) * Mathf.Rad2Deg;
+                        string view = $"{side} offset {offset} phase {phase}";
+                        Assert.That(outerWidth, Is.EqualTo(diameter).Within(2 * pixel), view);
+                        Assert.That(outerHeight, Is.EqualTo(diameter).Within(2 * pixel), view);
+                        Assert.That(outerWidth, Is.EqualTo(outerHeight).Within(2 * pixel), view);
+                        float fraction = .5f * (1f - Mathf.Cos(phase * Mathf.PI / 4f));
+                        Assert.That(lit / total, Is.EqualTo(fraction).Within(.045f), view);
+                        if (phase == 0)
+                        {
+                            Assert.That(lit, Is.Zero, "A new moon can show earthshine but no dayside.");
+                            continue;
+                        }
                         Assert.That(vertical, Is.InRange(4f, 9f), "Missing or clipped moon");
                         if (phase == 4)
                             Assert.That(horizontal, Is.EqualTo(vertical).Within(2 * pixel));
@@ -107,21 +155,257 @@ namespace Blockiverse.Tests.PlayMode
                         {
                             // Both gibbous phases illuminate (1 + cos(45°)) / 2
                             // of the equator. Their dark sides face opposite ways.
-                            Assert.That(horizontal / vertical, Is.EqualTo(.85355f).Within(.045f));
-                            Assert.That((right + left) * (4 - phase), Is.GreaterThan(pixel));
+                            if (phase == 3 || phase == 5)
+                                Assert.That(horizontal / vertical, Is.EqualTo(.85355f).Within(.045f));
+                            Assert.That((right + left) * (4 - phase), Is.GreaterThan(pixel), view);
                         }
                     }
+                }
+                if (save)
+                {
+                    strip.Apply();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(directory, "MoonPhases.png"), strip.EncodeToPNG());
                 }
             }
             finally
             {
+                Shader.SetGlobalVector("_BlockiverseMoonHalo", previousHalo);
                 RenderTexture.active = previous;
                 camera.targetTexture = null;
                 RenderTexture.ReleaseTemporary(target);
                 Object.Destroy(frame);
+                if (strip != null) Object.Destroy(strip);
                 Object.Destroy(host);
                 Object.Destroy(sky);
                 if (save) System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "Moon.csv"), csv.ToString());
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NightSkyKeepsTheMoonAndCloudGlowInTheSameDirectionAt0126()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                yield break;
+
+            // Use the normal weather, clock, lighting, sky shader and seeded
+            // geometry deck. No world save, title scene or running XR rig needed.
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            const int seed = 6401, size = 352;
+            var root = new GameObject("Lunar replay");
+            root.SetActive(false);
+            var skyAsset = new Material(Shader.Find("Blockiverse/Sky"));
+            var deckMaterial = new Material(Shader.Find("Blockiverse/Voxel Lit"));
+            deckMaterial.EnableKeyword(BlockVisualAtlas.SkyShaderKeyword);
+#if UNITY_EDITOR
+            var compiling = UnityEditor.ShaderUtil.allowAsyncCompilation;
+            UnityEditor.ShaderUtil.allowAsyncCompilation = false;
+            Mesh obstruction = null;
+            Material boards = null, leaves = null;
+#endif
+            var previous = RenderTexture.active;
+            var oldSky = RenderSettings.skybox;
+            var target = RenderTexture.GetTemporary(size, size, 24, RenderTextureFormat.ARGB32,
+                RenderTextureReadWrite.sRGB);
+            var frame = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            bool save = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") == "1";
+            string directory = System.IO.Path.Combine("TestResults", "Unity", "Sky");
+            var csv = new System.Text.StringBuilder(
+                "minutes,phase,weather,layer,altitude,azimuth,coverage,veil,quads,stars,halo,greenAtMoon,greenAt15Degrees\n");
+            GameObject Child(string name)
+            {
+                var child = new GameObject(name);
+                child.transform.SetParent(root.transform, false);
+                return child;
+            }
+            try
+            {
+                if (save) System.IO.Directory.CreateDirectory(directory);
+                var sun = Child("Moon light");
+                var key = sun.AddComponent<Light>();
+                var clock = sun.AddComponent<WorldTimeClock>();
+                clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .75f, 0);
+                var controller = sun.AddComponent<BlockiverseLightingCycleController>();
+                controller.ConfigureSky(skyAsset);
+                var world = root.AddComponent<CreativeWorldManager>();
+                world.InitializeDefaultWorldOnAwake = false;
+                var camera = Child("Sky view").AddComponent<Camera>();
+                camera.enabled = false;
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                camera.clearFlags = CameraClearFlags.Skybox;
+                camera.allowHDR = false;
+                camera.fieldOfView = 52f;
+                camera.aspect = 1f;
+                camera.farClipPlane = 640f;
+                camera.targetTexture = target;
+                var deck = Child("Cloud geometry").AddComponent<BlockiverseCloudDeck>();
+                deck.Configure(camera.transform, deckMaterial, new Rect(0, 0, 1, 1), seed);
+                root.SetActive(true);
+                world.InitializeGeneratedWorld(CreativeWorldManager.CreateDefaultGeneratedWorld(seed));
+                Assert.That(world.WorldTimeClock, Is.SameAs(clock));
+                controller.ConfigureCloudDeck(deck);
+                controller.Configure(clock, key, world);
+                var spawn = world.SpawnPosition;
+                camera.transform.position = new Vector3(spawn.X + .5f, spawn.Y + 1.7f, spawn.Z + .5f);
+                var sky = RenderSettings.skybox;
+                Assert.That(sky, Is.Not.SameAs(skyAsset));
+                Assert.That(sky.shader, Is.SameAs(skyAsset.shader));
+
+                void SetNight(int minute, int phase, WeatherState weather)
+                {
+                    clock.RestoreElapsedTicks(phase * (long)SimulationTime.TicksPerDay);
+                    clock.SetNormalizedTime(.75f + minute / 1440f);
+                    world.SetWeather(weather);
+                    controller.ApplyCurrentLighting();
+                    deck.TickForTests();
+                    Assert.That(WorldTimeClock.ClockMinutes(clock.NormalizedTime), Is.EqualTo(minute));
+                    Assert.That(controller.MoonPhaseIndex, Is.EqualTo(phase));
+                    Assert.That(controller.IsMoonPrimary, Is.True);
+                    Assert.That(sky.GetVector("_SunDirection").w, Is.EqualTo(1f));
+                    Assert.That(world.GetWeatherSyncState().State, Is.EqualTo(weather));
+                    Vector3 direction = -key.transform.forward;
+                    camera.transform.rotation = Quaternion.LookRotation(direction,
+                        Vector3.Cross(direction, key.transform.right));
+                    Vector3 haloDirection = Shader.GetGlobalVector("_BlockiverseMoonHalo");
+                    Assert.That(Vector3.Dot(haloDirection, direction), Is.GreaterThan(.9999f));
+                    if (minute == 86)
+                        Assert.That(Mathf.Asin(direction.y) * Mathf.Rad2Deg, Is.EqualTo(68.5f).Within(.02f));
+                }
+
+                float Capture(string layer, bool showDeck)
+                {
+                    deck.GetComponent<MeshRenderer>().enabled = showDeck;
+                    camera.Render();
+                    RenderTexture.active = target;
+                    frame.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+                    frame.Apply();
+                    Vector3 pole = -key.transform.forward;
+                    float GreenAt(Vector3 direction)
+                    {
+                        Vector3 xy = camera.WorldToScreenPoint(camera.transform.position + direction);
+                        return frame.GetPixels((int)xy.x - 2, (int)xy.y - 2, 5, 5).Average(c => c.g);
+                    }
+                    float green = GreenAt(pole);
+                    float nearby = GreenAt(Quaternion.AngleAxis(15, camera.transform.up) * pole);
+                    int minute = WorldTimeClock.ClockMinutes(clock.NormalizedTime);
+                    Assert.That(world.TryEvaluateEnvironment(WorldConstants.SeaLevel, out var environment));
+                    // At the zenith a normalized vector can round just above 1.
+                    // Azimuth is undefined there, so report a stable zero by convention.
+                    float horizontal = new Vector2(pole.x, pole.z).magnitude;
+                    float altitude = Mathf.Atan2(pole.y, horizontal) * Mathf.Rad2Deg;
+                    float azimuth = horizontal < .00001f ? 0f : Mathf.Atan2(pole.x, pole.z) * Mathf.Rad2Deg;
+                    if (minute == 0) Assert.That(altitude, Is.EqualTo(90f).Within(.001f));
+                    csv.AppendLine(System.FormattableString.Invariant(
+                        $"{minute},{controller.MoonPhaseIndex},{environment.Weather},{layer},{altitude:F3},{azimuth:F3},{environment.CloudCoverage:F3},{sky.GetFloat("_CloudCoverage"):F3},{(showDeck ? deck.BuiltQuadCount : 0)},{sky.GetFloat("_StarVisibility"):F3},{Shader.GetGlobalVector("_BlockiverseMoonHalo").w:F3},{green:F4},{nearby:F4}"));
+                    if (save)
+                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(directory,
+                            $"Sky-{minute:D3}-{controller.MoonPhaseIndex}-{environment.Weather}-{layer}.png"), frame.EncodeToPNG());
+                    return green;
+                }
+
+                // The original report has no phase or weather receipt. Keep the
+                // same world and travel through a controlled set of alternatives.
+                foreach (int minute in new[] { 0, 86, 330 })
+                {
+                    float stars = 1f;
+                    foreach (var weather in new[] { WeatherState.Clear, WeatherState.PartlyCloudy,
+                                 WeatherState.Overcast, WeatherState.HeavyRain })
+                    {
+                        SetNight(minute, 4, weather);
+                        float visible = sky.GetFloat("_StarVisibility");
+                        Assert.That(visible, Is.LessThanOrEqualTo(stars), "Additional cover exposed more stars.");
+                        stars = visible;
+                        float veil = Capture("veil", false);
+                        float combined = Capture("combined", true);
+                        if (minute == 86)
+                        {
+                            Assert.That(veil, Is.GreaterThan(.1f), $"Veil extinguished the halo at {weather}");
+                            Assert.That(combined, Is.GreaterThan(.1f), $"Cloud deck extinguished the halo at {weather}");
+                            if (weather == WeatherState.Clear)
+                                Assert.That(visible, Is.GreaterThan(.95f));
+                        }
+                    }
+                }
+
+                float newMoon = 0, fullMoon = 0;
+                for (int phase = 0; phase < EnvironmentLightComputer.MoonPhaseCount; ++phase)
+                {
+                    SetNight(86, phase, WeatherState.Clear);
+                    float centre = Capture("clear", false);
+                    if (phase == 0) newMoon = centre;
+                    if (phase == 4) fullMoon = centre;
+                }
+                Assert.That(fullMoon, Is.GreaterThan(newMoon + .35f), "A new moon should not read as a full disc.");
+
+                SetNight(86, 4, WeatherState.Overcast);
+                // Close every gap in the physical deck to guarantee occlusion
+                // even if the seeded drift would leave a hole in this direction.
+                var cloud = sky.GetColor("_CloudColor");
+                deck.SetSky(1f, cloud, cloud, sky.GetColor("_HorizonColor"));
+                deck.TickForTests();
+                Assert.That(deck.BuiltQuadCount, Is.GreaterThan(0));
+                float throughCloud = Capture("opaque-deck", true);
+                Vector4 halo = Shader.GetGlobalVector("_BlockiverseMoonHalo");
+                Shader.SetGlobalVector("_BlockiverseMoonHalo", Vector4.zero);
+                float withoutHalo = Capture("opaque-control", true);
+                Shader.SetGlobalVector("_BlockiverseMoonHalo", halo);
+                Assert.That(throughCloud, Is.GreaterThan(withoutHalo + .08f), "A solid deck lost the diffuse glow.");
+                Assert.That(throughCloud, Is.LessThan(fullMoon - .10f), "The opaque deck must hide the direct disc.");
+                var centred = camera.transform.rotation;
+                for (int angle = -8; angle <= 8; angle += 4)
+                {
+                    camera.transform.rotation = centred * Quaternion.Euler(0, angle, 0);
+                    Assert.That(Capture($"pan{angle}", true), Is.EqualTo(throughCloud).Within(.04f),
+                        "The halo jumped as the view moved.");
+                }
+#if UNITY_EDITOR
+                // Render an actual plank roof alongside a cutout canopy. Changing
+                // the halo behind an opaque board must not change the board.
+                camera.transform.rotation = centred;
+                var fixture = new VoxelWorld(new WorldBounds(8, 8, 8), 8, seed);
+                for (int x = 1; x <= 6; ++x)
+                for (int z = 2; z <= 5; ++z)
+                    fixture.SetBlock(new BlockPosition(x, 0, z),
+                        x <= 2 ? BlockRegistry.Leafmoss : BlockRegistry.WorkPlank, false);
+                var data = ChunkMeshBuilder.Build(fixture, BlockRegistry.Default, default);
+                obstruction = new Mesh { subMeshCount = 2 };
+                obstruction.SetVertices(data.Vertices);
+                obstruction.SetTriangles(data.Triangles, 0);
+                obstruction.SetTriangles(data.CutoutTriangles, 1);
+                obstruction.SetUVs(0, data.Uvs);
+                obstruction.SetColors(data.Colors);
+                obstruction.RecalculateNormals();
+                var canopy = Child("Roof beside leaves");
+                canopy.transform.position = camera.transform.position + camera.transform.forward * 6f -
+                    new Vector3(4f, 0f, 4f);
+                canopy.AddComponent<MeshFilter>().sharedMesh = obstruction;
+                string pack = Blockiverse.Core.BlockTextureSetIds.Default;
+                var atlas = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(BlockVisualAtlas.AtlasPathForTextureSet(pack));
+                boards = new Material(deckMaterial.shader);
+                boards.SetTexture("_BaseMap", atlas);
+                leaves = BlockVisualAtlas.CreateCutoutMaterial(boards, atlas, pack);
+                canopy.AddComponent<MeshRenderer>().sharedMaterials = new[] { boards, leaves };
+                float underRoof = Capture("roof", true);
+                Shader.SetGlobalVector("_BlockiverseMoonHalo", Vector4.zero);
+                Assert.That(Capture("roof-control", true), Is.EqualTo(underRoof).Within(.01f));
+#endif
+            }
+            finally
+            {
+#if UNITY_EDITOR
+                UnityEditor.ShaderUtil.allowAsyncCompilation = compiling;
+                if (obstruction != null) Object.Destroy(obstruction);
+                if (boards != null) Object.Destroy(boards);
+                if (leaves != null) Object.Destroy(leaves);
+#endif
+                RenderTexture.active = previous;
+                RenderSettings.skybox = oldSky;
+                root.SetActive(false);
+                Object.Destroy(root);
+                Object.Destroy(skyAsset);
+                Object.Destroy(deckMaterial);
+                Object.Destroy(frame);
+                RenderTexture.ReleaseTemporary(target);
+                if (save) System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "NightSky.csv"), csv.ToString());
             }
         }
 

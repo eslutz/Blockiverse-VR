@@ -688,6 +688,10 @@ rectangle. With no active group visible, disable the plane. Screens must
 never draw a cursor, change the pointer mask or perform their own hit test.
 
 The input bridge publishes each dot in the same update as the selected hit.
+If the wrist or controller moves after selection, the shared bridge updates
+the mark on the same live document plane just before drawing. XRI retains
+ownership of the target. A ray outside that document hides the mark. This
+visual refresh cannot select a new target or send another press.
 The rig owns both ray masks. A panel that shares input with the world supplies
 each hand’s eligibility to `UpdateWorldPanelAccess`. The common surface waits
 for a clear ray and releases access when hidden or detached. An exclusive

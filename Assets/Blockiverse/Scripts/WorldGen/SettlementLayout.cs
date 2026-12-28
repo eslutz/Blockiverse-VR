@@ -58,8 +58,8 @@ namespace Blockiverse.WorldGen
                 while (main.Count > 0 && Attach(main, true)) { }
             }
 
-            // A rise uses the higher cell as its stair. A junction with incompatible
-            // approaches cannot carry a single directional stair, so leave it level.
+            // JoinGrades reserves landings at turns and junctions. Every remaining
+            // rise has a single downhill approach, including shared stretches.
             var stairs = new Dictionary<BlockPosition, int>();
             foreach (var walk in sites.Trails)
             for (int i = 1; i < walk.Length; i++)
@@ -69,7 +69,7 @@ namespace Blockiverse.WorldGen
                 if (a.Y == b.Y) continue;
                 if (a.Y > b.Y) (a, b) = (b, a);
                 int facing = BlockState.StairFacing(b.X - a.X, b.Z - a.Z, 0);
-                stairs[b] = stairs.TryGetValue(b, out int prior) && prior != facing ? -1 : facing;
+                stairs[b] = facing;
             }
 
             // Build crossings once. Give a shared junction the main route's finish.
@@ -105,9 +105,10 @@ namespace Blockiverse.WorldGen
             foreach (var step in stairs)
             {
                 var feet = step.Key;
-                if (step.Value < 0) continue;
                 var floor = new BlockPosition(feet.X, feet.Y - 1, feet.Z);
-                if (BlockState.Surface(world.GetBlockState(floor)) == PathSurface.None) continue;
+                // Approaches to the offset market walks and the kiln can end
+                // on plain turf outside the central stone cross.
+                if (!BlockState.CanSurface(world.GetBlock(floor))) continue;
                 world.SetBlock(floor, B.CutstoneStairs, false, step.Value);
             }
 
@@ -120,7 +121,7 @@ namespace Blockiverse.WorldGen
                 bool bridge = surface + 1 < WorldConstants.SeaLevel && feet.Y == WorldConstants.SeaLevel;
                 if (!bridge || step % 5 == 0)
                     for (int y = surface; y < feet.Y - 1; y++) stamp.Put(0, y - feet.Y, 0, B.CutstoneBlock);
-                if (stairs.TryGetValue(center, out int facing) && facing >= 0)
+                if (stairs.TryGetValue(center, out int facing))
                     world.SetBlock(new BlockPosition(feet.X, feet.Y - 1, feet.Z),
                         bridge ? B.WoodenStairs : B.CutstoneStairs, false, facing);
                 else if (bridge)
@@ -401,9 +402,23 @@ namespace Blockiverse.WorldGen
             // that floor, then lower crests until the same bound holds downhill.
             var walks = new List<BlockPosition[]>(sites.Trails) { extra };
             var heights = new Dictionary<int, int>();
+            // A stair spans its whole cell. Entering or leaving midway across
+            // its side would demand a half-block step from the player. A bend
+            // or branch can be a bottom landing, never the stair above one.
+            var alongX = new HashSet<int>();
+            var alongZ = new HashSet<int>();
             foreach (var walk in walks)
-            foreach (var p in walk)
+            for (int i = 0; i < walk.Length; i++)
+            {
+                var p = walk[i];
                 heights[Key(p)] = Fixed(Key(p)) ? p.Y : 0;
+                if (i == 0) continue;
+                var axis = p.X == walk[i - 1].X ? alongZ : alongX;
+                axis.Add(Key(p));
+                axis.Add(Key(walk[i - 1]));
+            }
+            alongX.IntersectWith(alongZ);
+            var landings = alongX;
             if (!Relax(1)) return false;
             var minimum = new Dictionary<int, int>(heights);
             foreach (var walk in walks)
@@ -414,20 +429,30 @@ namespace Blockiverse.WorldGen
                 heights[Key(p)] = Math.Max(heights[Key(p)], target);
             }
             if (!Relax(-1)) return false;
-            // Flatten isolated crests and shared approaches. A single stair cannot
-            // face two downhill directions. Never cut below the grade to a doorway.
+            // Flatten isolated crests until each stair has exactly one low end.
+            // Lowering a crest can expose a new one on the adjoining stretch.
             var downhill = new Dictionary<int, int>();
-            foreach (var walk in walks)
-            for (int i = 1; i < walk.Length; i++)
+            bool lowered;
+            do
             {
-                int a = Key(walk[i - 1]), b = Key(walk[i]);
-                if (heights[a] == heights[b]) continue;
-                if (heights[a] < heights[b]) (a, b) = (b, a);
-                if (downhill.TryGetValue(a, out int prior) && prior != b && heights[a] > minimum[a])
-                    heights[a]--;
-                else downhill[a] = b;
-            }
-            if (!Relax(-1)) return false;
+                lowered = false;
+                downhill.Clear();
+                foreach (var walk in walks)
+                for (int i = 1; i < walk.Length; i++)
+                {
+                    int a = Key(walk[i - 1]), b = Key(walk[i]);
+                    if (heights[a] == heights[b]) continue;
+                    if (heights[a] < heights[b]) (a, b) = (b, a);
+                    if (downhill.TryGetValue(a, out int prior) && prior != b)
+                    {
+                        if (heights[a] <= minimum[a]) return false;
+                        heights[a]--;
+                        lowered = true;
+                    }
+                    else downhill[a] = b;
+                }
+                if (lowered && !Relax(-1)) return false;
+            } while (lowered);
             foreach (var walk in walks)
             for (int i = 0; i < walk.Length; i++)
             {
@@ -452,10 +477,11 @@ namespace Blockiverse.WorldGen
                     for (int i = 1; i < walk.Length; i++)
                     {
                         int a = Key(walk[i - 1]), b = Key(walk[i]);
-                        if (Math.Abs(heights[a] - heights[b]) <= 1) continue;
+                        int rise = landings.Contains(heights[a] > heights[b] ? a : b) ? 0 : 1;
+                        if (Math.Abs(heights[a] - heights[b]) <= rise) continue;
                         if (direction * (heights[a] - heights[b]) < 0) (a, b) = (b, a);
                         if (Fixed(b)) return false;
-                        heights[b] = heights[a] - direction;
+                        heights[b] = heights[a] - direction * rise;
                         changed = true;
                     }
                 } while (changed);

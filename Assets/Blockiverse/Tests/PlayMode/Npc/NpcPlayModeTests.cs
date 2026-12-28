@@ -150,8 +150,36 @@ namespace Blockiverse.Tests.PlayMode
                 while (!voice.clip && Time.realtimeSinceStartup < until) yield return null;
                 Assert.That(voice.clip, Is.Not.Null);
                 Assert.That(voice.clip.name, Does.Match("^chimehorn_[0-4]$"));
+                var clip = voice.clip;
+                var take = new NpcAmbientCalls().Get(NpcKind.Chimehorn, 0, AmbientGesture.Call, clip.name[^1] - '0');
+                Assert.That(take.samples, Is.EqualTo(clip.samples));
+                var rig = new NpcRig(owner.transform);
+                var grazing = View(NpcAction.Graze);
+                foreach (int lod in new[] { 0, 1, 2, 0 })
+                {
+                    rig.SetModel(new NpcRigArt(grazing.Kind, 0, lod));
+                    rig.UpdateView(grazing, 0);
+                    rig.Animate(1, .04f);
+                    var jaw = rig.Skin.bones[(int)NpcRigArt.Joint.Jaw];
+                    var closed = jaw.localRotation;
+                    // Use the selected clip's own PCM clock even on batch
+                    // machines where the native output is disabled.
+                    rig.PerformCall(grazing.Kind, AmbientGesture.Call, take, take.envelope.IndexOf('Z') * 480);
+                    Assert.That(Quaternion.Angle(closed, jaw.localRotation), Is.GreaterThan(5f));
+                    rig.PoseBody(1, .04f);
+                    Assert.That(Quaternion.Angle(closed, jaw.localRotation), Is.LessThan(.1f));
+                    mix.React(grazing, Vector3.forward, changed: false);
+                    mix.AnimateCall(grazing, rig, 4);
+                    Assert.That(voice.clip, Is.SameAs(clip), "The detail switch must keep the current recording.");
+                    Assert.That(voice.transform.position, Is.EqualTo(rig.HeadPosition));
+                }
                 mix.React(View(NpcAction.Warn), Vector3.forward);
                 Assert.That(mix.AmbientCount, Is.Zero);
+                Assert.That(voice.clip, Is.Null);
+                rig.UpdateView(View(NpcAction.Warn), 1);
+                rig.Animate(1.1f, .1f);
+                mix.AnimateCall(View(NpcAction.Warn), rig, 4);
+                Assert.That(mix.AmbientCount, Is.Zero, "An interrupted call cannot restart during a warning.");
                 var warning = owner.GetComponentsInChildren<AudioSource>().Single(v => v.priority == 16);
                 until = Time.realtimeSinceStartup + 5f;
                 while (!warning.clip && Time.realtimeSinceStartup < until) yield return null;
@@ -202,6 +230,50 @@ namespace Blockiverse.Tests.PlayMode
                     Vector3.back);
                 Assert.That(mix.AmbientCount, Is.Zero);
                 Assert.That(owner.GetComponentsInChildren<AudioSource>().Count(v => v.priority == 16), Is.EqualTo(1));
+            }
+            finally { Object.Destroy(owner); }
+        }
+
+        [UnityTest]
+        public IEnumerator SwimStrokeSurvivesADetailChangeAndStopsWhenTheAnimalLeavesWater()
+        {
+            var owner = new GameObject("Swimming audio");
+            try
+            {
+                const NpcKind kind = NpcKind.SiltbackTerrapin;
+                var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+                var start = new BlockPosition(3, 3, 3);
+                var end = new BlockPosition(4, 3, 3);
+                world.SetBlock(start, BlockRegistry.Freshwater, false);
+                world.SetBlock(end, BlockRegistry.Freshwater, false);
+                var mix = owner.AddComponent<NpcSoundscape>();
+                var rig = new NpcRig(owner.transform);
+                NpcView At(BlockPosition p) => new(1, kind, p, NpcAction.Walk, 0, 0, 1, 0);
+                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                rig.UpdateView(At(start), 0, world);
+                rig.Animate(.01f, .01f);
+                rig.UpdateView(At(end), .02f, world);
+                rig.Animate(.04f, .02f);
+                Assert.That(rig.StrokeStarted, Is.True);
+                mix.AnimateCall(At(end), rig, 4);
+                Assert.That(mix.AmbientCount, Is.EqualTo(1));
+                var stroke = owner.GetComponentInChildren<AudioSource>();
+                foreach (int lod in new[] { 1, 2, 0 })
+                {
+                    rig.SetModel(new NpcRigArt(kind, 0, lod));
+                    rig.PoseBody(.04f, 0);
+                    Assert.That(rig.StrokeStarted, Is.False, "No extra splash at the detail boundary.");
+                    mix.AnimateCall(At(end), rig, 4);
+                    Assert.That(mix.AmbientCount, Is.EqualTo(1));
+                }
+                // A dry target must also cancel a pending asynchronous load.
+                world.SetBlock(start, BlockRegistry.Air, false);
+                rig.UpdateView(At(start), .05f, world);
+                rig.Animate(.06f, .01f);
+                mix.AnimateCall(At(start), rig, 4);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                yield return null;
+                Assert.That(stroke.clip, Is.Null);
             }
             finally { Object.Destroy(owner); }
         }

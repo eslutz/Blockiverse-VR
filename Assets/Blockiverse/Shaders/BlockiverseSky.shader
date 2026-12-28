@@ -176,12 +176,14 @@ Shader "Blockiverse/Sky"
                 // Keep the small angular radius in float on mobile. On a
                 // mediump dot product the crescent breaks into visible steps.
                 float alignment = saturate(dot(dir, normalize(_SunDirection.xyz)));
-                half disk = smoothstep(_SunSize, 1.0, alignment);
+                half disk = 0.0h;
                 half glow = pow(alignment, max(_SunGlow, 1.0h)) * .35h;
                 half lit = 1.0h;
                 UNITY_BRANCH
-                if (_LunarLight.w < .999)
+                if (_SunDirection.w > .5)
                 {
+                    // One angular silhouette for every phase, including full.
+                    // Only the lighting within it moves with the terminator.
                     glow *= saturate(.5 * (_LunarLight.w + 1.0));
                     if (alignment > _SunSize)
                     {
@@ -191,9 +193,11 @@ Shader "Blockiverse/Sky"
                         float normalLight = side + _LunarLight.w * sqrt(saturate(1.0 - r2));
                         // Earthshine keeps the unlit limb faintly legible, even at new moon.
                         lit = lerp(.12h, 1.0h, smoothstep(-.055, .055, normalLight));
-                        disk = 1.0 - smoothstep(.75, 1.0, r2);
+                        disk = 1.0 - smoothstep(.90, 1.0, r2);
                     }
                 }
+                else
+                    disk = smoothstep(_SunSize, 1.0, alignment);
                 color += _SunColor.rgb * (disk * lit + glow);
 
                 UNITY_BRANCH

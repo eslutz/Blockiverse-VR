@@ -82,7 +82,10 @@ namespace Blockiverse.Gameplay
         public void SetModel(NpcRigArt next)
         {
             if (rig == next) return;
-            Stroke(AmbientGesture.None, false, 0);
+            // The same creature can cross a detail boundary during a single
+            // downstroke. Keep its phase so the new mesh cannot retrigger it.
+            if (rig == null || rig.Kind != next.Kind) Stroke(AmbientGesture.None, false, 0);
+            else StrokeStarted = false;
             offsets = 0;
             rig = next;
             Skin.sharedMesh = null;
@@ -127,6 +130,7 @@ namespace Blockiverse.Gameplay
         {
             Corrected = false;
             bool first = !initialized || view.Id != next.Id || view.Kind != next.Kind;
+            if (first) Stroke(AmbientGesture.None, false, 0);
             if (first || next.Action != view.Action)
             {
                 // A bird streamed in on its perch already has folded wings.

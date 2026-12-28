@@ -868,6 +868,82 @@ namespace Blockiverse.Tests.PlayMode
 
 #if UNITY_EDITOR
         [UnityTest]
+        public IEnumerator BridgeSupportsRemainDistinctPastTheFirstBlockBelowTheSurface()
+        {
+            var view = CreateFixture(withLightingCycle: true);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            LoadWaterFreeWorld(manager);
+            var world = manager.World;
+            // Two matched light/dark supports in each medium. Project the
+            // same patches down the faces from above, just below and nearer.
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            for (int y = 1; y <= 5; y++)
+                world.SetBlock(new BlockPosition(x, y, z), x < 8 ? BlockRegistry.Freshwater : BlockRegistry.Brine);
+            foreach (int x in new[] { 4, 12 })
+            for (int y = 1; y <= 7; y++)
+            {
+                world.SetBlock(new BlockPosition(x - 1, y, 11), BlockRegistry.DarkSlate);
+                world.SetBlock(new BlockPosition(x, y, 11), BlockRegistry.SnowBlock);
+            }
+            var clock = lightingObject.GetComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .25f, 0f);
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.transform.rotation = Quaternion.Euler(12f, 0f, 0f);
+            camera.fieldOfView = 70;
+            camera.aspect = 1;
+            bool graphics = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            bool save = graphics && System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") == "1";
+            if (graphics)
+                BlockiversePlayModeSceneTestUtility.AddTestRenderer(managerObject).Configure(world, BlockRegistry.Default, null, -1);
+            var measurements = new System.Text.StringBuilder("pose,eye,depth,rgbSeparation\n");
+            var misses = new System.Text.StringBuilder();
+            foreach (var (phase, name) in new[] { (.25f, "Noon"), (.75f, "Midnight") })
+            foreach (var (x, family) in new[] { (4, FluidFamily.Freshwater), (12, FluidFamily.Brine) })
+            foreach (var (height, z, step) in new[] { (6.25f, 2f, "Above"), (5.8f, 2f, "JustBelow"), (5.8f, 7f, "Near") })
+            {
+                clock.SetNormalizedTime(phase);
+                var head = new Vector3(x, height, z);
+                MoveEyeTo(head);
+                yield return null;
+                yield return BlendTo(view, height > 6f ? 0f : 1f);
+                Assert.That(view.IsSubmerged, Is.EqualTo(height < 6f));
+                if (view.IsSubmerged) Assert.That(view.SubmergedFamily, Is.EqualTo(family));
+                if (!graphics) continue;
+                string pose = $"Pier-{name}-{family}-{step}";
+                ReadStereoPair(camera, head, save ? pose : null, (eye, rgb, size) =>
+                {
+                    foreach (float depth in new[] { .5f, 1.5f, 2.5f })
+                    {
+                        Vector3 Patch(float offset)
+                        {
+                            var center = camera.WorldToViewportPoint(new Vector3(x + offset, 6f - depth, 11f));
+                            int u = Mathf.FloorToInt(center.x * size), v = Mathf.FloorToInt(center.y * size);
+                            var sum = Vector3.zero;
+                            for (int j = -3; j <= 3; j++)
+                            for (int i = -3; i <= 3; i++)
+                            {
+                                var c = rgb[(v + j) * size + u + i];
+                                sum += new Vector3(c.r, c.g, c.b);
+                            }
+                            return sum / 49f;
+                        }
+                        float delta = Vector3.Distance(Patch(-.5f), Patch(.5f));
+                        measurements.AppendLine(System.FormattableString.Invariant($"{pose},{eye},{depth:F1},{delta:F2}"));
+                        // Reflection can conceal submerged objects when viewed from air.
+                        // Once underwater a uniform fog colour must not replace both faces.
+                        if (height < 6 && delta < 2f)
+                            misses.AppendLine($"{pose} {eye}, depth {depth}: contrast {delta}.");
+                    }
+                });
+            }
+            if (save)
+                System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Pier.csv"),
+                    measurements.ToString());
+            Assert.That(misses.Length, Is.Zero, misses.ToString());
+        }
+
+        [UnityTest]
         public IEnumerator FixedLightShorelineKeepsTheGravelPathDistinctFromWaterAndTurf()
         {
             var view = CreateFixture(withLightingCycle: true);

@@ -444,6 +444,84 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator GeneratedStreetsCarryThePlayerCapsuleBothWaysWithoutJump()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            foreach (var (width, seed) in new[] { (128, 6401), (128, 1804345571), (192, 2718), (384, 6401) })
+            {
+                var settings = WorldGenerationSettings.CreateSurvivalTerrain(width, 128, width, 16, seed);
+                var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+                var world = preset.GenerateNewWorld();
+                var room = new GameObject("Street collider test");
+                var player = new GameObject("Walking capsule");
+                var meshes = new List<Mesh>();
+                try
+                {
+                    var controller = player.AddComponent<CharacterController>();
+                    BlockiverseInputRig.ConfigureCharacterController(controller);
+                    controller.center += Vector3.up * controller.skinWidth;
+                    controller.enabled = false;
+                    var built = new HashSet<ChunkCoordinate>();
+                    Assert.That(preset.Sites.Trails.Count, Is.GreaterThanOrEqualTo(3));
+                    foreach (var route in preset.Sites.Trails)
+                    foreach (var p in route)
+                    for (int y = -1; y <= 2; y++)
+                    {
+                        var chunk = world.GetChunkCoordinate(p + new BlockPosition(0, y, 0));
+                        if (!built.Add(chunk)) continue;
+                        var data = ChunkMeshBuilder.Build(world, BlockRegistry.Default, chunk);
+                        if (data.Triangles.Count == 0) continue;
+                        var mesh = new Mesh { indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                        meshes.Add(mesh);
+                        mesh.SetVertices(data.Vertices);
+                        mesh.SetTriangles(data.Triangles, 0);
+                        room.AddComponent<MeshCollider>().sharedMesh = mesh;
+                    }
+                    Physics.SyncTransforms();
+                    // Drive the same constrained capsule at 2 m/s without waiting for
+                    // thousands of rendered frames. The XRI flight test covers bindings.
+                    foreach (var route in preset.Sites.Trails)
+                    foreach (int stride in new[] { 1, -1 })
+                    {
+                        int first = stride > 0 ? 0 : route.Length - 1;
+                        var a = route[first];
+                        controller.enabled = false;
+                        player.transform.position = new Vector3(a.X + .5f, a.Y, a.Z + .5f);
+                        controller.enabled = true;
+                        Physics.SyncTransforms();
+                        controller.Move(Vector3.down * .04f);
+                        for (int i = first + stride; i >= 0 && i < route.Length; i += stride)
+                        {
+                            var b = route[i];
+                            var target = new Vector3(b.X + .5f, 0, b.Z + .5f);
+                            for (int frame = 0; frame < 80; frame++)
+                            {
+                                Vector3 delta = target - player.transform.position;
+                                delta.y = 0;
+                                if (delta.sqrMagnitude < .0004f) break;
+                                controller.Move(Vector3.ClampMagnitude(delta, 2f / 72f) + Vector3.down * .03f);
+                            }
+                            var actual = player.transform.position;
+                            target.y = actual.y;
+                            Assert.That(Vector3.Distance(actual, target), Is.LessThan(.04f),
+                                $"Blocked on {width}/{seed} at {a} to {b}, stopped {actual}");
+                            Assert.That(actual.y, Is.InRange(b.Y - 1.05f, b.Y + .15f),
+                                $"Lost support on {width}/{seed} at {a} to {b}, height {actual.y}");
+                            a = b;
+                        }
+                    }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(player);
+                    Object.DestroyImmediate(room);
+                    foreach (var mesh in meshes) Object.DestroyImmediate(mesh);
+                }
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BuiltStairsCrossChunkSeamBothWaysAtWalkAndSprint()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
@@ -2537,6 +2615,27 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     RecordMotion("released", inputRig, pad);
                     Assert.That(Mathf.DeltaAngle(before, rigObject.transform.eulerAngles.y), Is.Zero.Within(.01f));
+                }
+                // With a centered camera rotating around the wrong pivot also passes.
+                // Simulate leaning over a table, then turn in both directions.
+                origin.Camera.transform.localPosition += new Vector3(.26f, 0, .18f);
+                yield return null;
+                foreach (var amount in new[] { TurnAmount.Small, TurnAmount.Medium, TurnAmount.Large })
+                foreach (float sign in new[] { -1f, 1f })
+                {
+                    settings.SmoothAmount = amount;
+                    yield return null;
+                    var eye = origin.Camera.transform.position;
+                    Set(pad.rightStick, Vector2.right * sign);
+                    for (int frame = 0; frame < 6; ++frame)
+                    {
+                        yield return null;
+                        var offset = origin.Camera.transform.position - eye;
+                        Assert.That(Vector3.ProjectOnPlane(offset, Vector3.up).magnitude, Is.LessThan(.001f),
+                            "Turning while leaning must pivot around the tracked head.");
+                    }
+                    Set(pad.rightStick, Vector2.zero);
+                    yield return null;
                 }
             }
             finally

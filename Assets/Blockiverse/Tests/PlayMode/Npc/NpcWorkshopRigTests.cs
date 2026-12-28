@@ -1,7 +1,9 @@
 using System.Collections;
 using Blockiverse.Gameplay;
+using Blockiverse.Networking;
 using Blockiverse.Npc;
 using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -38,6 +40,36 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(bounds.max.z, Is.LessThanOrEqualTo(shape.Forward + half), $"{kind} front LOD {lod}");
                 }
             }
+        }
+
+        [TestCase(NpcKind.Della, false)]
+        [TestCase(NpcKind.Nell, false)]
+        [TestCase(NpcKind.Mara, true)]
+        public void ARecliningBodyReceivesLightFromTheFootEndOfItsActualBed(NpcKind kind, bool roll)
+        {
+            var host = new GameObject("Sleeper light");
+            try
+            {
+                host.AddComponent<WorldTimeClock>();
+                var manager = host.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16, chunkSize: 16, seed: 6401, groundHeight: 4);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                var head = new BlockPosition(6, 4, 8);
+                int step = roll ? -1 : 1;
+                var foot = new BlockPosition(6, 4, 8 + step);
+                world.SetBlock(head, roll ? BlockRegistry.Bedroll : BlockRegistry.WoodenBed);
+                if (!roll) world.SetBlock(foot, BlockRegistry.WoodenBedFoot);
+                manager.InitializeGeneratedWorld(BlockRegistry.CreateDefault(), settings, world, CreativeWorldGenerationPreset.FlatCreative);
+                var view = new NpcView(1, kind, new BlockPosition(5, 4, 8), NpcAction.Sleep, 2, 0, 10, 0, furniture: 2);
+                Assert.That(NpcWorldPresenter.ActorLight(manager, view).y, Is.Zero);
+                world.SetBlock(new BlockPosition(6, 5, 8 + step * 2), BlockRegistry.LumenLamp);
+                var pool = manager.PresentationLight(new BlockPosition(foot.X, 5, foot.Z)).y;
+                Assert.That(Mathf.Abs(pool), Is.GreaterThan(0));
+                Assert.That(Mathf.Abs(NpcWorldPresenter.ActorLight(manager, view).y), Is.GreaterThanOrEqualTo(Mathf.Abs(pool)));
+                world.SetBlock(foot, BlockRegistry.Table);
+                Assert.That(NpcWorldPresenter.ActorLight(manager, view), Is.EqualTo(manager.PresentationLight(view.Feet)));
+            }
+            finally { Object.Destroy(host); }
         }
 
         static IEnumerable ResidentAndWorkerKinds()

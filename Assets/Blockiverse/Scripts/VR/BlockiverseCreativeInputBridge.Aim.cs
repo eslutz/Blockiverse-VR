@@ -21,6 +21,7 @@ namespace Blockiverse.VR
             public readonly Role Role;
             public XRRayInteractor Ray;
             public InteractionAim Aim;
+            public BlockiverseRayDefaults.PointerHit PanelHit;
             public bool Ready;
             public FoodApproach Approach;
             public int HeldSlot;
@@ -39,6 +40,7 @@ namespace Blockiverse.VR
             public void Reset()
             {
                 Aim = default;
+                PanelHit = default;
                 Approach = default;
                 Ready = false;
                 cachedHarvest = default;
@@ -96,6 +98,7 @@ namespace Blockiverse.VR
             hand.Attach(RayFor(role));
             var ray = hand.Ray;
             hand.Aim = default;
+            hand.PanelHit = default;
             hand.Ready = false;
             if (ray == null || !ray.isActiveAndEnabled || inputRig == null ||
                 !inputRig.CanPoint(role)) return;
@@ -118,7 +121,12 @@ namespace Blockiverse.VR
             }
 
             aim.HitPoint = trace.Point;
-            aim.Point = trace.Point ?? path.GetPoint(1f);
+            if (c.OverUi)
+            {
+                hand.PanelHit = sample;
+                aim.HitPoint = sample.TryPanelPoint(ray, out var current) ? current : null;
+            }
+            aim.Point = aim.HitPoint ?? path.GetPoint(1f);
             aim.Decision = UseVerbResolver.Resolve(c);
             if (!hand.Ready) return;
             if (c.PathPreview && (aim.Decision.HasGhost || aim.Decision.Trigger == UseVerb.ApplyTool ||

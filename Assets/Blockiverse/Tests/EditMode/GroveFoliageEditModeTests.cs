@@ -210,6 +210,61 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void EveryGroveStageAndGroundItemKeepsItsLightAtBothDetailLevels(bool cool)
+        {
+            var world = World();
+            var catalog = B.Default.All.Where(d => d.RenderShape is BlockRenderShape.Cross or BlockRenderShape.Decal)
+                .ToArray();
+            Assert.That(catalog.Count(d => d.RenderShape == BlockRenderShape.Cross), Is.EqualTo(27));
+            Assert.That(catalog.Count(d => d.RenderShape == BlockRenderShape.Decal), Is.EqualTo(3));
+            // Space centres at least two cells apart so a rotated blade cannot be
+            // mistaken for its neighbour. Every model has a lamp one cell east.
+            var centres = new Vector2[catalog.Length];
+            for (int i = 0; i < catalog.Length; ++i)
+            {
+                int x = 1 + i % 6 * 2, z = 1 + i / 6 * 3;
+                centres[i] = new Vector2(x + .5f, z + .5f);
+                world.SetBlock(new BlockPosition(x, 3, z), catalog[i].Id, trackChange: false);
+                world.SetBlock(new BlockPosition(x + 1, 3, z), cool ? B.LumenLamp : B.Glowwick, trackChange: false);
+            }
+
+            var root = new GameObject("Grove illuminated catalogue");
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Blockiverse/Materials/BlockiverseChunkAtlas.mat");
+                var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(BlockVisualAtlas.AuthoredAtlasPath);
+                renderer.Configure(world, B.Default, material, -1, atlas, BlockTextureSetIds.Grove);
+                var mesh = root.GetComponentsInChildren<MeshFilter>().Single(f => f.name == "Foliage").sharedMesh;
+                Assert.That(mesh.lodCount, Is.EqualTo(2));
+                var vertices = mesh.vertices;
+                var colors = mesh.colors;
+                var indices = mesh.GetIndices(0);
+                Assert.That(colors.Length, Is.EqualTo(vertices.Length));
+                for (int lod = 0; lod < 2; ++lod)
+                {
+                    // Both draw ranges begin at zero. The reduced range must
+                    // retain a lit primary silhouette for every individual model.
+                    int count = (int)mesh.GetLod(0, lod).indexCount;
+                    Assert.That(count, Is.InRange(3, indices.Length));
+                    for (int i = 0; i < centres.Length; ++i)
+                    {
+                        bool visible = indices.Take(count).Any(index =>
+                        {
+                            var p = vertices[index];
+                            return (new Vector2(p.x, p.z) - centres[i]).sqrMagnitude < .75f * .75f;
+                        });
+                        Assert.That(visible, Is.True, $"{catalog[i].CanonicalId} missing at LOD {lod}");
+                    }
+                }
+                Assert.That(colors.All(c => c.g == 1f && c.a > 0f && c.a < 1f && (c.a < .5f) == cool), Is.True,
+                    "Every vertex must retain direct reach and the correct warm or cool light pool.");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [Test]
         public void WorkerSnapshotsPreserveLightAndGeometryAcrossPackChanges()
         {

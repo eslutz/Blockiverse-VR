@@ -21,6 +21,7 @@ namespace Blockiverse.Gameplay
             Joint.Tail, Joint.Tip, Joint.Head, Joint.LeftHand, Joint.RightHand, Joint.LeftFoot, Joint.RightFoot
         };
 
+        internal readonly NpcKind Kind;
         public readonly Mesh Mesh;
         public readonly Mesh LeftGrip, RightGrip;
         public readonly Vector3[] Pivots;
@@ -35,6 +36,7 @@ namespace Blockiverse.Gameplay
 
         internal NpcRigArt(NpcKind kind, int variant, int lod, FieldModel source)
         {
+            Kind = kind;
             string id = NpcCatalog.Get(kind).Id;
             int style = Mathf.Clamp(variant, 0, kind.AppearanceCount() - 1);
             if (!source || !source.surface || source.levels == null || source.levels.Length != 3)

@@ -415,7 +415,10 @@ namespace Blockiverse.Gameplay
             if (sunLight != null)
             {
                 Vector3 direction = -sunLight.transform.forward;
-                skyMaterial.SetVector(SunDirectionId, direction);
+                // A full moon and the daylight default both have a head-on
+                // light vector. Keep body identity independent of phase.
+                skyMaterial.SetVector(SunDirectionId, new Vector4(direction.x, direction.y, direction.z,
+                    IsMoonPrimary ? 1f : 0f));
                 // Both the procedural veil and actual cloud geometry need the
                 // same apparent direction. Do not change gameplay light levels.
                 Shader.SetGlobalVector(MoonHaloId, new Vector4(direction.x, direction.y, direction.z,

@@ -185,6 +185,8 @@ namespace Blockiverse.Tests.EditMode
                     Assert.That(rig.MotionSound, Is.EqualTo(sound));
                 }
                 Assert.That(strokes, Is.InRange(1, 40), "Only new strokes emit sounds.");
+                if (kind == NpcKind.Sailbill)
+                    Assert.That(strokes, Is.InRange(13, 14), "Repeated escape beats allow a delayed sound to join on the next stroke.");
                 if (kind == NpcKind.Snowkite) Assert.That(glides, Is.Positive);
                 rig.Pose(kind, NpcAction.Rest, 1, 1, false);
                 Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.None));
@@ -197,13 +199,18 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(NpcAction.Graze)]
         public void FrostpadLiftsItsMuzzleThroughThreeHowlsAndSettlesAfterward(NpcAction action)
         {
+            for (int lod = 0; lod < 3; lod++) VerifyHowls(action, lod);
+        }
+
+        static void VerifyHowls(NpcAction action, int lod)
+        {
             var bank = new NpcAmbientCalls();
             var rig = new NpcRig(null);
             var lengths = new HashSet<int>();
             const NpcKind kind = NpcKind.Frostpad;
             try
             {
-                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                rig.SetModel(new NpcRigArt(kind, 0, lod));
                 var head = rig.Skin.bones[(int)NpcRigArt.Joint.Head];
                 var back = rig.Skin.bones[(int)NpcRigArt.Joint.Back];
                 var root = rig.Skin.bones[(int)NpcRigArt.Joint.Root];
@@ -233,9 +240,64 @@ namespace Blockiverse.Tests.EditMode
                     }
                 }
                 Assert.That(lengths.Count, Is.EqualTo(3));
-                for (int i = 0; i < 3; i++)
-                    Assert.That(bank.Get(NpcKind.SiltbackTerrapin, 0, AmbientGesture.Huff, i).samples,
-                        Is.LessThanOrEqualTo(8640));
+            }
+            finally { Object.DestroyImmediate(rig.Root.gameObject); }
+        }
+
+        [Test]
+        public void TerrapinHuffsAreBriefClosedMouthGesturesAtEveryDetail()
+        {
+            var bank = new NpcAmbientCalls();
+            var rig = new NpcRig(null);
+            const NpcKind kind = NpcKind.SiltbackTerrapin;
+            try
+            {
+                for (int lod = 0; lod < 3; lod++)
+                {
+                    rig.SetModel(new NpcRigArt(kind, 0, lod));
+                    var head = rig.Skin.bones[(int)NpcRigArt.Joint.Head];
+                    var jaw = rig.Skin.bones[(int)NpcRigArt.Joint.Jaw];
+                    void Neutral() => rig.Pose(kind, NpcAction.Idle, 1.4f, 1, false);
+                    Neutral();
+                    var level = head.localRotation;
+                    var closed = jaw.localRotation;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var huff = bank.Get(kind, 0, AmbientGesture.Huff, i);
+                        Assert.That(huff.samples, Is.LessThanOrEqualTo(8640));
+                        int peak = huff.envelope.IndexOf('Z') * 480;
+                        Assert.That(peak, Is.GreaterThanOrEqualTo(0));
+                        rig.PerformCall(kind, AmbientGesture.Huff, huff, peak);
+                        Assert.That(Quaternion.Angle(level, head.localRotation), Is.GreaterThan(.5f));
+                        Assert.That(Quaternion.Angle(closed, jaw.localRotation), Is.LessThan(.1f));
+                        Neutral();
+                        Assert.That(Quaternion.Angle(level, head.localRotation), Is.LessThan(.1f));
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(rig.Root.gameObject); }
+        }
+
+        [Test]
+        public void ADetailChangeCannotReplayTheActiveWingStroke()
+        {
+            const NpcKind kind = NpcKind.Sailbill;
+            var rig = new NpcRig(null);
+            try
+            {
+                foreach (int lod in new[] { 0, 1, 2, 1 })
+                {
+                    rig.SetModel(new NpcRigArt(kind, 0, lod));
+                    rig.Pose(kind, NpcAction.Retreat, .01f, 1, true);
+                    Assert.That(rig.StrokeStarted, Is.EqualTo(lod == 0), $"Switched to tier {lod} mid-beat.");
+                    Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.Flap));
+                }
+                rig.Pose(kind, NpcAction.Retreat, .30f, 1, true);
+                Assert.That(rig.StrokeStarted, Is.False);
+                rig.Pose(kind, NpcAction.Retreat, .46f, 1, true);
+                Assert.That(rig.StrokeStarted, Is.True, "The next downstroke must still fire.");
+                rig.Pose(kind, NpcAction.Walk, .52f, 1, true);
+                Assert.That(rig.MotionSound, Is.EqualTo(AmbientGesture.None), "Ordinary paddling stays quiet.");
             }
             finally { Object.DestroyImmediate(rig.Root.gameObject); }
         }
@@ -335,27 +397,30 @@ namespace Blockiverse.Tests.EditMode
                         Assert.That(NpcAmbientCalls.Select(kind, action, false, 0), Is.EqualTo(AmbientGesture.None));
                     Assert.That(NpcAmbientCalls.Select(kind, NpcAction.Stalk, false, 0),
                         Is.EqualTo(AmbientGesture.Call));
-                    rig.SetModel(new NpcRigArt(kind, 0, 0));
-                    var bones = rig.Skin.bones;
-                    void Idle() => rig.Pose(kind, NpcAction.Idle, 1.5f, 1, false);
-                    Idle();
-                    var idle = System.Array.ConvertAll(bones, b => b.localRotation);
-                    for (int i = 0; i < 5; i++)
+                    for (int lod = 0; lod < 3; lod++)
                     {
-                        var call = bank.Get(kind, 0, AmbientGesture.Call, i);
-                        bool moved = false;
-                        for (int sample = 480; sample < call.samples; sample += 480)
+                        rig.SetModel(new NpcRigArt(kind, 0, lod));
+                        var bones = rig.Skin.bones;
+                        void Idle() => rig.Pose(kind, NpcAction.Idle, 1.5f, 1, false);
+                        Idle();
+                        var idle = System.Array.ConvertAll(bones, b => b.localRotation);
+                        for (int i = 0; i < 5; i++)
                         {
-                            rig.PerformCall(kind, AmbientGesture.Call, call, sample);
-                            for (int b = 1; b < bones.Length; b++)
-                                moved |= Quaternion.Angle(idle[b], bones[b].localRotation) > .5f;
-                            Assert.That(bones[0].localRotation, Is.EqualTo(idle[0]));
-                            Idle();
-                            if (moved) break;
+                            var call = bank.Get(kind, 0, AmbientGesture.Call, i);
+                            bool moved = false;
+                            for (int sample = 480; sample < call.samples; sample += 480)
+                            {
+                                rig.PerformCall(kind, AmbientGesture.Call, call, sample);
+                                for (int b = 1; b < bones.Length; b++)
+                                    moved |= Quaternion.Angle(idle[b], bones[b].localRotation) > .5f;
+                                Assert.That(bones[0].localRotation, Is.EqualTo(idle[0]));
+                                Idle();
+                                if (moved) break;
+                            }
+                            Assert.That(moved, Is.True, call.key);
+                            for (int b = 0; b < bones.Length; b++)
+                                Assert.That(bones[b].localRotation, Is.EqualTo(idle[b]), call.key);
                         }
-                        Assert.That(moved, Is.True, call.key);
-                        for (int b = 0; b < bones.Length; b++)
-                            Assert.That(bones[b].localRotation, Is.EqualTo(idle[b]), call.key);
                     }
                 }
                 Assert.That(species, Is.EqualTo(12));

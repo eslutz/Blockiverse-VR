@@ -726,6 +726,74 @@ namespace Blockiverse.Tests.PlayMode
 
 #if UNITY_EDITOR
         [UnityTest]
+        public IEnumerator DigitalHearthMixStaysAudiblePastActorsAndFadesThroughAnOpening()
+        {
+            Time.captureDeltaTime = 0;
+            if (Camera.main == null)
+            {
+                viewer.tag = "MainCamera";
+                viewer.AddComponent<Camera>();
+            }
+            // Measure the frequency of our own signal in the digital listener mix.
+            // Other active sounds cannot satisfy this through their total volume.
+            var ear = Camera.main.transform;
+            int rate = AudioSettings.outputSampleRate;
+            const int size = 4096, cycles = 43;
+            var data = new float[size];
+            var cosine = new float[size];
+            var sine = new float[size];
+            for (int i = 0; i < size; i++)
+            {
+                float angle = 2 * Mathf.PI * cycles * i / size;
+                cosine[i] = Mathf.Cos(angle);
+                sine[i] = Mathf.Sin(angle);
+                data[i] = sine[i] * .08f;
+            }
+            clip = AudioClip.Create("Hearth mixer reference", size, 1, rate, false);
+            Assert.That(clip.SetData(data, 0), Is.True);
+            var audio = host.AddComponent<BlockiverseAudioCuePlayer>();
+            audio.ConfigureClip(BlockiverseAudioCue.CampfireLoop, clip);
+            var target = ear.position + ear.forward * 3f;
+            Assert.That(audio.StartLoopAt(BlockiverseAudioCue.CampfireLoop, target), Is.True);
+            var measured = new float[4];
+            var wall = host.AddComponent<BoxCollider>();
+            wall.enabled = false;
+            wall.gameObject.layer = BlockiverseProject.InteractionLayerIndex;
+            wall.center = ear.position + ear.forward * 1.5f;
+            wall.size = Vector3.one * 1.4f;
+            var actor = NpcContactBody.Attach(host.transform).GetComponent<CapsuleCollider>();
+            actor.radius = .45f;
+            actor.height = 1.8f;
+            actor.transform.position = ear.position + ear.forward * 2.5f;
+            for (int step = 0; step < measured.Length; step++)
+            {
+                actor.enabled = step != 0;
+                wall.enabled = step == 2;
+                Physics.SyncTransforms();
+                yield return new WaitForSecondsRealtime(.65f);
+                // Allow for an empty first buffer and the mixer's asynchronous startup.
+                float deadline = Time.realtimeSinceStartup + 2;
+                do
+                {
+                    yield return null;
+                    AudioListener.GetOutputData(data, 0);
+                    float real = 0, imaginary = 0;
+                    for (int i = 0; i < size; i++)
+                    {
+                        real += data[i] * cosine[i];
+                        imaginary += data[i] * sine[i];
+                    }
+                    measured[step] = 2f * Mathf.Sqrt(real * real + imaginary * imaginary) / size;
+                } while (measured[step] < .0001f && Time.realtimeSinceStartup < deadline);
+                Assert.That(measured[step], Is.GreaterThan(.0001f), $"Silent listener at step {step}.");
+            }
+            TestContext.WriteLine("Hearth tone, clear / actor / wall / reopened: " + string.Join(", ", measured));
+            Assert.That(measured[1] / measured[0], Is.InRange(.9f, 1.1f));
+            Assert.That(measured[2] / measured[0], Is.InRange(.3f, .8f));
+            Assert.That(measured[3] / measured[0], Is.InRange(.9f, 1.1f));
+        }
+
+        [UnityTest]
         public IEnumerator CampfireApproachAndReturnUseOneLinearRolloffAndNoSelfObstruction()
         {
             Time.captureDeltaTime = 0;

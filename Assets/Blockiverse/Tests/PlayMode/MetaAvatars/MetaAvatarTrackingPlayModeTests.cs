@@ -1,4 +1,5 @@
 using Blockiverse.MetaAvatars;
+using Blockiverse.Gameplay;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -68,6 +69,22 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(Vector3.Distance(sdk.headset.position, head.localPosition), Is.LessThan(.0001f));
                 }
                 var equipped = new BlockiverseXriInputControlDelegate(manager);
+                // Only cube grips apply a custom thumb pose. Switching to another
+                // category must leave the SDK in control of the opposite thumb.
+                foreach (var (item, curl, block) in new[] {
+                    ("branchwood_log", .70f, true), ("flint_pickaxe", .84f, false),
+                    ("berry_cluster", .61f, false), ("lumen_lamp", .90f, false),
+                    ("glowwick", .90f, false), ("", 0f, false) })
+                foreach (bool isLeft in new[] { true, false })
+                {
+                    float grip = HeldItemGeometry.FingerCurl(item, out var cube);
+                    Assert.That(cube, Is.EqualTo(block), item);
+                    manager.SetHeldGrip(isLeft, grip);
+                    Assert.That(equipped.GetInputControlState(out var state), Is.True);
+                    Assert.That(state.leftControllerState.handTrigger, Is.EqualTo(isLeft ? curl : 0).Within(.001f), item);
+                    Assert.That(state.rightControllerState.handTrigger, Is.EqualTo(isLeft ? 0 : curl).Within(.001f), item);
+                    manager.SetHeldGrip(isLeft, 0);
+                }
                 manager.SetHeldGrip(true, .63f);
                 Assert.That(equipped.GetInputControlState(out var held), Is.True);
                 Assert.That(held.leftControllerState.handTrigger, Is.EqualTo(.63f).Within(.001f));
@@ -75,7 +92,11 @@ namespace Blockiverse.Tests.PlayMode
                 manager.SetHeldGrip(true, 0);
                 Assert.That(equipped.GetInputControlState(out held), Is.True);
                 Assert.That(held.leftControllerState.handTrigger, Is.Zero);
+                manager.SetHeldGrip(true, HeldItemGeometry.FingerCurl("branchwood_log"));
                 InputState.Change(left.trackingState, 2); // Rotation alone is an incomplete grip.
+                Assert.That(equipped.GetInputControlState(out var lost), Is.True);
+                Assert.That(lost.leftControllerState.handTrigger, Is.Zero);
+                manager.SetHeldGrip(true, 0);
                 Assert.That(tracking.GetRawInputTrackingState(out pose), Is.True);
                 Assert.That(pose.leftControllerActive || pose.leftControllerVisible, Is.False);
                 Assert.That(pose.rightControllerActive, Is.True);

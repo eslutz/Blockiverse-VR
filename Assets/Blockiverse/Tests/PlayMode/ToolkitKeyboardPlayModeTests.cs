@@ -94,10 +94,19 @@ namespace Blockiverse.Tests.PlayMode
         public IEnumerator KeyboardHandoffReleasesScrollCaptureWithoutLosingTheSeed()
         {
             var form = Object.FindAnyObjectByType<NewWorldScreenController>(FindObjectsInactive.Include);
+            // The compact layout fits at normal scale. Limit just the test
+            // viewport so a stuck thumb really could move in either direction.
+            var scroll = seed.GetFirstAncestorOfType<ScrollView>();
+            scroll.style.maxHeight = 240f;
             seed.Focus();
             seed.value = "6401";
             yield return null;
-            var scroll = seed.GetFirstAncestorOfType<ScrollView>();
+            yield return null;
+            Assert.That(scroll.verticalScroller.highValue, Is.GreaterThan(80f));
+            scroll.verticalScroller.value = scroll.verticalScroller.highValue * .5f;
+            yield return null;
+            var offset = scroll.scrollOffset;
+            Assert.That(offset.y, Is.InRange(20f, scroll.verticalScroller.highValue - 20f));
             var slider = scroll.verticalScroller.slider;
             int pointer = PointerId.mousePointerId;
             slider.CapturePointer(pointer);
@@ -106,7 +115,6 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(slider.HasPointerCapture(pointer), Is.False);
             Assert.That(form.AcceptsInput, Is.False);
             form.SetVisible(true, true);
-            var offset = scroll.scrollOffset;
             var more = form.Root.Q<Button>("bv-more");
             int strayClicks = 0;
             void Count(ClickEvent _) => ++strayClicks;
@@ -126,6 +134,20 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(scroll.scrollOffset, Is.EqualTo(offset));
             Assert.That(form.AcceptsInput, Is.True);
+            Assert.That(seed.value, Is.EqualTo("6401"));
+            // A new, deliberate scroll must still work on this same panel.
+            using (var wheel = WheelEvent.GetPooled(new Event
+                   {
+                       type = EventType.ScrollWheel,
+                       mousePosition = scroll.contentViewport.worldBound.center,
+                       delta = Vector2.up
+                   }))
+            {
+                wheel.target = scroll.contentViewport;
+                scroll.contentViewport.SendEvent(wheel);
+            }
+            yield return null;
+            Assert.That(scroll.scrollOffset.y, Is.GreaterThan(offset.y));
             Assert.That(seed.value, Is.EqualTo("6401"));
             slider.CapturePointer(pointer);
             form.SetVisible(false, false);

@@ -787,12 +787,19 @@ namespace Blockiverse.Voxel
         public IEnumerable<BlockChange> SnapshotChanges()
         {
             foreach (var change in changedBlocks.Values) yield return change;
-            foreach (var position in blockStates.Keys)
+            foreach (var cell in SnapshotStateOnlyCells())
+                yield return new BlockChange(cell.Position, cell.Block, cell.Block);
+        }
+
+        // The tail shared by persistence and late join. Reading the value
+        // alongside its key saves a second lookup per generated stateful cell.
+        public IEnumerable<(BlockPosition Position, BlockId Block, int State)> SnapshotStateOnlyCells()
+        {
+            foreach (var pair in blockStates)
             {
-                if (changedBlocks.ContainsKey(position)) continue;
+                if (changedBlocks.ContainsKey(pair.Key)) continue;
                 // UnloadFrontierColumn retains an explicit delta for unloaded cells.
-                var block = GetBlock(position);
-                yield return new BlockChange(position, block, block);
+                yield return (pair.Key, GetBlock(pair.Key), pair.Value);
             }
         }
 

@@ -23,7 +23,9 @@ namespace Blockiverse.Tests.PlayMode
         const BindingFlags Private = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
         static readonly Regex Line = new(@"map (?<look>\S+) terrain renderers (?<n>\d+) draws (?<draws>\d+) triangles (?<tris>\d+) .*eye target (?<eye>.*)$");
 
-        [UnityTest, Timeout(240000)]
+        // Use the same route and assertions in an opt-in replay. The desktop profiler
+        // changes timings, so these traces identify owners, never Quest frame rates.
+        [UnityTest, Timeout(900000)]
         public IEnumerator FinalReviewModesExercisePairedSunAndActualWaterDeck([Values(false, true)] bool comparison)
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
@@ -35,19 +37,29 @@ namespace Blockiverse.Tests.PlayMode
             Set("automatic", !comparison);
             Set("integrated", !comparison);
             Set("scenarios", !comparison);
-            Set("scenarioSeconds", 3);
-            Set("receiptPath", System.IO.Path.Combine(Application.temporaryCachePath, "w56-validation.json"));
+            var capture = !comparison && System.Environment.GetEnvironmentVariable("BLOCKIVERSE_ROUTE_ALLOCATIONS") == "1";
+            using var probe = capture ? new RouteAllocationProbe() : null;
+            Set("scenarioSeconds", capture ? 45 : 3);
+            Set("receiptPath", capture ? "TestResults/Unity/RouteProfile/desktop.json" :
+                System.IO.Path.Combine(Application.temporaryCachePath, "w56-validation.json"));
             try
             {
                 var report = Get(route, "report");
-                float deadline = Time.realtimeSinceStartup + 210;
+                if (capture) report.GetType().GetField("profileStages").SetValue(report, true);
+                float deadline = Time.realtimeSinceStartup + (capture ? 855 : 210);
                 while (Time.realtimeSinceStartup < deadline && (string)Get(report, "status") != "complete")
                 {
                     if (((string)Get(report, "status"))?.StartsWith("failed") == true) break;
-                    if (Get(route, "active") != null) System.Threading.Thread.Sleep(10);
+                    var current = Get(route, "active");
+                    if (capture) probe.Sample(current == null ? null : (string)Get(current, "name"));
+                    // Keep desktop replay within the same per-leg sample budget even
+                    // when the Editor runs uncapped between profiler windows.
+                    if (current != null) System.Threading.Thread.Sleep(10);
                     yield return null;
                 }
                 Assert.That(Get(report, "status"), Is.EqualTo("complete"));
+                probe?.Summarize();
+                if (capture) Assert.That(probe.Allocations, Is.Positive, "The profiler did not record allocation samples.");
                 var legs = ((IList)Get(report, "legs")).Cast<object>().ToArray();
                 var expected = comparison ? new[] { "camp-hard", "camp-soft", "shore-soft", "shore-hard" } :
                     BlockiverseReviewRoute.Scenarios.Take(9).Concat(new[] { "lodge", "shoreline", "pack-open" }).ToArray();
@@ -189,6 +201,15 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(durations.Length, Is.EqualTo(markerNames.Length));
             Assert.That(durations.Any(ms => ms > 0f), Is.True, "Capture the other active Unity player loop phases.");
             int sample = (int)peak.GetType().GetField("sample").GetValue(peak);
+            foreach (string key in new[] { "PreLateUpdate.EndGraphicsJobsAfterScriptUpdate",
+                "PostLateUpdate.PlayerSendFrameStarted", "Blockiverse.WorldSession.StartAutoSave" })
+            {
+                int index = System.Array.IndexOf(markerNames, key);
+                Assert.That(names.Count(n => n == key), Is.EqualTo(1));
+                float value = float.Parse(lines[sample + 1].Split(',')[System.Array.IndexOf(names, key)],
+                    System.Globalization.CultureInfo.InvariantCulture);
+                Assert.That(value, Is.EqualTo(index < 0 ? -1f : durations[index]).Within(.001f), key);
+            }
             int loop = System.Array.IndexOf(names, "PlayerLoop");
             var times = lines.Skip(1).Select(l => float.Parse(l.Split(',')[loop], System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             Assert.That(times[sample], Is.EqualTo(times.Max()));

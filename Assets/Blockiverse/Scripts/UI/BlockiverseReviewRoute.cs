@@ -183,7 +183,18 @@ namespace Blockiverse.UI
                 (ProfilerCategory.Render, "Triangles Count")
             };
             readonly ProfilerRecorder[] countRecorders = new ProfilerRecorder[CountNames.Length];
-            readonly float[] rows = new float[8192 * (Extra.Length + Names.Length)];
+            // Preserve the frame-start and autosave windows even if a larger,
+            // unrelated stall owns the one slowestLoop snapshot for a leg.
+            // Reuse the existing recorders and keep their nested timings separate.
+            static readonly string[] WindowNames =
+            {
+                "PreLateUpdate.EndGraphicsJobsAfterScriptUpdate",
+                "PostLateUpdate.PlayerSendFrameStarted",
+                "Blockiverse.WorldSession.StartAutoSave"
+            };
+            static readonly int Width = Extra.Length + Names.Length + WindowNames.Length;
+            readonly int[] windowIndices = new int[WindowNames.Length];
+            readonly float[] rows = new float[8192 * Width];
             readonly string[] legNames = new string[8192];
             int row, buffered;
             readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
@@ -251,6 +262,8 @@ namespace Blockiverse.UI
                     loopCounters.Add(recorder);
                 }
                 loopNames = names.ToArray();
+                for (int i = 0; i < WindowNames.Length; ++i)
+                    windowIndices[i] = Array.IndexOf(loopNames, WindowNames[i]);
             }
 
             public IEnumerator ChooseWay()
@@ -317,7 +330,7 @@ namespace Blockiverse.UI
             public void Row(float[] extra)
             {
                 if (buffered + row >= legNames.Length) throw new InvalidOperationException("Frame trace capacity exceeded.");
-                int width = Extra.Length + Names.Length, at = (buffered + row++) * width;
+                int at = (buffered + row++) * Width;
                 Array.Copy(extra, 0, rows, at, Extra.Length - countRecorders.Length);
                 for (int i = 0; i < countRecorders.Length; i++)
                 {
@@ -327,6 +340,9 @@ namespace Blockiverse.UI
                 }
                 for (int i = 0; i < counters.Length; i++)
                     rows[at + Extra.Length + i] = counters[i].Valid ? counters[i].LastValue * 1e-6f : 0;
+                for (int i = 0; i < windowIndices.Length; ++i)
+                    rows[at + Extra.Length + Names.Length + i] = windowIndices[i] < 0
+                        ? -1 : loopCounters[windowIndices[i]].LastValue * 1e-6f;
                 float ms = rows[at + Extra.Length + LoopIndex];
                 if (ms <= Peak.ms) return;
                 Peak.sample = row - 1;
@@ -350,8 +366,9 @@ namespace Blockiverse.UI
                 if (buffered == 0) return;
                 using var file = new StreamWriter(path, append: true);
                 var number = new char[48];
-                if (file.BaseStream.Position == 0) file.WriteLine("leg," + string.Join(",", Extra) + "," + string.Join(",", Names));
-                int width = Extra.Length + Names.Length;
+                if (file.BaseStream.Position == 0)
+                    file.WriteLine("leg," + string.Join(",", Extra) + "," + string.Join(",", Names) + "," + string.Join(",", WindowNames));
+                int width = Width;
                 for (int i = 0; i < buffered; i++)
                 {
                     file.Write(legNames[i]);
