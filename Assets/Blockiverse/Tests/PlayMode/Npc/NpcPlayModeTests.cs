@@ -21,6 +21,16 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class NpcFieldSoundTests
     {
+        // A preceding Boot fixture can leave the title menu publishing a paused
+        // world every frame. These tests own their emitters and need a running
+        // scene even when executed immediately after that fixture.
+        [UnitySetUp]
+        public IEnumerator PrepareFieldScene()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            Assert.That(BlockiverseRuntimeState.WorldRunning, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator SolidActorsStopWalkingPointingAndLandingAndRecycleCleanly()
         {
@@ -139,7 +149,7 @@ namespace Blockiverse.Tests.PlayMode
                 float until = Time.realtimeSinceStartup + 5f;
                 while (!voice.clip && Time.realtimeSinceStartup < until) yield return null;
                 Assert.That(voice.clip, Is.Not.Null);
-                Assert.That(voice.clip.name, Does.Match("^chimehorn_[012]$"));
+                Assert.That(voice.clip.name, Does.Match("^chimehorn_[0-4]$"));
                 mix.React(View(NpcAction.Warn), Vector3.forward);
                 Assert.That(mix.AmbientCount, Is.Zero);
                 var warning = owner.GetComponentsInChildren<AudioSource>().Single(v => v.priority == 16);

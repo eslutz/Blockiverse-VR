@@ -30,7 +30,37 @@ namespace Blockiverse.Gameplay
     public sealed class NpcAmbientCalls
     {
         [Serializable] sealed class Bank { public NpcCall[] rows = null; }
-        const int Takes = 3;
+        public const int AnimalTakes = 5, HumanTakes = 3;
+
+        // Keep the resident auditions available for authoring. The held bank
+        // cannot trigger in play. Dialogue, work audio and warnings are separate.
+        public static bool Enabled(NpcKind kind) => kind.Animal();
+
+        // The last two choices survive the refill. All animals sharing a
+        // recording set share one deck, including birds' common wing strokes.
+        public struct TakeDeck
+        {
+            int remaining, last, penultimate;
+
+            public int Draw(int roll)
+            {
+                if (remaining == 0) remaining = (1 << AnimalTakes) - 1;
+                int choices = remaining & ~(last | penultimate);
+                int count = 0;
+                for (int mask = choices; mask != 0; mask &= mask - 1) count++;
+                int ordinal = roll % count;
+                for (int i = 0; i < AnimalTakes; i++)
+                {
+                    int bit = 1 << i;
+                    if ((choices & bit) == 0 || ordinal-- != 0) continue;
+                    remaining &= ~bit;
+                    penultimate = last;
+                    last = bit;
+                    return i;
+                }
+                throw new InvalidOperationException("Invalid animal take roll.");
+            }
+        }
         readonly Dictionary<string, NpcCall> index = new(StringComparer.Ordinal);
         readonly Dictionary<(NpcKind, AmbientGesture, int), NpcCall[]> sets = new();
         public int Count => index.Count;
@@ -78,7 +108,8 @@ namespace Blockiverse.Gameplay
         public NpcCall Get(NpcKind kind, int variant, AmbientGesture gesture, int take)
         {
             bool animal = kind.Animal();
-            if (gesture == AmbientGesture.None || kind.Hostile() || take < 0 || take >= Takes) return null;
+            int takes = animal ? AnimalTakes : HumanTakes;
+            if (gesture == AmbientGesture.None || kind.Hostile() || take < 0 || take >= takes) return null;
             if (animal && gesture != AnimalGesture(kind) &&
                 !(gesture == AmbientGesture.Breathe && kind.Motion() == NpcMotion.Walk && kind != NpcKind.GloamSnail) &&
                 !(gesture == AmbientGesture.Huff && kind == NpcKind.SiltbackTerrapin) &&
@@ -88,7 +119,7 @@ namespace Blockiverse.Gameplay
             var id = (animal ? kind : NpcKind.Nell, gesture, profile);
             if (!sets.TryGetValue(id, out var calls))
             {
-                calls = new NpcCall[Takes];
+                calls = new NpcCall[takes];
                 string name = gesture switch
                 {
                     AmbientGesture.Breathe => "breath",
@@ -96,7 +127,7 @@ namespace Blockiverse.Gameplay
                     AmbientGesture.Flap => "flap",
                     _ => animal ? NpcCatalog.Get(kind).Id : gesture.ToString().ToLowerInvariant() + "_" + profile
                 };
-                for (int i = 0; i < Takes; i++) index.TryGetValue(name + "_" + i, out calls[i]);
+                for (int i = 0; i < takes; i++) index.TryGetValue(name + "_" + i, out calls[i]);
                 sets.Add(id, calls);
             }
             return calls[take];

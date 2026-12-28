@@ -1,6 +1,6 @@
 """Build animation timing from mastered WAVs and check every recording's provenance.
 The WAVs are the source assets. Never overwrite them when rebuilding the timing index.
-Use --check to audit the committed bank, or --reel <path.wav> to audition all clips.
+Use --check to audit the committed bank, or --reel <path.wav> to audition the wildlife.
 """
 import argparse
 import hashlib
@@ -28,7 +28,7 @@ REACT = ("ponder", "query", "sigh", "cough", "sneeze", "laugh", "giggle",
 
 def listing():
     for cue in ANIMALS:
-        for take in range(3):
+        for take in range(5):
             yield f"{cue}_{take}"
     for voice in range(6):
         for gesture in REACT:
@@ -125,6 +125,13 @@ def main():
         save(CUES.with_suffix(".json.meta"),metadata(CUES.name,"Text"))
     sources = json.loads(SOURCES.read_bytes())
     assert set(sources) == {name + ".wav" for name in listing()}
+    for cue in ANIMALS:
+        # Both additional variations must have credited, independent recordings.
+        additions = [sources[f"{cue}_{take}.wav"] for take in (3, 4)]
+        assert all(s["license"] == "CC0-1.0" for s in additions), cue
+        assert len({s["url"] for s in additions}) == 2, cue
+        reviewed = {sources[f"{cue}_{take}.wav"]["url"] for take in range(3)}
+        assert all(s["url"] not in reviewed for s in additions), cue
     for name in listing():
         path = BANK/(name+".wav")
         if mode.bake:
@@ -133,7 +140,7 @@ def main():
         output.append(describe(name,wav))
         check_source(path, sources[path.name], output[-1]["sha256"])
         assert metadata(name,"Audio").splitlines()[1] in path.with_suffix(".wav.meta").read_bytes()
-        if mode.reel:
+        if mode.reel and name.rsplit("_", 1)[0] in ANIMALS:
             with wave.open(io.BytesIO(wav)) as reader:
                 takes.append(reader.readframes(reader.getnframes()))
     doc = dict(source="scripts/audio/village-calls-sources.json",

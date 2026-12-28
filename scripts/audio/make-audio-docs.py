@@ -206,7 +206,7 @@ def main():
             role = root.replace("_", " ").title() + " · water movement"
         elif root[-1].isdigit():
             name, profile = root.rsplit("_", 1)
-            role = f"Human {name}, voice {profile}"
+            role = f"Human {name}, voice {profile} (on hold)"
         else:
             role = root.replace("_", " ").title() + " activity"
         seconds = row["samples"] / village["rate"]

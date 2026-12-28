@@ -295,6 +295,9 @@ None. `water_scoop` was the last deferred cue and now ships â€” see Â§5.
 | Thunder | Global 2D playback with delay and volume based on strike distance. |
 | Resident speech | Mono at the current head position. Linear rolloff from 2.7 to 10 m. Keep the shared caption available with dialogue muted. |
 | Field encounters | Mono at the actor, linear from 1.5 m to the trigger range. Warnings reach 22 m, work 12 m, ordinary calls 17 m and animal footfalls 10 m. |
+| Wildlife | Rotate through all five takes in a shuffled set and exclude the previous two when reshuffling. Activity changes and idle calls share the same set. Conspecifics share a cooldown. |
+| Swimming and flight | Start nearby movement sounds on the corresponding stroke within 10 m. Birds can call separately. No flaps during glides. Allow a terrapin to huff ashore. |
+| Ambient reactions | Limit incidental playback to two emitters with at most one for movement. Human trials are on hold. Retain the normal conversation and work cues. |
 | Campfire/torch | Spatial loop or periodic one-shot with strict voice limits. |
 
 Use the shared Unity 3D source configuration with zero Doppler. Preserve two of six field emitters for warnings. A warning can replace a lower-priority field sound when the pool fills. Prefer warnings at Unity priority 16, speech at 25, ordinary world sources at 128, field reactions at 155 and animal steps at 185.

@@ -29,6 +29,26 @@
     "title": "Pig - Grunt 5 (deep) - 96kHz.wav by JarredGibb",
     "url": "https://freesound.org/people/JarredGibb/sounds/233173/"
   },
+  "brambleback_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/233/233169_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Extracted 0.010–0.790 s of pig grunt from HQ preview, mono mixdown, 24 kHz resampling, 65–7400 Hz bandpass. 18 ms / 52 ms cosine fades, +8.10 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "8e0bc3fd14692c72bcb7419416845fb96aa4045ec54ed5cdafc59ca67ac43504",
+    "title": "Pig - Grunt 1 - 96kHz.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/233169/"
+  },
+  "brambleback_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/233/233170_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Extracted 0.005–0.924 s of pig grunt from HQ preview, mono mixdown, 24 kHz resampling, 65–7400 Hz bandpass. 18 ms / 52 ms cosine fades, +2.55 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "ab32b5124c72e49864c1255aa3b11922f5b302915db78bb9b36f744bbd555ba0",
+    "title": "Pig - Grunt 2 - 96kHz.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/233170/"
+  },
   "breath_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/461/461839_9681913-hq.mp3",
     "author": "15GPanskaCepelak_Adam",
@@ -59,6 +79,26 @@
     "title": "2-1 dog breathing- sleeping.wav by 15GPanskaCepelak_Adam",
     "url": "https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/"
   },
+  "breath_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/766/766729_5287430-hq.mp3",
+    "author": "Sadiquecat",
+    "edits": "Extracted 142.850–144.790 s of sleeping cat breath from HQ preview, mono mixdown, 24 kHz resampling, 225–5200 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +30.98 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "05d5c1baa2aa1afd70d3ac136a554b3960c7189a40abdf29cd5065243d5be03e",
+    "title": "Sleepy cat breathing by Sadiquecat",
+    "url": "https://freesound.org/people/Sadiquecat/sounds/766729/"
+  },
+  "breath_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/624/624342_13582756-hq.mp3",
+    "author": "wwstudioswastaken",
+    "edits": "Extracted 0.314–1.831 s of sleeping pig breath from HQ preview, mono mixdown, 24 kHz resampling, 225–5200 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +8.96 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "864ec45eb284c0e614e8840df5cae146b9b0d00205273566f2f79dacc40b8176",
+    "title": "sleeping_pig_05.flac by wwstudioswastaken",
+    "url": "https://freesound.org/people/wwstudioswastaken/sounds/624342/"
+  },
   "chimehorn_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/700/700378_13818935-hq.mp3",
     "author": "manofham",
@@ -88,6 +128,26 @@
     "sha256": "3edd9bb0c0efd6727c97f7ed30acd7ddd1fb80ac4724b7eadbccc46a71ab139e",
     "title": "Moo 3 - Moo Moo the Cow by manofham",
     "url": "https://freesound.org/people/manofham/sounds/700380/"
+  },
+  "chimehorn_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/233/233130_4056007-hq.mp3",
+    "author": "JarredGibb",
+    "edits": "Extracted 0.775–2.716 s of cattle lowing from HQ preview, mono mixdown, 24 kHz resampling, 72–7900 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, -11.99 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "8fdb61d48f60f0fd6d61043a480e623ff6381dcecf7151d3d6fbc07616e94940",
+    "title": "Cow - Moo 1 - 96kHz.wav by JarredGibb",
+    "url": "https://freesound.org/people/JarredGibb/sounds/233130/"
+  },
+  "chimehorn_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/513/513565_2898771-hq.mp3",
+    "author": "spurioustransients",
+    "edits": "Extracted 3.230–4.934 s of cattle lowing from HQ preview, mono mixdown, 24 kHz resampling, 72–7900 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, +13.15 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "4f33ded6b5f93a087e7854d70317dacb8799f14765c2500728c7e59023ea1211",
+    "title": "Cow moo #8 by spurioustransients",
+    "url": "https://freesound.org/people/spurioustransients/sounds/513565/"
   },
   "cough_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/767/767045_15764451-hq.mp3",
@@ -317,6 +377,26 @@
     "title": "lake swimming by dawidwmika",
     "url": "https://freesound.org/people/dawidwmika/sounds/372518/"
   },
+  "duskfin_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/316/316590_2291325-hq.mp3",
+    "author": "EpicWizard",
+    "edits": "Excerpt 0.075–0.635 s at 1.110× speed. Mono 24000 Hz, 160–4100 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "f69a5d9ef8c9985d6289067a9c049798097b4a3b2b17c2f573e314f2892b43fa",
+    "title": "Water_Paddle_med_003.wav by EpicWizard",
+    "url": "https://freesound.org/people/EpicWizard/sounds/316590/"
+  },
+  "duskfin_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/568/568819_97550-hq.mp3",
+    "author": "TRP",
+    "edits": "Excerpt 23.135–23.685 s at 1.060× speed. Mono 24000 Hz, 155–3800 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "f2a1a7e3919e7f024cb970f0f9d9284c978999670053ce3b77d51fc5ab727315",
+    "title": "200906 Water waves lapping, lake, gentle, close, PEC 9am.flac by TRP",
+    "url": "https://freesound.org/people/TRP/sounds/568819/"
+  },
   "flap_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/479/479605_2524442-hq.mp3",
     "author": "craigsmith",
@@ -347,6 +427,26 @@
     "title": "R21-40b-Bird Wings Flapping.wav by craigsmith",
     "url": "https://freesound.org/people/craigsmith/sounds/479605/"
   },
+  "flap_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/414/414671_6651484-hq.mp3",
+    "author": "zouzmusic",
+    "edits": "Extracted 0.011–0.335 s from HQ preview at 1.040× speed. Mono 24 kHz resampling, 170–4100 Hz bandpass, 13 and 56 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "97eaeaf39bd846a3e17f937229fe254016aa90ef5f267558fa6a7acd2fdcbaed",
+    "title": "short pigeon wing flap by zouzmusic",
+    "url": "https://freesound.org/people/zouzmusic/sounds/414671/"
+  },
+  "flap_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/832/832945_9616576-hq.mp3",
+    "author": "IENBA",
+    "edits": "Extracted 11.202–11.590 s from HQ preview at 1.140× speed. Mono 24 kHz resampling, 132–4650 Hz bandpass, 17 and 47 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "b4fa1dd598d3345ef213daedcac95f1f01ca54e311b7a5a0ed8e6ae13ba33dca",
+    "title": "Bird Wings by IENBA",
+    "url": "https://freesound.org/people/IENBA/sounds/832945/"
+  },
   "frostpad_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/664/664629_12458758-hq.mp3",
     "author": "ilmari_freesound",
@@ -376,6 +476,26 @@
     "sha256": "0a40cbb40c8f8b9f5ecbfd38acdee9bb9b440f4847adb8941055f5eb3928b673",
     "title": "2022-12-14-luca-pre-walk-zoom-h5-mic-009.wav by ilmari_freesound",
     "url": "https://freesound.org/people/ilmari_freesound/sounds/664638/"
+  },
+  "frostpad_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/518/518566_6767177-hq.mp3",
+    "author": "Latranz",
+    "edits": "Extracted 0.113–1.994 s of gentle dog howl from HQ preview, mono mixdown, 24 kHz resampling, 184–8200 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, -12.05 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "c4d6dee0661955dcf5fa899dc32d769f7aa68ea155ba488085717750bc08656c",
+    "title": "Dog Howl by Latranz",
+    "url": "https://freesound.org/people/Latranz/sounds/518566/"
+  },
+  "frostpad_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/546/546948_266678-hq.mp3",
+    "author": "timsc",
+    "edits": "Extracted 1.916–2.674 s of fox barking gently from HQ preview, mono mixdown, 24 kHz resampling, 184–8200 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, +0.17 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "6b825bd87af8198c0c8c21a08e84bd6306b6d3ce1e9b695912849d4894e68cb3",
+    "title": "urban fox call by timsc",
+    "url": "https://freesound.org/people/timsc/sounds/546948/"
   },
   "giggle_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/463/463814_8472935-hq.mp3",
@@ -605,6 +725,26 @@
     "title": "lake swimming by dawidwmika",
     "url": "https://freesound.org/people/dawidwmika/sounds/372518/"
   },
+  "glass_minnow_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/316/316594_2291325-hq.mp3",
+    "author": "EpicWizard",
+    "edits": "Excerpt 0.540–0.910 s at 1.360× speed. Mono 24000 Hz, 245–4900 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "af9cca43ea6837026d9837a4e0e06c81fc7c4c2da50b5f3cc557c98ff311c20a",
+    "title": "Water_Paddle_med_007.wav by EpicWizard",
+    "url": "https://freesound.org/people/EpicWizard/sounds/316594/"
+  },
+  "glass_minnow_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/435/435055_6625411-hq.mp3",
+    "author": "JazzyBay",
+    "edits": "Excerpt 0.330–0.650 s at 1.280× speed. Mono 24000 Hz, 265–4400 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "9d577aa11e845897226383d6dd722089565b11432ed12ca06909a792a326889a",
+    "title": "Creek Swimming.mp3 by JazzyBay",
+    "url": "https://freesound.org/people/JazzyBay/sounds/435055/"
+  },
   "gloam_snail_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/783/783807_12896641-hq.mp3",
     "author": "roisin.gleeson",
@@ -634,6 +774,26 @@
     "sha256": "27f3183743f081011e9fafd261e88d9ef80933d21a143f791c0992de01e02d54",
     "title": "Gentle_water_movements_MONO_v02 by roisin.gleeson",
     "url": "https://freesound.org/people/roisin.gleeson/sounds/783807/"
+  },
+  "gloam_snail_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/805/805676_1738686-hq.mp3",
+    "author": "giddster",
+    "edits": "Excerpt 21.000–21.400 s at 1.040× speed. Mono 24000 Hz, 160–4300 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "ee3180e1d1626368cdab5fd61b10c3478220d50bbd6046dab01d19efbed8b989",
+    "title": "Tiny swimstrokes by giddster",
+    "url": "https://freesound.org/people/giddster/sounds/805676/"
+  },
+  "gloam_snail_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/390/390391_6673115-hq.mp3",
+    "author": "N-RAZM",
+    "edits": "Excerpt 8.275–8.621 s at 0.970× speed. Mono 24000 Hz, 195–4340 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "94cb3d607d53875ff6c8614255b0a45407c571761315473493b43d306d5c63ac",
+    "title": "Small_Splashes.wav by N-RAZM",
+    "url": "https://freesound.org/people/N-RAZM/sounds/390391/"
   },
   "greet_0_0.wav": {
     "author": "Blockiverse",
@@ -1205,6 +1365,26 @@
     "title": "Goat bleating by papimre",
     "url": "https://freesound.org/people/papimre/sounds/842964/"
   },
+  "ironcrest_ibex_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/777/777755_15895934-hq.mp3",
+    "author": "TheKingOfGeeks360",
+    "edits": "Extracted 0.000–0.836 s of goat bleat from HQ preview, mono mixdown, 24 kHz resampling, 146–9300 Hz bandpass. 6 ms / 52 ms cosine fades, +1.07 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "cb10e29bda9a8766c4d3f16475dacd9fdd5b2592b9db3e36c4842cd781f3b7d3",
+    "title": "Goats - Goat Bleat; Close Perspective by TheKingOfGeeks360",
+    "url": "https://freesound.org/people/TheKingOfGeeks360/sounds/777755/"
+  },
+  "ironcrest_ibex_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/722/722658_3200333-hq.mp3",
+    "author": "aisselles",
+    "edits": "Extracted 3.437–4.220 s of goat bleat from HQ preview, mono mixdown, 24 kHz resampling, 146–9300 Hz bandpass. 18 ms / 52 ms cosine fades, +13.72 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "7e338257a1871eb506feb29763c866764725806fff0d8af11a5826e22bb11616",
+    "title": "Bleating Goat by aisselles",
+    "url": "https://freesound.org/people/aisselles/sounds/722658/"
+  },
   "kelpback_ray_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/372/372518_6941033-hq.mp3",
     "author": "dawidwmika",
@@ -1235,6 +1415,26 @@
     "title": "lake swimming by dawidwmika",
     "url": "https://freesound.org/people/dawidwmika/sounds/372518/"
   },
+  "kelpback_ray_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/568/568819_97550-hq.mp3",
+    "author": "TRP",
+    "edits": "Excerpt 11.030–11.750 s at 0.910× speed. Mono 24000 Hz, 140–3450 Hz bandpass, 44 ms in and 119 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "ce01a31ccb271bee7a453adcc3ccdaeab9180b232407fd268803cb07456825c3",
+    "title": "200906 Water waves lapping, lake, gentle, close, PEC 9am.flac by TRP",
+    "url": "https://freesound.org/people/TRP/sounds/568819/"
+  },
+  "kelpback_ray_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/503/503208_2977885-hq.mp3",
+    "author": "Danjocross",
+    "edits": "Excerpt 19.560–20.250 s at 0.860× speed. Mono 24000 Hz, 160–3610 Hz bandpass, 43 ms in and 120 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "d0f295ffb57cb4f1c55e41c6aacab3d33d08f3eb5dc54a9379856f926a98de6e",
+    "title": "Paddling a Kayak.wav by Danjocross",
+    "url": "https://freesound.org/people/Danjocross/sounds/503208/"
+  },
   "lantern_swift_0.wav": {
     "author": "Blockiverse",
     "edits": "Seeded original master retained from a6517d2e, scripts/audio/ambient_calls.py.",
@@ -1261,6 +1461,26 @@
     "sha256": "1609d0bcf3a591c8ddc2a9833f8ddc9f0095fc052b2747560596cdb6e5318633",
     "title": "Original lantern swift take",
     "url": "../../LICENSE.md"
+  },
+  "lantern_swift_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/181/181132_3153523-hq.mp3",
+    "author": "keweldog",
+    "edits": "Extracted 12.110–12.490 s from HQ preview at 1.280× speed. Mono 24 kHz resampling, 2010–7300 Hz bandpass, 10 and 34 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "19346ee5a202173a702a9887f24117f533f479ee8ca4f2ddbe1e5e2bb3a1ab2e",
+    "title": "bird chirps.wav by keweldog",
+    "url": "https://freesound.org/people/keweldog/sounds/181132/"
+  },
+  "lantern_swift_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/465/465889_9786444-hq.mp3",
+    "author": "JPBILLINGSLEYJR",
+    "edits": "Extracted 2.025–2.456 s from HQ preview at 0.710× speed. Mono 24 kHz resampling, 2600–6450 Hz bandpass, 20 and 45 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "2cbdf22f4d8df781ff543c8dee620c407124430b33f37af0a9e76e66cc1e065c",
+    "title": "Chipping sparrow by JPBILLINGSLEYJR",
+    "url": "https://freesound.org/people/JPBILLINGSLEYJR/sounds/465889/"
   },
   "laugh_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/611/611480_7864610-hq.mp3",
@@ -1487,6 +1707,26 @@
     "title": "Original mossback hare take",
     "url": "../../LICENSE.md"
   },
+  "mossback_hare_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/372/372075_4521595-hq.mp3",
+    "author": "kessir",
+    "edits": "Extracted 20.320–21.360 s of rabbit oinks from HQ preview, mono mixdown, 24 kHz resampling, 300–9000 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +0.84 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "da5011b91cf5538969b9ae69a33635e8ce45e2e0bf1c9336b80e96777c7f0f26",
+    "title": "Rabbit oinks and squeaks by kessir",
+    "url": "https://freesound.org/people/kessir/sounds/372075/"
+  },
+  "mossback_hare_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/430/430055_4298084-hq.mp3",
+    "author": "BeeProductive",
+    "edits": "Extracted 1.069–2.053 s of guinea pig squeaks for hare chatter from HQ preview, mono mixdown, 24 kHz resampling, 300–9000 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +5.69 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "7df9cfb35e83ee65f1bce583819f9084949a051c5f3398454e50b68e9f5192c6",
+    "title": "Guinea pig.wav by BeeProductive",
+    "url": "https://freesound.org/people/BeeProductive/sounds/430055/"
+  },
   "ponder_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/469/469603_2927958-hq.mp3",
     "author": "bolkmar",
@@ -1693,6 +1933,26 @@
     "sha256": "9bf49307eb741e52bc9d280fedefa5caba14481e767fd707a7f860f6bb5f2a29",
     "title": "Original quartzwing moth take",
     "url": "../../LICENSE.md"
+  },
+  "quartzwing_moth_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/693/693457_5524115-hq.mp3",
+    "author": "HYPERBLOODHELL",
+    "edits": "Extracted 1.909–2.530 s from HQ preview at 1.080× speed. Mono 24 kHz resampling, 193–3540 Hz bandpass, 31 and 66 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "5f09bf8e59c58ff9291996cc2e5b2fc2c23fd86a5d2599e4f5bbb8911ad0a908",
+    "title": "moth1.wav by HYPERBLOODHELL",
+    "url": "https://freesound.org/people/HYPERBLOODHELL/sounds/693457/"
+  },
+  "quartzwing_moth_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/482/482733_2161107-hq.mp3",
+    "author": "kalhan",
+    "edits": "Extracted 16.260–16.860 s from HQ preview at 0.940× speed. Mono 24 kHz resampling, 315–2320 Hz bandpass, 32 and 58 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "8980c1f4c8e424dc712e84de0b645509da87834934a98cb83dfcf82a7afcc706",
+    "title": "Insect Superfast Wing Flap by kalhan",
+    "url": "https://freesound.org/people/kalhan/sounds/482733/"
   },
   "query_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/469/469605_2927958-hq.mp3",
@@ -1904,6 +2164,26 @@
     "title": "insect_bee_fly_buzz.wav by bajko",
     "url": "https://freesound.org/people/bajko/sounds/328398/"
   },
+  "reedwing_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/852/852878_3557494-hq.mp3",
+    "author": "fran_marenco",
+    "edits": "Extracted 79.027–79.982 s from HQ preview at 1.270× speed. Mono 24 kHz resampling, 320–4800 Hz bandpass, 48 and 65 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "ae4b11abc71c7c224b729f6a89b9da26fed8eba972b4c72b77f3516008d7c8cb",
+    "title": "Bee, flying insect by fran_marenco",
+    "url": "https://freesound.org/people/fran_marenco/sounds/852878/"
+  },
+  "reedwing_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/443/443047_1196472-hq.mp3",
+    "author": "Mafon2",
+    "edits": "Extracted 3.567–4.425 s from HQ preview at 1.110× speed. Mono 24 kHz resampling, 490–4600 Hz bandpass, 45 and 67 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "9e0a34338e568f4a078e83ce0ad04ff2536cfabe8cb1cecd397315573b0fb0c2",
+    "title": "Flies buzzing by Mafon2",
+    "url": "https://freesound.org/people/Mafon2/sounds/443047/"
+  },
   "ribbonfin_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/372/372518_6941033-hq.mp3",
     "author": "dawidwmika",
@@ -1934,6 +2214,26 @@
     "title": "lake swimming by dawidwmika",
     "url": "https://freesound.org/people/dawidwmika/sounds/372518/"
   },
+  "ribbonfin_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/316/316598_2291325-hq.mp3",
+    "author": "EpicWizard",
+    "edits": "Excerpt 0.220–0.710 s at 1.170× speed. Mono 24000 Hz, 180–4350 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "e2bc1afb8614867cfd2ed77014a0fc0a597a11848d67eec8465e151b5f865384",
+    "title": "Water_Paddle_soft_023.wav by EpicWizard",
+    "url": "https://freesound.org/people/EpicWizard/sounds/316598/"
+  },
+  "ribbonfin_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/568/568819_97550-hq.mp3",
+    "author": "TRP",
+    "edits": "Excerpt 6.180–6.680 s at 1.160× speed. Mono 24000 Hz, 185–3950 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "55a90de18fd6b98117e0f7773144580e74c69da9c554a121c27c156d0124bd62",
+    "title": "200906 Water waves lapping, lake, gentle, close, PEC 9am.flac by TRP",
+    "url": "https://freesound.org/people/TRP/sounds/568819/"
+  },
   "sailbill_0.wav": {
     "author": "Blockiverse",
     "edits": "Seeded original master retained from a6517d2e, scripts/audio/ambient_calls.py.",
@@ -1960,6 +2260,26 @@
     "sha256": "e2bd974fdb07dde3fab1cb5aaee72162491a320455d29eee9a1a0518b65d3399",
     "title": "Original sailbill take",
     "url": "../../LICENSE.md"
+  },
+  "sailbill_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/719/719110_11244040-hq.mp3",
+    "author": "OwennewO",
+    "edits": "Extracted 0.000–0.149 s from HQ preview at 0.870× speed. Mono 24 kHz resampling, 165–5200 Hz bandpass, 7 and 12 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "b7688dd0cc694fd233001af16a90864dcac076294bea0cd382762fb6469ba7fb",
+    "title": "Loud Duck Quack by OwennewO",
+    "url": "https://freesound.org/people/OwennewO/sounds/719110/"
+  },
+  "sailbill_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/418/418509_5632532-hq.mp3",
+    "author": "Mikes-MultiMedia",
+    "edits": "Extracted 0.000–0.224 s from HQ preview at 0.790× speed. Mono 24 kHz resampling, 174–4950 Hz bandpass, 4 and 34 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "72e7067756698e251ab8ad29b1232e2cf8d1de55bd28709c30ba5641ba4655fe",
+    "title": "single quack from a duck by Mikes-MultiMedia",
+    "url": "https://freesound.org/people/Mikes-MultiMedia/sounds/418509/"
   },
   "saltfan_shrimp_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/372/372518_6941033-hq.mp3",
@@ -1991,6 +2311,26 @@
     "title": "lake swimming by dawidwmika",
     "url": "https://freesound.org/people/dawidwmika/sounds/372518/"
   },
+  "saltfan_shrimp_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/805/805676_1738686-hq.mp3",
+    "author": "giddster",
+    "edits": "Excerpt 27.830–28.110 s at 1.160× speed. Mono 24000 Hz, 360–4750 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "e727f398ddcdd2d8b11c99d7aed42fce492740d5f1a63f3a59823cc35f98f021",
+    "title": "Tiny swimstrokes by giddster",
+    "url": "https://freesound.org/people/giddster/sounds/805676/"
+  },
+  "saltfan_shrimp_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/390/390391_6673115-hq.mp3",
+    "author": "N-RAZM",
+    "edits": "Excerpt 2.563–2.863 s at 1.200× speed. Mono 24000 Hz, 260–4300 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "52692ade89d0b438679fd71dd4d74b8375370bbd5620c26db83cea3dd27c2492",
+    "title": "Small_Splashes.wav by N-RAZM",
+    "url": "https://freesound.org/people/N-RAZM/sounds/390391/"
+  },
   "siftfoot_0.wav": {
     "author": "Blockiverse",
     "edits": "Seeded original master retained from a6517d2e, scripts/audio/ambient_calls.py.",
@@ -2017,6 +2357,26 @@
     "sha256": "3e829e2dec4434eeefa82975261d9b557ed02017a066f7ae278899f06f245878",
     "title": "Original siftfoot take",
     "url": "../../LICENSE.md"
+  },
+  "siftfoot_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/435/435748_3450800-hq.mp3",
+    "author": "RICHERlandTV",
+    "edits": "Extracted 0.035–0.766 s of guinea pig squeaks from HQ preview, mono mixdown, 24 kHz resampling, 330–8300 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, -0.79 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "fcef922216967739f8df2fe86ae7b006b59d39c453283c0edb991cdebdea4607",
+    "title": "Guineapig by RICHERlandTV",
+    "url": "https://freesound.org/people/RICHERlandTV/sounds/435748/"
+  },
+  "siftfoot_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/583/583077_9159316-hq.mp3",
+    "author": "Breviceps",
+    "edits": "Extracted 2.180–3.409 s of guinea pig purr from HQ preview, mono mixdown, 24 kHz resampling, 330–8300 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, +11.46 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "9d9a95856064a4bcd9c637dd393f65eb6390caf3ce21aaaee165e7746bab2c17",
+    "title": "Purring Guinea Pig by Breviceps",
+    "url": "https://freesound.org/people/Breviceps/sounds/583077/"
   },
   "sigh_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/850/850702_9616576-hq.mp3",
@@ -2227,6 +2587,26 @@
     "sha256": "da1ef53368001b306639e56dbf953e5aa1f74e1c83187561e507a1528ae5a178",
     "title": "lake swimming by dawidwmika",
     "url": "https://freesound.org/people/dawidwmika/sounds/372518/"
+  },
+  "siltback_terrapin_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/316/316596_2291325-hq.mp3",
+    "author": "EpicWizard",
+    "edits": "Excerpt 0.000–0.790 s at 1.080× speed. Mono 24000 Hz, 130–4850 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "ee2131afa84cb81db208cbd44c4e19d624942ebaadce854ba3bdb01d0803a048",
+    "title": "Water_Paddle_med_013.wav by EpicWizard",
+    "url": "https://freesound.org/people/EpicWizard/sounds/316596/"
+  },
+  "siltback_terrapin_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/568/568819_97550-hq.mp3",
+    "author": "TRP",
+    "edits": "Excerpt 13.150–13.900 s at 1.040× speed. Mono 24000 Hz, 140–4980 Hz bandpass, 18 ms in and 68 ms out cosine fades, RMS mastering and soft peak limit.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "403b5c833109cbfff3e346c23c03f9d194e775452f94cf5a21375c317d06f53b",
+    "title": "200906 Water waves lapping, lake, gentle, close, PEC 9am.flac by TRP",
+    "url": "https://freesound.org/people/TRP/sounds/568819/"
   },
   "sneeze_0_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/777/777233_16716889-hq.mp3",
@@ -2651,6 +3031,26 @@
     "title": "Original snowkite take",
     "url": "../../LICENSE.md"
   },
+  "snowkite_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/167/167302_1622836-hq.mp3",
+    "author": "danieldouch",
+    "edits": "Extracted 13.068–13.555 s from HQ preview at 0.680× speed. Mono 24 kHz resampling, 935–3100 Hz bandpass, 10 and 34 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "7a81f5aeaf5b7eee7997115b936a190c51aceb8fa8de8bcbfcc5a1469c7ff2bb",
+    "title": "Blackbird sounds by danieldouch",
+    "url": "https://freesound.org/people/danieldouch/sounds/167302/"
+  },
+  "snowkite_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/683/683955_2397507-hq.mp3",
+    "author": "itinerantmonk108",
+    "edits": "Extracted 8.210–8.825 s from HQ preview at 0.560× speed. Mono 24 kHz resampling, 1230–2730 Hz bandpass, 35 and 54 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "5d7b953ec90aab9fbf523659ecb7d15682d8a3662a9d7d789795d8c15c906e0d",
+    "title": "white-throated sparrow by itinerantmonk108",
+    "url": "https://freesound.org/people/itinerantmonk108/sounds/683955/"
+  },
   "sunpelt_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/205/205929_341440-hq.mp3",
     "author": "Bansemer",
@@ -2680,6 +3080,26 @@
     "sha256": "1a126827de55151b8be8b4bd744a01add7a9ce19c532d62aff1cc77e8979cc91",
     "title": "Prairie Dogs from Bad Lands-South Dakota by Bansemer",
     "url": "https://freesound.org/people/Bansemer/sounds/205929/"
+  },
+  "sunpelt_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/640/640992_392990-hq.mp3",
+    "author": "burgersmoke",
+    "edits": "Extracted 0.086–0.460 s of ground squirrel chirp from HQ preview, mono mixdown, 24 kHz resampling, 980–9100 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, +9.14 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "226b819b4dd298304aab8a42b42acb7037d8d4ae5ca35884b366f93e2b1b2713",
+    "title": "Ground Squirrel First Chirp by burgersmoke",
+    "url": "https://freesound.org/people/burgersmoke/sounds/640992/"
+  },
+  "sunpelt_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/640/640990_392990-hq.mp3",
+    "author": "burgersmoke",
+    "edits": "Extracted 18.842–19.419 s of ground squirrel chirp from HQ preview, mono mixdown, 24 kHz resampling, 980–9100 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 18 ms / 52 ms cosine fades, +9.59 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "6eaabddb976c4b50a509a570e0b6e2b1f48e36e9e3356ae5e7eaa61e8bd98285",
+    "title": "Ground Squirrel 2 Chirps Near Its Den by burgersmoke",
+    "url": "https://freesound.org/people/burgersmoke/sounds/640990/"
   },
   "terrapin_huff_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/233/233137_4056007-hq.mp3",
@@ -2711,6 +3131,26 @@
     "title": "Cow - Breath Multiple 1 - 96kHz.wav by JarredGibb",
     "url": "https://freesound.org/people/JarredGibb/sounds/233137/"
   },
+  "terrapin_huff_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/764/764587_15688424-hq.mp3",
+    "author": "elricadavis",
+    "edits": "Extracted 2.000–2.570 s of bovine snort from HQ preview, mono mixdown, 24 kHz resampling, 350–7500 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +24.58 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "155f12bcc2e3fcb22fac2f5d94b0246afb14413f58634d14b8df790de0011e88",
+    "title": "Cow Breathing and Chewing by elricadavis",
+    "url": "https://freesound.org/people/elricadavis/sounds/764587/"
+  },
+  "terrapin_huff_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/479/479792_2524442-hq.mp3",
+    "author": "craigsmith",
+    "edits": "Extracted 9.580–10.310 s of horse huff from HQ preview, mono mixdown, 24 kHz resampling, 350–7500 Hz bandpass. Gentle 14 ms envelope expansion below 13% of peak RMS to reduce background noise. 47 ms / 86 ms cosine fades, +1.78 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "b82c9c0c5aee451914cf331473f55f7823d39582255787152d673325c0630b5e",
+    "title": "R23-49-Horse Breathing.wav by craigsmith",
+    "url": "https://freesound.org/people/craigsmith/sounds/479792/"
+  },
   "tuftback_0.wav": {
     "audio_url": "https://cdn.freesound.org/previews/710/710296_201532-hq.mp3",
     "author": "michaelperfect",
@@ -2741,6 +3181,26 @@
     "title": "Sheep baaing 5 - Norwegian sheep expressing itself concisely by michaelperfect",
     "url": "https://freesound.org/people/michaelperfect/sounds/710300/"
   },
+  "tuftback_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/710/710299_201532-hq.mp3",
+    "author": "michaelperfect",
+    "edits": "Extracted 0.020–1.934 s of sheep bleat from HQ preview, mono mixdown, 24 kHz resampling, 115–9300 Hz bandpass. 18 ms / 52 ms cosine fades, -6.42 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "3d825294fa24594bcb8d1e411ab6d9771cf27f3a5d2115209744531641aa589a",
+    "title": "Sheep baaing 4 - Norwegian sheep expressing itself concisely by michaelperfect",
+    "url": "https://freesound.org/people/michaelperfect/sounds/710299/"
+  },
+  "tuftback_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/362/362283_676927-hq.mp3",
+    "author": "zachrau",
+    "edits": "Extracted 11.745–12.853 s of sheep bleat from HQ preview, mono mixdown, 24 kHz resampling, 115–9300 Hz bandpass. 18 ms / 52 ms cosine fades, -10.38 dB gain, PCM16 WAV.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "24fd97f96597cd6d896f65d1db01dccaceba3f2aa99969fe5ad22aac779474a8",
+    "title": "Sheep bleating by zachrau",
+    "url": "https://freesound.org/people/zachrau/sounds/362283/"
+  },
   "windcrest_0.wav": {
     "author": "Blockiverse",
     "edits": "Seeded original master retained from a6517d2e, scripts/audio/ambient_calls.py.",
@@ -2767,5 +3227,25 @@
     "sha256": "46f8444ef4c8db50fbcb5e8e470de774fc1aa6aa216aab5f838c4d840c5a3a9e",
     "title": "Original windcrest take",
     "url": "../../LICENSE.md"
+  },
+  "windcrest_3.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/811/811988_1481531-hq.mp3",
+    "author": "richwise",
+    "edits": "Extracted 33.720–34.215 s from HQ preview at 0.910× speed. Mono 24 kHz resampling, 1100–5000 Hz bandpass, 10 and 34 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "c681b83c684d9ba3ebf9a0b010087a00837cdd72e423f29fd7cf200b62c77c0a",
+    "title": "Blackbird (isolated) by richwise",
+    "url": "https://freesound.org/people/richwise/sounds/811988/"
+  },
+  "windcrest_4.wav": {
+    "audio_url": "https://cdn.freesound.org/previews/344/344499_5385809-hq.mp3",
+    "author": "mike_stranks",
+    "edits": "Extracted 24.570–25.260 s from HQ preview at 0.990× speed. Mono 24 kHz resampling, 1260–4150 Hz bandpass, 10 and 34 ms fades, RMS mastering, soft peak limit, PCM16.",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "964490a6c6f54247689574b116a00f1fa0f1e37fc8a983646c24117b638736f0",
+    "title": "Birdsong 1 by mike_stranks",
+    "url": "https://freesound.org/people/mike_stranks/sounds/344499/"
   }
 }

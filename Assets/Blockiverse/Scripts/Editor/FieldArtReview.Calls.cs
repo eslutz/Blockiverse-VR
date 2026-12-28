@@ -19,16 +19,29 @@ namespace Blockiverse.Editor
             string directory = Path.Combine(Folder, "VillageCalls");
             Directory.CreateDirectory(directory);
             using var html = File.CreateText(Path.Combine(directory, "index.html"));
-            html.WriteLine(@"<!doctype html><meta charset=utf-8><title>Village calls</title>
-<style>body{background:#172427;color:#fcf6e6;font:16px system-ui;margin:3rem}
-main{display:grid;grid-template-columns:repeat(auto-fill, minmax(300px,1fr));gap:1rem}
-article{background:#243538;border-radius:14px;padding:1rem}div{width:224px;height:224px;margin:auto}
-audio{width:100%}h2{font-size:1rem}</style><h1>Village calls</h1>
-<p>Press play to review the calls, wingbeats, swimming strokes and resting sounds.</p><main>");
+            html.WriteLine(@"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>Village Calls · Wildlife</title>
+<style>*{box-sizing:border-box}body{max-width:1320px;background:#15272a;color:#fcf6e6;font:16px system-ui;margin:auto;padding:2rem 4%}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(304px,100%),1fr));gap:1rem}
+article{background:#233e40;border-radius:14px;padding:1rem;min-width:0}div{width:224px;height:224px;margin:auto}
+small{color:#a5d7c7;letter-spacing:.14em;font-weight:600}h1{font:600 2.5rem Georgia,serif;margin:.4rem 0}
+p{color:#c4dad3;margin:.5rem 0 1.6rem}nav{display:flex;gap:6px;margin:12px 0}
+button{flex:1;border-radius:9px;border:1px solid #547775;color:inherit;font:inherit;background:#2c4b4d;padding:9px 0;cursor:pointer}
+button:hover{background:#416668}button[aria-pressed=true]{background:#b8e5c7;color:#173a32}
+button:focus-visible{outline:3px solid #f7cd84}audio{width:100%;height:42px}h2{font-size:1rem;margin:.2rem 0 .6rem}</style>
+<small>BLOCKIVERSE VR &nbsp; / &nbsp; VILLAGE CALLS</small><h1>Wildlife</h1>
+<p>Choose a number to hear a take with its animation. In the game, all five play in shuffled order. Birds share a set of soft wingbeats.</p><main>");
             const int fps = 15, side = 224;
             var habitat = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
             var cell = new BlockPosition(4, 3, 4);
-            void Card(NpcKind kind, AmbientGesture gesture, int take, NpcAction action = NpcAction.Idle)
+            void Card(NpcKind kind, AmbientGesture gesture, NpcAction action = NpcAction.Idle)
+            {
+                var label = NpcCatalog.Get(kind).Name + " · " + gesture;
+                html.WriteLine($"<article><h2>{label}</h2><div></div><nav aria-label='{label} takes'>");
+                for (int take = 0; take < NpcAmbientCalls.AnimalTakes; take++)
+                    Take(kind, gesture, take, action);
+                html.WriteLine("</nav><audio controls preload=none></audio></article>");
+            }
+            void Take(NpcKind kind, AmbientGesture gesture, int take, NpcAction action)
             {
                 var call = bank.Get(kind, 0, gesture, take);
                 int frames = Mathf.CeilToInt(call.samples * fps / 24000f);
@@ -71,31 +84,33 @@ audio{width:100%}h2{font-size:1rem}</style><h1>Village calls</h1>
                 booth.Save(Path.Combine("VillageCalls", sheet));
                 File.Copy($"Assets/Blockiverse/Audio/Resources/{call.Path}.wav",
                     Path.Combine(directory, call.key + ".wav"), true);
-                float pitch = animal ? 1 : NpcSoundscape.Pitch(kind, 0);
-                string rate = pitch.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                html.WriteLine($"<article><h2>{NpcCatalog.Get(kind).Name} · {gesture}</h2>" +
-                    $"<div style='background-image:url({sheet}.png)'></div><audio controls preload=none " +
-                    $"data-frames={frames} data-rate={rate} src='{call.key}.wav'></audio></article>");
+                html.WriteLine($"<button data-sheet='{sheet}.png' data-frames={frames} " +
+                    $"data-wav='{call.key}.wav' aria-label='Take {take+1}'>{take+1}</button>");
             }
-            for (var g = AmbientGesture.Ponder; g <= AmbientGesture.Grunt; g++)
-                Card((NpcKind)((int)g - 1), g, (int)g % 3, g == AmbientGesture.Snore ? NpcAction.Sleep : NpcAction.Idle);
             foreach (NpcKind kind in Cast)
             {
-                if (!kind.Animal()) continue;
-                Card(kind, NpcAmbientCalls.AnimalGesture(kind), (int)kind % 3);
-                if (NpcAmbientCalls.HasFlap(kind)) Card(kind, AmbientGesture.Flap, (int)kind % 3);
+                if (!NpcAmbientCalls.Enabled(kind)) continue;
+                Card(kind, NpcAmbientCalls.AnimalGesture(kind));
+                if (NpcAmbientCalls.HasFlap(kind)) Card(kind, AmbientGesture.Flap);
             }
-            Card(NpcKind.SiltbackTerrapin, AmbientGesture.Huff, 0, NpcAction.Rest);
-            Card(NpcKind.Tuftback, AmbientGesture.Breathe, 1, NpcAction.Rest);
+            Card(NpcKind.SiltbackTerrapin, AmbientGesture.Huff, NpcAction.Rest);
+            Card(NpcKind.Tuftback, AmbientGesture.Breathe, NpcAction.Rest);
             html.WriteLine("</main><script>const fps=" + fps + ",side=" + side + @";
 const sounds = document.querySelectorAll('audio');
 for(const a of sounds) {
-  a.preservesPitch=false; a.playbackRate=Number(a.dataset.rate);
-  const pose=()=>a.previousElementSibling.style.backgroundPositionX=
-    -side*Math.min(a.dataset.frames-1,Math.floor(a.currentTime*fps))+'px';
-  const draw=()=>{pose(); if(!a.paused)requestAnimationFrame(draw)};
-  a.onseeked=pose; a.onplay=()=>{for(const b of sounds)if(a!==b)b.pause();draw()};
-}</script>");
+  const card=a.closest('article'),strip=card.querySelector('div'),buttons=card.querySelectorAll('button');
+  let frames=0, tick=0;
+  const pose=()=>strip.style.backgroundPositionX=-side*Math.min(frames-1,Math.floor(a.currentTime*fps))+'px';
+  function choose(b){
+    a.pause();cancelAnimationFrame(tick);a.src=b.dataset.wav;frames=Number(b.dataset.frames);
+    strip.style.backgroundImage='url('+b.dataset.sheet+')';pose();
+    for(const item of buttons)item.setAttribute('aria-pressed',item===b);
+  }
+  for(const b of buttons)b.onclick=()=>{choose(b);a.play()};
+  choose(buttons[0]);
+  const draw=()=>{pose();if(!a.paused)tick=requestAnimationFrame(draw)};
+  a.onseeked=pose; a.onplay=()=>{for(const b of sounds)if(a!==b)b.pause();cancelAnimationFrame(tick);draw()};
+}</script></html>");
         }
     }
 }

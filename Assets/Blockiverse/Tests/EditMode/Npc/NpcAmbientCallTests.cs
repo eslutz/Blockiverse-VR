@@ -19,6 +19,7 @@ namespace Blockiverse.Tests.EditMode
             for (int k = 0; k < NpcCatalog.SpeciesCount; k++)
             {
                 var kind = (NpcKind)k;
+                Assert.That(NpcAmbientCalls.Enabled(kind), Is.EqualTo(kind.Animal() && !kind.Hostile()));
                 if (kind.Hostile())
                 {
                     Assert.That(bank.Get(kind, 0, AmbientGesture.Call, 0), Is.Null);
@@ -41,7 +42,9 @@ namespace Blockiverse.Tests.EditMode
 
                 void Check(AmbientGesture gesture)
                 {
-                    for (int i = 0; i < 3; i++)
+                    int takes = kind.Animal() ? 5 : 3;
+                    Assert.That(bank.Get(kind, 0, gesture, takes), Is.Null);
+                    for (int i = 0; i < takes; i++)
                     {
                         var call = bank.Get(kind, 0, gesture, i);
                         Assert.That(call, Is.Not.Null, $"{kind} {gesture} {i}");
@@ -61,8 +64,34 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(animals, Is.EqualTo(21));
             Assert.That(humans, Is.EqualTo(20));
             Assert.That(voices.Count, Is.EqualTo(humans));
-            Assert.That(keys.Count, Is.EqualTo(270));
+            Assert.That(keys.Count, Is.EqualTo(24 * 5 + 6 * 11 * 3));
             Assert.That(keys.Count, Is.EqualTo(bank.Count));
+        }
+
+        [Test]
+        public void AllFiveAnimalTakesPlayBeforeRefillAndTheLastTwoStayOutOfRotation()
+        {
+            var rng = new System.Random(6401);
+            var deck = new NpcAmbientCalls.TakeDeck();
+            int last = -1, older = -1;
+            var starts = new HashSet<int>();
+            for (int cycle = 0; cycle < 200; cycle++)
+            {
+                var seen = new HashSet<int>();
+                for (int i = 0; i < 5; i++)
+                {
+                    int take = deck.Draw(rng.Next(60));
+                    if (i == 0) starts.Add(take);
+                    Assert.That(take, Is.InRange(0, 4));
+                    Assert.That(seen.Add(take), Is.True);
+                    Assert.That(take, Is.Not.EqualTo(last).And.Not.EqualTo(older));
+                    older = last;
+                    last = take;
+                }
+            }
+            Assert.That(starts.Count, Is.EqualTo(5));
+            Assert.That(NpcAmbientCalls.Enabled(NpcKind.Nell), Is.False);
+            Assert.That(NpcAmbientCalls.Enabled(NpcKind.Baker), Is.False);
         }
 
         [Test]

@@ -110,273 +110,321 @@ family has three takes. Unity keeps their relative levels on import.
 | `breath_0.wav` | Resting land animal | 1.030 | [15GPanskaCepelak_Adam](https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `breath_1.wav` | Resting land animal | 1.027 | [15GPanskaCepelak_Adam](https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `breath_2.wav` | Resting land animal | 1.071 | [15GPanskaCepelak_Adam](https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461839/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `breath_3.wav` | Resting land animal | 1.940 | [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/766729/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `breath_4.wav` | Resting land animal | 1.517 | [wwstudioswastaken](https://freesound.org/people/wwstudioswastaken/sounds/624342/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `tuftback_0.wav` | Tuftback activity | 1.080 | [michaelperfect](https://freesound.org/people/michaelperfect/sounds/710296/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `tuftback_1.wav` | Tuftback activity | 1.330 | [michaelperfect](https://freesound.org/people/michaelperfect/sounds/710298/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `tuftback_2.wav` | Tuftback activity | 1.822 | [michaelperfect](https://freesound.org/people/michaelperfect/sounds/710300/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `tuftback_3.wav` | Tuftback activity | 1.914 | [michaelperfect](https://freesound.org/people/michaelperfect/sounds/710299/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `tuftback_4.wav` | Tuftback activity | 1.108 | [zachrau](https://freesound.org/people/zachrau/sounds/362283/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `chimehorn_0.wav` | Chimehorn activity | 1.340 | [manofham](https://freesound.org/people/manofham/sounds/700378/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `chimehorn_1.wav` | Chimehorn activity | 1.440 | [manofham](https://freesound.org/people/manofham/sounds/700379/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `chimehorn_2.wav` | Chimehorn activity | 1.480 | [manofham](https://freesound.org/people/manofham/sounds/700380/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `chimehorn_3.wav` | Chimehorn activity | 1.941 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233130/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `chimehorn_4.wav` | Chimehorn activity | 1.704 | [spurioustransients](https://freesound.org/people/spurioustransients/sounds/513565/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `ironcrest_ibex_0.wav` | Ironcrest Ibex activity | 0.900 | [Kinoton](https://freesound.org/people/Kinoton/sounds/581240/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `ironcrest_ibex_1.wav` | Ironcrest Ibex activity | 0.991 | [Kinoton](https://freesound.org/people/Kinoton/sounds/581240/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `ironcrest_ibex_2.wav` | Ironcrest Ibex activity | 1.280 | [papimre](https://freesound.org/people/papimre/sounds/842964/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ironcrest_ibex_3.wav` | Ironcrest Ibex activity | 0.836 | [TheKingOfGeeks360](https://freesound.org/people/TheKingOfGeeks360/sounds/777755/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ironcrest_ibex_4.wav` | Ironcrest Ibex activity | 0.783 | [aisselles](https://freesound.org/people/aisselles/sounds/722658/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `brambleback_0.wav` | Brambleback activity | 0.865 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233171/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `brambleback_1.wav` | Brambleback activity | 1.080 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233172/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `brambleback_2.wav` | Brambleback activity | 0.890 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233173/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `brambleback_3.wav` | Brambleback activity | 0.780 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233169/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `brambleback_4.wav` | Brambleback activity | 0.919 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233170/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `sunpelt_0.wav` | Sunpelt activity | 1.180 | [Bansemer](https://freesound.org/people/Bansemer/sounds/205929/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `sunpelt_1.wav` | Sunpelt activity | 0.870 | [Bansemer](https://freesound.org/people/Bansemer/sounds/205929/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `sunpelt_2.wav` | Sunpelt activity | 1.450 | [Bansemer](https://freesound.org/people/Bansemer/sounds/205929/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sunpelt_3.wav` | Sunpelt activity | 0.374 | [burgersmoke](https://freesound.org/people/burgersmoke/sounds/640992/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sunpelt_4.wav` | Sunpelt activity | 0.577 | [burgersmoke](https://freesound.org/people/burgersmoke/sounds/640990/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `frostpad_0.wav` | Frostpad activity | 1.425 | [ilmari_freesound](https://freesound.org/people/ilmari_freesound/sounds/664629/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `frostpad_1.wav` | Frostpad activity | 0.810 | [ilmari_freesound](https://freesound.org/people/ilmari_freesound/sounds/664636/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `frostpad_2.wav` | Frostpad activity | 0.931 | [ilmari_freesound](https://freesound.org/people/ilmari_freesound/sounds/664638/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `frostpad_3.wav` | Frostpad activity | 1.881 | [Latranz](https://freesound.org/people/Latranz/sounds/518566/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `frostpad_4.wav` | Frostpad activity | 0.758 | [timsc](https://freesound.org/people/timsc/sounds/546948/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `sailbill_0.wav` | Sailbill activity | 0.276 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `sailbill_1.wav` | Sailbill activity | 0.506 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `sailbill_2.wav` | Sailbill activity | 0.736 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
+| `sailbill_3.wav` | Sailbill activity | 0.202 | [OwennewO](https://freesound.org/people/OwennewO/sounds/719110/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sailbill_4.wav` | Sailbill activity | 0.311 | [Mikes-MultiMedia](https://freesound.org/people/Mikes-MultiMedia/sounds/418509/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `windcrest_0.wav` | Windcrest activity | 0.419 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `windcrest_1.wav` | Windcrest activity | 0.499 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `windcrest_2.wav` | Windcrest activity | 0.429 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
+| `windcrest_3.wav` | Windcrest activity | 0.572 | [richwise](https://freesound.org/people/richwise/sounds/811988/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `windcrest_4.wav` | Windcrest activity | 0.725 | [mike_stranks](https://freesound.org/people/mike_stranks/sounds/344499/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `reedwing_0.wav` | Reedwing flight | 0.735 | [bajko](https://freesound.org/people/bajko/sounds/328398/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `reedwing_1.wav` | Reedwing flight | 0.895 | [bajko](https://freesound.org/people/bajko/sounds/328398/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `reedwing_2.wav` | Reedwing flight | 0.662 | [bajko](https://freesound.org/people/bajko/sounds/328398/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `reedwing_3.wav` | Reedwing flight | 0.780 | [fran_marenco](https://freesound.org/people/fran_marenco/sounds/852878/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `reedwing_4.wav` | Reedwing flight | 0.801 | [Mafon2](https://freesound.org/people/Mafon2/sounds/443047/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `lantern_swift_0.wav` | Lantern Swift activity | 0.419 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `lantern_swift_1.wav` | Lantern Swift activity | 0.499 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `lantern_swift_2.wav` | Lantern Swift activity | 0.429 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
+| `lantern_swift_3.wav` | Lantern Swift activity | 0.325 | [keweldog](https://freesound.org/people/keweldog/sounds/181132/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `lantern_swift_4.wav` | Lantern Swift activity | 0.635 | [JPBILLINGSLEYJR](https://freesound.org/people/JPBILLINGSLEYJR/sounds/465889/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `snowkite_0.wav` | Snowkite activity | 0.419 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `snowkite_1.wav` | Snowkite activity | 0.499 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `snowkite_2.wav` | Snowkite activity | 0.429 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
+| `snowkite_3.wav` | Snowkite activity | 0.744 | [danieldouch](https://freesound.org/people/danieldouch/sounds/167302/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snowkite_4.wav` | Snowkite activity | 1.126 | [itinerantmonk108](https://freesound.org/people/itinerantmonk108/sounds/683955/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `siftfoot_0.wav` | Siftfoot activity | 0.419 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `siftfoot_1.wav` | Siftfoot activity | 0.499 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `siftfoot_2.wav` | Siftfoot activity | 0.429 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
+| `siftfoot_3.wav` | Siftfoot activity | 0.731 | [RICHERlandTV](https://freesound.org/people/RICHERlandTV/sounds/435748/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `siftfoot_4.wav` | Siftfoot activity | 1.229 | [Breviceps](https://freesound.org/people/Breviceps/sounds/583077/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `mossback_hare_0.wav` | Mossback Hare activity | 0.419 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `mossback_hare_1.wav` | Mossback Hare activity | 0.499 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `mossback_hare_2.wav` | Mossback Hare activity | 0.429 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
+| `mossback_hare_3.wav` | Mossback Hare activity | 1.040 | [kessir](https://freesound.org/people/kessir/sounds/372075/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `mossback_hare_4.wav` | Mossback Hare activity | 0.984 | [BeeProductive](https://freesound.org/people/BeeProductive/sounds/430055/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `quartzwing_moth_0.wav` | Quartzwing Moth activity | 0.464 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `quartzwing_moth_1.wav` | Quartzwing Moth activity | 0.554 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
 | `quartzwing_moth_2.wav` | Quartzwing Moth activity | 0.644 | [Blockiverse](../../LICENSE.md) · [Original](../../LICENSE.md) |
+| `quartzwing_moth_3.wav` | Quartzwing Moth activity | 0.603 | [HYPERBLOODHELL](https://freesound.org/people/HYPERBLOODHELL/sounds/693457/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `quartzwing_moth_4.wav` | Quartzwing Moth activity | 0.666 | [kalhan](https://freesound.org/people/kalhan/sounds/482733/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `gloam_snail_0.wav` | Gloam Snail · water movement | 0.369 | [roisin.gleeson](https://freesound.org/people/roisin.gleeson/sounds/783807/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `gloam_snail_1.wav` | Gloam Snail · water movement | 0.365 | [roisin.gleeson](https://freesound.org/people/roisin.gleeson/sounds/783807/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `gloam_snail_2.wav` | Gloam Snail · water movement | 0.253 | [roisin.gleeson](https://freesound.org/people/roisin.gleeson/sounds/783807/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `gloam_snail_3.wav` | Gloam Snail · water movement | 0.413 | [giddster](https://freesound.org/people/giddster/sounds/805676/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `gloam_snail_4.wav` | Gloam Snail · water movement | 0.385 | [N-RAZM](https://freesound.org/people/N-RAZM/sounds/390391/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `ribbonfin_0.wav` | Ribbonfin · water movement | 0.425 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `ribbonfin_1.wav` | Ribbonfin · water movement | 0.421 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `ribbonfin_2.wav` | Ribbonfin · water movement | 0.417 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ribbonfin_3.wav` | Ribbonfin · water movement | 0.447 | [EpicWizard](https://freesound.org/people/EpicWizard/sounds/316598/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ribbonfin_4.wav` | Ribbonfin · water movement | 0.459 | [TRP](https://freesound.org/people/TRP/sounds/568819/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `glass_minnow_0.wav` | Glass Minnow · water movement | 0.290 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `glass_minnow_1.wav` | Glass Minnow · water movement | 0.287 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `glass_minnow_2.wav` | Glass Minnow · water movement | 0.285 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `glass_minnow_3.wav` | Glass Minnow · water movement | 0.300 | [EpicWizard](https://freesound.org/people/EpicWizard/sounds/316594/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `glass_minnow_4.wav` | Glass Minnow · water movement | 0.278 | [JazzyBay](https://freesound.org/people/JazzyBay/sounds/435055/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `siltback_terrapin_0.wav` | Siltback Terrapin · water movement | 0.744 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `siltback_terrapin_1.wav` | Siltback Terrapin · water movement | 0.735 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `siltback_terrapin_2.wav` | Siltback Terrapin · water movement | 0.727 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `siltback_terrapin_3.wav` | Siltback Terrapin · water movement | 0.760 | [EpicWizard](https://freesound.org/people/EpicWizard/sounds/316596/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `siltback_terrapin_4.wav` | Siltback Terrapin · water movement | 0.750 | [TRP](https://freesound.org/people/TRP/sounds/568819/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `saltfan_shrimp_0.wav` | Saltfan Shrimp · water movement | 0.274 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `saltfan_shrimp_1.wav` | Saltfan Shrimp · water movement | 0.271 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `saltfan_shrimp_2.wav` | Saltfan Shrimp · water movement | 0.269 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `saltfan_shrimp_3.wav` | Saltfan Shrimp · water movement | 0.270 | [giddster](https://freesound.org/people/giddster/sounds/805676/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `saltfan_shrimp_4.wav` | Saltfan Shrimp · water movement | 0.278 | [N-RAZM](https://freesound.org/people/N-RAZM/sounds/390391/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `duskfin_0.wav` | Duskfin · water movement | 0.536 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `duskfin_1.wav` | Duskfin · water movement | 0.530 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `duskfin_2.wav` | Duskfin · water movement | 0.525 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `duskfin_3.wav` | Duskfin · water movement | 0.533 | [EpicWizard](https://freesound.org/people/EpicWizard/sounds/316590/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `duskfin_4.wav` | Duskfin · water movement | 0.547 | [TRP](https://freesound.org/people/TRP/sounds/568819/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `kelpback_ray_0.wav` | Kelpback Ray · water movement | 0.845 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `kelpback_ray_1.wav` | Kelpback Ray · water movement | 0.875 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `kelpback_ray_2.wav` | Kelpback Ray · water movement | 0.864 | [dawidwmika](https://freesound.org/people/dawidwmika/sounds/372518/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `kelpback_ray_3.wav` | Kelpback Ray · water movement | 0.820 | [TRP](https://freesound.org/people/TRP/sounds/568819/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `kelpback_ray_4.wav` | Kelpback Ray · water movement | 0.831 | [Danjocross](https://freesound.org/people/Danjocross/sounds/503208/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `flap_0.wav` | Bird wing stroke | 0.290 | [craigsmith](https://freesound.org/people/craigsmith/sounds/479605/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `flap_1.wav` | Bird wing stroke | 0.297 | [craigsmith](https://freesound.org/people/craigsmith/sounds/479605/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `flap_2.wav` | Bird wing stroke | 0.306 | [craigsmith](https://freesound.org/people/craigsmith/sounds/479605/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `flap_3.wav` | Bird wing stroke | 0.339 | [zouzmusic](https://freesound.org/people/zouzmusic/sounds/414671/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `flap_4.wav` | Bird wing stroke | 0.368 | [IENBA](https://freesound.org/people/IENBA/sounds/832945/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `terrapin_huff_0.wav` | Terrapin on land | 0.384 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233137/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `terrapin_huff_1.wav` | Terrapin on land | 0.756 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233137/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `terrapin_huff_2.wav` | Terrapin on land | 0.487 | [JarredGibb](https://freesound.org/people/JarredGibb/sounds/233137/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_0_0.wav` | Human ponder, voice 0 | 1.536 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_0_1.wav` | Human ponder, voice 0 | 1.420 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469604/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_0_2.wav` | Human ponder, voice 0 | 1.034 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469606/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_0_0.wav` | Human query, voice 0 | 1.042 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469605/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_0_1.wav` | Human query, voice 0 | 0.434 | [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/812298/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_0_2.wav` | Human query, voice 0 | 0.577 | [davdud101](https://freesound.org/people/davdud101/sounds/150505/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_0_0.wav` | Human sigh, voice 0 | 0.825 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_0_1.wav` | Human sigh, voice 0 | 0.688 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_0_2.wav` | Human sigh, voice 0 | 1.246 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_0_0.wav` | Human cough, voice 0 | 1.870 | [ThabzMalik](https://freesound.org/people/ThabzMalik/sounds/767045/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_0_1.wav` | Human cough, voice 0 | 0.876 | [aldenroth2](https://freesound.org/people/aldenroth2/sounds/272029/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_0_2.wav` | Human cough, voice 0 | 1.085 | [qubodup](https://freesound.org/people/qubodup/sounds/743360/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_0_0.wav` | Human sneeze, voice 0 | 0.880 | [necrossauro](https://freesound.org/people/necrossauro/sounds/777233/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_0_1.wav` | Human sneeze, voice 0 | 1.000 | [necrossauro](https://freesound.org/people/necrossauro/sounds/777233/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_0_2.wav` | Human sneeze, voice 0 | 1.070 | [necrossauro](https://freesound.org/people/necrossauro/sounds/777233/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_0_0.wav` | Human laugh, voice 0 | 1.740 | [cchenail](https://freesound.org/people/cchenail/sounds/611480/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_0_1.wav` | Human laugh, voice 0 | 1.610 | [cchenail](https://freesound.org/people/cchenail/sounds/611480/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_0_2.wav` | Human laugh, voice 0 | 1.340 | [cchenail](https://freesound.org/people/cchenail/sounds/611480/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_0_0.wav` | Human giggle, voice 0 | 1.190 | [se2001](https://freesound.org/people/se2001/sounds/463814/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_0_1.wav` | Human giggle, voice 0 | 1.080 | [se2001](https://freesound.org/people/se2001/sounds/463814/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_0_2.wav` | Human giggle, voice 0 | 1.220 | [se2001](https://freesound.org/people/se2001/sounds/463814/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `greet_0_0.wav` | Human greet, voice 0 | 0.603 | [Kokoro 82M · am_michael · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_0_1.wav` | Human greet, voice 0 | 0.585 | [Kokoro 82M · am_michael · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_0_2.wav` | Human greet, voice 0 | 0.725 | [Kokoro 82M · am_michael · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `snore_0_0.wav` | Human snore, voice 0 | 1.650 | [khenshom](https://freesound.org/people/khenshom/sounds/500803/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_0_1.wav` | Human snore, voice 0 | 0.940 | [khenshom](https://freesound.org/people/khenshom/sounds/500803/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_0_2.wav` | Human snore, voice 0 | 1.450 | [khenshom](https://freesound.org/people/khenshom/sounds/500803/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_0_0.wav` | Human hum, voice 0 | 1.536 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_0_1.wav` | Human hum, voice 0 | 1.539 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_0_2.wav` | Human hum, voice 0 | 1.541 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_0_0.wav` | Human grunt, voice 0 | 0.640 | [sketchygio](https://freesound.org/people/sketchygio/sounds/144907/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_0_1.wav` | Human grunt, voice 0 | 0.640 | [sketchygio](https://freesound.org/people/sketchygio/sounds/144907/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_0_2.wav` | Human grunt, voice 0 | 0.680 | [AbuNijmeh](https://freesound.org/people/AbuNijmeh/sounds/319104/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_1_0.wav` | Human ponder, voice 1 | 0.445 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_1_1.wav` | Human ponder, voice 1 | 0.969 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_1_2.wav` | Human ponder, voice 1 | 0.405 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_1_0.wav` | Human query, voice 1 | 0.693 | [esperar](https://freesound.org/people/esperar/sounds/170768/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_1_1.wav` | Human query, voice 1 | 0.716 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_1_2.wav` | Human query, voice 1 | 0.811 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_1_0.wav` | Human sigh, voice 1 | 1.020 | [monsterthing](https://freesound.org/people/monsterthing/sounds/663651/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_1_1.wav` | Human sigh, voice 1 | 1.554 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_1_2.wav` | Human sigh, voice 1 | 1.265 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_1_0.wav` | Human cough, voice 1 | 0.836 | [Reitanna](https://freesound.org/people/Reitanna/sounds/343880/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_1_1.wav` | Human cough, voice 1 | 1.463 | [Reitanna](https://freesound.org/people/Reitanna/sounds/343986/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_1_2.wav` | Human cough, voice 1 | 1.600 | [Clurky](https://freesound.org/people/Clurky/sounds/426271/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_1_0.wav` | Human sneeze, voice 1 | 1.050 | [JGrayArt](https://freesound.org/people/JGrayArt/sounds/156844/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_1_1.wav` | Human sneeze, voice 1 | 1.100 | [JGrayArt](https://freesound.org/people/JGrayArt/sounds/156844/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_1_2.wav` | Human sneeze, voice 1 | 1.090 | [JGrayArt](https://freesound.org/people/JGrayArt/sounds/156844/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_1_0.wav` | Human laugh, voice 1 | 2.130 | [giordrix](https://freesound.org/people/giordrix/sounds/511171/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_1_1.wav` | Human laugh, voice 1 | 2.450 | [giordrix](https://freesound.org/people/giordrix/sounds/511171/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_1_2.wav` | Human laugh, voice 1 | 2.800 | [giordrix](https://freesound.org/people/giordrix/sounds/511171/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_1_0.wav` | Human giggle, voice 1 | 0.871 | [Reitanna](https://freesound.org/people/Reitanna/sounds/235165/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_1_1.wav` | Human giggle, voice 1 | 0.778 | [Reitanna](https://freesound.org/people/Reitanna/sounds/235166/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_1_2.wav` | Human giggle, voice 1 | 0.627 | [Reitanna](https://freesound.org/people/Reitanna/sounds/235168/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `greet_1_0.wav` | Human greet, voice 1 | 0.542 | [Kokoro 82M · af_heart · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_1_1.wav` | Human greet, voice 1 | 0.504 | [Kokoro 82M · af_heart · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_1_2.wav` | Human greet, voice 1 | 0.616 | [Kokoro 82M · af_heart · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `snore_1_0.wav` | Human snore, voice 1 | 2.300 | [Filmscore](https://freesound.org/people/Filmscore/sounds/340995/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_1_1.wav` | Human snore, voice 1 | 2.240 | [Filmscore](https://freesound.org/people/Filmscore/sounds/340995/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_1_2.wav` | Human snore, voice 1 | 2.380 | [Filmscore](https://freesound.org/people/Filmscore/sounds/340995/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_1_0.wav` | Human hum, voice 1 | 2.492 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_1_1.wav` | Human hum, voice 1 | 2.488 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_1_2.wav` | Human hum, voice 1 | 2.502 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_1_0.wav` | Human grunt, voice 1 | 0.430 | [Reitanna](https://freesound.org/people/Reitanna/sounds/242622/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_1_1.wav` | Human grunt, voice 1 | 0.406 | [Reitanna](https://freesound.org/people/Reitanna/sounds/242623/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_1_2.wav` | Human grunt, voice 1 | 0.470 | [Reitanna](https://freesound.org/people/Reitanna/sounds/343870/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_2_0.wav` | Human ponder, voice 2 | 1.143 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469606/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_2_1.wav` | Human ponder, voice 2 | 1.708 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_2_2.wav` | Human ponder, voice 2 | 1.583 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469604/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_2_0.wav` | Human query, voice 2 | 0.635 | [davdud101](https://freesound.org/people/davdud101/sounds/150505/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_2_1.wav` | Human query, voice 2 | 0.446 | [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/812296/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_2_2.wav` | Human query, voice 2 | 0.613 | [ssierra1202](https://freesound.org/people/ssierra1202/sounds/391967/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_2_0.wav` | Human sigh, voice 2 | 1.382 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_2_1.wav` | Human sigh, voice 2 | 0.957 | [ValentinPetiteau](https://freesound.org/people/ValentinPetiteau/sounds/569568/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_2_2.wav` | Human sigh, voice 2 | 0.958 | [ValentinPetiteau](https://freesound.org/people/ValentinPetiteau/sounds/569568/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_2_0.wav` | Human cough, voice 2 | 0.816 | [Kragnour](https://freesound.org/people/Kragnour/sounds/473867/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_2_1.wav` | Human cough, voice 2 | 0.880 | [dastudiospr](https://freesound.org/people/dastudiospr/sounds/537150/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_2_2.wav` | Human cough, voice 2 | 1.340 | [randbsoundbites](https://freesound.org/people/randbsoundbites/sounds/804884/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_2_0.wav` | Human sneeze, voice 2 | 1.580 | [Manim8](https://freesound.org/people/Manim8/sounds/469122/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_2_1.wav` | Human sneeze, voice 2 | 1.000 | [JGrayArt](https://freesound.org/people/JGrayArt/sounds/156843/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_2_2.wav` | Human sneeze, voice 2 | 1.200 | [domrodrig](https://freesound.org/people/domrodrig/sounds/119102/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_2_0.wav` | Human laugh, voice 2 | 1.630 | [arbernaut](https://freesound.org/people/arbernaut/sounds/450528/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_2_1.wav` | Human laugh, voice 2 | 2.060 | [arbernaut](https://freesound.org/people/arbernaut/sounds/450528/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_2_2.wav` | Human laugh, voice 2 | 2.130 | [arbernaut](https://freesound.org/people/arbernaut/sounds/450528/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_2_0.wav` | Human giggle, voice 2 | 1.350 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_2_1.wav` | Human giggle, voice 2 | 1.280 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_2_2.wav` | Human giggle, voice 2 | 1.310 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `greet_2_0.wav` | Human greet, voice 2 | 0.729 | [Kokoro 82M · bm_george · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_2_1.wav` | Human greet, voice 2 | 0.706 | [Kokoro 82M · bm_george · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_2_2.wav` | Human greet, voice 2 | 0.859 | [Kokoro 82M · bm_george · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `snore_2_0.wav` | Human snore, voice 2 | 1.600 | [khenshom](https://freesound.org/people/khenshom/sounds/678573/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_2_1.wav` | Human snore, voice 2 | 2.340 | [khenshom](https://freesound.org/people/khenshom/sounds/678573/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_2_2.wav` | Human snore, voice 2 | 1.660 | [khenshom](https://freesound.org/people/khenshom/sounds/678573/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_2_0.wav` | Human hum, voice 2 | 1.711 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_2_1.wav` | Human hum, voice 2 | 1.719 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_2_2.wav` | Human hum, voice 2 | 1.720 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_2_0.wav` | Human grunt, voice 2 | 0.790 | [Halgrimm](https://freesound.org/people/Halgrimm/sounds/218895/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_2_1.wav` | Human grunt, voice 2 | 0.810 | [Halgrimm](https://freesound.org/people/Halgrimm/sounds/218895/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_2_2.wav` | Human grunt, voice 2 | 0.960 | [Halgrimm](https://freesound.org/people/Halgrimm/sounds/218895/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_3_0.wav` | Human ponder, voice 3 | 0.428 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_3_1.wav` | Human ponder, voice 3 | 0.929 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_3_2.wav` | Human ponder, voice 3 | 1.044 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_3_0.wav` | Human query, voice 3 | 0.875 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_3_1.wav` | Human query, voice 3 | 0.741 | [esperar](https://freesound.org/people/esperar/sounds/170768/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_3_2.wav` | Human query, voice 3 | 0.771 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_3_0.wav` | Human sigh, voice 3 | 1.365 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_3_1.wav` | Human sigh, voice 3 | 1.979 | [Drkvixn91](https://freesound.org/people/Drkvixn91/sounds/318084/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_3_2.wav` | Human sigh, voice 3 | 1.954 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_3_0.wav` | Human cough, voice 3 | 1.260 | [khenshom](https://freesound.org/people/khenshom/sounds/511103/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_3_1.wav` | Human cough, voice 3 | 1.810 | [bowlingballout](https://freesound.org/people/bowlingballout/sounds/87412/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_3_2.wav` | Human cough, voice 3 | 2.360 | [moxobna](https://freesound.org/people/moxobna/sounds/63679/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_3_0.wav` | Human sneeze, voice 3 | 1.340 | [Vanalosswen](https://freesound.org/people/Vanalosswen/sounds/580831/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_3_1.wav` | Human sneeze, voice 3 | 0.690 | [macohibs](https://freesound.org/people/macohibs/sounds/539224/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_3_2.wav` | Human sneeze, voice 3 | 0.570 | [khenshom](https://freesound.org/people/khenshom/sounds/511103/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_3_0.wav` | Human laugh, voice 3 | 1.540 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_3_1.wav` | Human laugh, voice 3 | 1.460 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_3_2.wav` | Human laugh, voice 3 | 1.360 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_3_0.wav` | Human giggle, voice 3 | 1.200 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_3_1.wav` | Human giggle, voice 3 | 1.530 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_3_2.wav` | Human giggle, voice 3 | 0.980 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `greet_3_0.wav` | Human greet, voice 3 | 0.574 | [Kokoro 82M · bf_emma · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_3_1.wav` | Human greet, voice 3 | 0.530 | [Kokoro 82M · bf_emma · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_3_2.wav` | Human greet, voice 3 | 0.651 | [Kokoro 82M · bf_emma · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `snore_3_0.wav` | Human snore, voice 3 | 1.360 | [IENBA](https://freesound.org/people/IENBA/sounds/861687/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_3_1.wav` | Human snore, voice 3 | 1.410 | [IENBA](https://freesound.org/people/IENBA/sounds/861687/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_3_2.wav` | Human snore, voice 3 | 2.770 | [IENBA](https://freesound.org/people/IENBA/sounds/861687/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_3_0.wav` | Human hum, voice 3 | 2.704 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_3_1.wav` | Human hum, voice 3 | 2.702 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_3_2.wav` | Human hum, voice 3 | 2.719 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_3_0.wav` | Human grunt, voice 3 | 0.500 | [martian](https://freesound.org/people/martian/sounds/218908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_3_1.wav` | Human grunt, voice 3 | 0.650 | [martian](https://freesound.org/people/martian/sounds/218908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_3_2.wav` | Human grunt, voice 3 | 0.540 | [martian](https://freesound.org/people/martian/sounds/218908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_4_0.wav` | Human ponder, voice 4 | 1.306 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469604/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_4_1.wav` | Human ponder, voice 4 | 0.958 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469606/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_4_2.wav` | Human ponder, voice 4 | 1.415 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_4_0.wav` | Human query, voice 4 | 0.526 | [ssierra1202](https://freesound.org/people/ssierra1202/sounds/391967/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_4_1.wav` | Human query, voice 4 | 0.454 | [jburunet](https://freesound.org/people/jburunet/sounds/460922/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_4_2.wav` | Human query, voice 4 | 0.961 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469605/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_4_0.wav` | Human sigh, voice 4 | 0.770 | [ValentinPetiteau](https://freesound.org/people/ValentinPetiteau/sounds/569568/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_4_1.wav` | Human sigh, voice 4 | 1.549 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_4_2.wav` | Human sigh, voice 4 | 0.764 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_4_0.wav` | Human cough, voice 4 | 1.000 | [SoundDesignForYou](https://freesound.org/people/SoundDesignForYou/sounds/646651/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_4_1.wav` | Human cough, voice 4 | 1.650 | [SoundDesignForYou](https://freesound.org/people/SoundDesignForYou/sounds/646652/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_4_2.wav` | Human cough, voice 4 | 1.595 | [SoundDesignForYou](https://freesound.org/people/SoundDesignForYou/sounds/646656/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_4_0.wav` | Human sneeze, voice 4 | 1.231 | [transitking](https://freesound.org/people/transitking/sounds/59324/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_4_1.wav` | Human sneeze, voice 4 | 0.760 | [SomeGuy22](https://freesound.org/people/SomeGuy22/sounds/614101/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_4_2.wav` | Human sneeze, voice 4 | 1.180 | [MadPanCake](https://freesound.org/people/MadPanCake/sounds/660766/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_4_0.wav` | Human laugh, voice 4 | 2.790 | [JotrainG](https://freesound.org/people/JotrainG/sounds/720133/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_4_1.wav` | Human laugh, voice 4 | 1.250 | [danielsilveira321](https://freesound.org/people/danielsilveira321/sounds/191898/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_4_2.wav` | Human laugh, voice 4 | 1.270 | [danielsilveira321](https://freesound.org/people/danielsilveira321/sounds/191898/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_4_0.wav` | Human giggle, voice 4 | 0.850 | [WalliumVA](https://freesound.org/people/WalliumVA/sounds/790713/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_4_1.wav` | Human giggle, voice 4 | 1.400 | [WalliumVA](https://freesound.org/people/WalliumVA/sounds/790713/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_4_2.wav` | Human giggle, voice 4 | 1.780 | [WalliumVA](https://freesound.org/people/WalliumVA/sounds/790713/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `greet_4_0.wav` | Human greet, voice 4 | 0.471 | [Kokoro 82M · am_puck · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_4_1.wav` | Human greet, voice 4 | 0.460 | [Kokoro 82M · am_puck · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_4_2.wav` | Human greet, voice 4 | 0.530 | [Kokoro 82M · am_puck · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `snore_4_0.wav` | Human snore, voice 4 | 2.480 | [stevielematt](https://freesound.org/people/stevielematt/sounds/760036/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_4_1.wav` | Human snore, voice 4 | 2.220 | [stevielematt](https://freesound.org/people/stevielematt/sounds/760036/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_4_2.wav` | Human snore, voice 4 | 1.930 | [stevielematt](https://freesound.org/people/stevielematt/sounds/760036/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_4_0.wav` | Human hum, voice 4 | 1.421 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_4_1.wav` | Human hum, voice 4 | 1.419 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_4_2.wav` | Human hum, voice 4 | 1.420 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_4_0.wav` | Human grunt, voice 4 | 0.740 | [salemaudio](https://freesound.org/people/salemaudio/sounds/803168/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_4_1.wav` | Human grunt, voice 4 | 0.790 | [salemaudio](https://freesound.org/people/salemaudio/sounds/803168/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_4_2.wav` | Human grunt, voice 4 | 0.620 | [salemaudio](https://freesound.org/people/salemaudio/sounds/803168/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_5_0.wav` | Human ponder, voice 5 | 0.892 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_5_1.wav` | Human ponder, voice 5 | 0.847 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `ponder_5_2.wav` | Human ponder, voice 5 | 0.415 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_5_0.wav` | Human query, voice 5 | 0.654 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_5_1.wav` | Human query, voice 5 | 0.740 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `query_5_2.wav` | Human query, voice 5 | 0.638 | [esperar](https://freesound.org/people/esperar/sounds/170768/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_5_0.wav` | Human sigh, voice 5 | 1.748 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_5_1.wav` | Human sigh, voice 5 | 1.012 | [monsterthing](https://freesound.org/people/monsterthing/sounds/663651/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sigh_5_2.wav` | Human sigh, voice 5 | 0.815 | [monsterthing](https://freesound.org/people/monsterthing/sounds/663651/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_5_0.wav` | Human cough, voice 5 | 0.836 | [DarkNightPrincess](https://freesound.org/people/DarkNightPrincess/sounds/625322/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_5_1.wav` | Human cough, voice 5 | 1.115 | [OwlStorm](https://freesound.org/people/OwlStorm/sounds/151213/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cough_5_2.wav` | Human cough, voice 5 | 1.056 | [1980supra](https://freesound.org/people/1980supra/sounds/326096/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_5_0.wav` | Human sneeze, voice 5 | 1.420 | [jes5ika](https://freesound.org/people/jes5ika/sounds/370761/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_5_1.wav` | Human sneeze, voice 5 | 1.000 | [macohibs](https://freesound.org/people/macohibs/sounds/539224/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `sneeze_5_2.wav` | Human sneeze, voice 5 | 1.630 | [celiaaurora7](https://freesound.org/people/celiaaurora7/sounds/640281/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_5_0.wav` | Human laugh, voice 5 | 1.800 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/669880/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_5_1.wav` | Human laugh, voice 5 | 1.660 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/669880/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `laugh_5_2.wav` | Human laugh, voice 5 | 2.060 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/669880/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_5_0.wav` | Human giggle, voice 5 | 2.480 | [susychristiansen](https://freesound.org/people/susychristiansen/sounds/535257/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_5_1.wav` | Human giggle, voice 5 | 1.780 | [susychristiansen](https://freesound.org/people/susychristiansen/sounds/535257/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `giggle_5_2.wav` | Human giggle, voice 5 | 1.750 | [susychristiansen](https://freesound.org/people/susychristiansen/sounds/535257/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `greet_5_0.wav` | Human greet, voice 5 | 0.517 | [Kokoro 82M · af_bella · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_5_1.wav` | Human greet, voice 5 | 0.479 | [Kokoro 82M · af_bella · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `greet_5_2.wav` | Human greet, voice 5 | 0.586 | [Kokoro 82M · af_bella · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
-| `snore_5_0.wav` | Human snore, voice 5 | 1.060 | [HogantheLogan](https://freesound.org/people/HogantheLogan/sounds/466792/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_5_1.wav` | Human snore, voice 5 | 1.050 | [HogantheLogan](https://freesound.org/people/HogantheLogan/sounds/466792/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `snore_5_2.wav` | Human snore, voice 5 | 1.240 | [HogantheLogan](https://freesound.org/people/HogantheLogan/sounds/466792/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_5_0.wav` | Human hum, voice 5 | 2.249 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_5_1.wav` | Human hum, voice 5 | 2.247 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `hum_5_2.wav` | Human hum, voice 5 | 2.259 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_5_0.wav` | Human grunt, voice 5 | 0.329 | [Keskaowl](https://freesound.org/people/Keskaowl/sounds/507730/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_5_1.wav` | Human grunt, voice 5 | 0.540 | [caoimhe_s1](https://freesound.org/people/caoimhe_s1/sounds/268908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `grunt_5_2.wav` | Human grunt, voice 5 | 0.540 | [martian](https://freesound.org/people/martian/sounds/218908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `terrapin_huff_3.wav` | Terrapin on land | 0.570 | [elricadavis](https://freesound.org/people/elricadavis/sounds/764587/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `terrapin_huff_4.wav` | Terrapin on land | 0.730 | [craigsmith](https://freesound.org/people/craigsmith/sounds/479792/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_0_0.wav` | Human ponder, voice 0 (on hold) | 1.536 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_0_1.wav` | Human ponder, voice 0 (on hold) | 1.420 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469604/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_0_2.wav` | Human ponder, voice 0 (on hold) | 1.034 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469606/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_0_0.wav` | Human query, voice 0 (on hold) | 1.042 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469605/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_0_1.wav` | Human query, voice 0 (on hold) | 0.434 | [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/812298/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_0_2.wav` | Human query, voice 0 (on hold) | 0.577 | [davdud101](https://freesound.org/people/davdud101/sounds/150505/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_0_0.wav` | Human sigh, voice 0 (on hold) | 0.825 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_0_1.wav` | Human sigh, voice 0 (on hold) | 0.688 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_0_2.wav` | Human sigh, voice 0 (on hold) | 1.246 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_0_0.wav` | Human cough, voice 0 (on hold) | 1.870 | [ThabzMalik](https://freesound.org/people/ThabzMalik/sounds/767045/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_0_1.wav` | Human cough, voice 0 (on hold) | 0.876 | [aldenroth2](https://freesound.org/people/aldenroth2/sounds/272029/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_0_2.wav` | Human cough, voice 0 (on hold) | 1.085 | [qubodup](https://freesound.org/people/qubodup/sounds/743360/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_0_0.wav` | Human sneeze, voice 0 (on hold) | 0.880 | [necrossauro](https://freesound.org/people/necrossauro/sounds/777233/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_0_1.wav` | Human sneeze, voice 0 (on hold) | 1.000 | [necrossauro](https://freesound.org/people/necrossauro/sounds/777233/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_0_2.wav` | Human sneeze, voice 0 (on hold) | 1.070 | [necrossauro](https://freesound.org/people/necrossauro/sounds/777233/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_0_0.wav` | Human laugh, voice 0 (on hold) | 1.740 | [cchenail](https://freesound.org/people/cchenail/sounds/611480/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_0_1.wav` | Human laugh, voice 0 (on hold) | 1.610 | [cchenail](https://freesound.org/people/cchenail/sounds/611480/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_0_2.wav` | Human laugh, voice 0 (on hold) | 1.340 | [cchenail](https://freesound.org/people/cchenail/sounds/611480/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_0_0.wav` | Human giggle, voice 0 (on hold) | 1.190 | [se2001](https://freesound.org/people/se2001/sounds/463814/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_0_1.wav` | Human giggle, voice 0 (on hold) | 1.080 | [se2001](https://freesound.org/people/se2001/sounds/463814/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_0_2.wav` | Human giggle, voice 0 (on hold) | 1.220 | [se2001](https://freesound.org/people/se2001/sounds/463814/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `greet_0_0.wav` | Human greet, voice 0 (on hold) | 0.603 | [Kokoro 82M · am_michael · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_0_1.wav` | Human greet, voice 0 (on hold) | 0.585 | [Kokoro 82M · am_michael · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_0_2.wav` | Human greet, voice 0 (on hold) | 0.725 | [Kokoro 82M · am_michael · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `snore_0_0.wav` | Human snore, voice 0 (on hold) | 1.650 | [khenshom](https://freesound.org/people/khenshom/sounds/500803/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_0_1.wav` | Human snore, voice 0 (on hold) | 0.940 | [khenshom](https://freesound.org/people/khenshom/sounds/500803/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_0_2.wav` | Human snore, voice 0 (on hold) | 1.450 | [khenshom](https://freesound.org/people/khenshom/sounds/500803/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_0_0.wav` | Human hum, voice 0 (on hold) | 1.536 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_0_1.wav` | Human hum, voice 0 (on hold) | 1.539 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_0_2.wav` | Human hum, voice 0 (on hold) | 1.541 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_0_0.wav` | Human grunt, voice 0 (on hold) | 0.640 | [sketchygio](https://freesound.org/people/sketchygio/sounds/144907/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_0_1.wav` | Human grunt, voice 0 (on hold) | 0.640 | [sketchygio](https://freesound.org/people/sketchygio/sounds/144907/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_0_2.wav` | Human grunt, voice 0 (on hold) | 0.680 | [AbuNijmeh](https://freesound.org/people/AbuNijmeh/sounds/319104/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_1_0.wav` | Human ponder, voice 1 (on hold) | 0.445 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_1_1.wav` | Human ponder, voice 1 (on hold) | 0.969 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_1_2.wav` | Human ponder, voice 1 (on hold) | 0.405 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_1_0.wav` | Human query, voice 1 (on hold) | 0.693 | [esperar](https://freesound.org/people/esperar/sounds/170768/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_1_1.wav` | Human query, voice 1 (on hold) | 0.716 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_1_2.wav` | Human query, voice 1 (on hold) | 0.811 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_1_0.wav` | Human sigh, voice 1 (on hold) | 1.020 | [monsterthing](https://freesound.org/people/monsterthing/sounds/663651/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_1_1.wav` | Human sigh, voice 1 (on hold) | 1.554 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_1_2.wav` | Human sigh, voice 1 (on hold) | 1.265 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_1_0.wav` | Human cough, voice 1 (on hold) | 0.836 | [Reitanna](https://freesound.org/people/Reitanna/sounds/343880/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_1_1.wav` | Human cough, voice 1 (on hold) | 1.463 | [Reitanna](https://freesound.org/people/Reitanna/sounds/343986/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_1_2.wav` | Human cough, voice 1 (on hold) | 1.600 | [Clurky](https://freesound.org/people/Clurky/sounds/426271/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_1_0.wav` | Human sneeze, voice 1 (on hold) | 1.050 | [JGrayArt](https://freesound.org/people/JGrayArt/sounds/156844/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_1_1.wav` | Human sneeze, voice 1 (on hold) | 1.100 | [JGrayArt](https://freesound.org/people/JGrayArt/sounds/156844/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_1_2.wav` | Human sneeze, voice 1 (on hold) | 1.090 | [JGrayArt](https://freesound.org/people/JGrayArt/sounds/156844/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_1_0.wav` | Human laugh, voice 1 (on hold) | 2.130 | [giordrix](https://freesound.org/people/giordrix/sounds/511171/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_1_1.wav` | Human laugh, voice 1 (on hold) | 2.450 | [giordrix](https://freesound.org/people/giordrix/sounds/511171/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_1_2.wav` | Human laugh, voice 1 (on hold) | 2.800 | [giordrix](https://freesound.org/people/giordrix/sounds/511171/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_1_0.wav` | Human giggle, voice 1 (on hold) | 0.871 | [Reitanna](https://freesound.org/people/Reitanna/sounds/235165/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_1_1.wav` | Human giggle, voice 1 (on hold) | 0.778 | [Reitanna](https://freesound.org/people/Reitanna/sounds/235166/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_1_2.wav` | Human giggle, voice 1 (on hold) | 0.627 | [Reitanna](https://freesound.org/people/Reitanna/sounds/235168/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `greet_1_0.wav` | Human greet, voice 1 (on hold) | 0.542 | [Kokoro 82M · af_heart · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_1_1.wav` | Human greet, voice 1 (on hold) | 0.504 | [Kokoro 82M · af_heart · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_1_2.wav` | Human greet, voice 1 (on hold) | 0.616 | [Kokoro 82M · af_heart · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `snore_1_0.wav` | Human snore, voice 1 (on hold) | 2.300 | [Filmscore](https://freesound.org/people/Filmscore/sounds/340995/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_1_1.wav` | Human snore, voice 1 (on hold) | 2.240 | [Filmscore](https://freesound.org/people/Filmscore/sounds/340995/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_1_2.wav` | Human snore, voice 1 (on hold) | 2.380 | [Filmscore](https://freesound.org/people/Filmscore/sounds/340995/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_1_0.wav` | Human hum, voice 1 (on hold) | 2.492 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_1_1.wav` | Human hum, voice 1 (on hold) | 2.488 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_1_2.wav` | Human hum, voice 1 (on hold) | 2.502 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_1_0.wav` | Human grunt, voice 1 (on hold) | 0.430 | [Reitanna](https://freesound.org/people/Reitanna/sounds/242622/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_1_1.wav` | Human grunt, voice 1 (on hold) | 0.406 | [Reitanna](https://freesound.org/people/Reitanna/sounds/242623/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_1_2.wav` | Human grunt, voice 1 (on hold) | 0.470 | [Reitanna](https://freesound.org/people/Reitanna/sounds/343870/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_2_0.wav` | Human ponder, voice 2 (on hold) | 1.143 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469606/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_2_1.wav` | Human ponder, voice 2 (on hold) | 1.708 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_2_2.wav` | Human ponder, voice 2 (on hold) | 1.583 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469604/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_2_0.wav` | Human query, voice 2 (on hold) | 0.635 | [davdud101](https://freesound.org/people/davdud101/sounds/150505/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_2_1.wav` | Human query, voice 2 (on hold) | 0.446 | [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/812296/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_2_2.wav` | Human query, voice 2 (on hold) | 0.613 | [ssierra1202](https://freesound.org/people/ssierra1202/sounds/391967/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_2_0.wav` | Human sigh, voice 2 (on hold) | 1.382 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_2_1.wav` | Human sigh, voice 2 (on hold) | 0.957 | [ValentinPetiteau](https://freesound.org/people/ValentinPetiteau/sounds/569568/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_2_2.wav` | Human sigh, voice 2 (on hold) | 0.958 | [ValentinPetiteau](https://freesound.org/people/ValentinPetiteau/sounds/569568/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_2_0.wav` | Human cough, voice 2 (on hold) | 0.816 | [Kragnour](https://freesound.org/people/Kragnour/sounds/473867/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_2_1.wav` | Human cough, voice 2 (on hold) | 0.880 | [dastudiospr](https://freesound.org/people/dastudiospr/sounds/537150/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_2_2.wav` | Human cough, voice 2 (on hold) | 1.340 | [randbsoundbites](https://freesound.org/people/randbsoundbites/sounds/804884/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_2_0.wav` | Human sneeze, voice 2 (on hold) | 1.580 | [Manim8](https://freesound.org/people/Manim8/sounds/469122/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_2_1.wav` | Human sneeze, voice 2 (on hold) | 1.000 | [JGrayArt](https://freesound.org/people/JGrayArt/sounds/156843/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_2_2.wav` | Human sneeze, voice 2 (on hold) | 1.200 | [domrodrig](https://freesound.org/people/domrodrig/sounds/119102/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_2_0.wav` | Human laugh, voice 2 (on hold) | 1.630 | [arbernaut](https://freesound.org/people/arbernaut/sounds/450528/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_2_1.wav` | Human laugh, voice 2 (on hold) | 2.060 | [arbernaut](https://freesound.org/people/arbernaut/sounds/450528/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_2_2.wav` | Human laugh, voice 2 (on hold) | 2.130 | [arbernaut](https://freesound.org/people/arbernaut/sounds/450528/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_2_0.wav` | Human giggle, voice 2 (on hold) | 1.350 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_2_1.wav` | Human giggle, voice 2 (on hold) | 1.280 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_2_2.wav` | Human giggle, voice 2 (on hold) | 1.310 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/643665/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `greet_2_0.wav` | Human greet, voice 2 (on hold) | 0.729 | [Kokoro 82M · bm_george · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_2_1.wav` | Human greet, voice 2 (on hold) | 0.706 | [Kokoro 82M · bm_george · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_2_2.wav` | Human greet, voice 2 (on hold) | 0.859 | [Kokoro 82M · bm_george · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `snore_2_0.wav` | Human snore, voice 2 (on hold) | 1.600 | [khenshom](https://freesound.org/people/khenshom/sounds/678573/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_2_1.wav` | Human snore, voice 2 (on hold) | 2.340 | [khenshom](https://freesound.org/people/khenshom/sounds/678573/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_2_2.wav` | Human snore, voice 2 (on hold) | 1.660 | [khenshom](https://freesound.org/people/khenshom/sounds/678573/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_2_0.wav` | Human hum, voice 2 (on hold) | 1.711 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_2_1.wav` | Human hum, voice 2 (on hold) | 1.719 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_2_2.wav` | Human hum, voice 2 (on hold) | 1.720 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_2_0.wav` | Human grunt, voice 2 (on hold) | 0.790 | [Halgrimm](https://freesound.org/people/Halgrimm/sounds/218895/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_2_1.wav` | Human grunt, voice 2 (on hold) | 0.810 | [Halgrimm](https://freesound.org/people/Halgrimm/sounds/218895/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_2_2.wav` | Human grunt, voice 2 (on hold) | 0.960 | [Halgrimm](https://freesound.org/people/Halgrimm/sounds/218895/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_3_0.wav` | Human ponder, voice 3 (on hold) | 0.428 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_3_1.wav` | Human ponder, voice 3 (on hold) | 0.929 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_3_2.wav` | Human ponder, voice 3 (on hold) | 1.044 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_3_0.wav` | Human query, voice 3 (on hold) | 0.875 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_3_1.wav` | Human query, voice 3 (on hold) | 0.741 | [esperar](https://freesound.org/people/esperar/sounds/170768/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_3_2.wav` | Human query, voice 3 (on hold) | 0.771 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_3_0.wav` | Human sigh, voice 3 (on hold) | 1.365 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_3_1.wav` | Human sigh, voice 3 (on hold) | 1.979 | [Drkvixn91](https://freesound.org/people/Drkvixn91/sounds/318084/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_3_2.wav` | Human sigh, voice 3 (on hold) | 1.954 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_3_0.wav` | Human cough, voice 3 (on hold) | 1.260 | [khenshom](https://freesound.org/people/khenshom/sounds/511103/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_3_1.wav` | Human cough, voice 3 (on hold) | 1.810 | [bowlingballout](https://freesound.org/people/bowlingballout/sounds/87412/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_3_2.wav` | Human cough, voice 3 (on hold) | 2.360 | [moxobna](https://freesound.org/people/moxobna/sounds/63679/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_3_0.wav` | Human sneeze, voice 3 (on hold) | 1.340 | [Vanalosswen](https://freesound.org/people/Vanalosswen/sounds/580831/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_3_1.wav` | Human sneeze, voice 3 (on hold) | 0.690 | [macohibs](https://freesound.org/people/macohibs/sounds/539224/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_3_2.wav` | Human sneeze, voice 3 (on hold) | 0.570 | [khenshom](https://freesound.org/people/khenshom/sounds/511103/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_3_0.wav` | Human laugh, voice 3 (on hold) | 1.540 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_3_1.wav` | Human laugh, voice 3 (on hold) | 1.460 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_3_2.wav` | Human laugh, voice 3 (on hold) | 1.360 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_3_0.wav` | Human giggle, voice 3 (on hold) | 1.200 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_3_1.wav` | Human giggle, voice 3 (on hold) | 1.530 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_3_2.wav` | Human giggle, voice 3 (on hold) | 0.980 | [BlueSiren](https://freesound.org/people/BlueSiren/sounds/382998/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `greet_3_0.wav` | Human greet, voice 3 (on hold) | 0.574 | [Kokoro 82M · bf_emma · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_3_1.wav` | Human greet, voice 3 (on hold) | 0.530 | [Kokoro 82M · bf_emma · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_3_2.wav` | Human greet, voice 3 (on hold) | 0.651 | [Kokoro 82M · bf_emma · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `snore_3_0.wav` | Human snore, voice 3 (on hold) | 1.360 | [IENBA](https://freesound.org/people/IENBA/sounds/861687/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_3_1.wav` | Human snore, voice 3 (on hold) | 1.410 | [IENBA](https://freesound.org/people/IENBA/sounds/861687/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_3_2.wav` | Human snore, voice 3 (on hold) | 2.770 | [IENBA](https://freesound.org/people/IENBA/sounds/861687/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_3_0.wav` | Human hum, voice 3 (on hold) | 2.704 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_3_1.wav` | Human hum, voice 3 (on hold) | 2.702 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_3_2.wav` | Human hum, voice 3 (on hold) | 2.719 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_3_0.wav` | Human grunt, voice 3 (on hold) | 0.500 | [martian](https://freesound.org/people/martian/sounds/218908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_3_1.wav` | Human grunt, voice 3 (on hold) | 0.650 | [martian](https://freesound.org/people/martian/sounds/218908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_3_2.wav` | Human grunt, voice 3 (on hold) | 0.540 | [martian](https://freesound.org/people/martian/sounds/218908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_4_0.wav` | Human ponder, voice 4 (on hold) | 1.306 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469604/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_4_1.wav` | Human ponder, voice 4 (on hold) | 0.958 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469606/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_4_2.wav` | Human ponder, voice 4 (on hold) | 1.415 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_4_0.wav` | Human query, voice 4 (on hold) | 0.526 | [ssierra1202](https://freesound.org/people/ssierra1202/sounds/391967/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_4_1.wav` | Human query, voice 4 (on hold) | 0.454 | [jburunet](https://freesound.org/people/jburunet/sounds/460922/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_4_2.wav` | Human query, voice 4 (on hold) | 0.961 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469605/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_4_0.wav` | Human sigh, voice 4 (on hold) | 0.770 | [ValentinPetiteau](https://freesound.org/people/ValentinPetiteau/sounds/569568/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_4_1.wav` | Human sigh, voice 4 (on hold) | 1.549 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_4_2.wav` | Human sigh, voice 4 (on hold) | 0.764 | [IENBA](https://freesound.org/people/IENBA/sounds/850702/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_4_0.wav` | Human cough, voice 4 (on hold) | 1.000 | [SoundDesignForYou](https://freesound.org/people/SoundDesignForYou/sounds/646651/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_4_1.wav` | Human cough, voice 4 (on hold) | 1.650 | [SoundDesignForYou](https://freesound.org/people/SoundDesignForYou/sounds/646652/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_4_2.wav` | Human cough, voice 4 (on hold) | 1.595 | [SoundDesignForYou](https://freesound.org/people/SoundDesignForYou/sounds/646656/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_4_0.wav` | Human sneeze, voice 4 (on hold) | 1.231 | [transitking](https://freesound.org/people/transitking/sounds/59324/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_4_1.wav` | Human sneeze, voice 4 (on hold) | 0.760 | [SomeGuy22](https://freesound.org/people/SomeGuy22/sounds/614101/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_4_2.wav` | Human sneeze, voice 4 (on hold) | 1.180 | [MadPanCake](https://freesound.org/people/MadPanCake/sounds/660766/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_4_0.wav` | Human laugh, voice 4 (on hold) | 2.790 | [JotrainG](https://freesound.org/people/JotrainG/sounds/720133/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_4_1.wav` | Human laugh, voice 4 (on hold) | 1.250 | [danielsilveira321](https://freesound.org/people/danielsilveira321/sounds/191898/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_4_2.wav` | Human laugh, voice 4 (on hold) | 1.270 | [danielsilveira321](https://freesound.org/people/danielsilveira321/sounds/191898/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_4_0.wav` | Human giggle, voice 4 (on hold) | 0.850 | [WalliumVA](https://freesound.org/people/WalliumVA/sounds/790713/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_4_1.wav` | Human giggle, voice 4 (on hold) | 1.400 | [WalliumVA](https://freesound.org/people/WalliumVA/sounds/790713/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_4_2.wav` | Human giggle, voice 4 (on hold) | 1.780 | [WalliumVA](https://freesound.org/people/WalliumVA/sounds/790713/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `greet_4_0.wav` | Human greet, voice 4 (on hold) | 0.471 | [Kokoro 82M · am_puck · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_4_1.wav` | Human greet, voice 4 (on hold) | 0.460 | [Kokoro 82M · am_puck · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_4_2.wav` | Human greet, voice 4 (on hold) | 0.530 | [Kokoro 82M · am_puck · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `snore_4_0.wav` | Human snore, voice 4 (on hold) | 2.480 | [stevielematt](https://freesound.org/people/stevielematt/sounds/760036/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_4_1.wav` | Human snore, voice 4 (on hold) | 2.220 | [stevielematt](https://freesound.org/people/stevielematt/sounds/760036/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_4_2.wav` | Human snore, voice 4 (on hold) | 1.930 | [stevielematt](https://freesound.org/people/stevielematt/sounds/760036/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_4_0.wav` | Human hum, voice 4 (on hold) | 1.421 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_4_1.wav` | Human hum, voice 4 (on hold) | 1.419 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_4_2.wav` | Human hum, voice 4 (on hold) | 1.420 | [bolkmar](https://freesound.org/people/bolkmar/sounds/469603/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_4_0.wav` | Human grunt, voice 4 (on hold) | 0.740 | [salemaudio](https://freesound.org/people/salemaudio/sounds/803168/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_4_1.wav` | Human grunt, voice 4 (on hold) | 0.790 | [salemaudio](https://freesound.org/people/salemaudio/sounds/803168/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_4_2.wav` | Human grunt, voice 4 (on hold) | 0.620 | [salemaudio](https://freesound.org/people/salemaudio/sounds/803168/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_5_0.wav` | Human ponder, voice 5 (on hold) | 0.892 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_5_1.wav` | Human ponder, voice 5 (on hold) | 0.847 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `ponder_5_2.wav` | Human ponder, voice 5 (on hold) | 0.415 | [kanyonwyvern](https://freesound.org/people/kanyonwyvern/sounds/727359/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_5_0.wav` | Human query, voice 5 (on hold) | 0.654 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_5_1.wav` | Human query, voice 5 (on hold) | 0.740 | [esperar](https://freesound.org/people/esperar/sounds/170767/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `query_5_2.wav` | Human query, voice 5 (on hold) | 0.638 | [esperar](https://freesound.org/people/esperar/sounds/170768/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_5_0.wav` | Human sigh, voice 5 (on hold) | 1.748 | [SpliceSound](https://freesound.org/people/SpliceSound/sounds/218311/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_5_1.wav` | Human sigh, voice 5 (on hold) | 1.012 | [monsterthing](https://freesound.org/people/monsterthing/sounds/663651/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sigh_5_2.wav` | Human sigh, voice 5 (on hold) | 0.815 | [monsterthing](https://freesound.org/people/monsterthing/sounds/663651/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_5_0.wav` | Human cough, voice 5 (on hold) | 0.836 | [DarkNightPrincess](https://freesound.org/people/DarkNightPrincess/sounds/625322/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_5_1.wav` | Human cough, voice 5 (on hold) | 1.115 | [OwlStorm](https://freesound.org/people/OwlStorm/sounds/151213/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cough_5_2.wav` | Human cough, voice 5 (on hold) | 1.056 | [1980supra](https://freesound.org/people/1980supra/sounds/326096/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_5_0.wav` | Human sneeze, voice 5 (on hold) | 1.420 | [jes5ika](https://freesound.org/people/jes5ika/sounds/370761/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_5_1.wav` | Human sneeze, voice 5 (on hold) | 1.000 | [macohibs](https://freesound.org/people/macohibs/sounds/539224/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sneeze_5_2.wav` | Human sneeze, voice 5 (on hold) | 1.630 | [celiaaurora7](https://freesound.org/people/celiaaurora7/sounds/640281/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_5_0.wav` | Human laugh, voice 5 (on hold) | 1.800 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/669880/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_5_1.wav` | Human laugh, voice 5 (on hold) | 1.660 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/669880/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `laugh_5_2.wav` | Human laugh, voice 5 (on hold) | 2.060 | [SnowFightStudios](https://freesound.org/people/SnowFightStudios/sounds/669880/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_5_0.wav` | Human giggle, voice 5 (on hold) | 2.480 | [susychristiansen](https://freesound.org/people/susychristiansen/sounds/535257/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_5_1.wav` | Human giggle, voice 5 (on hold) | 1.780 | [susychristiansen](https://freesound.org/people/susychristiansen/sounds/535257/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `giggle_5_2.wav` | Human giggle, voice 5 (on hold) | 1.750 | [susychristiansen](https://freesound.org/people/susychristiansen/sounds/535257/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `greet_5_0.wav` | Human greet, voice 5 (on hold) | 0.517 | [Kokoro 82M · af_bella · Hi!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_5_1.wav` | Human greet, voice 5 (on hold) | 0.479 | [Kokoro 82M · af_bella · Hey!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `greet_5_2.wav` | Human greet, voice 5 (on hold) | 0.586 | [Kokoro 82M · af_bella · Hello!](https://huggingface.co/hexgrad/Kokoro-82M) · [Original](../../LICENSE.md) |
+| `snore_5_0.wav` | Human snore, voice 5 (on hold) | 1.060 | [HogantheLogan](https://freesound.org/people/HogantheLogan/sounds/466792/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_5_1.wav` | Human snore, voice 5 (on hold) | 1.050 | [HogantheLogan](https://freesound.org/people/HogantheLogan/sounds/466792/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `snore_5_2.wav` | Human snore, voice 5 (on hold) | 1.240 | [HogantheLogan](https://freesound.org/people/HogantheLogan/sounds/466792/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_5_0.wav` | Human hum, voice 5 (on hold) | 2.249 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_5_1.wav` | Human hum, voice 5 (on hold) | 2.247 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `hum_5_2.wav` | Human hum, voice 5 (on hold) | 2.259 | [owstu](https://freesound.org/people/owstu/sounds/508812/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_5_0.wav` | Human grunt, voice 5 (on hold) | 0.329 | [Keskaowl](https://freesound.org/people/Keskaowl/sounds/507730/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_5_1.wav` | Human grunt, voice 5 (on hold) | 0.540 | [caoimhe_s1](https://freesound.org/people/caoimhe_s1/sounds/268908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `grunt_5_2.wav` | Human grunt, voice 5 (on hold) | 0.540 | [martian](https://freesound.org/people/martian/sounds/218908/) · [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 ## Licensed effects
 
