@@ -69,6 +69,13 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
                     var tip = joints.Single(joint => joint.jointType ==
                         OvrAvatarHandJointType.HandJointType.MiddleDistal).transform;
                     Assert.That(tip.right.y, Is.LessThan(-.5f));
+                    var thumb = joints.Single(joint => joint.jointType ==
+                        OvrAvatarHandJointType.HandJointType.ThumbDistal).transform;
+                    var inward = wrist.InverseTransformDirection(thumb.right);
+                    Assert.That(inward.z, Is.LessThan(-.6f), "Pad must turn across the palm.");
+                    Assert.That(inward.y, Is.LessThan(0f));
+                    Assert.That(wrist.InverseTransformPoint(thumb.position).z * (left ? -1 : 1), Is.GreaterThan(0f));
+                    Assert.That(Quaternion.Angle(thumb.localRotation, Quaternion.identity), Is.LessThan(50f));
                     if (left) first = tip.position;
                     else Assert.That(Vector3.Distance(tip.position, -first), Is.LessThan(.0001f));
                 }

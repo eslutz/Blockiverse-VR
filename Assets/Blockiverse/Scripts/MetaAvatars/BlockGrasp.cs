@@ -86,10 +86,19 @@ namespace Blockiverse.MetaAvatars
                 joints[(int)first + 2].localRotation = Quaternion.AngleAxis(-tip, Vector3.forward);
             }
 
-            // Oppose the thumb while the distal joints turn around the edges.
-            joints[(int)Bone.ThumbMeta].localRotation = Quaternion.Euler(5, 27, -10);
-            joints[(int)Bone.ThumbProximal].localRotation = Quaternion.Euler(0, 26, -12);
-            joints[(int)Bone.ThumbDistal].localRotation = Quaternion.Euler(0, 18, -8);
+            // Transport the thumb's bind frame around the near corner. Swing
+            // the longitudinal axis in wrist space without adding axial roll.
+            // Positions and rays mirror together, including the left thumb.
+            void Oppose(Bone bone, Vector3 direction)
+            {
+                Transform joint = joints[(int)bone];
+                var axis = joint.right * mirror;
+                var target = root.TransformDirection(direction * mirror);
+                joint.rotation = Quaternion.FromToRotation(axis, target) * joint.rotation;
+            }
+            Oppose(Bone.ThumbMeta, new Vector3(.60f, -.72f, .35f));
+            Oppose(Bone.ThumbProximal, new Vector3(.77f, -.60f, -.22f));
+            Oppose(Bone.ThumbDistal, new Vector3(.60f, -.30f, -.74f));
             Curl(Bone.IndexProximal, 39, 51, 37);
             Curl(Bone.MiddleProximal, 38, 54, 44);
             Curl(Bone.RingProximal, 43, 54, 40);
