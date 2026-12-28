@@ -546,15 +546,31 @@ Shader "Blockiverse/Voxel Lit"
                 // No lightmaps or shadowmask in this project: fully unoccluded probe mask.
                 half4 shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
 
-                float4 shadowCoord = float4(0, 0, 0, 0);
                 #if defined(_BLOCKIVERSE_DISTANT)
                     Light mainLight = GetMainLight();
-                #else
-                    #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
-                        shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+                #elif defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+                    // URP samples the shadow map before fading its contribution.
+                    // The detailed mesh extends beyond the fade. Skip the PCF taps
+                    // there and on faces with no direct sky term. Water glints
+                    // still need shadowing even if diffuse lighting is zero.
+                    bool sampleSun = bakedSky > 0.0h && GetMainLightShadowFade(input.positionWS) < 1.0h;
+                    #if !defined(_BLOCKIVERSE_WATER)
+                        sampleSun = sampleSun && dot(normalWS, half3(_MainLightPosition.xyz)) > 0.0h;
                     #endif
-
-                    Light mainLight = GetMainLight(shadowCoord, input.positionWS, shadowMask);
+                    Light mainLight;
+                    UNITY_BRANCH
+                    if (sampleSun)
+                    {
+                        float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+                        mainLight = GetMainLight(shadowCoord, input.positionWS, shadowMask);
+                    }
+                    else
+                    {
+                        // Retain the normal cookie, fog and baked lighting path.
+                        mainLight = GetMainLight(float4(0, 0, 0, 0), input.positionWS, shadowMask, false, false);
+                    }
+                #else
+                    Light mainLight = GetMainLight(float4(0, 0, 0, 0), input.positionWS, shadowMask, false, false);
                 #endif
 
                 // Sky-gated terms: ambient probe plus whichever of sun/moon is above the horizon.
