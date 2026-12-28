@@ -364,7 +364,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 13. Version 13 carries stair facing. Version 12 added two independent belt references, inventory revisions and confirmed seat exits. Retain body height, stateful edits and simulation markers. Reject version 12 and earlier before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 14. Version 14 adds surfaced paths and the new settlement layout. Version 13 added stair facing. Version 12 added two independent belt references, inventory revisions and confirmed seat exits. Retain body height, stateful edits and simulation markers. Reject version 13 and earlier before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
 | `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
@@ -752,6 +752,14 @@ Every other item requires zero. The host checks the held slot before applying
 the edit and owns leaf persistence and flare fuel. Creative uses the existing
 expected and requested state fields. A new save keeps stair state in the
 schema 1 per-cell state array. There is no conversion of old stair layouts.
+
+Protocol 14 uses a separate `SurfacePath` request. Validate the selected
+stack and inventory revision, target, reach, surface exposure and expected
+block state before committing the inventory transaction. Bits 3 and 4 of
+eligible ground cells store dirt, gravel or stone. Bit 5 records explicit
+removal so a regenerated road stays cleared. Keep the ground ID and replicate
+the changed state even when the ID stays the same. Clients reject worlds made
+with the previous settlement layout. There is no migration.
 
 Survival commands use host-authoritative validation just like block edits.
 

@@ -1,13 +1,16 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-27 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-28 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
 ## Quest interaction and Alpha 56 walkthrough
 
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 (`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
-authority-validated belt references. Protocol 13 adds directional stairs.
-Use fresh worlds for stairs. There is no stair migration. The [December
+authority-validated belt references. Protocol 13 introduced directional stairs.
+Protocol 14 adds surfaced paths and the connected settlement layout. Use a fresh
+world and keep incompatible worlds untouched. See the [final walkthrough register](docs/testing/walkthrough-final.md)
+for Grove, wildlife, sound and controls. A glance reveals a wrist button. Only
+selection opens the anchored menu. The stick shortcut remains. The [December
 follow-up](docs/testing/walkthrough-44.md) records the R01 through R44
 candidate, test results and remaining headset checks. The
 [second worn review](docs/testing/walkthrough-second-review.md) supersedes
@@ -33,7 +36,7 @@ cover allocations, collider jobs and Netcode cleanup. Full validation, XR simula
 a normal automatic-resolution Review and seed 2718 growth timing remain open.
 The [independent review](docs/alpha56-walkthrough.md#independent-verification-after-handoff)
 on `582bd86e` predates these changes.
-The latest [fixed-viewport Review](docs/testing/quest-performance-review.md#npc-timing-storm-allocations-and-repeated-digging-frames)
+An earlier [fixed-viewport Review](docs/testing/quest-performance-review.md#npc-timing-storm-allocations-and-repeated-digging-frames)
 `Builds/Android/W56-Delivery4-review.apk` (`c7b1823aa715`) was installed and verified.
 57/57 focused PlayMode checks passed. The seed 6401 desk run passed all ten app and
 NPC thresholds. Digging repeats fell from 58 to 13 over 44 seconds and storm peak
@@ -54,12 +57,14 @@ bash scripts/diagnostics/quest-measure.sh --serial "$SERIAL" --adb "$ADB" --apk 
   --out "$OUT" --label "desk-6401-$(date +%Y%m%d-%H%M%S)" --mode scenarios --seed 6401 --resolution fixed --desk approved
 ```
 
-For an approved set use one invocation with `--mode dry-walk,dry-sprint,scenarios`
-instead of separate runs. Include only approved modes. The launcher wakes standby once,
+For the approved final set use two invocations with distinct labels. Run
+`--mode dry-walk,dry-sprint,comparison` then `--mode integrated`. Leave
+automatic resolution on. Only comparison mode fixes the viewport. Keep the
+two sessions separate to fit the timed sensor window. The launcher wakes standby once,
 allows up to 30 seconds for initial tracking at Home, and checks three consecutive
 samples before each launch. Never retry after loss of lock. The batch shares one
 15-minute Meta proximity timeout and restores the sensor on exit.
-If explicitly authorized for a single cold start, add `--startup-wait approved` to allow
+For each explicitly approved cold start add `--startup-wait approved` to allow
 up to 30 seconds for the first system screen to clear **on its own** when acquiring a
 dormant map. Default behavior stops on a prompt. Never dismiss a prompt, retry an
 interrupted route automatically or launch without confirmed tracking. A later

@@ -247,3 +247,33 @@ Compare against the earlier mixed walk only as context. A guard interruption
 invalidates the capture. Leave sensing enabled unless the specific desk
 run and temporary proximity override have been authorized. Stop at a
 boundary, tracking loss or suspension. Do not retry or dismiss system UI.
+
+### Final W56 comparison
+
+Use a stationary unworn Quest in a lit room, casting off, and the exact Review
+APK already installed. Separate the sessions below so each finishes before the
+temporary presence override expires. Only use these flags after approval for
+the runs, the override and passive acquisition on each cold start.
+
+```bash
+common=(--serial "$SERIAL" --adb "$ADB" --apk "$APK" --out "$OUT" --seed 6401 --desk approved --startup-wait approved)
+bash scripts/diagnostics/quest-measure.sh "${common[@]}" --mode dry-walk,dry-sprint,comparison --label delivery
+# Verify normal sensing and a clean exit after A. Stop on any interrupted run.
+bash scripts/diagnostics/quest-measure.sh "${common[@]}" --mode integrated --label features
+python -B scripts/diagnostics/quest_review.py "$OUT/delivery-dry-walk.json" --prior "$OLD/dry-walk.json"
+python -B scripts/diagnostics/quest_review.py "$OUT/delivery-dry-sprint.json" --prior "$OLD/sprint2.json"
+python -B scripts/diagnostics/quest_review.py "$OUT/delivery-comparison.json"
+python -B scripts/diagnostics/quest_review.py "$OUT/features.json" --prior "$OLD/scenarios3.json"
+```
+
+The comparison fixes resolution only within that launch. It reverses the
+order of hard and soft shadows between views, with warm-up before each sample.
+Check the paired values by GPU clock and thermal state. Integrated mode adds
+a lodge traversal and a water-level crossing before Pack opens. The camera
+travels along the lodge aisle without testing door collisions. The shoreline
+camera rotates once on the deck. The separate movement fixtures check exits.
+Animal counts are end-of-leg snapshots of visible untamed animals. They can
+include pasture animals. Never infer a forced 18-animal population from a
+route label. The 18 and 22 population fixtures and 64-actor benchmark run in
+the Editor. Keep the raw application count, one-microsecond precision count,
+extra periods and runtime repeat samples separate.

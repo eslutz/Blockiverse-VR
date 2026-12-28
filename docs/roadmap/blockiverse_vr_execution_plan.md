@@ -2254,7 +2254,7 @@ residents in plain C# and validates actions against the live world. Gameplay wor
 Start with [Nell's workday](../testing/resident-workday.md) and use the same
 [three scenarios and scorecard](../testing/resident-benchmark.md) throughout.
 
-1. **Offline Alpha.** Ship protocol 13 together on clients and servers.
+1. **Offline Alpha.** Ship protocol 14 together on clients and servers.
    Verify authored interactions, recordings, timing and packaged keys for
    all ten residents. Require review before a merge can trigger distribution.
 2. **Verify the source.** Match the signed Alpha's commit, signer, artifact

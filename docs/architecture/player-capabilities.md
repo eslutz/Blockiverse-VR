@@ -1,7 +1,7 @@
-# Player capabilities for protocol 13
+# Player capabilities for protocol 14
 
-This table describes the integration candidate based on Alpha 55 (`24d21a70`).
-Alpha 55 uses protocol 10. Update every participant together. Release and
+This table describes the integration candidate based on Alpha 56 (`554f11a3`).
+Alpha 56 uses protocol 11. Update every participant together. Release and
 device acceptance require independent evidence from the candidate's own build.
 
 ## World authority
