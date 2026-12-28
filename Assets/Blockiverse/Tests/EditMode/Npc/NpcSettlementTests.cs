@@ -32,6 +32,7 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(128, -209527254)] // A workshop rain hood projected into the uphill path.
         [TestCase(192, -844396252)]
         [TestCase(192, 6401)]
+        [TestCase(192, 2718)]
         [TestCase(192, 671)]
         [TestCase(256, 12)]
         public void AllStreetsAreWalkableAndTheEveningMeetingHappensOnTime(int size, int seed)
@@ -51,6 +52,10 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sites.TryFind(WorldSites.SurveyCellar, out var cellar), Is.True);
             Assert.That(world.GetBlock(Offset(kiln, 0, 0, -2)), Is.EqualTo(BlockRegistry.Air));
             Assert.That(sites.Trails.Count, Is.EqualTo(sites.HasTown(WorldSites.Reedwater) ? 4 : 3));
+            var linked = sites.Trails.SelectMany(route => new[] { route[0], route[^1] }).Distinct().ToArray();
+            foreach (var site in sites.Landmarks.Where(s => s.IsTown))
+                Assert.That(linked, Does.Contain(site.Feet), "Road network missed " + site.Id);
+            Assert.That(sites.Trails.Any(route => route.Any(p => p.X / 16 != route[0].X / 16 || p.Z / 16 != route[0].Z / 16)), Is.True);
             foreach (var route in sites.Trails)
             for (int i = 1; i < route.Length; i++)
             {

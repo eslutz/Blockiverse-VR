@@ -18,4 +18,4 @@ See [Cutstone Block](../crafting-materials/cutstone_block.md) for field notes.
 
 ## Used to make
 
-[Deep Locker](../crafting/deep_locker.md), [Cutstone Stairs](../crafting/cutstone_stairs.md), [Pearl Inlay](../crafting/pearl_inlay.md).
+[Deep Locker](../crafting/deep_locker.md), [Stone Path](../crafting/stone_path.md), [Cutstone Stairs](../crafting/cutstone_stairs.md), [Pearl Inlay](../crafting/pearl_inlay.md).

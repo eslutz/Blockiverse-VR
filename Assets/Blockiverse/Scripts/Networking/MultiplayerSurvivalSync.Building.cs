@@ -169,6 +169,50 @@ namespace Blockiverse.Networking
             return PublishInventoryChange(clientId, accepted, sendResponse);
         }
 
+        SurvivalCommandResult ProcessPath(ulong client, uint request, BlockPosition cell, int slot,
+            ItemStack expected, int expectedBlock, int expectedState, bool remote)
+        {
+            const SurvivalCommandKind kind = SurvivalCommandKind.SurfacePath;
+            if (TryRejectCommand(client, request, kind, remote, out var denied, cell)) return denied;
+            SurvivalCommandResult Refuse(SurvivalCommandFailureReason reason)
+            {
+                var result = SurvivalCommandResult.Reject(kind, reason, request);
+                SendCommandFailure(client, result, remote);
+                return result;
+            }
+
+            var world = ResolveWorld();
+            var inventory = GetInventory(client);
+            var held = GetHotbarSlotOrEmpty(inventory, slot);
+            // A stale slot can now be empty. Correct the guest's inventory even in that case.
+            if (remote && !MatchesSnapshot(client, held, expected) ||
+                held.IsEmpty || !itemRegistry.TryGet(held.ItemId, out var item) ||
+                !BlockState.ExposedGround(world, cell) || world.GetBlock(cell).Value != expectedBlock ||
+                world.GetBlockState(cell) != expectedState || TryGetBed(cell, out _))
+                return Refuse(SurvivalCommandFailureReason.PlacementRejected);
+
+            bool spade = item.ToolClass == HarvestToolKind.Spade;
+            if (!spade && held.ItemId != ItemId.GravelPath && held.ItemId != ItemId.StonePath)
+                return Refuse(SurvivalCommandFailureReason.NotPlaceable);
+            var old = BlockState.Surface(expectedState);
+            var next = UseVerbResolver.PathAction(held.ItemId, old);
+            if (old == next) return Refuse(SurvivalCommandFailureReason.PlacementRejected);
+            var refund = old == PathSurface.Gravel ? ItemId.GravelPath :
+                old == PathSurface.Stone ? ItemId.StonePath : ItemId.None;
+            if (!refund.IsNone && (spade || held.Count > 1) && inventory.GetAvailableCapacity(refund) < 1)
+                return Refuse(SurvivalCommandFailureReason.InventoryFull);
+            var block = world.GetBlock(cell);
+            var change = new BlockChange(cell, block, block, expectedState, BlockState.PathState(next));
+            var mutation = ResolveChunkAuthoritySync().TrySubmitMutation(new BlockMutationRequest(client, change),
+                out _, out _, BlockMutationSubmissionKind.SurvivalCommand);
+            if (!mutation.Accepted) return Refuse(SurvivalCommandFailureReason.PlacementRejected);
+
+            if (spade) ApplyToolDurability(inventory, slot, cost: 1);
+            else inventory.SetSlot(slot, held.Count > 1 ? held.WithCount(held.Count - 1) : ItemStack.Empty);
+            if (!refund.IsNone) inventory.Add(new ItemStack(refund, 1));
+            return PublishInventoryChange(client, SurvivalCommandResult.Accept(kind, request), remote);
+        }
+
         SurvivalCommandResult ProcessHostTill(
             ulong clientId,
             uint requestId,

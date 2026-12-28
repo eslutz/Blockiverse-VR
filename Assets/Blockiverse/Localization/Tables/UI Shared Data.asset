@@ -3255,6 +3255,22 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433019855054
+  - m_Id: 44851443360301060
+    m_Key: ui.path.dirt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301061
+    m_Key: ui.path.gravel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301062
+    m_Key: ui.path.stone
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301063
+    m_Key: ui.path.remove
+    m_Metadata:
+      m_Items: []
   - m_Id: 43764212717928616
     m_Key: ui.trigger.till
     m_Metadata:

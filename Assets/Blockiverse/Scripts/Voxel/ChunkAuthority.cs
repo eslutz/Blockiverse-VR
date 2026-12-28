@@ -314,9 +314,9 @@ namespace Blockiverse.Voxel
                     $"Expected block {request.ExpectedCurrentBlock} but found {previousBlock} at {request.Position}");
             }
 
-            bool rotate = BlockState.IsStair(previousBlock) && request.HasExpectedCurrentBlock &&
+            bool stateEdit = (BlockState.IsStair(previousBlock) || BlockState.CanSurface(previousBlock) && BlockState.ExposedGround(world, request.Position)) && request.HasExpectedCurrentBlock &&
                 request.ExpectedState >= 0 && request.NewState != previousState;
-            if (previousBlock == request.NewBlock && !rotate)
+            if (previousBlock == request.NewBlock && !stateEdit)
             {
                 return BlockMutationResult.Reject(
                     BlockMutationRejectionReason.NoChange,

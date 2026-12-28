@@ -23,6 +23,26 @@ namespace Blockiverse.Tests.EditMode
             new(1, kind, default, NpcAction.Idle, 0, 0, 10, flags, light);
 
         [Test]
+        public void PathSurfacesUseTriggerWhileGripStillMinesTheUnderlyingBlock()
+        {
+            var c = At(B.MeadowTurf, I.FlintSpade);
+            c.CanSurface = true;
+            Check(c, UseVerb.DirtPath, TakeVerb.Mine);
+            c.GroundState = BlockState.PathState(PathSurface.Dirt);
+            Check(c, UseVerb.RemovePath, TakeVerb.Mine);
+            c.Held = Holding(I.GravelPath);
+            Check(c, UseVerb.GravelPath, TakeVerb.Mine);
+            c.GroundState = BlockState.PathState(PathSurface.Gravel);
+            Check(c, UseVerb.None, TakeVerb.Mine, UseHint.CannotPlace);
+            c.Held = Holding(I.StonePath);
+            Check(c, UseVerb.StonePath, TakeVerb.Mine);
+            c.Held = Holding(I.FlintSpade);
+            c.CanSurface = false;
+            Check(c, UseVerb.None, TakeVerb.Mine, UseHint.CannotPlace);
+            Check(At(B.WorkPlank, I.FlintSpade), UseVerb.None, TakeVerb.Mine);
+        }
+
+        [Test]
         public void HeldFoodDoesNotOpenAContainerOrFallThroughOnRefusal()
         {
             var c = At(B.Doorleaf, I.BerryCluster);
@@ -248,7 +268,8 @@ namespace Blockiverse.Tests.EditMode
             var got = UseVerbResolver.Resolve(context);
             Assert.That((got.Trigger, got.Grip, got.Hint), Is.EqualTo((trigger, grip, reason)),
                 $"Block {context.Block}, item {context.Held.ItemId}, actor {context.Actor?.Kind}");
-            Assert.That(got.HasGhost, Is.EqualTo(trigger is UseVerb.Place or UseVerb.Pour));
+            Assert.That(got.HasGhost, Is.EqualTo(trigger is UseVerb.Place or UseVerb.Pour or
+                UseVerb.DirtPath or UseVerb.GravelPath or UseVerb.StonePath or UseVerb.RemovePath));
         }
     }
 }

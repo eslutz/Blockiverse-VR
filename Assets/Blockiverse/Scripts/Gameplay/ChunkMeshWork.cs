@@ -46,10 +46,11 @@ namespace Blockiverse.Gameplay
         public DistantChunkMesh Distant { get; private set; }
         public bool DistantReady { get; private set; }
         bool coarse;
+        bool grovePlants;
         internal bool PreparedDistant { get; private set; }
 
         /// <summary>On the thread that owns the world.</summary>
-        public void Take(ChunkCoordinate chunk, bool prepareDistant = false, bool coarse = false)
+        public void Take(ChunkCoordinate chunk, bool prepareDistant = false, bool coarse = false, bool grovePlants = true)
         {
             const int size = 16, reach = ChunkMeshBuilder.EmitterPadding, probe = ChunkRebuildQueue.ProbePadding;
             const int fluid = ChunkMeshBuilder.FluidPadding, depth = FluidSubmersion.OpticalScanCells;
@@ -57,6 +58,7 @@ namespace Blockiverse.Gameplay
             Chunk = chunk;
             PreparedDistant = prepareDistant;
             this.coarse = coarse;
+            this.grovePlants = grovePlants;
             DistantReady = false;
             if (prepareDistant) Distant ??= new DistantChunkMesh();
             blocks.Take(x - reach, z - reach, x + size - 1 + reach, z + size - 1 + reach,
@@ -72,7 +74,8 @@ namespace Blockiverse.Gameplay
         public void Run()
         {
             Openings = ChunkSightlines.Openings(blocks.World, registry, Chunk, sight);
-            Terrain = ChunkMeshBuilder.Build(buffers, blocks.World, registry, Chunk, out fluid, out foliage, sky, lamps);
+            Terrain = ChunkMeshBuilder.Build(buffers, blocks.World, registry, Chunk, out fluid, out foliage, sky, lamps,
+                grovePlants: grovePlants);
             if (PreparedDistant)
                 DistantReady = Distant.Build(blocks.World, registry, Chunk, Terrain, Fluid, coarse);
         }

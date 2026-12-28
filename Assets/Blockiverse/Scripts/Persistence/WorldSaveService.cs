@@ -327,6 +327,7 @@ namespace Blockiverse.Persistence
         // across the change. That is the field working as intended, not a side effect to route
         // around.
         public const int CurrentSchemaVersion = 1;
+        const int CurrentPathLayout = 1;
         public const string SaveFormatVersion = "1.0.0";
         public const float DefaultAutoSaveIntervalSeconds = 300f;
         public const string IncompatibleMap = "This save uses an earlier world layout. Create a new world. Your original save is unchanged.";
@@ -628,6 +629,7 @@ namespace Blockiverse.Persistence
                     ? scope.ToString("N") : oldScope ?? Guid.NewGuid().ToString("N"),
                 Seed = snapshot.Seed,
                 FrontierLimit = WorldBounds.FrontierLimit,
+                PathLayoutVersion = CurrentPathLayout,
                 Width = snapshot.Width,
                 Height = snapshot.Height,
                 Depth = snapshot.Depth,
@@ -2080,7 +2082,7 @@ namespace Blockiverse.Persistence
             (manifest.Population != "active" && manifest.Population != "empty") ||
             !WorldPresetIds.Supports(manifest.WorldPreset, string.IsNullOrEmpty(manifest.GameMode) ? "survival" : manifest.GameMode) ||
             (WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder &&
-             manifest.FrontierLimit != WorldBounds.FrontierLimit) ||
+             (manifest.FrontierLimit != WorldBounds.FrontierLimit || manifest.PathLayoutVersion != CurrentPathLayout)) ||
             (manifest.Population == "active" && manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint);
 
         // Existing worlds have no random scope. Use the stable creation instant

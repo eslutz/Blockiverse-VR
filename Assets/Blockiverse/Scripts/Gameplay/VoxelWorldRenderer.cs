@@ -89,10 +89,8 @@ namespace Blockiverse.Gameplay
         /// <summary>
         /// Repaints every chunk with a different atlas WITHOUT re-meshing.
         ///
-        /// Nothing in a chunk mesh depends on which atlas is bound: UVs come from
-        /// BlockVisualAtlas.GetTileRect, whose only inputs are the block and the face, and every
-        /// atlas shares one grid. So swapping the texture on the four material clones repaints the
-        /// whole world for the cost of four SetTexture calls.
+        /// All packs share one atlas grid. A change in plant model style is handled
+        /// separately by SelectFoliageProfile, after a successful texture swap.
         ///
         /// The alternative -- the only path that existed before -- is Configure, which destroys
         /// every material, every chunk GameObject and every mesh, then rebuilds the world. That is
@@ -101,7 +99,7 @@ namespace Blockiverse.Gameplay
         /// Returns false if the atlas is not bindable, leaving the current one in place; a failed
         /// swap must never leave chunks with no texture.
         /// </summary>
-        public bool RebindAtlas(Texture2D atlas)
+        public bool RebindAtlas(Texture2D atlas, string textureSetId = null)
         {
             if (atlas == null)
                 return false;
@@ -116,8 +114,27 @@ namespace Blockiverse.Gameplay
             bound |= BlockVisualAtlas.TryRebindAtlas(submergedGlassMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(distantMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(distantFluidMaterial, atlas);
+            if (bound && textureSetId != null) SelectFoliageProfile(textureSetId);
 
             return bound;
+        }
+
+        bool grovePlants;
+
+        static bool UsesGroveModels(string token) => string.IsNullOrWhiteSpace(token) ||
+            string.Equals(token.Trim(), BlockTextureSetIds.Grove, StringComparison.OrdinalIgnoreCase);
+
+        void SelectFoliageProfile(string token)
+        {
+            bool next = UsesGroveModels(token);
+            if (next == grovePlants) return;
+            // Retire snapshots taken with the old profile, then let the normal
+            // frame budget service only chunks with pack-dependent vegetation.
+            PublishAllBuilds();
+            grovePlants = next;
+            foreach (var pair in chunkTargets)
+                if (pair.Value.HasPackPlants)
+                    rebuildQueue.MarkDirty(pair.Key);
         }
 
         int interactionLayer = -1;
@@ -214,6 +231,7 @@ namespace Blockiverse.Gameplay
             chunkTargets.EnsureCapacity(chunks);
             chunkTriangleCounts.EnsureCapacity(chunks);
             BlockVisualAtlas.ValidateRenderableBlockCoverage(registry);
+            grovePlants = UsesGroveModels(textureSetId);
             chunkMaterial = BlockVisualAtlas.CreateMaterial(material, selectedAtlas, textureSetId);
             // All materials are created before any rebuild: CreateFluidObject reads fluidMaterial
             // lazily during the rebuild below, and a null there renders water with no material.
@@ -507,7 +525,8 @@ namespace Blockiverse.Gameplay
             // meshData aliases ChunkMeshBuilder's pooled lists, which the next Build call clears;
             // the Set* calls below copy everything into the Mesh before that can happen.
             ChunkMeshData meshData = ChunkMeshBuilder.Build(
-                world, registry, chunk, out ChunkMeshData fluidData, out ChunkMeshData foliageData, skyLight, emitterIndex);
+                world, registry, chunk, out ChunkMeshData fluidData, out ChunkMeshData foliageData, skyLight, emitterIndex,
+                grovePlants: grovePlants);
             if (lightingOnly && TryRelight(chunk, meshData, fluidData, foliageData, read))
                 return chunkTriangleCounts[chunk];
             return Publish(chunk, world, openings, meshData, fluidData, foliageData, read);
@@ -605,6 +624,8 @@ namespace Blockiverse.Gameplay
             UpdateFluidChunkMesh(chunk, chunkObject, fluidData);
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData);
             var target = chunkObject.GetComponent<VoxelChunkTarget>();
+            target.HasPackPlants = foliageData.HasPackPlants;
+            target.HasFoliageLod = foliageData.ReducedFoliageIndices > 0;
             UpdateDistantMesh(chunk, target, source, meshData, fluidData, prepared);
             ShowOrHide(chunk, target, force: true);
 
@@ -784,7 +805,18 @@ namespace Blockiverse.Gameplay
                 filter.sharedMesh = mesh;
             }
 
+            if (mesh.lodCount > 1) mesh.lodCount = 1;
+            if (foliageData.Vertices.Count >= ushort.MaxValue)
+                mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             FillMesh(mesh, foliageData);
+            // No second mesh or per-plant renderers. LOD 1 uses a prefix of
+            // the same index buffer, keeping snow and all primary silhouettes.
+            if (foliageData.ReducedFoliageIndices > 0)
+            {
+                mesh.lodCount = 2;
+                mesh.SetLod(0, 0, new MeshLodRange(0, (uint)foliageData.Triangles.Count));
+                mesh.SetLod(0, 1, new MeshLodRange(0, (uint)foliageData.ReducedFoliageIndices));
+            }
             // Copy pooled targeting data before the next Build. The existing per-frame
             // collider budget still controls when PhysX cooks the updated mesh.
             foliageData.FoliageTargets.Fill(foliageTargetMeshes[chunk]);
@@ -1285,6 +1317,7 @@ namespace Blockiverse.Gameplay
         internal bool Coarse { get; set; }
         internal bool SurfaceHidden { get; set; }
         internal bool FoliageHidden { get; set; }
+        internal bool HasPackPlants, HasFoliageLod, ReducedPlants;
         // Rebuilt while nobody was near enough to touch it.
         internal VoxelWorldRenderer.CollisionLayers DeferredCollision { get; set; }
 

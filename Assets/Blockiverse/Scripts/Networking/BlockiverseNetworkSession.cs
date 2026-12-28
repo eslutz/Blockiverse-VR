@@ -20,7 +20,7 @@ namespace Blockiverse.Networking
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
         // Protocol 13 extends PlaceBlock with stair facing and adds both stair IDs.
-        public const int ApprovalPayloadProtocolVersion = 13;
+        public const int ApprovalPayloadProtocolVersion = 14;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";

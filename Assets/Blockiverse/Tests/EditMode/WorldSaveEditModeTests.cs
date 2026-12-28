@@ -91,6 +91,13 @@ namespace Blockiverse.Tests.EditMode
                     worldPreset: flat ? WorldPresetIds.FlatBuilder : WorldPresetIds.SurvivalTerrain);
                 Assert.That(service.Load(path).Success, Is.True);
                 var file = Path.Combine(path, "manifest.json");
+                string current = File.ReadAllText(file);
+                string beforePaths = current.Replace("\"PathLayoutVersion\"", "\"oldPathLayout\"");
+                Assert.That(beforePaths, Is.Not.EqualTo(current));
+                File.WriteAllText(file, beforePaths);
+                Assert.That(service.Load(path).Success, Is.EqualTo(flat));
+                Assert.That(File.ReadAllText(file), Is.EqualTo(beforePaths));
+                File.WriteAllText(file, current);
                 // The Alpha 48–51 manifest had no frontier limit or population fingerprint.
                 File.WriteAllText(file, File.ReadAllText(file).Replace("\"FrontierLimit\"", "\"oldLimit\"")
                     .Replace("\"PopulationCatalogHash\"", "\"oldCatalog\""));

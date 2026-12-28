@@ -437,7 +437,9 @@ namespace Blockiverse.Gameplay
 
             if (world.Contains(position))
             {
-                if (BlockState.IsStair(newBlock) || BlockState.IsStair(world.GetBlock(position)))
+                if (BlockState.IsStair(newBlock) || BlockState.IsStair(world.GetBlock(position)) ||
+                    (BlockState.CanSurface(newBlock) && placementState != 0) ||
+                    (BlockState.CanSurface(world.GetBlock(position)) && world.GetBlockState(position) != 0))
                     return new BlockMutationRequest(boundary.LocalClientId, new BlockChange(position,
                         world.GetBlock(position), newBlock, world.GetBlockState(position), placementState));
                 return new BlockMutationRequest(

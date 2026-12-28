@@ -195,6 +195,7 @@ namespace Blockiverse.Gameplay
                     break;
 
                 case SurvivalCommandKind.StripLog:
+                case SurvivalCommandKind.SurfacePath:
                 case SurvivalCommandKind.TillSoil:
                 case SurvivalCommandKind.PlantSeed:
                     if (result.Accepted)

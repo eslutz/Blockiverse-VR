@@ -4,7 +4,7 @@
 
 Choose an output to see its ingredients, quantities, station and any additional products. The station pages below are grouped by where you work.
 
-143 recipes. The ingredient links open the relevant field notes or recipe.
+145 recipes. The ingredient links open the relevant field notes or recipe.
 
 ## Bellows Forge
 
@@ -73,6 +73,7 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Flint Spade](flint_spade.md)
 - [Flint Tiller](flint_tiller.md)
 - [Glazed Tile](glazed_tile.md)
+- [Gravel Path](gravel_path.md)
 - [Lumen Lamp](lumen_lamp.md)
 - [Mend Bench](mend_bench.md)
 - [Mirror Inlay](mirror_inlay.md)
@@ -94,6 +95,7 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Route Board](route_board.md)
 - [Shelf](shelf.md)
 - [Spark Flare](spark_flare.md)
+- [Stone Path](stone_path.md)
 - [Stool](stool.md)
 - [Storage Crate](storage_crate.md)
 - [Table](table.md)

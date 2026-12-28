@@ -442,7 +442,7 @@ namespace Blockiverse.Gameplay
 
             // Rebind BEFORE anything is destroyed. Destroying a Texture2D that is still bound to a
             // live material gives black or magenta chunks for a frame on some backends.
-            worldRenderer.RebindAtlas(atlas);
+            worldRenderer.RebindAtlas(atlas, token ?? BlockTextureSetIds.Default);
             BlockVisualAtlas.TryRebindAtlas(skyMaterial, atlas);
         }
 

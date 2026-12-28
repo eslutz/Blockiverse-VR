@@ -20,55 +20,155 @@ namespace Blockiverse.WorldGen
             int size = Math.Min(world.Bounds.Width, world.Bounds.Depth);
             int spread = size >= 384 ? 2 : 1;
             bool harbour = size >= 256;
-            var camp = PlaceSite(WorldSites.Shelter, 4, settings.SpawnPosition, 23);
+            PlaceSite(WorldSites.Shelter, 4, settings.SpawnPosition, 23);
             var village = PlaceSite(WorldSites.Village, 10, settings.SpawnPosition, 41 * spread);
             var market = PlaceSite(WorldSites.Market, 15, village, 39 * spread);
-            var survey = PlaceSite(WorldSites.Kiln, 7, market, 46 * spread);
-            var reedwater = harbour ? PlaceSite(WorldSites.Reedwater, 10, village, 44 * spread) : village;
+            PlaceSite(WorldSites.Kiln, 7, market, 46 * spread);
+            if (harbour) PlaceSite(WorldSites.Reedwater, 10, village, 44 * spread);
             // Without a harbour town the pier stays on Mossroot's east side.
             if (!sites.HasTown(WorldSites.Reedwater) && sites.TryFind(WorldSites.Village, out var square))
                 new Stamp(world, square).Landing();
 
-            // These three short walks are also the paths used in daily routines.
-            // Only grade the strip outside the existing doorways and squares.
+            // Primary towns form a tree of the lowest-cost feasible links. Branches can join
+            // any connected town. Placement order breaks ties consistently across machines.
             int width = world.Bounds.Width;
+            int budget = 8192 * spread * spread;
             var roads = new Dictionary<int, int>();
-            Connect(market, village);
-            Connect(village, camp);
-            Connect(market, survey);
-            if (reedwater != village) Connect(village, reedwater);
-
-            foreach (var street in sites.Trails)
-            for (int i = 1; i < street.Length - 1; i++)
+            var main = new List<BlockPosition>();
+            var branches = new List<BlockPosition>();
+            foreach (var landmark in sites.Landmarks)
             {
-                var feet = street[i];
-                // A crossing is built once. Existing squares and doors are
-                // absent from roads and must keep their original blocks.
-                if (!roads.Remove(feet.X + feet.Z * width)) continue;
+                if (!landmark.IsTown) continue;
+                if (landmark.Id == WorldSites.Shelter || landmark.Id == WorldSites.Kiln)
+                    branches.Add(landmark.Feet);
+                else main.Add(landmark.Feet);
+            }
+            if (main.Count == 0) return;
+            var connected = new List<BlockPosition> { main[0] };
+            main.RemoveAt(0);
+            while (main.Count > 0 && Attach(main, true)) { }
+            int trunks = sites.Trails.Count;
+            while (branches.Count > 0 && Attach(branches, false)) { }
+            // A protected ruin may make the only remaining connector run through
+            // an outpost. Try that connector before reporting an isolated site.
+            if (main.Count + branches.Count > 0)
+            {
+                for (int i = trunks; i < sites.Trails.Count; i++) connected.Add(sites.Trails[i][^1]);
+                main.AddRange(branches);
+                while (main.Count > 0 && Attach(main, true)) { }
+            }
+
+            // A rise uses the higher cell as its stair. A junction with incompatible
+            // approaches cannot carry a single directional stair, so leave it level.
+            var stairs = new Dictionary<BlockPosition, int>();
+            foreach (var walk in sites.Trails)
+            for (int i = 1; i < walk.Length; i++)
+            {
+                var a = walk[i - 1];
+                var b = walk[i];
+                if (a.Y == b.Y) continue;
+                if (a.Y > b.Y) (a, b) = (b, a);
+                int facing = BlockState.StairFacing(b.X - a.X, b.Z - a.Z, 0);
+                stairs[b] = stairs.TryGetValue(b, out int prior) && prior != facing ? -1 : facing;
+            }
+
+            // Build crossings once. Give a shared junction the main route's finish.
+            // The outer lane may narrow at a protected entrance or a steep bank.
+            for (int trail = 0; trail < sites.Trails.Count; trail++)
+            {
+                var street = sites.Trails[trail];
+                bool trunk = trail < trunks;
+                for (int i = 1; i < street.Length - 1; i++)
+                {
+                    var feet = street[i];
+                    if (!roads.Remove(feet.X + feet.Z * width)) continue;
+                    var previous = street[i - 1];
+                    var material = trunk ? PathSurface.Gravel : PathSurface.Dirt;
+                    Build(feet, feet, material, i);
+                    if (!trunk) continue;
+                    int x = feet.X + (feet.Z - previous.Z);
+                    int z = feet.Z - (feet.X - previous.X);
+                    if (sites.OnTrail(x, z) || Math.Max(Math.Abs(x - settings.SpawnPosition.X),
+                        Math.Abs(z - settings.SpawnPosition.Z)) < 15) continue;
+                    bool blocked = false;
+                    foreach (var place in sites.Landmarks)
+                        if (!place.Underground && place.Contains(x, z, 1)) { blocked = true; break; }
+                    int natural = sites.SurfaceY(x, z);
+                    if (blocked || Math.Abs(Math.Max(natural + 1, WorldConstants.SeaLevel) - feet.Y) > 1 ||
+                        natural + 1 < WorldConstants.SeaLevel && feet.Y != WorldConstants.SeaLevel) continue;
+                    Build(new BlockPosition(x, feet.Y, z), feet, material, i);
+                    sites.ReserveTrail(x, z);
+                }
+            }
+
+            // A protected square's rim sometimes carries the high end of the transition.
+            foreach (var step in stairs)
+            {
+                var feet = step.Key;
+                if (step.Value < 0) continue;
+                var floor = new BlockPosition(feet.X, feet.Y - 1, feet.Z);
+                if (BlockState.Surface(world.GetBlockState(floor)) == PathSurface.None) continue;
+                world.SetBlock(floor, B.CutstoneStairs, false, step.Value);
+            }
+
+            void Build(BlockPosition feet, BlockPosition center, PathSurface material, int step)
+            {
                 int surface = sites.SurfaceY(feet.X, feet.Z);
                 var stamp = new Stamp(world, feet);
-                bool bridge = surface < WorldConstants.SeaLevel;
-                if (!bridge || i % 5 == 0)
+                // The last blocks against a high town wall are a graded abutment.
+                // Wood only spans open water at the surface itself.
+                bool bridge = surface + 1 < WorldConstants.SeaLevel && feet.Y == WorldConstants.SeaLevel;
+                if (!bridge || step % 5 == 0)
                     for (int y = surface; y < feet.Y - 1; y++) stamp.Put(0, y - feet.Y, 0, B.CutstoneBlock);
-                stamp.Put(0, -1, 0, bridge ? B.WorkPlank : B.ShingleGravel);
+                if (stairs.TryGetValue(center, out int facing) && facing >= 0)
+                    world.SetBlock(new BlockPosition(feet.X, feet.Y - 1, feet.Z),
+                        bridge ? B.WoodenStairs : B.CutstoneStairs, false, facing);
+                else if (bridge) stamp.Put(0, -1, 0, B.WorkPlank);
+                else
+                {
+                    var ground = SurvivalTerrainPreset.SurfaceBlock(settings.Seed, biomes[feet.X + feet.Z * width], feet.X, feet.Z);
+                    world.SetBlock(new BlockPosition(feet.X, feet.Y - 1, feet.Z),
+                        BlockState.CanSurface(ground) ? ground : B.SnowcapTurf, false, BlockState.PathState(material));
+                }
                 for (int y = 0; y < 3; y++) stamp.Put(0, y, 0, B.Air);
             }
 
-            void Connect(BlockPosition from, BlockPosition to)
+            bool Attach(List<BlockPosition> pending, bool extend)
             {
-                if (from == to || from == settings.SpawnPosition || to == settings.SpawnPosition) return;
-                int budget = 8192 * spread * spread;
-                var route = Trail(world, sites, settings.SpawnPosition, from, to, roads, budget);
-                if (route == null)
+                var options = new List<(int cost, int order, BlockPosition[] route, Dictionary<int, int> added)>();
+                foreach (var source in connected)
+                foreach (var target in pending)
                 {
-                    // An earlier crossing may sit too high for this entrance.
-                    // Lay out the missing walk on its own, then fit all the
-                    // approaches together before placing any road blocks.
-                    var other = new Dictionary<int, int>();
-                    route = Trail(world, sites, settings.SpawnPosition, from, to, other, budget);
-                    if (route == null || !JoinGrades(sites, route, roads, other, width)) return;
+                    var added = new Dictionary<int, int>(roads);
+                    var route = Trail(world, sites, settings.SpawnPosition, source, target, added, budget);
+                    if (route == null && roads.Count > 0)
+                    {
+                        // A shared road at the wrong grade may need to be fitted again.
+                        added.Clear();
+                        route = Trail(world, sites, settings.SpawnPosition, source, target, added, budget);
+                    }
+                    if (route == null) continue;
+                    int cost = 0;
+                    for (int i = 1; i < route.Length; i++)
+                    {
+                        var p = route[i];
+                        cost += (roads.ContainsKey(p.X + width * p.Z) ? 3 : 10) +
+                            3 * Math.Abs(p.Y - route[i - 1].Y) +
+                            (sites.SurfaceY(p.X, p.Z) + 1 < WorldConstants.SeaLevel ? 5 : 0);
+                    }
+                    options.Add((cost, options.Count, route, added));
                 }
-                sites.AddTrail(route);
+                options.Sort((a, b) => a.cost != b.cost ? a.cost.CompareTo(b.cost) : a.order.CompareTo(b.order));
+                foreach (var option in options)
+                {
+                    if (!JoinGrades(sites, option.route, roads, option.added, width)) continue;
+                    sites.AddTrail(option.route);
+                    var end = option.route[^1];
+                    pending.Remove(end);
+                    if (extend) connected.Add(end);
+                    return true;
+                }
+                return false;
             }
 
             BlockPosition PlaceSite(string name, int radius, BlockPosition near, int preferred)
@@ -113,7 +213,7 @@ namespace Blockiverse.WorldGen
                 if (best == int.MaxValue) return near;
                 sites.Add(name, feet, radius);
                 var stamp = new Stamp(world, feet);
-                stamp.Ground(sites, radius, name == WorldSites.Market, GradeLanding(world, name));
+                stamp.Ground(sites, radius, biomes, GradeLanding(world, name));
                 foreach (var plan in SettlementBuilding.All)
                 {
                     if (plan.Site != name) continue;
@@ -257,7 +357,7 @@ namespace Blockiverse.WorldGen
                 int p = x + width * z;
                 var prev = tree[parent];
                 if (tree.TryGetValue(p, out var old) && old.cost <= prev.cost + 10) return;
-                int y = Math.Max(WorldConstants.SeaLevel, sites.SurfaceY(x, z)) + 1;
+                int y = Math.Max(WorldConstants.SeaLevel, sites.SurfaceY(x, z) + 1);
                 bool preserve = roads.TryGetValue(p, out var road);
                 if (preserve) y = road;
                 for (int i = 0; i < sites.Landmarks.Count; i++)
@@ -279,6 +379,7 @@ namespace Blockiverse.WorldGen
                 int rise = Math.Abs(y - prev.y);
                 if (rise > 1 && prev.preserve && preserve) return;
                 int cost = prev.cost + 10 + rise * 3;
+                if (!preserve && sites.SurfaceY(x, z) + 1 < WorldConstants.SeaLevel) cost += 5;
                 if (!preserve && world.GetBlock(new BlockPosition(x, y, z)) != B.Air) cost += 6;
                 if (tree.ContainsKey(p) && old.cost <= cost) return;
                 int estimate = 10 * (Math.Abs(to.X - x) + Math.Abs(to.Z - z));
@@ -300,8 +401,28 @@ namespace Blockiverse.WorldGen
             foreach (var p in walk)
                 heights[Key(p)] = Fixed(Key(p)) ? p.Y : 0;
             if (!Relax(1)) return false;
+            var minimum = new Dictionary<int, int>(heights);
             foreach (var walk in walks)
-            foreach (var p in walk) heights[Key(p)] = Math.Max(heights[Key(p)], p.Y);
+            foreach (var p in walk)
+            {
+                int target = !Fixed(Key(p)) && sites.SurfaceY(p.X, p.Z) + 1 < WorldConstants.SeaLevel
+                    ? WorldConstants.SeaLevel : p.Y;
+                heights[Key(p)] = Math.Max(heights[Key(p)], target);
+            }
+            if (!Relax(-1)) return false;
+            // Flatten isolated crests and shared approaches. A single stair cannot
+            // face two downhill directions. Never cut below the grade to a doorway.
+            var downhill = new Dictionary<int, int>();
+            foreach (var walk in walks)
+            for (int i = 1; i < walk.Length; i++)
+            {
+                int a = Key(walk[i - 1]), b = Key(walk[i]);
+                if (heights[a] == heights[b]) continue;
+                if (heights[a] < heights[b]) (a, b) = (b, a);
+                if (downhill.TryGetValue(a, out int prior) && prior != b && heights[a] > minimum[a])
+                    heights[a]--;
+                else downhill[a] = b;
+            }
             if (!Relax(-1)) return false;
             foreach (var walk in walks)
             for (int i = 0; i < walk.Length; i++)
@@ -374,7 +495,7 @@ namespace Blockiverse.WorldGen
             public void Put(int x, int y, int z, BlockId block) =>
                 world.SetBlock(new BlockPosition(origin.X + x, origin.Y + y, origin.Z + z), block, trackChange: false);
 
-            public void Ground(WorldSites sites, int radius, bool paved, bool levelLanding)
+            public void Ground(WorldSites sites, int radius, TerrainBiome[] biomes, bool levelLanding)
             {
                 for (int x = -radius - 2; x <= radius + 2; x++)
                 for (int z = -radius - 2; z <= radius + 2; z++)
@@ -401,8 +522,15 @@ namespace Blockiverse.WorldGen
                     }
                     for (int y = clearFrom; y < world.Bounds.Height - origin.Y; y++) Put(x, y, z, B.Air);
                     bool path = Math.Abs(x) <= 1 || Math.Abs(z) <= 1;
-                    var ground = path ? (paved ? B.CutstoneBlock : B.ShingleGravel) : B.MeadowTurf;
-                    Put(x, top, z, submerged ? B.ShingleGravel : ground);
+                    if (!path || submerged) Put(x, top, z, submerged ? B.ShingleGravel : B.MeadowTurf);
+                    else
+                    {
+                        var p = new BlockPosition(origin.X + x, origin.Y + top, origin.Z + z);
+                        var biome = biomes[p.X + p.Z * world.Bounds.Width];
+                        var ground = SurvivalTerrainPreset.SurfaceBlock(world.Seed, biome, p.X, p.Z);
+                        world.SetBlock(p, BlockState.CanSurface(ground) ? ground : B.SnowcapTurf,
+                            false, BlockState.PathState(PathSurface.Stone));
+                    }
                 }
             }
 

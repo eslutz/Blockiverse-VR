@@ -88,6 +88,12 @@ namespace Blockiverse.Networking
                 Position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
                 switch (Kind)
                 {
+                    case SurvivalCommandKind.SurfacePath:
+                        reader.ReadValueSafe(out ExpectedOpen);
+                        if (!reader.TryBeginRead(sizeof(int))) return false;
+                        reader.ReadValueSafe(out PlacementState);
+                        return ExpectedOpen >= 0 && PlacementState >= 0 &&
+                            SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out Slot, out Expected);
                     case SurvivalCommandKind.ToggleDoor:
                         reader.ReadValueSafe(out ExpectedOpen);
                         return true;
@@ -179,6 +185,9 @@ namespace Blockiverse.Networking
                     break;
                 case SurvivalCommandKind.ToggleDoor:
                     ProcessDoor(client, id, position, command.ExpectedOpen, true);
+                    break;
+                case SurvivalCommandKind.SurfacePath:
+                    ProcessPath(client, id, position, slot, expected, command.ExpectedOpen, command.PlacementState, true);
                     break;
                 case SurvivalCommandKind.HarvestResource:
                     ProcessHostHarvest(client, id, position, ItemStack.Empty, true, slot);

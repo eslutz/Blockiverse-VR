@@ -162,6 +162,10 @@ namespace Blockiverse.Gameplay
             int coarseLimit = target.Coarse ? coarseChunks - 1 : coarseChunks;
             bool coarse = distant && target.HasCoarse && distance >= coarseLimit * coarseLimit;
             plantsHidden |= coarse;
+            bool reducedPlants = target.HasFoliageLod && distance >= 3 * 3;
+            if ((force || reducedPlants != target.ReducedPlants) && target.FoliageRenderer != null)
+                target.FoliageRenderer.forceMeshLod = (short)(reducedPlants ? 1 : 0);
+            target.ReducedPlants = reducedPlants;
             if ((force || coarse != target.Coarse) && target.DistantRenderer != null)
                 target.DistantRenderer.forceMeshLod = (short)(coarse ? DistantChunkMesh.Coarse : DistantChunkMesh.Fine);
             target.Coarse = coarse;
@@ -265,7 +269,8 @@ namespace Blockiverse.Gameplay
 
         void BuildDistantNow(ChunkCoordinate chunk, VoxelChunkTarget target)
         {
-            var terrain = ChunkMeshBuilder.Build(world, registry, chunk, out var fluid, out _, skyLight, emitterIndex);
+            var terrain = ChunkMeshBuilder.Build(world, registry, chunk, out var fluid, out _, skyLight, emitterIndex,
+                grovePlants: grovePlants);
             UpdateDistantMesh(chunk, target, world, terrain, fluid);
             ShowOrHide(chunk, target, force: true);
         }

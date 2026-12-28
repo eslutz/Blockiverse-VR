@@ -107,7 +107,8 @@ namespace Blockiverse.Voxel
 
         void Index(Dictionary<long, HashSet<BlockPosition>> index, BlockPosition cell, bool add)
         {
-            if (InCoreColumn(cell.X, cell.Z)) return;
+            // The worker snapshot also needs core columns of sparse state (stairs and paths).
+            if (ReferenceEquals(index, editsByColumn) && InCoreColumn(cell.X, cell.Z)) return;
             long key = ColumnKey(cell.X >> Shift, cell.Z >> Shift);
             if (!index.TryGetValue(key, out var cells))
             {
@@ -563,7 +564,7 @@ namespace Blockiverse.Voxel
             {
                 if (previousState == state) return false;
                 SetBlockState(position, state);
-                if (BlockState.IsStair(block)) ContentStamp++;
+                if (BlockState.IsStair(block) || BlockState.CanSurface(block)) ContentStamp++;
                 return true;
             }
 

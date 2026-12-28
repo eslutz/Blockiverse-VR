@@ -72,6 +72,14 @@ namespace Blockiverse.Gameplay
             if (aim.Ghost is not { } id) { preview.Hide(); return; }
             var cell = aim.Context.Placement;
             bool valid = aim.Decision.HasGhost;
+            if (aim.Context.PathPreview)
+            {
+                preview.ShowAt(cell, valid || aim.Context.Creative && aim.Context.CanSurface,
+                    BlockRegistry.Air, default);
+                preview.transform.position += Vector3.up * .505f;
+                preview.transform.localScale = new Vector3(.98f, .012f, .98f);
+                return;
+            }
             var support = BlockState.IsStair(id) ? BlockState.StairDirection(aim.PlacementState) :
                 valid ? ChunkMeshBuilder.LightSupport(world, registry, cell, id) : default;
             preview.ShowAt(cell, valid, id, support);

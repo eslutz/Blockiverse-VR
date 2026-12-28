@@ -65,27 +65,13 @@ namespace Blockiverse.Voxel
                         shared.Add(chunk);
                         if (core) filled.Add(at);
                         if (flowing && cy >= flowMin.Y >> Shift && cy <= flowMax.Y >> Shift) CopyFlows(chunk, cx << Shift, cy << Shift, cz << Shift);
-                        if (source.blockStates.Count > 0) CopyFacings(chunk, cx << Shift, cy << Shift, cz << Shift);
                     }
+                    // Capture sparse state once per column. A path can be painted on a common
+                    // terrain tile, so scanning every cell in a matching palette is too costly.
+                    if (source.statesByColumn.TryGetValue(ColumnKey(cx, cz), out var stateCells))
+                        foreach (var p in stateCells) World.blockStates[p] = source.blockStates[p];
                 }
                 World.lastKey = long.MinValue;
-            }
-
-            // Copy sparse orientation along with the palette, never read the
-            // mutable state map from a worker. Most palettes have no stairs.
-            void CopyFacings(Chunk chunk, int x, int y, int z)
-            {
-                for (int i = 0; i < chunk.Count; i++)
-                {
-                    if (!BlockState.IsStair(chunk.Palette[i])) continue;
-                    for (int j = 0; j < CellsPerChunk; j++)
-                    {
-                        if (!BlockState.IsStair(chunk.Get(j))) continue;
-                        var p = new BlockPosition(x + (j & Mask), y + (j >> (2 * Shift)), z + (j >> Shift & Mask));
-                        if (source.blockStates.TryGetValue(p, out int state)) World.blockStates[p] = state;
-                    }
-                    break;
-                }
             }
 
             // Heights change without a change of block, so these cannot be shared.

@@ -45,7 +45,8 @@ namespace Blockiverse.Networking
         MiningSwing,
         ToggleDoor,
         CollectItem,
-        StationChooseRecipe
+        StationChooseRecipe,
+        SurfacePath
     }
 
     public enum SurvivalCommandFailureReason
@@ -1518,6 +1519,29 @@ namespace Blockiverse.Networking
             return CompleteLocalCommand(
                 ProcessHostStripLog(ResolveLocalClientId(), requestId: 0, position, equippedSlotIndex, sendResponse: false),
                 position);
+        }
+
+        SurvivalCommandResult SubmitPath(UseContext context, int slot, out bool sent)
+        {
+            const SurvivalCommandKind kind = SurvivalCommandKind.SurfacePath;
+            var position = context.Target;
+            int id = context.Block.Value.Value, state = context.GroundState;
+            sent = false;
+            if (!IsActiveClientOnly())
+                return CompleteLocalCommand(ProcessPath(ResolveLocalClientId(), 0, position, slot,
+                    context.Held, id, state, false), position);
+            if (chunkAuthoritySync != null && !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
+                return LastCommandResult = SurvivalCommandResult.Reject(kind, SurvivalCommandFailureReason.AwaitingHostWorldSnapshot);
+            uint request = AllocateCommandRequestId();
+            sent = SendCommandRequest(kind, request, (ref FastBufferWriter writer) =>
+            {
+                SurvivalSyncWireCodec.WriteBlockPosition(ref writer, position);
+                writer.WriteValueSafe(id);
+                writer.WriteValueSafe(state);
+                WriteLocalSlot(ref writer, slot);
+            }, position);
+            if (!sent) return RejectPendingCommandLimit(kind, request);
+            return LastCommandResult = SurvivalCommandResult.RequestSent(kind, request);
         }
 
         public SurvivalCommandResult TrySubmitTill(

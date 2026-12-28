@@ -973,6 +973,69 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PathSurfacesConsumeOnlySuccessfulEditsAndRecoverOnePiece()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Find<BlockiverseMenuController>();
+            var manager = Find<CreativeWorldManager>();
+            var sync = Find<MultiplayerSurvivalSync>();
+            var head = new GameObject("Path builder");
+            try
+            {
+                menu.EnterGameplay();
+                manager.SetGameMode(WorldGameMode.Survival);
+                sync.AcceptWorldMode();
+                var bag = new Inventory(ItemRegistry.Default);
+                var spade = ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade);
+                bag.SetSlot(0, spade);
+                bag.SetSlot(1, new ItemStack(ItemId.StonePath, 2));
+                bag.SetSlot(2, new ItemStack(ItemId.GravelPath, 2));
+                sync.RestoreLocalInventory(bag, 0);
+                var floor = new BlockPosition(4, manager.World.Bounds.Height - 4, 5);
+                var air = floor + new BlockPosition(0, 1, 0);
+                manager.World.SetBlock(floor, BlockRegistry.MeadowTurf);
+                manager.World.SetBlock(air, BlockRegistry.Air);
+                head.transform.position = new Vector3(4, floor.Y + 2, 4);
+                sync.ConfigureLocalTrackedHead(head.transform);
+                sync.SetSelectedHotbarSlot(0);
+                Assert.That(sync.TrySubmitUse(floor, air, out _).Accepted, Is.True);
+                Assert.That(BlockState.Surface(manager.World.GetBlockState(floor)), Is.EqualTo(PathSurface.Dirt));
+                Assert.That(sync.EquippedItem.Durability, Is.EqualTo(spade.Durability - 1));
+                sync.SetSelectedHotbarSlot(1);
+                Assert.That(sync.TrySubmitUse(floor, air, out _).Accepted, Is.True);
+                Assert.That(sync.TrySubmitUse(floor, air, out _).Accepted, Is.False);
+                Assert.That(sync.LocalInventory.CountOf(ItemId.StonePath), Is.EqualTo(1));
+                Assert.That(BlockState.Surface(manager.World.GetBlockState(floor)), Is.EqualTo(PathSurface.Stone));
+                sync.SetSelectedHotbarSlot(2);
+                Assert.That(sync.TrySubmitUse(floor, air, out _).Accepted, Is.True);
+                Assert.That(sync.LocalInventory.CountOf(ItemId.StonePath), Is.EqualTo(2));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.GravelPath), Is.EqualTo(1));
+                Assert.That(BlockState.Surface(manager.World.GetBlockState(floor)), Is.EqualTo(PathSurface.Gravel));
+                sync.SetSelectedHotbarSlot(0);
+                for (int i = 2; i < sync.LocalInventory.SlotCount; i++)
+                    sync.LocalInventory.SetSlot(i, new ItemStack(ItemId.WorkPlank, 1));
+                Assert.That(sync.TrySubmitUse(floor, air, out _).FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InventoryFull));
+                Assert.That(sync.EquippedItem.Durability, Is.EqualTo(spade.Durability - 1));
+                Assert.That(BlockState.Surface(manager.World.GetBlockState(floor)), Is.EqualTo(PathSurface.Gravel));
+                sync.LocalInventory.SetSlot(2, ItemStack.Empty);
+                Assert.That(sync.TrySubmitUse(floor, air, out _).Accepted, Is.True);
+                Assert.That(sync.LocalInventory.CountOf(ItemId.StonePath), Is.EqualTo(2));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.GravelPath), Is.EqualTo(1));
+                Assert.That(manager.World.GetBlock(floor), Is.EqualTo(BlockRegistry.MeadowTurf));
+                Assert.That(BlockState.Surface(manager.World.GetBlockState(floor)), Is.EqualTo(PathSurface.None));
+                manager.World.SetBlock(air, BlockRegistry.WorkPlank);
+                Assert.That(sync.TrySubmitUse(floor, air, out _).Accepted, Is.False);
+                Assert.That(sync.EquippedItem.Durability, Is.EqualTo(spade.Durability - 2));
+            }
+            finally
+            {
+                menu.ShowTitleScreen();
+                Object.Destroy(head);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UseOnAWorkTableFocusesItsRecipesWithoutGrantingPermanentAccess()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");

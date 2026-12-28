@@ -1910,7 +1910,7 @@ namespace Blockiverse.Networking
 
             if (liveEdit.HasValue)
                 world.ApplyPlayerEdit(liveEdit.Value, trackChange);
-            else if (BlockState.IsStair(block))
+            else if (BlockState.IsStair(block) || BlockState.CanSurface(block))
                 world.SetBlock(position, block, trackChange, blockState);
             else
             {

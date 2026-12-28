@@ -1,5 +1,7 @@
 namespace Blockiverse.Voxel
 {
+    public enum PathSurface : byte { None, Dirt, Gravel, Stone }
+
     /// <summary>
     /// Per-block state bits (save schema v1, vegetation ruleset §5).
     ///
@@ -25,6 +27,23 @@ namespace Blockiverse.Voxel
         /// for a felled tree and wrong for a hedge someone built, which today rots for no reason
         /// the player can see. This bit is what separates the two.</summary>
         public const int Persistent = 1 << 0;
+
+        // A bare override persists removal across regeneration of a surfaced road.
+        public const int PathMask = 3 << 3;
+        public const int ClearedPath = 1 << 5;
+        public static PathSurface Surface(int state) => (PathSurface)((state & PathMask) >> 3);
+        public static int PathState(PathSurface surface) => surface == PathSurface.None ? ClearedPath : (int)surface << 3;
+        public static bool CanSurface(BlockId id) =>
+            id == BlockRegistry.MeadowTurf || id == BlockRegistry.SnowcapTurf || id == BlockRegistry.DryTurf ||
+            id == BlockRegistry.Rootsoil || id == BlockRegistry.LooseLoam || id == BlockRegistry.Claybed ||
+            id == BlockRegistry.RiverSilt || id == BlockRegistry.PaleSand || id == BlockRegistry.ShingleGravel ||
+            id == BlockRegistry.Snowpack || id == BlockRegistry.Graystone;
+        public static bool ExposedGround(VoxelWorld world, BlockPosition cell)
+        {
+            var up = cell + new BlockPosition(0, 1, 0);
+            return world.Contains(cell) && CanSurface(world.GetBlock(cell)) &&
+                world.Contains(up) && world.GetBlock(up) == BlockRegistry.Air;
+        }
 
         // Clockwise quarter turns from +Z. Keep bit zero exclusive to leaf persistence.
         public const int StairMask = 3 << 1;
@@ -55,6 +74,7 @@ namespace Blockiverse.Voxel
         // identities live outside this value and are never part of a clipboard.
         public static int ForPlacement(BlockId block, BlockRegistry registry, int source = Default)
         {
+            if (CanSurface(block)) return source == ClearedPath ? ClearedPath : source & PathMask;
             if (IsStair(block)) return source & StairMask;
             if (registry.TryGet(block, out var definition) && definition.DecaysWithoutSupport)
                 return Persistent;

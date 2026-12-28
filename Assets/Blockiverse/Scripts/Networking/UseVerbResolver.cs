@@ -9,7 +9,7 @@ namespace Blockiverse.Networking
         None, Select, ApplyTool, Strike, Visit, Feed, Care, Identify,
         RecoverPack, MarkExit, RestoreHearth, Sleep, Sit, PlantGarden, Gather, Compost,
         Tend, Retrieve, ChangeRoute, OpenDoor, CloseDoor, OpenContainer, OpenStation,
-        DrinkWater, Strip, Till, Plant, Fill, Pour, Eat, Drink, Bandage, Place
+        DrinkWater, Strip, Till, Plant, Fill, Pour, Eat, Drink, Bandage, Place, DirtPath, GravelPath, StonePath, RemovePath
     }
 
     public enum TakeVerb { None, Stop, PickUp, Mine, Break }
@@ -30,6 +30,8 @@ namespace Blockiverse.Networking
         public ItemStack Held;
         public BlockPosition Target, TakeTarget, Placement;
         public BlockId? Block, Solid, SelectedBlock;
+        public int GroundState;
+        public bool CanSurface, PathPreview;
         public bool CanPlace, EmptyCell, SpaceAbove, WaterAvailable, WaterInFront;
         public RestOutcome Rest;
         public bool Resting, OutsideStationReach, NoBenefit, Mining, CannotMine;
@@ -53,7 +55,7 @@ namespace Blockiverse.Networking
             Hint = hint;
         }
 
-        public bool HasGhost => Trigger is UseVerb.Place or UseVerb.Pour;
+        public bool HasGhost => Trigger is UseVerb.Place or UseVerb.Pour or UseVerb.DirtPath or UseVerb.GravelPath or UseVerb.StonePath or UseVerb.RemovePath;
     }
 
     public static class UseVerbResolver
@@ -74,7 +76,11 @@ namespace Blockiverse.Networking
         static UseVerb ResolveTrigger(in UseContext c, out UseHint hint)
         {
             hint = UseHint.None;
-            if (c.Creative && c.Armed) return c.Block.HasValue ? UseVerb.ApplyTool : UseVerb.None;
+            if (c.Creative && c.Armed)
+            {
+                if (c.PathPreview && !c.CanSurface) { hint = UseHint.CannotPlace; return UseVerb.None; }
+                return c.Block.HasValue ? UseVerb.ApplyTool : UseVerb.None;
+            }
             var held = c.Held;
             var id = held.IsEmpty ? ItemId.None : held.ItemId;
             // Deliberate feeding is a use of the food in this hand. All other food
@@ -167,6 +173,19 @@ namespace Blockiverse.Networking
                 if (c.WaterInFront && !held.IsEmpty && id != ItemId.EmptyBucket)
                     hint = UseHint.EmptyHandDrinks;
                 if (GardenCatalog.Special(id)) return UseVerb.PlantGarden;
+                if (id == ItemId.GravelPath || id == ItemId.StonePath || tool == HarvestToolKind.Spade && BlockState.CanSurface(block))
+                {
+                    var old = BlockState.Surface(c.GroundState);
+                    var next = PathAction(id, old);
+                    if (!c.CanSurface || old == next) { hint = UseHint.CannotPlace; return UseVerb.None; }
+                    return next switch
+                    {
+                        PathSurface.Dirt => UseVerb.DirtPath,
+                        PathSurface.Gravel => UseVerb.GravelPath,
+                        PathSurface.Stone => UseVerb.StonePath,
+                        _ => UseVerb.RemovePath
+                    };
+                }
                 if (BlockUseRules.CanStrip(tool, block)) return UseVerb.Strip;
                 if (BlockUseRules.CanTill(tool, block, c.WaterAvailable)) return UseVerb.Till;
                 if (tool == HarvestToolKind.Tiller && FarmingService.IsTillableBlock(block))
@@ -186,6 +205,11 @@ namespace Blockiverse.Networking
             return c.SelectedBlock.HasValue && c.Block.HasValue && !c.OutsideReach
                 ? Placement(c, ref hint) : UseVerb.None;
         }
+
+        internal static PathSurface PathAction(ItemId item, PathSurface old) =>
+            item == ItemId.GravelPath ? PathSurface.Gravel :
+            item == ItemId.StonePath ? PathSurface.Stone :
+            old == PathSurface.None ? PathSurface.Dirt : PathSurface.None;
 
         static UseVerb Garden(GardenView garden, ItemId id, HarvestToolKind tool, int tier, ref UseHint hint)
         {

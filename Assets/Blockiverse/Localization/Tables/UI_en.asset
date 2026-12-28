@@ -2699,6 +2699,22 @@ MonoBehaviour:
     m_Localized: Tend
     m_Metadata:
       m_Items: []
+  - m_Id: 44851443360301060
+    m_Localized: Dirt Path
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301061
+    m_Localized: Gravel Path
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301062
+    m_Localized: Stone Path
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301063
+    m_Localized: Remove Path
+    m_Metadata:
+      m_Items: []
   - m_Id: 43764212717928616
     m_Localized: Till
     m_Metadata:

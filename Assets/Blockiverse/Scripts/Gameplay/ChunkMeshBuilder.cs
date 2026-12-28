@@ -68,6 +68,8 @@ namespace Blockiverse.Gameplay
         public List<Vector3> Normals { get; }
 
         internal FoliageTargetGeometry FoliageTargets { get; set; }
+        internal bool HasPackPlants { get; set; }
+        internal int ReducedFoliageIndices { get; set; }
 
         public int TriangleCount => Triangles.Count / 3;
         public int CutoutTriangleCount => CutoutTriangles == null ? 0 : CutoutTriangles.Count / 3;
@@ -98,10 +100,11 @@ namespace Blockiverse.Gameplay
             // Cutout indices share the terrain vertex buffer, so only the index list is pooled here.
             public readonly List<int> CutoutTriangles = new();
             public readonly List<int> GlassTriangles = new();
-            // Cross-quad / decal foliage is its own mesh on its own GameObject, so it needs a full set.
+            // The primary forms of all plants come first, followed by near-only detail.
             public readonly FoliageTargetGeometry FoliageTargets = new();
             public readonly List<Vector3> FoliageVertices = new();
             public readonly List<int> FoliageTriangles = new();
+            public readonly List<int> FoliageDetail = new();
             public readonly List<Vector2> FoliageUvs = new();
             public readonly List<Color> FoliageColors = new();
             public readonly List<Vector3> FoliageNormals = new();
@@ -305,7 +308,8 @@ namespace Blockiverse.Gameplay
             out ChunkMeshData foliageMesh,
             VoxelSkyLightMap skyLight = null,
             VoxelEmitterIndex emitters = null,
-            bool combineFixtureVisuals = false)
+            bool combineFixtureVisuals = false,
+            bool grovePlants = true)
         {
             if (world == null)
                 throw new ArgumentNullException(nameof(world));
@@ -316,7 +320,7 @@ namespace Blockiverse.Gameplay
             buffers.Emitters.Clear();
             if (emitters != null) CollectEmitters(world, chunk, emitters, buffers.Emitters);
             var solid = Build(buffers, world, registry, chunk, out fluidMesh, out foliageMesh, skyLight,
-                emitters == null ? null : buffers.Emitters, combineFixtureVisuals);
+                emitters == null ? null : buffers.Emitters, combineFixtureVisuals, grovePlants);
             buffers.Emitters.Clear();
             return solid;
         }
@@ -350,7 +354,8 @@ namespace Blockiverse.Gameplay
             out ChunkMeshData foliageMesh,
             VoxelSkyLightMap skyLight,
             List<BlockPosition> nearbyEmitters,
-            bool combineFixtureVisuals = false)
+            bool combineFixtureVisuals = false,
+            bool grovePlants = true)
         {
             using ProfilerMarker.AutoScope buildScope = BuildMarker.Auto();
 
@@ -396,6 +401,8 @@ namespace Blockiverse.Gameplay
             foliageUvs.Clear();
             foliageColors.Clear();
             foliageNormals.Clear();
+            buffers.FoliageDetail.Clear();
+            bool packPlants = false;
             int foliageFaceCount = 0;
 
             int startX = chunk.X * world.ChunkSize;
@@ -478,6 +485,7 @@ namespace Blockiverse.Gameplay
                                 : VoxelLightSampler.SampleMeshEmitters(
                                     world, registry, position, default, lights.At(position), out foliagePool);
                             Color foliageColor = VoxelLightSampler.ToVertexColor(ownSky, ownReach, selfEmission, foliagePool);
+                            if (snow == 0) packPlants = true;
 
                             if (snow != 0)
                             {
@@ -494,6 +502,11 @@ namespace Blockiverse.Gameplay
                                     for (int k = 0; k < 4; k++) foliageNormals.Add(normal);
                                     foliageFaceCount++;
                                 }
+                            }
+                            else if (grovePlants && GrovePlants.Draw(buffers, position, definition.Id, foliageColor,
+                                shape == BlockRenderShape.Decal, out int modelFaces))
+                            {
+                                foliageFaceCount += modelFaces;
                             }
                             else if (shape == BlockRenderShape.Cross)
                             {
@@ -619,6 +632,18 @@ namespace Blockiverse.Gameplay
                                     varyTileOrientation: true);
                                 cutoutFaceCount++;
                             }
+                            else if (face == TopFaceIndex && BlockState.CanSurface(definition.Id) &&
+                                BlockState.Surface(world.GetBlockState(position)) is var finish && finish != PathSurface.None)
+                            {
+                                bool submerged = waterContact.Count > vertices.Count;
+                                faceCount += AddPathTop(world, position, finish, definition.Id, vertexColor,
+                                    vertices, triangles, uvs, colors);
+                                if (submerged)
+                                {
+                                    var contact = waterContact[waterContact.Count - 1];
+                                    while (waterContact.Count < vertices.Count) waterContact.Add(contact);
+                                }
+                            }
                             else if (definition.Id == BlockRegistry.StorageCrate)
                             {
                                 var crate = new FixtureMesh(vertices, triangles, uvs, colors, position,
@@ -643,9 +668,12 @@ namespace Blockiverse.Gameplay
 
             fluidMesh = new ChunkMeshData(
                 fluidVertices, fluidTriangles, fluidUvs, fluidColors, fluidFaceCount, fluidVertexData);
+            int reduced = buffers.FoliageDetail.Count == 0 ? 0 : foliageTriangles.Count;
+            foliageTriangles.AddRange(buffers.FoliageDetail);
             foliageMesh = new ChunkMeshData(
                 foliageVertices, foliageTriangles, foliageUvs, foliageColors, foliageFaceCount,
-                normals: foliageNormals) { FoliageTargets = targets };
+                normals: foliageNormals)
+                { FoliageTargets = targets, ReducedFoliageIndices = reduced, HasPackPlants = packPlants };
 
             // FaceCount is the terrain face total and drives the renderer's "is this chunk empty"
             // check, so a chunk holding ONLY leaves must not report zero — it would be released and
@@ -965,6 +993,58 @@ namespace Blockiverse.Gameplay
         // Signature is changed in place rather than overloaded: ChunkRenderingEditModeTests looks
         // this method up by name via reflection, and a second overload would throw AmbiguousMatch.
         // Corner 0..3 of an atlas tile, counter-clockwise from bottom-left.
+        // Partition just the original top face. Border strips sample the biome's tile at
+        // its original scale. Shared edges run through to the next cell, including grades
+        // and junctions across chunk boundaries. All vertices remain on the collision plane.
+        static int AddPathTop(VoxelWorld world, BlockPosition cell, PathSurface finish, BlockId ground,
+            Color light, List<Vector3> vertices, List<int> triangles, List<Vector2> uvs, List<Color> colors)
+        {
+            var tile = finish == PathSurface.Stone ? BlockRegistry.CutstoneBlock :
+                finish == PathSurface.Gravel ? BlockRegistry.ShingleGravel : BlockRegistry.LooseLoam;
+            uint seed = DeterministicHash.Hash(0, cell.X, cell.Y, cell.Z, TileOrientationSalt);
+            float west = Border(-1, 0, 0), east = 1 - Border(1, 0, 2);
+            float south = Border(0, -1, 4), north = 1 - Border(0, 1, 6);
+            int count = 0;
+            Patch(west, south, east, north, tile);
+            Patch(0, 0, west, 1, ground);
+            Patch(east, 0, 1, 1, ground);
+            Patch(west, 0, east, south, ground);
+            Patch(west, north, east, 1, ground);
+            return count;
+
+            float Border(int dx, int dz, int bit)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    var p = cell + new BlockPosition(dx, dy, dz);
+                    if (!world.Contains(p)) continue;
+                    var id = world.GetBlock(p);
+                    if (id == BlockRegistry.WorkPlank ||
+                        BlockState.CanSurface(id) && BlockState.Surface(world.GetBlockState(p)) != PathSurface.None)
+                        return 0;
+                }
+                return finish == PathSurface.Stone ? .0625f : (2 + ((seed >> bit) & 3u)) / 32f;
+            }
+
+            void Patch(float x0, float z0, float x1, float z1, BlockId material)
+            {
+                if (x0 >= x1 || z0 >= z1) return;
+                var rect = BlockVisualAtlas.GetTileRect(material, TopFaceIndex);
+                int start = vertices.Count;
+                for (int i = 0; i < 4; i++)
+                {
+                    float x = i == 1 || i == 2 ? x1 : x0;
+                    float z = i < 2 ? z1 : z0;
+                    vertices.Add(new Vector3(cell.X + x, cell.Y + 1, cell.Z + z));
+                    uvs.Add(new Vector2(rect.xMin + (1 - z) * rect.width, rect.yMin + x * rect.height));
+                    colors.Add(light);
+                }
+                triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
+                triangles.Add(start); triangles.Add(start + 2); triangles.Add(start + 3);
+                count++;
+            }
+        }
+
         static Vector2 TileCorner(Rect uvRect, int corner)
         {
             return corner switch

@@ -40,6 +40,14 @@ namespace Blockiverse.Networking
             c.Target = at;
             var block = world.GetBlock(at);
             c.Block = block;
+            c.PathPreview = held.ItemId == ItemId.GravelPath || held.ItemId == ItemId.StonePath ||
+                BlockState.CanSurface(block) && itemRegistry.TryGet(held.ItemId, out var brush) &&
+                brush.ToolClass == HarvestToolKind.Spade;
+            if (BlockState.CanSurface(block))
+            {
+                c.GroundState = world.GetBlockState(at);
+                c.CanSurface = !c.Garden.HasValue && BlockState.ExposedGround(world, at);
+            }
             bool headTracked = TryResolveClientWorldPosition(ResolveLocalClientId(), out var head);
             c.OutsideReach |= headTracked && !IsBlockWithinInteractionReach(head, at);
             c.OutsideStationReach = headTracked && !StationProximity.IsWithinRadius(ToBlockPosition(head), at);
@@ -138,6 +146,11 @@ namespace Blockiverse.Networking
                     return LastCommandResult = SurvivalCommandResult.Accept(SurvivalCommandKind.None, 0);
                 case UseVerb.Strip:
                     return TrySubmitStripLog(cell, out requestSentToHost, slot);
+                case UseVerb.DirtPath:
+                case UseVerb.GravelPath:
+                case UseVerb.StonePath:
+                case UseVerb.RemovePath:
+                    return SubmitPath(c, slot, out requestSentToHost);
                 case UseVerb.Till:
                     return TrySubmitTill(cell, out requestSentToHost, slot);
                 case UseVerb.Plant:

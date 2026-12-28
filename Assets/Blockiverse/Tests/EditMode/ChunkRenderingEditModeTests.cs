@@ -15,6 +15,53 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ChunkRenderingEditModeTests
     {
+        [TestCase(PathSurface.Dirt)]
+        [TestCase(PathSurface.Gravel)]
+        [TestCase(PathSurface.Stone)]
+        public void PathSurfacesUseOneFlushTopAndPersistOnWorkerSnapshots(PathSurface finish)
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
+            var p = new BlockPosition(15, 2, 4);
+            var neighbor = new BlockPosition(16, 2, 4);
+            var id = BlockRegistry.SnowcapTurf;
+            world.SetBlock(p, id, false);
+            var host = BlockMutationAuthority.CreateHost(world, BlockRegistry.Default);
+            int state = BlockState.PathState(finish);
+            var request = new BlockMutationRequest(0, new BlockChange(p, id, id, 0, state));
+            Assert.That(host.TryCommit(request).Accepted, Is.True);
+            Assert.That(host.TryCommit(request).Accepted, Is.False, "Reject delayed duplicate edits.");
+            Assert.That(world.GetBlock(p), Is.EqualTo(id));
+            Assert.That(world.SnapshotChanges().Single().Position, Is.EqualTo(p));
+            var single = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default);
+            Assert.That(single.FaceCount, Is.EqualTo(10), "Five unmodified faces and five flush top patches.");
+            float area = 0;
+            for (int i = 0; i < single.Triangles.Count; i += 3)
+            {
+                var a = single.Vertices[single.Triangles[i]];
+                var b = single.Vertices[single.Triangles[i + 1]];
+                var c = single.Vertices[single.Triangles[i + 2]];
+                if (a.y == 3 && b.y == 3 && c.y == 3) area += Vector3.Cross(b - a, c - a).y * .5f;
+            }
+            Assert.That(area, Is.EqualTo(1f).Within(.0001f));
+            world.SetBlock(neighbor, BlockRegistry.MeadowTurf, false, BlockState.PathState(PathSurface.Dirt));
+            var snapshot = new VoxelWorld.Snapshot(world);
+            snapshot.Take(0, 0, 31, 15, default, default);
+            try
+            {
+                var clear = new BlockMutationRequest(0, new BlockChange(p, id, id, state, BlockState.ClearedPath));
+                Assert.That(host.TryCommit(clear).Accepted, Is.True);
+                Assert.That(world.GetBlockState(p), Is.EqualTo(BlockState.ClearedPath));
+                Assert.That(snapshot.World.GetBlockState(p), Is.EqualTo(state));
+                Assert.That(ChunkMeshBuilder.Build(snapshot.World, BlockRegistry.Default, default).FaceCount, Is.EqualTo(8),
+                    "Shared edge omits a side face and one border strip across the chunk seam.");
+            }
+            finally { snapshot.Release(); }
+            world.SetBlock(p + new BlockPosition(0, 1, 0), BlockRegistry.WorkPlank);
+            Assert.That(host.TryCommit(new BlockMutationRequest(0,
+                new BlockChange(p, id, id, BlockState.ClearedPath, state))).Accepted, Is.False);
+            Assert.That(BlockState.ValidForReplay(id, state | BlockState.Persistent, BlockRegistry.Default), Is.False);
+        }
+
         [Test]
         public void ClearingAndRequeueingWorkCannotStealAnOlderChunksTurn()
         {
@@ -1589,8 +1636,9 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [Test]
-        public void PlantTargetsAcceptEveryApproachWithoutBlockingMovement()
+        [TestCase(BlockTextureSetIds.Grove, 64)]
+        [TestCase(BlockTextureSetIds.Enhanced, 4 * ChunkMeshBuilder.CrossQuadsPerBlock)]
+        public void PlantTargetsAcceptEveryApproachWithoutBlockingMovement(string pack, int expectedVertices)
         {
             var world = new VoxelWorld(new WorldBounds(112, 80, 112), chunkSize: 16, seed: 101652131);
             BlockRegistry registry = BlockRegistry.CreateDefault();
@@ -1605,13 +1653,13 @@ namespace Blockiverse.Tests.EditMode
             {
                 material = CreateBlockAtlasMaterial(out atlas);
                 var renderer = root.AddComponent<VoxelWorldRenderer>();
-                renderer.Configure(world, registry, material, -1, deferInitialRebuild: true);
+                renderer.Configure(world, registry, material, -1, textureSetId: pack, deferInitialRebuild: true);
                 renderer.RebuildSpawnRegion(reed, radiusChunks: 0);
                 Physics.SyncTransforms();
                 var plant = root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage");
                 var target = plant.GetComponentInParent<VoxelChunkTarget>();
                 var visual = plant.GetComponent<MeshFilter>().sharedMesh;
-                Assert.That(visual.vertexCount, Is.EqualTo(4 * ChunkMeshBuilder.CrossQuadsPerBlock));
+                Assert.That(visual.vertexCount, Is.EqualTo(expectedVertices));
                 Assert.That(plant.sharedMesh, Is.Not.SameAs(visual));
                 Assert.That(plant.gameObject.layer, Is.EqualTo(BlockiverseProject.PassableLayerIndex));
                 Assert.That(plant.excludeLayers.value, Is.EqualTo(~0));
@@ -1651,8 +1699,9 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [Test]
-        public void PlantTargetsFollowRemeshAndReleaseTheirNativeMeshes()
+        [TestCase(BlockTextureSetIds.Grove)]
+        [TestCase(BlockTextureSetIds.Enhanced)]
+        public void PlantTargetsFollowRemeshAndReleaseTheirNativeMeshes(string pack)
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 1);
             BlockRegistry registry = BlockRegistry.CreateDefault();
@@ -1665,12 +1714,16 @@ namespace Blockiverse.Tests.EditMode
             Material material = null;
             try
             {
-                ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0), out _, out ChunkMeshData data);
-                Assert.That(data.FaceCount, Is.EqualTo(4));
-                Assert.That(data.TriangleCount, Is.EqualTo(2 * data.FaceCount));
+                bool grove = pack == BlockTextureSetIds.Grove;
+                ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0), out _, out ChunkMeshData data,
+                    grovePlants: grove);
+                // Grove emits 12 reed triangles and five eight-sided mounds.
+                // Enhanced emits three reed quads and a flat carpet.
+                Assert.That(data.FaceCount, Is.EqualTo(grove ? 12 + 5 * 8 : 4));
+                Assert.That(data.TriangleCount, Is.EqualTo(grove ? data.FaceCount : 2 * data.FaceCount));
                 material = CreateBlockAtlasMaterial(out atlas);
                 var renderer = root.AddComponent<VoxelWorldRenderer>();
-                renderer.Configure(world, registry, material, -1);
+                renderer.Configure(world, registry, material, -1, textureSetId: pack);
                 MeshCollider Plant() => root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage");
                 void Refresh()
                 {

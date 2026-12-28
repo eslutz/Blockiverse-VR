@@ -58,6 +58,8 @@ DESCRIPTIONS = {
     "trap_hatch": "Cover a shaft with a folding hatch. Use an empty hand to open or close it.",
     "bedroll": "Set one down to sleep at night or use as a respawn point.",
     "wooden_stairs": "Point uphill and follow the preview. Each piece climbs one block in four short steps. Place another one block higher to continue the flight.",
+    "gravel_path": "Equip a piece and use the trigger on exposed ground or a dirt path. Each piece covers one block. A spade removes the surface.",
+    "stone_path": "Pave exposed ground or upgrade a dirt path with the trigger. Each piece covers one block. A spade removes the surface.",
     "cutstone_stairs": "Build a stone flight to a cellar or hillside. Point uphill and line up the next step with the last tread. Walk either way without jumping.",
     "wooden_bed": "Place the pillow first. Leave the next cell along +Z clear for the foot of the bed.",
     "stool": "Set a stool by a table. You and the villagers can use any free seat.",

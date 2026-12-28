@@ -23,3 +23,7 @@ Landscape and aquatic substrate.
 Tool · Hand or Spade (faster)
 
 Drops · [Shingle Gravel](../terrain-and-fluids/shingle_gravel.md) ×1
+
+## Used to make
+
+[Gravel Path](../crafting/gravel_path.md).

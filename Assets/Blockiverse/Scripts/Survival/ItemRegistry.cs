@@ -81,6 +81,8 @@ namespace Blockiverse.Survival
             // ── Block items (crafted) ─────────────────────────────────────────
             registry.Register(new ItemDefinition(ItemId.WorkPlank, "Work Plank", ItemKind.Resource, BlockStackSize, BlockRegistry.WorkPlank));
             registry.Register(new ItemDefinition(ItemId.CutstoneBlock, "Cutstone Block", ItemKind.Resource, BlockStackSize, BlockRegistry.CutstoneBlock));
+            registry.Register(new ItemDefinition(ItemId.GravelPath, "Gravel Path", ItemKind.Resource, BlockStackSize));
+            registry.Register(new ItemDefinition(ItemId.StonePath, "Stone Path", ItemKind.Resource, BlockStackSize));
             registry.Register(new ItemDefinition(ItemId.WoodenStairs, "Wooden Stairs", ItemKind.Placeable, BlockStackSize, BlockRegistry.WoodenStairs));
             registry.Register(new ItemDefinition(ItemId.CutstoneStairs, "Cutstone Stairs", ItemKind.Placeable, BlockStackSize, BlockRegistry.CutstoneStairs));
             // Fired Brick is a kiln-smelted intermediate item (not placeable); the placeable

@@ -64,7 +64,7 @@ namespace Blockiverse.Gameplay
             if (!distantOnly && MakingDistant && building.Peek().Work.Chunk.Equals(chunk))
                 building.Peek().Dropped = true;
             var build = idleBuilds.Count > 0 ? idleBuilds.Pop() : new ChunkBuild(new ChunkMeshWork(world, registry, skyLight, emitterIndex));
-            build.Work.Take(chunk, NeedsDistantMesh(chunk), InStartArea(chunk));
+            build.Work.Take(chunk, NeedsDistantMesh(chunk), InStartArea(chunk), grovePlants);
             build.Initial = initial;
             build.Dropped = false;
             build.DistantOnly = distantOnly;

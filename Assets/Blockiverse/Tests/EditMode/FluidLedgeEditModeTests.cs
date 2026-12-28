@@ -23,7 +23,9 @@ namespace Blockiverse.Tests.EditMode
             foreach (var feet in trail)
             {
                 var deck = new BlockPosition(feet.X, feet.Y - 1, feet.Z);
-                if (deck.Y != WorldConstants.SeaLevel || world.GetBlock(deck) != BlockRegistry.WorkPlank) continue;
+                if (world.GetBlock(deck) != BlockRegistry.WorkPlank) continue;
+                Assert.That(deck.Y + 1, Is.EqualTo(WorldConstants.SeaLevel), "Walkway must meet the top of the water.");
+                Assert.That(world.GetBlock(feet), Is.EqualTo(BlockRegistry.Air));
                 var below = new BlockPosition(feet.X, deck.Y - 1, feet.Z);
                 var id = world.GetBlock(below);
                 if (FluidBlocks.TryGetFamily(id, out var family) && FluidBlocks.IsWater(family))
@@ -71,6 +73,22 @@ namespace Blockiverse.Tests.EditMode
                 FluidLedge.TryResolveClimbOut(world, registry, new BlockPosition(8, 6, 8), 1, 0, out _),
                 Is.False,
                 "Mid-lake there is nothing to climb onto -- water is not solid ground.");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PathSurfacesWaterlineDeckHasADryLandingFromEitherWater(bool salt)
+        {
+            var (world, registry) = CreatePool();
+            var water = salt ? BlockRegistry.Brine : BlockRegistry.Freshwater;
+            var swimmer = new BlockPosition(8, 6, 8);
+            var deck = new BlockPosition(9, 6, 8);
+            world.SetBlock(swimmer, water);
+            world.SetBlock(deck, BlockRegistry.WorkPlank);
+            Assert.That(FluidLedge.TryResolveClimbOut(world, registry, swimmer, 1, 0, out var landing), Is.True);
+            Assert.That(landing, Is.EqualTo(new BlockPosition(9, 7, 8)));
+            Assert.That(world.GetBlock(landing), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(world.GetBlock(swimmer), Is.EqualTo(water));
         }
 
         [Test]

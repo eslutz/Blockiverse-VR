@@ -121,7 +121,13 @@ namespace Blockiverse.VR
             aim.Point = trace.Point ?? path.GetPoint(1f);
             aim.Decision = UseVerbResolver.Resolve(c);
             if (!hand.Ready) return;
-            if (!aim.Decision.HasGhost && aim.Decision.Hint != UseHint.CannotPlace)
+            if (c.PathPreview && (aim.Decision.HasGhost || aim.Decision.Trigger == UseVerb.ApplyTool ||
+                aim.Decision.Hint == UseHint.CannotPlace))
+            {
+                c.Placement = c.Target;
+                aim.Ghost = c.Block;
+            }
+            else if (!aim.Decision.HasGhost && aim.Decision.Hint != UseHint.CannotPlace)
                 aim.Ghost = null;
             aim.Visible |= aim.Decision.Trigger != UseVerb.None || aim.Decision.Hint != UseHint.None;
             inputRig.ReadWorldButtons(role, sample, out bool use, out bool take);
@@ -234,6 +240,10 @@ namespace Blockiverse.VR
                 c.Creative = true;
                 aim.Tool = interactionController.ArmedTool;
                 c.Armed = aim.Tool != CreativeTool.None;
+                c.PathPreview = hasUse && (int)aim.Tool >= (int)CreativeTool.DirtPath;
+                if (c.PathPreview)
+                    c.CanSurface = interactionController.CanSurface(target, aim.Tool) &&
+                        CreativeInteractionController.IsBlockWithinInteractionReach(path.origin, target);
                 c.SelectedBlock = interactionController.SelectedBlock;
                 c.Target = target;
                 c.Placement = placement;

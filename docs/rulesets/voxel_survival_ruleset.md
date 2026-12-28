@@ -761,6 +761,10 @@ the station to collect. Timed recipes remain pinned until explicitly unpinned.
 
 ### 9.2 Build Table Recipes
 
+A spade turns exposed ground into a dirt path with the trigger. Grip still mines. Using a spade on a path removes its surface. Each successful use wears the spade by one point. Equip a gravel or stone path piece and use the trigger to pave exposed ground or upgrade a path. A replaced or removed paid piece returns to inventory, so leave room for it. The underlying block keeps its biome, sides and mining drops.
+
+Fresh worlds connect town squares with gravel routes and narrower dirt branches to outposts. Stone marks the main streets. Wooden spans meet the water surface so swimmers can climb onto them. Stairs carry the path up grades.
+
 | Output | Station | Ingredients | Purpose |
 |---|---|---|---|
 | `build_table ×1` | Handcraft | `work_plank ×8`, `fiber_cord ×2` | Unlocks advanced crafting |
@@ -772,6 +776,8 @@ the station to collect. Timed recipes remain pinned until explicitly unpinned.
 | `doorleaf ×1` | Build Table | `work_plank ×6`, `fiber_cord ×1` | Two-block-high hinged door |
 | `trap_hatch ×2` | Build Table | `work_plank ×6`, `resin_knot ×1` | Horizontal door |
 | `bedroll ×1` | Build Table | `leafmoss ×6`, `reed_fiber ×8`, `fiber_cord ×4` | Sleep and respawn |
+| `gravel_path ×4` | Build Table | `shingle_gravel ×1` | Gravel path pieces |
+| `stone_path ×4` | Build Table | `cutstone_block ×1` | Stone path pieces |
 | `wooden_stairs ×4` | Build Table | `work_plank ×3` | Timber stairs |
 | `cutstone_stairs ×4` | Build Table | `cutstone_block ×3` | Stone stairs |
 | `wooden_bed ×1` | Build Table | `work_plank ×4`, `bedroll ×1` | Raised bed with a two-block footprint |

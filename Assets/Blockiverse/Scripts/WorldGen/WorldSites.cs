@@ -160,7 +160,8 @@ namespace Blockiverse.WorldGen
         public IReadOnlyList<BlockPosition[]> Trails => trails;
         readonly HashSet<int> trailCells = new();
 
-        internal bool OnTrail(int x, int z) => trailCells.Contains(x + z * width);
+        public bool OnTrail(int x, int z) => (uint)x < (uint)width && z >= 0 && trailCells.Contains(x + z * width);
+        internal void ReserveTrail(int x, int z) => trailCells.Add(x + z * width);
 
         internal void AddTrail(BlockPosition[] route)
         {

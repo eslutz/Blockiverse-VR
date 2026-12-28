@@ -1,5 +1,5 @@
 {
-  "registry": "4be99d285003941af1d8f925cb6705dbe65b41a44e8ad667deb5ff36896ac0fb",
+  "registry": "5f5ef81d1becda46d9b2b539cc152a9a05d441e4014a94785d01c7748a20c59d",
   "entries": [
     {
       "slug": "people/nell_alder",
@@ -596,12 +596,13 @@
       "title": "Cutstone Block",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "A dressed masonry block.\n\nWhere to find it\n\nCraft at a Build Table using Stone Rubble.\n\nHow to make it\n\nProcessed stone.\n\nUses and field notes\n\nWalls and crafting, including Deep Lockers.\n\nHarvest data\n\nTool · Hand or Mallet (faster)\n\nDrops · Cutstone Block ×1\n\nRecipe · Cutstone Block at Build Table.\n\nUsed to make\n\nDeep Locker, Cutstone Stairs, Pearl Inlay.",
+      "body": "A dressed masonry block.\n\nWhere to find it\n\nCraft at a Build Table using Stone Rubble.\n\nHow to make it\n\nProcessed stone.\n\nUses and field notes\n\nWalls and crafting, including Deep Lockers.\n\nHarvest data\n\nTool · Hand or Mallet (faster)\n\nDrops · Cutstone Block ×1\n\nRecipe · Cutstone Block at Build Table.\n\nUsed to make\n\nDeep Locker, Stone Path, Cutstone Stairs, Pearl Inlay.",
       "icon": "cutstone_block",
       "actor": "",
       "related": [
         "crafting/cutstone_block",
         "crafting/deep_locker",
+        "crafting/stone_path",
         "crafting/cutstone_stairs",
         "crafting/pearl_inlay"
       ],
@@ -1860,10 +1861,12 @@
       "title": "Shingle Gravel",
       "category": "Terrain and fluids",
       "subtitle": "Terrain and fluids",
-      "body": "Loose gravel.\n\nWhere to find it\n\nStony slopes and exposed deposits.\n\nHow to collect or grow it\n\nUse a spade. Distinct from a collectible Flinty Shingle node.\n\nUses and field notes\n\nLandscape and aquatic substrate.\n\nHarvest data\n\nTool · Hand or Spade (faster)\n\nDrops · Shingle Gravel ×1",
+      "body": "Loose gravel.\n\nWhere to find it\n\nStony slopes and exposed deposits.\n\nHow to collect or grow it\n\nUse a spade. Distinct from a collectible Flinty Shingle node.\n\nUses and field notes\n\nLandscape and aquatic substrate.\n\nHarvest data\n\nTool · Hand or Spade (faster)\n\nDrops · Shingle Gravel ×1\n\nUsed to make\n\nGravel Path.",
       "icon": "shingle_gravel",
       "actor": "",
-      "related": [],
+      "related": [
+        "crafting/gravel_path"
+      ],
       "keywords": ""
     },
     {
@@ -2714,6 +2717,32 @@
       "keywords": ""
     },
     {
+      "slug": "crafting/gravel_path",
+      "title": "Gravel Path",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Equip a piece and use the trigger on exposed ground or a dirt path. Each piece covers one block. A spade removes the surface.\n\nMakes Gravel Path ×4  ·  Instant\n\nIngredients\nShingle Gravel ×1",
+      "icon": "gravel_path",
+      "actor": "",
+      "related": [
+        "terrain-and-fluids/shingle_gravel"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/stone_path",
+      "title": "Stone Path",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Pave exposed ground or upgrade a dirt path with the trigger. Each piece covers one block. A spade removes the surface.\n\nMakes Stone Path ×4  ·  Instant\n\nIngredients\nCutstone Block ×1",
+      "icon": "stone_path",
+      "actor": "",
+      "related": [
+        "crafting-materials/cutstone_block"
+      ],
+      "keywords": ""
+    },
+    {
       "slug": "crafting/wooden_stairs",
       "title": "Wooden Stairs",
       "category": "Recipes",
@@ -2744,13 +2773,14 @@
       "title": "Cutstone Block",
       "category": "Recipes",
       "subtitle": "Build Table",
-      "body": "Dressed stone for building.\n\nMakes Cutstone Block ×4  ·  Instant\n\nIngredients\nStone Rubble ×8\n\nUsed to make\n\nDeep Locker, Cutstone Stairs, Pearl Inlay.",
+      "body": "Dressed stone for building.\n\nMakes Cutstone Block ×4  ·  Instant\n\nIngredients\nStone Rubble ×8\n\nUsed to make\n\nDeep Locker, Stone Path, Cutstone Stairs, Pearl Inlay.",
       "icon": "cutstone_block",
       "actor": "",
       "related": [
         "raw-materials/stone_rubble",
         "crafting-materials/cutstone_block",
         "crafting/deep_locker",
+        "crafting/stone_path",
         "crafting/cutstone_stairs",
         "crafting/pearl_inlay"
       ],

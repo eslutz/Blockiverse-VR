@@ -21,7 +21,8 @@ namespace Blockiverse.Tests.EditMode
             var library = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Blockiverse/Prefabs/BlockiverseXRRig.prefab")
                 .GetComponent<BlockiverseItemIconLibrary>();
             var items = ItemRegistry.Default.All.Where(i => !i.Id.IsNone).ToArray();
-            Assert.That(items.Length, Is.EqualTo(238));
+            Assert.That(items.Length, Is.EqualTo(240));
+            CollectionAssert.IsSubsetOf(new[] { ItemId.GravelPath, ItemId.StonePath }, items.Select(item => item.Id));
             foreach (var item in items)
             {
                 Assert.That(item.CanonicalId.Length, Is.LessThanOrEqualTo(40), "Must fit the ground snapshot.");

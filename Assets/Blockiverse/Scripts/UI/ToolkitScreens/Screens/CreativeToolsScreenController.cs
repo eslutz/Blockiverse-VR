@@ -131,6 +131,8 @@ namespace Blockiverse.UI
             ResetWorldEditStateIfWorldChanged();
         }
 
+        readonly Button[] paths = new Button[4];
+
         protected override bool OnAttach(VisualElement root)
         {
             bool allFound = true;
@@ -144,6 +146,10 @@ namespace Blockiverse.UI
             flyButton = Require<Button>(root, "bv-fly", ref allFound);
             regionAccess = Require<Label>(root, "bv-region-access", ref allFound);
             environmentAccess = Require<Label>(root, "bv-environment-access", ref allFound);
+            paths[0] = Require<Button>(root, "bv-path-dirt", ref allFound);
+            paths[1] = Require<Button>(root, "bv-path-gravel", ref allFound);
+            paths[2] = Require<Button>(root, "bv-path-stone", ref allFound);
+            paths[3] = Require<Button>(root, "bv-path-remove", ref allFound);
             pickButton = Require<Button>(root, "bv-pick", ref allFound);
             fillButton = Require<Button>(root, "bv-fill", ref allFound);
             replaceButton = Require<Button>(root, "bv-replace", ref allFound);
@@ -178,6 +184,10 @@ namespace Blockiverse.UI
             RegisterClick(selectButton, SelectRegion);
             RegisterClick(flyButton, ToggleFlight, BlockiverseAudioCue.UiSetting);
             // The hotbar plays UiSlot when a pick succeeds.
+            RegisterClick(paths[0], () => Arm(CreativeTool.DirtPath));
+            RegisterClick(paths[1], () => Arm(CreativeTool.GravelPath));
+            RegisterClick(paths[2], () => Arm(CreativeTool.StonePath));
+            RegisterClick(paths[3], () => Arm(CreativeTool.RemovePath));
             RegisterClick(pickButton, PickBlock, cue: null);
             RegisterClick(fillButton, FillRegion);
             RegisterClick(replaceButton, ReplaceRegion);
@@ -396,7 +406,7 @@ namespace Blockiverse.UI
         void Arm(CreativeTool tool)
         {
             ResolveReferences();
-            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick) || interactionController == null)
+            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick && (int)tool < (int)CreativeTool.DirtPath) || interactionController == null)
                 return;
             if (tool == CreativeTool.Paste && !editService.HasClipboard)
             {
@@ -409,9 +419,11 @@ namespace Blockiverse.UI
 
         bool Apply(CreativeTool tool, VoxelWorld expected, BlockPosition point)
         {
-            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick) ||
+            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick && (int)tool < (int)CreativeTool.DirtPath) ||
                 !ReferenceEquals(world, expected) || !world.Contains(point)) return false;
 
+            if ((int)tool >= (int)CreativeTool.DirtPath)
+                return interactionController.ApplyPath(point, tool);
             if (tool == CreativeTool.FirstCorner)
             {
                 interactionController.Arm(CreativeTool.SecondCorner, end => FinishRegion(world, point, end), point);
