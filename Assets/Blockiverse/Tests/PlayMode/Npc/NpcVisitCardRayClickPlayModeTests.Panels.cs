@@ -810,7 +810,9 @@ namespace Blockiverse.Tests.PlayMode
             beforeAim?.Invoke(PanelLayout.In(panel.GetComponent<UIDocument>().rootVisualElement, target));
             Physics.SyncTransforms();
             Vector3 point = CentreInWorld(panel, target);
-            var origin = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
+            var offset = player.PanelRayOffset;
+            offset.x *= -side;
+            var origin = head.position + forward * offset;
             var before = head.position;
             yield return Aim(player, origin, (point - origin).normalized, dualEquip);
             var pivot = player.Ray.rayOriginTransform != null ? player.Ray.rayOriginTransform : player.Ray.transform;

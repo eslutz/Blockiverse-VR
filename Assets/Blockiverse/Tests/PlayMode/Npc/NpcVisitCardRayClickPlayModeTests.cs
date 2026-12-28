@@ -46,6 +46,7 @@ namespace Blockiverse.Tests.PlayMode
             public XRRayInteractor Ray;
             public Transform Hand;
             public Transform Head;
+            public Vector3 PanelRayOffset = new(.09f, -.12f, .11f);
             public XRController Device;
             public ButtonControl Trigger;
             public GameObject Cursor;

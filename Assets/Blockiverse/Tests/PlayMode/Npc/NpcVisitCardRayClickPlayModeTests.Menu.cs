@@ -224,6 +224,11 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(passive, Is.EquivalentTo(new[] { "MiningProgress", "StatusToast", "WorldLoadingScreen", "GameplayDebug" }));
             Assert.That(interactive, Has.Count.EqualTo(18), "Verify both hand routes when adding a new UI document.");
             var second = OtherHand(first, other);
+            // Both hands keep their tracked poses when returning from death.
+            // Hold them at chest level throughout this route. The close-range
+            // wrist pose leaves a 16 cm fallback hand across one eye's view
+            // of the title controls, which correctly respect foreground depth.
+            first.PanelRayOffset = second.PanelRayOffset = new Vector3(.21f, -.26f, .22f);
             var death = Find<DeathScreenController>();
             var title = Find<TitleScreenController>();
             var create = Find<NewWorldScreenController>();

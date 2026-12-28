@@ -82,7 +82,9 @@ namespace Blockiverse.UI
                     lighting.ReviewShadowStyle = style;
                     var ready = Settle(at, at);
                     while (ready.MoveNext()) yield return null;
-                    var leg = Measure(name, at, at, 12);
+                    if (lighting.SunLight == null || lighting.SunLight.shadows != style)
+                        throw new InvalidOperationException("Inactive shadow mode: " + name);
+                    var leg = Measure(name, at, at, bench ? 2 : 12);
                     while (leg.MoveNext()) yield return null;
                 }
             }
@@ -123,7 +125,7 @@ namespace Blockiverse.UI
                     turnRate = name == "shoreline" ? 12 : 0;
                     var ready = Settle(from, to);
                     while (ready.MoveNext()) yield return null;
-                    var leg = Measure(name, from, to, 30);
+                    var leg = Measure(name, from, to, bench ? 3 : 30);
                     while (leg.MoveNext()) yield return null;
                 }
             }

@@ -23,6 +23,48 @@ namespace Blockiverse.Tests.PlayMode
         const BindingFlags Private = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
         static readonly Regex Line = new(@"map (?<look>\S+) terrain renderers (?<n>\d+) draws (?<draws>\d+) triangles (?<tris>\d+) .*eye target (?<eye>.*)$");
 
+        [UnityTest, Timeout(240000)]
+        public IEnumerator FinalReviewModesExercisePairedSunAndActualWaterDeck([Values(false, true)] bool comparison)
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            var route = new GameObject("Review integration").AddComponent<BlockiverseReviewRoute>();
+            void Set(string key, object value) => typeof(BlockiverseReviewRoute).GetField(key, Private).SetValue(route, value);
+            object Get(object obj, string key) => obj.GetType().GetField(key, Private | BindingFlags.Public).GetValue(obj);
+            Set("bench", true);
+            Set("comparison", comparison);
+            Set("automatic", !comparison);
+            Set("integrated", !comparison);
+            Set("scenarios", !comparison);
+            Set("scenarioSeconds", 3);
+            Set("receiptPath", System.IO.Path.Combine(Application.temporaryCachePath, "w56-validation.json"));
+            try
+            {
+                var report = Get(route, "report");
+                float deadline = Time.realtimeSinceStartup + 210;
+                while (Time.realtimeSinceStartup < deadline && (string)Get(report, "status") != "complete")
+                {
+                    if (((string)Get(report, "status"))?.StartsWith("failed") == true) break;
+                    if (Get(route, "active") != null) System.Threading.Thread.Sleep(10);
+                    yield return null;
+                }
+                Assert.That(Get(report, "status"), Is.EqualTo("complete"));
+                var legs = ((IList)Get(report, "legs")).Cast<object>().ToArray();
+                var expected = comparison ? new[] { "camp-hard", "camp-soft", "shore-soft", "shore-hard" } :
+                    BlockiverseReviewRoute.Scenarios.Take(9).Concat(new[] { "lodge", "shoreline", "pack-open" }).ToArray();
+                CollectionAssert.AreEqual(expected, legs.Select(leg => (string)Get(leg, "name")).ToArray());
+                foreach (object leg in legs)
+                {
+                    Assert.That(Get(leg, "emptyColumnFrames"), Is.Zero);
+                    Assert.That((int)Get(leg, "npcShadowCasters"), Is.InRange(0, NpcWorldPresenter.MaxNearbyCasters));
+                    Assert.That((int)Get(leg, "overBudgetBeyondPrecision"), Is.LessThanOrEqualTo((int)Get(leg, "overBudget")));
+                }
+                if (comparison)
+                    for (int i = 0; i < 4; i += 2)
+                        Assert.That(Get(legs[i], "from"), Is.EqualTo(Get(legs[i + 1], "from")));
+            }
+            finally { Object.Destroy(route.gameObject); }
+        }
+
         // Six 30-second legs already fill Unity's default timeout before either world loads.
         [UnityTest, Timeout(420000)]
         public IEnumerator DryPairUsesTheSameUnbrokenRoute()
@@ -36,10 +78,13 @@ namespace Blockiverse.Tests.PlayMode
                 object Get(object obj, string key) => obj.GetType().GetField(key, Private | BindingFlags.Public).GetValue(obj);
                 Set("bench", true);
                 Set("pace", pace);
-                Set("receiptPath", System.IO.Path.Combine(Application.temporaryCachePath, pace + ".json"));
+                string receipt = System.IO.Path.Combine(Application.temporaryCachePath, pace + ".json");
+                Set("receiptPath", receipt);
                 try
                 {
                     var report = Get(route, "report");
+                    // Match the Android launcher's stage recording for both dry routes.
+                    report.GetType().GetField("profileStages").SetValue(report, true);
                     float deadline = Time.realtimeSinceStartup + 300;
                     while (Time.realtimeSinceStartup < deadline && (string)Get(report, "status") != "complete")
                     {
@@ -52,6 +97,8 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(Get(report, "seed"), Is.EqualTo(6401));
                     var legs = (IList)Get(report, "legs");
                     Assert.That(legs.Count, Is.EqualTo(3));
+                    using var trace = System.IO.File.OpenText(System.IO.Path.ChangeExtension(receipt, ".frames.csv"));
+                    Assert.That(trace.ReadLine(), Does.StartWith("leg,"));
                     var from = (Vector2)Get(legs[0], "from");
                     start ??= from;
                     Assert.That(from, Is.EqualTo(start.Value));
@@ -74,10 +121,15 @@ namespace Blockiverse.Tests.PlayMode
                         Assert.That((float)Get(legs[i], "seconds"), Is.GreaterThanOrEqualTo(30));
                         int count = (int)Get(legs[i], "frames");
                         Assert.That(count, Is.Positive);
+                        string prefix = (string)Get(legs[i], "name") + ",";
+                        for (int frame = 0; frame < count; frame++)
+                            if (trace.ReadLine()?.StartsWith(prefix, System.StringComparison.Ordinal) != true)
+                                Assert.Fail($"Missing or misordered {prefix} frame {frame} of {count}.");
                         int multi = (int)Get(legs[i], "multiPeriodIntervals");
                         Assert.That(multi, Is.InRange(0, (int)Get(legs[i], "overBudget")));
                         Assert.That((int)Get(legs[i], "estimatedExtraPeriods"), Is.GreaterThanOrEqualTo(multi));
                     }
+                    Assert.That(trace.ReadLine(), Is.Null, "No duplicate samples after the final flush.");
                 }
                 finally { if (route != null) Object.Destroy(route.gameObject); }
             }
@@ -108,11 +160,18 @@ namespace Blockiverse.Tests.PlayMode
                     type.GetMethod("Row").Invoke(stages, new object[] { extra });
                 }
                 Assert.That(renderer.RebuiltChunks, Is.GreaterThan(rebuilt), "The world is meshed again.");
-                type.GetMethod("Write").Invoke(stages, new object[] { path, "test" });
+                // Exercise the same buffered path used by the walking and
+                // sprinting profiles. No CSV work should happen mid-route.
+                type.GetMethod("EndLeg").Invoke(stages, new object[] { path, "test", true });
+                Assert.That(System.IO.File.Exists(path), Is.False, "A short leg should still be buffered.");
+                var flush = type.GetMethod("Flush");
+                flush.Invoke(stages, new object[] { path });
+                flush.Invoke(stages, new object[] { path }); // Never duplicate a completed leg.
             }
             finally { ((System.IDisposable)stages).Dispose(); }
             var lines = System.IO.File.ReadAllLines(path);
             Assert.That(lines, Has.Length.EqualTo(21));
+            Assert.That(lines.Skip(1).All(line => line.StartsWith("test,", System.StringComparison.Ordinal)), Is.True);
             var names = lines[0].Split(',');
             foreach (string field in new[] { "actors", "decisions", "localSearches", "localNodes", "deferredPaths", "drawCalls" })
                 Assert.That(names.Count(n => n == field), Is.EqualTo(1), field);

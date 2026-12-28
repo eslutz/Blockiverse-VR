@@ -833,6 +833,10 @@ namespace Blockiverse.Gameplay
 
             foliageObject.AddComponent<MeshFilter>();
             MeshRenderer renderer = foliageObject.AddComponent<MeshRenderer>();
+            // Chunks created before the first visibility walk start with
+            // ReducedPlants == false. Match that explicit near level from
+            // creation so a forced refresh cannot change Unity's LOD policy.
+            renderer.forceMeshLod = 0;
             // Grass does not cast. An alpha-tested shadow caster is the most expensive kind on a
             // tile GPU, and the 30 m shadow band is exactly where foliage is densest on screen.
             // Leaf canopies DO cast — they live in the chunk mesh, not here.
