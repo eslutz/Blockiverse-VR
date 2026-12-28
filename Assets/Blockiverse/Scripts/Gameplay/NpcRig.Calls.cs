@@ -8,7 +8,7 @@ namespace Blockiverse.Gameplay
     {
         // Some species animate only a subset of joints each tick. Undo just
         // these offsets before the next normal pose, even on an interrupted call.
-        // A bird can call (four joints) and beat both wings on the same pose.
+        // Room for a six-joint howl or a bird calling while beating both wings.
         readonly (Joint joint, Quaternion rotation)[] beforeCall = new (Joint, Quaternion)[6];
         int offsets;
 
@@ -44,6 +44,11 @@ namespace Blockiverse.Gameplay
             bone.localRotation *= Quaternion.Euler(x, y, z);
         }
 
+        // A howl can start halfway into feeding. Recover the downward pitch
+        // of each joint separately so the neck needn't undo the whole bow.
+        float DownwardPitch(Joint joint) =>
+            Mathf.Max(0, Mathf.DeltaAngle(0, joints[(int)joint].localEulerAngles.x));
+
         // Accent only the sound-producing parts, leaving the root, feet and
         // combat silhouettes to the locomotion and encounter controllers.
         void CreatureCall(NpcKind kind, NpcCall call, float voice, float beat, float time)
@@ -53,7 +58,8 @@ namespace Blockiverse.Gameplay
                 // Raise the muzzle once, sustain through vowel changes, then
                 // settle slowly. Follow the sound envelope only with the jaw.
                 float lift = Mathf.SmoothStep(0, 1, Mathf.Min(time / .21f, (1 - time) / .23f));
-                Accent(Joint.Head, -53 * lift - 3 * beat, 4 * beat, -3 * lift);
+                Accent(Joint.Back, -DownwardPitch(Joint.Back) * lift);
+                Accent(Joint.Head, -(53 + DownwardPitch(Joint.Head)) * lift - 3 * beat, 4 * beat, -3 * lift);
                 Accent(Joint.Jaw, 11 * lift + 12 * voice);
                 Accent(Joint.LeftEar, -24 * lift, 0, 9 * lift);
                 Accent(Joint.RightEar, -24 * lift, 0, -9 * lift);

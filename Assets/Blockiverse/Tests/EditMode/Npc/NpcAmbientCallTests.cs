@@ -193,8 +193,9 @@ namespace Blockiverse.Tests.EditMode
             finally { Object.DestroyImmediate(rig.Root.gameObject); }
         }
 
-        [Test]
-        public void FrostpadLiftsItsMuzzleThroughThreeHowlsAndSettlesAfterward()
+        [TestCase(NpcAction.Idle)]
+        [TestCase(NpcAction.Graze)]
+        public void FrostpadLiftsItsMuzzleThroughThreeHowlsAndSettlesAfterward(NpcAction action)
         {
             var bank = new NpcAmbientCalls();
             var rig = new NpcRig(null);
@@ -204,9 +205,14 @@ namespace Blockiverse.Tests.EditMode
             {
                 rig.SetModel(new NpcRigArt(kind, 0, 0));
                 var head = rig.Skin.bones[(int)NpcRigArt.Joint.Head];
-                void Neutral() => rig.Pose(kind, NpcAction.Idle, 1.4f, 1, false);
+                var back = rig.Skin.bones[(int)NpcRigArt.Joint.Back];
+                var root = rig.Skin.bones[(int)NpcRigArt.Joint.Root];
+                void Neutral() => rig.Pose(kind, action, 1.4f, 1, false);
                 Neutral();
                 var neutral = head.localRotation;
+                var backRest = back.localRotation;
+                if (action == NpcAction.Graze)
+                    Assert.That(root.InverseTransformDirection(head.forward).y, Is.LessThan(-.5f));
                 Assert.That(bank.Get(kind, 0, AmbientGesture.Call, 2).performance, Is.EqualTo("bark"));
                 Assert.That(bank.Get(kind, 0, AmbientGesture.Call, 4).performance, Is.EqualTo("growl"));
                 foreach (int take in new[] { 3, 5, 6 })
@@ -219,8 +225,11 @@ namespace Blockiverse.Tests.EditMode
                         rig.PerformCall(kind, AmbientGesture.Call, call, call.samples * i / 4);
                         Vector3 muzzle = Quaternion.Inverse(neutral) * head.localRotation * Vector3.forward;
                         Assert.That(muzzle.y, Is.GreaterThan(.7f));
+                        Assert.That(root.InverseTransformDirection(head.forward).y, Is.GreaterThan(.7f),
+                            "The muzzle must point skyward even when starting with a lowered chest.");
                         Neutral();
                         Assert.That(Quaternion.Angle(head.localRotation, neutral), Is.LessThan(.1f));
+                        Assert.That(Quaternion.Angle(back.localRotation, backRest), Is.LessThan(.1f));
                     }
                 }
                 Assert.That(lengths.Count, Is.EqualTo(3));
