@@ -45,6 +45,7 @@
                 <engine:Button name="bv-lan-stop" class="hs-button lan-command lan-command--last" />
             </engine:VisualElement>
 
+            <engine:Toggle name="bv-lan-everlight" class="hs-field" />
             <engine:Toggle name="bv-lan-encryption" class="hs-field" />
             <engine:Toggle name="bv-lan-remember-passwords" class="hs-field" />
 

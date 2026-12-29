@@ -68,7 +68,7 @@ namespace Blockiverse.Gameplay
         public List<Vector3> Normals { get; }
 
         internal FoliageTargetGeometry FoliageTargets { get; set; }
-        internal bool HasPackPlants { get; set; }
+        internal bool HasPackGeometry { get; set; }
         internal int ReducedFoliageIndices { get; set; }
 
         public int TriangleCount => Triangles.Count / 3;
@@ -95,6 +95,7 @@ namespace Blockiverse.Gameplay
             public readonly List<Vector2> FluidVertexData = new();
             public readonly List<Vector2> WaterContact = new();
             public readonly List<BlockPosition> Emitters = new();
+            public int VisualStakes;
             public readonly LightTiles Lights = new();
             public readonly FaceWindow Faces = new();
             // Cutout indices share the terrain vertex buffer, so only the index list is pooled here.
@@ -122,17 +123,19 @@ namespace Blockiverse.Gameplay
             readonly List<MeshEmitter>[] tiles = new List<MeshEmitter>[Across * Across * Across];
             int x0, y0, z0, side;
 
-            public void Prepare(VoxelWorld world, BlockRegistry registry, int x, int y, int z, List<BlockPosition> sources)
+            public void Prepare(VoxelWorld world, BlockRegistry registry, int x, int y, int z, List<BlockPosition> sources, int visualStakes = 0)
             {
                 foreach (var tile in tiles) tile?.Clear();
                 x0 = x - MaxInteriorLightSteps;
                 y0 = y - MaxInteriorLightSteps;
                 z0 = z - MaxInteriorLightSteps;
                 side = (world.ChunkSize + 2 * MaxInteriorLightSteps + Across - 1) / Across;
-                foreach (var source in sources)
+                for (int i = 0; i < sources.Count; i++)
                 {
+                    var source = sources[i];
+                    bool stake = i >= sources.Count - visualStakes;
                     var lamp = registry.Get(world.GetBlock(source));
-                    int reach = lamp.EmissiveLight + 1;
+                    int reach = (stake ? LightSources.Stake : LightSources.Get(lamp.Id)).Radius + 1;
                     // Both points lie inside their cells. An axis separation greater
                     // than the integer reach puts the sample outside the sphere.
                     int sx = source.X - x0, sy = source.Y - y0, sz = source.Z - z0;
@@ -141,7 +144,8 @@ namespace Blockiverse.Gameplay
                     int zMin = Math.Max(0, sz - reach) / side, zMax = Last(sz + reach);
                     if (xMin > xMax || yMin > yMax || zMin > zMax ||
                         Sealed(world, registry, source, lamp, reach)) continue;
-                    var emitter = new MeshEmitter(source, lamp);
+                    var emitter = new MeshEmitter(source, lamp, stake ? VoxelLightSampler.EmitterLightOffset :
+                        VoxelLightSampler.EmitterOffset(world, registry, source, lamp.Id), stake);
                     for (int ty = yMin; ty <= yMax; ty++)
                     for (int tz = zMin; tz <= zMax; tz++)
                     for (int tx = xMin; tx <= xMax; tx++)
@@ -318,7 +322,7 @@ namespace Blockiverse.Gameplay
 
             Buffers buffers = pooled ??= new();
             buffers.Emitters.Clear();
-            if (emitters != null) CollectEmitters(world, chunk, emitters, buffers.Emitters);
+            buffers.VisualStakes = emitters == null ? 0 : CollectEmitters(world, chunk, emitters, buffers.Emitters);
             var solid = Build(buffers, world, registry, chunk, out fluidMesh, out foliageMesh, skyLight,
                 emitters == null ? null : buffers.Emitters, combineFixtureVisuals, grovePlants, reads);
             buffers.Emitters.Clear();
@@ -330,16 +334,16 @@ namespace Blockiverse.Gameplay
             start >= 0 && start < limit ? Math.Min(start + chunkSize, limit) : start + chunkSize;
 
         /// <summary>The lights that can reach a chunk's faces.</summary>
-        internal static void CollectEmitters(VoxelWorld world, ChunkCoordinate chunk, VoxelEmitterIndex emitters, List<BlockPosition> results)
+        internal static int CollectEmitters(VoxelWorld world, ChunkCoordinate chunk, VoxelEmitterIndex emitters, List<BlockPosition> results)
         {
             int size = world.ChunkSize, startX = chunk.X * size, startY = chunk.Y * size, startZ = chunk.Z * size;
             const int reach = EmitterPadding;
-            emitters.CollectInRange(
-                new BlockPosition(startX - reach, startY - reach, startZ - reach),
-                new BlockPosition(End(startX, size, world.Bounds.Width) - 1 + reach,
-                    Math.Min(startY + size, world.Bounds.Height) - 1 + reach,
-                    End(startZ, size, world.Bounds.Depth) - 1 + reach),
-                results);
+            var min = new BlockPosition(startX - reach, startY - reach, startZ - reach);
+            var max = new BlockPosition(End(startX, size, world.Bounds.Width) - 1 + reach,
+                Math.Min(startY + size, world.Bounds.Height) - 1 + reach,
+                End(startZ, size, world.Bounds.Depth) - 1 + reach);
+            emitters.CollectInRange(min, max, results);
+            return emitters.AppendVisualStakes(min, max, results);
         }
 
         // Runs on worker threads too, with a snapshot in place of the world and its light. It may only
@@ -402,7 +406,7 @@ namespace Blockiverse.Gameplay
             foliageColors.Clear();
             foliageNormals.Clear();
             buffers.FoliageDetail.Clear();
-            bool packPlants = false;
+            bool packGeometry = false;
             int foliageFaceCount = 0;
 
             int startX = chunk.X * world.ChunkSize;
@@ -415,7 +419,7 @@ namespace Blockiverse.Gameplay
             var faces = buffers.Faces;
             faces.Read(world, registry, startX, startY, startZ, endX, endY, endZ);
             var lights = buffers.Lights;
-            if (nearbyEmitters != null) lights.Prepare(world, registry, startX, startY, startZ, nearbyEmitters);
+            if (nearbyEmitters != null) lights.Prepare(world, registry, startX, startY, startZ, nearbyEmitters, buffers.VisualStakes);
 
             for (int y = Math.Max(0, startY); y < endY; y++)
             {
@@ -438,20 +442,21 @@ namespace Blockiverse.Gameplay
 
                         var position = new BlockPosition(x, y, z);
                         bool isFluid = definition.Category == BlockCategory.Fluid;
-                        float selfEmission = definition.EmissiveLight / (float)VoxelLightSampler.MaxEmissiveLevel;
+                        float selfEmission = definition.EmissiveLight > 0 ? LightSources.Get(definition.Id).Brightness : 0f;
                         BlockRenderShape shape = definition.RenderShape;
 
                         if (fixtureBlock)
                         {
-                            if (VoxelEmitterIndex.WickUnderFluid(world, position, definition.Id))
+                            if (PortableLight(definition.Id)) packGeometry = true;
+                            if (selfEmission > 0f && !VoxelEmitterIndex.Active(world, position, definition.Id, world.GetBlockState(position)))
                                 selfEmission = 0f;
                             float sky = VoxelLightSampler.SampleSkyExposure(world, registry, position, skyLight: skyLight, reads: reads);
                             float fixturePool = 0f;
                             float reach = selfEmission > 0f ? 0f : nearbyEmitters == null ? 1f :
                                 VoxelLightSampler.SampleMeshEmitters(world, registry, position, default, lights.At(position), out fixturePool, reads);
-                            var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach, fixturePool);
+                            var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach, fixturePool, glassTriangles);
                             faceCount += fixture.Draw(definition.Id, selfEmission,
-                                LightSupport(world, registry, position, definition.Id), world);
+                                LightSupport(world, registry, position, definition.Id), world, grovePlants);
                             if (definition.Id == BlockRegistry.Campfire && selfEmission > 0f)
                             {
                                 // Only the logs support players. Keep the always-visible flame in the
@@ -485,7 +490,7 @@ namespace Blockiverse.Gameplay
                                 : VoxelLightSampler.SampleMeshEmitters(
                                     world, registry, position, default, lights.At(position), out foliagePool, reads);
                             Color foliageColor = VoxelLightSampler.ToVertexColor(ownSky, ownReach, selfEmission, foliagePool);
-                            if (snow == 0) packPlants = true;
+                            if (snow == 0) packGeometry = true;
 
                             if (snow != 0)
                             {
@@ -673,7 +678,7 @@ namespace Blockiverse.Gameplay
             foliageMesh = new ChunkMeshData(
                 foliageVertices, foliageTriangles, foliageUvs, foliageColors, foliageFaceCount,
                 normals: foliageNormals)
-                { FoliageTargets = targets, ReducedFoliageIndices = reduced, HasPackPlants = packPlants };
+                { FoliageTargets = targets, ReducedFoliageIndices = reduced, HasPackGeometry = packGeometry };
 
             // FaceCount is the terrain face total and drives the renderer's "is this chunk empty"
             // check, so a chunk holding ONLY leaves must not report zero — it would be released and
@@ -1473,7 +1478,7 @@ namespace Blockiverse.Gameplay
             BlockPosition p = change.Position;
             if (emitters != null && emitters.ApplyChange(change) &&
                 VoxelEmitterIndex.ChangesWickBelow(world, change, out BlockPosition wick))
-                MarkEmitterRange(wick);
+                MarkEmitterRange(wick, LightSources.Torch.Radius);
             if (skyLight == null)
             {
                 // Without the column cache, the edit can affect the full shaft.
@@ -1510,36 +1515,43 @@ namespace Blockiverse.Gameplay
             // neither material emits, but only within reach of a nearby source.
             if (emitters == null) return;
             if (before.EmissiveLight != after.EmissiveLight ||
-                before.EmissiveLight > 0 && change.PreviousBlock != change.NewBlock)
-                MarkEmitterRange(p);
+                before.EmissiveLight > 0 && (change.PreviousBlock != change.NewBlock ||
+                    change.NewBlock == BlockRegistry.Lantern &&
+                    LanternFuel.IsEmpty(change.PreviousState) != LanternFuel.IsEmpty(change.NewState)))
+                MarkEmitterRange(p, Math.Max(LightSources.Get(before.Id).Radius, LightSources.Get(after.Id).Radius));
             else if (passabilityChanged) MarkOccludedLight(p);
         }
 
         void MarkOccludedLight(BlockPosition p)
         {
-            if (emitters.Count == 0) return;
+            if (emitters.Count == 0 && emitters.VisualStakeCount == 0) return;
             const int r = ChunkMeshBuilder.EmitterPadding;
             nearbyEmitters.Clear();
-            emitters.CollectInRange(new BlockPosition(p.X - r, p.Y - r, p.Z - r),
-                new BlockPosition(p.X + r, p.Y + r, p.Z + r), nearbyEmitters);
-            foreach (var source in nearbyEmitters)
+            var min = new BlockPosition(p.X - r, p.Y - r, p.Z - r);
+            var max = new BlockPosition(p.X + r, p.Y + r, p.Z + r);
+            emitters.CollectInRange(min, max, nearbyEmitters);
+            int firstStake = nearbyEmitters.Count;
+            emitters.AppendVisualStakes(min, max, nearbyEmitters);
+            for (int i = 0; i < nearbyEmitters.Count; i++)
             {
+                var source = nearbyEmitters[i];
                 // A ray through p has already spent at least the distance from the
                 // emitter to this cell. The indirect ray may start half a cell
                 // deeper. Use local differences so frontier coordinates stay exact.
+                var lamp = skyLight.Registry.Get(world.GetBlock(source));
                 var offset = new Vector3(source.X - p.X, source.Y - p.Y, source.Z - p.Z) +
-                    VoxelLightSampler.EmitterLightOffset;
+                    (i >= firstStake ? VoxelLightSampler.EmitterLightOffset :
+                        VoxelLightSampler.EmitterOffset(world, skyLight.Registry, source, lamp.Id));
                 float dx = Mathf.Max(0f, Mathf.Abs(offset.x - .5f) - .5f);
                 float dy = Mathf.Max(0f, Mathf.Abs(offset.y - .5f) - .5f);
                 float dz = Mathf.Max(0f, Mathf.Abs(offset.z - .5f) - .5f);
-                var lamp = skyLight.Registry.Get(world.GetBlock(source));
-                float reach = lamp.EmissiveLight + 1.5f;
+                float reach = (i >= firstStake ? LightSources.Stake : LightSources.Get(lamp.Id)).Radius + 1.5f;
                 float left = reach - Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
                 if (left < 0f) continue;
                 // A change outside the six neighbours cannot open or close a
                 // sealed source. An edit to its shell still needs both bakes.
                 bool shell = Math.Abs(source.X - p.X) + Math.Abs(source.Y - p.Y) + Math.Abs(source.Z - p.Z) <= 1;
-                if (!shell && ChunkMeshBuilder.LightTiles.Sealed(world, skyLight.Registry, source, lamp, lamp.EmissiveLight + 1))
+                if (!shell && ChunkMeshBuilder.LightTiles.Sealed(world, skyLight.Registry, source, lamp, LightSources.Get(lamp.Id).Radius + 1))
                     continue;
 
                 // A straight voxel ray never doubles back along an axis. The
@@ -1552,10 +1564,32 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        void MarkEmitterRange(BlockPosition p)
+        internal void MarkEmitterRange(BlockPosition p, int radius = LightSources.MaxRadius)
         {
-            const int r = ChunkMeshBuilder.EmitterPadding;
-            MarkBox(p, r, p.Y - r, p.Y + r, r, lighting: true);
+            int size = world.ChunkSize;
+            int r = radius + 1 + ChunkMeshBuilder.MaxInteriorLightSteps;
+            // The light may be mounted anywhere in its voxel. Reject chunks by
+            // the minimum distance between boxes, never by their centres. A
+            // buried face can probe outwards along exactly one of the axes.
+            static int Gap(int source, int start, int width) =>
+                Math.Max(0, Math.Max(start - source - 1, source - (start + width)));
+
+            for (int z = FloorDiv(p.Z - r, size); z <= FloorDiv(p.Z + r, size); z++)
+            for (int x = FloorDiv(p.X - r, size); x <= FloorDiv(p.X + r, size); x++)
+            {
+                if (!world.Contains(new BlockPosition(x * size, 0, z * size))) continue;
+                int dx = Gap(p.X, x * size, size), dz = Gap(p.Z, z * size, size);
+                int lastY = Math.Min(world.Bounds.Height - 1, p.Y + r) / size;
+                for (int y = Math.Max(0, p.Y - r) / size; y <= lastY; y++)
+                {
+                    int dy = Gap(p.Y, y * size, size);
+                    int axis = Math.Max(dy, Math.Max(dx, dz));
+                    int shorter = Math.Max(0, axis - ChunkMeshBuilder.MaxInteriorLightSteps);
+                    int nearest2 = dx * dx + dy * dy + dz * dz - axis * axis + shorter * shorter;
+                    if (nearest2 <= radius * radius)
+                        Request(new ChunkCoordinate(x, y, z), false, lighting: true);
+                }
+            }
         }
 
         void MarkBox(BlockPosition p, int padX, int minY, int maxY, int padZ, bool lighting = false,

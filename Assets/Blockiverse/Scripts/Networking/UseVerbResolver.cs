@@ -9,7 +9,7 @@ namespace Blockiverse.Networking
         None, Select, ApplyTool, Strike, Visit, Feed, Care, Identify,
         RecoverPack, MarkExit, RestoreHearth, Sleep, Sit, PlantGarden, Gather, Compost,
         Tend, Retrieve, ChangeRoute, OpenDoor, CloseDoor, OpenContainer, OpenStation,
-        DrinkWater, Strip, Till, Plant, Fill, Pour, Eat, Drink, Bandage, Place, DirtPath, GravelPath, StonePath, RemovePath
+        DrinkWater, Strip, Till, Plant, Fill, Pour, Eat, Drink, Bandage, Place, DirtPath, GravelPath, StonePath, RemovePath, Refuel
     }
 
     public enum TakeVerb { None, Stop, PickUp, Mine, Break }
@@ -31,7 +31,7 @@ namespace Blockiverse.Networking
         public BlockPosition Target, TakeTarget, Placement;
         public BlockId? Block, Solid, SelectedBlock;
         public int GroundState;
-        public bool CanSurface, PathPreview;
+        public bool CanSurface, PathPreview, MirroredFuel;
         public bool CanPlace, EmptyCell, SpaceAbove, WaterAvailable, WaterInFront;
         public RestOutcome Rest;
         public bool Resting, OutsideStationReach, NoBenefit, Mining, CannotMine;
@@ -147,6 +147,8 @@ namespace Blockiverse.Networking
                 if (Furniture.IsDoor(block))
                     return Furniture.IsOpen(block) ? UseVerb.CloseDoor : UseVerb.OpenDoor;
                 if (c.Creative) return Placement(c, ref hint);
+                if (block == BlockRegistry.Lantern && LanternSupplies.Charge(id) > 0)
+                    return UseVerb.Refuel;
 
                 if (c.HostileNear && FieldGear.Power(id) > 0)
                 {

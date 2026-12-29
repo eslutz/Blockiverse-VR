@@ -207,6 +207,9 @@ namespace Blockiverse.Networking
         readonly Dictionary<ulong, Coroutine> snapshotSendRoutines = new();
         NetworkManager subscribedNetworkManager;
         BlockMutationAuthority mutationAuthority;
+        // Only host-observed fixture removals grant permission to restore provenance.
+        // Keep the exact inverses, separately for each authenticated sender.
+        readonly Dictionary<ulong, List<BlockMutationRequest>> fixtureRestores = new();
         MultiplayerSurvivalSync playerOccupancy;
         uint nextMutationRequestId = 1;
         uint nextSnapshotId = 1;
@@ -367,6 +370,7 @@ namespace Blockiverse.Networking
             UnsubscribeNetworkCallbacks();
             if (!ReferenceEquals(session, targetSession) || !ReferenceEquals(worldManager, targetWorldManager))
             {
+                fixtureRestores.Clear();
                 ResetClientTransfer();
                 StopAllSnapshotSends();
                 ResetHostChunkDeltaLog();
@@ -674,6 +678,7 @@ namespace Blockiverse.Networking
 
         void HandleServerStopped(bool wasHost)
         {
+            fixtureRestores.Clear();
             StopAllSnapshotSends();
             hostMutationRateLimiter.Clear();
             hostResyncRateLimiter.Clear();
@@ -709,6 +714,7 @@ namespace Blockiverse.Networking
 
         void HandleClientDisconnected(ulong clientId)
         {
+            fixtureRestores.Remove(clientId);
             hostMutationRateLimiter.RemoveClient(clientId);
             hostResyncRateLimiter.RemoveClient(clientId);
             StopSnapshotSend(clientId);
@@ -1243,6 +1249,13 @@ namespace Blockiverse.Networking
             if (committingPlayerEdit || ResolveWorld().Bounds.Contains(change.Position))
                 return;
             BroadcastDelta(change);
+        }
+
+        public void BroadcastLanternState(BlockChange change)
+        {
+            if (!committingPlayerEdit && change.NewBlock == BlockRegistry.Lantern &&
+                change.PreviousBlock == change.NewBlock)
+                BroadcastDelta(change);
         }
 
         void BroadcastDelta(BlockChange change, ulong requestingClientId = 0, uint requestId = 0)
@@ -1918,7 +1931,7 @@ namespace Blockiverse.Networking
 
             if (liveEdit.HasValue)
                 world.ApplyPlayerEdit(liveEdit.Value, trackChange);
-            else if (BlockState.IsStair(block) || BlockState.CanSurface(block))
+            else if (BlockState.IsStair(block) || BlockState.CanSurface(block) || block == BlockRegistry.Lantern)
                 world.SetBlock(position, block, trackChange, blockState);
             else
             {
@@ -2123,6 +2136,18 @@ namespace Blockiverse.Networking
         // recheck every cell against the host's latest accepted bodies at commit.
         BlockMutationResult CommitCreative(BlockMutationRequest request, out SetBlockCommand command)
         {
+            var authority = ResolveMutationAuthority();
+            ulong sender = request.RequestingClientId;
+            bool restore = (request.NewState & LightSources.Generated) != 0;
+            fixtureRestores.TryGetValue(sender, out var permitted);
+            int index = restore && permitted != null ? permitted.IndexOf(request) : -1;
+            if (restore && index < 0)
+            {
+                command = null;
+                return BlockMutationResult.Reject(BlockMutationRejectionReason.ExpectedBlockMismatch,
+                    ChunkCoordinate.FromBlockPosition(request.Position, ResolveMutationChunkSize()),
+                    "Cannot create a generated fixture.");
+            }
             if (playerOccupancy == null) playerOccupancy = GetComponent<MultiplayerSurvivalSync>();
             if (playerOccupancy != null && request.NewBlock != BlockRegistry.Air && !Furniture.IsOpen(request.NewBlock) &&
                 (playerOccupancy.AnyPlayerOccupies(request.Position, request.NewBlock, request.NewState) ||
@@ -2135,13 +2160,28 @@ namespace Blockiverse.Networking
                     "A player occupies this space.");
             }
 
-            return ResolveMutationAuthority().TryCommit(request, out command);
+            // The authority still compares the live block and state. A failed
+            // replay (for example occupancy) must leave the undo available.
+            var result = authority.TryCommit(request, out command);
+            if (!result.Accepted) return result;
+            if (restore) permitted.RemoveAt(index);
+            if ((result.Change.PreviousState & LightSources.Generated) != 0)
+            {
+                permitted ??= fixtureRestores[sender] = new List<BlockMutationRequest>();
+                // This network bound covers the full 50-edit Creative undo window.
+                if (permitted.Count >= MaxPendingMutationRequests) permitted.RemoveAt(0);
+                permitted.Add(new BlockMutationRequest(sender, result.Change.Reverse()));
+            }
+            return result;
         }
 
         BlockMutationAuthority ResolveMutationAuthority()
         {
             if (mutationAuthority == null || !MatchesCurrentWorld())
+            {
+                fixtureRestores.Clear();
                 mutationAuthority = new BlockMutationAuthority(ResolveWorld(), ResolveRegistry(), CurrentBoundary);
+            }
 
             return mutationAuthority;
         }

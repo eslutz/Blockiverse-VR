@@ -71,9 +71,18 @@ namespace Blockiverse.Tests.PlayMode
                 RenderSettings.fogDensity = .36f;
                 RenderSettings.fogStartDistance = 0;
                 RenderSettings.fogEndDistance = 30;
+                // Draw the reference outside the SRP batcher. Reusing a single
+                // renderer across stock Lit's keyword variants can give its
+                // first emissive draw stale constants (saturated red). Bind
+                // the default white map explicitly, leaving material emission
+                // intact and the tracked draw on its normal runtime path.
+                var reference = new MaterialPropertyBlock();
+                reference.SetTexture("_EmissionMap", Texture2D.whiteTexture);
+                MaterialPropertyBlock palm = null;
                 Color Sample(Material material)
                 {
                     face.sharedMaterial = material;
+                    face.SetPropertyBlock(material == tracked ? palm : reference);
                     camera.Render();
                     RenderTexture.active = target;
                     frame.ReadPixels(new Rect(0, 0, size, size), 0, 0);
@@ -92,9 +101,10 @@ namespace Blockiverse.Tests.PlayMode
                     else if (source == "palm")
                     {
                         // A tracked palm receives local radiance through a property block.
-                        var local = new MaterialPropertyBlock();
-                        local.SetColor("_EmissionColor", new Color(.4f, .17f, 0));
-                        face.SetPropertyBlock(local);
+                        var localLight = new Color(.4f, .17f, 0);
+                        palm = new MaterialPropertyBlock();
+                        palm.SetColor("_EmissionColor", localLight);
+                        reference.SetColor("_EmissionColor", localLight);
                     }
                     Color above = default;
                     foreach (var mode in new[] { FogMode.Linear, FogMode.ExponentialSquared })
@@ -118,6 +128,16 @@ namespace Blockiverse.Tests.PlayMode
                             above = lit;
                             if (source == "body") plain = lit;
                             else Assert.That(lit.r, Is.GreaterThan(plain.r + .04f), $"Local light contributes via {source}.");
+                            if (source == "material")
+                            {
+                                // Check the known radiance independently as well:
+                                // the cube's near face is 2.5 m from the camera.
+                                var transmission = 1f - 2.5f / RenderSettings.fogEndDistance;
+                                for (int channel = 0; channel < 3; channel++)
+                                    Assert.That(lit[channel] - plain[channel],
+                                        Is.EqualTo(materialLight[channel] * transmission).Within(3f / 255),
+                                        "Material emission through linear fog");
+                            }
                         }
                         else Assert.That(Mathf.Abs(above.b - lit.b), Is.GreaterThan(.01f), "The fog changed.");
                     }
@@ -574,6 +594,62 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ActiveHandWinsWithoutChangingTheWickPositionAcrossPacks()
+        {
+            var root = new GameObject("Hand switch");
+            try
+            {
+                var world = new VoxelWorld(new WorldBounds(16, 12, 16), 8, 5);
+                var manager = root.AddComponent<GlowwickLightManager>();
+                var eye = new GameObject("Eye").AddComponent<Camera>();
+                eye.transform.SetParent(root.transform);
+                eye.transform.position = new Vector3(3, 4, 3);
+                manager.Configure(world, BlockRegistry.Default, eye);
+
+                Transform torch = new GameObject("Glowwick").transform;
+                Transform lamp = new GameObject("Everlight").transform;
+                torch.SetParent(root.transform);
+                lamp.SetParent(root.transform);
+                lamp.localScale = Vector3.one * HeldItemGeometry.GripScale(BlockRegistry.EverlightLantern);
+                lamp.position = eye.transform.position - Vector3.up * HeldItemGeometry.LanternHandleHeight;
+                Vector3 grip = new(4.5f, 4.37f, 3.5f);
+                var aim = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+                manager.Carry(lamp, BlockRegistry.EverlightLantern, true, false);
+                manager.Carry(torch, BlockRegistry.Glowwick, true, true);
+                foreach (bool grove in new[] { false, true })
+                {
+                    var pose = HeldItemGeometry.GripFor("glowwick", false, default, false, grove: grove);
+                    torch.localScale = Vector3.one * pose.Scale;
+                    torch.SetPositionAndRotation(grip + aim * pose.Local.position, aim * pose.Local.rotation);
+                    yield return null;
+                    Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Glowwick));
+                    var mobile = manager.CarriedLight;
+                    Assert.That(Vector3.Distance(mobile.transform.position,
+                        grip + (aim * Vector3.forward) * LightSources.GripOffset(BlockRegistry.Glowwick)), Is.LessThan(.0001f));
+                    manager.Carry(lamp, BlockRegistry.EverlightLantern, true, true);
+                    manager.Carry(torch, BlockRegistry.Glowwick, true, false);
+                    yield return null;
+                    Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.EverlightLantern));
+                    Assert.That(manager.CarriedLight, Is.SameAs(mobile));
+                    Assert.That(mobile.range, Is.EqualTo(24f));
+                    Assert.That(mobile.transform.position.y, Is.EqualTo(3.8f).Within(.0001f));
+                    Assert.That(manager.ActiveLightCount, Is.EqualTo(1));
+                    manager.Carry(lamp, BlockRegistry.EverlightLantern, true, false);
+                    manager.Carry(torch, BlockRegistry.Glowwick, true, true);
+                    world.SetBlock(new BlockPosition(4, 3, 3), BlockRegistry.Freshwater);
+                    yield return null;
+                    Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.EverlightLantern),
+                        "Dipped primary torch should give the slot to the other hand.");
+                    world.SetBlock(new BlockPosition(4, 3, 3), BlockRegistry.Air);
+                    yield return null;
+                    Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Glowwick));
+                    Assert.That(manager.CarriedLight, Is.SameAs(mobile));
+                }
+            }
+            finally { Object.Destroy(root); }
+        }
+
+        [UnityTest]
         public IEnumerator MobileSourceUsesTheShadowSlotAndSurvivesSwapsWithoutLeakingLights()
         {
             var host = new GameObject("Moving source");
@@ -591,12 +667,12 @@ namespace Blockiverse.Tests.PlayMode
                 manager.Configure(world, registry, eye.AddComponent<Camera>());
                 local.transform.position = new Vector3(4.5f, 4.2f, 3.5f);
                 remote.transform.position = new Vector3(3.3f, 4.1f, 3.5f);
-                manager.Carry(remote.transform, BlockRegistry.LumenLamp, false);
+                manager.Carry(remote.transform, BlockRegistry.Lantern, false);
                 manager.Carry(local.transform, BlockRegistry.Glowwick, true);
                 yield return null;
                 Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Glowwick));
                 var mobile = manager.CarriedLight;
-                Assert.That(mobile.range, Is.EqualTo(9));
+                Assert.That(mobile.range, Is.EqualTo(8));
                 Assert.That(mobile.shadows, Is.EqualTo(LightShadows.Hard));
                 Assert.That(manager.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
                 Assert.That(host.GetComponentsInChildren<Light>().Count(l => l.shadows != LightShadows.None), Is.EqualTo(1));
@@ -606,9 +682,9 @@ namespace Blockiverse.Tests.PlayMode
                 var water = new BlockPosition(5, 4, 3);
                 world.SetBlock(water, BlockRegistry.Freshwater);
                 yield return null;
-                Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.LumenLamp));
+                Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Lantern));
                 Assert.That(manager.CarriedLight, Is.SameAs(mobile));
-                Assert.That(mobile.range, Is.EqualTo(14));
+                Assert.That(mobile.range, Is.EqualTo(12));
                 Assert.That(manager.MovingWick, Is.Null);
                 remote.SetActive(false);
                 yield return null;
@@ -672,7 +748,12 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(lamp, Is.SameAs(current));
                 Assert.That(lamp.shadows, Is.EqualTo(LightShadows.Hard));
                 Assert.That(lamp.color, Is.Not.EqualTo(orange));
-                Assert.That(lamp.intensity, Is.GreaterThan(intensity));
+                // Orange needs more raw intensity than blue-white at equal luminance.
+                // Verify the reassigned profile, including its higher calibrated target.
+                Assert.That(intensity, Is.EqualTo(GlowwickLightManager.GetLightIntensity(BlockRegistry.Emberflow)));
+                Assert.That(lamp.intensity, Is.EqualTo(GlowwickLightManager.GetLightIntensity(BlockRegistry.LumenLamp)));
+                Assert.That(lamp.range, Is.EqualTo(20));
+                Assert.That(LightSources.Lumen.Percent, Is.GreaterThan(LightSources.Ember.Percent));
 
                 void AssertNearest()
                 {

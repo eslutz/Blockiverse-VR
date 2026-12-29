@@ -63,8 +63,10 @@ namespace Blockiverse.Networking
             }
 
             Inventory deathCache = inventory.Copy(hotbarSlotCount: 0);
+            bool keepBoundLight = population?.EverlightPerPlayer == true && deathCache.Remove(ItemId.EverlightLantern, 1);
             worldManager.GetOrCreateContainerStore().Set(dropPosition, deathCache);
             inventory.ClearContents();
+            if (keepBoundLight) inventory.TryAddAll(new ItemStack(ItemId.EverlightLantern, 1));
 
             population?.Protect(PopulationKey(clientId));
             AcceptedDeathDropCount++;
@@ -241,7 +243,7 @@ namespace Blockiverse.Networking
                 return;
 
             ItemStack slot = inventory.GetSlot(slotIndex);
-            if (slot.IsEmpty || slot.Durability <= 0)
+            if (slot.IsEmpty || slot.Durability <= 0 || slot.ItemId == ItemId.Lantern)
                 return;
 
             int remaining = slot.Durability - Math.Max(1, cost);

@@ -38,7 +38,7 @@ namespace Blockiverse.Survival
         public long ProtectedUntilTick { get; }
         public long DespawnTick { get; }
 
-        public bool IsExpired(long worldTick) => worldTick >= DespawnTick;
+        public bool IsExpired(long worldTick) => Stack.ItemId != ItemId.EverlightLantern && worldTick >= DespawnTick;
 
         public bool IsProtectedFrom(string playerId, long worldTick)
         {

@@ -38,6 +38,7 @@ namespace Blockiverse.Networking
             ItemStack held = GetHotbarSlotOrEmpty(inventory, equippedSlotIndex);
 
             if (held.IsEmpty ||
+                (held.ItemId == ItemId.EverlightLantern && population?.CanMountEverlight(PopulationKey(clientId)) != true) ||
                 !itemRegistry.TryGet(held.ItemId, out ItemDefinition def) ||
                 !def.HasBlockMapping)
             {
@@ -84,11 +85,14 @@ namespace Blockiverse.Networking
                 SendCommandFailure(clientId, invalid, sendResponse);
                 return invalid;
             }
+            // The client sends no fuel. Transfer only the host's authoritative charge.
+            if (block == BlockRegistry.Lantern)
+                placementState = LanternFuel.PortableState(held.Durability);
             if (Furniture.TryPartner(position, block, out var second, out _) &&
                 TryRejectPlacementOverlappingPlayer(clientId, requestId, second, requesterCrouching, sendResponse, out overlapFailure))
                 return overlapFailure;
             BlockMutationResult mutation = ResolveChunkAuthoritySync().TrySubmitMutation(
-                BlockState.IsStair(block) && placementWorld != null && placementWorld.Contains(position)
+                (BlockState.IsStair(block) || block == BlockRegistry.Lantern) && placementWorld != null && placementWorld.Contains(position)
                     ? new BlockMutationRequest(clientId, new BlockChange(position, existing, block,
                         placementWorld.GetBlockState(position), placementState))
                     : new BlockMutationRequest(clientId, position, block, existing),
@@ -109,6 +113,8 @@ namespace Blockiverse.Networking
 
             inventory.SetSlot(equippedSlotIndex, held.Count > 1 ? held.WithCount(held.Count - 1) : ItemStack.Empty);
 
+            if (held.ItemId == ItemId.EverlightLantern)
+                population.RecordEverlightMount(PopulationKey(clientId), position, installed: true);
             AcceptedPlaceCount++;
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(
                 SurvivalCommandKind.PlaceBlock,

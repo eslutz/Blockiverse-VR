@@ -29,7 +29,7 @@ Print editions · [People and wildlife](../living-settlements/People-of-Blockive
 - [Crafting materials](crafting-materials/README.md) · 19
 - [Planting stock](planting-stock/README.md) · 4
 - [Local materials](proposed-materials/README.md) · 7
-- [Harvests and ingredients](harvests/README.md) · 37
+- [Harvests and ingredients](harvests/README.md) · 38
 
 ## Crafting
-- [Recipes](crafting/README.md) · 145
+- [Recipes](crafting/README.md) · 147

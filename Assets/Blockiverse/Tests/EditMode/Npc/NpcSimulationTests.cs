@@ -276,15 +276,16 @@ namespace Blockiverse.Tests.EditMode
             };
             Start();
             Tick(0, emission: int.MaxValue);
-            Assert.That(Local(int.MaxValue).Emission, Is.EqualTo(15));
+            Assert.That(Local(int.MaxValue).Emission, Is.EqualTo(30));
             Assert.That(simulation.LightAt(player), Is.EqualTo(15));
             Assert.That(simulation.LightAt(player), Is.EqualTo(15));
             Assert.That(probes, Is.EqualTo(1), "Full light must still be cached for this decision.");
 
             light.Read = _ => 2;
-            Tick(NpcSimulation.Period, emission: int.MaxValue);
+            Tick(NpcSimulation.Period, emission: LightSources.Everlight.Level);
             Assert.That(simulation.LightAt(player), Is.EqualTo(15));
-            Assert.That(simulation.LightAt(Offset(player, 1, 0, 0)), Is.EqualTo(14));
+            Assert.That(simulation.LightAt(Offset(player, 1, 0, 0)), Is.EqualTo(15));
+            Assert.That(simulation.LightAt(Offset(player, 6, 0, 0)), Is.EqualTo(14));
             Tick(2 * NpcSimulation.Period);
             Assert.That(simulation.LightAt(player), Is.EqualTo(2));
         }

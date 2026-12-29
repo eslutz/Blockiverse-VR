@@ -95,7 +95,10 @@ namespace Blockiverse.Survival
             // ── Block items (placeable stations/lights) ───────────────────────
             registry.Register(new ItemDefinition(ItemId.BuildTable, "Build Table", ItemKind.Placeable, StationStackSize, BlockRegistry.BuildTable));
             registry.Register(new ItemDefinition(ItemId.Glowwick, "Glowwick", ItemKind.Placeable, BlockStackSize, BlockRegistry.Glowwick));
-            registry.Register(new ItemDefinition(ItemId.LumenLamp, "Lumen Lamp", ItemKind.Placeable, BlockStackSize, BlockRegistry.LumenLamp));
+            registry.Register(new ItemDefinition(ItemId.Lantern, "Lantern", ItemKind.Placeable, 1, BlockRegistry.Lantern));
+            registry.Register(new ItemDefinition(ItemId.EverlightLantern, "Everlight Lantern", ItemKind.Placeable, 1, BlockRegistry.EverlightLantern));
+            registry.Register(new ItemDefinition(ItemId.LanternOil, "Lantern Oil", ItemKind.Resource, OreStackSize));
+            registry.Register(new ItemDefinition(ItemId.LumenLamp, "Lumen Lantern", ItemKind.Placeable, BlockStackSize, BlockRegistry.LumenLamp));
             registry.Register(new ItemDefinition(ItemId.SparkFlare, "Spark Flare", ItemKind.Placeable, BlockStackSize, BlockRegistry.SparkFlare));
             registry.Register(new ItemDefinition(ItemId.StorageCrate, "Storage Crate", ItemKind.Placeable, StorageContainerStackSize, BlockRegistry.StorageCrate));
             registry.Register(new ItemDefinition(ItemId.ReedBasket, "Reed Basket", ItemKind.Placeable, StorageContainerStackSize, BlockRegistry.ReedBasket));

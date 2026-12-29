@@ -1,10 +1,10 @@
-# Lumen Lamp
+# Lumen Lantern
 
 [Field guide](../README.md) / [Recipes](README.md)
 
 **Build Table**
 
-A strong permanent light that also works underwater.
+Mount this permanent level-18 light. Recover your own fixtures by hand. Keeper installations belong to the settlement. Clara and the garden walk can also reward one each.
 
 <!-- Game registry -->
 
@@ -12,8 +12,4 @@ A strong permanent light that also works underwater.
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Lumen Lamp ×2 | Instant | [Lumen Crystal](../harvests/lumen_crystal.md) ×1, [Glass Shard](../crafting-materials/glass_shard.md) ×2, [Sunmetal Bar](../crafting-materials/sunmetal_bar.md) ×1 |
-
-## Used to make
-
-[Waterproof Stake Lamp](../crafting/waterproof_stake_lamp.md).
+| Build Table | Lumen Lantern ×1 | Instant | [Lumen Crystal](../harvests/lumen_crystal.md) ×3, [Clearpane Glass](../crafting-materials/clearpane_glass.md) ×2, [Sunmetal Bar](../crafting-materials/sunmetal_bar.md) ×2, [Staropal Shard](../harvests/staropal_shard.md) ×1 |

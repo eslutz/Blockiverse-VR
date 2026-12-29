@@ -19,7 +19,7 @@ namespace Blockiverse.Gameplay
             bool workshop = state.Action == NpcAction.Work && state.AtWorkshop &&
                 state.Kind is NpcKind.Bram or NpcKind.Clara;
             bool prop = !workshop && (state.Kind.Named() || state.Kind.Worker()) && HasProp(state.Action);
-            if (!workshop && !prop)
+            if (!workshop && !prop && !state.Refueling)
             {
                 if (workshopRenderer != null) workshopRenderer.enabled = false;
                 return;
@@ -39,6 +39,15 @@ namespace Blockiverse.Gameplay
             workshopRenderer.sharedMaterial = tools.palette;
             workshopRenderer.SetPropertyBlock(properties);
             workshopRenderer.enabled = true;
+            if (state.Refueling)
+            {
+                var hand = joints[(int)Joint.RightWrist];
+                var flask = workshopFilter.transform;
+                if (flask.parent != hand) flask.SetParent(hand, false);
+                flask.localPosition = OilHandle;
+                workshopFilter.sharedMesh = OilFlask();
+                return;
+            }
             if (!workshop)
             {
                 var holder = joints[(int)(PropInLeftHand(state.Action) ? Joint.LeftWrist : Joint.RightWrist)];
@@ -63,6 +72,11 @@ namespace Blockiverse.Gameplay
         void AnimateImplements(float age)
         {
             if (workshopRenderer == null || !workshopRenderer.enabled || view.Action != NpcAction.Work) return;
+            if (view.Refueling)
+            {
+                PourLanternOil();
+                return;
+            }
             // The glass sample occupies Clara's right hand. Extend her free
             // arm, draw the hot pane back, then lift it for inspection.
             bool glass = view.Kind == NpcKind.Clara;

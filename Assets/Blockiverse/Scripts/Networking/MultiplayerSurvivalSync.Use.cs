@@ -43,6 +43,13 @@ namespace Blockiverse.Networking
             c.PathPreview = held.ItemId == ItemId.GravelPath || held.ItemId == ItemId.StonePath ||
                 BlockState.CanSurface(block) && itemRegistry.TryGet(held.ItemId, out var brush) &&
                 brush.ToolClass == HarvestToolKind.Spade;
+            if (block == BlockRegistry.Lantern)
+            {
+                c.GroundState = world.GetBlockState(at);
+                // Like flares, fixtures receive authoritative state transitions
+                // on guests, not a new world delta every simulation tick.
+                c.MirroredFuel = IsActiveClientOnly();
+            }
             if (BlockState.CanSurface(block))
             {
                 c.GroundState = world.GetBlockState(at);
@@ -146,6 +153,8 @@ namespace Blockiverse.Networking
                     return LastCommandResult = SurvivalCommandResult.Accept(SurvivalCommandKind.None, 0);
                 case UseVerb.Strip:
                     return TrySubmitStripLog(cell, out requestSentToHost, slot);
+                case UseVerb.Refuel:
+                    return TryRefuelLantern(cell, -1, slot, out requestSentToHost);
                 case UseVerb.DirtPath:
                 case UseVerb.GravelPath:
                 case UseVerb.StonePath:

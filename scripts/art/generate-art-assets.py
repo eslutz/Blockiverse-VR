@@ -16,7 +16,7 @@ ITEM_DIR = "Assets/Blockiverse/Art/Textures/Items"
 UI_DIR = "Assets/Blockiverse/Art/Sprites/UI"
 VFX_DIR = "Assets/Blockiverse/Art/Sprites/VFX"
 ATLAS_COLUMNS = 16
-# 16x10 = 160 slots for 100 source tiles and two dyed fabrics. Mirrored by BlockVisualAtlas in C#.
+# 16x10 = 160 slots for 102 source tiles and two dyed fabrics. Mirrored by BlockVisualAtlas in C#.
 #
 # COLUMNS IS 16 SO A TILE INDEX IS ITS OWN COORDINATE IN HEX: index = row << 4 | column, so
 # 0x63 is row 6, column 3. That is why the indices below are written as hex -- in decimal the
@@ -133,6 +133,9 @@ BLOCKS = [
     ("pond_basket", 0x61, (92, 63, 40), (249, 190, 98), "pond_weave", 647),
     ("wooden_stairs", 0x62, (132, 82, 42), (212, 145, 70), "wood_tread", 653),
     ("cutstone_stairs", 0x63, (100, 106, 112), (175, 181, 187), "stone_tread", 659),
+    # 0x64 and 0x65 hold the dyed bed linens.
+    ("lantern", 0x66, (151, 72, 36), (254, 193, 94), "copper_case", 661),
+    ("everlight_lantern", 0x67, (30, 78, 98), (172, 232, 245), "everlight_case", 673),
 ]
 
 FOLIAGE_TILE_NAMES = frozenset(
@@ -185,6 +188,9 @@ ITEMS = [
     ("mirror_pane", (150, 162, 174), (236, 244, 250), "block"),
     ("build_table", (144, 94, 48), (231, 183, 101), "kit"),
     ("glowwick", (61, 82, 49), (255, 191, 51), "torch"),
+    ("lantern", (144, 68, 35), (255, 210, 110), "field:lamp"),
+    ("everlight_lantern", (22, 75, 100), (154, 243, 255), "field:lamp"),
+    ("lantern_oil", (44, 110, 112), (251, 181, 52), "field:oil"),
     ("storage_crate", (116, 77, 41), (205, 144, 70), "kit"),
     ("campfire", (112, 68, 42), (255, 132, 43), "torch"),
     ("clay_kiln", (120, 73, 56), (218, 124, 78), "kit"),
@@ -415,6 +421,20 @@ def block_pixel(base, accent, pattern, seed, x, y):
     dx = x - mid
     dy = y - mid
     center = math.sqrt(dx * dx + dy * dy)
+    if pattern in ("copper_case", "everlight_case"):
+        # The mesh supplies the glazing and emissive core. Rims, hammer marks
+        # and rivets stay on the metal, even when the lamp runs out of oil.
+        if y in (0, 2, 28, 31):
+            return with_alpha(shade(base, 0.60))
+        if y in (1, 3, 29, 30):
+            return with_alpha(mix(base, accent, 0.78 if y in (1, 29) else 0.38))
+        if pattern == "everlight_case":
+            if abs(dx) + abs(dy) in (8, 12) or min(abs(dx), abs(dy)) * 4 + max(abs(dx), abs(dy)) < 9:
+                return with_alpha(accent)
+        elif min(abs(x - 4), abs(x - 27)) + min(abs(y - 6), abs(y - 25)) < 2:
+            return with_alpha(accent)
+        gleam = max(0, 1 - abs(x + y // 4 - 13) / 8) ** 2
+        return with_alpha(mix(base, accent, 0.06 + 0.35 * gleam + (h % 19) / 190))
     cell2 = hash_pixel(x // 2, y // 2, seed + 17)
     cell4 = hash_pixel(x // 4, y // 4, seed + 29)
     edge = 0.80 if x in (0, last) or y in (0, last) else 1.0

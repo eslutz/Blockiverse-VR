@@ -194,6 +194,10 @@ namespace Blockiverse.Gameplay
                         audioCuePlayer?.PlayCue(BlockiverseAudioCue.ToolWrong);
                     break;
 
+                case SurvivalCommandKind.Refuel:
+                    audioCuePlayer?.PlayCue(result.Accepted ? BlockiverseAudioCue.UiSwap : BlockiverseAudioCue.ToolWrong);
+                    break;
+
                 case SurvivalCommandKind.StripLog:
                 case SurvivalCommandKind.SurfacePath:
                 case SurvivalCommandKind.TillSoil:

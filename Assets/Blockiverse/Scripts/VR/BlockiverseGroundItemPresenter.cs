@@ -207,7 +207,7 @@ namespace Blockiverse.VR
             float began, duration;
             Quaternion restingRotation;
             Vector3 rollAxis;
-            bool deflected, cube;
+            bool deflected, cube, groveLight;
             float supportHeight;
 
             public void Bind(string item, BlockiverseItemIconLibrary catalog, Transform parent = null)
@@ -219,7 +219,9 @@ namespace Blockiverse.VR
                     Root.SetParent(parent, false);
                 }
                 if (!Root.gameObject.activeSelf) Root.gameObject.SetActive(true);
-                if (id == item && icons == catalog) return;
+                bool compact = item is "glowwick" or "lumen_lamp" && catalog != null && catalog.GroveModels;
+                if (id == item && icons == catalog && compact == groveLight) return;
+                groveLight = compact;
                 Root.localScale = Vector3.one;
                 Clear();
                 id = item;
@@ -232,7 +234,7 @@ namespace Blockiverse.VR
             {
                 if (Root == null || icons == null) return;
                 if (prefab != null) model = Instantiate(prefab, Root, false);
-                else if (!icons.TryCreateHeldItem(id, Root, out model)) return;
+                else if (!icons.TryCreateHeldItem(id, Root, out model, empty: id == "lantern")) return;
                 surface = model.GetComponentInChildren<Renderer>(true);
                 if (surface == null) return;
 

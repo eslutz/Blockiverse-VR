@@ -871,7 +871,9 @@ deepsteel_bar
 
 | Output | Station | Ingredients | Use |
 |---|---|---|---|
-| `lumen_lamp ×2` | Build Table | `lumen_crystal ×1`, `glass_shard ×2`, `sunmetal_bar ×1` | Strong permanent light |
+| `lantern ×1` | Build Table | `rosycopper_bar ×1`, `glass_shard ×2`, `glowwick ×1` | Waterproof flame |
+| `lantern_oil ×1` | Build Table | `loomflax_seed ×2`, `resin_knot ×1` | Full lantern charge |
+| `lumen_lamp ×1` | Build Table | `lumen_crystal ×3`, `clearpane_glass ×2`, `sunmetal_bar ×2`, `staropal_shard ×1` | Permanent fixture |
 | `clean_water_flask ×1` | Campfire | `water_flask ×1`, `freshwater_bucket ×1` | Restores thirst and stamina; returns `empty_bucket` |
 | `brightsalt ×3` | Campfire | `brine_bucket ×1` | Boiled brine; returns `empty_bucket` |
 | `trail_ration ×2` | Prep Board | `grain_bundle ×2`, `berry_cluster ×2`, `brightsalt ×1` | Long-lasting food |
@@ -1097,27 +1099,47 @@ if random() < growthChance:
 
 ### 12.1 Light Levels
 
-| Light Source | ID | Light Level | Duration |
-|---|---|---:|---:|
-| Glowwick | `glowwick` | 9 | Permanent unless waterlogged |
-| Campfire | `campfire` | 12 | Requires fuel |
-| Lumen Lamp | `lumen_lamp` | 14 | Permanent |
-| Spark Flare | `spark_flare` | 15 | 45 seconds |
-| Emberflow | `emberflow` | 10 | Permanent fluid light |
+| Source | Level | Brightness target | Radius in blocks |
+|---|---:|---:|---:|
+| Staropal Geode | 5 | 15% | 5 |
+| Lumen Quartz Cluster | 7 | 25% | 7 |
+| Glowwick | 8 | 35% | 8 |
+| Flowing Emberflow | 9 | 40% | 7 |
+| Emberflow | 10 | 50% | 9 |
+| Lantern | 12 | 55% | 12 |
+| Campfire | 12 | 65% | 10 |
+| Waterproof Stake Lamp | 14 | 60% | 14 |
+| Spark Flare | 15 | 95% | 15 |
+| Lumen Lantern | 18 | 80% | 20 |
+| Everlight Lantern | 20 | 90% | 24 |
 
-Equipping a Glowwick or Lumen Lamp lights the tracked acting hand without
-spending an item. The wick is at the tip of the torch. Dipping it into liquid
-puts out the flame until it clears the surface by 6 cm. The lantern hangs upright
-from its handle and stays lit underwater. Stowing, losing tracking or leaving
-gameplay removes the carried light. A successful Survival placement spends
-one unit and leaves a stationary light. A light sits directly on a solid floor.
-Without a floor it uses a wall bracket or, under a ceiling, a hanging support.
-Fittings follow adjacent blocks and do not change the item ID, inventory or
-save format. Creative selection grants no items.
+Artificial source levels range from 0 to 30, with 21–30 reserved. Compare rendered
+brightness on a neutral surface one block from the source against that same
+surface at clear midday. Effective light for crops, weather and encounters
+remains on the 0–15 scale after distance and obstruction. Maintained entrances
+and settlement paths aim for effective light 6 or higher. Wilderness routes vary.
 
-A placed Glowwick goes dark when the cell directly above it fills with
-liquid and relights when it drains. A Lumen Lamp keeps shining in either
-state. Rain and water touching only the side leave the torch lit.
+A Glowwick lights the acting hand or a fixed mount. A wet wick goes out until
+dry. The standard Lantern keeps burning in rain and underwater. It starts with
+one wood charge and uses fuel only while lit. Add a full charge that fits in the
+remaining space. Lamptenders use their own supplies near settlements.
+
+| Fuel | Hard days | Normal days | Easy days |
+|---|---:|---:|---:|
+| Work Plank | 0.5 | 0.75 | 1 |
+| Embercoal | 1.5 | 2.25 | 3 |
+| Lantern Oil | 3 | 4.5 | 6 |
+
+The Lumen Lantern is a permanent, fixed light. Players can recover their own
+installations. Keeper fixtures are protected. Clara and the garden walk each
+reward one. Complete all eleven stories to earn the handheld or mounted
+Everlight Lantern from Nell under the [world reward rule](voxel_living_settlements_ruleset.md).
+It shines permanently, even underwater. Creative catalog use is unlimited.
+
+Grove uses a narrow torch and a large handleless Lumen Lantern. Original and
+Enhanced retain their original models. The flame Lantern and Everlight are
+portable in every pack. A fixture can rest on a solid surface, hang from a
+ceiling or attach to a wall face without replacing a wall block.
 
 The Spark Flare is a single-use placed signal. It cannot be harvested for
 another use. Its normal lifetime is 900 simulation ticks. Exposed blizzard

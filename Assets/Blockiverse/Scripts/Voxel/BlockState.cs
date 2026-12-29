@@ -82,7 +82,9 @@ namespace Blockiverse.Voxel
         }
 
         public static bool ValidForReplay(BlockId block, int state, BlockRegistry registry) =>
-            state == Default || state == ForPlacement(block, registry, state);
+            state == Default || state == ForPlacement(block, registry, state) ||
+            block == BlockRegistry.Lantern && LanternFuel.IsValid(state) ||
+            state == LightSources.Generated && (block == BlockRegistry.LumenLamp || block == BlockRegistry.Glowwick);
 
         public static bool IsPersistent(int state) => (state & Persistent) != 0;
 

@@ -253,6 +253,14 @@ namespace Blockiverse.Gameplay
             WeatherSyncState weatherSync = worldManager.GetWeatherSyncState();
             WeatherState weather = weatherSync.State;
 
+            // Sealed lamps keep burning in rain and underwater. Like flares,
+            // lanterns outside loaded simulation columns pause until reloaded.
+            if (worldManager.GameMode == WorldGameMode.Survival)
+            {
+                var lamps = world.Lanterns();
+                while (lamps.MoveNext()) LanternFuel.Advance(world, lamps.Current, ticks);
+            }
+
             // Only the host consumes fuel. Persist remaining lifetime using the
             // existing per-cell state, and send just the final removal to peers.
             spent.Clear();
@@ -353,7 +361,7 @@ namespace Blockiverse.Gameplay
         // A flat cap needs a full-width top. Leave the open basket, lid and bail exposed.
         public static bool CanHoldSnowLayer(BlockId surface) =>
             surface != BlockRegistry.Air && !BlockState.IsStair(surface) && surface != BlockRegistry.Snowpack && BlockRegistry.SnowDepth(surface) == 0 &&
-            surface != BlockRegistry.LumenLamp && surface != BlockRegistry.PantryJar && surface != BlockRegistry.ReedBasket && surface != BlockRegistry.PondBasket &&
+            !LightSources.IsFixture(surface) && surface != BlockRegistry.PantryJar && surface != BlockRegistry.ReedBasket && surface != BlockRegistry.PondBasket &&
             !FluidBlocks.IsFluid(surface);
 
         // The odds for a single lightning check, from this storm's character and how far through

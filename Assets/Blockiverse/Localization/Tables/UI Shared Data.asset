@@ -3255,6 +3255,71 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433019855054
+  - m_Id: 44851443360301121
+    m_Key: ui.lantern.lit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736821
+  - m_Id: 44851443360301122
+    m_Key: ui.lantern.low_fuel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736822
+  - m_Id: 44851443360301100
+    m_Key: ui.lantern.refuel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736800
+  - m_Id: 44851443360301101
+    m_Key: ui.lantern.charge
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736801
+  - m_Id: 44851443360301102
+    m_Key: ui.lantern.status
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736802
+  - m_Id: 44851443360301103
+    m_Key: ui.lantern.empty
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736803
+  - m_Id: 44851443360301104
+    m_Key: ui.lantern.low
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736804
+  - m_Id: 44851443360301105
+    m_Key: ui.lantern.previous
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736805
+  - m_Id: 44851443360301106
+    m_Key: ui.lantern.next
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736806
+  - m_Id: 44851443360301107
+    m_Key: ui.lantern.no_room
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736807
+  - m_Id: 44851443360301108
+    m_Key: ui.lantern.missing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736808
+  - m_Id: 44851443360301109
+    m_Key: ui.lantern.preview
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736809
+  - m_Id: 44851443360301110
+    m_Key: ui.lantern.personal
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721736810
   - m_Id: 44851443360301060
     m_Key: ui.path.dirt
     m_Metadata:
@@ -7309,6 +7374,58 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Pack instruction to aim each controller at the Belt item for that hand
+    - rid: 7453110494721736821
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Guest view of a fueled lantern
+    - rid: 7453110494721736822
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Guest view of a lantern running low
+    - rid: 7453110494721736800
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World and Pack action for a sealed lantern
+    - rid: 7453110494721736801
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Installed lantern fuel
+    - rid: 7453110494721736802
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Remaining fuel and in-game burn days
+    - rid: 7453110494721736803
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: An empty lantern stays mounted
+    - rid: 7453110494721736804
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Low fuel and remaining in-game burn days
+    - rid: 7453110494721736805
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Choose the previous fuel
+    - rid: 7453110494721736806
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Choose the next fuel
+    - rid: 7453110494721736807
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Lantern cannot take all of this unit yet
+    - rid: 7453110494721736808
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Pack has no matching lantern fuel
+    - rid: 7453110494721736809
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Fuel selection, owned units and resulting burn time
+    - rid: 7453110494721736810
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Choose personal or shared story reward on a new multiplayer world
     - rid: 7453110494721736740
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:

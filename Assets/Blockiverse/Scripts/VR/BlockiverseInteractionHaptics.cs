@@ -262,7 +262,7 @@ namespace Blockiverse.VR
             SurvivalCommandKind.HarvestResource => BlockiverseHapticPattern.BlockBreak,
             SurvivalCommandKind.PickupItem => BlockiverseHapticPattern.Pickup,
             SurvivalCommandKind.DropItem or SurvivalCommandKind.UseConsumable => BlockiverseHapticPattern.UiClick,
-            SurvivalCommandKind.PlaceBlock or SurvivalCommandKind.SurfacePath or SurvivalCommandKind.StripLog or SurvivalCommandKind.TillSoil
+            SurvivalCommandKind.PlaceBlock or SurvivalCommandKind.Refuel or SurvivalCommandKind.SurfacePath or SurvivalCommandKind.StripLog or SurvivalCommandKind.TillSoil
                 or SurvivalCommandKind.PlantSeed => BlockiverseHapticPattern.BlockPlace,
             _ => null
         };

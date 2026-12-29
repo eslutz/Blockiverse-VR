@@ -32,6 +32,24 @@ namespace Blockiverse.Gameplay
 
         public int Count { get; private set; }
 
+        // Garden lamps are not voxel blocks. Keep the small, replicated visual
+        // set separate from authoritative grid and column queries. A mesh job
+        // copies the nearby tail on the main thread before it leaves the queue.
+        readonly HashSet<BlockPosition> visualStakes = new();
+        public int VisualStakeCount => visualStakes.Count;
+        public bool SetVisualStake(BlockPosition p, bool on) =>
+            on ? visualStakes.Add(p) : visualStakes.Remove(p);
+
+        public int AppendVisualStakes(BlockPosition min, BlockPosition max, List<BlockPosition> results)
+        {
+            int start = results.Count;
+            foreach (var p in visualStakes)
+                if (p.X >= min.X && p.Y >= min.Y && p.Z >= min.Z &&
+                    p.X <= max.X && p.Y <= max.Y && p.Z <= max.Z)
+                    results.Add(p);
+            return results.Count - start;
+        }
+
         /// <summary>Chunk buckets currently allocated; for tests that unloading frees them.</summary>
         public int BucketCount => buckets.Count;
 
@@ -95,7 +113,7 @@ namespace Blockiverse.Gameplay
         void IndexCollected()
         {
             foreach (BlockPosition position in scanScratch)
-                if (!WickUnderFluid(world, position, world.GetBlock(position)))
+                if (Active(world, position, world.GetBlock(position), world.GetBlockState(position)))
                     Add(position);
 
             scanScratch.Clear();
@@ -111,6 +129,9 @@ namespace Blockiverse.Gameplay
         // A placed light occupies its voxel. Fluid directly over a wick covers
         // it, but rain, adjacent water and roofs do not. Derive this on load
         // and on both peers rather than storing a second state for the item.
+        public static bool Active(VoxelWorld world, BlockPosition cell, BlockId id, int state) =>
+            !(id == BlockRegistry.Lantern && LanternFuel.IsEmpty(state)) && !WickUnderFluid(world, cell, id);
+
         public static bool WickUnderFluid(VoxelWorld world, BlockPosition cell, BlockId id) =>
             id == BlockRegistry.Glowwick && cell.Y + 1 < world.Bounds.Height &&
             FluidBlocks.IsFluid(world.GetBlock(new BlockPosition(cell.X, cell.Y + 1, cell.Z)));
@@ -134,9 +155,9 @@ namespace Blockiverse.Gameplay
             }
 
             bool wasEmitter = emissiveBlocks.Contains(change.PreviousBlock) &&
-                !WickUnderFluid(world, change.Position, change.PreviousBlock);
+                Active(world, change.Position, change.PreviousBlock, change.PreviousState);
             bool isEmitter = emissiveBlocks.Contains(change.NewBlock) &&
-                !WickUnderFluid(world, change.Position, change.NewBlock);
+                Active(world, change.Position, change.NewBlock, change.NewState);
 
             if (wasEmitter == isEmitter)
                 return wickChanged;

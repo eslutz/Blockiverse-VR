@@ -2699,6 +2699,64 @@ MonoBehaviour:
     m_Localized: Tend
     m_Metadata:
       m_Items: []
+  - m_Id: 44851443360301121
+    m_Localized: Lit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301122
+    m_Localized: Low fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301100
+    m_Localized: "Refuel"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301101
+    m_Localized: "{percent}% fuel"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301102
+    m_Localized: "{percent}% \u00b7 {days} d left"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301103
+    m_Localized: "Out of fuel"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301104
+    m_Localized: "Low \u00b7 {percent}% \u00b7 {days} d left"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301105
+    m_Localized: "Previous fuel"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301106
+    m_Localized: "Next fuel"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301107
+    m_Localized: "Not enough room for a full {name} charge"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301108
+    m_Localized: "Need one {name}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301109
+    m_Localized: "{name} ({count}) \u2192 {status}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301110
+    m_Localized: "New world only \u00B7 One Everlight per player (off = shared)"
+    m_Metadata:
+      m_Items: []
   - m_Id: 44851443360301060
     m_Localized: Dirt Path
     m_Metadata:
@@ -3453,3 +3511,9 @@ MonoBehaviour:
         - id: 44751443360301058
         - id: 44751443360301059
         - id: 44751443360301060
+        - id: 44851443360301101
+        - id: 44851443360301102
+        - id: 44851443360301104
+        - id: 44851443360301107
+        - id: 44851443360301108
+        - id: 44851443360301109

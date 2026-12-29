@@ -230,7 +230,7 @@ type CreativeCatalogCategory =
 | Tools | Every tool material and tool class |
 | Materials | Raw ore, bars, crystals, fibers, fuel, food ingredients |
 | Food | Berry Mash, Trail Rations, Flatbread, cooked items |
-| Lighting | Glowwicks, Lumen Lamps, Campfires, Spark Flares |
+| Lighting | Glowwicks, Lanterns, Lumen Lanterns, Everlight Lanterns, Campfires, Spark Flares |
 | Stations | Build Table, Clay Kiln, Bellows Forge, Prep Board, Mend Bench |
 | Containers | Reed Basket, Storage Crate, Deep Locker, Tool Rack, Pantry Jar |
 | Fluids | Freshwater bucket, Brine bucket, optional Emberflow container if enabled |
@@ -285,7 +285,7 @@ Examples:
 | Search Text | Expected Matches |
 |---|---|
 | `stone` | Graystone, Cutstone Block, Niterstone Pocket, stone rubble |
-| `light` | Glowwick, Lumen Lamp, Spark Flare, Lumen Crystal |
+| `light` | Glowwick, Lantern, Lumen Lantern, Everlight Lantern, Spark Flare, Lumen Crystal |
 | `tier 5` | Ironroot tools, Deepmantle mining tools |
 | `ore` | All raw ores and resource nodes |
 | `farm` | Tiller, seeds, crops, tended soil |
@@ -710,7 +710,8 @@ Metadata copy examples:
 | Crop | Growth stage, hydration state |
 | Doorleaf | Facing direction, open/closed state |
 | Storage Crate | Contents only if permission allows |
-| Lumen Lamp | Color/tint setting, if supported |
+| Lumen Lantern | Permanent fixed installation |
+| Everlight Lantern | Unlimited placement and handheld use in Creative. No Survival reward credit. |
 | Water or brine | Fluid level/source state |
 | Sign/label block, if added | Text only if permission allows |
 

@@ -153,6 +153,8 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.BellowsForge.Value,       0x2F },
             { BlockRegistry.PrepBoard.Value,          0x30 },
             { BlockRegistry.MendBench.Value,          0x31 },
+            { BlockRegistry.Lantern.Value, 0x66 },
+            { BlockRegistry.EverlightLantern.Value, 0x67 },
             { BlockRegistry.LumenLamp.Value,          0x32 },
             { BlockRegistry.SparkFlare.Value,         0x33 },
             { BlockRegistry.TendedSoil.Value,         0x34 },

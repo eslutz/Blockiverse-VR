@@ -73,6 +73,7 @@ namespace Blockiverse.Gameplay
                 {
                     if (wanted.Count >= 32) break;
                     if (world.GetBlock(p) == BlockRegistry.LumenLamp && world.HasBlockChange(p) &&
+                        (world.GetBlockState(p) & LightSources.Generated) == 0 &&
                         Distance2(p, viewer) <= 196 && p.Y + 1 < world.Bounds.Height &&
                         world.GetBlock(Offset(p, 0, 1, 0)) == BlockRegistry.Air) wanted.Add((p, style));
                 }

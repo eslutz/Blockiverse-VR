@@ -69,11 +69,16 @@ DESCRIPTIONS = {
     "net_float": "Mark the edge of a brine bed with a floating marker.",
     "planting_peg": "Mark a garden bed. Use a mallet when you want to recover the peg.",
     "route_board": "Place the sign at a landing or path junction. Use it with an empty hand to cycle through familiar residents.",
+    "glowwick": "A handheld or mounted torch. Its flame goes out in water and returns when dry. Raises nearby light up to level 8.",
+    "lantern": "This waterproof lamp starts with one wood charge. Use Work Planks, Embercoal or Lantern Oil to refuel. Lamptenders refill local fixtures.",
+    "lantern_oil": "Fill an empty Lantern. Oil lasts 3 days on Hard, 4½ on Normal and 6 on Easy. Embercoal lasts half as long, a Work Plank one sixth as long.",
+    "lumen_lamp": "Mount this permanent level-18 light. Recover your own fixtures by hand. Keeper installations belong to the settlement. Clara and the garden walk can also reward one each.",
     "waterproof_stake_lamp": "Light a route on a bank or underwater. A mallet lifts the marker.",
     "berry_cordial": "A nonalcoholic berry drink. Mara also serves it after you finish The Empty Table.",
     "spring_stew": "A hot meal made with clipped Anchor Cress.",
 }
 SEED = {
+    "everlight_lantern": "Finish all eleven stories and visit Nell Alder. Carry or mount this permanent waterproof light. The first finisher earns it unless the host chose one per player. Later finishers in a shared world earn a Lumen Lantern. Ask Nell about lost lanterns. Creative use is unlimited.",
     "freshwater_bucket": "Fill an Empty Bucket from a freshwater source.",
     "brine_bucket": "Fill an Empty Bucket from a brine source.",
     "raw_morsel": "Trade Berry Clusters for two Raw Morsels with Owen Brook at the Copper Kettle Inn.",
@@ -664,7 +669,8 @@ class Guide:
             "Light and darkness",
             INTRO["hostiles"],
             "glowwick",
-            ["crafting/glowwick", "crafting/waterproof_stake_lamp"],
+            ["crafting/glowwick", "crafting/lantern", "crafting/waterproof_stake_lamp",
+             "crafting/lumen_lamp", "harvests/everlight_lantern"],
         )
 
 

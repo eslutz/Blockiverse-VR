@@ -188,7 +188,7 @@ namespace Blockiverse.Tests.EditMode
         public void LamptenderWaitsOrFindsAnotherApproachWithoutReversingRepeatedly()
         {
             Dawn(42);
-            var worker = sim.Actors.Single(a => a.kind == K.Lamptender);
+            var worker = sim.Actors.Single(a => a.kind == K.Lamptender && sites.NearestTown(a.Home) == WorldSites.Shelter);
             var blocked = Offset(camp, 3, 0, -3);
             visitors = new[] { new NpcPlayer("observer", blocked, new Inventory()) };
             var trace = new List<BlockPosition> { worker.Feet };

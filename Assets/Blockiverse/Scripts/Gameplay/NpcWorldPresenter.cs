@@ -56,6 +56,7 @@ namespace Blockiverse.Gameplay
             speaker == 0 && audioField != null ? audioField.AmbientCaption : Speech;
         NpcWaymarks marks;
         GardenPresentation gardens;
+        GlowwickLightManager lights;
         NpcContactShadows shadows;
         // Rank only on replicated samples, never per eye or per rendered frame.
         // Keep close ties stable when a crowd is moving around the viewer.
@@ -91,6 +92,7 @@ namespace Blockiverse.Gameplay
             last = -1;
             viewer = null;
             RecycleAll();
+            lights = GetComponent<GlowwickLightManager>();
         }
 
         bool SyncViews()
@@ -113,6 +115,7 @@ namespace Blockiverse.Gameplay
             if (viewer == null) viewer = BlockiverseWorldPresentation.ResolveLocalViewer(world);
             if (viewer == null) return false;
 
+            if (lights != null) lights.RefreshStakes(sync.GardenRevision, sync.VisibleBeds);
             long sample = sync.ActorSample;
             if (sample != last || lastViewRevision != sync.LocalViewRevision || ModelCompleted())
             {
@@ -480,6 +483,7 @@ namespace Blockiverse.Gameplay
             PrepareSpeech(null);
             marks?.Hide();
             gardens?.Hide();
+            if (lights != null) lights.ClearStakes();
             gardens?.Sway(clock);
             shadows?.Draw();
             foreach (var pair in actors) Recycle(pair.Value);

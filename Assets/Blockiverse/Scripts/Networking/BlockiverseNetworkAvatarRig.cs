@@ -102,7 +102,7 @@ namespace Blockiverse.Networking
         internal struct EquippedTool : INetworkSerializable
         {
             public FixedString64Bytes Id, OtherId;
-            public bool OtherHidden;
+            public bool OtherHidden, Empty, OtherEmpty;
             public bool Left;
             public bool Hidden;
 
@@ -111,6 +111,8 @@ namespace Blockiverse.Networking
                 serializer.SerializeValue(ref Id);
                 serializer.SerializeValue(ref OtherId);
                 serializer.SerializeValue(ref OtherHidden);
+                serializer.SerializeValue(ref Empty);
+                serializer.SerializeValue(ref OtherEmpty);
                 serializer.SerializeValue(ref Left);
                 serializer.SerializeValue(ref Hidden);
             }
@@ -139,6 +141,8 @@ namespace Blockiverse.Networking
         public bool EquippedToolHidden => equippedTool.Hidden;
         public string OtherToolId { get; private set; }
         public bool OtherToolHidden => equippedTool.OtherHidden;
+        public bool EquippedLanternEmpty => equippedTool.Empty;
+        public bool OtherLanternEmpty => equippedTool.OtherEmpty;
         bool RemotePoseExpired => (float)PoseTimeSeconds - LastRemotePoseTime > stalenessThreshold;
         public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale && !RemotePoseExpired;
 
@@ -335,13 +339,17 @@ namespace Blockiverse.Networking
                 ? survivalSync.ResolveEquippedItemId(OwnerClientId, requestedToolSlot) : null;
             string secondary = allowed && requestedOtherSlot >= 0
                 ? survivalSync.ResolveEquippedItemId(OwnerClientId, requestedOtherSlot) : null;
-            if (id == EquippedToolId && requestedToolLeft == EquippedToolIsLeft &&
+            bool empty = id != null && survivalSync.LanternEmpty(OwnerClientId, requestedToolSlot);
+            bool otherEmpty = secondary != null && survivalSync.LanternEmpty(OwnerClientId, requestedOtherSlot);
+            if (empty == EquippedLanternEmpty && otherEmpty == OtherLanternEmpty &&
+                id == EquippedToolId && requestedToolLeft == EquippedToolIsLeft &&
                 requestedToolHidden == EquippedToolHidden && secondary == OtherToolId &&
                 requestedOtherHidden == OtherToolHidden) return;
             ApplyEquippedTool(new EquippedTool
             {
                 Id = new FixedString64Bytes(id ?? string.Empty),
                 OtherId = new FixedString64Bytes(secondary ?? string.Empty),
+                Empty = empty, OtherEmpty = otherEmpty,
                 Left = requestedToolLeft, Hidden = requestedToolHidden, OtherHidden = requestedOtherHidden
             });
             foreach (ulong recipient in NetworkManager.ConnectedClientsIds)

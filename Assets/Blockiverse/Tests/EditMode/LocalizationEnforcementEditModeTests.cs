@@ -73,6 +73,7 @@ namespace Blockiverse.Tests.EditMode
                 ["side"] = "left", ["up"] = "A", ["down"] = "B", ["previous"] = "X", ["next"] = "Y",
                 ["amount"] = 75, ["detail"] = "Ready", ["tool"] = "Knife", ["material"] = "Steel",
                 ["original"] = "Stone", ["replacement"] = "Sand",
+                ["days"] = "1.5", ["status"] = "50% · 1.5 d left",
                 ["active"] = 4, ["percent"] = 85, ["area"] = "Backpack", ["total"] = 12,
             };
 

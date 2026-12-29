@@ -514,8 +514,8 @@ namespace Blockiverse.Tests.PlayMode
                 light.type = LightType.Point;
                 light.shadowNearPlane = .6f;
                 light.shadows = LightShadows.Hard;
-                light.range = GlowwickLightManager.GetLightRange(block.EmissiveLight);
-                light.intensity = GlowwickLightManager.GetLightIntensity(block.EmissiveLight);
+                light.range = GlowwickLightManager.GetLightRange(block.Id);
+                light.intensity = GlowwickLightManager.GetLightIntensity(block.Id);
                 light.color = GlowwickLightManager.LightColorForBlock(BlockRegistry.Campfire);
                 return light;
             }

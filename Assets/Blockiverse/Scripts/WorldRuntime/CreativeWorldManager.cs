@@ -623,6 +623,9 @@ namespace Blockiverse.Gameplay
             // Unity's != null, not ?.: a sync destroyed with its session must not be called.
             if (!World.Bounds.Contains(change.Position) && authoritySync != null)
                 authoritySync.BroadcastFrontierChange(change);
+            else if (authoritySync != null && change.PreviousBlock == BlockRegistry.Lantern &&
+                change.NewBlock == BlockRegistry.Lantern)
+                authoritySync.BroadcastLanternState(change);
 
             BlockId b = change.NewBlock;
 
@@ -857,9 +860,9 @@ namespace Blockiverse.Gameplay
         int ResolveCropLight(BlockPosition cropPosition)
         {
             BlockRegistry registry = Registry ?? BlockRegistry.Default;
-            float sampledLight = VoxelLightSampler.SampleAirLight(World, registry, cropPosition, skyLight: SkyLight,
-                simulation: true);
-            return Mathf.RoundToInt(Mathf.Clamp01(sampledLight) * 15.0f);
+            float sky = VoxelLightSampler.SampleSkyExposure(World, registry, cropPosition,
+                skyLight: SkyLight, simulation: true);
+            return WithLocalLight(cropPosition, Mathf.RoundToInt(Mathf.Clamp01(sky) * LightSources.GameplayMax), true);
         }
 
         void OnDestroy()

@@ -20,7 +20,7 @@ namespace Blockiverse.Gameplay
         [SerializeField] Silhouette[] silhouettes = Array.Empty<Silhouette>();
 
         Dictionary<string, Sprite> lookup;
-        readonly Dictionary<string, (Mesh mesh, bool cutout)> heldMeshes = new();
+        readonly Dictionary<(string id, bool compact), (Mesh mesh, bool cutout)> heldMeshes = new();
         VoxelWorldRenderer worldRenderer;
         Material fallbackSolid;
         Material fallbackCutout;
@@ -93,7 +93,16 @@ namespace Blockiverse.Gameplay
         public static bool IsHeldBlock(string id) =>
             ItemRegistry.Default.TryGetByCanonicalId(id, out ItemDefinition item) && HeldItemGeometry.UsesBlockGeometry(item);
 
-        public bool TryCreateHeldItem(string id, Transform grip, out GameObject instance)
+        public bool GroveModels
+        {
+            get
+            {
+                if (worldRenderer == null) worldRenderer = FindAnyObjectByType<VoxelWorldRenderer>();
+                return worldRenderer == null || worldRenderer.GroveModels;
+            }
+        }
+
+        public bool TryCreateHeldItem(string id, Transform grip, out GameObject instance, bool empty = false)
         {
             instance = null;
             Artwork art = ResolveArtwork(id);
@@ -102,10 +111,13 @@ namespace Blockiverse.Gameplay
                 return false;
 
             bool block = HeldItemGeometry.UsesBlockGeometry(item);
-            if (!heldMeshes.TryGetValue(art.SourceId, out var held))
+            bool portable = block && ChunkMeshBuilder.PortableLight(item.BlockId.Value);
+            bool useGrove = !portable || GroveModels;
+            var key = (empty ? art.SourceId + "-empty" : art.SourceId, portable && useGrove);
+            if (!heldMeshes.TryGetValue(key, out var held))
             {
                 if (block)
-                    held.mesh = HeldItemGeometry.BuildBlock(item.BlockId.Value, out held.cutout);
+                    held.mesh = HeldItemGeometry.BuildBlock(item.BlockId.Value, out held.cutout, grove: useGrove, empty: empty);
                 else
                 {
                     foreach (Silhouette shape in silhouettes)
@@ -121,7 +133,7 @@ namespace Blockiverse.Gameplay
                 {
                     held.mesh.name = "Held " + art.SourceId;
                     held.mesh.UploadMeshData(true);
-                    heldMeshes[art.SourceId] = held;
+                    heldMeshes[key] = held;
                 }
             }
 
@@ -147,7 +159,7 @@ namespace Blockiverse.Gameplay
                 Material solid = worldRenderer != null ? worldRenderer.SolidMaterial : null;
                 if (solid == null)
                     solid = fallbackSolid ??= BlockVisualAtlas.CreateMaterial(atlasMaterial);
-                if (item.BlockId.Value == BlockRegistry.ClearpaneGlass)
+                if (item.BlockId.Value == BlockRegistry.ClearpaneGlass || item.BlockId.Value == BlockRegistry.Lantern)
                 {
                     var glass = worldRenderer != null ? worldRenderer.GlassMaterial : null;
                     if (glass == null) glass = fallbackGlass ??= BlockVisualAtlas.CreateGlassMaterial(atlasMaterial, null, null);

@@ -85,6 +85,9 @@ namespace Blockiverse.Survival
         public static readonly ItemId MirrorPane           = new("mirror_pane");
         public static readonly ItemId BuildTable           = new("build_table");
         public static readonly ItemId Glowwick             = new("glowwick");
+        public static readonly ItemId Lantern = new("lantern");
+        public static readonly ItemId EverlightLantern = new("everlight_lantern");
+        public static readonly ItemId LanternOil = new("lantern_oil");
         public static readonly ItemId LumenLamp            = new("lumen_lamp");
         public static readonly ItemId SparkFlare           = new("spark_flare");
         public static readonly ItemId StorageCrate         = new("storage_crate");

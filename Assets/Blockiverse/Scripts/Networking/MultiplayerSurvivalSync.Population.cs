@@ -21,7 +21,7 @@ namespace Blockiverse.Networking
         const string GuestKeyPrefix = "guest-";
         readonly Dictionary<string, ulong> populationClients = new(StringComparer.Ordinal);
         readonly Dictionary<ulong, Vector3> previousHead = new();
-        readonly HashSet<ulong> wetWicks = new();
+        readonly HashSet<(ulong player, bool left)> wetWicks = new();
         readonly List<ulong> unobservedClients = new();
         // Profiler markers for the Quest frame-time budget in docs/testing/living-settlements.md.
         static readonly Unity.Profiling.ProfilerMarker AdvanceMarker = new("Blockiverse.Npc.Advance");
@@ -100,9 +100,24 @@ namespace Blockiverse.Networking
             population.ProfileRefused += key => Core.BlockiverseLog.Warning(Core.BlockiverseLogCategory.Networking,
                 $"Resident profiles are full ({NpcSimulation.MaxProfiles}, all connected); {key} has no journal until a player leaves.");
             population.Drop += OnHostEncounterDrop;
+            population.SharedEverlightExists = SharedEverlightExists;
             population.RestoreKiln = RestoreKiln;
             population.OpenEntrance = OpenSettlementEntrance;
             population.StationInUse = PlayerStationInUse;
+        }
+
+        bool SharedEverlightExists()
+        {
+            static bool Has(Inventory bag) => bag?.CountOf(ItemId.EverlightLantern) > 0;
+            if (Has(BuildPersistedInventory()) || Has(SharedCrateInventory)) return true;
+            foreach (var bag in inventoriesByClientId.Values) if (Has(bag)) return true;
+            foreach (var bag in stashedInventoriesByIdentityKey.Values) if (Has(bag)) return true;
+            foreach (var drop in GroundItems.Items) if (drop.Stack.ItemId == ItemId.EverlightLantern) return true;
+            var containers = worldManager.ContainerStore;
+            if (containers != null)
+                foreach (var at in containers.Positions)
+                    if (Has(containers.GetOrNull(at))) return true;
+            return false;
         }
 
         bool PlayerStationInUse(BlockPosition position)
@@ -146,7 +161,8 @@ namespace Blockiverse.Networking
                 if (key.StartsWith(GuestKeyPrefix, StringComparison.Ordinal)) population?.Forget(key);
             }
             previousHead.Remove(clientId);
-            wetWicks.Remove(clientId);
+            wetWicks.Remove((clientId, false));
+            wetWicks.Remove((clientId, true));
             npcSequences.Remove(clientId);
         }
 
@@ -308,69 +324,73 @@ namespace Blockiverse.Networking
                 ? BlockiverseNetworkAvatarRig.LocalCapsule(head.position, localBody, ResolveLocalCrouchActive())
                 : (PlayerCapsule?)null;
             var bag = GetInventory(id);
-            bool IsLight(int index) => index >= 0 && index < bag.HotbarSlotCount &&
-                (bag.GetSlot(index).ItemId == ItemId.Glowwick || bag.GetSlot(index).ItemId == ItemId.LumenLamp);
-            bool left = LocalToolHandIsLeft;
-            bool useOther = local && OtherHandTracked && (!LocalToolHandTracked || !IsLight(HandSlot(left))) &&
-                IsLight(HandSlot(!left));
-            if (useOther) left = !left;
-            int equipped = local ? HandSlot(strikeLeft ?? focusLeft) : -1;
-            int slot = local ? HandSlot(left) : -1;
-            Pose grip = default;
-            bool tracked = false;
-            if (local && (LocalToolHandTracked || useOther) && localTrackedHead != null && localTrackedHead.parent != null)
-            {
-                var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, left);
-                tracked = BlockiverseNetworkAvatarRig.IsControllerTracked(controller);
-                if (tracked) grip = new Pose(controller.position, controller.rotation);
-            }
-            else if (!local)
+            BlockiverseNetworkAvatarRig rig = null;
+            if (!local)
             {
                 var manager = ResolveNetworkManagerOrNull();
                 if (manager == null || !manager.ConnectedClients.TryGetValue(id, out var client) || client.PlayerObject == null ||
-                    !client.PlayerObject.TryGetComponent<BlockiverseNetworkAvatarRig>(out var rig)) return false;
+                    !client.PlayerObject.TryGetComponent(out rig)) return false;
                 capsule = rig.RemoteCapsule(TryResolveKnownClientCrouch(id, out var crouching) && crouching);
-                tracked = rig.TryEquippedPose(out slot, out grip);
-                bool secondary = strikeLeft.HasValue && strikeLeft.Value != rig.EquippedToolIsLeft;
-                if (tracked && !secondary) equipped = slot;
-                if (secondary || !tracked || !IsLight(slot))
-                {
-                    bool otherTracked = rig.TryEquippedPose(out int other, out var otherGrip, other: true);
-                    if (secondary && otherTracked) equipped = other;
-                    if (otherTracked && (!tracked || !IsLight(slot)))
-                    {
-                        tracked = true;
-                        slot = other;
-                        grip = otherGrip;
-                    }
-                }
-                if (!tracked) slot = -1;
             }
+
+            bool primaryLeft = local ? LocalToolHandIsLeft : rig.EquippedToolIsLeft;
+            bool actionLeft = strikeLeft ?? (local ? focusLeft : primaryLeft);
+            int equipped = local ? HandSlot(actionLeft) : -1;
             int emission = 0;
             BlockPosition socket = default;
-            if (tracked && slot >= 0 && slot < bag.HotbarSlotCount)
+            // The action hand and the light source can differ. Try the other
+            // hand if the primary torch is submerged or blocked by terrain.
+            for (int hand = 0; hand < 2; hand++)
             {
-                var item = bag.GetSlot(slot).ItemId;
-                if (item == ItemId.Glowwick || item == ItemId.LumenLamp)
+                bool other = hand != 0;
+                bool left = primaryLeft != other;
+                if (other && emission > 0 && (local || left != actionLeft)) break;
+                int slot;
+                Pose grip = default;
+                if (local)
                 {
-                    bool wick = item == ItemId.Glowwick;
-                    // Same tip and hanging-bail offsets as the equipment presenter.
-                    Vector3 point = wick ? grip.position + grip.forward * (.42f * .72f) :
-                        grip.position - Vector3.up * (.34f * 10f / 16f);
-                    socket = ToBlockPosition(point);
-                    if (populationWorld.Contains(socket) && (point - head.position).sqrMagnitude <= 3.24f &&
-                        ClearVoxelPath(populationWorld, head.position, point, null))
-                    {
-                        if (wick)
-                        {
-                            Vector3 probe = wetWicks.Contains(id) ? point - Vector3.up * .06f : point;
-                            if (FluidSurface.TrySample(populationWorld, ToBlockPosition(probe), probe.x, probe.y, probe.z, out _))
-                                wetWicks.Add(id);
-                            else wetWicks.Remove(id);
-                        }
-                        emission = wick ? (wetWicks.Contains(id) ? 0 : 9) : 14;
-                    }
+                    if (!(other ? OtherHandTracked : LocalToolHandTracked) ||
+                        localTrackedHead == null || localTrackedHead.parent == null) continue;
+                    slot = HandSlot(left);
                 }
+                else
+                {
+                    if (!rig.TryEquippedPose(out slot, out grip, other)) continue;
+                    if (left == actionLeft) equipped = slot;
+                }
+                if (emission > 0 || slot < 0 || slot >= bag.HotbarSlotCount) continue;
+                var stack = bag.GetSlot(slot);
+                bool wick = stack.ItemId == ItemId.Glowwick;
+                if (!wick) wetWicks.Remove((id, left));
+                if (!wick && stack.ItemId != ItemId.EverlightLantern &&
+                    (stack.ItemId != ItemId.Lantern || LanternFuel.IsEmpty(stack.Durability))) continue;
+                if (local)
+                {
+                    var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, left);
+                    if (!BlockiverseNetworkAvatarRig.IsControllerTracked(controller)) continue;
+                    grip = new Pose(controller.position, controller.rotation);
+                }
+                var block = wick ? BlockRegistry.Glowwick : stack.ItemId == ItemId.Lantern ?
+                    BlockRegistry.Lantern : BlockRegistry.EverlightLantern;
+                Vector3 point = grip.position + (wick ? grip.forward : Vector3.up) * LightSources.GripOffset(block);
+                var at = ToBlockPosition(point);
+                if (!populationWorld.Contains(at) || (point - head.position).sqrMagnitude > 3.24f ||
+                    BlockRegistry.Default.Get(populationWorld.GetBlock(at)).BlocksLight ||
+                    !ClearVoxelPath(populationWorld, head.position, point, null)) continue;
+                if (wick)
+                {
+                    Vector3 lower = point - Vector3.up * .06f;
+                    if (FluidSurface.TrySample(populationWorld, at, point.x, point.y, point.z, out _) ||
+                        wetWicks.Contains((id, left)) && FluidSurface.TrySample(populationWorld, ToBlockPosition(lower),
+                            lower.x, lower.y, lower.z, out _))
+                    {
+                        wetWicks.Add((id, left));
+                        continue;
+                    }
+                    wetWicks.Remove((id, left));
+                }
+                socket = at;
+                emission = LightSources.Get(block).Level;
             }
             bool moving = previousHead.TryGetValue(id, out var last) && (head.position - last).sqrMagnitude > .0225f;
             if (trackMotion) previousHead[id] = head.position;

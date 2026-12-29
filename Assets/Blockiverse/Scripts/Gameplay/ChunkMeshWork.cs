@@ -67,7 +67,7 @@ namespace Blockiverse.Gameplay
                 new BlockPosition(x + size - 1 + fluid, y + size - 1 + fluid + depth, z + size - 1 + fluid));
             sky.CopyWindow(light, x - probe, z - probe, size + 2 * probe);
             lamps.Clear();
-            ChunkMeshBuilder.CollectEmitters(world, chunk, emitters, lamps);
+            buffers.VisualStakes = ChunkMeshBuilder.CollectEmitters(world, chunk, emitters, lamps);
         }
 
         /// <summary>On any one thread.</summary>

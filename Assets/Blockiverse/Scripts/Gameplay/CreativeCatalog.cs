@@ -154,6 +154,8 @@ namespace Blockiverse.Gameplay
 
                 // Lighting
                 new(BlockRegistry.Glowwick,         CreativeCatalogCategory.Lighting),
+                new(BlockRegistry.Lantern, CreativeCatalogCategory.Lighting),
+                new(BlockRegistry.EverlightLantern, CreativeCatalogCategory.Lighting),
                 new(BlockRegistry.LumenLamp,        CreativeCatalogCategory.Lighting),
                 new(BlockRegistry.SparkFlare,       CreativeCatalogCategory.Lighting),
 

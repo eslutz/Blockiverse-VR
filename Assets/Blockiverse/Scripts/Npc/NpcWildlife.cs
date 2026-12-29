@@ -243,7 +243,7 @@ namespace Blockiverse.Npc
                 var q = Offset(p, dx, 0, dz);
                 if (!world.Contains(q)) return false;
                 var id = world.GetBlock(q);
-                if (Furniture.IsDoor(id) || id == BlockRegistry.Campfire || id == BlockRegistry.LumenLamp ||
+                if (Furniture.IsDoor(id) || id == BlockRegistry.Campfire || LightSources.IsFixture(id) ||
                     BlockState.IsStair(id)) return false;
             }
             return true;

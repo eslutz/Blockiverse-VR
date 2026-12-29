@@ -18,4 +18,4 @@ See [Glass Shard](../crafting-materials/glass_shard.md) for field notes.
 
 ## Used to make
 
-[Pantry Jar](../crafting/pantry_jar.md), [Clearpane Glass](../crafting/clearpane_glass.md), [Water Flask](../crafting/water_flask.md), [Lumen Lamp](../crafting/lumen_lamp.md).
+[Pantry Jar](../crafting/pantry_jar.md), [Clearpane Glass](../crafting/clearpane_glass.md), [Water Flask](../crafting/water_flask.md), [Lantern](../crafting/lantern.md).

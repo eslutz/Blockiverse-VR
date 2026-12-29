@@ -90,7 +90,7 @@ namespace Blockiverse.Gameplay
         /// Repaints every chunk with a different atlas WITHOUT re-meshing.
         ///
         /// All packs share one atlas grid. A change in plant model style is handled
-        /// separately by SelectFoliageProfile, after a successful texture swap.
+        /// separately by SelectModelProfile, after a successful texture swap.
         ///
         /// The alternative -- the only path that existed before -- is Configure, which destroys
         /// every material, every chunk GameObject and every mesh, then rebuilds the world. That is
@@ -114,26 +114,27 @@ namespace Blockiverse.Gameplay
             bound |= BlockVisualAtlas.TryRebindAtlas(submergedGlassMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(distantMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(distantFluidMaterial, atlas);
-            if (bound && textureSetId != null) SelectFoliageProfile(textureSetId);
+            if (bound && textureSetId != null) SelectModelProfile(textureSetId);
 
             return bound;
         }
 
         bool grovePlants;
+        internal bool GroveModels => grovePlants;
 
         static bool UsesGroveModels(string token) => string.IsNullOrWhiteSpace(token) ||
             string.Equals(token.Trim(), BlockTextureSetIds.Grove, StringComparison.OrdinalIgnoreCase);
 
-        void SelectFoliageProfile(string token)
+        void SelectModelProfile(string token)
         {
             bool next = UsesGroveModels(token);
             if (next == grovePlants) return;
             // Retire snapshots taken with the old profile, then let the normal
-            // frame budget service only chunks with pack-dependent vegetation.
+            // frame budget service only chunks with pack-dependent geometry.
             PublishAllBuilds();
             grovePlants = next;
             foreach (var pair in chunkTargets)
-                if (pair.Value.HasPackPlants)
+                if (pair.Value.HasPackGeometry)
                     rebuildQueue.MarkDirty(pair.Key);
         }
 
@@ -165,6 +166,12 @@ namespace Blockiverse.Gameplay
         // gameplay systems that need cheap "is this cell under open sky" answers.
         public VoxelSkyLightMap SkyLight => skyLight;
         public VoxelEmitterIndex EmitterIndex => emitterIndex;
+
+        internal void SetStakeVisible(BlockPosition cell, bool visible)
+        {
+            if (emitterIndex != null && emitterIndex.SetVisualStake(cell, visible))
+                rebuildQueue?.MarkEmitterRange(cell, LightSources.Stake.Radius);
+        }
 
         // Colliders awaiting a (throttled) rebake. Visual meshes are always current.
         public int PendingColliderRebuildCount => QueuedColliders + baking.Count;
@@ -624,7 +631,7 @@ namespace Blockiverse.Gameplay
             UpdateFluidChunkMesh(chunk, chunkObject, fluidData, dropped);
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData, dropped);
             var target = chunkObject.GetComponent<VoxelChunkTarget>();
-            target.HasPackPlants = foliageData.HasPackPlants;
+            target.HasPackGeometry = foliageData.HasPackGeometry;
             target.HasFoliageLod = foliageData.ReducedFoliageIndices > 0;
             UpdateDistantMesh(chunk, target, source, meshData, fluidData, prepared);
             ShowOrHide(chunk, target, force: true);
@@ -1338,7 +1345,7 @@ namespace Blockiverse.Gameplay
         internal bool Coarse { get; set; }
         internal bool SurfaceHidden { get; set; }
         internal bool FoliageHidden { get; set; }
-        internal bool HasPackPlants, HasFoliageLod, ReducedPlants;
+        internal bool HasPackGeometry, HasFoliageLod, ReducedPlants;
         // Rebuilt while nobody was near enough to touch it.
         internal VoxelWorldRenderer.CollisionLayers DeferredCollision { get; set; }
 

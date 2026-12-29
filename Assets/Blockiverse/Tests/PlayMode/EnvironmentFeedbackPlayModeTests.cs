@@ -552,7 +552,7 @@ namespace Blockiverse.Tests.PlayMode
             var lamp = new GameObject("Carried lamp").transform;
             lamp.SetParent(host.transform);
             lamp.position = new Vector3(3.5f, 4.1f, 3.5f);
-            manager.Carry(lamp, BlockRegistry.LumenLamp, false);
+            manager.Carry(lamp, BlockRegistry.Lantern, false);
             manager.Carry(torch, BlockRegistry.Glowwick, true);
             yield return null;
             Transform pooled = manager.MovingWick;
@@ -571,7 +571,7 @@ namespace Blockiverse.Tests.PlayMode
             world.SetBlock(new BlockPosition(4, 4, 3), BlockRegistry.Freshwater);
             yield return null;
             Assert.That(manager.CarriedLight.transform, Is.SameAs(pooled));
-            Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.LumenLamp));
+            Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Lantern));
             Assert.That(air.FireParticles, Is.Zero);
             world.SetBlock(new BlockPosition(4, 4, 3), BlockRegistry.Air);
             yield return new WaitForSeconds(.07f);

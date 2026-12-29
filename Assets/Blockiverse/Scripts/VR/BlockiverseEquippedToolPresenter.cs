@@ -141,7 +141,8 @@ namespace Blockiverse.VR
                     avatarInput.SetHeldGrip(role == BlockiverseControllerRole.Left, curl, block,
                         relax: tracked && anchor != null && string.IsNullOrEmpty(id));
                 }
-                view.Show(id, anchor != null ? anchor.transform : null, tracked);
+                view.Show(id, anchor != null ? anchor.transform : null, tracked,
+                    !catalog && id == "lantern" && survival.HandLanternEmpty(role == BlockiverseControllerRole.Left));
                 view.UpdateLightGrip();
             }
         }
@@ -215,11 +216,14 @@ namespace Blockiverse.VR
                 }
                 Transform hand = LeftGrip ? remoteRig.LeftHandAnchor : remoteRig.RightHandAnchor;
                 remoteGrip.SetPositionAndRotation(hand.position, hand.rotation);
-                Show(id, remoteGrip, remoteRig.HasFreshRemotePose && !(primary ? remoteRig.EquippedToolHidden : remoteRig.OtherToolHidden));
+                Show(id, remoteGrip, remoteRig.HasFreshRemotePose && !(primary ? remoteRig.EquippedToolHidden : remoteRig.OtherToolHidden),
+                    id == "lantern" && (primary ? remoteRig.EquippedLanternEmpty : remoteRig.OtherLanternEmpty));
                 UpdateLightGrip();
             }
 
-            public void Show(string id, Transform target, bool show = false)
+            bool groveLight, lanternEmpty;
+
+            public void Show(string id, Transform target, bool show = false, bool empty = false)
             {
                 visible = show && target != null;
                 if (target == null)
@@ -227,7 +231,9 @@ namespace Blockiverse.VR
 
                 bool moved = grip != target;
                 grip = target;
-                if (id == selectedId && (!attached || instance != null))
+                bool profileChanged = lanternEmpty != empty || attached && (portable != BlockRegistry.Air || id is "lumen_lamp" or "lantern") &&
+                    owner.icons != null && groveLight != owner.icons.GroveModels;
+                if (!profileChanged && id == selectedId && (!attached || instance != null))
                 {
                     if (instance != null && instance.activeSelf != visible)
                     {
@@ -243,6 +249,7 @@ namespace Blockiverse.VR
                 }
 
                 ReleaseTool();
+                lanternEmpty = empty;
                 selectedId = id;
                 if (id == null)
                     return;
@@ -259,7 +266,7 @@ namespace Blockiverse.VR
             {
                 if (owner.icons == null)
                     owner.icons = FindAnyObjectByType<BlockiverseItemIconLibrary>();
-                if (owner.icons != null && owner.icons.TryCreateHeldItem(selectedId, grip, out instance))
+                if (owner.icons != null && owner.icons.TryCreateHeldItem(selectedId, grip, out instance, lanternEmpty))
                 {
                     AttachAtGrip();
                     return;
@@ -317,12 +324,14 @@ namespace Blockiverse.VR
                         artworkScale = instance.transform.localScale.x;
                     }
                 }
-                var profile = HeldItemGeometry.GripFor(selectedId, LeftGrip, bounds, loadedToolPrefab, artworkScale);
+                groveLight = selectedId is "glowwick" or "lumen_lamp" or "lantern" or "everlight_lantern" && owner.icons != null && owner.icons.GroveModels;
+                var profile = HeldItemGeometry.GripFor(selectedId, LeftGrip, bounds, loadedToolPrefab, artworkScale, groveLight);
                 bite = profile.Bite;
                 instance.transform.localScale = Vector3.one * profile.Scale;
                 instance.transform.SetLocalPositionAndRotation(profile.Local.position, profile.Local.rotation);
                 portable = selectedId == "glowwick" ? BlockRegistry.Glowwick :
-                    selectedId == "lumen_lamp" ? BlockRegistry.LumenLamp : BlockRegistry.Air;
+                    selectedId == "lantern" ? BlockRegistry.Lantern :
+                    selectedId == "everlight_lantern" ? BlockRegistry.EverlightLantern : BlockRegistry.Air;
                 UpdateLightGrip();
             }
 
@@ -330,18 +339,23 @@ namespace Blockiverse.VR
             {
                 if (!visible || portable == BlockRegistry.Air || instance == null || grip == null) return;
                 Transform model = instance.transform;
-                if (portable == BlockRegistry.LumenLamp)
+                if (portable != BlockRegistry.Glowwick)
                 {
                     // The bail turns with the palm. Keep the body plumb when pointing
                     // at a floor or wall, without a physics joint pulling on the hand.
                     Vector3 across = Vector3.ProjectOnPlane(grip.right, Vector3.up);
                     if (across.sqrMagnitude < .001f)
                         across = Vector3.ProjectOnPlane(grip.forward, Vector3.up);
-                    model.SetPositionAndRotation(grip.position - Vector3.up * HeldItemGeometry.LanternHandleHeight,
+                    model.SetPositionAndRotation(grip.position - Vector3.up * HeldItemGeometry.HandleOffset(groveLight),
                         Quaternion.LookRotation(Vector3.Cross(across, Vector3.up), Vector3.up));
                 }
                 owner.lightBinding.Resolve(owner, ref owner.lights);
-                if (owner.lights != null) owner.lights.Carry(model, portable, owner.remoteRig == null);
+                if (lanternEmpty || owner.lights == null) return;
+                bool local = owner.remoteRig == null;
+                bool primary = local
+                    ? owner.inputRig == null || LeftGrip == (owner.inputRig.ActingHand == BlockiverseControllerRole.Left)
+                    : LeftGrip == owner.remoteRig.EquippedToolIsLeft;
+                owner.lights.Carry(model, portable, local, primary);
             }
 
             void ReleaseTool()

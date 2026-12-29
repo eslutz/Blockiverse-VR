@@ -217,6 +217,8 @@ namespace Blockiverse.Gameplay
                 Root.name = NpcCatalog.Get(next.Kind).Name;
             }
             Root.localScale = Vector3.one * (next.Young ? .62f : 1);
+            if (next.Refueling || view.Refueling)
+                RefuelSample(next, time, world);
             initialized = true;
             view = next;
             UpdateImplements(next);
@@ -329,6 +331,7 @@ namespace Blockiverse.Gameplay
         {
             bool unfolding = time < unfoldUntil;
             posingTravel = distanceDriven;
+            if (view.Refueling) AdvanceRefuelPose(time);
             Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + PhaseOffset(view.Id),
                 unfolding ? unfoldUntil - time : time - actedAt, moveWalking);
             posingTravel = false;

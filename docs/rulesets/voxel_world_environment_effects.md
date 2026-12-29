@@ -265,29 +265,13 @@ MAX_LIGHT_UPDATES_PER_TICK = 4096;
 
 ### 5.3 Block light sources
 
-| Light Source | ID | Light Level | Special Rules |
-|---|---|---:|---|
-| Glowwick | `glowwick` | 9 | Extinguished if waterlogged |
-| Campfire | `campfire` | 12 | Requires fuel; exposed rain can extinguish it |
-| Lumen Lamp | `lumen_lamp` | 14 | Permanent unless broken |
-| Spark Flare | `spark_flare` | 15 | Lasts 45 seconds |
-| Emberflow | `emberflow` | 10 | Fluid light; also emits heat |
-| Lumen Quartz Cluster | `lumen_quartz_cluster` | 7 | Natural cave light |
-| Staropal Geode | `staropal_geode` | 5 | Faint natural deep light |
-
-Block light propagation:
-
-```ts
-for each light source:
-    queue source position with source light level
-    while queue not empty:
-        pos, light = queue.pop()
-        for each neighbor:
-            nextLight = light - 1 - neighbor.blockLightAttenuation
-            if nextLight > neighbor.blockLight:
-                neighbor.blockLight = nextLight
-                queue.push(neighbor, nextLight)
-```
+See the [lighting matrix](voxel_survival_ruleset.md#121-light-levels) for
+each artificial source's level, target brightness, radius and fuel rules.
+Source levels run from 0 to 30. Levels above 20 are reserved. Gameplay
+illumination remains between 0 and 15 after accounting for distance and
+obstruction. Sunlight, moonlight, weather and the world clock keep their
+existing ranges. Rendered brightness at one block is measured relative to
+clear midday light on the same surface.
 
 ### 5.4 Weather light reduction
 
@@ -370,7 +354,7 @@ A held Glowwick goes out when its tip enters fluid. The wet wrapping darkens
 on each player's model independently, even when another player owns the
 moving light. Lift the wick 6 cm clear to relight it. This margin keeps
 small hand movements from flashing the light at the surface. The waterproof
-Lumen Lamp stays lit. Each local crossing of the
+Lantern keeps burning fuel underwater. The Everlight never needs fuel. Each local crossing of the
 water or brine surface creates one short ring, subject to reduced particles.
 Equipping in the water, tracking recovery and interpolated remote poses do
 not create a splash.
@@ -379,7 +363,7 @@ Each placed fixture occupies one cell. A fluid cell directly over a
 Glowwick puts it out until that cell clears. The wick darkens, its flame
 and sound stop, and the room and crop light samples lose its contribution.
 The same rule applies when loading a world or joining a session. Water
-beside the torch, rain and snow leave it lit. Lumen Lamps stay lit throughout.
+beside the torch, rain and snow leave it lit. Lanterns, Lumen Lanterns and Everlights remain lit underwater while powered.
 
 Sun and moon vary at runtime. The baked channels record visibility, so a
 clock change needs no chunk rebuild. An edit updates the shaft down to
@@ -1288,7 +1272,7 @@ The simulation samples exposed columns in Clear weather. Each successful melt re
 | Leaves | Snow can rest on top but not inside leaf blocks |
 | Glass | Snow can accumulate on top unless heat/light source prevents it |
 | Campfire | Snow within radius 2 melts if campfire is lit |
-| Lumen Lamp | Snow within radius 1 melts if lamp light level is 14 |
+| Lumen Lantern | Snow within radius 1 uses the existing environmental heat threshold |
 | Player movement | Optional 5–15% slowdown for snow depth 6+ |
 | Sound | Footstep sound changes on snowpack |
 

@@ -82,7 +82,9 @@ namespace Blockiverse.Survival
         // empty slot. Returns false when no slot can receive it; the stack is untouched then.
         public bool TryDepositInput(ItemStack stack)
         {
-            if (stack.IsEmpty)
+            // Inputs are public, withdrawable storage. A story entitlement
+            // must never be hidden here to bypass custody or claim it twice.
+            if (stack.IsEmpty || stack.ItemId == ItemId.EverlightLantern)
                 return false;
 
             if (!itemRegistry.TryGet(stack.ItemId, out ItemDefinition definition))

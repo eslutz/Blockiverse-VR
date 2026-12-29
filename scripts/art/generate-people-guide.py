@@ -165,8 +165,11 @@ def profile(i, person):
     y = block(person["wish"], 36, 441, 217, 12, 14, TITLE)
     assert y < 477
     text("WHEN TO VISIT", x, 414, 9, BOLD, color)
-    y = block(person["schedule"], x, 431, w, 11, 13)
-    assert y < 477
+    size = 11
+    while size > 9 and block(person["schedule"], x, 431, w, size, 13, measure_only=True) >= 477:
+        size -= 0.25
+    y = block(person["schedule"], x, 431, w, size, 13)
+    assert y < 477, (person["id"], y)
     line(36, 474, 576, 474)
     text("How you can help", 36, 501, 19, TITLE, color)
     y = block(person["service"], 36, 520, 242, 11, 13.3)
@@ -201,16 +204,38 @@ def friendships():
     start("friends", "Friendship & promises", PAGES["friends"])
     text("Getting to know someone", 36, 105, 33, TITLE, GREEN)
     entry = next(r for r in NOTES if r["slug"] == "people/friendship")
-    sections = entry["body"].split("\n\n")
-    assert len(sections) == 12
+    # Journal sections can have several paragraphs. Keep every paragraph
+    # under its source heading and fit both columns at one readable size.
+    markdown = (ROOT / "docs/field-guide/relationships.md").read_text("utf-8")
+    headings = [s[3:] for s in markdown.splitlines() if s.startswith("## ")]
+    assert len(headings) == 6
+    sections = {}
+    for part in entry["body"].split("\n\n"):
+        if part in headings:
+            title = part
+            sections[title] = []
+        else:
+            sections[title].append(part)
+    assert list(sections) == headings and all(sections.values())
     line(306, 128, 306, 550)
-    for col, x in enumerate((36, 322)):
+
+    def column(x, titles, size, measure):
         y = 143
-        for i in range(col * 6, col * 6 + 6, 2):
-            title_fit(sections[i], x, y, 254, 16, TITLE, BRASS)
-            y = block(sections[i + 1], x, y + 20, 253, 11.3, 14.1, BODY, INK)
-            y += 23
-        assert y - 23 < 562, y
+        for title in titles:
+            if not measure:
+                title_fit(title, x, y, 254, 16, TITLE, BRASS)
+            y += 19
+            for paragraph in sections[title]:
+                y = block(paragraph, x, y, 253, size, size * 1.22, BODY, INK, measure_only=measure) + 4
+            y += 12
+        return y - 16
+
+    for size in (11.3, 11, 10.6, 10.2, 9.8):
+        if max(column(36, headings[:3], size, True), column(322, headings[3:], size, True)) < 562:
+            break
+    for col, x in enumerate((36, 322)):
+        y = column(x, headings[col * 3 : col * 3 + 3], size, False)
+        assert y < 562, y
     box(36, 568, 540, 162, GREEN, 7)
     for i, id in enumerate(("della_fen", "clara_vale")):
         idx = next(j for j, p in enumerate(PEOPLE) if p["id"] == id)

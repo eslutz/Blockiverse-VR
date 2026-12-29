@@ -46,4 +46,4 @@ Earn two tuftbacks’ trust on separate days. Feed both adults near home, pair t
 
 ## Where the Lanterns Grow
 
-Help both Della and Clara first. Light the three garden markers, then meet either of them at Mossroot in the evening. They’ll tell you about their first walk and give you four lumen lamps and the garden lantern design.
+Help both Della and Clara first. Light the three garden markers, then meet either of them at Mossroot in the evening. They’ll tell you about their first walk and give you one Lumen Lantern.

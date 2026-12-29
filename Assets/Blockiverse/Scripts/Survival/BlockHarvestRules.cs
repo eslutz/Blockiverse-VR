@@ -104,6 +104,8 @@ namespace Blockiverse.Survival
             rules.RegisterForBlock(BlockRegistry.RustcoreOre,        HarvestToolKind.Pickaxe);
             rules.RegisterForBlock(BlockRegistry.BuildTable,         HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.Glowwick,           HarvestToolKind.Hand);
+            rules.RegisterForBlock(BlockRegistry.Lantern, HarvestToolKind.Hand);
+            rules.RegisterForBlock(BlockRegistry.EverlightLantern, HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.LumenLamp,          HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.SparkFlare,         HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.StorageCrate,       HarvestToolKind.Mallet);

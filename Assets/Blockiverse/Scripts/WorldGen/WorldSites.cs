@@ -6,7 +6,7 @@ namespace Blockiverse.WorldGen
 {
     // Seed-owned, produced alongside the voxel baseline. Never infer a natural cave
     // or a settlement from blocks a player has placed or removed.
-    public sealed class WorldSites
+    public sealed partial class WorldSites
     {
         public const string Village = "mossroot_village";
         public const string Market = "glassway_market";
@@ -143,6 +143,7 @@ namespace Blockiverse.WorldGen
         // The seed determines which entrances belong to public buildings.
         // Rebuilding this index never writes doors over a player's edits.
         readonly HashSet<BlockPosition> entrances = new();
+        public IEnumerable<BlockPosition> Entrances => entrances;
         internal void AddEntrance(BlockPosition threshold) => entrances.Add(threshold);
         public bool IsPublicEntrance(BlockPosition threshold) => entrances.Contains(threshold);
 

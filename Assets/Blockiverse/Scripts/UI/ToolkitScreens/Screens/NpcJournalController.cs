@@ -830,7 +830,7 @@ namespace Blockiverse.UI
                         for (int i = 0; i < NpcSimulation.LightPathCount; i++)
                         {
                             var marker = NpcQuestMarkers.Marker(center, quest, i);
-                            text += "\nLight " + (i + 1) + "  ·  " + (NpcQuestMarkers.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1) ? "Lit" :
+                            text += "\nLight " + (i + 1) + "  ·  " + (NpcQuestMarkers.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1, sync?.VisibleBeds) ? "Lit" :
                                 Direction(marker));
                         }
                     }
@@ -846,6 +846,10 @@ namespace Blockiverse.UI
                     }
                 }
             }
+            if (Record.AwardPending)
+                text += Record.award == StoryAward.Everlight
+                    ? "\n\nAll stories complete. Collect your Everlight Lantern from Nell."
+                    : "\n\nAll stories complete. Collect your Lumen Lantern from Nell.";
             body.text = text;
         }
 

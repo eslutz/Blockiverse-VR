@@ -53,7 +53,7 @@ namespace Blockiverse.Gameplay
         // Cool, desaturated moonlight (§19.1 "dark blue-black" night sky).
         public static readonly Color MoonColor = new(0.62f, 0.71f, 1.0f, 1.0f);
 
-        const float DaySunIntensity = 1.15f;
+        public const float DaySunIntensity = 1.15f;
 
         // How bright a FULL moon is relative to noon, as a fraction of LINEAR radiance. Both the
         // directional intensity and the night ambient are derived from this one number, so the two

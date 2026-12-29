@@ -38,6 +38,7 @@ namespace Blockiverse.Npc
         public const string AlternateRoute = "alternate_route";
         public const string ToStation = "to_station";
         public const string Work = "work";
+        public const string Refuel = "refuel_lantern";
         public const string Sleep = "sleep";
         public const string Meal = "meal";
         public const string OutputFull = "output_full";
@@ -147,6 +148,11 @@ namespace Blockiverse.Npc
         bool WorkshopShift(NpcActor a, bool rest, bool evening)
         {
             var job = a.workbench;
+            if (job != null && a.kind == K.Lamptender)
+            {
+                if (rest || Storm) StopRefueling(a);
+                else if (ServiceLantern(a)) return true;
+            }
             if (job == null || Storm || a.kind == K.Kate || job.Completed >= 2 ||
                 a.kind == K.Porter && job.Completed == 1 ||
                 rest ||
@@ -157,6 +163,8 @@ namespace Blockiverse.Npc
                 return false;
             var post = job.Job.Post;
             if (!post.Locate(sites, out var target) || !world.Contains(target)) return false;
+            if (a.kind == K.Lamptender && job.District.Id != null)
+                target = WorldGen.WorldSites.KeeperPost(job.District);
             if (now < job.RetryWork)
             {
                 if (a.kind.Worker()) return false;

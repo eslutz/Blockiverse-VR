@@ -6,4 +6,4 @@ From [Staropal Geode](../mineral-deposits/staropal_geode.md). Deepsteel Pickaxe 
 
 ## Used to make
 
-[Starforged Core](../crafting/starforged_core.md).
+[Starforged Core](../crafting/starforged_core.md), [Lumen Lantern](../crafting/lumen_lamp.md).

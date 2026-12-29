@@ -13,7 +13,7 @@ The Survival terrain pass produces `WorldSites` beside the voxel baseline. At le
 | `wickkeeper_camp` | First lit stop beyond the landing. Nell trades one resin knot for three glowwicks at the standard rate. | **Before the Sun Goes Down** requires three placed lights on the camp path and a visit at dusk or night. Nell gives six glowwicks. |
 | `mossroot_village` | Garden houses, 3–5 caretakers and a guaranteed pair of tuftbacks. Della trades two reed fibers for grain. | **A Place to Call Home** follows a tuftback birth. Della gives five grain bundles. |
 | `glassway_market` | Workshops, repair bench, glass stall and 5–8 artisans. Bram repairs selected gear and trades two clay lumps for a brick. | **The Forge That Fell Silent** uses four fired bricks to restore the marked hearth at the survey camp. Bram gives two bronze bars. |
-| `glassway_market` | Clara exchanges two glass shards for clearpane glass. | **The Light Between Us** requires visiting the yard with a shard, then handing in two shards and one lumen crystal. Clara gives two lumen lamps. |
+| `glassway_market` | Clara exchanges two glass shards for clearpane glass. | **The Light Between Us** requires visiting the yard with a shard, then handing in two shards and one lumen crystal. Clara gives one Lumen Lantern. |
 | `kiln_survey_camp` and `kiln_cellar` | Iri surveys the ruins with 1–3 salvagers. The stairwell is east of the hearth. Ordinary random kiln yards do not replace this site. | **Beneath the World** visits the yard, then its underground survey point. Iri gives five spark flares and trades one shard for two flares. |
 | Settlement road | Kate patrols the road. She exchanges a fiber cord for a field bandage. | **The Last One Home** requires three lights around the marked yard and a visit within five blocks of a salvager at night. Kate gives four bandages. |
 | Mossroot garden | Della and Clara are romantic partners. Clara walks from Glassway to meet Della in the evening. | **Where the Lanterns Grow** follows both personal stories. Light the garden, then meet either partner there between world phases 0.44 and 0.61. This strengthens the player's bond with both partners. |
@@ -22,7 +22,9 @@ The Survival terrain pass produces `WorldSites` beside the voxel baseline. At le
 | Mossroot landing | Tess teaches freshwater propagation. | **Below the Waterline** asks the player to plant Brook Ribbon, trim the new growth and deliver a clipping. |
 | Wetland docks | Ben marks safe routes between the landing and Glassway. | **Safe Passage** marks a dry exit with a Stout Pole and lights three places along the bank. |
 
-Gold diamonds disappear individually as players place glowwicks, lumen lamps, campfires or spark flares near their markers. Generated lights, carried items and flooded wicks give no objective credit. The red hearth marker and blue survey marker identify the correct ruins. The host routes restoration through block mutation authority. Every trade and turn-in checks the inventory before applying its changes. Each player claims each story reward once.
+Gold diamonds disappear individually as players place Glowwicks, fueled Lanterns, Lumen Lanterns, Everlight Lanterns, campfires or spark flares near their markers. Generated lights, carried items and flooded wicks give no objective credit. The red hearth marker and blue survey marker identify the correct ruins. The host routes restoration through block mutation authority. Every trade and turn-in checks the inventory before applying its changes. Each player claims each story reward once.
+
+Complete all eleven stories, including the garden walk, to reserve the Everlight Lantern. Collect it from Nell after making space in the pack. In the default shared world the first finisher earns the Everlight and other finishers earn a Lumen Lantern. A new multiplayer host may choose one bound Everlight per player. Bound Everlights stay with their owner through death, cannot be dropped or put into shared storage, and can only be unmounted by their owner. Shared Everlights transfer normally and do not expire on the ground. Nell checks the world before replacing a lost lantern. Creative copies carry no story credit.
 
 ### Towns
 
@@ -125,7 +127,7 @@ Each person carries [a private kit and materials](../../Assets/Blockiverse/Scrip
 
 | Resident or trade | Work and equipment |
 | --- | --- |
-| Nell and the Lamptender | Nell assembles Glowwicks at the camp Build Table with the Tool Rack in place. The Lamptender checks the lamp post at opening and dusk with spare wicks. |
+| Nell and the Lamptender | Nell assembles Glowwicks at the camp Build Table with the Tool Rack in place. Each settlement’s Lamptender carries Lantern Oil from their own supply to low and empty Lanterns. They crouch or reach to pour from a hand-held flask and extend a brass spout for high or wall-mounted fixtures. The three-second visit spends oil and fills the lamp at 2.2 seconds. If interrupted earlier, neither changes. |
 | Bram | A Flint Mallet, Tool Rack and Mend Bench support repairs to a worn crew pick. For a personal repair, meet Bram beside a Mend Bench, select worn equipment and bring one matching material. He restores a quarter of maximum durability, capped at full. |
 | Clara | Glass Tongs, Clay Kiln and a cooling shelf. Each pane takes two eight-second firings of two Pale Sand into two Glass Shards, followed by a ten-second firing of four shards and one Shellgrit. The kiln charges one Embercoal per firing. A player using the kiln takes priority. Clara resumes her reserved load after an interruption. |
 | Iri and the Archivist | Draw Route Boards at the survey worktables. Iri carries a survey map, pencil, lamp and flares. The Archivist keeps a journal and pencil by lamplight. |
@@ -287,7 +289,7 @@ A compact island can lack a meadow, wetland or high ground. Each pond has a shor
 
 ## Light and encounters
 
-Read sky access, the day curve, moon and weather, occlusion, the voxel emitter index and the verified location of a light in a tracked hand. These checks do not depend on how many lights the camera renders. Open daylight always reaches at least six. Brightness falls with distance. Walls stop direct rays. A wet glowwick ceases to emit until clear of the fluid. Lumen lamps continue underwater.
+Read sky access, the day curve, moon and weather, occlusion, the voxel emitter index and the verified location of a light in a tracked hand. These checks do not depend on how many lights the camera renders. Open daylight always reaches at least six. Brightness falls with distance. Walls stop direct rays. A wet glowwick ceases to emit until clear of the fluid. Lanterns keep burning underwater while they have fuel. Lumen and Everlight Lanterns shine permanently.
 
 | Local light | Decision |
 | --- | --- |

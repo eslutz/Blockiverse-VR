@@ -87,6 +87,22 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sites.TryFind(WorldSites.Village, out var village));
             Assert.That(sites.TryFind(WorldSites.Market, out var market));
             Assert.That(sites.TryFind(WorldSites.Shelter, out var camp));
+            // The lamp and its supporting wall must occupy separate cells.
+            void WallLamp(BlockPosition site, int x, int y, int wallZ, int lampZ)
+            {
+                var wall = world.GetBlock(Offset(site, x, y, wallZ));
+                Assert.That(wall, Is.Not.EqualTo(B.LumenLamp));
+                Assert.That(B.Default.Get(wall).IsSolid, Is.True);
+                Assert.That(world.GetBlock(Offset(site, x, y, lampZ)), Is.EqualTo(site == camp ? B.LumenLamp : B.Lantern));
+            }
+            WallLamp(camp, 2, 2, -2, -3);
+            Assert.That(B.Default.Get(world.GetBlock(Offset(camp, 3, 2, -2))).IsSolid);
+            Assert.That(world.GetBlock(Offset(camp, 3, 2, -2)), Is.Not.EqualTo(B.LumenLamp));
+            WallLamp(market, 0, 2, 14, 13);
+            WallLamp(market, 0, -2, 8, 9);
+            WallLamp(market, 0, -2, 14, 13);
+            Assert.That(world.GetBlock(Offset(market, 0, 6, 10)), Is.EqualTo(B.WorkPlank));
+            Assert.That(world.GetBlock(Offset(market, -1, 6, 10)), Is.EqualTo(B.Lantern));
             foreach (var post in new[] {
                 S.WickTable, S.WickRack, S.CampLamp, S.Gardens, S.Nursery, S.Mill, S.Oven,
                 S.Landing, S.Fishery, S.Workshop, S.Repairs, S.Joinery, S.Furnace, S.CoolingShelf,

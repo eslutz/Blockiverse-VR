@@ -4,16 +4,22 @@ Updated 2026-12-29 UTC. Keep durable decisions here and detailed checks in [test
 
 ## Quest interaction and Alpha 56 walkthrough
 
-Review `4d7f2aef` is installed. The [Quest results](docs/testing/walkthrough-offline.md#review-candidate-4d7f2aef)
+Review `4d7f2aef` is the pre-lantern baseline. The [Quest results](docs/testing/walkthrough-offline.md#review-candidate-4d7f2aef)
 cover all 12 integrated scenarios and a separate completed graphics trace.
 The underwater hitch cleared in both. The shadow run met the application
 targets but did not establish the 0.5 ms GPU budget. Use a fresh world.
 Keep worn acceptance, the paired-headset check and combat review separate.
 
+Use a fresh world for the lighting review. Check the lodge entrance, stairs,
+cellar, refueling and the multiplayer Everlight rule. Lanterns burn their
+charge underwater. Keep the Keeper Lumen installations fixed. Creative has
+unlimited Everlights independent of the story reward.
+
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 (`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
 authority-validated belt references. Protocol 13 introduced directional stairs.
-Protocol 14 adds surfaced paths and the connected settlement layout. Use a fresh
+Protocol 14 added surfaced paths and connected settlements. Protocol 15 carries
+lantern fuel and Everlight state. Use a fresh
 world and keep incompatible worlds untouched. See the [final walkthrough register](docs/testing/walkthrough-final.md)
 for Grove, wildlife, sound and controls. A glance reveals a wrist button. Only
 selection opens the anchored menu. The stick shortcut remains. The [December
@@ -244,7 +250,7 @@ items during automatic pickup. See [mining rules](docs/rulesets/voxel_survival_r
 - `ChunkSightlines` keeps unreachable chunks out of the picture and `DistantChunkMesh` simplifies columns from seven chunks away. Both change renderers only: collision, targeting and shadows stay. A far chunk drops its lake bed, so it closes the lake with a wall at its border and keeps every face that touches the next column. `ChunkMeshWork` builds surfaces beyond two chunks on worker threads from a main-thread copy of the blocks and light, never from the live world. Chunks near the viewer are built at once. Measure the effect with `scripts/diagnostics`. Never run Unity on the PC during a headset run, because it restarts adb.
 - Keep solidity, face occlusion, light transmission, render shape and passability separate. Leaves transmit a fraction of skylight and must allow faces behind their cutouts. Avoid coincident geometry at leaf boundaries. Ignore passable vegetation and fluids for support and teleport while retaining interaction with them. Physics layers 13 and 15 are intentional. The interaction and UI or teleport masks have separate purposes.
 - [Grove](docs/testing/grove-art-review.md) is the default, Enhanced the other built-in. Preserve legacy save IDs across fallback and optional archive installation. Keep the earlier Art and gameplay views when adding to the private review.
-- Thin weather caps are separate from ground snowpack. The host advances snow and spent Spark Flare fuel. A carried Glowwick or Lumen Lamp shares the local light budget with placed fixtures. Sample the moving wick at its tip. A liquid directly above a placed torch douses it. Use the fluid surface triangles for contact, immersion and hazards. See the [environment rules](docs/rulesets/voxel_world_environment_effects.md).
+- Thin weather caps are separate from ground snowpack. The host advances snow and spent Spark Flare fuel. Carried torches, Lanterns and Everlights share the local light budget with placed fixtures. LightSources separates source levels through 30 from calibrated output, radius and gameplay light capped at 15. Sample the moving wick at its tip. A liquid directly above a placed torch douses it. Use the fluid surface triangles for contact, immersion and hazards. See the [environment rules](docs/rulesets/voxel_world_environment_effects.md).
 - The December 14 Studio pass uses per-part UV strips and separate end faces for all 49 tools. Regenerate through `scripts/art/build_tool_art.py` and keep the grip, collider and prefab references. Never project a whole concept painting onto a part. Sample all exposed fed landings, with one local wash per fluid group and the same trigger for each hot pop and shower. [Capture both video and stereo](docs/testing/grove-art-review.md#compare-tool-surfaces-and-capture-stereo-sound). Add review chapters alongside existing ones, including Field Journal and the 49-tool grid.
 - Keep 16 columns in the atlas. Append rows and update both the offline and runtime row counts, the texture limits and all affected atlases together. Keep the tile index stable. Gameplay definitions and save identity are independent from the selected art pack.
 - [ADR 0006](docs/adr/0006-quest-openxr-rendering-and-asset-policy.md) and the [environment rules](docs/rulesets/voxel_world_environment_effects.md) own lighting. A single directional light covers sun and moon. The Quest baseline uses Forward, one 1024 main shadow cascade and a limited additional light budget. Check URP build prefiltering against the player as well as the editor.

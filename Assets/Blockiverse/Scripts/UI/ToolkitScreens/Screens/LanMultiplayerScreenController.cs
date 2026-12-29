@@ -119,6 +119,7 @@ namespace Blockiverse.UI
         TextField secretField;
         Toggle encryptionToggle;
         Toggle rememberPasswordsToggle;
+        Toggle personalEverlight;
         Button hostButton;
         Button inviteButton;
         Button cancelInviteButton;
@@ -241,6 +242,7 @@ namespace Blockiverse.UI
             if (secretField != null)
                 secretField.isPasswordField = true;
             encryptionToggle = Require<Toggle>(root, "bv-lan-encryption", ref allFound);
+            personalEverlight = Require<Toggle>(root, "bv-lan-everlight", ref allFound);
             rememberPasswordsToggle = Require<Toggle>(root, "bv-lan-remember-passwords", ref allFound);
             rememberPasswordsToggle?.SetValueWithoutNotify(BlockiverseServerBookmarkStore.RememberPasswords);
             hostButton = Require<Button>(root, "bv-lan-host", ref allFound);
@@ -294,6 +296,7 @@ namespace Blockiverse.UI
 
             addressField?.RegisterValueChangedCallback(AddressChanged);
             encryptionToggle?.RegisterValueChangedCallback(TransportChanged);
+            personalEverlight?.RegisterValueChangedCallback(PersonalEverlightChanged);
             rememberPasswordsToggle?.RegisterValueChangedCallback(RememberPasswordsChanged);
             discoveryActions = UiBoundAction<(BlockiverseDiscoveredSession, string, bool)>
                 .Wire(discoveryButtons, JoinDisplayedSession);
@@ -329,6 +332,7 @@ namespace Blockiverse.UI
 
             addressField?.UnregisterValueChangedCallback(AddressChanged);
             encryptionToggle?.UnregisterValueChangedCallback(TransportChanged);
+            personalEverlight?.UnregisterValueChangedCallback(PersonalEverlightChanged);
             rememberPasswordsToggle?.UnregisterValueChangedCallback(RememberPasswordsChanged);
             if (discoveryActions != null)
                 foreach (var action in discoveryActions) action?.Unbind();
@@ -347,6 +351,7 @@ namespace Blockiverse.UI
             secretField = null;
             encryptionToggle = null;
             rememberPasswordsToggle = null;
+            personalEverlight = null;
             hostButton = null;
             joinButton = null;
             reconnectButton = null;
@@ -366,6 +371,8 @@ namespace Blockiverse.UI
         protected override void OnShown()
         {
             rememberPasswordsToggle?.SetValueWithoutNotify(BlockiverseServerBookmarkStore.RememberPasswords);
+            if (session != null && session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence))
+                personalEverlight?.SetValueWithoutNotify(persistence.NewWorldPersonalEverlight);
             // The store may have gained entries since the screen last showed, and it exists
             // independently of discovery (its whole point is servers discovery cannot find).
             RefreshBookmarkList();
@@ -535,6 +542,8 @@ namespace Blockiverse.UI
                 return;
             }
 
+            if (session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence))
+                persistence.NewWorldPersonalEverlight = personalEverlight?.value == true;
             BeginPreparation(null);
         }
 
@@ -734,6 +743,14 @@ namespace Blockiverse.UI
         }
 
         void AddressChanged(ChangeEvent<string> evt) => ResetSecurityFields(evt.newValue);
+
+        void PersonalEverlightChanged(ChangeEvent<bool> evt)
+        {
+            // A new-host preference only. Continuing a save restores its own rule.
+            if (session != null && session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence))
+                persistence.NewWorldPersonalEverlight = evt.newValue;
+            PlayFeedback(BlockiverseAudioCue.UiSetting);
+        }
 
         void RememberPasswordsChanged(ChangeEvent<bool> evt)
         {
@@ -1327,6 +1344,7 @@ namespace Blockiverse.UI
             secretField?.SetEnabled(canStart);
             encryptionToggle?.SetEnabled(canStart);
             rememberPasswordsToggle?.SetEnabled(canStart);
+            personalEverlight?.SetEnabled(canStart);
 
             // Bookmark rows share the join gate: rejoining is meaningless mid-session.
             foreach (Button button in bookmarkButtons)
@@ -1490,6 +1508,8 @@ namespace Blockiverse.UI
             if (encryptionToggle != null)
                 encryptionToggle.label = UiText.Get(Keys.EncryptionToggle);
 
+            if (personalEverlight != null)
+                personalEverlight.label = UiText.Get("ui.lantern.personal");
             if (rememberPasswordsToggle != null)
                 rememberPasswordsToggle.label = UiText.Get(Keys.RememberPasswords);
 

@@ -196,7 +196,8 @@ namespace Blockiverse.Networking
 
                 if (kind == SurvivalCommandKind.DropItem)
                 {
-                    if (count < 1 || inventory.GetSlot(slot).Count < count)
+                    if ((inventory.GetSlot(slot).ItemId == ItemId.EverlightLantern && population?.EverlightPerPlayer == true) ||
+                        count < 1 || inventory.GetSlot(slot).Count < count)
                         return Reject(SurvivalCommandFailureReason.InvalidTransfer);
 
                     // Stay in reach for a seated player and never spawn on the far side of a wall.
@@ -347,7 +348,8 @@ namespace Blockiverse.Networking
                 {
                     X = item.X, Y = item.Y, Z = item.Z,
                     Stack = WorldSaveStateMapper.ToSavedSlot(item.Stack),
-                    RemainingTicks = (int)Math.Min(GroundItemStore.DespawnTicks, item.DespawnTick - tick),
+                    RemainingTicks = item.Stack.ItemId == ItemId.EverlightLantern ? GroundItemStore.DespawnTicks :
+                        (int)Math.Min(GroundItemStore.DespawnTicks, item.DespawnTick - tick),
                     ProtectionTicks = (int)Math.Clamp(item.ProtectedUntilTick - tick, 0L, GroundItemStore.RecentDropProtectionTicks),
                     LocalOwner = item.DroppedByPlayerId == local
                 };

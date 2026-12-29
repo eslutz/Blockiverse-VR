@@ -6,4 +6,4 @@ Gather from a mature [Loomflax](../crops/loomflax.md) bed.
 
 ## Used to make
 
-[Garden Kit](../crafting/garden_kit.md).
+[Lantern Oil](../crafting/lantern_oil.md), [Garden Kit](../crafting/garden_kit.md).

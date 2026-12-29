@@ -1132,7 +1132,7 @@ namespace Blockiverse.Tests.PlayMode
                 InputSystem.QueueDeltaStateEvent(device.trackingState, 3);
                 var supplies = new Inventory(ItemRegistry.Default);
                 supplies.SetSlot(0, new ItemStack(ItemId.Glowwick, 1));
-                supplies.SetSlot(1, new ItemStack(ItemId.LumenLamp, 1));
+                supplies.SetSlot(1, new ItemStack(ItemId.Lantern, 1));
                 sync.RestoreLocalInventory(supplies, 0);
                 yield return null;
                 yield return null;
@@ -1156,7 +1156,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 yield return null;
                 Assert.That(hand.transform.Find("glowwick"), Is.Null);
-                var lantern = hand.transform.Find("lumen_lamp");
+                var lantern = hand.transform.Find("lantern");
                 Assert.That(lantern, Is.Not.Null);
                 var belt = Find<HotbarStripController>().Root;
                 Assert.That(belt.Query(className: "hb-slot--selected").ToList().Count, Is.EqualTo(1));
@@ -1175,9 +1175,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(use.Accepted, Is.True, use.FailureReason.ToString());
                 yield return null;
                 yield return null;
-                Assert.That(manager.World.GetBlock(placed), Is.EqualTo(BlockRegistry.LumenLamp));
+                Assert.That(manager.World.GetBlock(placed), Is.EqualTo(BlockRegistry.Lantern));
                 Assert.That(lights.IsTrackingEmitter(placed), Is.True);
-                Assert.That(hand.transform.Find("lumen_lamp"), Is.Null);
+                Assert.That(hand.transform.Find("lantern"), Is.Null);
                 Assert.That(sync.EquippedItem.IsEmpty, Is.True);
                 Assert.That(lights.CarriedLight, Is.Null);
 
@@ -1213,16 +1213,16 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(hand.transform.Find("glowwick"), Is.Not.Null);
                 Assert.That(sync.LocalEquippedItemId, Is.EqualTo("glowwick"));
-                Assert.That(creative.SelectBlock(BlockRegistry.LumenLamp), Is.True);
+                Assert.That(creative.SelectBlock(BlockRegistry.Lantern), Is.True);
                 yield return null;
                 yield return null;
-                Assert.That(hand.transform.Find("lumen_lamp"), Is.Not.Null);
-                Assert.That(sync.LocalEquippedItemId, Is.EqualTo("lumen_lamp"));
+                Assert.That(hand.transform.Find("lantern"), Is.Not.Null);
+                Assert.That(sync.LocalEquippedItemId, Is.EqualTo("lantern"));
                 Assert.That(creative.SelectBlock(BlockRegistry.Graystone), Is.True);
                 yield return null;
                 yield return null;
                 Assert.That(sync.LocalEquippedItemId, Is.Null);
-                Assert.That(hand.transform.Find("lumen_lamp"), Is.Null);
+                Assert.That(hand.transform.Find("lantern"), Is.Null);
                 manager.SetGameMode(WorldGameMode.Survival);
                 sync.AcceptWorldMode();
                 Assert.That(sync.EquippedItem.IsEmpty, Is.True, "Creative light must not enter the backpack.");
@@ -1625,6 +1625,32 @@ namespace Blockiverse.Tests.PlayMode
                     Find<BlockiverseSettingsPersistence>()?.SendMessage("OnApplicationPause", true);
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator EverlightToggleUpdatesFreshLanWorldChoiceAndSurvivesReopening()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Find<BlockiverseMenuController>();
+            menu.ShowTitleScreen();
+            menu.DispatchAction(MenuActions.TitleMultiplayer);
+            yield return null;
+            var lan = Find<LanMultiplayerScreenController>();
+            var persistence = lan.Session.GetComponent<MultiplayerWorldPersistence>();
+            var toggle = lan.Root.Q<Toggle>("bv-lan-everlight");
+            Assert.That(toggle, Is.Not.Null);
+            Assert.That(toggle.value, Is.False, "Fresh LAN worlds default to a shared reward.");
+            toggle.value = true;
+            Assert.That(persistence.NewWorldPersonalEverlight, Is.True);
+            menu.ShowTitleScreen();
+            menu.DispatchAction(MenuActions.TitleMultiplayer);
+            yield return null;
+            toggle = lan.Root.Q<Toggle>("bv-lan-everlight");
+            Assert.That(toggle.value, Is.True);
+            toggle.value = false;
+            Assert.That(persistence.NewWorldPersonalEverlight, Is.False);
+            menu.ShowTitleScreen();
         }
 
         [UnityTest]

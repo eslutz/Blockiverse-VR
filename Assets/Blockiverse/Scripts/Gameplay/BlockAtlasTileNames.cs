@@ -23,7 +23,7 @@ namespace Blockiverse.Gameplay
     /// </summary>
     public static class BlockAtlasTileNames
     {
-        // The 100 tiles the art generator composes into the atlas, in its own order.
+        // The 102 tiles the art generator composes into the atlas, in its own order.
         static readonly Dictionary<string, int> TileIndexByTextureNameMap = new(StringComparer.OrdinalIgnoreCase)
         {
             { "meadow_turf", 0x00 },
@@ -126,6 +126,8 @@ namespace Blockiverse.Gameplay
             { "pond_basket", 0x61 },
             { "wooden_stairs", 0x62 },
             { "cutstone_stairs", 0x63 },
+            { "lantern", 0x66 },
+            { "everlight_lantern", 0x67 },
 
             // Flow variants. These have NO atlas slot of their own -- a flowing cell renders with
             // its family's source tile (see BlockVisualAtlas.TileIndexByBlockId) -- so they are
@@ -140,7 +142,7 @@ namespace Blockiverse.Gameplay
         public static IReadOnlyCollection<string> AllTextureNames => TileIndexByTextureNameMap.Keys;
 
         /// <summary>Number of names that occupy a real atlas slot.</summary>
-        public const int AtlasTileCount = 100;
+        public const int AtlasTileCount = 102;
 
         /// <summary>
         /// The atlas slot a texture name composites into. False for an unknown name, and false for

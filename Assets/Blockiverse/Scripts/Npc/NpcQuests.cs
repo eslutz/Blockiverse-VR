@@ -201,6 +201,9 @@ namespace Blockiverse.Npc
         {
             var state = p.Feelings(a.kind);
             var resident = ResidentProfile.For(a.kind);
+            if (a.kind == NpcKind.Nell && request == NpcRequest.Talk)
+                CheckForLostEverlight(p, player.Bag);
+            if (request == NpcRequest.Everlight) return ClaimStoryAward(a.kind, p, player.Bag);
             if (request == NpcRequest.Quest) return Quest(a.kind, p, resident.Quest, player);
             if (request == NpcRequest.Together && (a.kind == NpcKind.Della || a.kind == NpcKind.Clara))
                 return Quest(a.kind, p, NpcQuest.Lanterns, player);
@@ -309,13 +312,13 @@ namespace Blockiverse.Npc
             NpcQuest.Forge => new(ItemId.BronzeBar, 2),
             NpcQuest.Beneath => new(ItemId.SparkFlare, 5),
             NpcQuest.Home => new(ItemId.GrainBundle, 5),
-            NpcQuest.Light => new(ItemId.LumenLamp, 2),
+            NpcQuest.Light => new(ItemId.LumenLamp, 1),
             NpcQuest.Rescue => new(ItemId.FieldBandage, 4),
             NpcQuest.EmptyTable => new(ItemId.BerryCordial, 1),
             NpcQuest.Windows => new(ItemId.Bedroll, 1),
             NpcQuest.Waterline => new(ItemId.GardenKit, 1),
             NpcQuest.Passage => new(ItemId.WaterproofStakeLamp, 3),
-            NpcQuest.Lanterns => new(ItemId.LumenLamp, 4),
+            NpcQuest.Lanterns => new(ItemId.LumenLamp, 1),
             _ => throw new ArgumentOutOfRangeException(nameof(quest))
         };
 
@@ -354,15 +357,17 @@ namespace Blockiverse.Npc
             if (!staged.TryAddAll(gift)) return NpcResult.No(NpcLines.RewardSpace(kind));
             player.Bag.RestoreFrom(staged);
             p.completed |= 1 << (int)quest;
+            ReserveStoryAward(p);
+            string receipt = "Received " + gift.Count + " × " + ItemRegistry.Default.Get(gift.ItemId).Name + ".";
+            if (p.AwardPending) receipt += " Visit Nell for your story reward.";
             if (quest == NpcQuest.Lanterns)
             {
                 p.Feelings(NpcKind.Clara).Apply(NpcKind.Clara, Deed.Lanterns, day);
                 p.Feelings(NpcKind.Della).Apply(NpcKind.Della, Deed.Lanterns, day);
-                return NpcResult.Yes(Thanks(quest), true);
+                return NpcResult.Yes(Thanks(quest), true, detail: receipt);
             }
             p.Feelings(kind).Apply(kind, Deed.Quest, day);
-            return NpcResult.Yes(Thanks(quest), true,
-                detail: "Received " + gift.Count + " × " + ItemRegistry.Default.Get(gift.ItemId).Name + ".");
+            return NpcResult.Yes(Thanks(quest), true, detail: receipt);
         }
     }
 }

@@ -24,7 +24,7 @@ Exchange two glass shards for a pane of clear glass. Clara supplies light for th
 
 Visit the kiln yard with a glass shard. Bring Clara two shards and a lumen crystal to study her grandmother’s lens.
 
-**Reward** · Two lumen lamps and a crystal motif
+**Reward** · One Lumen Lantern
 
 ## Connections
 
@@ -46,4 +46,4 @@ Visit the kiln yard with a glass shard. Bring Clara two shards and a lumen cryst
 
 ## Where the Lanterns Grow
 
-Help both Della and Clara first. Light the three garden markers, then meet either of them at Mossroot in the evening. They’ll tell you about their first walk and give you four lumen lamps and the garden lantern design.
+Help both Della and Clara first. Light the three garden markers, then meet either of them at Mossroot in the evening. They’ll tell you about their first walk and give you one Lumen Lantern.

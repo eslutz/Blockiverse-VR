@@ -27,11 +27,17 @@ namespace Blockiverse.Gameplay
 
         static bool IsFixture(BlockId id) =>
             SurfaceFind(id) || Furniture.IsDoor(id) || FurnitureGeometry.HasParts(id) ||
-            id == BlockRegistry.Glowwick || id == BlockRegistry.LumenLamp ||
+            LightSources.IsFixture(id) ||
             id == BlockRegistry.SparkFlare || id == BlockRegistry.Campfire ||
             id == BlockRegistry.PantryJar || id == BlockRegistry.ReedBasket || id == BlockRegistry.PondBasket;
 
         internal static bool HasShapedPreview(BlockId id) => HasFixtureMesh(id) || id == BlockRegistry.StorageCrate;
+
+        internal static bool PortableLight(BlockId id) =>
+            LightSources.IsFixture(id);
+
+        internal const float WallLightOffset = LightSources.WallOffset;
+        internal static float LightBottom(BlockId id, BlockPosition support) => LightSources.Bottom(id, support);
 
         // Derive the fitting from the adjacent blocks so saves and joining peers
         // agree. A grounded or handheld light needs no hardware. Never anchor
@@ -43,22 +49,7 @@ namespace Blockiverse.Gameplay
             // Both panels take their alignment from the same pair of jambs.
             if (Furniture.IsDoor(light) && !Furniture.IsHatch(light))
                 return Furniture.DoorHinge(world, registry, Furniture.Anchor(cell, light));
-            if (light != BlockRegistry.Glowwick && light != BlockRegistry.LumenLamp) return default;
-            bool Solid(BlockPosition offset)
-            {
-                var test = cell + offset;
-                if (!world.Contains(test)) return false;
-                var block = world.GetBlock(test);
-                if (HasFixtureMesh(block)) return false;
-                var def = registry.Get(block);
-                return def.IsSolid && def.HasGroundCollider;
-            }
-
-            if (Solid(new BlockPosition(0, -1, 0))) return default;
-            foreach (var direction in NeighborOffsets)
-                if (direction.Y == 0 && Solid(direction)) return direction;
-            var above = new BlockPosition(0, 1, 0);
-            return Solid(above) ? above : default;
+            return LightSources.IsFixture(light) ? LightSources.Support(world, registry, cell) : default;
         }
 
         // Use the world mesh recipe without scanning a temporary world. The
@@ -71,11 +62,13 @@ namespace Blockiverse.Gameplay
             readonly List<Color> colors = new(256);
             BlockId lastId;
             BlockPosition lastSupport;
+            bool lastGrove;
             internal Mesh Mesh { get; } = new() { name = "Blockiverse fixture preview" };
 
-            internal void Update(BlockId id, BlockPosition support)
+            internal void Update(BlockId id, BlockPosition support, bool grove = true)
             {
-                if (id == lastId && support == lastSupport) return;
+                if (id == lastId && support == lastSupport && lastGrove == grove) return;
+                lastGrove = grove;
                 vertices.Clear();
                 triangles.Clear();
                 uvs.Clear();
@@ -83,7 +76,7 @@ namespace Blockiverse.Gameplay
                 var fixture = new FixtureMesh(vertices, triangles, uvs, colors, default, 1f, 0f);
                 if (id == BlockRegistry.StorageCrate)
                     for (int face = 0; face < 6; ++face) fixture.DrawCrateFace(face, preview: true);
-                else fixture.Draw(id, 0f, support);
+                else fixture.Draw(id, 0f, support, grove: grove);
                 if (Furniture.TryPartner(default, id, out var offset, out var partner))
                     new FixtureMesh(vertices, triangles, uvs, colors, offset, 1f, 0f).Draw(partner, 0f, support);
                 for (int i = 0; i < vertices.Count; i++)
@@ -102,28 +95,31 @@ namespace Blockiverse.Gameplay
         readonly partial struct FixtureMesh
         {
             readonly List<Vector3> positions;
-            readonly List<int> indices;
+            readonly List<int> indices, glass;
             readonly List<Vector2> texCoords;
             readonly List<Color> colors;
             readonly Vector3 origin;
             readonly Color light;
 
             public FixtureMesh(List<Vector3> positions, List<int> indices, List<Vector2> texCoords,
-                List<Color> colors, BlockPosition cell, float sky, float reach, float pool = 0f)
+                List<Color> colors, BlockPosition cell, float sky, float reach, float pool = 0f, List<int> glass = null)
             {
                 this.positions = positions;
                 this.indices = indices;
+                this.glass = glass;
                 this.texCoords = texCoords;
                 this.colors = colors;
                 origin = new Vector3(cell.X, cell.Y, cell.Z);
                 light = VoxelLightSampler.ToVertexColor(sky, reach, 0, pool);
             }
 
-            public int Draw(BlockId id, float emission, BlockPosition support, VoxelWorld world = null)
+            public int Draw(BlockId id, float emission, BlockPosition support, VoxelWorld world = null, bool grove = false)
             {
                 int first = positions.Count;
                 var oak = BlockRegistry.BranchwoodLog;
                 var dark = BlockRegistry.CharredLog;
+                if ((grove && LightSources.IsFixture(id)) || id == BlockRegistry.Lantern || id == BlockRegistry.EverlightLantern)
+                    return FittedLight(id, emission, support);
                 if (BlockState.IsStair(id)) return DrawStairs(id, support, world);
                 if (support != default && !Furniture.IsWoodwork(id)) Mount(id, support, dark);
                 if (Furniture.IsDoor(id)) DrawPanel(id, support);
@@ -240,6 +236,120 @@ namespace Blockiverse.Gameplay
                 return faces;
             }
 
+            // All packs share the portable fittings. Only Grove replaces the two legacy models.
+            int FittedLight(BlockId id, float emission, BlockPosition support)
+            {
+                int first = positions.Count;
+                bool lamp = id != BlockRegistry.Glowwick;
+                bool fixedLumen = id == BlockRegistry.LumenLamp;
+                var iron = BlockRegistry.CharredLog;
+                var brass = BlockRegistry.SunmetalFleck;
+                if (!lamp)
+                {
+                    Draw(id, emission, default, grove: false);
+                    Box(iron, 6.85f, .05f, 6.85f, 2.3f, .65f, 2.3f);
+                    Box(brass, 6.8f, 6.25f, 6.8f, 2.4f, .65f, 2.4f);
+                }
+                else if (fixedLumen)
+                {
+                    // Tall faceted blue core on a broad plinth, with a sealed crown.
+                    Box(iron, 3, 0, 3, 10, 1.3f, 10);
+                    Box(brass, 3.3f, 1.3f, 3.3f, 9.4f, .7f, 9.4f);
+                    Box(id, 4, 2, 4, 8, 10.5f, 8, emission * .75f);
+                    for (int i = 0; i < 4; ++i)
+                        Box(iron, (i & 1) == 0 ? 3.4f : 11.5f, 2, (i & 2) == 0 ? 3.4f : 11.5f, 1.1f, 10.5f, 1.1f);
+                    Box(brass, 3.3f, 12.5f, 3.3f, 9.4f, .7f, 9.4f);
+                    Box(iron, 3, 13.2f, 3, 10, 1, 10);
+                    Box(id, 5, 14.2f, 5, 6, 1.8f, 6, emission * .5f);
+                }
+                else
+                {
+                    bool crystal = id == BlockRegistry.EverlightLantern;
+                    Box(id, 4, 0, 4, 8, 1.6f, 8);
+                    Box(brass, 4.25f, 1.6f, 4.25f, 7.5f, .55f, 7.5f);
+                    for (int i = 0; i < 4; ++i)
+                        Box(id, (i & 1) == 0 ? 4.4f : 10.9f, 2.15f, (i & 2) == 0 ? 4.4f : 10.9f, .7f, 7.35f, .7f);
+                    if (crystal)
+                    {
+                        Box(BlockRegistry.LumenQuartzCluster, 6, 3.5f, 6, 4, 4.5f, 4, emission);
+                        Box(BlockRegistry.LumenLamp, 7, 2.15f, 7, 2, 1.35f, 2, emission);
+                        Box(BlockRegistry.LumenLamp, 7, 8, 7, 2, 1.5f, 2, emission);
+                        Box(brass, 5.75f, 5.4f, 5.75f, 4.5f, .55f, 4.5f);
+                    }
+                    else
+                    {
+                        // Independent transparent panes use the existing glass submesh.
+                        // Omit them from single-material holograms so the wick stays visible.
+                        if (glass != null)
+                            for (int side = 0; side < 6; ++side)
+                                if (side != TopFaceIndex && side != BottomFaceIndex)
+                                    BoxFace(new Vector3(4.8f, 2.15f, 4.8f), new Vector3(6.4f, 7.35f, 6.4f),
+                                        side, new Rect(0, 0, 1, 1), 0, pane: true);
+                        Box(iron, 6.5f, 2.15f, 6.5f, 3, 1.1f, 3);
+                        if (emission > 0)
+                        {
+                            // The same four-sided taper as a wick crown, bending at the tip.
+                            // Sample just the hot part of the tile, never a miniature torch image.
+                            var fire = BlockVisualAtlas.GetTileRect(BlockRegistry.Glowwick);
+                            Rim(.64f, 3.25f, 1.23f, 4.45f, Window(fire, .31f, .66f, .38f, .27f), .988f);
+                            Rim(1.23f, 4.45f, .68f, 6.1f, Window(fire, .37f, .77f, .25f, .16f), .988f);
+                            Rim(.68f, 6.1f, .04f, 8.23f, Window(fire, .33f, .61f, .31f, .14f), .988f, .52f);
+                        }
+                    }
+                    Box(id, 4, 9.5f, 4, 8, 1, 8);
+                    Box(id, 5.25f, 10.5f, 5.25f, 5.5f, 1, 5.5f);
+                    Box(brass, 5, 11.5f, 7.5f, .75f, 3.5f, 1);
+                    Box(brass, 10.25f, 11.5f, 7.5f, .75f, 3.5f, 1);
+                    Box(id, 5, 15, 7.25f, 6, 1, 1.5f);
+                }
+
+                float scale = LightSources.Get(id).Height / (lamp ? 1f : .75f);
+                bool ceiling = support.Y == 1;
+                bool wall = support.X != 0 || support.Z != 0;
+                float bottom = LightBottom(id, support);
+                var axis = new Vector3(support.X, 0, support.Z);
+                var anchor = origin + new Vector3(.5f, 0, .5f);
+                var center = anchor + axis * WallLightOffset + Vector3.up * bottom;
+                for (int i = first; i < positions.Count; i += 4)
+                {
+                    float across = fixedLumen ? .56f : lamp ? scale : .32f;
+                    if (!lamp)
+                    {
+                        float minY = float.MaxValue;
+                        for (int j = 0; j < 4; ++j) minY = Mathf.Min(minY, positions[i + j].y - origin.y);
+                        if (minY >= 8.5f / 16f) across = .26f;
+                    }
+                    for (int k = i; k < i + 4; ++k)
+                        positions[k] = center + Vector3.Scale(positions[k] - anchor, new Vector3(across, scale, across));
+                }
+
+                if (wall)
+                {
+                    // Backplate on the supporting face, arm to the bail or shaft.
+                    float y = bottom * 16 + (lamp ? 15.5f : 3f) * scale;
+                    if (support.X != 0)
+                    {
+                        Box(iron, support.X > 0 ? 15.5f : 0, y - 1.5f, 7, .5f, 3, 2);
+                        Box(iron, support.X > 0 ? 13 : .5f, y - .25f, 7.75f, 2.5f, .5f, .5f);
+                    }
+                    else
+                    {
+                        Box(iron, 7, y - 1.5f, support.Z > 0 ? 15.5f : 0, 2, 3, .5f);
+                        Box(iron, 7.75f, y - .25f, support.Z > 0 ? 13 : .5f, .5f, .5f, 2.5f);
+                    }
+                }
+                else if (ceiling)
+                {
+                    if (lamp) Box(iron, 7.5f, 15.4f, 7.5f, 1, .6f, 1);
+                    else
+                    {
+                        Box(iron, 7.5f, 7.5f, 10, 1, 8.5f, 1);
+                        Box(iron, 7.6f, 7, 8, .8f, .75f, 3);
+                    }
+                }
+                return (positions.Count - first) / 4;
+            }
+
             void Mount(BlockId id, BlockPosition support, BlockId metal)
             {
                 bool lantern = id == BlockRegistry.LumenLamp;
@@ -299,7 +409,7 @@ namespace Blockiverse.Gameplay
                     TopFaceIndex, Window(wrap, .32f, .635f, .36f, .355f), emission * .62f);
             }
 
-            void Rim(float outer, float y0, float inner, float y1, Rect uv, float emission)
+            void Rim(float outer, float y0, float inner, float y1, Rect uv, float emission, float tip = 0)
             {
                 var tint = light;
                 tint.b = emission;
@@ -312,7 +422,7 @@ namespace Blockiverse.Gameplay
                         int corner = (side + (k == 1 || k == 2 ? 1 : 0)) & 3;
                         Vector3 p = FaceVertices[TopFaceIndex, corner] * 2 - Vector3.one;
                         float radius = k < 2 ? outer : inner;
-                        positions.Add(origin + new Vector3(8 + p.x * radius, k < 2 ? y0 : y1, 8 + p.z * radius) / 16f);
+                        positions.Add(origin + new Vector3(8 + p.x * radius + (k < 2 ? 0 : tip), k < 2 ? y0 : y1, 8 + p.z * radius) / 16f);
                         texCoords.Add(TileCorner(band, k == 1 ? 3 : k == 3 ? 1 : k));
                         colors.Add(tint);
                     }
@@ -474,7 +584,7 @@ namespace Blockiverse.Gameplay
                 }
             }
 
-            void BoxFace(Vector3 offset, Vector3 size, int side, Rect uv, float emission, int grain = -1)
+            void BoxFace(Vector3 offset, Vector3 size, int side, Rect uv, float emission, int grain = -1, bool pane = false)
             {
                 var tint = light;
                 tint.b = emission;
@@ -491,7 +601,7 @@ namespace Blockiverse.Gameplay
                     else texCoords.Add(TileCorner(uv, k));
                     colors.Add(tint);
                 }
-                Quad(start);
+                Quad(start, pane ? glass : indices);
             }
 
             static readonly Vector2[] Octagon =
@@ -545,8 +655,9 @@ namespace Blockiverse.Gameplay
                 colors.Add(light);
             }
 
-            void Quad(int start)
+            void Quad(int start, List<int> destination = null)
             {
+                var indices = destination ?? this.indices;
                 indices.Add(start);
                 indices.Add(start + 1);
                 indices.Add(start + 2);

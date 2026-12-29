@@ -46,7 +46,8 @@ namespace Blockiverse.Networking
         ToggleDoor,
         CollectItem,
         StationChooseRecipe,
-        SurfacePath
+        SurfacePath,
+        Refuel
     }
 
     public enum SurvivalCommandFailureReason
@@ -871,7 +872,7 @@ namespace Blockiverse.Networking
             LocalToolHandTracked = tracked;
             OtherHandTracked = otherTracked;
             localCreativeLight = CurrentMode == PlayerModeState.Creative &&
-                (creativeSelection == BlockRegistry.Glowwick || creativeSelection == BlockRegistry.LumenLamp)
+                LightSources.Get(creativeSelection).Portable
                 ? BlockRegistry.Default.Get(creativeSelection).CanonicalId : null;
         }
 
@@ -1012,12 +1013,14 @@ namespace Blockiverse.Networking
 
         // Fresh solo and hosted worlds share the same isolation boundary. None of these
         // inventories, loose stacks, stations or visits belongs to the next world.
-        public void ResetForNewWorld()
+        public void ResetForNewWorld() => ResetForNewWorld(false);
+
+        public void ResetForNewWorld(bool personalEverlight)
         {
             if (IsActiveClientOnly())
                 return;
 
-            RestorePopulation(null);
+            RestorePopulation(personalEverlight ? new Npc.NpcSave { everlightPerPlayer = true } : null);
             swings.Clear();
             BindProfile(Guid.NewGuid());
             ClearContainerViews();

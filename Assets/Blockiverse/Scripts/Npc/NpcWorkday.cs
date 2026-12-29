@@ -53,7 +53,6 @@ namespace Blockiverse.Npc
             BlockPosition V(int x, int z) => Offset(village, x, 0, z);
             BlockPosition M(int x, int z) => Offset(market, x, 0, z);
             BlockPosition Y(int x, int z) => Offset(yard, x, 0, z);
-            BlockPosition C(int x, int z) => Offset(camp, x, 0, z);
             // Pier work is measured from the pier; the harbour's lots mirror Mossroot's.
             BlockPosition L(int x, int z) => Offset(landing, x, 0, z);
             BlockPosition R(int x, int z) => Offset(reedwater, x, 0, z);
@@ -61,7 +60,7 @@ namespace Blockiverse.Npc
             {
                 var bed = a.kind switch
                 {
-                    K.Lamptender => C(0, 2),
+                    K.Lamptender => a.Home,
                     K.Caretaker => V(-5, 6), K.Baker => V(-6, -6), K.Pondkeeper => R(6, -6),
                     K.Porter => M(-10, -10), K.Netmender => M(9, 10), K.Artisan => M(11, 10),
                     K.Archivist => Y(1, 1), K.Mason => Y(-2, -2), _ => Y(-1, -2)
@@ -97,10 +96,8 @@ namespace Blockiverse.Npc
                     return opening || closing || Wet ? new Duty(V(-6, -6), V(-7, -6)) :
                         phase < .3f ? new Duty(V(-6, -3), V(-6, 0)) : new Duty(V(-5, 0), V(-5, -1));
                 case K.Lamptender:
-                    // The wall lamp is inspected only during WorkshopShift.
-                    // Look out over the path during the break that follows.
-                    return opening || closing || Wet ? new Duty(C(3, -3), C(1, -4)) :
-                        side > 0 ? new Duty(C(1, 2), C(2, 3)) : new Duty(C(-2, 0), C(-2, -1));
+                    // Each tender stays in their own town between maintenance rounds.
+                    return new Duty(a.Home, Offset(a.Home, -1, 0, side));
                 case K.Artisan:
                     return opening || closing ? new Duty(M(10, 10), M(9, 10)) :
                         new Duty(M(7 + side, 0), M(7, 1));

@@ -96,11 +96,13 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Actors.Count(a => a.kind.Named()), Is.EqualTo(NpcCatalog.PeopleCount));
             var workers = sim.Actors.Where(a => a.kind.Worker()).ToArray();
             Assert.That(workers.Select(a => a.kind).Distinct().Count(), Is.EqualTo(10));
-            Assert.That(workers.Length, Is.EqualTo(10));
+            Assert.That(workers.Length, Is.EqualTo(9 + sites.Towns.Count()));
+            Assert.That(workers.Where(a => a.kind == NpcKind.Lamptender).Select(a => sites.NearestTown(a.Home)),
+                Is.EquivalentTo(sites.Towns.Select(t => t.Id)));
             foreach (var site in new[] { village, market, kiln })
             {
                 var local = workers.Where(a => Distance2(a.Home, site) <= 14 * 14).ToArray();
-                Assert.That(local.Length, Is.InRange(2, 3), site.ToString());
+                Assert.That(local.Length, Is.InRange(3, 4), site.ToString());
                 Assert.That(local.Select(a => a.variant).Distinct().Count(), Is.EqualTo(local.Length));
             }
             Assert.That(sim.Cellar, Is.EqualTo(cellar));
@@ -352,6 +354,81 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Save().IsValid(world.Bounds), Is.True);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void EverlightReservesOnLastStoryAndSurvivesReloadAndTransfer(bool personal)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(192, 128, 192, 16, 6401);
+            var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            var world = preset.GenerateNewWorld();
+            NpcSimulation Restore(NpcSave data) => new NpcSimulation(world, BlockRegistry.Default,
+                preset.Sites, settings.SpawnPosition, new Daylight(), data);
+            var sim = Restore(new NpcSave { everlightPerPlayer = personal });
+            var bag = new Inventory();
+            sim.Advance(0, .30f, new[] { new NpcPlayer("first", settings.SpawnPosition, bag) });
+            NpcActor Nell() => sim.Actors.Single(a => a.kind == NpcKind.Nell);
+            NpcResult Ask(string key, Inventory pack, NpcRequest action = NpcRequest.Everlight) =>
+                sim.Request(new NpcPlayer(key, Nell().Feet, pack), Nell().id, action);
+            void Finish(string key, Inventory pack)
+            {
+                var p = sim.Profile(key);
+                p.accepted = p.objectives = NpcProfile.StoryMask;
+                p.completed = p.accepted & ~(1 << (int)NpcQuest.Sundown);
+                Assert.That(Ask(key, pack).Accepted, Is.False);
+                Assert.That(Ask(key, pack, NpcRequest.Quest).Accepted, Is.True);
+                Assert.That(p.AwardPending, Is.True);
+                var rows = new System.Collections.Generic.List<NpcMenuItem>();
+                NpcMenu.Resident(NpcKind.Nell, p, false, false, default, rows);
+                Assert.That(rows.Count(row => row.Request == NpcRequest.Everlight), Is.EqualTo(1));
+            }
+            var second = new Inventory();
+            Finish("first", bag);
+            Finish("second", second);
+            var saved = sim.Save();
+            Assert.That(saved.everlightPerPlayer, Is.EqualTo(personal));
+            Assert.That(saved.TryValidate(world.Bounds, out var reason), Is.True, reason);
+            sim = Restore(saved.Copy());
+            Assert.That(Ask("second", second).InventoryChanged, Is.True);
+            Assert.That(second.CountOf(personal ? ItemId.EverlightLantern : ItemId.LumenLamp), Is.EqualTo(1));
+            Assert.That(Ask("second", second).Accepted, Is.False);
+
+            var full = new Inventory(slotCount: 1, hotbarSlotCount: 1);
+            full.SetSlot(0, new ItemStack(ItemId.GrainBundle, 1));
+            Assert.That(Ask("first", full).Accepted, Is.False);
+            Assert.That(Ask("first", bag).InventoryChanged, Is.True);
+            Assert.That(Ask("first", bag).Accepted, Is.False);
+            Assert.That(sim.Forget("first"), Is.False);
+            Assert.That(bag.Remove(ItemId.EverlightLantern, 1), Is.True);
+            Assert.That(sim.CanMountEverlight("first"), Is.True);
+            var mount = Offset(Nell().Feet, 2, 2, 0);
+            world.SetBlock(mount, BlockRegistry.EverlightLantern);
+            sim.RecordEverlightMount("first", mount, true);
+            sim = Restore(sim.Save());
+            Assert.That(sim.CanRetrieveEverlight("second", mount), Is.EqualTo(!personal));
+            Assert.That(sim.CanRetrieveEverlight("first", mount), Is.True);
+            Assert.That(sim.CanMountEverlight("first"), Is.False);
+
+            // A loaded mount prevents recovery. A confirmed missing mount can be recovered once.
+            sim.SharedEverlightExists = () => false;
+            Assert.That(Ask("first", bag, NpcRequest.Talk).Accepted, Is.True);
+            Assert.That(Ask("first", bag).Accepted, Is.False);
+            world.SetBlock(mount, BlockRegistry.Air);
+            Assert.That(Ask("first", bag, NpcRequest.Talk).Accepted, Is.True);
+            Assert.That(Ask("first", bag).InventoryChanged, Is.True);
+            Assert.That(Ask("first", bag).Accepted, Is.False);
+            Assert.That(bag.CountOf(ItemId.EverlightLantern), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void EverlightSharedDropCannotExpire()
+        {
+            var ground = new GroundItemStore();
+            Assert.That(ground.TrySpawn(new ItemStack(ItemId.EverlightLantern, 1), 1, 3, 4, 0, "owner", out _), Is.True);
+            Assert.That(ground.TrySpawn(new ItemStack(ItemId.LumenLamp, 1), 2, 3, 4, 0, "owner", out _), Is.True);
+            Assert.That(ground.RemoveExpired(GroundItemStore.DespawnTicks + 1), Is.EqualTo(1));
+            Assert.That(ground.Items.Single().Stack.ItemId, Is.EqualTo(ItemId.EverlightLantern));
+        }
+
         [Test]
         public void SurveyRescueAndGardenStoriesWorkAcrossDawnAndReload()
         {
@@ -373,7 +450,7 @@ namespace Blockiverse.Tests.EditMode
             void Ask(NpcActor actor, NpcRequest action = NpcRequest.Quest, bool accepted = true)
             {
                 var result = sim.Request(new NpcPlayer(key, actor.Feet, bag), actor.id, action);
-                Assert.That(result.Accepted, Is.EqualTo(accepted), $"{actor.kind} {action} – {result.Text}");
+                Assert.That(result.Accepted, Is.EqualTo(accepted), $"{actor.kind} {action} â€“ {result.Text}");
             }
             void LightTrail(BlockPosition origin, NpcQuest quest)
             {
@@ -403,7 +480,7 @@ namespace Blockiverse.Tests.EditMode
             bag.Add(new ItemStack(ItemId.LumenCrystal, 1));
             Ask(Resident(NpcKind.Clara));
             Assert.That(bag.CountOf(ItemId.GlassShard), Is.Zero);
-            Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(2));
+            Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(1));
 
             LightTrail(sim.Kiln, NpcQuest.Rescue);
             Visit(sim.Kiln, .4f);
@@ -437,7 +514,7 @@ namespace Blockiverse.Tests.EditMode
             Visit(village, .5f);
             Ask(della, NpcRequest.Together);
             Ask(della, NpcRequest.Together);
-            Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(6));
+            Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(2));
             Assert.That(sim.Profile(key).Feelings(NpcKind.Della).Standing, Is.EqualTo(Bond.CloseFriend));
             Assert.That(sim.Profile(key).Feelings(NpcKind.Clara).Standing, Is.EqualTo(Bond.CloseFriend));
             Assert.That(sim.Profile("neighbor").Done(NpcQuest.Lanterns), Is.False);

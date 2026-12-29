@@ -76,10 +76,10 @@ namespace Blockiverse.Tests.EditMode
                 return new NpcPlayer(id, point, new Inventory());
             }).ToArray();
             var staff = sim.Actors.Where(a => a.kind.Worker() || a.kind.Named()).ToArray();
-            Assert.That(staff.Length, Is.EqualTo(20));
+            Assert.That(staff.Length, Is.EqualTo(19 + sites.Towns.Count()));
             Assert.That(world.GetChangedBlocks().Count(c => c.NewBlock == B.WoodenBed), Is.GreaterThanOrEqualTo(staff.Length));
             foreach (var person in staff)
-                Assert.That(Job(person.kind).stock.Length, Is.Positive, person.kind.ToString());
+                Assert.That(person.Copy().workshop.stock.Length, Is.Positive, person.kind.ToString());
             Assert.That(Count(Job(K.Kate), I.BronzeStriker), Is.EqualTo(1));
             Assert.That(Count(Job(K.Kate), I.BronzeGuard), Is.EqualTo(1));
             Run(2400);
@@ -93,7 +93,7 @@ namespace Blockiverse.Tests.EditMode
             Run(3000, .4f);
             foreach (var person in staff)
                 if (person.kind != K.Kate)
-                    Assert.That(Job(person.kind).completed, Is.Positive, person.kind.ToString());
+                    Assert.That(sim.Actors.Single(a => a.id == person.id).Copy().workshop.completed, Is.Positive, person.kind.ToString());
             Assert.That(Count(Job(K.Mason), I.CutstoneBlock), Is.Positive);
             Assert.That(Count(Job(K.Artisan), I.ToolRack), Is.Positive);
             Assert.That(Count(Job(K.Netmender), I.NetFloat), Is.Positive);
@@ -129,17 +129,17 @@ namespace Blockiverse.Tests.EditMode
             {
                 var kind = person.kind;
                 if (kind == K.Kate) continue;
-                Assert.That(waiting.Count(k => k == kind), Is.EqualTo(1), kind.ToString());
-                Assert.That(Job(kind).completed, Is.Zero, kind.ToString());
+                Assert.That(waiting.Count(k => k == kind), Is.EqualTo(kind == K.Lamptender ? sites.Towns.Count() : 1), kind.ToString());
+                Assert.That(person.Copy().workshop.completed, Is.Zero, kind.ToString());
                 if (kind.Worker()) Assert.That(fallback, Does.Contain(kind));
             }
             Assert.That(Count(Job(K.Clara), I.Embercoal), Is.EqualTo(6));
-            Assert.That(waiting.Count, Is.EqualTo(19));
+            Assert.That(waiting.Count, Is.EqualTo(18 + sites.Towns.Count()));
             sim.StationInUse = null;
             Run(3000, .32f);
             Assert.That(resumed.Count, Is.EqualTo(19), string.Join(", ", waiting.Except(resumed)));
-            foreach (var kind in resumed)
-                Assert.That(Job(kind).completed, Is.EqualTo(1), kind.ToString());
+            foreach (var person in sim.Actors.Where(a => resumed.Contains(a.kind)))
+                Assert.That(person.Copy().workshop.completed, Is.EqualTo(1), person.kind.ToString());
         }
 
         [Test]

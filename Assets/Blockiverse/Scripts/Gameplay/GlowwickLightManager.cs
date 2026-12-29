@@ -8,6 +8,10 @@ namespace Blockiverse.Gameplay
     [DefaultExecutionOrder(120)] // after local and remote hand poses
     public sealed partial class GlowwickLightManager : MonoBehaviour
     {
+        static readonly BlockPosition[] FittingOffsets =
+        {
+            new(-1,0,0), new(1,0,0), new(0,-1,0), new(0,1,0), new(0,0,-1), new(0,0,1)
+        };
         static readonly Unity.Profiling.ProfilerMarker ReselectMarker = new("Blockiverse.Lighting.SelectEmitters");
         // Realtime punctual-light budget. Quest fills additional lights per object, so this caps
         // total scene cost; the slots are spent on the emitters NEAREST the viewer.
@@ -18,17 +22,6 @@ namespace Blockiverse.Gameplay
         // 12 slices (two casters) pack onto a 4x4 grid at 256 px per face. A second caster therefore
         // buys no resolution at all while costing another full six-slice shadow sweep.
         public const int MaxShadowCastingLights = 1;
-
-        // The ruleset's block-light propagation (voxel_world_environment_effects.md §5.3) is
-        // `next = light - 1 - attenuation`, so a level-L source reaches L blocks through open air.
-        // One block is one Unity unit, so range in world units IS the emissive level.
-        const float MinimumLightRange = 4.0f;
-
-        // Peak intensity at the canonical maximum emissive level of 15 (spark_flare). Intensity is
-        // proportional to level so the canonical ladder staropal 5 < lumen_quartz 7 < glowwick 9 <
-        // emberflow 10 < campfire 12 < lumen_lamp 14 < spark_flare 15 reads as brightness.
-        const float MaxEmitterIntensity = 2.5f;
-        const float MaxEmissiveLevel = 15.0f;
 
         // Re-pick which emitters own the light slots once the viewer has moved this far, so
         // walking toward a distant torch hands it a slot before it comes into view.
@@ -49,6 +42,7 @@ namespace Blockiverse.Gameplay
 
         VoxelWorld world;
         VoxelEmitterIndex emitterIndex;
+        VoxelWorldRenderer modelRenderer;
         bool ownsIndex;
         BlockRegistry blockRegistry;
         BlockiverseAudioCuePlayer audioCuePlayer;
@@ -78,11 +72,38 @@ namespace Blockiverse.Gameplay
             return new Vector3(position.X, position.Y, position.Z) + VoxelLightSampler.EmitterLightOffset;
         }
 
-        public static float GetLightRange(int emissiveLight) =>
-            Mathf.Max(MinimumLightRange, emissiveLight);
+        public static float GetLightRange(BlockId source) => LightSources.Get(source).Radius;
 
-        public static float GetLightIntensity(int emissiveLight) =>
-            MaxEmitterIntensity * (emissiveLight / MaxEmissiveLevel);
+        // Invert the shader's soft shoulder once for each spectral tint. Match the
+        // incremental linear luminance on a white card facing the source at 1 m.
+        // Calibrate against clear noon direct sunlight, excluding the ambient probe.
+        static readonly Dictionary<(int percent, int radius, Color tint), float> calibrated = new();
+        public static float GetLightIntensity(BlockId source) =>
+            CalibratedIntensity(LightSources.Get(source), LightColorForBlock(source));
+
+        public static float CalibratedIntensity(LightSourceDefinition profile, Color tint)
+        {
+            if (profile.Level == 0) return 0;
+            var key = (profile.Percent, profile.Radius, tint);
+            if (calibrated.TryGetValue(key, out float cached)) return cached;
+            var noon = LightingCycleEvaluator.DaySunColor.linear;
+            float target = profile.Brightness * LightingCycleEvaluator.DaySunIntensity * Luma(noon);
+            Color rgb = tint.linear;
+            float edge = 1f - 1f / Mathf.Pow(profile.Radius, 4);
+            float lo = 0, hi = 8;
+            for (int n = 0; n < 16; ++n)
+            {
+                float mid = (lo + hi) * .5f;
+                Color c = rgb * (mid * edge * edge);
+                if (Luma(new Color(Compress(c.r), Compress(c.g), Compress(c.b))) < target)
+                    lo = mid;
+                else hi = mid;
+            }
+            return calibrated[key] = (lo + hi) * .5f;
+
+            static float Luma(Color c) => c.r * .2126f + c.g * .7152f + c.b * .0722f;
+            static float Compress(float x) => x / (1f + .5f * x);
+        }
 
         public void Configure(VoxelWorld voxelWorld, BlockRegistry blockRegistry, Camera headCamera = null,
             VoxelEmitterIndex sharedEmitters = null)
@@ -93,6 +114,7 @@ namespace Blockiverse.Gameplay
                 throw new ArgumentNullException(nameof(blockRegistry));
             UnbindWorld();
             world = voxelWorld;
+            modelRenderer = GetComponent<VoxelWorldRenderer>();
             this.blockRegistry = blockRegistry;
             emitterIndex = sharedEmitters;
             ownsIndex = sharedEmitters == null;
@@ -170,6 +192,7 @@ namespace Blockiverse.Gameplay
         {
             if (world == null || !bound) return;
             UnloadColumn(chunkX, chunkZ);
+            stakesCurrent = false;
             if (ownsIndex) emitterIndex.LoadColumn(chunkX, chunkZ);
             int x0 = chunkX * 16, z0 = chunkZ * 16;
             emitterIndex.CollectInRange(new BlockPosition(x0, 0, z0),
@@ -203,6 +226,27 @@ namespace Blockiverse.Gameplay
         void OnBlockChanged(BlockChange change)
         {
             if (ownsIndex) emitterIndex.ApplyChange(change);
+            if (nextStakes.Count != 0)
+            {
+                var above = change.Position + new BlockPosition(0, 1, 0);
+                if (nextStakes.Contains(change.Position) || nextStakes.Contains(above))
+                    stakesCurrent = false;
+                if (stakes.Contains(change.Position) && !OpenStakeCell(change.NewBlock))
+                    RemoveLight(change.Position);
+                if (stakes.Contains(above) && !blockRegistry.Get(change.NewBlock).IsSolid)
+                    RemoveLight(above);
+            }
+            // Reposition active fittings if an adjacent face changes their support.
+            // Only six potential neighbours, independent of the source radius.
+            if (change.PreviousBlock != change.NewBlock && lightsByPosition.Count != 0)
+            {
+                foreach (var side in FittingOffsets)
+                {
+                    var p = change.Position + side;
+                    if (lightsByPosition.TryGetValue(p, out var fixture) && world.Contains(p) &&
+                        LightSources.IsFixture(world.GetBlock(p))) AssignLight(p, fixture);
+                }
+            }
             if (VoxelEmitterIndex.ChangesWickBelow(world, change, out BlockPosition wick))
             {
                 if (FluidBlocks.IsFluid(change.NewBlock)) RemoveLight(wick);
@@ -210,9 +254,9 @@ namespace Blockiverse.Gameplay
             }
 
             bool wasEmitter = IsLightEmitter(change.PreviousBlock, blockRegistry) &&
-                !VoxelEmitterIndex.WickUnderFluid(world, change.Position, change.PreviousBlock);
+                VoxelEmitterIndex.Active(world, change.Position, change.PreviousBlock, change.PreviousState);
             bool isEmitter = IsLightEmitter(change.NewBlock, blockRegistry) &&
-                !VoxelEmitterIndex.WickUnderFluid(world, change.Position, change.NewBlock);
+                VoxelEmitterIndex.Active(world, change.Position, change.NewBlock, change.NewState);
             if (wasEmitter && isEmitter)
             {
                 // A source turning into flowing Emberflow still owns the same slot.
@@ -373,6 +417,13 @@ namespace Blockiverse.Gameplay
             BlockId id = world.GetBlock(cell);
             float height = id == BlockRegistry.Campfire ? .17f : id == BlockRegistry.Glowwick ? .77f :
                 id == BlockRegistry.SparkFlare ? .82f : FlameOffset.y;
+            if (id == BlockRegistry.Glowwick && modelRenderer != null && modelRenderer.GroveModels)
+            {
+                var support = ChunkMeshBuilder.LightSupport(world, blockRegistry, cell, id);
+                height = ChunkMeshBuilder.LightBottom(BlockRegistry.Glowwick, support) + HeldItemGeometry.GroveTorchLength + .02f;
+                const float offset = ChunkMeshBuilder.WallLightOffset;
+                return new Vector3(cell.X + .5f + support.X * offset, cell.Y + height, cell.Z + .5f + support.Z * offset);
+            }
             return new Vector3(cell.X + .5f, cell.Y + height, cell.Z + .5f);
         }
 
@@ -395,6 +446,11 @@ namespace Blockiverse.Gameplay
             var key = Cell(position);
             if (!emitters.TryGetValue(key, out var bucket) || !bucket.Remove(position))
                 return;
+            if (stakes.Remove(position))
+            {
+                SetStakeVisible(position, false);
+                stakesCurrent = false;
+            }
             ActiveEmitterCount--;
             if (bucket.Count == 0)
                 emitters.Remove(key);
@@ -409,6 +465,7 @@ namespace Blockiverse.Gameplay
 
         void ClearLights()
         {
+            ClearStakes();
             ClearCarriers();
             DestroyLight(CarriedLight);
             CarriedLight = null;
@@ -535,8 +592,9 @@ namespace Blockiverse.Gameplay
 
         Light AssignLight(BlockPosition position, Light light = null)
         {
+            bool stake = stakes.Contains(position);
             if (!blockRegistry.TryGet(world.GetBlock(position), out BlockDefinition definition) ||
-                definition.EmissiveLight <= 0)
+                !stake && definition.EmissiveLight <= 0)
             {
                 DestroyLight(light);
                 return null;
@@ -556,11 +614,14 @@ namespace Blockiverse.Gameplay
                 light.renderMode = LightRenderMode.ForcePixel;
             }
 
-            light.transform.position = GetLightPosition(position);
-            light.shadowNearPlane = .6f;
-            light.range = GetLightRange(definition.EmissiveLight);
-            light.intensity = GetLightIntensity(definition.EmissiveLight);
-            light.color = LightColorForBlock(definition.Id);
+            light.transform.position = stake ? GetLightPosition(position) :
+                new Vector3(position.X, position.Y, position.Z) +
+                VoxelLightSampler.EmitterOffset(world, blockRegistry, position, definition.Id);
+            light.shadowNearPlane = !stake && LightSources.IsFixture(definition.Id) ? .09f : .6f;
+            var profile = stake ? LightSources.Stake : LightSources.Get(definition.Id);
+            light.color = LightColorForBlock(stake ? BlockRegistry.Air : definition.Id);
+            light.range = profile.Radius;
+            light.intensity = CalibratedIntensity(profile, light.color);
 
             lightsByPosition[position] = light;
             return light;
@@ -590,6 +651,7 @@ namespace Blockiverse.Gameplay
 
         public static Color LightColorForBlock(BlockId block)
         {
+            if (block == BlockRegistry.EverlightLantern) return new Color(.78f, .98f, 1f);
             if (block == BlockRegistry.LumenLamp)
                 return new Color(0.74f, 0.94f, 1.0f);
             if (block == BlockRegistry.SparkFlare)

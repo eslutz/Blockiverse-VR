@@ -12,7 +12,8 @@ namespace Blockiverse.Survival
         UnknownBlock,
         NoHarvestRule,
         InsufficientTool,
-        InventoryFull
+        InventoryFull,
+        KeeperFixture
     }
 
     public readonly struct BlockHarvestResult
@@ -269,7 +270,7 @@ namespace Blockiverse.Survival
             if (!harvestRules.TryGet(result.BlockId, out BlockHarvestRule rule))
                 return Array.Empty<ItemStack>();
 
-            return rule.Table != null ? RollDrops(rule, result.UsedTool) : new[] { rule.Drop };
+            return rule.Table != null ? RollDrops(rule, result.UsedTool) : new[] { result.Drop };
         }
 
         BlockHarvestResult ApplyHarvestToInventory(
@@ -294,7 +295,7 @@ namespace Blockiverse.Survival
 
             world.SetBlock(position, BlockRegistry.Air);
 
-            if (equippedSlotIndex >= 0 && equippedItem.Durability > 0)
+            if (equippedSlotIndex >= 0 && equippedItem.Durability > 0 && equippedItem.ItemId != ItemId.Lantern)
                 ApplyDurabilityCost(inventory, equippedSlotIndex, equippedItem, ComputeDurabilityCost(result, equippedItem));
 
             return result;
@@ -334,7 +335,7 @@ namespace Blockiverse.Survival
                     groundItems.Spawn(remainder, dropX, dropY, dropZ, worldTick, droppedByPlayerId);
             }
 
-            if (equippedSlotIndex >= 0 && equippedItem.Durability > 0)
+            if (equippedSlotIndex >= 0 && equippedItem.Durability > 0 && equippedItem.ItemId != ItemId.Lantern)
                 ApplyDurabilityCost(inventory, equippedSlotIndex, equippedItem, ComputeDurabilityCost(result, equippedItem));
 
             return result;
@@ -450,6 +451,23 @@ namespace Blockiverse.Survival
             return MiningFormula.DurabilityCost(category, harvestTierMin, correctTool, sufficientTier);
         }
 
+        // Only installations from the settlement plan are protected. A player
+        // can recover their own Lumen and its mount normally.
+        static bool KeeperFixture(VoxelWorld world, BlockPosition p, BlockId block)
+        {
+            bool Fixed(BlockPosition at) => world.Contains(at) &&
+                world.GetBlock(at) == BlockRegistry.LumenLamp &&
+                (world.GetBlockState(at) & LightSources.Generated) != 0;
+
+            if (block == BlockRegistry.LumenLamp) return Fixed(p);
+            if (block == BlockRegistry.BranchwoodLog && Fixed(p + new BlockPosition(0, 1, 0))) return true;
+            if (block == BlockRegistry.CutstoneBlock && Fixed(p + new BlockPosition(0, 2, 0))) return true;
+            // Lodge facades vary with the settlement seed. Post fixtures always
+            // have a log beneath them and never claim neighbouring player blocks.
+            var mount = p + new BlockPosition(0, 0, -1);
+            return Fixed(mount) && world.GetBlock(mount + new BlockPosition(0, -1, 0)) != BlockRegistry.BranchwoodLog;
+        }
+
         public BlockHarvestResult TryPreviewHarvest(
             VoxelWorld world,
             Inventory inventory,
@@ -467,6 +485,8 @@ namespace Blockiverse.Survival
                 return BlockHarvestResult.Failure(BlockHarvestFailureReason.OutOfBounds);
 
             BlockId blockId = world.GetBlock(position);
+            if (KeeperFixture(world, position, blockId))
+                return BlockHarvestResult.Failure(BlockHarvestFailureReason.KeeperFixture, blockId);
             if (blockId == BlockRegistry.Air)
                 return BlockHarvestResult.Failure(BlockHarvestFailureReason.AirBlock, blockId);
 
@@ -495,6 +515,9 @@ namespace Blockiverse.Survival
             if (!allowDrops)
                 return BlockHarvestResult.SuccessNoDrops(rule, usedTool, toolTier);
 
+            if (blockId == BlockRegistry.Lantern)
+                return BlockHarvestResult.Success(rule,
+                    rule.Drop.WithDurability(LanternFuel.PortableState(world.GetBlockState(position))), usedTool, toolTier);
             return BlockHarvestResult.Success(rule, usedTool, toolTier);
         }
 

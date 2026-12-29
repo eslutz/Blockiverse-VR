@@ -98,6 +98,9 @@ namespace Blockiverse.Voxel
 
         static long ColumnKey(int cx, int cz) => (long)cx << 32 | (uint)cz;
         // Sparse and derived. No scan of the world when a resident changes shifts.
+        readonly HashSet<BlockPosition> lanterns = new();
+        public HashSet<BlockPosition>.Enumerator Lanterns() => lanterns.GetEnumerator();
+
         readonly HashSet<BlockPosition> restPlaces = new();
         public HashSet<BlockPosition>.Enumerator RestPlaces() => restPlaces.GetEnumerator();
         static bool RestPlace(BlockId id) => Furniture.IsSeat(id) || id == BlockRegistry.Bedroll || id == BlockRegistry.WoodenBed;
@@ -326,12 +329,15 @@ namespace Blockiverse.Voxel
                 var chunk = column[cy];
                 if (chunk == null) continue;
                 bool any = false;
-                for (int i = 0; i < chunk.Count; i++) any |= RestPlace(chunk.Palette[i]);
+                for (int i = 0; i < chunk.Count; i++) any |= RestPlace(chunk.Palette[i]) || chunk.Palette[i] == BlockRegistry.Lantern;
                 if (!any) continue;
                 for (int local = 0; local < CellsPerChunk; local++)
                 {
-                    if (!RestPlace(chunk.Get(local))) continue;
-                    restPlaces.Add(new BlockPosition(x0 + (local & Mask), (cy << Shift) + (local >> (2 * Shift)), z0 + (local >> Shift & Mask)));
+                    var block = chunk.Get(local);
+                    if (!RestPlace(block) && block != BlockRegistry.Lantern) continue;
+                    var at = new BlockPosition(x0 + (local & Mask), (cy << Shift) + (local >> (2 * Shift)), z0 + (local >> Shift & Mask));
+                    if (block == BlockRegistry.Lantern) lanterns.Add(at);
+                    else restPlaces.Add(at);
                 }
             }
         }
@@ -358,6 +364,7 @@ namespace Blockiverse.Voxel
             frontier.Remove(key);
             lastKey = long.MinValue;
             ContentStamp++;
+            lanterns.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
             restPlaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
             return true;
         }
@@ -385,6 +392,7 @@ namespace Blockiverse.Voxel
                 chunk ??= new Chunk(BlockRegistry.Air);
                 if (chunk.Readers > 0) chunk = chunk.Copy();
                 chunk.Set(local, change.NewBlock);
+                if (change.NewBlock == BlockRegistry.Lantern) lanterns.Add(p); else lanterns.Remove(p);
                 if (RestPlace(change.NewBlock)) restPlaces.Add(p); else restPlaces.Remove(p);
                 applied++;
             }
@@ -496,8 +504,9 @@ namespace Blockiverse.Voxel
             }
             else
             {
-                blockStates[position] = state;
-                Index(statesByColumn, position, true);
+                // Ongoing burn updates do not change column membership.
+                if (blockStates.TryAdd(position, state)) Index(statesByColumn, position, true);
+                else blockStates[position] = state;
             }
         }
 
@@ -582,6 +591,8 @@ namespace Blockiverse.Voxel
             else if (chunk.Readers > 0) store[index] = chunk = chunk.Copy();
             chunk.Set(local, block);
             ContentStamp++;
+            if (previous == BlockRegistry.Lantern) lanterns.Remove(position);
+            if (block == BlockRegistry.Lantern) lanterns.Add(position);
             if (RestPlace(previous)) restPlaces.Remove(position);
             if (RestPlace(block)) restPlaces.Add(position);
 

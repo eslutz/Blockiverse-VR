@@ -18,4 +18,4 @@ See [Sunmetal Bar](../crafting-materials/sunmetal_bar.md) for field notes.
 
 ## Used to make
 
-[Lumen Lamp](../crafting/lumen_lamp.md).
+[Lumen Lantern](../crafting/lumen_lamp.md).

@@ -74,6 +74,7 @@ namespace Blockiverse.Tests.PlayMode
                 foreach (var (item, curl, block) in new[] {
                     ("branchwood_log", .70f, true), ("flint_pickaxe", .84f, false),
                     ("berry_cluster", .61f, false), ("lumen_lamp", .90f, false),
+                    ("lantern", .90f, false), ("everlight_lantern", .90f, false),
                     ("glowwick", .90f, false), ("", 0f, false) })
                 foreach (bool isLeft in new[] { true, false })
                 {

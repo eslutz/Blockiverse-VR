@@ -17,6 +17,7 @@
 - [Copperroot Seed](copperroot_seed.md)
 - [Crown Bladderweed Pod](crown_bladderweed_pod.md)
 - [Embercoal](embercoal.md)
+- [Everlight Lantern](everlight_lantern.md)
 - [Freshwater Bucket](freshwater_bucket.md)
 - [Glassleaf Eelgrass Leaf](glassleaf_eelgrass_leaf.md)
 - [Goldcap Seed](goldcap_seed.md)

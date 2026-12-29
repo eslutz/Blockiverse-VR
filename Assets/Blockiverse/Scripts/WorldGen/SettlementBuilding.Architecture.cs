@@ -48,13 +48,15 @@ namespace Blockiverse.WorldGen
             for (int z = 1; z <= 5; z++)
             for (int y = 4; y <= 6; y++)
                 if (z <= 2 || z == 5 || y == 6)
-                    Put(0, y, z, z == 2 && y == 6 ? B.LumenLamp : B.WorkPlank);
+                    Put(0, y, z, B.WorkPlank);
+            // Keep the partition continuous. The lamp occupies the room on its west side.
+            Put(-1, 6, 2, B.Lantern);
             Put(-half + 1, 4, 1, B.WoodenBed);
             Put(-half + 1, 4, 2, B.WoodenBedFoot);
             Put(-half + 1, 4, 5, B.Table);
             Put(-half + 2, 4, 5, B.Stool);
-            // The front lintel is inside the garden lantern quest radius.
-            Put(0, 2, Depth - 1, B.LumenLamp);
+            // Mount one cell inside the rear wall, clear of the two-high doorway.
+            Put(0, 2, Depth - 2, B.Lantern);
             if (inn)
             {
                 Put(1, 4, 1, B.WoodenBed);
@@ -67,8 +69,8 @@ namespace Blockiverse.WorldGen
                 Put(-4, -4, 3, B.Shelf);
                 Put(-3, -4, 5, B.ReedBasket);
                 Put(-2, -4, 5, B.PantryJar);
-                Put(0, -2, 0, B.LumenLamp);
-                Put(0, -2, 6, B.LumenLamp);
+                Put(0, -2, 1, B.Lantern);
+                Put(0, -2, Depth - 2, B.Lantern);
             }
 
             for (int step = 0; step <= 4; step++)
@@ -146,12 +148,11 @@ namespace Blockiverse.WorldGen
                 void Put(int y, BlockId block) => world.SetBlock(p + new BlockPosition(0, y, 0), block);
 
                 // Remove the original gable and close the new one right
-                // up to its roof. Keep the lamps on the center beams.
+                // up to its roof before mounting the lamps.
                 for (int y = top; y <= 5; y++)
                 {
                     if (y == roof) Put(y, lodge && variant == 0 ? B.WorkPlank : B.DarkSlate);
                     else if (wall && y < roof) Put(y, panel);
-                    else if (y == 3 && house && dx == 0 && dz == 0) Put(y, B.LumenLamp);
                     else Put(y, B.Air);
                 }
                 if (!inside) continue;
@@ -159,8 +160,11 @@ namespace Blockiverse.WorldGen
                 if (!wall)
                 {
                     // Clear old walls under the eave and obsolete awning posts.
-                    Put(2, lodge && x == 4 && z == 5 ? B.LumenLamp : B.Air);
-                    if (Kind == Structure.Inn) Put(3, dx == 0 && dz == 0 ? B.LumenLamp : B.Air);
+                    // Attach to the inner wall, clear of the furniture below and
+                    // independent of the roof height. BuildLevels adds the inn lights.
+                    bool lamp = (house && x == 2 || lodge && x == 4) && z == Depth - 2;
+                    Put(2, lamp ? B.Lantern : B.Air);
+                    if (Kind == Structure.Inn) Put(3, B.Air);
                     continue;
                 }
 
@@ -173,13 +177,17 @@ namespace Blockiverse.WorldGen
                 for (int y = 0; y < top; y++)
                 {
                     if (door && y < 2) continue;
-                    if (lodge && x == 7 && z == 0 && y == 2) Put(y, B.LumenLamp);
-                    else if (post) Put(y, y == 0 && variant != 0 ? sill : trim);
+                    if (post) Put(y, y == 0 && variant != 0 ? sill : trim);
                     else if ((y == 1 && window) || (y == 3 && door)) Put(y, B.ClearpaneGlass);
                     else if (y == 2 && (door || variant == 2)) Put(y, trim);
                     else Put(y, y == 0 && variant == 1 ? sill : panel);
                 }
             }
+
+            // The lamptender works outside. Never replace the lintel or put a
+            // lamp above the dining seats. Use her actual job location.
+            if (lodge)
+                world.SetBlock(SettlementFurnishings.CampLamp.At(origin), B.LumenLamp);
 
             // Project a timber rain hood over the entry without a post in
             // the street. The wider lodge can cover its whole dining side.

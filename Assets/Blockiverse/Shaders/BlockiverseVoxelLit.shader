@@ -321,6 +321,16 @@ Shader "Blockiverse/Voxel Lit"
                 output.positionWS = positionInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normalWS);
                 output.color = input.color;
+                // Lantern wick tag is 252/255 in the existing vertex colour stream.
+                // Shimmer only the flame. The glass, room and gameplay light stay steady.
+                #if !defined(_BLOCKIVERSE_WATER) && !defined(_BLOCKIVERSE_DISTANT)
+                    UNITY_BRANCH
+                    if (abs(input.color.b - .988h) < .002h)
+                    {
+                        float phase = _Time.y * 9.0 + dot(positionInputs.positionWS.xz, float2(.81, .57));
+                        output.color.b = .85h + .10h * sin(phase) + .05h * sin(2.37 * phase);
+                    }
+                #endif
                 output.fogCoord.x = ComputeFogFactor(positionInputs.positionCS.z);
                 // Match the horizontal disc of streamed columns in both eyes. Only terrain
                 // materials opt in. Other users of the atlas keep their regular weather fog.
@@ -658,12 +668,12 @@ Shader "Blockiverse/Voxel Lit"
                 // sits only ~0.5-0.9 m from the faces of its own block, so raw attenuation reaches
                 // 1.2-4.0. The URP asset has HDR off, so without this every surface within about a
                 // metre of a glowwick would saturate to flat white. Reinhard keeps the canonical
-                // brightness ladder intact while asymptotically approaching 1.
+                // brightness ladder intact while leaving headroom for bright fixtures on neutral surfaces.
                 // Occlusion is resolved per light inside the loop above -- each light gets its own
                 // shadow map or the baked gate, never both -- so this is scale and range
                 // compression only.
                 additional *= half(_AdditionalLightScale);
-                additional = additional / (half3(1.0h, 1.0h, 1.0h) + additional);
+                additional = additional / (half3(1.0h, 1.0h, 1.0h) + .5h * additional);
 
                 lighting += additional;
 

@@ -11,13 +11,7 @@ namespace Blockiverse.Npc
     public static class NpcQuestMarkers
     {
         public static BlockPosition Marker(BlockPosition center, NpcQuest quest, int index) =>
-            // Two front sills and the back window. Keep the entrance and
-            // the two market walks clear, including after the lamps are lit.
-            quest == NpcQuest.Windows ? Offset(center, index == 0 ? -2 : 2, 0, index == 2 ? 8 : 0) :
-            quest == NpcQuest.Passage ? Offset(center, 0, 0, 3 * (index - 1)) :
-            quest == NpcQuest.Lanterns ? Offset(center, 5 * (index - 1), 0, 3) :
-            quest == NpcQuest.Rescue ? Offset(center, -4 + index * 4, 0, 4) :
-            Offset(center, -4 + index * 4, 0, -3);
+            WorldSites.LightMarker(center, HasLightPath(quest) ? Destination(quest) : WorldSites.Shelter, index);
 
         public static string Destination(NpcQuest quest) => quest switch
         {
@@ -53,7 +47,10 @@ namespace Blockiverse.Npc
                 var at = Offset(marker, x, y, z);
                 if (!world.Contains(at) || !world.HasBlockChange(at)) continue;
                 var b = world.GetBlock(at);
-                if (b != BlockRegistry.Glowwick && b != BlockRegistry.LumenLamp &&
+                int state = world.GetBlockState(at);
+                if (LightSources.IsFixture(b) && (state & LightSources.Generated) != 0) continue;
+                if (b == BlockRegistry.Lantern && LanternFuel.IsEmpty(state)) continue;
+                if (!LightSources.IsFixture(b) &&
                     b != BlockRegistry.Campfire && b != BlockRegistry.SparkFlare) continue;
                 if (b == BlockRegistry.Glowwick && at.Y + 1 < world.Bounds.Height &&
                     FluidBlocks.IsFluid(world.GetBlock(Offset(at, 0, 1, 0)))) continue;

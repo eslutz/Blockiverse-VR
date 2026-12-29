@@ -18,16 +18,28 @@ namespace Blockiverse.Gameplay
         // Grip space only. The same mesh is used by world drops and inventory previews.
         const float PalmBlockWidth = .066f;
         public const float TorchLength = .42f;
-        public const float LanternHeight = .34f;
-        public const float LanternHandleHeight = LanternHeight * (7.5f / 16f);
+        public const float LanternHeight = .32f;
+        public static readonly float GroveTorchLength = LightSources.Torch.Height;
+        const float TorchGripOffset = .22f;
+        public const float GroveLanternHeight = LanternHeight;
+        public const float LanternHandleHeight = GroveLanternHeight * (7.5f / 16f);
+        public static float HandleOffset(bool grove) => grove ? LanternHandleHeight : LanternHeight * (7.5f / 16f);
 
         // The same centred 14 cm mesh also serves drops. Only the object in the
         // grip receives the physical size, so stacked pickups remain compact.
-        public static float GripScale(BlockId id) => id == BlockRegistry.Glowwick
-            ? TorchLength / BlockWidth : id == BlockRegistry.LumenLamp ? LanternHeight / BlockWidth : 1f;
+        public static float GripScale(BlockId id, bool grove = true) => id == BlockRegistry.Glowwick
+            ? (grove ? GroveTorchLength : TorchLength) / BlockWidth
+            : LightSources.Get(id).Portable ? LanternHeight / BlockWidth : 1f;
 
-        public static Vector3 LightSocket(Transform model, BlockId id) =>
-            model.TransformPoint(Vector3.up * BlockWidth * (id == BlockRegistry.Glowwick ? .5f : -2.5f / 16f));
+        public static Vector3 LightSocket(Transform model, BlockId id)
+        {
+            // Match MultiplayerSurvivalSync.TryObserve. The model's up axis
+            // follows grip forward on a torch and world up on a hanging lamp.
+            // Recover the grip before applying the pack-independent offset.
+            float handle = id == BlockRegistry.Glowwick ? -TorchGripOffset : 7.5f / 16f;
+            Vector3 grip = model.TransformPoint(Vector3.up * (BlockWidth * handle));
+            return grip + model.up * LightSources.GripOffset(id);
+        }
         // Voxel Lit uses vertex blue for self illumination. Keep a small, local
         // readability floor on the handheld mesh without lighting the world around it.
         public const float HandheldLight = 0.12f;
@@ -66,19 +78,21 @@ namespace Blockiverse.Gameplay
         {
             block = false;
             if (string.IsNullOrEmpty(id) || !ItemRegistry.Default.TryGetByCanonicalId(id, out var item)) return 0;
-            if (id is "lumen_lamp" or "glowwick") return .9f;
+            // Fixed fixtures can be held as construction items. They use a
+            // narrow grip even though only portable fixtures cast light.
+            if (item.BlockId.HasValue && LightSources.IsFixture(item.BlockId.Value)) return .9f;
             block = UsesBlockGeometry(item);
             return block ? .70f : ConsumableEffects.IsFood(item.Id) ? .61f : .84f;
         }
 
-        public static Grip GripFor(string id, bool left, Bounds bounds, bool prefab, float artworkScale = 1f)
+        public static Grip GripFor(string id, bool left, Bounds bounds, bool prefab, float artworkScale = 1f, bool grove = true)
         {
             if (prefab) return new Grip(default, default, ToolGripRotation(id), 1f);
             if (id == "glowwick")
-                return new Grip(Vector3.down * (BlockWidth * .22f), default, ToolGripRotation(id), GripScale(BlockRegistry.Glowwick));
-            if (id == "lumen_lamp")
-                return new Grip(Vector3.up * (LanternHandleHeight / GripScale(BlockRegistry.LumenLamp)), default,
-                    Quaternion.identity, GripScale(BlockRegistry.LumenLamp));
+                return new Grip(Vector3.down * (BlockWidth * TorchGripOffset), default, ToolGripRotation(id), GripScale(BlockRegistry.Glowwick, grove));
+            if (id is "lantern" or "everlight_lantern")
+                return new Grip(Vector3.up * (BlockWidth * 7.5f / 16f), default,
+                    Quaternion.identity, GripScale(BlockRegistry.Lantern, grove));
 
             ItemRegistry.Default.TryGetByCanonicalId(id, out var item);
             bool block = item != null && UsesBlockGeometry(item);
@@ -121,16 +135,18 @@ namespace Blockiverse.Gameplay
             return mask;
         }
 
-        internal static Mesh BuildBlock(BlockId id, out bool cutout, bool wetWick = false)
+        internal static Mesh BuildBlock(BlockId id, out bool cutout, bool wetWick = false, bool grove = true, bool empty = false)
         {
             var world = new VoxelWorld(new WorldBounds(4, 4, 4), 4, 1);
             world.ApplyPlayerEdit(new BlockChange(new BlockPosition(1, 1, 1), BlockRegistry.Air, id), false);
+            if (empty && id == BlockRegistry.Lantern)
+                world.SetBlockState(new BlockPosition(1, 1, 1), LanternFuel.Capacity);
             // Reuse the placed torch's unlit vertex colors and charred wrapping.
             // Water is emitted in a separate mesh, which we discard below.
             if (wetWick && id == BlockRegistry.Glowwick)
                 world.SetBlock(new BlockPosition(1, 2, 1), BlockRegistry.Freshwater, false);
             ChunkMeshData solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage,
-                combineFixtureVisuals: true);
+                combineFixtureVisuals: true, grovePlants: grove);
             ChunkMeshData data = solid.Vertices.Count != 0 ? solid : foliage;
             cutout = data == foliage || data.CutoutTriangleCount != 0;
             if (data.Vertices.Count == 0)
@@ -141,7 +157,9 @@ namespace Blockiverse.Gameplay
             foreach (Vector3 point in data.Vertices)
                 bounds.Encapsulate(point);
 
-            float scale = BlockWidth / Mathf.Max(0.5f, bounds.size.x, bounds.size.y, bounds.size.z);
+            // The grip and light socket assume the full normalized length for both packs.
+            float scale = BlockWidth / (ChunkMeshBuilder.PortableLight(id) ? bounds.size.y :
+                Mathf.Max(0.5f, bounds.size.x, bounds.size.y, bounds.size.z));
             for (int i = 0; i < data.Vertices.Count; i++)
             {
                 data.Vertices[i] = (data.Vertices[i] - bounds.center) * scale;

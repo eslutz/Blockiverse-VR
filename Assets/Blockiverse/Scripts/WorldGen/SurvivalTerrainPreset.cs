@@ -154,6 +154,7 @@ namespace Blockiverse.WorldGen
             {
                 SpawnVegetation.Populate(world, settings.SpawnPosition, surfaceHeights, biomeMap, SpawnSurface, Sites);
                 SettlementFurnishings.Place(world, Sites);
+                Sites.PlaceLighting(world);
             }
 
             return world;

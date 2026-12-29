@@ -2,6 +2,7 @@ using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.UI.Toolkit;
+using Blockiverse.Voxel;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Role = Blockiverse.Core.BlockiverseControllerRole;
@@ -185,6 +186,7 @@ namespace Blockiverse.UI
                 previous.Tool != aim.Tool || previous.Decision.Trigger != aim.Decision.Trigger || previous.Decision.Grip != aim.Decision.Grip ||
                 previous.Decision.Hint != aim.Decision.Hint || c.SelectedBlock != old.SelectedBlock ||
                 c.Held.ItemId != old.Held.ItemId || c.Actor?.Hp != old.Actor?.Hp ||
+                c.Block == BlockRegistry.Lantern && LanternFuel.Percent(c.GroundState) != LanternFuel.Percent(old.GroundState) ||
                 c.Garden?.Destination != old.Garden?.Destination || c.Garden?.Kind != old.Garden?.Kind ||
                 c.Solid != old.Solid || c.Resting != old.Resting || c.Rest != old.Rest || previous.Pickup != aim.Pickup;
             previous = aim;

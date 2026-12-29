@@ -80,7 +80,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(itemRegistry);
 
-            Assert.That(recipeBook.All.Count, Is.EqualTo(145));
+            Assert.That(recipeBook.All.Count, Is.EqualTo(147));
             AssertRecipe(recipeBook, ItemId.GravelPath, CraftingStation.BuildTable, new ItemStack(ItemId.GravelPath, 4),
                 new ItemStack(ItemId.ShingleGravel, 1));
             AssertRecipe(recipeBook, ItemId.StonePath, CraftingStation.BuildTable, new ItemStack(ItemId.StonePath, 4),
@@ -126,8 +126,18 @@ namespace Blockiverse.Tests.Survival.EditMode
             AssertRecipe(recipeBook, ItemId.EmbercoalBlock, CraftingStation.BuildTable, new ItemStack(ItemId.EmbercoalBlock, 1), new ItemStack(ItemId.Embercoal, 9));
 
             // §9.6 utility.
-            AssertRecipe(recipeBook, ItemId.LumenLamp, CraftingStation.BuildTable, new ItemStack(ItemId.LumenLamp, 2),
-                new ItemStack(ItemId.LumenCrystal, 1), new ItemStack(ItemId.GlassShard, 2), new ItemStack(ItemId.SunmetalBar, 1));
+            AssertRecipe(recipeBook, ItemId.Lantern, CraftingStation.BuildTable,
+                new ItemStack(ItemId.Lantern, 1).WithDurability(Blockiverse.Voxel.LanternFuel.StarterState),
+                new ItemStack(ItemId.RosycopperBar, 1), new ItemStack(ItemId.GlassShard, 2), new ItemStack(ItemId.Glowwick, 1));
+            AssertRecipe(recipeBook, ItemId.LanternOil, CraftingStation.BuildTable, new ItemStack(ItemId.LanternOil, 1),
+                new ItemStack(ItemId.LoomflaxSeed, 2), new ItemStack(ItemId.ResinKnot, 1));
+            AssertRecipe(recipeBook, ItemId.LumenLamp, CraftingStation.BuildTable, new ItemStack(ItemId.LumenLamp, 1),
+                new ItemStack(ItemId.LumenCrystal, 3), new ItemStack(ItemId.ClearpaneGlass, 2),
+                new ItemStack(ItemId.SunmetalBar, 2), new ItemStack(ItemId.StaropalShard, 1));
+            AssertRecipe(recipeBook, ItemId.WaterproofStakeLamp, CraftingStation.BuildTable, new ItemStack(ItemId.WaterproofStakeLamp, 1),
+                new ItemStack(ItemId.Lantern, 1), new ItemStack(ItemId.ResinKnot, 1),
+                new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1));
+            Assert.That(recipeBook.TryGetByOutput(ItemId.EverlightLantern, out _), Is.False);
             AssertRecipe(recipeBook, ItemId.FieldBandage, CraftingStation.PrepBoard, new ItemStack(ItemId.FieldBandage, 2),
                 new ItemStack(ItemId.ReedFiber, 4), new ItemStack(ItemId.ResinKnot, 1));
             AssertRecipe(recipeBook, ItemId.TrailRation, CraftingStation.PrepBoard, new ItemStack(ItemId.TrailRation, 2),

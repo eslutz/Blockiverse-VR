@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
+using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
@@ -510,20 +512,55 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void EmitterLightRangeAndIntensityFollowCanonicalEmissiveLevels()
+        public void EmitterRangeAndBrightnessAreIndependentOfSourceLevel()
         {
-            // 5.3 propagates block light one level per block, and one block is one Unity unit,
-            // so a level-9 glowwick must actually reach nine blocks.
-            Assert.That(GlowwickLightManager.GetLightRange(9), Is.EqualTo(9.0f).Within(0.001f));
-            Assert.That(GlowwickLightManager.GetLightRange(14), Is.EqualTo(14.0f).Within(0.001f));
+            Assert.That(GlowwickLightManager.GetLightRange(BlockRegistry.Glowwick), Is.EqualTo(8f));
+            Assert.That(GlowwickLightManager.GetLightRange(BlockRegistry.LumenLamp), Is.EqualTo(20f));
+            Assert.That(GlowwickLightManager.GetLightRange(BlockRegistry.Lantern), Is.EqualTo(12f));
+            Assert.That(GlowwickLightManager.GetLightRange(BlockRegistry.Campfire), Is.EqualTo(10f));
+            Assert.That(GlowwickLightManager.GetLightIntensity(BlockRegistry.SparkFlare),
+                Is.GreaterThan(GlowwickLightManager.GetLightIntensity(BlockRegistry.Glowwick)));
+            Assert.That(GlowwickLightManager.GetLightIntensity(BlockRegistry.Campfire),
+                Is.GreaterThan(GlowwickLightManager.GetLightIntensity(BlockRegistry.Lantern)));
+        }
 
-            // Brightness has to preserve the canonical ladder rather than compress it.
-            Assert.That(
-                GlowwickLightManager.GetLightIntensity(15),
-                Is.GreaterThan(GlowwickLightManager.GetLightIntensity(9)));
-            Assert.That(
-                GlowwickLightManager.GetLightIntensity(9) / GlowwickLightManager.GetLightIntensity(15),
-                Is.EqualTo(9.0f / 15.0f).Within(0.001f));
+        [Test]
+        public void GardenStakesShareThePunctualBudgetAndBakeWithoutChangingTheVoxel()
+        {
+            var registry = BlockRegistry.Default;
+            var world = new VoxelWorld(new WorldBounds(48, 32, 48), 16, 42);
+            var cell = new BlockPosition(3, 3, 3);
+            var floor = new BlockPosition(3, 2, 3);
+            world.SetBlock(floor, BlockRegistry.WorkPlank);
+            world.SetBlock(cell, BlockRegistry.Freshwater);
+            for (int x = 0; x < 30; x++)
+                world.SetBlock(new BlockPosition(x, 26, 42), BlockRegistry.Glowwick);
+            var index = new VoxelEmitterIndex(world, registry);
+            var host = new GameObject("Stake lighting");
+            try
+            {
+                var lights = host.AddComponent<GlowwickLightManager>();
+                lights.Configure(world, registry, sharedEmitters: index);
+                var view = new GardenView(floor, GardenKind.WaterproofStakeLamp, GardenCatalog.Mature, 1, 0, 0);
+                lights.RefreshStakes(7, new[] { view });
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Freshwater));
+                Assert.That(lights.TryGetLight(cell, out var light));
+                Assert.That(light.range, Is.EqualTo(LightSources.Stake.Radius));
+                Assert.That(light.intensity, Is.EqualTo(GlowwickLightManager.CalibratedIntensity(
+                    LightSources.Stake, GlowwickLightManager.LightColorForBlock(BlockRegistry.Air))).Within(.001f));
+                Assert.That(lights.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
+                Assert.That(index.Count, Is.EqualTo(30));
+                var scratch = new List<BlockPosition>();
+                Assert.That(index.AppendVisualStakes(cell, cell, scratch), Is.EqualTo(1));
+                var probe = new BlockPosition(5, 3, 3);
+                Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, probe, default, scratch,
+                    out float pool, 1), Is.EqualTo(1f));
+                Assert.That(pool, Is.Positive);
+                lights.RefreshStakes(8, System.Array.Empty<GardenView>());
+                Assert.That(lights.IsTrackingEmitter(cell), Is.False);
+                Assert.That(index.VisualStakeCount, Is.Zero);
+            }
+            finally { Object.DestroyImmediate(host); }
         }
 
         [Test]
@@ -863,9 +900,10 @@ namespace Blockiverse.Tests.EditMode
             var emitters = new List<BlockPosition> { new(0, 1, 1) };
             var up = new BlockPosition(0, 1, 0);
 
-            // A level-9 glowwick reaches 9 blocks (+1 margin so the bake never cuts inside the
-            // realtime light's own falloff); clear sight all the way but 20 blocks is simply too far.
-            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(8, 1, 1), up, emitters), Is.EqualTo(1.0f));
+            // The face seven blocks along is inside the eight-block radius.
+            // The one at eight is just outside, accounting for the height of the wick.
+            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(7, 1, 1), up, emitters), Is.EqualTo(1f));
+            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(8, 1, 1), up, emitters), Is.Zero);
             Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(20, 1, 1), up, emitters), Is.EqualTo(0.0f));
         }
 
@@ -967,7 +1005,7 @@ namespace Blockiverse.Tests.EditMode
             float lit = VoxelLightSampler.SampleAirLight(world, registry, air);
 
             Assert.That(lit, Is.GreaterThan(unlit));
-            Assert.That(lit, Is.GreaterThanOrEqualTo(registry.Get(BlockRegistry.LumenLamp).EmissiveLight / 15.0f));
+            Assert.That(lit, Is.EqualTo(1f));
 
             var cover = new BlockPosition(4, 5, 5);
             world.SetBlock(cover, BlockRegistry.Freshwater);
@@ -975,7 +1013,7 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(new BlockPosition(4, 4, 5), BlockRegistry.Glowwick);
             Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(unlit));
             world.SetBlock(cover, BlockRegistry.Air);
-            Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(9f / 15f));
+            Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(8f / 15f));
         }
 
         [Test]
@@ -1004,9 +1042,9 @@ namespace Blockiverse.Tests.EditMode
             registry.TryGet(BlockRegistry.StaropalGeode,      out BlockDefinition staropal);
             registry.TryGet(BlockRegistry.Graystone,          out BlockDefinition graystone);
 
-            Assert.That(glowwick.EmissiveLight,   Is.EqualTo(9));
+            Assert.That(glowwick.EmissiveLight,   Is.EqualTo(8));
             Assert.That(campfire.EmissiveLight,   Is.EqualTo(12));
-            Assert.That(lumenLamp.EmissiveLight,  Is.EqualTo(14));
+            Assert.That(lumenLamp.EmissiveLight,  Is.EqualTo(18));
             Assert.That(sparkFlare.EmissiveLight, Is.EqualTo(15));
 
             // Natural cave light (voxel_world_environment_effects.md §5.3). These shipped at 0 for a

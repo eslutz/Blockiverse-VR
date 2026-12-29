@@ -118,8 +118,8 @@ namespace Blockiverse.Voxel
             if (string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException("Block names must be non-empty.", nameof(name));
 
-            if (emissiveLight < 0 || emissiveLight > 15)
-                throw new ArgumentOutOfRangeException(nameof(emissiveLight), "Emissive light must be 0â€“15.");
+            if (emissiveLight < 0 || emissiveLight > LightSources.Maximum)
+                throw new ArgumentOutOfRangeException(nameof(emissiveLight), "Emissive light must be 0 to 30.");
 
             if (harvestTierMin < 0)
                 throw new ArgumentOutOfRangeException(nameof(harvestTierMin), "Harvest tier min must be non-negative.");
@@ -372,6 +372,8 @@ namespace Blockiverse.Voxel
         public static readonly BlockId WoodenStairs = new(111);
         public static readonly BlockId CutstoneStairs = new(112);
 
+        public static readonly BlockId Lantern = new(113);
+        public static readonly BlockId EverlightLantern = new(114);
         public static int SnowDepth(BlockId block) =>
             block == SnowDust ? 1 : block == SnowCover ? 2 : block == SnowDrift ? 3 : 0;
 
@@ -394,12 +396,12 @@ namespace Blockiverse.Voxel
             // interior faces instead of a hollow shell.
             registry.Register(new BlockDefinition(Leafmoss,            "leafmoss",           "Leafmoss",             BlockCategory.Organic,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.CutoutCube, occludesFaces: false, decaysWithoutSupport: true, lightTransmission: 0.45f));
             // Natural cave light, emissive 7 (voxel_world_environment_effects.md Â§5.3, voxel_survival_ruleset.md Â§12.1).
-            registry.Register(new BlockDefinition(LumenQuartzCluster,  "lumen_quartz_cluster","Lumen Quartz Cluster", BlockCategory.Resource, isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,   harvestTierMin: 3, emissiveLight: 7));
+            registry.Register(new BlockDefinition(LumenQuartzCluster,  "lumen_quartz_cluster","Lumen Quartz Cluster", BlockCategory.Resource, isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,   harvestTierMin: 3, emissiveLight: LightSources.Quartz.Level));
             registry.Register(new BlockDefinition(EmbercoalSeam,       "embercoal_seam",     "Embercoal Seam",       BlockCategory.Resource, isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,   harvestTierMin: 2));
             registry.Register(new BlockDefinition(RosycopperBloom,     "rosycopper_bloom",   "Rosycopper Bloom",     BlockCategory.Resource, isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,   harvestTierMin: 2));
             registry.Register(new BlockDefinition(RustcoreOre,         "rustcore_ore",       "Rustcore Ore",         BlockCategory.Resource, isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,   harvestTierMin: 3));
             registry.Register(new BlockDefinition(BuildTable,          "build_table",        "Build Table",          BlockCategory.Station,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
-            registry.Register(new BlockDefinition(Glowwick,            "glowwick",           "Glowwick",             BlockCategory.Crafted,  isSolid: false, isRenderable: true,  emissiveLight: 9));
+            registry.Register(new BlockDefinition(Glowwick,            "glowwick",           "Glowwick",             BlockCategory.Crafted,  isSolid: false, isRenderable: true,  emissiveLight: LightSources.Torch.Level));
             registry.Register(new BlockDefinition(StorageCrate,        "storage_crate",      "Storage Crate",        BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(PondBasket, "pond_basket", "Pond Basket", BlockCategory.Crafted, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(ReedBasket,          "reed_basket",        "Reed Basket",          BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft, occludesFaces: false, blocksLight: false));
@@ -477,18 +479,20 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(GrainStalk,       "grain_stalk",       "Grain Stalk",       BlockCategory.Organic,  isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(UmbraliteNode,    "umbralite_node",    "Umbralite Node",    BlockCategory.Resource, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 5));
             // Faint natural deep light, emissive 5 (Â§5.3 / Â§12.1).
-            registry.Register(new BlockDefinition(StaropalGeode,    "staropal_geode",    "Staropal Geode",    BlockCategory.Resource, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 6, emissiveLight: 5));
+            registry.Register(new BlockDefinition(StaropalGeode,    "staropal_geode",    "Staropal Geode",    BlockCategory.Resource, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 6, emissiveLight: LightSources.Staropal.Level));
 
             // â”€â”€ Additional canonical stations (atlas tiles generated) â”€â”€â”€â”€â”€â”€â”€â”€
-            registry.Register(new BlockDefinition(Campfire,     "campfire",      "Campfire",      BlockCategory.Station, isSolid: false, isRenderable: true, emissiveLight: 12));
+            registry.Register(new BlockDefinition(Campfire,     "campfire",      "Campfire",      BlockCategory.Station, isSolid: false, isRenderable: true, emissiveLight: LightSources.Fire.Level));
             registry.Register(new BlockDefinition(ClayKiln,     "clay_kiln",     "Clay Kiln",     BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(BellowsForge, "bellows_forge", "Bellows Forge", BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(PrepBoard,    "prep_board",    "Prep Board",    BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(MendBench,    "mend_bench",    "Mend Bench",    BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
 
             // â”€â”€ Light-emitting crafted blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            registry.Register(new BlockDefinition(LumenLamp,  "lumen_lamp",   "Lumen Lamp",  BlockCategory.Crafted, isSolid: true,  isRenderable: true, emissiveLight: 14, occludesFaces: false, blocksLight: false));
-            registry.Register(new BlockDefinition(SparkFlare, "spark_flare",  "Spark Flare", BlockCategory.Crafted, isSolid: false, isRenderable: true, emissiveLight: 15));
+            registry.Register(new BlockDefinition(Lantern, "lantern", "Lantern", BlockCategory.Crafted, isSolid: false, isRenderable: true, emissiveLight: LightSources.Lantern.Level, occludesFaces: false, blocksLight: false));
+            registry.Register(new BlockDefinition(EverlightLantern, "everlight_lantern", "Everlight Lantern", BlockCategory.Crafted, isSolid: false, isRenderable: true, emissiveLight: LightSources.Everlight.Level, occludesFaces: false, blocksLight: false));
+            registry.Register(new BlockDefinition(LumenLamp,  "lumen_lamp",   "Lumen Lantern",  BlockCategory.Crafted, isSolid: true,  isRenderable: true, emissiveLight: LightSources.Lumen.Level, occludesFaces: false, blocksLight: false));
+            registry.Register(new BlockDefinition(SparkFlare, "spark_flare",  "Spark Flare", BlockCategory.Crafted, isSolid: false, isRenderable: true, emissiveLight: LightSources.Flare.Level));
 
             // â”€â”€ Farming / tilling blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(TendedSoil,     "tended_soil",    "Tended Soil",    BlockCategory.Terrain, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Soft));
@@ -516,10 +520,10 @@ namespace Blockiverse.Voxel
             // permanent; flow cells are spread/retracted by the flow simulation. Emberflow glows.
             registry.Register(new BlockDefinition(Freshwater,     "freshwater",      "Freshwater",      BlockCategory.Fluid, isSolid: false, isRenderable: true));
             registry.Register(new BlockDefinition(Brine,          "brine",           "Brine",           BlockCategory.Fluid, isSolid: false, isRenderable: true));
-            registry.Register(new BlockDefinition(Emberflow,      "emberflow",       "Emberflow",       BlockCategory.Fluid, isSolid: false, isRenderable: true, emissiveLight: 10));
+            registry.Register(new BlockDefinition(Emberflow,      "emberflow",       "Emberflow",       BlockCategory.Fluid, isSolid: false, isRenderable: true, emissiveLight: LightSources.Ember.Level));
             registry.Register(new BlockDefinition(FreshwaterFlow, "freshwater_flow", "Flowing Freshwater", BlockCategory.Fluid, isSolid: false, isRenderable: true));
             registry.Register(new BlockDefinition(BrineFlow,      "brine_flow",      "Flowing Brine",   BlockCategory.Fluid, isSolid: false, isRenderable: true));
-            registry.Register(new BlockDefinition(EmberflowFlow,  "emberflow_flow",  "Flowing Emberflow", BlockCategory.Fluid, isSolid: false, isRenderable: true, emissiveLight: 9));
+            registry.Register(new BlockDefinition(EmberflowFlow,  "emberflow_flow",  "Flowing Emberflow", BlockCategory.Fluid, isSolid: false, isRenderable: true, emissiveLight: LightSources.Flow.Level));
 
             // â”€â”€ Canonical vegetation additions (voxel_biome_vegetation_ruleset Â§4/Â§4a) â”€â”€â”€â”€â”€â”€â”€â”€
             // Cross-quad plants: rendered, walked through, harvested with a Sickle.

@@ -139,9 +139,16 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void ChangingPackKeepsTheWorldAndOnlyQueuesChunksWithFoliage()
+        public void ChangingPackKeepsTheWorldAndOnlyQueuesChunksWithFoliage() => VerifyPackSwitch(false);
+
+        [Test]
+        public void ChangingPackAlsoRebuildsLightFixturesInChunksWithoutFoliage() => VerifyPackSwitch(true);
+
+        static void VerifyPackSwitch(bool includeLamp)
         {
-            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
+            var world = new VoxelWorld(new WorldBounds(includeLamp ? 48 : 32, 16, 16), 16, 6401);
+            if (includeLamp)
+                world.SetBlock(new BlockPosition(38, 1, 3), B.LumenLamp, trackChange: false);
             world.SetBlock(Cell, B.MeadowTuft, trackChange: false);
             world.SetBlock(new BlockPosition(21, 1, 3), B.MeadowTurf, trackChange: false);
             var root = new GameObject("Grove pack switch");
@@ -176,7 +183,7 @@ namespace Blockiverse.Tests.EditMode
                     var next = token == BlockTextureSetIds.Grove ? atlas : enhanced;
                     Assert.That(renderer.RebindAtlas(next, token), Is.True);
                     Assert.That(foliage.sharedMaterial.GetTexture("_BaseMap"), Is.SameAs(next));
-                    Assert.That(renderer.PendingVisualRebuildCount, Is.EqualTo(queued), token);
+                    Assert.That(renderer.PendingVisualRebuildCount, Is.EqualTo(includeLamp ? 2 * queued : queued), token);
                     renderer.RebuildDirty();
                     Assert.That(filter.sharedMesh, Is.SameAs(mesh), token);
                     Assert.That(mesh.vertexCount, Is.EqualTo(vertices), token);

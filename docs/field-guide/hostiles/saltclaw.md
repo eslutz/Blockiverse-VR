@@ -14,7 +14,7 @@ Rakes the surface as a warning, then sweeps one side from a fixed position.
 
 ## Field notes
 
-Use a waterproof Lumen Lamp. Drops Brightsalt.
+Carry a fueled Lantern underwater. Drops Brightsalt.
 
 
 

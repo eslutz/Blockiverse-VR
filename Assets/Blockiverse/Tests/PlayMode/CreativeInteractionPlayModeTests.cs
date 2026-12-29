@@ -545,9 +545,10 @@ namespace Blockiverse.Tests.PlayMode
                 controller.UpdatePreview(bench, Vector3.up);
                 var ghost = filter.sharedMesh;
                 Assert.That(ghost, Is.Not.SameAs(cube));
-                Assert.That(ghost.bounds.size.x, Is.EqualTo(.25f));
+                // The default Grove ghost must match the revised slender mesh.
+                Assert.That(ghost.bounds.size.x, Is.EqualTo(.065f).Within(.0001f));
                 Assert.That(ghost.bounds.min.y, Is.EqualTo(-.5f));
-                Assert.That(ghost.bounds.size.y, Is.EqualTo(.75f));
+                Assert.That(ghost.bounds.size.y, Is.EqualTo(.6f).Within(.0001f));
                 world.SetBlock(bench, BlockRegistry.Air);
                 controller.UpdatePreview(wall, Vector3.left);
                 Assert.That(filter.sharedMesh, Is.SameAs(ghost));
@@ -555,8 +556,15 @@ namespace Blockiverse.Tests.PlayMode
                 world.SetBlock(bench, BlockRegistry.WorkPlank);
                 controller.UpdatePreview(bench, Vector3.up, BlockRegistry.LumenLamp);
                 Assert.That(filter.sharedMesh, Is.SameAs(ghost));
-                Assert.That(ghost.bounds.size.x, Is.EqualTo(.625f));
-                Assert.That(ghost.bounds.size.y, Is.EqualTo(1f));
+                Assert.That(ghost.bounds.size.x, Is.EqualTo(.35f).Within(.0001f));
+                Assert.That(ghost.bounds.size.y, Is.EqualTo(.65f).Within(.0001f));
+                foreach (var lamp in new[] { BlockRegistry.Lantern, BlockRegistry.EverlightLantern })
+                {
+                    controller.UpdatePreview(bench, Vector3.up, lamp);
+                    Assert.That(filter.sharedMesh, Is.SameAs(ghost));
+                    Assert.That(ghost.bounds.size.y, Is.EqualTo(.32f).Within(.0001f));
+                    Assert.That(ghost.bounds.min.y, Is.EqualTo(-.5f).Within(.0001f));
+                }
                 Assert.That(world.GetBlock(preview.CurrentPosition), Is.EqualTo(BlockRegistry.Air));
                 hotbar.SelectNext();
                 controller.UpdatePreview(bench, Vector3.up);

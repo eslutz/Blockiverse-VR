@@ -29,7 +29,8 @@ class EnhancedEnvironmentTests(unittest.TestCase):
             self.assertEqual(image.tobytes(), Image.open(ROOT / tiles.ENHANCED / (name + ".png")).tobytes(), name)
             slots[index] = image
         self.assertEqual(len(slots), 41)  # 39 entries and the two end-grain faces
-        additions = {"pond_basket": 0x61, "wooden_stairs": 0x62, "cutstone_stairs": 0x63}
+        additions = {"pond_basket": 0x61, "wooden_stairs": 0x62, "cutstone_stairs": 0x63,
+                     "lantern": 0x66, "everlight_lantern": 0x67}
         for name, index in additions.items():
             entry = next(row for row in generator["BLOCKS"] if row[0] == name)
             self.assertEqual(entry[1], index)

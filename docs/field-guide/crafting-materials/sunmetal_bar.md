@@ -14,7 +14,7 @@ Smelt Raw Sunmetal with Embercoal.
 
 ## Uses and field notes
 
-Lumen Lamps.
+Lumen Lanterns.
 
 <!-- Game registry -->
 
@@ -22,4 +22,4 @@ Recipe · [Sunmetal Bar](../crafting/sunmetal_bar.md) at Bellows Forge.
 
 ## Used to make
 
-[Lumen Lamp](../crafting/lumen_lamp.md).
+[Lumen Lantern](../crafting/lumen_lamp.md).

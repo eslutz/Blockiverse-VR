@@ -365,21 +365,26 @@ namespace Blockiverse.Tests.EditMode
             AssertSame(want, got, chunk.ToString());
         }
 
-        // The farthest a surface looks: a face inside leaves takes its light four cells out, and a
-        // lamp reaches that cell from fifteen beyond.
-        [Test]
-        public void ALampAtTheEdgeOfTheCopyStillLightsTheLeaves()
+        // The +X leaf face at x=15 samples the first open face at x=19. A
+        // source at x=34 is 15.5 blocks away. Its profile, not the numerical
+        // light level, determines whether the face receives a contribution.
+        [TestCase(33, true, true)]
+        [TestCase(34, true, false)]
+        [TestCase(34, false, true)]
+        [TestCase(42, false, true)]
+        [TestCase(43, false, false)]
+        public void ALampAtTheEdgeOfTheCopyStillLightsTheLeaves(int sourceX, bool flare, bool reaches)
         {
             world = new VoxelWorld(new WorldBounds(64, 32, 32), 16, 5);
             for (int x = 15; x < 19; x++) world.SetBlock(new BlockPosition(x, 8, 8), BlockRegistry.Leafmoss, false);
-            var lamps = Registry.All.Where(d => d.EmissiveLight == 15).ToArray();
-            Assert.That(lamps, Is.Not.Empty);
-            world.SetBlock(new BlockPosition(34, 8, 8), lamps[0].Id, false);
+            var lamp = flare ? BlockRegistry.SparkFlare : BlockRegistry.EverlightLantern;
+            world.SetBlock(new BlockPosition(sourceX, 8, 8), lamp, false);
             Index();
             var chunk = new ChunkCoordinate(0, 0, 0);
             var want = Live(chunk);
-            Assert.That(((Color[])want.Lists.First(l => l.name == "terrain colors").values).Max(c => c.g), Is.GreaterThan(0),
-                "Setup: the lamp must reach a face of this chunk.");
+            var colors = (Color[])want.Lists.First(l => l.name == "terrain colors").values;
+            Assert.That(colors.Max(c => c.g) > 0, Is.EqualTo(reaches),
+                $"Expected radius {LightSources.Get(lamp).Radius} from x={sourceX}.");
             var work = new ChunkMeshWork(world, Registry, sky, emitters);
             work.Take(chunk);
             var got = Run(work);

@@ -19,8 +19,8 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Protocol 13 extends PlaceBlock with stair facing and adds both stair IDs.
-        public const int ApprovalPayloadProtocolVersion = 14;
+        // Protocol 15 adds light IDs, refueling, Everlight world rules and empty-lantern hand flags.
+        public const int ApprovalPayloadProtocolVersion = 15;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";

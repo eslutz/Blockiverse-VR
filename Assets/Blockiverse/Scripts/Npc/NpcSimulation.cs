@@ -85,6 +85,7 @@ namespace Blockiverse.Npc
             cellar = FindCellar();
             if (save == null) return;
             if (!save.IsValid(world.Bounds)) throw new ArgumentException("Invalid NPC snapshot.", nameof(save));
+            EverlightPerPlayer = save.everlightPerPlayer;
             foreach (var plot in save.gardens) Insert(plot.Copy());
             nextId = save.nextId;
             day = save.day;
@@ -117,6 +118,7 @@ namespace Blockiverse.Npc
                 occupied.Add(a.Feet);
             }
             foreach (var p in save.players) profiles.Add(p.key, p.Copy());
+            foreach (var p in profiles.Values) ReserveStoryAward(p);
         }
 
         BlockPosition Site(string id, BlockPosition fallback) => sites.TryFind(id, out var feet) ? feet : fallback;
@@ -148,7 +150,7 @@ namespace Blockiverse.Npc
         {
             var save = new NpcSave
             {
-                gardens = ExportBeds(),
+                gardens = ExportBeds(), everlightPerPlayer = EverlightPerPlayer,
                 actors = new NpcActor[actors.Count], players = new NpcProfile[profiles.Count],
                 nextId = nextId, day = day, phase = phase, nextSpawn = nextSpawn, populated = populated
             };
@@ -200,7 +202,7 @@ namespace Blockiverse.Npc
             NpcProfile oldest = null;
             foreach (var p in profiles.Values)
             {
-                if (FindPlayer(p.key, out _) || IsConnected?.Invoke(p.key) == true) continue;
+                if (p.award != StoryAward.None || FindPlayer(p.key, out _) || IsConnected?.Invoke(p.key) == true) continue;
                 if (oldest == null || p.lastSeenTick < oldest.lastSeenTick ||
                     p.lastSeenTick == oldest.lastSeenTick && string.CompareOrdinal(p.key, oldest.key) < 0)
                     oldest = p;
@@ -215,7 +217,7 @@ namespace Blockiverse.Npc
         // growing with no planter on record.
         public bool Forget(string key)
         {
-            if (key == null || !profiles.TryGetValue(key, out var profile)) return false;
+            if (key == null || !profiles.TryGetValue(key, out var profile) || profile.award != StoryAward.None) return false;
             CancelVisit(profile);
             if (visitor == key) visitor = null;
             profiles.Remove(key);
@@ -378,10 +380,15 @@ namespace Blockiverse.Npc
                 int i = first - turn;
                 if (i < 0) i += actors.Count;
                 var a = actors[i];
-                if (a.kind.Hostile() || now < a.nextDecision) continue;
+                if (a.kind.Hostile()) continue;
+                // When a player comes into view during a distant refill, catch up
+                // before publishing it. Unobserved workers retain their slow cadence.
+                bool refueling = a.kind == NpcKind.Lamptender && a.workVisual != 0;
+                if (now < a.nextDecision && !(refueling && NearAny(a.Feet, NpcCatalog.UnseenRadius))) continue;
                 // ADR 0013: frozen while its frontier column is not loaded; nothing to stand on.
                 if (!world.Contains(a.Feet))
                 {
+                    if (refueling) StopRefueling(a);
                     a.nextDecision = now + 40;
                     continue;
                 }
@@ -405,14 +412,24 @@ namespace Blockiverse.Npc
                     else if (near) Steer(a);
                     continue;
                 }
-                if (!nav.Passable(a.Feet, a.kind.Motion()) && !Relocate(a, a.Feet, 3)) continue;
+                if (!nav.Passable(a.Feet, a.kind.Motion()))
+                {
+                    if (refueling) StopRefueling(a);
+                    if (!Relocate(a, a.Feet, 3)) continue;
+                }
                 if (a.kind.Animal())
                 {
                     Tend(a, near);
                     nav.TryFace(a.Feet, a.kind, a.facing, out a.facing, occupied, a.young,
                         from: now < a.nextMove ? a.lastCell : null);
                 }
-                else Routine(a, near);
+                else
+                {
+                    Routine(a, near);
+                    // Talk, flight or a meal can supersede the workshop entirely.
+                    if (refueling && (a.action != NpcAction.Work || a.activityPlayer != null ||
+                        a.Feet != a.workbench.ServiceStand)) StopRefueling(a);
+                }
             }
             sample.QueuedPaths = roads?.QueueDepth ?? 0;
             return true;
@@ -473,10 +490,17 @@ namespace Blockiverse.Npc
             if (!actor.kind.Named() && !actor.kind.Worker()) return;
             actor.workbench = new NpcWorkshop(actor.kind, day, actor.workshop);
             actor.commute = new NpcNavigation.WalkRoute();
+            if (actor.kind != NpcKind.Lamptender) return;
+            string home = sites.NearestTown(actor.Home);
+            foreach (var district in sites.Towns)
+                if (district.Id == home) actor.workbench.District = district;
+            actor.workbench.NextInspection = now + actor.id * 7 % 100;
         }
 
         void Populate()
         {
+            foreach (var p in sites.StakeFloors)
+                Insert(new GardenPlot { x = p.X, y = p.Y, z = p.Z, kind = GardenKind.WaterproofStakeLamp, stage = GardenCatalog.Mature });
             WildGardens();
             if (!sites.TryFind(WorldSites.Shelter, out _)) return;
             Add(NpcKind.Nell, camp);
@@ -489,7 +513,7 @@ namespace Blockiverse.Npc
             Add(NpcKind.Owen, Offset(inn, -1, 0, 5));
             Add(NpcKind.Tess, landing);
             Add(NpcKind.Ben, harbour ? Offset(landing, 2, 0, -1) : dock);
-            // One post per job. The landing, dock and kiln have their own
+            // The first Lamptender serves Wickkeeper Camp. The landing, dock and kiln have their own
             // duties so the main street is never populated by a row of clones.
             Add(NpcKind.Lamptender, Offset(camp, 3, 0, -3));
             Add(NpcKind.Caretaker, Offset(village, 6, 0, 0));
@@ -501,6 +525,10 @@ namespace Blockiverse.Npc
             Add(NpcKind.Mason, Offset(yard, -2, 0, -1));
             Add(NpcKind.Archivist, Offset(yard, 2, 0, 3));
             Add(NpcKind.Salvager, Offset(yard, 1, 0, -1));
+
+            foreach (var town in sites.Towns)
+                if (town.Id != WorldSites.Shelter)
+                    Add(NpcKind.Lamptender, Offset(WorldSites.KeeperPost(town), 1, -2, 0));
 
             Add(NpcKind.Tuftback, Offset(village, -5, 0, 0), pasture: true);
             Add(NpcKind.Tuftback, Offset(village, -7, 0, 0), pasture: true);
@@ -517,7 +545,7 @@ namespace Blockiverse.Npc
                 {
                     NpcPlayer p = players[i];
                     if (p.Emission <= light) continue;
-                    int value = p.Emission - (int)Math.Ceiling(Math.Sqrt(Distance2(p.Light, cell)));
+                    int value = Math.Min(NpcCatalog.MaxLight, p.Emission - (int)Math.Ceiling(Math.Sqrt(Distance2(p.Light, cell))));
                     if (value > light && nav.Clear(p.Light, cell, true)) light = value;
                 }
             }

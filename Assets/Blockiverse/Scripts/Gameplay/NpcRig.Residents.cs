@@ -133,6 +133,14 @@ namespace Blockiverse.Gameplay
                         Rotate(Joint.RightWrist, 17 * task, -26 * work * gaze, 18 * task);
                     break;
                 case NpcKind.Lamptender:
+                    if (view.Refueling)
+                    {
+                        // Start with the oil can at the hip. The final reach is
+                        // solved against the fixture after the walk pose.
+                        Carry(false, -6 * step, -19, 0);
+                        Free(true, 0, 0, step);
+                        break;
+                    }
                     // The lamp is mounted two cells above the wall base.
                     // Look up, raise the pole and trim the wick with a short
                     // stroke. Idle and blocked actors keep the tool lowered.

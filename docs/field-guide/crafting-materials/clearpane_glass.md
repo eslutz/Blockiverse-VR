@@ -30,4 +30,4 @@ Recipe · [Clearpane Glass](../crafting/clearpane_glass.md) at Clay Kiln.
 
 ## Used to make
 
-[Mirror Pane](../crafting/mirror_pane.md), [Mirror Inlay](../crafting/mirror_inlay.md), [Windglass Inlay](../crafting/windglass_inlay.md).
+[Mirror Pane](../crafting/mirror_pane.md), [Lumen Lantern](../crafting/lumen_lamp.md), [Mirror Inlay](../crafting/mirror_inlay.md), [Windglass Inlay](../crafting/windglass_inlay.md).

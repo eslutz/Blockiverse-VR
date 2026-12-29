@@ -588,7 +588,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(view.RippleCount, Is.EqualTo(2));
 
                 lights.PutAway(model);
-                var lamp = BlockRegistry.LumenLamp;
+                var lamp = BlockRegistry.Lantern;
                 Place(lamp, 5.85f);
                 yield return null;
                 Assert.That(view.RippleCount, Is.EqualTo(2), "Equipping underwater is not a crossing.");

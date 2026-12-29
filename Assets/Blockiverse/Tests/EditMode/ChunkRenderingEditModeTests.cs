@@ -1491,7 +1491,7 @@ namespace Blockiverse.Tests.EditMode
             float lampEmission = mesh.Colors.Max(color => color.b);
             float stoneEmission = mesh.Colors.Min(color => color.b);
 
-            Assert.That(lampEmission, Is.EqualTo(14.0f / 15.0f * .35f).Within(0.001f),
+            Assert.That(lampEmission, Is.EqualTo(.8f * .75f).Within(0.001f),
                 "Lamp faces retain a reduced emission floor while the light keeps full reach.");
             Assert.That(stoneEmission, Is.EqualTo(0.0f).Within(0.0001f));
         }

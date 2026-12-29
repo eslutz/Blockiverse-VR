@@ -240,6 +240,7 @@ namespace Blockiverse.WorldGen
                     stamp.Put(1, 0, -2, B.FiredBrickBlock);
                     stamp.Put(-1, 0, -2, B.FiredBrickBlock);
                     stamp.Cellar();
+                    stamp.Post(-4, 2);
                     sites.Add(WorldSites.SurveyCellar, new BlockPosition(feet.X + 2, feet.Y - 8, feet.Z + 1), 3, true);
                 }
                 else if (name == WorldSites.Shelter)
@@ -252,7 +253,7 @@ namespace Blockiverse.WorldGen
                 else if (name == WorldSites.Reedwater)
                 {
                     stamp.Landing();
-                    stamp.Post(-2, 2);
+                    stamp.Post(-2, -2);
                     for (int x = -8; x <= -4; x++)
                         stamp.Put(x, 0, 2, x % 2 == 0 ? B.WildflowerCluster : B.BranchwoodLog);
                 }
@@ -260,7 +261,7 @@ namespace Blockiverse.WorldGen
                 {
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        stamp.Post(2 * side, -2 * side);
+                        stamp.Post(2 * side, -2);
                         for (int x = 4; x <= 8; x++)
                         {
                             stamp.Put(x * side, -1, -1, B.Rootsoil);
@@ -588,7 +589,7 @@ namespace Blockiverse.WorldGen
             {
                 Put(x, 0, z, B.CutstoneBlock);
                 Put(x, 1, z, B.BranchwoodLog);
-                Put(x, 2, z, B.LumenLamp);
+                Put(x, 2, z, B.Lantern);
             }
 
             public void Awning(int x, int z, BlockId roof)
@@ -599,7 +600,7 @@ namespace Blockiverse.WorldGen
                     if (Math.Abs(i) != 2) continue;
                     for (int h = 0; h < 3; h++) Put(x + i, h, z + 1, B.BranchwoodLog);
                 }
-                Put(x, 2, z + 1, B.LumenLamp);
+                Put(x, 2, z + 1, B.Lantern);
             }
 
             public void Inn()
@@ -625,9 +626,9 @@ namespace Blockiverse.WorldGen
                 Put(WorldSites.InnBedX, 0, WorldSites.InnBedZ, B.Bedroll);
                 Put(2, 0, 10, B.WorkPlank);
                 Put(-2, 0, 10, B.WorkPlank);
-                Put(0, 3, 11, B.LumenLamp);
+                Put(0, 3, 11, B.Lantern);
                 Put(2, 3, 7, B.FiredBrickBlock);
-                Put(2, 2, 7, B.LumenLamp);
+                Put(2, 2, 7, B.Lantern);
             }
 
             public void Landing()
@@ -696,7 +697,7 @@ namespace Blockiverse.WorldGen
                     if (Math.Abs(j) == 2)
                         for (int h = 0; h < rise; h++) Put(x + i, 3 + h, z + j, wall);
                 }
-                Put(x, 3, z, B.LumenLamp);
+                Put(x, 3, z, B.Lantern);
                 Put(x - 1, 0, z, plan.OriginalStation);
                 Put(x + 1, 0, z - door / 2, B.WorkPlank);
             }

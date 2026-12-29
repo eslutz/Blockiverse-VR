@@ -23,7 +23,7 @@ namespace Blockiverse.UI
         Button consume, wear, equipLeft, equipRight, close;
         Button split, drop, less, more, all, cancel, confirm;
         Label amount;
-        enum Edit { None, Move, Split, Drop, Equip }
+        enum Edit { None, Move, Split, Drop, Equip, Refuel }
         Edit editing;
         int quantity, sourceSlot, destination = -1;
         ulong sourceRevision;
@@ -167,6 +167,8 @@ namespace Blockiverse.UI
         string PreviewQuantity(ItemStack stack)
         {
             if (stack.IsEmpty) return string.Empty;
+            if (stack.ItemId == ItemId.Lantern && survivalSync != null)
+                return LanternStatus(stack.Durability);
             if (stack.Durability > 0 && itemRegistry.TryGet(stack.ItemId, out var item) && item.MaxDurability > 0)
                 return UiText.Get("ui.journal.durability", ("current", stack.Durability), ("maximum", item.MaxDurability));
             return UiText.Format("ui.common.stack_count", stack.Count);
@@ -187,10 +189,11 @@ namespace Blockiverse.UI
             string message = Busy ? "ui.status.inventory.waiting" : statusKey;
             hint.text = message != null ? UiText.Get(message) :
                 guard > 0 ? UiText.Get("ui.pack.protect", ("amount", guard)) : UiText.Get("ui.pack.inspect");
-            consume.style.display = food && editing == Edit.None ? DisplayStyle.Flex : DisplayStyle.None;
-            consume.text = UiText.Get(food && stack.ItemId != ItemId.FieldBandage && !ConsumableEffects.ReturnsFlask(stack.ItemId)
+            bool lamp = stack.ItemId == ItemId.Lantern;
+            consume.style.display = (food || lamp) && editing == Edit.None ? DisplayStyle.Flex : DisplayStyle.None;
+            consume.text = UiText.Get(lamp ? "ui.lantern.refuel" : food && stack.ItemId != ItemId.FieldBandage && !ConsumableEffects.ReturnsFlask(stack.ItemId)
                 ? "ui.pack.eat" : "ui.action.inventory.use");
-            consume.SetEnabled(CanAct && food);
+            consume.SetEnabled(CanAct && (food || lamp && stack.Durability > 0));
             wear.style.display = guard > 0 && editing == Edit.None ? DisplayStyle.Flex : DisplayStyle.None;
             wear.text = UiText.Get(worn ? "ui.pack.remove" : "ui.pack.wear");
             wear.SetEnabled(CanAct && guard > 0 && (worn || stack.Durability > 0));
@@ -211,9 +214,9 @@ namespace Blockiverse.UI
                 leftChoice.text = HandPreview(true);
                 rightChoice.text = HandPreview(false);
             }
-            Apply(split, idle, valid && stack.Count > 1);
+            Apply(split, idle && !lamp, valid && stack.Count > 1);
             Apply(drop, idle, valid);
-            bool adjust = editing is Edit.Drop or Edit.Split;
+            bool adjust = editing is Edit.Drop or Edit.Split or Edit.Refuel;
             countControls.style.display = adjust ? DisplayStyle.Flex : DisplayStyle.None;
             Apply(less, adjust, quantity > 1);
             Apply(more, adjust, quantity < Limit);
@@ -233,6 +236,24 @@ namespace Blockiverse.UI
             confirmAction?.Bind(TransferIdentity);
             confirm.text = string.Empty;
             if (idle) return;
+            if (editing == Edit.Refuel)
+            {
+                var fuel = Fuels[quantity - 1];
+                int available = inventory.CountOf(fuel);
+                string name = itemRegistry.Get(fuel).Name;
+                bool fits = LanternFuel.TryAdd(stack.Durability, LanternSupplies.Charge(fuel), out int next);
+                Apply(confirm, true, fits && available > 0);
+                confirm.text = UiText.Get("ui.lantern.refuel");
+                less.text = "‹";
+                more.text = "›";
+                less.tooltip = UiText.Get("ui.lantern.previous");
+                more.tooltip = UiText.Get("ui.lantern.next");
+                amount.text = UiText.Get("ui.pack.quantity", ("count", quantity), ("total", Fuels.Length));
+                hint.text = !fits ? UiText.Get("ui.lantern.no_room", ("name", name)) :
+                    available == 0 ? UiText.Get("ui.lantern.missing", ("name", name)) :
+                    UiText.Get("ui.lantern.preview", ("name", name), ("count", available), ("status", LanternStatus(next)));
+                return;
+            }
             if (choosing)
             {
                 hint.text = UiText.Get("ui.pack.choose_hands");
@@ -268,7 +289,17 @@ namespace Blockiverse.UI
             }
         }
 
-        int Limit => Selected.Count - (editing == Edit.Split ? 1 : 0);
+        static readonly ItemId[] Fuels = { ItemId.WorkPlank, ItemId.Embercoal, ItemId.LanternOil };
+
+        string LanternStatus(int state)
+        {
+            if (LanternFuel.IsEmpty(state)) return UiText.Get("ui.lantern.empty");
+            double remaining = survivalSync.LanternDays(state);
+            return UiText.Get(LanternFuel.IsLow(state) ? "ui.lantern.low" : "ui.lantern.status",
+                ("percent", LanternFuel.Percent(state)), ("days", remaining < .01 ? "<0.01" : remaining.ToString("0.##")));
+        }
+
+        int Limit => editing == Edit.Refuel ? Fuels.Length : Selected.Count - (editing == Edit.Split ? 1 : 0);
         bool ValidSource => !Busy && inventory != null && sourceSlot == SelectedSlotIndex &&
             inventory.Revision == sourceRevision && !Selected.IsEmpty && (editing != Edit.Equip || SameHands);
         (Edit, int, int, int, ulong, int, int) TransferIdentity =>
@@ -310,7 +341,7 @@ namespace Blockiverse.UI
 
         public void Adjust(int delta)
         {
-            if (editing is not (Edit.Split or Edit.Drop)) return;
+            if (editing is not (Edit.Split or Edit.Drop or Edit.Refuel)) return;
             if (ValidSource) quantity = (int)Math.Clamp((long)quantity + delta, 1, Limit);
             Refresh();
         }
@@ -329,6 +360,14 @@ namespace Blockiverse.UI
                 return;
             }
             if (editing == Edit.Equip) { ApplyEquip(); return; }
+            if (editing == Edit.Refuel)
+            {
+                int lamp = sourceSlot, fuel = inventory.FindFirstSlot(Fuels[quantity - 1]);
+                if (fuel < 0) return;
+                ResetTransfer();
+                ReportAction(survivalSync.TryRefuelLantern(default, lamp, fuel, out _));
+                return;
+            }
             int from = sourceSlot, to = destination, count = quantity;
             bool dropping = editing == Edit.Drop;
             if (!dropping && inventory.PreviewMove(from, to, count) == InventoryMove.Refused) return;
@@ -440,6 +479,11 @@ namespace Blockiverse.UI
 
         public void UseSelected()
         {
+            if (Selected.ItemId == ItemId.Lantern && Selected.Durability > 0)
+            {
+                Begin(Edit.Refuel);
+                return;
+            }
             if (CanAct && editing == Edit.None && !Selected.IsEmpty && itemRegistry.TryGet(Selected.ItemId, out var item) &&
                 item.Kind == ItemKind.Consumable)
                 ReportAction(survivalSync.TrySubmitUseConsumable(out _, SelectedSlotIndex));

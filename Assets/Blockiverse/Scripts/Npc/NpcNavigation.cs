@@ -268,34 +268,7 @@ namespace Blockiverse.Npc
         // Read-only journal playback uses the same sight rule without
         // allocating a navigation search or sending an interaction to the host.
         public static bool Clear(VoxelWorld world, BlockRegistry registry, BlockPosition from, BlockPosition to,
-            bool light = false)
-        {
-            if (!world.Contains(from) || !world.Contains(to)) return false;
-            int ax = Math.Abs(to.X - from.X), ay = Math.Abs(to.Y - from.Y), az = Math.Abs(to.Z - from.Z);
-            int sx = Math.Sign(to.X - from.X), sy = Math.Sign(to.Y - from.Y), sz = Math.Sign(to.Z - from.Z);
-            int x = 1, y = 1, z = 1;
-            while (from != to)
-            {
-                double tx = ax == 0 ? double.MaxValue : (double)x / ax;
-                double ty = ay == 0 ? double.MaxValue : (double)y / ay;
-                double tz = az == 0 ? double.MaxValue : (double)z / az;
-                double nearest = Math.Min(tx, Math.Min(ty, tz));
-                int mask = (tx == nearest ? 1 : 0) | (ty == nearest ? 2 : 0) | (tz == nearest ? 4 : 0);
-                for (int sub = mask; sub != 0; sub = (sub - 1) & mask)
-                {
-                    var test = Offset(from, (sub & 1) != 0 ? sx : 0, (sub & 2) != 0 ? sy : 0, (sub & 4) != 0 ? sz : 0);
-                    if (test == to) continue;
-                    // ADR 0013: a ray can pass through a column that is not loaded; it sees nothing.
-                    if (!world.Contains(test)) return false;
-                    var block = registry.Get(world.GetBlock(test));
-                    if (light ? block.BlocksLight && block.LightTransmission <= 0 : block.HasGroundCollider) return false;
-                }
-                if ((mask & 1) != 0) { from = Offset(from, sx, 0, 0); x += 2; }
-                if ((mask & 2) != 0) { from = Offset(from, 0, sy, 0); y += 2; }
-                if ((mask & 4) != 0) { from = Offset(from, 0, 0, sz); z += 2; }
-            }
-            return true;
-        }
+            bool light = false) => LightSources.Clear(world, from, to, registry, light);
 
         // With no light callback this is A*. During flight the goal is any reachable
         // dark cell. Dijkstra penalizes bright steps, allowing a short crossing if

@@ -85,26 +85,29 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void GlowwickHasFourContinuousPanelsASeparateCrownAndADarkBase(bool submerged)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void GlowwickHasFourContinuousPanelsASeparateCrownAndADarkBase(bool submerged, bool grove)
         {
             var world = new VoxelWorld(new WorldBounds(8, 8, 8), chunkSize: 8, seed: 3);
             world.SetBlock(new BlockPosition(3, 2, 3), BlockRegistry.Glowwick);
             if (submerged) world.SetBlock(new BlockPosition(3, 3, 3), BlockRegistry.Freshwater);
-            var mesh = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default);
+            var mesh = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out _, grovePlants: grove);
+            float scale = grove ? .8f : 1f;
             var charcoal = BlockVisualAtlas.GetTileRect(BlockRegistry.CharredLog);
             var tile = submerged ? charcoal : BlockVisualAtlas.GetTileRect(BlockRegistry.Glowwick);
             int panels = 0, crowns = 0, bases = 0;
             int[] strips = new int[4];
             for (int i = 0; i < mesh.Vertices.Count; i += 4)
             {
-                float low = (mesh.Vertices.Skip(i).Take(4).Min(v => v.y) - 2) * 16;
-                float high = (mesh.Vertices.Skip(i).Take(4).Max(v => v.y) - 2) * 16;
+                float low = (mesh.Vertices.Skip(i).Take(4).Min(v => v.y) - 2) * 16 / scale;
+                float high = (mesh.Vertices.Skip(i).Take(4).Max(v => v.y) - 2) * 16 / scale;
                 bool side = Mathf.Approximately(low, 8.5f) && Mathf.Abs(high - 11.6f) < .001f;
                 bool cap = Mathf.Abs(low - 11.8f) < .001f && Mathf.Abs(high - low) < .001f;
                 bool under = Mathf.Approximately(low, 8.5f) && Mathf.Approximately(high, low) &&
-                    mesh.Vertices[i].x == 3 + 6f / 16; // Exclude the narrower collar's upper face.
+                    Mathf.Abs(Mathf.Abs(mesh.Vertices[i].x - 3.5f) - (grove ? .26f : 1f) * 2f / 16) < .0001f; // Exclude the narrower collar's upper face.
                 if (!side && !cap && !under) continue;
 
                 Rect chart = under ? charcoal : tile;
@@ -135,6 +138,26 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(strips, Is.All.EqualTo(1));
             Assert.That(crowns, Is.EqualTo(1));
             Assert.That(bases, Is.EqualTo(1));
+        }
+
+        [TestCase(false, .75f, 1f)]
+        [TestCase(true, .6f, .65f)]
+        public void PlacedAndCarriedLightsUseTheSelectedPack(bool grove, float torch, float lantern)
+        {
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 3);
+            foreach (var id in new[] { BlockRegistry.Glowwick, BlockRegistry.LumenLamp })
+            {
+                world.SetBlock(new BlockPosition(3, 2, 3), id);
+                var mesh = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out _, grovePlants: grove);
+                var height = id == BlockRegistry.Glowwick ? torch : lantern;
+                Assert.That(mesh.Vertices.Min(v => v.y), Is.EqualTo(2));
+                Assert.That(mesh.Vertices.Max(v => v.y), Is.EqualTo(2 + height));
+                Assert.That(mesh.Vertices.All(v => v.x >= 3 && v.x <= 4 && v.z >= 3 && v.z <= 4));
+                float held = id == BlockRegistry.Glowwick ? (grove ? .6f : .42f) : .14f;
+                Assert.That(.14f * HeldItemGeometry.GripScale(id, grove), Is.EqualTo(held).Within(.0001f));
+                Assert.That(mesh.Uvs.Any(BlockVisualAtlas.GetTileRect(BlockRegistry.SunmetalFleck, 0).Contains),
+                    Is.EqualTo(grove));
+            }
         }
 
         [Test]
@@ -176,7 +199,7 @@ namespace Blockiverse.Tests.EditMode
                     Assert.That(mesh.Vertices.Max(p => p.y) - origin.Y, Is.EqualTo(10f / 16));
                 }
                 if (block.Id == BlockRegistry.Glowwick)
-                    Assert.That(height, Is.EqualTo(.75f));
+                    Assert.That(height, Is.EqualTo(.60f).Within(.0001f));
                 if (block.Id == BlockRegistry.Snowpack || block.Id == BlockRegistry.SnowBlock)
                     Assert.That(height, Is.EqualTo(1f));
                 Assert.That(mesh.Uvs.Count, Is.EqualTo(mesh.Vertices.Count));
@@ -210,6 +233,7 @@ namespace Blockiverse.Tests.EditMode
             var caps = new Mesh();
             var source = AssetDatabase.LoadAssetAtPath<Material>("Assets/Blockiverse/Materials/BlockiverseChunkAtlas.mat");
             var solid = BlockVisualAtlas.CreateMaterial(source);
+            var glass = BlockVisualAtlas.CreateGlassMaterial(source, null, "grove");
             var leaves = BlockVisualAtlas.CreateCutoutMaterial(source, null, "grove");
             var previous = RenderTexture.active;
             var capture = new Texture2D(896, 560, TextureFormat.RGB24, false);
@@ -240,15 +264,17 @@ namespace Blockiverse.Tests.EditMode
                 var lamp = lampObject.AddComponent<Light>();
                 lamp.type = LightType.Point;
                 lamp.transform.position = GlowwickLightManager.GetLightPosition(anchor);
-                foreach (var id in new[] { BlockRegistry.Campfire, BlockRegistry.Glowwick, BlockRegistry.LumenLamp,
+                foreach (var id in new[] { BlockRegistry.Campfire, BlockRegistry.Glowwick, BlockRegistry.LumenLamp, BlockRegistry.Lantern, BlockRegistry.EverlightLantern,
                     BlockRegistry.SparkFlare, BlockRegistry.PantryJar, BlockRegistry.ReedBasket,
                     BlockRegistry.Air, BlockRegistry.SnowDust, BlockRegistry.SnowCover, BlockRegistry.SnowDrift })
                 {
                     var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 1);
                     bool canopy = id == BlockRegistry.Air || BlockRegistry.SnowDepth(id) > 0;
-                    scene.camera.orthographicSize = canopy ? 2.65f : 1.15f;
-                    scene.camera.transform.rotation = Quaternion.Euler(canopy ? 22 : 33, -28, 0);
-                    scene.camera.transform.position = new Vector3(5.5f, canopy ? 3f : 2.4f, 5.5f)
+                    bool portable = LightSources.Get(id).Portable;
+                    scene.camera.orthographicSize = canopy ? 2.65f : id == BlockRegistry.Glowwick ? .40f :
+                        id == BlockRegistry.LumenLamp ? .49f : portable ? .25f : 1.15f;
+                    scene.camera.transform.rotation = Quaternion.Euler(canopy ? 22 : portable ? 16 : 33, -28, 0);
+                    scene.camera.transform.position = new Vector3(5.5f, canopy ? 3f : LightSources.IsFixture(id) ? 2 + .5f * LightSources.Get(id).Height : 2.4f, 5.5f)
                         - scene.camera.transform.forward * 10;
                     for (int x = 2; x < 9; ++x)
                     for (int z = 2; z < 9; ++z)
@@ -283,12 +309,14 @@ namespace Blockiverse.Tests.EditMode
                     mesh.SetColors(data.Colors);
                     mesh.subMeshCount = 2;
                     mesh.SetTriangles(data.Triangles, 0);
-                    mesh.SetTriangles(data.CutoutTriangles, 1);
+                    mesh.SetTriangles(data.GlassTriangleCount > 0 ? data.GlassTriangles : data.CutoutTriangles, 1);
+                    root.GetComponent<MeshRenderer>().sharedMaterials = new[] { solid, data.GlassTriangleCount > 0 ? glass : leaves };
                     mesh.RecalculateNormals();
                     mesh.RecalculateBounds();
+                    lamp.transform.position = new Vector3(5, 2, 5) + VoxelLightSampler.EmitterOffset(world, registry, anchor, id);
                     lamp.enabled = registry.Get(id).EmissiveLight > 0;
-                    lamp.range = GlowwickLightManager.GetLightRange(registry.Get(id).EmissiveLight);
-                    lamp.intensity = GlowwickLightManager.GetLightIntensity(registry.Get(id).EmissiveLight);
+                    lamp.range = GlowwickLightManager.GetLightRange(id);
+                    lamp.intensity = GlowwickLightManager.GetLightIntensity(id);
                     lamp.color = GlowwickLightManager.LightColorForBlock(id);
                     scene.lights[0].intensity = 1.0f;
                     scene.BeginPreview(new Rect(0, 0, capture.width, capture.height), GUIStyle.none);
@@ -309,7 +337,7 @@ namespace Blockiverse.Tests.EditMode
                 RenderTexture.active = previous;
                 ShaderUtil.allowAsyncCompilation = asyncCompilation;
                 scene.Cleanup();
-                foreach (var asset in new UnityEngine.Object[] { mesh, caps, solid, leaves, capture })
+                foreach (var asset in new UnityEngine.Object[] { mesh, caps, solid, glass, leaves, capture })
                     UnityEngine.Object.DestroyImmediate(asset);
             }
         }

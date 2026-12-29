@@ -14,7 +14,7 @@ Use a Bronze-tier or better pickaxe.
 
 ## Uses and field notes
 
-Bellows Forge smelting yields Sunmetal Bars for Lumen Lamps.
+Bellows Forge smelting yields Sunmetal Bars for Lumen Lanterns.
 
 See also [Sunmetal Bar](../crafting-materials/sunmetal_bar.md).
 

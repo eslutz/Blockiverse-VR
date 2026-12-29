@@ -29,6 +29,7 @@ namespace Blockiverse.Networking
         }
 
         public FreshWorldSpec FreshWorldOverride { get; set; }
+        public bool NewWorldPersonalEverlight { get; set; }
         const string DefaultWorldName = "Multiplayer World";
         const string DefaultWorldPreset = WorldPresetIds.SurvivalTerrain;
 
@@ -371,7 +372,7 @@ namespace Blockiverse.Networking
                 worldManager.SetGameMode(FreshWorldOverride?.GameMode ?? WorldGameMode.Survival);
                 if (survivalSync != null)
                 {
-                    survivalSync.ResetForNewWorld();
+                    survivalSync.ResetForNewWorld(NewWorldPersonalEverlight);
                     survivalSync.AcceptWorldMode();
                 }
             }

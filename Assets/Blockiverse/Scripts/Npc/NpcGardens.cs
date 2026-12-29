@@ -50,8 +50,8 @@ namespace Blockiverse.Npc
             foreach (BlockPosition source in stakes)
             {
                 int d = Distance2(source, cell);
-                if (d >= (14 - light) * (14 - light)) continue;
-                int value = 14 - (int)Math.Ceiling(Math.Sqrt(d));
+                if (d >= LightSources.Stake.Radius * LightSources.Stake.Radius) continue;
+                int value = LightSources.Stake.Gameplay((float)Math.Sqrt(d));
                 if (value > light && nav.Clear(source, cell, true)) light = value;
             }
             return light;

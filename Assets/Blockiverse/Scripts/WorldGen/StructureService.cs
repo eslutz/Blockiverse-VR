@@ -358,11 +358,11 @@ namespace Blockiverse.WorldGen
             {
                 var lightPos = new BlockPosition(baseX + 2, baseY + 1, baseZ + 2);
                 if (world.Contains(lightPos) && world.GetBlock(lightPos) == BlockRegistry.Air)
-                    world.SetBlock(lightPos, BlockRegistry.Glowwick, trackChange);
+                    world.SetBlock(lightPos, BlockRegistry.Glowwick, trackChange, LightSources.Generated);
             }
         }
 
-        // Small shrine: 3×3 cutstone base with four corner pillars and a lumen lamp, set into the
+        // Small shrine: 3×3 cutstone base with four corner pillars and a torch, set into the
         // first cave pocket beneath the column (the surface when the column has no cave). The
         // loot crate sits beside the lamp.
         static void PlaceCaveShrine(VoxelWorld world, int centerX, int surfaceY, int centerZ, int seed, StructureDefinition def, StructureDegradation degradation, List<StructureContainerLoot> lootSink, WorldSites sites = null)
@@ -399,7 +399,7 @@ namespace Blockiverse.WorldGen
 
             var lamp = new BlockPosition(centerX, baseY, centerZ);
             if (world.Contains(lamp))
-                world.SetBlock(lamp, BlockRegistry.LumenLamp, trackChange: false);
+                world.SetBlock(lamp, BlockRegistry.Glowwick, false, LightSources.Generated);
 
             // The crate sits beside the lamp on the cleared interior, so a shrine always yields
             // loot (it is the reliable all-biome loot source now that ruins skip flooded columns).
@@ -586,7 +586,7 @@ namespace Blockiverse.WorldGen
             // Common light source
             var lamp = new BlockPosition(centerX, baseY + roomHeight - 1, centerZ);
             if (world.Contains(lamp))
-                world.SetBlock(lamp, BlockRegistry.LumenLamp, trackChange: false);
+                world.SetBlock(lamp, BlockRegistry.Glowwick, false, LightSources.Generated);
 
             if (roomType == 0) // Dormitory
             {

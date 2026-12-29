@@ -39,7 +39,7 @@ namespace Blockiverse.Gameplay
     //   G = emitter reach  (gates realtime point lights — 1 if any emitter in range has clear
     //                       line of sight to the face, else 0; this is what stops a glowwick
     //                       outside a wall, or above the ground, lighting the far side)
-    //   B = self-emission  (the block's own emissive level / 15, so a torch stays visible in
+    //   B = self-emission  (the block's own calibrated visual emission, so a torch stays visible in
     //                       the dark it creates)
     //   A = light pool on nearby surfaces even without a realtime light slot.
     // SampleAirLight keeps its original max(sky, emissive) contract on the 0–15 gameplay scale;
@@ -65,14 +65,14 @@ namespace Blockiverse.Gameplay
         public const float CaveMinimumLight = 0.0f;
         public const float CaveEntranceLight = 0.72f;
         public const int DefaultProbeDistance = 12;
-        public const int DefaultEmissiveProbeDistance = 8;
+        public const int DefaultEmissiveProbeDistance = LightSources.MaxRadius;
 
-        // Canonical maximum emissive level (spark_flare). A level-L emitter lights L blocks.
-        public const int MaxEmissiveLevel = 15;
+        // Storage range for artificial sources only. Sky and gameplay remain on their own scale.
+        public const int MaxEmissiveLevel = LightSources.Maximum;
 
         // How far the line-of-sight bake looks for emitters: the brightest emitter's range plus a
         // one-block margin so the bake never cuts off inside the realtime light's own range.
-        public const int MaxEmitterReachDistance = MaxEmissiveLevel + 1;
+        public const int MaxEmitterReachDistance = LightSources.MaxRadius + 1;
 
         // Where an emitter's realtime point light sits inside its block. The LOS bake aims at the
         // same point so the two agree on what is and is not occluded.
@@ -90,6 +90,16 @@ namespace Blockiverse.Gameplay
             new(0, 0, -1),
             new(0, 1, 0)
         };
+
+        public static Vector3 EmitterOffset(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId id)
+        {
+            if (!LightSources.IsFixture(id)) return EmitterLightOffset;
+            var side = LightSources.Support(world, registry, cell);
+            float head = id == BlockRegistry.Glowwick ? LightSources.Torch.Height :
+                id == BlockRegistry.LumenLamp ? .30f : .11f;
+            return new Vector3(.5f + side.X * LightSources.WallOffset, LightSources.Bottom(id, side) + head,
+                .5f + side.Z * LightSources.WallOffset);
+        }
 
         static readonly BlockPosition[] EmissiveProbeDirections =
         {
@@ -140,7 +150,7 @@ namespace Blockiverse.Gameplay
             BlockRegistry registry,
             BlockPosition airPosition,
             int maxProbeDistance = DefaultProbeDistance,
-            VoxelSkyLightMap skyLight = null, MeshLightReads reads = null)
+            VoxelSkyLightMap skyLight = null, MeshLightReads reads = null, bool simulation = false)
         {
             if (world == null || registry == null)
                 return SurfaceLight;
@@ -154,7 +164,7 @@ namespace Blockiverse.Gameplay
             if (!IsLightPassable(world, registry, defs, airPosition))
                 return CaveMinimumLight;
 
-            return SampleSkyExposureCore(world, registry, defs, airPosition, maxProbeDistance, skyLight, reads: reads);
+            return SampleSkyExposureCore(world, registry, defs, airPosition, maxProbeDistance, skyLight, simulation, reads);
         }
 
         // The mesh window has already resolved and tested the neighbour. Keep
@@ -243,8 +253,9 @@ namespace Blockiverse.Gameplay
         // avoids overexposure around a lake of Emberflow or a dense row of lamps.
         public static float SampleEmitterReach(VoxelWorld world, BlockRegistry registry,
             BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
-            out float pool) =>
-            SampleEmitterReachCore(world, registry, airPosition, faceNormal, emitters, null, out pool);
+            out float pool, int visualStakes = 0) =>
+            SampleEmitterReachCore(world, registry, airPosition, faceNormal, emitters, null, out pool,
+                visualStakes: visualStakes);
 
         // A mesh build freezes its inputs. Resolve each source's material once for
         // all faces in that build, with the same ray and falloff rules as live reads.
@@ -252,10 +263,14 @@ namespace Blockiverse.Gameplay
         {
             public readonly BlockPosition Position;
             public readonly BlockDefinition Material;
-            public MeshEmitter(BlockPosition position, BlockDefinition material)
+            public readonly bool Stake;
+            public readonly Vector3 Offset;
+            public MeshEmitter(BlockPosition position, BlockDefinition material, Vector3 offset, bool stake = false)
             {
                 Position = position;
                 Material = material;
+                Stake = stake;
+                Offset = offset;
             }
         }
 
@@ -265,7 +280,7 @@ namespace Blockiverse.Gameplay
 
         static float SampleEmitterReachCore(VoxelWorld world, BlockRegistry registry,
             BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
-            List<MeshEmitter> prepared, out float pool, MeshLightReads reads = null)
+            List<MeshEmitter> prepared, out float pool, MeshLightReads reads = null, int visualStakes = 0)
         {
             using (s_SampleEmitterReachMarker.Auto())
             {
@@ -287,7 +302,9 @@ namespace Blockiverse.Gameplay
                 {
                     var source = prepared == null ? default : prepared[i];
                     BlockPosition emitter = prepared == null ? emitters[i] : source.Position;
-                    Vector3 point = new Vector3(emitter.X, emitter.Y, emitter.Z) + EmitterLightOffset;
+                    Vector3 offset = prepared != null ? source.Offset : i >= count - visualStakes ? EmitterLightOffset :
+                        EmitterOffset(world, registry, emitter, world.GetBlock(emitter));
+                    Vector3 point = new Vector3(emitter.X, emitter.Y, emitter.Z) + offset;
                     Vector3 delta = point - sample;
                     float d2 = delta.sqrMagnitude;
                     if (d2 > cutoff) continue;
@@ -296,15 +313,15 @@ namespace Blockiverse.Gameplay
 
                     var definition = source.Material ?? GetDefinition(registry, defs, world.GetBlock(emitter));
                     BlockId id = definition.Id;
-                    float level = definition.EmissiveLight;
-                    if (level <= 0f || d2 > (level + 1f) * (level + 1f))
+                    var profile = source.Stake || i >= count - visualStakes ? LightSources.Stake : LightSources.Get(id);
+                    float level = profile.Radius;
+                    if (level <= 0f || d2 >= level * level)
                         continue;
 
                     const float falloff = .10f;
                     float attenuation = Mathf.Max(0f, 1f - d2 / (level * level));
-                    float strength = level / MaxEmissiveLevel * attenuation * attenuation / (1f + falloff * d2);
-                    bool cool = id == BlockRegistry.LumenLamp || id == BlockRegistry.LumenQuartzCluster ||
-                        id == BlockRegistry.StaropalGeode;
+                    float strength = profile.Brightness * attenuation * attenuation / (1f + falloff * d2);
+                    bool cool = profile.Cool;
                     // Equal brightness uses warm first, independent of index insertion order.
                     if (reach != 0f && strength < best) continue;
                     if (facing && HasLineOfSight(world, registry, defs, sample, point, emitter, reads))
@@ -330,7 +347,7 @@ namespace Blockiverse.Gameplay
                     if (strength < best || (strength == best && (cool || pool >= 0f))) continue;
                     best = strength;
                     pool = cool ? -best : best;
-                    // Even a level 15 source cannot beat this beyond this distance. Skip
+                    // Even a 100% source cannot beat this beyond this distance. Skip
                     // world/registry reads and further DDA walks for weaker candidates.
                     if (reach != 0f && best > 0f)
                         cutoff = Mathf.Min(cutoff, (1f / best - 1f) / falloff);
@@ -478,12 +495,12 @@ namespace Blockiverse.Gameplay
                         break;
 
                     BlockDefinition definition = GetDefinition(registry, defs, world.GetBlock(probe));
-                    if (definition.EmissiveLight > 0 && !VoxelEmitterIndex.WickUnderFluid(world, probe, definition.Id))
+                    if (definition.EmissiveLight > 0 &&
+                        VoxelEmitterIndex.Active(world, probe, definition.Id, world.GetBlockState(probe)))
                     {
-                        float normalized = definition.EmissiveLight / (float)MaxEmissiveLevel;
-                        float falloff = Mathf.Lerp(1.0f, 0.25f, (step - 1) / (float)probeDistance);
-                        strongest = Mathf.Max(strongest, normalized * falloff);
-                        break;
+                        int value = LightSources.CropLight(definition.Id, step);
+                        strongest = Mathf.Max(strongest, value / (float)LightSources.GameplayMax);
+                        if (value == LightSources.GameplayMax) return 1f;
                     }
 
                     if (!IsLightPassable(definition))

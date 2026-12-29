@@ -31,7 +31,7 @@ namespace Blockiverse.Npc
         Gift, Appreciate, Insult, Apologize, Amends, Remember, OfferHelp, Promise, Deliver,
         Clarify, Reassure, Attraction, Date, Exclusive, Open, ProposeGroup, Consent, CancelGroup,
         Leave, Disclose, Outing, Confide, Table, RestAtInn, Rumor, MarkExit, Provisions, Supper, Meal,
-        Walk, Garden, Celebrate, Excursion, GiveSpace, JoinVisit, CancelVisit, CheckOut, Last = CheckOut
+        Walk, Garden, Celebrate, Excursion, GiveSpace, JoinVisit, CancelVisit, CheckOut, Everlight, Last = Everlight
     }
 
     public enum NpcQuest : byte { Sundown, Forge, Beneath, Home, Light, Rescue, EmptyTable, Windows, Waterline, Passage, Lanterns }

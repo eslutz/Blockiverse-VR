@@ -38,6 +38,7 @@ namespace Blockiverse.UI
             UseVerb.OpenStation => UiText.Get("ui.trigger.open_station"),
             UseVerb.DrinkWater => UiText.Get("ui.trigger.drink_water"),
             UseVerb.Strip => UiText.Get("ui.trigger.strip"),
+            UseVerb.Refuel => UiText.Get("ui.lantern.refuel"),
             UseVerb.DirtPath => UiText.Get("ui.path.dirt"),
             UseVerb.GravelPath => UiText.Get("ui.path.gravel"),
             UseVerb.StonePath => UiText.Get("ui.path.stone"),
@@ -186,6 +187,14 @@ namespace Blockiverse.UI
             if (c.Block.HasValue || c.Solid.HasValue)
             {
                 string name = Block(c.Block ?? c.Solid);
+                if (!c.Creative && c.Block == BlockRegistry.Lantern)
+                {
+                    string detail = !c.MirroredFuel
+                        ? UiText.Get("ui.lantern.charge", ("percent", LanternFuel.Percent(c.GroundState)))
+                        : UiText.Get(LanternFuel.IsEmpty(c.GroundState) ? "ui.lantern.empty" :
+                            LanternFuel.IsLow(c.GroundState) ? "ui.lantern.low_fuel" : "ui.lantern.lit");
+                    return UiText.Get("ui.aim.pair", ("name", name), ("detail", detail));
+                }
                 if (aim.Decision.Hint != UseHint.None &&
                     (aim.Decision.Trigger != UseVerb.None || aim.Decision.Grip != TakeVerb.None))
                     return UiText.Get("ui.aim.pair", ("name", name), ("detail", Reason(aim)));

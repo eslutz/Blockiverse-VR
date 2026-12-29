@@ -233,6 +233,38 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 }, "The unlit guest received no encounter damage.");
                 Assert.That(damage, Is.EqualTo(NpcCatalog.Get(NpcKind.Veilpaw).Damage));
                 Assert.That(hostDamage, Is.Zero);
+
+                // Reuse the connected pair and tracked hands. The host restores an
+                // eligible guest, sends only that guest the offer and awards it once.
+                var finish = server.ExportPopulation();
+                finish.everlightPerPlayer = true;
+                var recipient = finish.players.Single(p => p.key == visitor.key);
+                recipient.accepted = recipient.completed = recipient.objectives = NpcProfile.StoryMask;
+                finish.actors = new[]
+                {
+                    new NpcActor { id = 1, kind = NpcKind.Nell, Feet = ambush, Home = ambush,
+                        hp = NpcCatalog.Get(NpcKind.Nell).Health }
+                };
+                world.WorldTimeClock.SetNormalizedTime(.30f);
+                server.RestorePopulation(finish);
+                yield return WaitFor(() =>
+                {
+                    Step();
+                    return client.Journal?.AwardPending == true && client.VisibleNpcs.Any(a => a.Id == 1);
+                }, "The guest did not see Nell's story reward.");
+                Assert.That(server.Journal?.AwardPending, Is.Not.True);
+                Assert.That(client.TryInteractNpc(1, NpcRequest.Everlight), Is.True);
+                yield return WaitFor(() =>
+                {
+                    Step();
+                    return client.Journal?.award == StoryAward.Issued &&
+                        client.LocalInventory.CountOf(ItemId.EverlightLantern) == 1;
+                }, "The guest did not receive the lantern and updated journal.");
+                Assert.That(client.TryInteractNpc(1, NpcRequest.Everlight), Is.True);
+                yield return WaitFor(() => answers.Count >= 6, "Missing response for a duplicate claim.");
+                Assert.That(answers.Last().Accepted, Is.False);
+                Assert.That(server.GetInventory(id).CountOf(ItemId.EverlightLantern), Is.EqualTo(1));
+                Assert.That(server.LocalInventory.CountOf(ItemId.EverlightLantern), Is.Zero);
             }
             finally
             {

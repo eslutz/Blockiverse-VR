@@ -33,7 +33,7 @@ namespace Blockiverse.Networking
         // Compare the full stack, including wear and contents. TryAddAll guarantees
         // an unchanged destination on failure, so the source can be cleared last.
         public static SurvivalCommandFailureReason Move(ItemRegistry items, Inventory player, Inventory crate,
-            bool deposit, int slot, ItemStack expected)
+            bool deposit, int slot, ItemStack expected, bool allowHeldBurn = false)
         {
             Inventory source = deposit ? player : crate;
             Inventory destination = deposit ? crate : player;
@@ -41,7 +41,9 @@ namespace Blockiverse.Networking
                 !items.TryGet(expected.ItemId, out _))
                 return SurvivalCommandFailureReason.InvalidTransfer;
             ItemStack actual = source.GetSlot(slot);
-            if (!actual.Equals(expected))
+            // Only the host, after checking the guest's equipment revision,
+            // can opt in to burn drift on a deposit. Always transfer actual.
+            if (!actual.Equals(expected) && !(deposit && allowHeldBurn && LanternSupplies.WithinBurnUpdate(actual, expected)))
                 return deposit ? SurvivalCommandFailureReason.InvalidTransfer : SurvivalCommandFailureReason.SharedCrateEmpty;
             if (!destination.TryAddAll(actual))
                 return SurvivalCommandFailureReason.InventoryFull;
