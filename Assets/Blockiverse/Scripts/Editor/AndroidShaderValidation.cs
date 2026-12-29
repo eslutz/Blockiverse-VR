@@ -90,29 +90,26 @@ namespace Blockiverse.Editor
             if (shader.name == "Blockiverse/Tracked Lit" && snippet.passName == "ForwardLit" &&
                 snippet.shaderType == ShaderType.Vertex)
             {
-                // Vulkan combines stages. The fallback hand enables emission at
-                // runtime, so packing the shader alone doesn't prove the palm
-                // and non-emissive body can both receive local shadows in XR.
-                bool palm = false, body = false;
+                // Vulkan combines stages. The fallback hand and body must
+                // share a multiview shadow program even with palm emission.
+                var emission = shader.keywordSpace.FindKeyword("_EMISSION");
+                if (!emission.isValid || !emission.isDynamic)
+                    throw new BuildFailedException("Tracked Lit must retain its runtime palm emission switch.");
                 foreach (var variant in variants)
                 {
                     if (variant.shaderCompilerPlatform != ShaderCompilerPlatform.Vulkan)
                         continue;
-                    bool stereo = false, emission = false, shadows = false;
+                    bool stereo = false, shadows = false;
                     foreach (var keyword in variant.shaderKeywordSet.GetShaderKeywords())
                     {
                         stereo |= keyword.name == "STEREO_MULTIVIEW_ON";
-                        emission |= keyword.name == "_EMISSION";
                         shadows |= keyword.name == "_ADDITIONAL_LIGHT_SHADOWS";
                     }
                     if (!stereo || !shadows) continue;
-                    if (emission) palm = true;
-                    else body = true;
+                    Debug.Log("Verified tracked Lit Vulkan multiview shadows with runtime palm emission.");
+                    return;
                 }
-                if (!palm || !body)
-                    throw new BuildFailedException($"Missing tracked Lit Vulkan multiview shadow variants (palm={palm}, body={body}).");
-                Debug.Log("Verified tracked Lit Vulkan multiview shadow variants with and without palm emission.");
-                return;
+                throw new BuildFailedException("Missing tracked Lit Vulkan multiview shadow variant.");
             }
             if (variants.Count == 0)
                 return;

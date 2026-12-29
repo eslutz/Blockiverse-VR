@@ -26,7 +26,9 @@ Shader "Blockiverse/Tracked Lit"
             #pragma vertex LitPassVertex
             #pragma fragment LitPassFragment
             #pragma multi_compile_instancing
-            #pragma multi_compile_local_fragment _ _EMISSION
+            // Keep the same material layout and resource bindings when the
+            // hand-light driver enables the per-palm property block.
+            #pragma dynamic_branch_local _ _EMISSION
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ EVALUATE_SH_MIXED EVALUATE_SH_VERTEX
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS

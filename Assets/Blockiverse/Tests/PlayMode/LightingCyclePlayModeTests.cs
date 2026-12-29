@@ -44,6 +44,7 @@ namespace Blockiverse.Tests.PlayMode
             lamp.range = 5;
             lamp.intensity = 4;
             var unity = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var emitting = new Material(unity);
             var tracked = new Material(Shader.Find("Blockiverse/Tracked Lit"));
             var previous = RenderTexture.active;
             var target = RenderTexture.GetTemporary(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
@@ -54,12 +55,17 @@ namespace Blockiverse.Tests.PlayMode
                 RenderSettings.fogDensity, RenderSettings.fogStartDistance, RenderSettings.fogEndDistance);
             try
             {
-                foreach (var material in new[] { unity, tracked })
+                foreach (var material in new[] { unity, emitting, tracked })
                 {
                     material.SetColor("_BaseColor", new Color(.42f, .33f, .2f));
                     material.SetFloat("_Smoothness", 0);
                     material.SetColor("_EmissionColor", Color.black);
                 }
+                // Keep both stock reference programs fixed before submitting a
+                // draw. Only the tracked material changes mode between renders.
+                var materialLight = new Color(.08f, .01f, 0);
+                emitting.SetColor("_EmissionColor", materialLight);
+                emitting.EnableKeyword("_EMISSION");
                 RenderSettings.fog = true;
                 RenderSettings.fogColor = new Color(.08f, .3f, .6f);
                 RenderSettings.fogDensity = .36f;
@@ -80,9 +86,7 @@ namespace Blockiverse.Tests.PlayMode
                 {
                     if (source == "material")
                     {
-                        foreach (var material in new[] { unity, tracked })
-                            material.SetColor("_EmissionColor", new Color(.08f, .01f, 0));
-                        unity.EnableKeyword("_EMISSION");
+                        tracked.SetColor("_EmissionColor", materialLight);
                         tracked.EnableKeyword("_EMISSION");
                     }
                     else if (source == "palm")
@@ -100,7 +104,7 @@ namespace Blockiverse.Tests.PlayMode
                         foreach (bool visible in new[] { true, false })
                         {
                             lamp.enabled = visible;
-                            var expected = Sample(unity);
+                            var expected = Sample(source == "body" ? unity : emitting);
                             var actual = Sample(tracked);
                             var state = $"{mode} point={visible} source={source}";
                             TestContext.WriteLine($"{state} Unity {expected:F3} tracked {actual:F3}");
@@ -113,7 +117,7 @@ namespace Blockiverse.Tests.PlayMode
                         {
                             above = lit;
                             if (source == "body") plain = lit;
-                            if (source == "palm") Assert.That(lit.r, Is.GreaterThan(plain.r + .04f), "Palm light contributes.");
+                            else Assert.That(lit.r, Is.GreaterThan(plain.r + .04f), $"Local light contributes via {source}.");
                         }
                         else Assert.That(Mathf.Abs(above.b - lit.b), Is.GreaterThan(.01f), "The fog changed.");
                     }
@@ -129,6 +133,7 @@ namespace Blockiverse.Tests.PlayMode
                 Object.Destroy(frame);
                 Object.Destroy(tracked);
                 Object.Destroy(unity);
+                Object.Destroy(emitting);
                 Object.Destroy(host);
             }
         }
