@@ -14,11 +14,11 @@ Keep investigation source changes in place for Eric to review. Discuss the
 results with him before restoring or discarding any investigation source.
 Keep unrelated Unity-generated import changes separate from the investigation.
 
-The [lantern follow-up](docs/testing/walkthrough-offline.md#lantern-follow-up-b6484fdd)
-on Review `b6484fdd` passed all 12 application checks. Digging repeats fell
-from 71 to 52, still above the original 11. The bounds check in
-`MeshLightReads` removed eight redundant rebuilds per cycle in the Editor.
-Measure rebuilds and compositor delivery separately on the updated Review.
+Review `77bb4f95` is installed. The [Quest comparison](docs/testing/walkthrough-offline.md#lighting-read-bounds-77bb4f95)
+passed all 12 application checks. The bounds check restored 30 rebuilds per
+steady digging cycle, down from 38. Digging repeats rose from 52 to 66
+in 44 sampled seconds. Keep the fix and investigate delivery separately.
+Normal sensing was verified on exit. This desk session is complete.
 
 Use a fresh world for the lighting review. Check the lodge entrance, stairs,
 cellar, refueling and the multiplayer Everlight rule. Lanterns burn their
@@ -98,7 +98,7 @@ Keep each stopped receipt. Use a fresh label for any later authorized start.
 Do not restart a completed batch to fill in a different one. See the earlier
 [local Review evidence](docs/testing/walkthrough-final.md#local-candidate-fc329389)
 for the creature audition and paused human reactions. The latest run
-compared all 12 integrated scenarios with `50cfb609`. The separate movement
+compared all 12 integrated scenarios with `b6484fdd`. The separate movement
 session was last measured on `eb232210`. The latest shadow run used `4d7f2aef`.
 Verify `hzdb --device "$SERIAL" device proximity status` reports normal behavior after
 every exit. Require a fresh receipt matching the build, run and expected

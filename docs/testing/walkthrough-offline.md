@@ -4,6 +4,32 @@ This pass starts from `32533ff8` on `fix/alpha56-walkthrough`. The [earlier Ques
 measurements](walkthrough-final.md#local-candidate-fc329389) apply to the earlier
 `fc329389` Review. Do not transfer those results to a new package.
 
+## Lighting read bounds 77bb4f95
+
+The Quest 3 completed the integrated route on seed 6401 in Review
+`77bb4f95` with automatic resolution, normal lighting and no casting.
+The APK SHA-256 was `1306bfcd0b976c6d9479159bb1a571686e71e316c909cb4e3951f210db3e35ba`.
+The receipt matched the new run and APK build ID. The idle headset acquired
+three consecutive positional tracking samples after one wake. Normal sensing
+was verified after exit. The Alpha and pilot hashes stayed unchanged.
+
+Compared with `b6484fdd`, all eight steady digging cycles dropped from 38
+rebuilds to 30 with 28 collider cooks each. The first two edit positions
+returned to two rebuilds each and the other seven were unchanged. Rebuild
+time over seconds 9–45 fell from 829.2 to 711.5 ms. The full digging leg
+had 10 frames with over 4 ms of rebuild work, down from 21.
+
+All 12 application checks passed at 71.99–72.01 FPS, at most 0.617% adjusted
+late frames, no multiple-period intervals and no missing terrain. The
+compositor reported 103 repeats in 496 sampled seconds versus 108 in 494.
+Digging increased from 52 to 66 repeats in 44 sampled seconds, despite a
+lower runtime burst maximum of two. Storm streaming rose from 14 in 43 s
+to 18 in 44 s. Night walking fell from 16 to eight and underwater from two to
+one. These are single captures with different clock distributions. The bounds
+fix removed the extra rebuilds. Frame delivery during digging remains open.
+Before further mesh changes, correlate edit frames with render submission
+and display deadlines. This comparison used one desk session.
+
 ## Lantern follow-up b6484fdd
 
 The completed Quest 3 run used Review, seed 6401 and the same 12 scenarios.
