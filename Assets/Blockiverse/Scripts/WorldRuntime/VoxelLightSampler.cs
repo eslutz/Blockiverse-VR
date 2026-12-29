@@ -10,17 +10,30 @@ namespace Blockiverse.Gameplay
     public sealed class MeshLightReads
     {
         readonly ulong[] columns = new ulong[32 * 32];
+        // Two positions 32 blocks apart share a column. Keep the actual horizontal
+        // bounds too, so a long-range emitter cannot make an edit outside the
+        // sampled region look like a hit. Aliases inside it remain conservative.
+        int minX, maxX, minZ, maxZ;
         int bottom;
 
         public void Reset(int baseY)
         {
             bottom = baseY;
+            minX = minZ = int.MaxValue;
+            maxX = maxZ = int.MinValue;
             System.Array.Clear(columns, 0, columns.Length);
         }
 
         static int Index(BlockPosition p) => (p.X & 31) | ((p.Z & 31) << 5);
         int Shift(int y) => Mathf.Clamp(y - bottom, 0, 63);
-        public void Cell(BlockPosition p) => columns[Index(p)] |= 1UL << Shift(p.Y);
+        public void Cell(BlockPosition p)
+        {
+            if (p.X < minX) minX = p.X;
+            if (p.X > maxX) maxX = p.X;
+            if (p.Z < minZ) minZ = p.Z;
+            if (p.Z > maxZ) maxZ = p.Z;
+            columns[Index(p)] |= 1UL << Shift(p.Y);
+        }
 
         // Store the actual probes. The sky map knows how far down *this edit*
         // can change a column. A probe below both opaque roofs stays dark.
@@ -28,6 +41,7 @@ namespace Blockiverse.Gameplay
         // both endpoints even when a tall shaft extends beyond our 64 bits.
         public bool Contains(BlockPosition p, int? lowestAffectedY = null)
         {
+            if (p.X < minX || p.X > maxX || p.Z < minZ || p.Z > maxZ) return false;
             ulong throughEdit = ulong.MaxValue >> (63 - Shift(p.Y));
             ulong fromBottom = ulong.MaxValue << Shift(lowestAffectedY ?? p.Y);
             return (columns[Index(p)] & throughEdit & fromBottom) != 0;

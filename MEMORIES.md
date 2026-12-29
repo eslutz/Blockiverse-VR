@@ -10,10 +10,15 @@ The underwater hitch cleared in both. The shadow run met the application
 targets but did not establish the 0.5 ms GPU budget. Use a fresh world.
 Keep worn acceptance, the paired-headset check and combat review separate.
 
-Review `3e8efc0d` completed the [lantern comparison](docs/testing/walkthrough-offline.md#lantern-review-3e8efc0d).
-All 12 application timing checks passed but digging repeats rose from 11 to 71.
-The subsequent lighting cache changes need a separate device comparison.
-Do not carry the first run’s device approval over to a new test.
+Keep investigation source changes in place for Eric to review. Discuss the
+results with him before restoring or discarding any investigation source.
+Keep unrelated Unity-generated import changes separate from the investigation.
+
+The [lantern follow-up](docs/testing/walkthrough-offline.md#lantern-follow-up-b6484fdd)
+on Review `b6484fdd` passed all 12 application checks. Digging repeats fell
+from 71 to 52, still above the original 11. The bounds check in
+`MeshLightReads` removed eight redundant rebuilds per cycle in the Editor.
+Measure rebuilds and compositor delivery separately on the updated Review.
 
 Use a fresh world for the lighting review. Check the lodge entrance, stairs,
 cellar, refueling and the multiplayer Everlight rule. Lanterns burn their

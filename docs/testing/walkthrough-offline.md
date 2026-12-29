@@ -4,6 +4,44 @@ This pass starts from `32533ff8` on `fix/alpha56-walkthrough`. The [earlier Ques
 measurements](walkthrough-final.md#local-candidate-fc329389) apply to the earlier
 `fc329389` Review. Do not transfer those results to a new package.
 
+## Lantern follow-up b6484fdd
+
+The completed Quest 3 run used Review, seed 6401 and the same 12 scenarios.
+The APK SHA-256 was `f35ad31eb55fc9367cca34daa4a147f44a070282e69eaa08aed1c435a356c12a`.
+The interrupted attempt is excluded. Normal sensing was restored. All scenes
+averaged 71.98–72.02 FPS with at most 0.617% adjusted late application frames
+and no missing terrain. The compositor repeated 108 frames in 494 sampled
+seconds. One run per build and a gap in runtime samples limit comparisons.
+
+| Digging over 45 seconds | Baseline 4d7f2aef | First lantern 3e8efc0d | Cache update b6484fdd |
+| --- | ---: | ---: | ---: |
+| Repeated frames / sampled seconds | 11 / 44 | 71 / 43 | 52 / 44 |
+| Frames with more than 4 ms of rebuild work | 1 | 108 | 21 |
+| Total chunk rebuilds | 456 | 516 | 516 |
+| Rebuilds per 18 actions after second nine | 30 | 38 | 38 |
+
+### Digging investigation
+
+On the 6401 route, removing and restoring the planks at (179, 64, 218)
+and (180, 64, 218) queued two unnecessary relights each time. The Lumen
+at (182, 67, 213) puts two western chunks in the conservative search.
+Their actual light reads included X 147 and 148. `MeshLightReads` folds
+columns every 32 blocks, so the edits at X 179 and 180 matched those reads.
+
+A temporary Editor experiment tracked the minimum and maximum X and Z of
+all reads before consulting the bit mask. In PlayMode the warmed route went
+from 38 rebuilds per cycle to 30 and back to 38 with the check removed.
+Collider cooks stayed at 28. All 504 comparisons with fresh meshes passed
+across 28 chunks and 18 actions in a separate EditMode replay. The experiment
+left the light matrix, render distance and work budgets alone.
+
+The follow-up implements these bounds in `MeshLightReads` and adds regression
+tests for both horizontal axes, negative coordinates, true aliased reads and
+reused records. The focused Editor checks passed 110/110 in EditMode, including
+the comparison replay, and 22/22 in terrain PlayMode. Measure rebuild counts,
+rebuild time and compositor repeats separately on Quest. The runtime samples
+cannot attribute individual repeats to a chunk or edit.
+
 ## Lantern Review 3e8efc0d
 
 The Quest 3 ran the integrated route on seed 6401 in Review. The APK SHA-256
@@ -17,7 +55,7 @@ The compositor repeated 119 frames in 495 sampled seconds, up from 45 in 498
 seconds on `4d7f2aef`. Digging rose from 11 to 71, storm streaming from 9 to
 18 and underwater from zero to five. The only double interval moved from
 storm streaming to digging. GPU clock differences and one run per build
-limit attribution. The change needs a hardware check before worn review.
+limit attribution. See the [follow-up comparison](#lantern-follow-up-b6484fdd).
 
 During digging the rebuild marker exceeded 4 ms in 108 frames, up from one.
 Its 95th percentile on active frames rose from 3.67 to 4.27 ms. The follow-up

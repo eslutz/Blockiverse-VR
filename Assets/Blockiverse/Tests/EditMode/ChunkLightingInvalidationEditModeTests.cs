@@ -9,6 +9,32 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ChunkLightingInvalidationEditModeTests
     {
+        [TestCase(147, 218)]
+        [TestCase(-36, -9)]
+        public void RelightMasksRejectWrappedColumnsBeyondTheActualProbes(int x, int z)
+        {
+            var reads = new MeshLightReads();
+            var sample = new BlockPosition(x, 64, z);
+            var east = new BlockPosition(x + 32, 64, z);
+            reads.Reset(19);
+            reads.Cell(sample);
+            Assert.That(reads.Contains(sample), Is.True);
+            foreach (int offset in new[] { -32, 32 })
+            {
+                Assert.That(reads.Contains(new BlockPosition(x + offset, 64, z)), Is.False);
+                Assert.That(reads.Contains(new BlockPosition(x, 67, z + offset), 62), Is.False);
+            }
+
+            // A real ray to the far cell must still count, even if the bit was set already.
+            reads.Cell(east);
+            Assert.That(reads.Contains(east), Is.True);
+            Assert.That(reads.Contains(sample), Is.True);
+            reads.Reset(19);
+            reads.Cell(east);
+            Assert.That(reads.Contains(sample), Is.False);
+            Assert.That(reads.Contains(new BlockPosition(x + 32, 67, z), 64), Is.True);
+        }
+
         [Test]
         public void RelightMasksIncludeBothEndsAndStayConservativeOutsideTheirHeightRange()
         {
