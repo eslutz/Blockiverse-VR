@@ -408,6 +408,43 @@ namespace Blockiverse.Tests.PlayMode
 
         [UnityTest]
         [Timeout(120000)]
+        public IEnumerator RepeatedDiggingSkipsUnrelatedRelightsButStillTracksBlockedAndOpenRays()
+        {
+            Build();
+            yield return Settle();
+            // An isolated receiver in the next chunk, above the generated trees.
+            var face = new BlockPosition(17, 37, 36);
+            var receiver = world.GetChunkCoordinate(face);
+            var lamp = new BlockPosition(10, 37, 36);
+            var wall = new BlockPosition(13, 37, 36);
+            var offRay = new BlockPosition(13, 40, 40);
+            world.SetBlock(face, BlockRegistry.Graystone);
+            yield return Settle();
+            world.SetBlock(lamp, BlockRegistry.LumenLamp);
+            yield return Settle();
+            var lit = terrain.ChunkRevisions(receiver);
+            var colors = Chunk(receiver).GetComponent<MeshFilter>().sharedMesh.colors;
+            foreach (var id in new[] { BlockRegistry.Graystone, BlockRegistry.Air })
+            {
+                world.SetBlock(offRay, id);
+                yield return Settle();
+                Assert.That(terrain.ChunkRevisions(receiver), Is.EqualTo(lit),
+                    "An edit off the ray and outside the sky column must leave the mesh untouched.");
+            }
+            world.SetBlock(wall, BlockRegistry.Graystone);
+            yield return Settle();
+            Assert.That(Chunk(receiver).GetComponent<MeshFilter>().sharedMesh.colors, Is.Not.EqualTo(colors));
+            AssertCurrent("Lamp blocked");
+            world.SetBlock(wall, BlockRegistry.Air);
+            yield return Settle();
+            Assert.That(Chunk(receiver).GetComponent<MeshFilter>().sharedMesh.colors, Is.EqualTo(colors));
+            world.SetBlock(lamp, BlockRegistry.Air);
+            yield return Settle();
+            AssertCurrent("Lamp removed after relighting");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
         public IEnumerator BoundaryEditShowsOwnerFirstAndRelightingPreservesCollision()
         {
             Build();

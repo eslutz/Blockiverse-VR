@@ -526,7 +526,7 @@ namespace Blockiverse.Gameplay
             // the Set* calls below copy everything into the Mesh before that can happen.
             ChunkMeshData meshData = ChunkMeshBuilder.Build(
                 world, registry, chunk, out ChunkMeshData fluidData, out ChunkMeshData foliageData, skyLight, emitterIndex,
-                grovePlants: grovePlants);
+                grovePlants: grovePlants, reads: lightingOnly ? rebuildQueue.BeginRelight(chunk, read) : null);
             if (lightingOnly && TryRelight(chunk, meshData, fluidData, foliageData, read))
                 return chunkTriangleCounts[chunk];
             return Publish(chunk, world, openings, meshData, fluidData, foliageData, read);

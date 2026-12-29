@@ -4,10 +4,10 @@ Updated 2026-12-28 UTC. Keep durable decisions here and detailed checks in [test
 
 ## Quest interaction and Alpha 56 walkthrough
 
-The [offline follow-up](docs/testing/walkthrough-offline.md) covers work
-after the installed `fc329389` Review. Use a fresh world and a separate
-device receipt for the next approved build. The frame-start stalls and
-shadow GPU comparison remain open.
+The last verified Review installation was `eb232210`. The
+[lighting and digging changes](docs/testing/walkthrough-offline.md#night-walk-swimming-and-digging)
+are local and await a new build and a separately approved integrated run.
+Use a fresh world. The matched camp shadow GPU comparison remains open.
 
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 (`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
@@ -76,11 +76,11 @@ interrupted route automatically or launch without confirmed tracking. A later
 prompt, movement, tracking loss, suspension or focus loss stops the capture.
 Preflight records tracking classifications in the run’s `.device.txt` file.
 Keep each stopped receipt. Use a fresh label for any later authorized start.
-Do not restart a completed batch to fill in a different one. See the latest
+Do not restart a completed batch to fill in a different one. See the earlier
 [local Review evidence](docs/testing/walkthrough-final.md#local-candidate-fc329389)
-for the creature audition and paused human reactions. All 12 integrated
-scenarios completed on `fc329389` with normal sensing restored. Investigate
-the 180.6 ms night-walk pause and camp shadow cost before worn review.
+for the creature audition and paused human reactions. All 22 sections met
+the FPS and adjusted lateness targets on `eb232210` with normal sensing
+restored. Two long intervals and the digging repeats still need comparison.
 Verify `hzdb --device "$SERIAL" device proximity status` reports normal behavior after
 every exit. Require a fresh receipt matching the build, run and expected
 sections (ten for scenarios, twelve for integrated), `presenceOverridden=true`

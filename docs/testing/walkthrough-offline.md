@@ -1,7 +1,7 @@
 # Alpha 56 offline follow-up
 
 This pass starts from `32533ff8` on `fix/alpha56-walkthrough`. The [earlier Quest
-measurements](walkthrough-final.md#local-candidate-fc329389) apply to the installed
+measurements](walkthrough-final.md#local-candidate-fc329389) apply to the earlier
 `fc329389` Review. Do not transfer those results to a new package.
 
 ## Findings and regression coverage
@@ -32,7 +32,7 @@ Synthetic projections complement live OpenXR matrices when available.
 
 ## Timing investigation
 
-On the installed package, the 180.555 ms night interval follows a 184.018 ms
+On `fc329389`, the 180.555 ms night interval follows a 184.018 ms
 Unity loop. Frame start accounts for 135.373 ms and graphics job completion
 for 36.309 ms. The 36.647 ms job wait overlaps those measurements. The
 41.667 ms underwater interval has a neighboring 47.394 ms loop with 33.913 ms
@@ -53,6 +53,44 @@ also found XRI growing its collider and interaction tables during storm
 streaming. It did not establish a frame miss from that growth. Do not remove
 working teleport surfaces. If this recurs with a stall, check registration
 on return trips, late collider completion and relocation before changing it.
+
+### Night walk, swimming and digging
+
+On `eb232210`, seed 6401, all 22 sections met the FPS and adjusted late-frame
+thresholds. The night walk still recorded 180.547 ms at 41.861 s and swimming
+41.673 ms at 17.608 s. The preceding Unity loops spent 130.527 and 33.708 ms
+respectively in `PostLateUpdate.PlayerSendFrameStarted`. The night loop also
+spent 36.374 ms finishing graphics jobs. No collection accompanied either pause.
+
+A rendered Editor replay put the last visible local light near Z 291.75 at
+night and Z 182.88 underwater. URP can switch off pixel lighting on mobile XR
+when the last light leaves view. Voxel Lit now uses uniform branches for
+pixel lights and local shadow availability. The Android Vulkan compiler
+produced one program per tested material and main-light setting across these
+switches, previously three for locally lit surfaces. Keep the directional
+shadow quality, per-vertex layout, fog and light limits unchanged. A pipeline
+switch is the leading hypothesis. The desktop replay cannot attribute time
+inside the Quest driver.
+
+Digging produced 63 compositor repeats in 44 sampled seconds, up from 40,
+with a maximum burst of three. Mesh rebuild counts were similar at 3,554
+and 3,557. The current change restricts redundant lighting work. Synchronous
+relights record the cells and sky columns read by the published mesh. A
+revision mismatch, an evicted entry, a change to a light or its immediate
+shell, and direct geometry requests keep the conservative rebuild path.
+The 54-step seed replay skipped 779 of 1,032 requests and matched fresh
+vertex colors for every skipped mesh. The replay measures queue work.
+It cannot establish a change in compositor repeats.
+
+The focused runs passed 98 EditMode and 59 PlayMode checks, including a
+temporary Android Vulkan comparison. The permanent checks include
+`LastVisibleLampAndShadowCasterDoNotSwitchVoxelPipelines` and
+`RepeatedDiggingSkipsUnrelatedRelightsButStillTracksBlockedAndOpenRays`.
+For the next approved verification use one cold `integrated` run, seed
+6401, casting off, automatic resolution, same scenario order. Compare the
+individual intervals at the crossings and the digging repeats, longest
+burst, rebuilds, cooks, GPU level, resolution and missing columns. Check
+all other sections for regressions before drawing conclusions from averages.
 
 ## Software results
 

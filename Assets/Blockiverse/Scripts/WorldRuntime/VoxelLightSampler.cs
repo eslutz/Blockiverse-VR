@@ -5,6 +5,26 @@ using Unity.Profiling;
 
 namespace Blockiverse.Gameplay
 {
+    // Conservative footprint of a mesh's light reads. Fold distant columns and clamp
+    // vertical overflow to boundary bits. Aliases can cost a rebuild, never hide one.
+    public sealed class MeshLightReads
+    {
+        readonly ulong[] columns = new ulong[32 * 32];
+        int bottom;
+
+        public void Reset(int baseY)
+        {
+            bottom = baseY;
+            System.Array.Clear(columns, 0, columns.Length);
+        }
+
+        static int Index(BlockPosition p) => (p.X & 31) | ((p.Z & 31) << 5);
+        int Shift(BlockPosition p) => Mathf.Clamp(p.Y - bottom, 0, 63);
+        public void Cell(BlockPosition p) => columns[Index(p)] |= 1UL << Shift(p);
+        internal void Sky(BlockPosition p) => columns[Index(p)] |= ulong.MaxValue << Shift(p);
+        public bool Contains(BlockPosition p) => (columns[Index(p)] & (1UL << Shift(p))) != 0;
+    }
+
     // Bakes the per-face light data that the Voxel Lit shader reads from vertex colour:
     //   R = sky exposure   (gates sun/moon/ambient — 1 under open sky, 0 fully enclosed)
     //   G = emitter reach  (gates realtime point lights — 1 if any emitter in range has clear
@@ -111,7 +131,7 @@ namespace Blockiverse.Gameplay
             BlockRegistry registry,
             BlockPosition airPosition,
             int maxProbeDistance = DefaultProbeDistance,
-            VoxelSkyLightMap skyLight = null)
+            VoxelSkyLightMap skyLight = null, MeshLightReads reads = null)
         {
             if (world == null || registry == null)
                 return SurfaceLight;
@@ -121,17 +141,18 @@ namespace Blockiverse.Gameplay
 
             BlockDefinition[] defs = registry.CachedDefinitions;
 
+            reads?.Cell(airPosition);
             if (!IsLightPassable(world, registry, defs, airPosition))
                 return CaveMinimumLight;
 
-            return SampleSkyExposureCore(world, registry, defs, airPosition, maxProbeDistance, skyLight);
+            return SampleSkyExposureCore(world, registry, defs, airPosition, maxProbeDistance, skyLight, reads: reads);
         }
 
         // The mesh window has already resolved and tested the neighbour. Keep
         // sky attenuation and opening probes identical to SampleSkyExposure.
         public static float SkyAtPassableCell(VoxelWorld world, BlockRegistry registry,
-            BlockPosition cell, VoxelSkyLightMap skyLight) =>
-            SampleSkyExposureCore(world, registry, registry.CachedDefinitions, cell, DefaultProbeDistance, skyLight);
+            BlockPosition cell, VoxelSkyLightMap skyLight, MeshLightReads reads = null) =>
+            SampleSkyExposureCore(world, registry, registry.CachedDefinitions, cell, DefaultProbeDistance, skyLight, reads: reads);
 
         static float SampleSkyExposureCore(
             VoxelWorld world,
@@ -140,8 +161,9 @@ namespace Blockiverse.Gameplay
             BlockPosition airPosition,
             int maxProbeDistance,
             VoxelSkyLightMap skyLight,
-            bool simulation = false)
+            bool simulation = false, MeshLightReads reads = null)
         {
+            reads?.Sky(airPosition);
             if (skyLight == null && HasSkyAccess(world, registry, defs, airPosition, null))
                 return SurfaceLight;
 
@@ -178,6 +200,7 @@ namespace Blockiverse.Gameplay
                         break;
                     }
 
+                    reads?.Sky(probe);
                     if (!IsLightPassable(world, registry, defs, probe))
                         break;
 
@@ -228,12 +251,12 @@ namespace Blockiverse.Gameplay
         }
 
         public static float SampleMeshEmitters(VoxelWorld world, BlockRegistry registry, BlockPosition airPosition,
-            BlockPosition faceNormal, List<MeshEmitter> sources, out float pool) =>
-            SampleEmitterReachCore(world, registry, airPosition, faceNormal, null, sources, out pool);
+            BlockPosition faceNormal, List<MeshEmitter> sources, out float pool, MeshLightReads reads = null) =>
+            SampleEmitterReachCore(world, registry, airPosition, faceNormal, null, sources, out pool, reads);
 
         static float SampleEmitterReachCore(VoxelWorld world, BlockRegistry registry,
             BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
-            List<MeshEmitter> prepared, out float pool)
+            List<MeshEmitter> prepared, out float pool, MeshLightReads reads = null)
         {
             using (s_SampleEmitterReachMarker.Auto())
             {
@@ -243,6 +266,7 @@ namespace Blockiverse.Gameplay
                     return 0f;
 
                 BlockDefinition[] defs = registry.CachedDefinitions;
+                reads?.Cell(airPosition);
                 var normal = new Vector3(faceNormal.X, faceNormal.Y, faceNormal.Z);
                 Vector3 sample = new Vector3(airPosition.X + .5f, airPosition.Y + .5f, airPosition.Z + .5f)
                                  - normal * (.5f - FaceRayEpsilon);
@@ -274,7 +298,7 @@ namespace Blockiverse.Gameplay
                         id == BlockRegistry.StaropalGeode;
                     // Equal brightness uses warm first, independent of index insertion order.
                     if (reach != 0f && strength < best) continue;
-                    if (facing && HasLineOfSight(world, registry, defs, sample, point, emitter))
+                    if (facing && HasLineOfSight(world, registry, defs, sample, point, emitter, reads))
                         reach = 1f;
                     else
                     {
@@ -283,14 +307,14 @@ namespace Blockiverse.Gameplay
                         if (d2 > 36f || strength * .3f <= best ||
                             !IsLightPassable(world, registry, defs, airPosition)) continue;
                         var center = sample + normal * (.5f - FaceRayEpsilon);
-                        if (directional && HasLineOfSight(world, registry, defs, center, point, emitter))
+                        if (directional && HasLineOfSight(world, registry, defs, center, point, emitter, reads))
                             strength *= .3f;
                         else
                         {
                             // A recessed fixture illuminates the air just outside its
                             // opening. Both legs must stay clear. This contributes only
                             // diffuse colour, never direct light through a solid wall.
-                            if (strength * .18f <= best || !HasBounce(world, registry, defs, center, emitter)) continue;
+                            if (strength * .18f <= best || !HasBounce(world, registry, defs, center, emitter, reads)) continue;
                             strength *= .18f;
                         }
                     }
@@ -308,7 +332,7 @@ namespace Blockiverse.Gameplay
 
         // A single indirect path may turn at an open voxel beside the emitter.
         static bool HasBounce(VoxelWorld world, BlockRegistry registry, BlockDefinition[] defs,
-            Vector3 sample, BlockPosition source)
+            Vector3 sample, BlockPosition source, MeshLightReads reads)
         {
             for (int axis = 0; axis < 3; ++axis)
             {
@@ -317,9 +341,10 @@ namespace Blockiverse.Gameplay
                 int step = d > 0 ? 1 : -1;
                 var opening = new BlockPosition(source.X + (axis == 0 ? step : 0),
                     source.Y + (axis == 1 ? step : 0), source.Z + (axis == 2 ? step : 0));
+                reads?.Cell(opening);
                 if (!world.Contains(opening) || !IsLightPassable(world, registry, defs, opening)) continue;
                 var bounce = new Vector3(opening.X + .5f, opening.Y + .5f, opening.Z + .5f);
-                if (HasLineOfSight(world, registry, defs, sample, bounce, opening)) return true;
+                if (HasLineOfSight(world, registry, defs, sample, bounce, opening, reads)) return true;
             }
             return false;
         }
@@ -331,7 +356,7 @@ namespace Blockiverse.Gameplay
             BlockDefinition[] defs,
             Vector3 from,
             Vector3 to,
-            BlockPosition endCell)
+            BlockPosition endCell, MeshLightReads reads)
         {
             Vector3 delta = to - from;
             float length = delta.magnitude;
@@ -381,6 +406,7 @@ namespace Blockiverse.Gameplay
                     return true;
 
                 var cell = new BlockPosition(x, y, z);
+                reads?.Cell(cell);
                 if (!world.Contains(cell))
                     return true;
 

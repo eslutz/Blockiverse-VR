@@ -97,8 +97,12 @@ Shader "Blockiverse/Voxel Lit"
             // _MAIN_LIGHT_SHADOWS_SCREEN is deliberately omitted: it only applies with the
             // ScreenSpaceShadows renderer feature, and this project's renderer feature list is empty.
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            // On mobile XR, URP switches off pixel lights and their shadow atlas as
+            // the last lamp and last caster leave view. Keep those frame-wide switches
+            // out of the graphics pipeline key. Only vertex lighting changes the layout.
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX
+            #pragma dynamic_branch _ _ADDITIONAL_LIGHTS
+            #pragma dynamic_branch _ _ADDITIONAL_LIGHT_SHADOWS
             // Soft shadows are a four-way keyword set in URP 17.5; declaring only _SHADOWS_SOFT
             // silently falls back to hard shadows whenever the asset picks Low/Medium/High.
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -392,11 +396,8 @@ Shader "Blockiverse/Voxel Lit"
                     int lightIndex = GetPerObjectLightIndex(loopIndex);
                 #endif
 
-                // .w is the light's first shadow slice index, -1 when it has no shadow map. It is
-                // also -1 for EVERY light when ADDITIONAL_LIGHT_CALCULATE_SHADOWS is undefined, so
-                // a player whose shadow keyword got stripped by the build preprocessor falls back
-                // to the baked gate everywhere -- exactly today's behaviour, never light through
-                // walls. That is the safe direction for the m_PrefilteringMode trap to fail in.
+                // URP returns slice -1 when this light has no map or the whole atlas
+                // is inactive. In either case retain the per-face baked occlusion.
                 int shadowSliceIndex = GetAdditionalLightShadowParams(lightIndex).w;
 
                 half occlusion = emitterReach;
@@ -427,10 +428,14 @@ Shader "Blockiverse/Voxel Lit"
                 half nDotL = saturate(dot(normalWS, light.direction));
                 // Only the direct term uses this sample. Baked fill and portable
                 // lights retain their own paths even when the face is unlit.
+                half3 direct = 0.0h;
                 UNITY_BRANCH
-                if (nDotL <= 0.0h || light.distanceAttenuation <= 0.0) return 0.0h;
-                half occlusion = PunctualOcclusion(index, emitterReach, positionWS, light.direction);
-                return light.color * (nDotL * light.distanceAttenuation * occlusion);
+                if (nDotL > 0.0h && light.distanceAttenuation > 0.0)
+                {
+                    half occlusion = PunctualOcclusion(index, emitterReach, positionWS, light.direction);
+                    direct = light.color * (nDotL * light.distanceAttenuation * occlusion);
+                }
+                return direct;
             }
 
             half3 SurfaceFog(half3 color, Varyings input)
@@ -605,7 +610,7 @@ Shader "Blockiverse/Voxel Lit"
                 half3 additional = half3(0.0h, 0.0h, 0.0h);
 
                 #if defined(_BLOCKIVERSE_DISTANT)
-                #elif defined(_ADDITIONAL_LIGHTS)
+                #elif !defined(_ADDITIONAL_LIGHTS_VERTEX)
                     #if USE_CLUSTER_LIGHT_LOOP
                         // Extra DIRECTIONAL lights live before the cluster structure and are never
                         // visited by the cluster iterator, so they need their own pre-loop.
@@ -622,12 +627,12 @@ Shader "Blockiverse/Voxel Lit"
                         }
                     #endif
 
-                    uint pixelLightCount = GetAdditionalLightsCount();
+                    uint pixelLightCount = _ADDITIONAL_LIGHTS ? GetAdditionalLightsCount() : 0u;
                     LIGHT_LOOP_BEGIN(pixelLightCount)
                         Light light = GetAdditionalLight(lightIndex, input.positionWS);
                         additional += AccumulatePunctual(lightIndex, light, normalWS, emitterReach, input.positionWS);
                     LIGHT_LOOP_END
-                #elif defined(_ADDITIONAL_LIGHTS_VERTEX)
+                #else
                     // Interpolated from the vertex stage. Per-vertex lighting gives a coarse 1 m
                     // grid gradient on voxel faces and barely lights a torch alcove, which is why
                     // ConfigureQuestUrpShadowPolicy ships Per Pixel instead.

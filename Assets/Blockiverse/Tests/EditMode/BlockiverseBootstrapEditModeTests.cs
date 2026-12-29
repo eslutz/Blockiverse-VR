@@ -292,6 +292,20 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void LastVisibleLampAndShadowCasterDoNotSwitchVoxelPipelines()
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(VoxelShaderPath);
+            Assert.That(shader, Is.Not.Null);
+            Assert.That(ShaderUtil.ShaderHasError(shader), Is.False);
+            foreach (var name in new[] { "_ADDITIONAL_LIGHTS", "_ADDITIONAL_LIGHT_SHADOWS" })
+            {
+                var keyword = shader.keywordSpace.FindKeyword(name);
+                Assert.That(keyword.isValid && keyword.isOverridable, Is.True, name);
+                Assert.That(keyword.isDynamic, Is.True, name);
+            }
+        }
+
+        [Test]
         public void VoxelShaderCompilesRealtimeLightAndShadowPasses()
         {
             string shader = File.ReadAllText(VoxelShaderPath);
