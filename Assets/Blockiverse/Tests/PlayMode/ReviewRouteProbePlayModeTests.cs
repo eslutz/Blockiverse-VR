@@ -45,12 +45,20 @@ namespace Blockiverse.Tests.PlayMode
             try
             {
                 var report = Get(route, "report");
-                if (capture) report.GetType().GetField("profileStages").SetValue(report, true);
+                if (!comparison) report.GetType().GetField("profileStages").SetValue(report, true);
+                string framesPath = System.IO.Path.ChangeExtension((string)Get(route, "receiptPath"), ".frames.csv");
+                bool sawBufferedTransition = false;
                 float deadline = Time.realtimeSinceStartup + (capture ? 855 : 210);
                 while (Time.realtimeSinceStartup < deadline && (string)Get(report, "status") != "complete")
                 {
                     if (((string)Get(report, "status"))?.StartsWith("failed") == true) break;
                     var current = Get(route, "active");
+                    if (!comparison && !sawBufferedTransition && current != null && (string)Get(current, "name") == "storm-new-terrain")
+                    {
+                        Assert.That(System.IO.File.Exists(framesPath), Is.False,
+                            "No CSV export at the rain-to-cold-streaming transition.");
+                        sawBufferedTransition = true;
+                    }
                     if (capture) probe.Sample(current == null ? null : (string)Get(current, "name"));
                     // Keep desktop replay within the same per-leg sample budget even
                     // when the Editor runs uncapped between profiler windows.
@@ -64,6 +72,20 @@ namespace Blockiverse.Tests.PlayMode
                 var expected = comparison ? new[] { "camp-hard", "camp-soft", "shore-soft", "shore-hard" } :
                     BlockiverseReviewRoute.Scenarios.Take(9).Concat(new[] { "lodge", "shoreline", "pack-open" }).ToArray();
                 CollectionAssert.AreEqual(expected, legs.Select(leg => (string)Get(leg, "name")).ToArray());
+                if (!comparison)
+                {
+                    Assert.That(sawBufferedTransition, Is.True);
+                    using var csv = System.IO.File.OpenText(framesPath);
+                    Assert.That(csv.ReadLine(), Does.StartWith("leg,interval,"));
+                    foreach (var leg in legs)
+                    {
+                        string prefix = (string)Get(leg, "name") + ",";
+                        int count = (int)Get(leg, "frames");
+                        for (int i = 0; i < count; i++)
+                            Assert.That(csv.ReadLine(), Does.StartWith(prefix));
+                    }
+                    Assert.That(csv.ReadLine(), Is.Null);
+                }
                 foreach (object leg in legs)
                 {
                     Assert.That(Get(leg, "emptyColumnFrames"), Is.Zero);

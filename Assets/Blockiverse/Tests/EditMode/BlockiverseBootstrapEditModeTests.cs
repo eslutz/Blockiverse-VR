@@ -306,6 +306,23 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void TrackedLightingKeepsOneForwardProgramAcrossWaterAndTheLastLamp()
+        {
+            var shader = Resources.Load<Shader>("TrackedLit");
+            Assert.That(shader, Is.Not.Null);
+            Assert.That(ShaderUtil.ShaderHasError(shader), Is.False);
+            foreach (var name in new[] { "FOG_EXP", "FOG_EXP2" })
+            {
+                var keyword = shader.keywordSpace.FindKeyword(name);
+                Assert.That(keyword.isValid && keyword.isDynamic, Is.True, name);
+            }
+            Assert.That(shader.keywordSpace.FindKeyword("_ADDITIONAL_LIGHTS").isValid, Is.False,
+                "URP's zero-light count must take the same path as a populated per-object list.");
+            Assert.That(shader.keywordSpace.FindKeyword("_ADDITIONAL_LIGHT_SHADOWS").isValid, Is.True);
+            Assert.That(shader.keywordSpace.FindKeyword("_EMISSION").isValid, Is.True);
+        }
+
+        [Test]
         public void VoxelShaderCompilesRealtimeLightAndShadowPasses()
         {
             string shader = File.ReadAllText(VoxelShaderPath);

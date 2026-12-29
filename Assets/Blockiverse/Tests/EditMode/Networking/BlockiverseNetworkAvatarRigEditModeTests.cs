@@ -133,6 +133,14 @@ namespace Blockiverse.Tests.Networking.EditMode
 
             Color rendered = handRenderer.sharedMaterial.color;
             Assert.That(rendered.r, Is.GreaterThan(rendered.b), "Hands should read warm.");
+            var material = handRenderer.sharedMaterial;
+            Assert.That(material.shader.name, Is.EqualTo("Blockiverse/Tracked Lit"));
+            Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True);
+            Assert.That(material.FindPass("ForwardLit"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(material.FindPass("ShadowCaster"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(material.FindPass("DepthOnly"), Is.GreaterThanOrEqualTo(0));
+            foreach (var part in avatarRig.ShadowBodyRoot.GetComponentsInChildren<Renderer>(true))
+                Assert.That(part.sharedMaterial, Is.SameAs(material));
         }
 
         [Test]

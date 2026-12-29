@@ -139,6 +139,104 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [Test]
+        public void NewlyLoadedCanopyRechecksRemovedLogsAndDoesNotDependOnOtherColumnsStayingLoaded()
+        {
+            var world = new VoxelWorld(new WorldBounds(64, 128, 64), 16, 6401);
+            var trees = new VegetationService();
+            trees.TickLeafDecay(world, Interval);
+            world.LoadFrontierColumn(-1, 0);
+            world.LoadFrontierColumn(-2, 0);
+            var trunk = new BlockPosition(-4, 29, 5);
+            var crown = new BlockPosition(-9, 34, 10);
+            var hedge = new BlockPosition(-8, 34, 10);
+            var edge = new BlockPosition(-16, 34, 10);
+            var adjacent = new BlockPosition(-17, 34, 10);
+            world.SetBlock(trunk, BlockRegistry.SmoothBranchwood);
+            world.SetBlock(adjacent, BlockRegistry.BranchwoodLog);
+            world.SetBlock(crown, BlockRegistry.Leafmoss);
+            world.SetBlock(edge, BlockRegistry.Leafmoss);
+            world.SetBlock(hedge, BlockRegistry.Leafmoss, true, BlockState.Persistent);
+            trees.TrackFrontierColumn(world, -1, 0);
+            world.UnloadFrontierColumn(-2, 0);
+            world.SetBlock(trunk, BlockRegistry.Air);
+            trees.MarkLeafDecayCandidates(world, trunk);
+            trees.TickLeafDecay(world, Interval - 1);
+            Assert.That(world.GetBlock(crown), Is.EqualTo(BlockRegistry.Leafmoss));
+            Assert.That(world.GetBlock(edge), Is.EqualTo(BlockRegistry.Leafmoss));
+            trees.TickLeafDecay(world, 1);
+            Assert.That(world.GetBlock(crown), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(world.GetBlock(edge), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(world.GetBlock(hedge), Is.EqualTo(BlockRegistry.Leafmoss));
+        }
+
+        [Test]
+        public void DensePlayerBuildChecksAllLogsAndStillRegistersLateSaplings()
+        {
+            var world = new VoxelWorld(new WorldBounds(64, 128, 64), 16, 6401);
+            var trees = new VegetationService();
+            trees.TickLeafDecay(world, Interval);
+            world.LoadFrontierColumn(-1, 0);
+            for (int y = 1; y <= 40; y++)
+                world.SetBlock(new BlockPosition(-15, y, 1), BlockRegistry.BranchwoodLog);
+            world.SetBlock(new BlockPosition(-2, 47, 14), BlockRegistry.SmoothBranchwood);
+            var supported = new BlockPosition(-2, 52, 14);
+            var orphan = new BlockPosition(-2, 53, 14);
+            world.SetBlock(supported, BlockRegistry.Leafmoss);
+            world.SetBlock(orphan, BlockRegistry.Leafmoss);
+            world.SetBlock(new BlockPosition(-8, 60, 7), BlockRegistry.Sapling_S1);
+            trees.TrackFrontierColumn(world, -1, 0);
+            trees.TrackFrontierColumn(world, -1, 0);
+            Assert.That(trees.TrackedSaplingCount, Is.EqualTo(1));
+            trees.TickLeafDecay(world, Interval);
+            Assert.That(world.GetBlock(supported), Is.EqualTo(BlockRegistry.Leafmoss));
+            Assert.That(world.GetBlock(orphan), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [Test]
+        public void NewColumnsPreserveDecayOrderAndReportBothLoadingAndTickCost()
+        {
+            // Roughly one decay interval of cold streaming. Measure adoption as well
+            // as the subsequent sweep so moving work between them stays visible.
+            var world = new VoxelWorld(new WorldBounds(384, 128, 384), 16, 6401);
+            var stream = new FrontierStreamer(world, 6401);
+            var columns = new List<(int x, int z)>();
+            for (int z = -4; z <= 10; z++)
+            for (int x = 24; x <= 36; x++)
+            {
+                stream.LoadNow(x, z);
+                columns.Add((x, z));
+            }
+            var leaves = InColumns(world, columns, Leaves);
+            Assert.That(leaves.Count, Is.GreaterThan(500));
+            var trees = new VegetationService();
+            trees.TickLeafDecay(world, Interval);
+            var expected = Expected(world, leaves);
+            var removed = new List<BlockPosition>();
+            world.BlockChanged += change => removed.Add(change.Position);
+            var loads = new long[columns.Count];
+            var watch = new Stopwatch();
+            for (int trial = 0; trial < 5; trial++)
+            {
+                for (int i = 0; i < columns.Count; i++)
+                {
+                    var (x, z) = columns[i];
+                    watch.Restart();
+                    trees.TrackFrontierColumn(world, x, z);
+                    loads[i] = watch.ElapsedTicks;
+                }
+                watch.Restart();
+                trees.TickLeafDecay(world, Interval);
+                watch.Stop();
+                Assert.That(removed, Is.EqualTo(expected), "exact change order including repeated tracking");
+                System.Array.Sort(loads);
+                double ms = 1000.0 / Stopwatch.Frequency;
+                TestContext.WriteLine($"Stream {trial}: {leaves.Count} leaves, {removed.Count} removed, " +
+                    $"tracking {loads.Sum() * ms:F3} ms, p95 {loads[loads.Length * 95 / 100] * ms:F3} ms, " +
+                    $"max {loads[loads.Length - 1] * ms:F3} ms, tick {watch.Elapsed.TotalMilliseconds:F3} ms");
+            }
+        }
+
         // For a reader of the log, not a limit: machines differ too much to assert a time.
         [Test]
         public void ReportTheTimeOfAPassOverNewTerrain()

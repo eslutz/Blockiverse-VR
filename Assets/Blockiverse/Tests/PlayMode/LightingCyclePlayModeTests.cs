@@ -17,6 +17,122 @@ namespace Blockiverse.Tests.PlayMode
     {
         const string BootSceneName = "Boot";
 
+        [UnityTest]
+        public IEnumerator TrackedLitMatchesUnityAsTheLastLampLeavesUnderwater()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                yield break;
+
+            const int size = 48;
+            var host = new GameObject("Last lamp fixture");
+            host.transform.position = Vector3.up * 3000;
+            var camera = host.AddComponent<Camera>();
+            camera.enabled = false;
+            camera.stereoTargetEye = StereoTargetEyeMask.None;
+            camera.farClipPlane = 8;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.allowHDR = false;
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.transform.SetParent(host.transform, false);
+            cube.transform.localPosition = Vector3.forward * 3;
+            var face = cube.GetComponent<Renderer>();
+            var lamp = new GameObject("Point").AddComponent<Light>();
+            lamp.transform.SetParent(host.transform, false);
+            lamp.transform.localPosition = Vector3.forward;
+            lamp.type = LightType.Point;
+            lamp.range = 5;
+            lamp.intensity = 4;
+            var unity = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var tracked = new Material(Shader.Find("Blockiverse/Tracked Lit"));
+            var previous = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var frame = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
+            camera.targetTexture = target;
+            yield return null;
+            var fog = (RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogColor,
+                RenderSettings.fogDensity, RenderSettings.fogStartDistance, RenderSettings.fogEndDistance);
+            try
+            {
+                foreach (var material in new[] { unity, tracked })
+                {
+                    material.SetColor("_BaseColor", new Color(.42f, .33f, .2f));
+                    material.SetFloat("_Smoothness", 0);
+                    material.SetColor("_EmissionColor", Color.black);
+                }
+                RenderSettings.fog = true;
+                RenderSettings.fogColor = new Color(.08f, .3f, .6f);
+                RenderSettings.fogDensity = .36f;
+                RenderSettings.fogStartDistance = 0;
+                RenderSettings.fogEndDistance = 30;
+                Color Sample(Material material)
+                {
+                    face.sharedMaterial = material;
+                    camera.Render();
+                    RenderTexture.active = target;
+                    frame.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+                    frame.Apply();
+                    return frame.GetPixel(size / 2, size / 2);
+                }
+
+                Color plain = default;
+                foreach (var source in new[] { "body", "material", "palm" })
+                {
+                    if (source == "material")
+                    {
+                        foreach (var material in new[] { unity, tracked })
+                            material.SetColor("_EmissionColor", new Color(.08f, .01f, 0));
+                        unity.EnableKeyword("_EMISSION");
+                        tracked.EnableKeyword("_EMISSION");
+                    }
+                    else if (source == "palm")
+                    {
+                        // A tracked palm receives local radiance through a property block.
+                        var local = new MaterialPropertyBlock();
+                        local.SetColor("_EmissionColor", new Color(.4f, .17f, 0));
+                        face.SetPropertyBlock(local);
+                    }
+                    Color above = default;
+                    foreach (var mode in new[] { FogMode.Linear, FogMode.ExponentialSquared })
+                    {
+                        RenderSettings.fogMode = mode;
+                        Color lit = default;
+                        foreach (bool visible in new[] { true, false })
+                        {
+                            lamp.enabled = visible;
+                            var expected = Sample(unity);
+                            var actual = Sample(tracked);
+                            var state = $"{mode} point={visible} source={source}";
+                            TestContext.WriteLine($"{state} Unity {expected:F3} tracked {actual:F3}");
+                            for (int channel = 0; channel < 3; channel++)
+                                Assert.That(actual[channel], Is.EqualTo(expected[channel]).Within(3f / 255), state);
+                            if (visible) lit = actual;
+                            else Assert.That(lit.r, Is.GreaterThan(actual.r + .015f), state);
+                        }
+                        if (mode == FogMode.Linear)
+                        {
+                            above = lit;
+                            if (source == "body") plain = lit;
+                            if (source == "palm") Assert.That(lit.r, Is.GreaterThan(plain.r + .04f), "Palm light contributes.");
+                        }
+                        else Assert.That(Mathf.Abs(above.b - lit.b), Is.GreaterThan(.01f), "The fog changed.");
+                    }
+                }
+            }
+            finally
+            {
+                (RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogColor,
+                    RenderSettings.fogDensity, RenderSettings.fogStartDistance, RenderSettings.fogEndDistance) = fog;
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(frame);
+                Object.Destroy(tracked);
+                Object.Destroy(unity);
+                Object.Destroy(host);
+            }
+        }
+
         // Synthetic per-eye frusta exercise the real sky shader. A mirror crop
         // cannot establish the angular size of either source eye.
         [UnityTest]

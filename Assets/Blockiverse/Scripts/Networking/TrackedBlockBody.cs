@@ -9,6 +9,9 @@ namespace Blockiverse.Networking
     /// </summary>
     public sealed class TrackedBlockBody : MonoBehaviour
     {
+        internal static Shader WorldShader => Shader.Find("Blockiverse/Tracked Lit") ??
+            Shader.Find("Universal Render Pipeline/Lit");
+
         const int BoxCount = 17;
         const int VerticesPerBox = 6 * 4;
         const int Shades = 4;
@@ -41,7 +44,7 @@ namespace Blockiverse.Networking
         {
             // The mirror has its own camera and uses baked face shading. In the
             // world the same swatches take their shading from the scene lights.
-            Shader shader = lit ? Shader.Find("Universal Render Pipeline/Lit") : null;
+            Shader shader = lit ? WorldShader : null;
             if (shader != null)
                 normals = new Vector3[vertices.Length];
             else

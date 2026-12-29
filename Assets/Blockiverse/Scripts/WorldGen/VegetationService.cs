@@ -30,8 +30,8 @@ namespace Blockiverse.WorldGen
         readonly List<(BlockPosition pos, int accumulated)> saplingAdvanceScratch = new();
         readonly List<(BlockPosition pos, int value)> saplingUpdateScratch = new();
 
-        // Scratch list for ScanAndTrackSaplings' flat-array sweep (world init / late join).
-        readonly List<BlockPosition> saplingScanScratch = new();
+        // Reuse the scan buffer for startup saplings and newly loaded trees.
+        readonly List<BlockPosition> treeScanScratch = new();
 
         Func<int, int, int> biomeResolver; // (x, z) → TerrainBiome as int; null = default Meadow
 
@@ -368,34 +368,56 @@ namespace Blockiverse.WorldGen
             // Flat-array sweeps (see VoxelWorld.CollectBlockPositions) — a per-position GetBlock
             // scan over a full-size world (4M+ blocks) stalls the main thread on world init,
             // including the late-join client finalize path.
-            saplingScanScratch.Clear();
-            world.CollectBlockPositions(BlockRegistry.Sapling, saplingScanScratch);
-            world.CollectBlockPositions(BlockRegistry.Sapling_S1, saplingScanScratch);
-            world.CollectBlockPositions(BlockRegistry.Sapling_S2, saplingScanScratch);
-            foreach (BlockPosition pos in saplingScanScratch)
-            {
-                if (!saplingTicks.ContainsKey(pos))
-                    saplingTicks[pos] = 0;
-            }
-            saplingScanScratch.Clear();
+            treeScanScratch.Clear();
+            world.CollectBlockPositions(BlockRegistry.Sapling, treeScanScratch);
+            world.CollectBlockPositions(BlockRegistry.Sapling_S1, treeScanScratch);
+            world.CollectBlockPositions(BlockRegistry.Sapling_S2, treeScanScratch);
+            foreach (BlockPosition pos in treeScanScratch)
+                TrackSapling(pos);
+            treeScanScratch.Clear();
         }
 
-        static readonly HashSet<BlockId> SaplingBlocks =
-            new() { BlockRegistry.Sapling, BlockRegistry.Sapling_S1, BlockRegistry.Sapling_S2 };
+        static readonly HashSet<BlockId> ColumnTrees = new(SupportBlocks)
+        {
+            BlockRegistry.Sapling, BlockRegistry.Sapling_S1, BlockRegistry.Sapling_S2
+        };
 
-        /// <summary>Tracks the saplings of a frontier column that just loaded, keeping any
-        /// already-tracked sapling's progress.</summary>
+        /// <summary>Track new saplings and queue leaves that may lack support.
+        /// Saved edits have already been applied without change events.</summary>
         public void TrackFrontierColumn(VoxelWorld world, int chunkX, int chunkZ)
         {
-            saplingScanScratch.Clear();
-            world.CollectColumnBlockPositions(chunkX, chunkZ, SaplingBlocks, saplingScanScratch);
-            foreach (BlockPosition pos in saplingScanScratch)
-                TrackSapling(pos);
-            saplingScanScratch.Clear();
-            // The startup seed covers only the core, and a column's saved edits load without
-            // change events, so a canopy whose tree was felled before the column unloaded would
-            // otherwise never be checked again. Supported leaves drop out on the first check.
-            world.CollectColumnBlockPositions(chunkX, chunkZ, LeafBlocks, leafDecayCandidates);
+            Span<BlockPosition> columnLogs = stackalloc BlockPosition[32];
+            int logs = 0;
+            treeScanScratch.Clear();
+            world.CollectColumnBlockPositions(chunkX, chunkZ, ColumnTrees, treeScanScratch);
+            foreach (BlockPosition pos in treeScanScratch)
+            {
+                if (!IsLeafSupportBlock(world.GetBlock(pos)))
+                    TrackSapling(pos);
+                else if (logs < columnLogs.Length)
+                    columnLogs[logs++] = pos;
+            }
+            treeScanScratch.Clear();
+
+            // A loaded column and its own logs cannot separate at an unload or cross
+            // the core seam. Certify support locally as columns arrive, avoiding one
+            // large sweep of healthy trees on the next decay tick. A later felled
+            // trunk still requeues its canopy via MarkLeafDecayCandidates. Reloads
+            // are checked after saved edits. Never trust support from a neighbour
+            // here or remove a leaf early. Dense builds use the ordinary sweep.
+            if (logs == 0 || logs == columnLogs.Length)
+            {
+                world.CollectColumnBlockPositions(chunkX, chunkZ, LeafBlocks, leafDecayCandidates);
+                return;
+            }
+            world.CollectColumnBlockPositions(chunkX, chunkZ, LeafBlocks, treeScanScratch);
+            foreach (var leaf in treeScanScratch)
+            {
+                int i = 0;
+                while (i < logs && !WithinReach(leaf, columnLogs[i])) i++;
+                if (i == logs) leafDecayCandidates.Add(leaf);
+            }
+            treeScanScratch.Clear();
         }
 
         static readonly HashSet<BlockId> LeafBlocks = new() { BlockRegistry.Leafmoss };
@@ -730,6 +752,10 @@ namespace Blockiverse.WorldGen
             }
         }
 
+        static bool WithinReach(BlockPosition leaf, BlockPosition log) =>
+            Math.Abs(log.X - leaf.X) <= LeafDecayMaxDistance && Math.Abs(log.Y - leaf.Y) <= LeafDecayMaxDistance &&
+            Math.Abs(log.Z - leaf.Z) <= LeafDecayMaxDistance;
+
         bool SectionSupports(VoxelWorld world, BlockPosition leaf, (int x, int y, int z) section)
         {
             if (!supportSections.TryGetValue(section, out var logs))
@@ -741,8 +767,7 @@ namespace Blockiverse.WorldGen
             for (int i = logs.start; i < logs.end; i++)
             {
                 BlockPosition log = supportLogs[i];
-                if (Math.Abs(log.X - leaf.X) <= LeafDecayMaxDistance && Math.Abs(log.Y - leaf.Y) <= LeafDecayMaxDistance &&
-                    Math.Abs(log.Z - leaf.Z) <= LeafDecayMaxDistance && world.SimSees(leaf, log))
+                if (WithinReach(leaf, log) && world.SimSees(leaf, log))
                     return true;
             }
             return false;

@@ -62,6 +62,7 @@ namespace Blockiverse.Editor
                 .Select(entry => entry.sourceAssetPath), StringComparer.Ordinal);
             VerifyAvatarShader(packed, BlockiverseAvatarShaderImporter.StylePath, BlockiverseAvatarShaderImporter.StyleName);
             VerifyAvatarShader(packed, BlockiverseAvatarShaderImporter.OutlinePath, BlockiverseAvatarShaderImporter.OutlineName);
+            VerifyAvatarShader(packed, "Assets/Blockiverse/Art/Resources/TrackedLit.shader", "Blockiverse/Tracked Lit");
             return report;
         }
 
@@ -84,7 +85,36 @@ namespace Blockiverse.Editor
 
         public void OnProcessShader(Shader shader, ShaderSnippetData snippet, IList<ShaderCompilerData> variants)
         {
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android || variants.Count == 0)
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                return;
+            if (shader.name == "Blockiverse/Tracked Lit" && snippet.passName == "ForwardLit" &&
+                snippet.shaderType == ShaderType.Vertex)
+            {
+                // Vulkan combines stages. The fallback hand enables emission at
+                // runtime, so packing the shader alone doesn't prove the palm
+                // and non-emissive body can both receive local shadows in XR.
+                bool palm = false, body = false;
+                foreach (var variant in variants)
+                {
+                    if (variant.shaderCompilerPlatform != ShaderCompilerPlatform.Vulkan)
+                        continue;
+                    bool stereo = false, emission = false, shadows = false;
+                    foreach (var keyword in variant.shaderKeywordSet.GetShaderKeywords())
+                    {
+                        stereo |= keyword.name == "STEREO_MULTIVIEW_ON";
+                        emission |= keyword.name == "_EMISSION";
+                        shadows |= keyword.name == "_ADDITIONAL_LIGHT_SHADOWS";
+                    }
+                    if (!stereo || !shadows) continue;
+                    if (emission) palm = true;
+                    else body = true;
+                }
+                if (!palm || !body)
+                    throw new BuildFailedException($"Missing tracked Lit Vulkan multiview shadow variants (palm={palm}, body={body}).");
+                Debug.Log("Verified tracked Lit Vulkan multiview shadow variants with and without palm emission.");
+                return;
+            }
+            if (variants.Count == 0)
                 return;
             if (shader.name == "Avatar/Style2Meta" || shader.name == "Avatar/Outline")
                 throw new BuildFailedException($"Unexpected unadapted Meta shader {shader.name}. Check the avatar manager.");

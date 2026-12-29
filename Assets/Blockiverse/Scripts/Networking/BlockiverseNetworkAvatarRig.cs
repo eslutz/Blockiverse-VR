@@ -836,8 +836,8 @@ namespace Blockiverse.Networking
 
         // The shadow body's material is assigned in ApplyFallbackPalette, and that assignment is
         // LOAD-BEARING: a ShadowsOnly renderer needs a shader with a ShadowCaster pass, and the
-        // palette's URP/Lit (via Shader.Find) is proven to survive Quest shader stripping because
-        // the visible hands ship on it. CreatePrimitive's default material is NOT safe to rely on
+        // tracked shader includes URP's caster pass and is packed in Resources.
+        // CreatePrimitive's default material is NOT safe to rely on
         // â€” URP's pipeline defaultMaterial is editor-only, so a player build falls back to the
         // built-in Standard shader, which a URP Android build strips: the shadow would vanish on
         // device only, silently.
@@ -931,9 +931,7 @@ namespace Blockiverse.Networking
 
             // The shadow body gets the same material, and NOT because of its colour (a
             // ShadowsOnly renderer is never seen): the material's shader is what supplies the
-            // ShadowCaster pass, and this one â€” URP/Lit via Shader.Find in
-            // CreateFallbackMaterial â€” is proven to survive Quest shader stripping because the
-            // visible hands ship on it. CreatePrimitive's default material carries no such
+            // ShadowCaster pass. CreatePrimitive's default material carries no such
             // guarantee on a stripped Android build, and a shadow body whose shader lost its
             // caster pass would fail the way this codebase always fails: silently.
             foreach (Renderer shadowRenderer in shadowBodyRenderers)
@@ -1111,7 +1109,7 @@ namespace Blockiverse.Networking
             // light sampled at each hand, so in a sealed room the albedo is near black and the lit
             // result is dark however bright the scene's directional light happens to be. The
             // shading survives; the cave gate comes from the multiply.
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Shader shader = TrackedBlockBody.WorldShader;
 
             if (shader == null)
                 shader = Shader.Find("Standard");

@@ -196,9 +196,17 @@ namespace Blockiverse.UI
             };
             static readonly int Width = Extra.Length + Names.Length + WindowNames.Length;
             readonly int[] windowIndices = new int[WindowNames.Length];
-            readonly float[] rows = new float[8192 * Width];
-            readonly string[] legNames = new string[8192];
+            readonly float[] rows;
+            readonly string[] legNames;
             int row, buffered;
+
+            public StageRecorders() : this(8192) { }
+
+            public StageRecorders(int capacity)
+            {
+                rows = new float[checked(capacity * Width)];
+                legNames = new string[capacity];
+            }
             readonly ProfilerRecorder[] counters = new ProfilerRecorder[Names.Length];
             readonly List<ProfilerRecorderSample> samples = new(8192);
             readonly float[] duration = new float[8192];
@@ -353,14 +361,13 @@ namespace Blockiverse.UI
                     Peak.durationsMs[i] = loopCounters[i].LastValue * 1e-6f;
             }
 
-            // Formatting hundreds of thousands of cells on a turn can stall the compositor
-            // across the next leg's first sample. Keep the short route in the existing buffer.
-            public void EndLeg(string path, string leg, bool shortRoute)
+            // The runtime reports repeats late. Formatting a CSV here can appear
+            // as a large stall in the next leg, particularly on a cold transition.
+            public void EndLeg(string path, string leg, bool deferExport)
             {
                 Array.Fill(legNames, leg, buffered, row);
                 buffered += row;
-                // Always have room to record the next 30 seconds at up to 120 Hz.
-                if (!shortRoute || legNames.Length - buffered < 30 * 120 + 1) Flush(path);
+                if (!deferExport) Flush(path);
             }
 
             public void Flush(string path)
@@ -695,7 +702,13 @@ namespace Blockiverse.UI
             world.FrontierColumnReleased += ColumnReleased;
             if (report.profileStages)
             {
-                stages = new StageRecorders();
+                // Reserve once before warm-up, including the final sample per leg.
+                // Both continuous routes fit even at 120 Hz. Other modes keep
+                // their existing single-leg buffer and checkpoint policy.
+                int capacity = scenarios ? Scenarios.Length * (scenarioSeconds * 120 + 1)
+                        + (integrated ? 2 * ((bench ? 3 : 30) * 120 + 1) : 0)
+                    : pace != null ? 3 * (30 * 120 + 1) : 8192;
+                stages = new StageRecorders(capacity);
                 File.Delete(FramesPath);
             }
             if (stages != null)
@@ -762,6 +775,22 @@ namespace Blockiverse.UI
             {
                 var running = RunScenarios(camp, uphill, bank, meadow);
                 while (running.MoveNext()) yield return null;
+                if (stages != null)
+                {
+                    // No more rows can be added. Only format the completed
+                    // arrays on the worker. Keep XR and safety checks here.
+                    string path = FramesPath;
+                    var writer = stages;
+                    var export = System.Threading.Tasks.Task.Run(() => writer.Flush(path));
+                    while (true)
+                    {
+                        if (interrupted || !SafeToDrive())
+                            throw new InvalidOperationException("Route interrupted during frame export.");
+                        if (export.IsCompleted) break;
+                        yield return null;
+                    }
+                    export.GetAwaiter().GetResult();
+                }
                 yield break;
             }
             foreach (var leg in new (string name, Vector2 from, Vector2 to, int seconds)[]
@@ -993,7 +1022,7 @@ namespace Blockiverse.UI
             active.gcBytes = Distribution.Read(gc, a);
             active.viewportScale = Distribution.Read(scale, sc);
             active.lowestViewportScale = sc > 0 ? scale[0] : 0;
-            stages?.EndLeg(FramesPath, name, pace != null);
+            stages?.EndLeg(FramesPath, name, pace != null || scenarios);
             active.stages = stages?.Finish();
             active.slowestLoop = stages?.Peak;
             active.unityAllocatedBytes = Profiler.GetTotalAllocatedMemoryLong();

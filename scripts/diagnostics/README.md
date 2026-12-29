@@ -301,6 +301,15 @@ Check the paired values by GPU clock and thermal state. Integrated mode adds
 a lodge traversal and a water-level crossing before Pack opens. The camera
 travels along the lodge aisle without testing door collisions. The shoreline
 camera rotates once on the deck. The separate movement fixtures check exits.
+
+Scenarios and integrated mode reserve frame storage before warm-up. Their
+frame CSV is written on a worker after the last leg, before the receipt
+reports completion. A stopped attempt can have per-leg JSON without a
+complete CSV. Never use it for acceptance. Older builds wrote a CSV at
+each transition. VrApi reports can lag those writes, especially when
+storm streaming follows rain without a settling period. Compare all
+original buckets and report transition evidence separately. Keep the
+1.25-second runtime alignment and application thresholds unchanged.
 Animal counts are end-of-leg snapshots of visible untamed animals. They can
 include pasture animals. Never infer a forced 18-animal population from a
 route label. The 18 and 22 population fixtures and 64-actor benchmark run in
