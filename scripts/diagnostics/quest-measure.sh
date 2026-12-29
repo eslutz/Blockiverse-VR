@@ -9,22 +9,25 @@
 # Usage: quest-measure.sh --serial <serial> --adb <adb> --apk <review.apk> --out <folder> --label <name>
 #                         [--mode timing|stages|probe|scenarios|dry-walk|dry-sprint|comparison|integrated] [--seed 6401]
 #                         [--coarse <chunks>] [--resolution fixed] [--desk approved [--startup-wait approved]]
+#                         [--graphics trace] (scenarios or integrated only, diagnostic runs only)
 # Exit codes: 2 usage, 3 wrong package or build, 4 headset in use, 5 no start, 6 route incomplete,
 #             10 the headset needs its wearer.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
-SERIAL= ADB= APK= OUT= LABEL= MODE=timing SEED=6401 COARSE= RESOLUTION= DESK=no WAIT=no
+SERIAL= ADB= APK= OUT= LABEL= MODE=timing SEED=6401 COARSE= RESOLUTION= DESK=no WAIT=no GRAPHICS=no
 while [ $# -gt 1 ]; do
   case "$1" in
     --serial) SERIAL=$2 ;; --adb) ADB=$2 ;; --apk) APK=$2 ;; --out) OUT=$2 ;; --label) LABEL=$2 ;;
     --mode) MODE=$2 ;; --seed) SEED=$2 ;; --coarse) COARSE=$2 ;; --resolution) RESOLUTION=$2 ;;
     --desk) [ "$2" = approved ] || exit 2; DESK=approved ;;
     --startup-wait) [ "$2" = approved ] || exit 2; WAIT=approved ;;
+    --graphics) [ "$2" = trace ] || exit 2; GRAPHICS=trace ;;
     *) echo "Unknown option $1" >&2; exit 2 ;;
   esac; shift 2
 done
 [ $# -eq 0 ] && [ -n "$SERIAL" ] && [ -x "$ADB" ] && [ -f "$APK" ] && [ -n "$OUT" ] && [ -n "$LABEL" ] || { sed -n '2,15p' "$0"; exit 2; }
 [ "$WAIT" = no ] || [ "$DESK" = approved ] || exit 2
+[[ "$GRAPHICS" = no || "$MODE" = scenarios || "$MODE" = integrated ]] || exit 2
 [[ "$MODE" =~ ^[a-z-]+(,[a-z-]+)*$ ]] || exit 2
 IFS=, read -ra modes <<< "$MODE"
 prefix=$LABEL
@@ -46,7 +49,7 @@ P=dev.ericslutz.blockiversevr.review FAMILY=dev.ericslutz.blockiversevr
 mkdir -p "$OUT" && OUT=$(cd "$OUT" && pwd) || exit 2
 for MODE in "${modes[@]}"; do
 select_label "$MODE"
-for ext in json device.txt log frames.csv mem.txt; do
+for ext in json device.txt log frames.csv mem.txt graphics.csv; do
   [ ! -e "$OUT/$LABEL.$ext" ] || { echo "Label already used. Keep the earlier evidence."; exit 2; }
 done
 done
@@ -252,6 +255,7 @@ ARGS=()
 [ "$MODE" = stages ] && ARGS+=(-ProfileStages); [ "$MODE" = probe ] && ARGS+=(-Probe); [ "$MODE" = scenarios ] && ARGS+=(-Scenarios)
 [ "$MODE" = comparison ] && ARGS+=(-ShadowComparison)
 [ "$MODE" = integrated ] && ARGS+=(-Integrated)
+[ "$GRAPHICS" = trace ] && ARGS+=(-TraceGraphics)
 [ "$SEED" = 6401 ] || ARGS+=(-Seed "$SEED")
 [ -n "$COARSE" ] && ARGS+=(-CoarseChunks "$COARSE")
 [ "$RESOLUTION" = fixed ] && ARGS+=(-FixedResolution)
@@ -299,5 +303,27 @@ state after >> "$OUT/$LABEL.device.txt"
 echo "$JSON" | grep -q '"status":"complete"' || { echo "STOP: $(echo "$JSON" | grep -oE '"status":"[^"]*"' | head -1)"; exit 6; }
 echo "$JSON" | grep -oE '"skipped":"[^"]+"' && echo "NOTE: that scenario was not measured."
 route Read "${ARGS[@]}" || exit 6
+if [ "$GRAPHICS" = trace ]; then
+  "$ADB" -s "$SERIAL" exec-out run-as "$P" cat files/review-6401.graphics.csv </dev/null > "$OUT/$LABEL.graphics.csv" || exit 6
+  trace_id=$(echo "$JSON" | run | cut -d '"' -f4)
+  # A stale trace or even one missing sample would falsely attribute the stall.
+  awk -F, -v id="$trace_id" '
+    NR == FNR {
+      if (FNR == 1) { for (i=1; i<=NF; i++) if ($i=="elapsed") t=i; next }
+      if ($1=="digging" || $1=="underwater") { times[$1,n[$1]+0]=$t; n[$1]++ }
+      next
+    }
+    FNR == 1 { if ($1!="run" || $2!="leg" || $3!="sample" || $4!="elapsed") bad=1; next }
+    {
+      if ($1!=id || ($2!="digging" && $2!="underwater") || $3 !~ /^[0-9]+$/ ||
+          $3!=seen[$2]+0 || $4 !~ /^[0-9]+([.][0-9]+)?$/) bad=1
+      delta=$4-times[$2,$3]
+      if (delta < -0.00051 || delta > 0.00051) bad=1
+      seen[$2]++
+    }
+    END { exit (id=="" || !t || bad || !n["digging"] || !n["underwater"] ||
+                seen["digging"]!=n["digging"] || seen["underwater"]!=n["underwater"]) }
+  ' "$OUT/$LABEL.frames.csv" "$OUT/$LABEL.graphics.csv" || { echo 'Missing or mismatched graphics samples.'; exit 6; }
+fi
 echo "Complete: $OUT/$LABEL.json"
 done

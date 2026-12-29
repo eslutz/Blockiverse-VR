@@ -11,7 +11,19 @@ export CALLS="$fixture/calls"
 cat > "$fixture/mock" <<'MOCK'
 #!/usr/bin/env bash
 if [[ "$1 $2 $3" == "-s TEST logcat" ]]; then echo '[ReviewRoute] complete'; exit 0; fi
-if [[ "$1 $2 $3" == "-s TEST exec-out" ]]; then echo frames; exit 0; fi
+if [[ "$1 $2 $3" == "-s TEST exec-out" ]]; then
+  if [[ "$FIXTURE_MODE" = batch-trace* && "$*" = *graphics.csv ]]; then
+    echo 'run,leg,sample,elapsed,variants'
+    id=$(wc -l < "$CALLS.batch")
+    echo "$id,digging,0,0.013879,8"
+    if [ "$FIXTURE_MODE" = batch-trace ]; then echo "$id,underwater,0,0.014238,20"; fi
+  elif [[ "$FIXTURE_MODE" = batch-trace* ]]; then
+    printf 'leg,elapsed,dummy\ndigging,0.014,0\nunderwater,0.014,0\n'
+  else
+    echo frames
+  fi
+  exit 0
+fi
 [[ "$1 $2 $3" == "-s TEST shell" ]] || exit 2
 echo "$4" >> "$CALLS"
 case "$4" in
@@ -199,6 +211,7 @@ echo "Live HMD without history, stale pose, loss and conflicting mode checks pas
 
 cat > "$fixture/pwsh" <<'MOCK'
 #!/usr/bin/env bash
+if [[ "$FIXTURE_MODE" = batch-trace* && "$*" != *-TraceGraphics* ]]; then exit 1; fi
 if [ "$4" = Start ]; then
   echo start >> "$CALLS.batch"
   touch "$CALLS.running"
@@ -224,3 +237,17 @@ for mode in batch batch-loss; do
   fi
 done
 echo "Single wake, initial 3DoF, shared desk timeout, separate receipts and between-route loss passed."
+
+code=0
+FIXTURE_MODE=batch-trace bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+  --out "$fixture" --label trace-invalid --mode dry-walk --graphics trace || code=$?
+[ "$code" = 2 ] && [ "$(wc -l < "$CALLS.batch")" = 3 ] || exit 1
+for mode in batch-trace batch-trace-missing; do
+  code=0
+  FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$mode" --mode integrated --desk approved --graphics trace || code=$?
+  [ -f "$CALLS.$mode.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+  [ -s "$fixture/$mode.graphics.csv" ] || exit 1
+  if [ "$mode" = batch-trace ]; then [ "$code" = 0 ] || exit 1; else [ "$code" = 6 ] || exit 1; fi
+done
+echo "Graphics trace flags, per-leg sample pairing, missing trace rejection and sensor restoration passed."

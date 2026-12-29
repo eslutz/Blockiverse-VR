@@ -146,6 +146,7 @@ def read_run(receipt):
     result = {k: report.get(k) for k in (
         "run", "build", "utc", "device", "package", "seed", "hz", "viewChunks", "eyeWidth",
         "eyeHeight", "foveation", "coarseChunks", "profileStages", "automaticResolution", "skipped")}
+    result["traceGraphics"] = report.get("traceGraphics", False)
     result["receipt"] = str(path)
     result["alignment"], clocks = check_log(path.with_suffix(".log"), report)
     profiled = bool(report.get("profileStages") and path.with_suffix(".frames.csv").is_file())
@@ -225,7 +226,7 @@ def analyze(receipt, prior=None):
             data["shadows"][scene] = result
     if prior:
         earlier = data["prior"] = read_run(prior)
-        mismatch = [k for k in ("seed", "device", "package", "profileStages", "eyeWidth", "eyeHeight")
+        mismatch = [k for k in ("seed", "device", "package", "profileStages", "traceGraphics", "eyeWidth", "eyeHeight")
                     if earlier[k] != current[k]]
         if abs((earlier["hz"] or 0) - (current["hz"] or 0)) > .05:
             mismatch.append("hz")
@@ -276,6 +277,8 @@ def markdown(data):
         if not run:
             continue
         print(f"## {key.title()} · {run['receipt']}\n")
+        if run["traceGraphics"]:
+            print("Graphics tracing was active. Use this run for diagnosis only.\n")
         print(f"Build {run['build']} · {run['device']} · seed {run['seed']} · {run['hz']} Hz · "
               f"matched by {run['alignment']}\n")
         if run["skipped"]:

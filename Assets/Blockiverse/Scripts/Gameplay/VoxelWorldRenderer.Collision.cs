@@ -60,6 +60,32 @@ namespace Blockiverse.Gameplay
             target.DeferredCollision |= layer;
         }
 
+        // An edit to solid ground can leave a separate surface in the same
+        // chunk untouched. Compare the actual triangles, including winding.
+        // The pooled Mesh instance alone cannot identify PhysX's last copy.
+        readonly List<Vector3> collisionVertices = new();
+        readonly List<int> collisionIndices = new();
+
+        bool HasCurrentShape(ChunkCoordinate chunk, CollisionLayers layer, CollisionLayers dropped,
+            Mesh mesh, IReadOnlyList<Vector3> vertices, IReadOnlyList<int> indices)
+        {
+            if ((dropped & layer) != 0 || mesh == null || !mesh.isReadable ||
+                vertices.Count == 0 || mesh.vertexCount != vertices.Count ||
+                mesh.subMeshCount != 1 || mesh.GetIndexCount(0) != indices.Count ||
+                QueueOf(layer).Contains(chunk) || !chunkTargets.TryGetValue(chunk, out var target) ||
+                (target.DeferredCollision & layer) != 0 ||
+                !TryGetCollision(chunk, layer, out var collider, out _) ||
+                collider == null || collider.sharedMesh != mesh) return false;
+
+            mesh.GetVertices(collisionVertices);
+            for (int i = 0; i < collisionVertices.Count; ++i)
+                if (!collisionVertices[i].Equals(vertices[i])) return false;
+            mesh.GetTriangles(collisionIndices, 0);
+            for (int i = 0; i < collisionIndices.Count; ++i)
+                if (collisionIndices[i] != indices[i]) return false;
+            return true;
+        }
+
         void ForgetCook(ChunkCoordinate chunk, CollisionLayers layer)
         {
             QueueOf(layer).Remove(chunk);

@@ -60,6 +60,8 @@ namespace Blockiverse.UI
             route.comparison = mode == "comparison";
             route.integrated = mode == "integrated";
             route.scenarios |= route.integrated;
+            route.report.traceGraphics = route.scenarios &&
+                intent.Call<string>("getStringExtra", "blockiverse_review_graphics") == "trace";
             route.report.profileStages |= route.scenarios || route.comparison || route.pace != null;
             // Another world shows whether a result holds beyond the one that was tuned.
             if (int.TryParse(intent.Call<string>("getStringExtra", "blockiverse_review_seed"), out int other)) route.seed = other;
@@ -76,7 +78,7 @@ namespace Blockiverse.UI
         sealed class Receipt
         {
             public string run, status, utc, package, version, build, device, unity;
-            public bool profileStages, presenceOverridden;
+            public bool profileStages, presenceOverridden, traceGraphics;
             // Whether the headset can lower the resolution by itself, and whether this run let it.
             public bool automaticResolutionSupported, automaticResolution;
             public int coarseChunks; // From how many chunks away two blocks were drawn as one.
@@ -449,6 +451,7 @@ namespace Blockiverse.UI
         IBlockiverseInputRig input;
         ProfilerRecorder allocations;
         StageRecorders stages;
+        GraphicsTrace graphicsTrace;
         FrontierGenerator frontier;
         Vector3 home;
         Quaternion heading;
@@ -577,6 +580,7 @@ namespace Blockiverse.UI
             {
                 if (allocations.Valid) allocations.Dispose();
                 stages?.Dispose();
+                graphicsTrace?.Dispose();
                 power?.Dispose();
                 if (driving && origin != null)
                 {
@@ -917,11 +921,17 @@ namespace Blockiverse.UI
                     }
                     if (timing[0].gpuFrameTime > 0) gpu[g++] = (float)timing[0].gpuFrameTime;
                 }
+                float gpuSample = -1;
                 if (display != null && display.TryGetAppGPUTimeLastFrame(out float secondsGpu) && secondsGpu > 0)
-                    xrGpu[xg++] = secondsGpu * 1000;
+                {
+                    gpuSample = secondsGpu * 1000;
+                    xrGpu[xg++] = gpuSample;
+                }
                 // XRDisplaySubsystem reports drops since the previous update.
-                if (display != null && display.TryGetDroppedFrameCount(out int drops) && drops >= 0)
+                int drops = -1;
+                if (display != null && display.TryGetDroppedFrameCount(out drops) && drops >= 0)
                     active.dropped = Math.Max(0, active.dropped) + drops;
+                else drops = -1;
                 if (display != null) scale[sc++] = display.appliedViewportScale;
                 if (allocations.Valid && allocations.Count > 0) gc[a++] = allocations.LastValue;
                 int visuals = voxels.PendingVisualRebuildCount;
@@ -960,6 +970,7 @@ namespace Blockiverse.UI
                     extra[21] = allocations.Valid && allocations.Count > 0 ? allocations.LastValue : -1;
                     extra[22] = display != null && sc > 0 ? scale[sc - 1] : -1;
                     stages.Row(extra);
+                    graphicsTrace?.Row(active.frames - 1, (float)elapsed, gpuSample, drops);
                 }
                 if (visuals + colliders > 0 || world.Frontier.Busy) active.lastBusySecond = (float)elapsed;
                 if (turnRate != 0)

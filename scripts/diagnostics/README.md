@@ -305,3 +305,29 @@ include pasture animals. Never infer a forced 18-animal population from a
 route label. The 18 and 22 population fixtures and 64-actor benchmark run in
 the Editor. Keep the raw application count, one-microsecond precision count,
 extra periods and runtime repeat samples separate.
+
+### Investigating a render wait
+
+For one separately approved diagnostic run, use the same Review APK, seed,
+graphics settings and scenario order as the comparison. Append
+`--graphics trace` to `--mode integrated` or `--mode scenarios`. The flag
+uses the existing desk and tracking checks. A traced run is for diagnosis
+only. Use a fresh label and omit the flag when measuring performance.
+`quest_review.py` rejects comparisons across the two modes.
+
+The launcher checks the run ID and joins the digging and underwater rows of
+`<label>.graphics.csv` to `<label>.frames.csv` by leg, zero-based sample and
+rounded elapsed time. The app buffers measurements, lists shader variants
+in the log under `[ReviewGraphics]` after each leg, and restores shader
+logging when the trace ends. A keyword change alone does not establish a
+Vulkan pipeline compilation. Check the actual compilation log, render
+waits, changes in pipeline counts, XR timing, and whether the fallback
+hands were active at that moment.
+
+Unity marker and XR GPU times use milliseconds. Meta plugin samples are
+raw. A negative value indicates missing data. A valid counter can also
+stay at zero throughout a run. Report this separately from a measured
+duration. Inspect the Unity loop immediately before a long application
+interval too. Thread markers can overlap. Keep XR drops, Meta compositor
+drops and VrApi stale frames separate. The VrApi totals cover seconds and
+cannot identify a single offending edit.

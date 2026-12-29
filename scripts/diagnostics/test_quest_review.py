@@ -68,6 +68,17 @@ class QuestReviewTests(unittest.TestCase):
         self.assertIn("Soft minus hard", printed.getvalue())
         json.dumps(result, allow_nan=False)
 
+    def test_do_not_compare_instrumented_graphics_with_an_ordinary_run(self):
+        old = self.folder / "old.json"
+        self.save(old)
+        self.receipt.update(traceGraphics=True)
+        self.save()
+        with self.assertRaisesRegex(ValueError, "traceGraphics"):
+            analyze(self.path, old)
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            markdown(analyze(self.path))
+        self.assertIn("diagnosis only", printed.getvalue())
+
     def test_prior_and_missing_historical_counters(self):
         old = self.folder / "old.json"
         leg = self.receipt["legs"][0]

@@ -9,6 +9,9 @@ The last verified Review installation was `24a224ff`. Its
 cleared the night hitch once. Swimming still stalled for 41.7 ms and digging
 still repeated frames despite 74% fewer mesh rebuilds. Use a fresh world.
 The matched camp shadow GPU comparison remains open.
+The [next digging and underwater checks](docs/testing/walkthrough-offline.md#digging-and-underwater-follow-up)
+separate the optional graphics trace from the ordinary 12-scenario run.
+The local edit replay reduced terrain work. Device verification remains open.
 
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 (`554f11a3`, protocol 11). Protocol 12 introduced two distinct,

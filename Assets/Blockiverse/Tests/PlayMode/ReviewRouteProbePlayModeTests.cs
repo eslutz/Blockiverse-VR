@@ -148,6 +148,53 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator GraphicsTracePairsEachLegAndRestoresShaderLogging()
+        {
+            var type = typeof(BlockiverseReviewRoute).GetNestedType("GraphicsTrace", BindingFlags.NonPublic);
+            string receipt = System.IO.Path.Combine(Application.temporaryCachePath, "trace-" + System.Guid.NewGuid() + ".json");
+            string path = System.IO.Path.ChangeExtension(receipt, ".graphics.csv");
+            bool original = UnityEngine.Rendering.GraphicsSettings.logWhenShaderIsCompiled;
+            try
+            {
+                foreach (string leg in new[] { "digging", "underwater" })
+                {
+                    using (var trace = (System.IDisposable)System.Activator.CreateInstance(type))
+                    {
+                        void Call(string method, params object[] args) => type.GetMethod(method).Invoke(trace, args);
+                        Call("Start", leg);
+                        yield return null;
+                        Call("Snapshot", leg, true);
+                        Call("Row", 0, .014f, 7.25f, 0);
+                        yield return null;
+                        Call("Row", 1, .028f, -1f, -1);
+                        Call("Write", receipt, "sample-run", leg);
+                    }
+                    Assert.That(UnityEngine.Rendering.GraphicsSettings.logWhenShaderIsCompiled, Is.EqualTo(original));
+                }
+                var lines = System.IO.File.ReadAllLines(path);
+                Assert.That(lines, Has.Length.EqualTo(5));
+                Assert.That(lines[0], Does.StartWith("run,leg,sample,elapsed,variants,states,metaAppCpu,metaAppGpu,metaCompositorDrops,"));
+                Assert.That(lines[1], Does.StartWith("sample-run,digging,0,0.014,"));
+                Assert.That(lines[2], Does.StartWith("sample-run,digging,1,0.028,"));
+                Assert.That(lines[3], Does.StartWith("sample-run,underwater,0,0.014,"));
+                Assert.That(lines[4], Does.StartWith("sample-run,underwater,1,0.028,"));
+                Assert.That(lines[3].Split(',').Skip(9).Take(2), Is.EqualTo(new[] { "7.25", "0" }));
+                Assert.That(lines[4].Split(',').Skip(9).Take(2), Is.EqualTo(new[] { "-1", "-1" }));
+                foreach (string line in lines.Skip(1))
+                {
+                    string[] values = line.Split(',');
+                    Assert.That(values.Length, Is.EqualTo(lines[0].Split(',').Length));
+                    Assert.That(values.Skip(6).Take(3), Is.EqualTo(new[] { "-1", "-1", "-1" }), "No headset metrics in Editor.");
+                }
+            }
+            finally
+            {
+                UnityEngine.Rendering.GraphicsSettings.logWhenShaderIsCompiled = original;
+                System.IO.File.Delete(path);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StageProfileSeesTheTerrainWork()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");

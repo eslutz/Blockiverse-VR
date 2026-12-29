@@ -445,6 +445,47 @@ namespace Blockiverse.Tests.PlayMode
 
         [UnityTest]
         [Timeout(120000)]
+        public IEnumerator DiggingAboveAnIntactRoofSkipsBuriedProbesUntilTheShaftOpens()
+        {
+            Build();
+            yield return Settle();
+            var floor = new BlockPosition(8, 26, 35);
+            var receiver = world.GetChunkCoordinate(floor);
+            var roof = new BlockPosition(8, 33, 35);
+            var cap = new BlockPosition(8, 34, 35);
+            world.SetBlock(floor, BlockRegistry.Graystone);
+            yield return Settle();
+            Color[] Colors() => Chunk(receiver).GetComponent<MeshFilter>().sharedMesh.colors;
+            var sunny = Colors();
+            world.SetBlock(roof, BlockRegistry.Graystone);
+            yield return Settle();
+            Assert.That(Colors(), Is.Not.EqualTo(sunny));
+            var shaded = terrain.ChunkRevisions(receiver);
+            foreach (var id in new[] { BlockRegistry.Graystone, BlockRegistry.Air })
+            {
+                world.SetBlock(cap, id);
+                yield return Settle();
+                Assert.That(terrain.ChunkRevisions(receiver), Is.EqualTo(shaded),
+                    "An opaque roof still separates the edit from every probe on this layer.");
+                AssertCurrent("Intact roof");
+            }
+            var roofChunk = world.GetChunkCoordinate(roof);
+            var roofObject = Chunk(roofChunk);
+            Assert.That(roofObject != null, Is.True);
+            var coveredRevision = terrain.ChunkRevisions(roofChunk);
+            world.SetBlock(roof, BlockRegistry.Air);
+            yield return Settle();
+            Assert.That(Colors(), Is.EqualTo(sunny));
+            Assert.That(terrain.ChunkRevisions(roofChunk).visual, Is.GreaterThan(coveredRevision.visual));
+            // The last block retired its whole chunk. Unity completes Destroy
+            // after Update, even when the terrain queues are already empty.
+            yield return null;
+            Assert.That(roofObject == null && Chunk(roofChunk) == null, Is.True);
+            AssertCurrent("Shaft open again");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
         public IEnumerator BoundaryEditShowsOwnerFirstAndRelightingPreservesCollision()
         {
             Build();

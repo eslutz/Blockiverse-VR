@@ -111,6 +111,93 @@ repeats with collection and frame delivery before further mesh changes.
 The single comparison cannot isolate clock changes or demonstrate stability
 across runs.
 
+### Digging and underwater follow-up
+
+On the seed 6401 digging replay, a sky probe below an intact roof was
+recorded as depending on every cell above it. The light map already knows
+both heights of the opaque roof. Check the recorded cells between the
+lower affected height and the edit, inclusive. Walls on a light ray
+still invalidate the edited cell. Keep the conservative path on a missing
+or stale record and for lamp changes. Resolve each loaded ray cell once,
+including the distinction between unloaded edits and loaded air.
+
+An edit to a solid also used to queue water and plant targeting colliders
+even if their geometry stayed identical. Reuse requires the assigned mesh,
+exact vertices and triangle order, and no outstanding or cancelled work
+for that layer. Still refresh fluid appearance and foliage visuals.
+A pending shape change, a new target, and a change to a triangle take
+the normal collision path. The edit, mesh and collider budgets are unchanged.
+
+The PlayMode replay used a loaded patch around camp, 54 requests and 48
+actual edits. Against the renderer from `24a224ff`, rebuilds fell from
+253 to 112 and collider cooks from 168 to 84. All 54 dig and refill
+steps matched both edited chunks' mesh and collision streams. Separate
+fresh builds checked vertex colors on all 920 skipped requests out of
+1,032 conservative requests.
+
+The longer camp replay used a viewer at (180.5, 66.7, 216.5) and a
+ten-chunk view. For 180 requests, 160 edits produced 799 → 322 rebuilds
+and 560 → 280 cooks. Median initial call time was 1.335 → 1.296 ms
+and p95 was 1.509 → 1.439 ms. Both versions reported zero measured
+thread allocations in those calls. An earlier viewerless test had an
+18.555 ms first edit. Thirty fresh first edits with the camp viewpoint
+had peaks of 6.607 → 7.818 ms.
+
+The uncapped Editor used more ticks to finish the collision work.
+Timing until both queues cleared showed a shorter median, 8.61 → 5.30 ms.
+Allowing the remainder of a 72 Hz period before each Editor yield gave
+34.57 → 30.28 ms median and 56.02 → 37.39 ms p95. Eight edits took an
+extra tick, 41 took fewer and 111 matched. No edit spent more ticks
+waiting for visual work. Both versions took six updates to empty the
+queues on the first edit. The timing fixture adds no waits to the game.
+These local tests cannot measure compositor delivery.
+
+In the last installed run, 53 of 55 digging repeats fell outside the
+one-second bin containing collection. The second with the most rebuilds
+had no repeats. The profiler also recorded 23 gaps above 18 ms between
+successive wall-clock samples, all with terrain work. The compositor
+samples cover one second each. They cannot link a specific repeat to a
+specific Unity frame.
+
+The old renderer matched the headset's rebuild count in 173 of 179
+complete interior edit windows. Five windows contained 124 additional
+rebuilds around a simulation tick with a 2.725 ms crop check. One other
+window contributed seven. Similar queue jumps accompanied growth in
+stationary scenes without digging. The device total of 930 included this
+simulation work. Compare full receipts with full receipts and isolated
+replays with isolated replays.
+
+After the original 222 ms swim stall, eleven archived seed 6401 captures
+each had one 41.66–41.68 ms interval near Z 182.47–183.23. A rendered
+Editor replay crossed the last local shadow near Z 182.70. Disabling
+that shadow briefly in a controlled replay moved the keyword transition
+to Z 182.13. Unity tracked 13 new variants. Toggling just the punctual
+caster keyword produced identical Android Vulkan forward programs in
+all 160 tested combinations. Standard URP Lit did produce different
+programs as additional lights and their shadow atlas switched. The
+fallback avatar uses that shader in the Editor. No driver stall or
+specific shader has been confirmed on the device. For all 13 entries in
+the controlled transition, Unity returned the same Android Vulkan bytes
+as a previously observed entry for that shader and pass. The mobile XR
+renderer can still take a different path when the local light count hits
+zero. The last logged local avatar stage in the desk runs was waiting
+for controller tracking. Check which avatar actually drew in the trace.
+
+Across all 12 archived swims, including the original stall, the longest
+XR update 8–46 samples after the slow loop occurred at offset 34. That
+sample's application interval stayed near 13.89 ms. Record this separately
+from the initial stall. The follow-up wait also appeared after the earlier
+night-walk stalls at offsets 34 and 35.
+
+Use the [diagnostic route](../../scripts/diagnostics/README.md) with
+`--mode integrated --graphics trace` for one separately approved
+attribution run. Check the entire underwater leg, the Z 181.5–184.5
+window and the digging leg. Compare a separate untraced integrated run
+against `24a224ff` for all twelve scenarios. Keep resolution, clocks,
+repeat counts, bursts, long intervals and terrain gaps visible alongside
+the normal application limits. Watch the night walk and storm especially.
+Keep the receipts under `Implementation/Delivery-24a224ff`.
+
 ## Software results
 
 The combined graphics run on 28 December passed 3,201 EditMode, 530 PlayMode

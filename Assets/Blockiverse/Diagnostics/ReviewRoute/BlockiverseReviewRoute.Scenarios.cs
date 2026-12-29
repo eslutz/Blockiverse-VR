@@ -183,6 +183,11 @@ namespace Blockiverse.UI
                 }
                 try
                 {
+                    if (report.traceGraphics && name is ("digging" or "underwater"))
+                    {
+                        graphicsTrace = new GraphicsTrace();
+                        graphicsTrace.Start(name);
+                    }
                     // New terrain is part of that measurement. Everything else starts with the view complete.
                     if (name != "storm-new-terrain")
                     {
@@ -210,12 +215,16 @@ namespace Blockiverse.UI
                         };
                     to = Vector2.Lerp(from, to, duration / (float)scenarioSeconds);
 #endif
+                    graphicsTrace?.Snapshot(name, true);
                     var segment = Measure(name, from, to, duration);
                     while (segment.MoveNext()) yield return null;
+                    graphicsTrace?.Write(receiptPath, report.run, name);
                     if (panel && BlockiverseRuntimeState.AllowWorldInput) throw new InvalidOperationException("The pack closed.");
                 }
                 finally
                 {
+                    graphicsTrace?.Dispose();
+                    graphicsTrace = null;
                     turnRate = depth = 0;
                     panel = false;
                     perform = null;

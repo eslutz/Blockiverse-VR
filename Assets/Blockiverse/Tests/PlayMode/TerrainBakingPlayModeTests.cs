@@ -41,15 +41,85 @@ namespace Blockiverse.Tests.PlayMode
                 top[x, z] = 3 + (x * 7 + z * 13 + x * z) % 9;
                 for (int y = 0; y <= top[x, z]; y++) world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone, false);
             }
+            Configure(viewer, true);
+        }
+
+        void Configure(Transform viewer, bool defer)
+        {
             var atlas = Make(new Texture2D(BlockVisualAtlas.AtlasWidthPixels, BlockVisualAtlas.AtlasHeightPixels,
                 TextureFormat.RGBA32, false) { name = BlockVisualAtlas.AuthoredAtlasName });
             var material = Make(new Material(Shader.Find("Sprites/Default")) { mainTexture = atlas });
             var root = Make(new GameObject("Terrain"));
             terrain = BlockiversePlayModeSceneTestUtility.AddTestRenderer(root);
-            terrain.Configure(world, BlockRegistry.Default, material, -1, deferInitialRebuild: true, localViewer: viewer);
+            terrain.Configure(world, BlockRegistry.Default, material, -1, deferInitialRebuild: defer, localViewer: viewer);
         }
 
         bool Pending => terrain.PendingVisualRebuildCount + terrain.PendingColliderRebuildCount > 0;
+
+        [UnityTest]
+        public IEnumerator ASharedChunkRecooksOnlyChangedShapesAndKeepsPendingChanges()
+        {
+            world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 5);
+            var water = new BlockPosition(4, 4, 4);
+            var grass = new BlockPosition(10, 4, 4);
+            var dig = new BlockPosition(4, 4, 11);
+            for (int x = 2; x <= 13; ++x)
+            for (int z = 2; z <= 13; ++z)
+                world.SetBlock(new BlockPosition(x, 3, z), BlockRegistry.Graystone, false);
+            world.SetBlock(water, BlockRegistry.Freshwater, false);
+            world.SetBlock(grass, BlockRegistry.Reedgrass, false);
+            world.SetBlock(dig, BlockRegistry.Graystone, false);
+            Configure(null, false);
+            var colliders = terrain.GetComponentsInChildren<MeshCollider>();
+            var fluid = colliders.Single(c => c.name == "Fluid");
+            var plants = colliders.Single(c => c.name == "Foliage");
+            static bool Hit(MeshCollider target, BlockPosition p) =>
+                target.Raycast(new Ray(new Vector3(p.X + .5f, 10, p.Z + .5f), Vector3.down), out _, 12);
+            Physics.SyncTransforms();
+            Assert.That(Hit(fluid, water) && Hit(plants, grass), Is.True);
+            int before = terrain.CookedColliders;
+            world.SetBlock(dig, BlockRegistry.Air);
+            for (int i = 0; Pending && i < 50; ++i) yield return null;
+            Assert.That(Pending, Is.False);
+            Assert.That(terrain.CookedColliders - before, Is.EqualTo(1), "Only the ground changed.");
+            Assert.That(Hit(fluid, water) && Hit(plants, grass), Is.True);
+
+            // The fluid shape can stay identical while both material channels
+            // need an update. Compare with a clean build of the new family.
+            var freshMedium = fluid.sharedMesh.uv2;
+            before = terrain.CookedColliders;
+            world.SetBlock(water, BlockRegistry.Brine);
+            for (int i = 0; Pending && i < 50; ++i) yield return null;
+            Assert.That(Pending, Is.False);
+            ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(0, 0, 0), out var brine);
+            Assert.That(fluid.sharedMesh.uv2, Is.Not.EqualTo(freshMedium));
+            Assert.That(fluid.sharedMesh.uv2, Is.EqualTo(brine.FluidVertexData));
+            Assert.That(fluid.sharedMesh.uv, Is.EqualTo(brine.Uvs));
+            Assert.That(terrain.CookedColliders - before, Is.EqualTo(1));
+            Assert.That(Hit(fluid, water) && Hit(plants, grass), Is.True);
+
+            // Each replacement has the same vertex and index counts. Pause
+            // publication and issue a second edit while both targets are stale.
+            int budget = terrain.ColliderRebuildBudget;
+            terrain.ColliderRebuildBudget = 0;
+            var newWater = new BlockPosition(water.X + 1, water.Y, water.Z);
+            var newGrass = new BlockPosition(grass.X + 1, grass.Y, grass.Z);
+            world.SetBlock(water, BlockRegistry.Air);
+            world.SetBlock(newWater, BlockRegistry.Brine);
+            world.SetBlock(grass, BlockRegistry.Air);
+            world.SetBlock(newGrass, BlockRegistry.Reedgrass);
+            for (int i = 0; terrain.PendingVisualRebuildCount != 0 && i < 50; ++i) yield return null;
+            Assert.That(terrain.PendingVisualRebuildCount, Is.Zero);
+            Assert.That(terrain.PendingColliderRebuildCount, Is.EqualTo(3));
+            world.SetBlock(dig, BlockRegistry.Graystone);
+            for (int i = 0; terrain.PendingVisualRebuildCount != 0 && i < 50; ++i) yield return null;
+            Assert.That(terrain.PendingColliderRebuildCount, Is.EqualTo(3));
+            terrain.ColliderRebuildBudget = budget;
+            for (int i = 0; Pending && i < 50; ++i) yield return null;
+            Assert.That(Pending, Is.False);
+            Assert.That(Hit(fluid, water) || Hit(plants, grass), Is.False);
+            Assert.That(Hit(fluid, newWater) && Hit(plants, newGrass), Is.True);
+        }
 
         // Where a ray from above lands in every column.
         void AssertSolid(string when)

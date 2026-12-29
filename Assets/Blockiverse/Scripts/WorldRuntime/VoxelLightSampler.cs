@@ -19,10 +19,19 @@ namespace Blockiverse.Gameplay
         }
 
         static int Index(BlockPosition p) => (p.X & 31) | ((p.Z & 31) << 5);
-        int Shift(BlockPosition p) => Mathf.Clamp(p.Y - bottom, 0, 63);
-        public void Cell(BlockPosition p) => columns[Index(p)] |= 1UL << Shift(p);
-        internal void Sky(BlockPosition p) => columns[Index(p)] |= ulong.MaxValue << Shift(p);
-        public bool Contains(BlockPosition p) => (columns[Index(p)] & (1UL << Shift(p))) != 0;
+        int Shift(int y) => Mathf.Clamp(y - bottom, 0, 63);
+        public void Cell(BlockPosition p) => columns[Index(p)] |= 1UL << Shift(p.Y);
+
+        // Store the actual probes. The sky map knows how far down *this edit*
+        // can change a column. A probe below both opaque roofs stays dark.
+        // A point-light ray checks only the edited cell. Inclusive masks keep
+        // both endpoints even when a tall shaft extends beyond our 64 bits.
+        public bool Contains(BlockPosition p, int? lowestAffectedY = null)
+        {
+            ulong throughEdit = ulong.MaxValue >> (63 - Shift(p.Y));
+            ulong fromBottom = ulong.MaxValue << Shift(lowestAffectedY ?? p.Y);
+            return (columns[Index(p)] & throughEdit & fromBottom) != 0;
+        }
     }
 
     // Bakes the per-face light data that the Voxel Lit shader reads from vertex colour:
@@ -163,7 +172,7 @@ namespace Blockiverse.Gameplay
             VoxelSkyLightMap skyLight,
             bool simulation = false, MeshLightReads reads = null)
         {
-            reads?.Sky(airPosition);
+            reads?.Cell(airPosition);
             if (skyLight == null && HasSkyAccess(world, registry, defs, airPosition, null))
                 return SurfaceLight;
 
@@ -200,7 +209,7 @@ namespace Blockiverse.Gameplay
                         break;
                     }
 
-                    reads?.Sky(probe);
+                    reads?.Cell(probe);
                     if (!IsLightPassable(world, registry, defs, probe))
                         break;
 
@@ -342,7 +351,8 @@ namespace Blockiverse.Gameplay
                 var opening = new BlockPosition(source.X + (axis == 0 ? step : 0),
                     source.Y + (axis == 1 ? step : 0), source.Z + (axis == 2 ? step : 0));
                 reads?.Cell(opening);
-                if (!world.Contains(opening) || !IsLightPassable(world, registry, defs, opening)) continue;
+                if (!world.TryGetLoadedBlock(opening, out var block) ||
+                    !IsLightPassable(GetDefinition(registry, defs, block))) continue;
                 var bounce = new Vector3(opening.X + .5f, opening.Y + .5f, opening.Z + .5f);
                 if (HasLineOfSight(world, registry, defs, sample, bounce, opening, reads)) return true;
             }
@@ -407,10 +417,10 @@ namespace Blockiverse.Gameplay
 
                 var cell = new BlockPosition(x, y, z);
                 reads?.Cell(cell);
-                if (!world.Contains(cell))
+                if (!world.TryGetLoadedBlock(cell, out var block))
                     return true;
 
-                if (!IsLightPassable(world, registry, defs, cell))
+                if (!IsLightPassable(GetDefinition(registry, defs, block)))
                     return false;
             }
 
@@ -487,10 +497,8 @@ namespace Blockiverse.Gameplay
         public static bool IsLightPassable(VoxelWorld world, BlockRegistry registry, BlockDefinition[] defs, BlockPosition position)
         {
             // Past the loaded world (an unloaded frontier column, or beyond the core) is open air.
-            if (!world.Contains(position))
-                return true;
-            BlockDefinition definition = GetDefinition(registry, defs, world.GetBlock(position));
-            return IsLightPassable(definition);
+            return !world.TryGetLoadedBlock(position, out var block) ||
+                IsLightPassable(GetDefinition(registry, defs, block));
         }
 
         public static bool IsLightPassable(BlockDefinition definition) =>

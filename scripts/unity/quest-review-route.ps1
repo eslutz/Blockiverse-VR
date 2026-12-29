@@ -15,6 +15,7 @@ param(
     [switch] $Scenarios,
     [switch] $ShadowComparison,
     [switch] $Integrated,
+    [switch] $TraceGraphics,
     [ValidateSet('dry-walk','dry-sprint')] [string] $Pace,
     # Another world. The standard route is only comparable on 6401.
     [int] $Seed = 6401,
@@ -28,6 +29,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TraceGraphics -and !($Scenarios -or $Integrated)) { throw 'Graphics tracing requires scenarios or integrated.' }
 if ($PresenceOverridden -and (!$AdbPath -or !$Serial)) { throw 'Desk runs require an explicit USB device.' }
 $presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
 if ($AdbPath -and !$Serial) { throw 'Select the USB device with -Serial.' }
@@ -92,6 +94,7 @@ if ($Action -eq 'Start') {
     $extra = if ($Seed -ne 6401) { @('--es','blockiverse_review_seed',"$Seed") } else { @() }
     if ($CoarseChunks) { $extra += @('--es','blockiverse_review_coarse',"$CoarseChunks") }
     if ($FixedResolution) { $extra += @('--es','blockiverse_review_resolution','fixed') }
+    if ($TraceGraphics) { $extra += @('--es','blockiverse_review_graphics','trace') }
     $response = Invoke-Launch (@('am','start','-W','-n',$activity,
         '--es','blockiverse_review_route','6401','--es','blockiverse_review_run',$run,'--es','blockiverse_review_profile',$profile,
         '--es','blockiverse_review_presence',$presence) + $extra)
@@ -106,6 +109,7 @@ $run = (Get-Content -Raw -LiteralPath $active).Trim()
 if ($run -cnotmatch '^[a-f0-9]{32}$') { throw 'Invalid local run identifier.' }
 $json = Invoke-ReviewShell @('run-as',$package,'cat','files/review-6401.json')
 $receipt = $json | ConvertFrom-Json
+if ([bool]$receipt.traceGraphics -ne $TraceGraphics.IsPresent) { throw 'Unexpected graphics trace mode.' }
 if ($receipt.run -cne $run -or $receipt.package -cne $package -or $receipt.seed -ne $Seed) {
     throw 'The receipt is stale or belongs to another target.'
 }

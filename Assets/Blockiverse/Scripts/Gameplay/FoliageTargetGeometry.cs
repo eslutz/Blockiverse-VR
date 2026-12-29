@@ -11,6 +11,9 @@ namespace Blockiverse.Gameplay
         readonly List<Vector3> vertices = new();
         readonly List<int> indices = new();
 
+        public IReadOnlyList<Vector3> Vertices => vertices;
+        public IReadOnlyList<int> Indices => indices;
+
         public void Clear()
         {
             vertices.Clear();

@@ -10,6 +10,27 @@ namespace Blockiverse.Tests.EditMode
     public sealed class ChunkLightingInvalidationEditModeTests
     {
         [Test]
+        public void RelightMasksIncludeBothEndsAndStayConservativeOutsideTheirHeightRange()
+        {
+            var reads = new MeshLightReads();
+            reads.Reset(20);
+            BlockPosition At(int y) => new(-8, y, -17);
+            reads.Cell(At(23));
+            Assert.That(reads.Contains(At(24)), Is.False, "A single-cell ray test");
+            Assert.That(reads.Contains(At(24), 23), Is.True, "The old or new roof");
+            Assert.That(reads.Contains(At(23), 0), Is.True, "The changed block");
+            Assert.That(reads.Contains(At(120), 24), Is.False, "A probe under an intact roof");
+            Assert.That(reads.Contains(At(22), 0), Is.False, "A probe above the changed block");
+            reads.Cell(At(1));
+            reads.Cell(At(108));
+            Assert.That(reads.Contains(At(3), 0), Is.True);
+            Assert.That(reads.Contains(At(110), 100), Is.True);
+            Assert.That(reads.Contains(At(82), 24), Is.False);
+            reads.Reset(0);
+            Assert.That(reads.Contains(At(110), 0), Is.False);
+        }
+
+        [Test]
         public void OccluderKeepsDiagonalReceiversButExcludesTheOtherSideOfTheSource()
         {
             var registry = BlockRegistry.CreateDefault();

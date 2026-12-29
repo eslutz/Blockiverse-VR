@@ -573,7 +573,7 @@ namespace Blockiverse.Gameplay
         int Publish(ChunkCoordinate chunk, VoxelWorld source, ulong openings, ChunkMeshData meshData,
             ChunkMeshData fluidData, ChunkMeshData foliageData, long read, ChunkMeshWork prepared = null)
         {
-            DropBakes(chunk);
+            var dropped = DropBakes(chunk);
             RecordOpenings(chunk, openings);
 
             // R1: a chunk with no rendered faces is either all-air or fully buried — it has no
@@ -621,8 +621,8 @@ namespace Blockiverse.Gameplay
             else
                 ForgetCook(chunk, CollisionLayers.Solid);
 
-            UpdateFluidChunkMesh(chunk, chunkObject, fluidData);
-            UpdateFoliageChunkMesh(chunk, chunkObject, foliageData);
+            UpdateFluidChunkMesh(chunk, chunkObject, fluidData, dropped);
+            UpdateFoliageChunkMesh(chunk, chunkObject, foliageData, dropped);
             var target = chunkObject.GetComponent<VoxelChunkTarget>();
             target.HasPackPlants = foliageData.HasPackPlants;
             target.HasFoliageLod = foliageData.ReducedFoliageIndices > 0;
@@ -727,7 +727,8 @@ namespace Blockiverse.Gameplay
         // Refills the chunk's pooled fluid mesh in place. Fluid colliders are queued through the
         // same throttle as solid colliders so flowing water cannot force synchronous PhysX recooks
         // on every fluid simulation step.
-        void UpdateFluidChunkMesh(ChunkCoordinate chunk, GameObject chunkObject, ChunkMeshData fluidData)
+        void UpdateFluidChunkMesh(ChunkCoordinate chunk, GameObject chunkObject, ChunkMeshData fluidData,
+            CollisionLayers dropped)
         {
             fluidObjects.TryGetValue(chunk, out GameObject fluidObject);
 
@@ -755,6 +756,17 @@ namespace Blockiverse.Gameplay
                 filter.sharedMesh = mesh;
             }
 
+            // Fluid normals and wave-padded bounds derive from the shape.
+            // The material, wave data and baked light can change independently.
+            if (HasCurrentShape(chunk, CollisionLayers.Fluid, dropped, mesh, fluidData.Vertices, fluidData.Triangles))
+            {
+                using var scope = UploadMarker.Auto();
+                mesh.SetUVs(0, fluidData.Uvs);
+                mesh.SetUVs(1, fluidData.FluidVertexData);
+                mesh.SetColors(fluidData.Colors);
+                return;
+            }
+
             FillMesh(mesh, fluidData, MaxWaveDipMeters);
             RequestCook(chunk, CollisionLayers.Fluid);
         }
@@ -778,7 +790,8 @@ namespace Blockiverse.Gameplay
         // Refills the chunk's pooled foliage mesh in place. Mirrors UpdateFluidChunkMesh, including
         // the "most chunks have none, so never create the child" rule — without that, every chunk
         // in the world would gain a GameObject and the MeshFilter-count tests would rightly fail.
-        void UpdateFoliageChunkMesh(ChunkCoordinate chunk, GameObject chunkObject, ChunkMeshData foliageData)
+        void UpdateFoliageChunkMesh(ChunkCoordinate chunk, GameObject chunkObject, ChunkMeshData foliageData,
+            CollisionLayers dropped)
         {
             foliageObjects.TryGetValue(chunk, out GameObject foliageObject);
 
@@ -819,7 +832,11 @@ namespace Blockiverse.Gameplay
             }
             // Copy pooled targeting data before the next Build. The existing per-frame
             // collider budget still controls when PhysX cooks the updated mesh.
-            foliageData.FoliageTargets.Fill(foliageTargetMeshes[chunk]);
+            var shape = foliageData.FoliageTargets;
+            var targetMesh = foliageTargetMeshes[chunk];
+            if (HasCurrentShape(chunk, CollisionLayers.Foliage, dropped, targetMesh, shape.Vertices, shape.Indices))
+                return;
+            shape.Fill(targetMesh);
             RequestCook(chunk, CollisionLayers.Foliage);
         }
 

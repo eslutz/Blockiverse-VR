@@ -196,6 +196,16 @@ namespace Blockiverse.Voxel
             return chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
         }
 
+        // A loaded empty section is air. An absent column ends a ray, even
+        // when a saved change for that column exists in the world journal.
+        public bool TryGetLoadedBlock(BlockPosition position, out BlockId block)
+        {
+            var store = FindStore(position, out int index);
+            var chunk = store?[index];
+            block = chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
+            return store != null;
+        }
+
         // Read a contiguous X row, resolving storage only once per section. A
         // missing frontier section is outside the map, distinct from loaded air.
         public void ReadRow(BlockPosition start, BlockRegistry registry, Span<BlockDefinition> result)

@@ -101,14 +101,17 @@ namespace Blockiverse.Gameplay
         }
 
         // The mesh is about to change or go. The caller asks for new collision if there is to be any.
-        void DropBakes(ChunkCoordinate chunk)
+        CollisionLayers DropBakes(ChunkCoordinate chunk)
         {
+            CollisionLayers dropped = CollisionLayers.None;
             for (int i = baking.Count - 1; i >= 0; i--)
             {
                 if (!baking[i].Chunk.Equals(chunk)) continue;
+                dropped |= baking[i].Layer;
                 baking[i].Handle?.Complete();
                 baking.RemoveAt(i);
             }
+            return dropped;
         }
 
         void DropAllBakes()

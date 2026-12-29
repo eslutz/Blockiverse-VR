@@ -1249,7 +1249,8 @@ namespace Blockiverse.Gameplay
         internal bool IsLightingOnly(ChunkCoordinate chunk) => lightingOnly.Contains(chunk);
         internal bool IsDirty(ChunkCoordinate chunk) => dirtyChunks.Contains(chunk);
 
-        void Request(ChunkCoordinate chunk, bool initial, bool lighting = false, BlockPosition? blocker = null)
+        void Request(ChunkCoordinate chunk, bool initial, bool lighting = false, BlockPosition? blocker = null,
+            int? lowestAffectedY = null)
         {
             if (lighting)
             {
@@ -1258,7 +1259,7 @@ namespace Blockiverse.Gameplay
                 if (blocker.HasValue)
                 {
                     ref var slot = ref lightReads[ReadSlot(chunk)];
-                    if (slot.reads != null && !slot.reads.Contains(blocker.Value) &&
+                    if (slot.reads != null && !slot.reads.Contains(blocker.Value, lowestAffectedY) &&
                         IsCurrentVisual(chunk, slot.revision)) return;
                 }
                 lightingOnly.Add(chunk);
@@ -1499,9 +1500,9 @@ namespace Blockiverse.Gameplay
                 int low = skyLight.ApplyChangeAndGetLowestAffectedY(change);
                 // VoxelLightSampler probes up, +/- X and +/- Z, never diagonally.
                 // A face can first walk through a few interior cells along its normal.
-                MarkBox(p, FaceOffset, low - ProbePadding, p.Y + FaceOffset, FaceOffset, lighting: true, blocker: p);
-                MarkBox(p, ProbePadding, low - FaceOffset, p.Y + FaceOffset, FaceOffset, lighting: true, blocker: p);
-                MarkBox(p, FaceOffset, low - FaceOffset, p.Y + FaceOffset, ProbePadding, lighting: true, blocker: p);
+                MarkBox(p, FaceOffset, low - ProbePadding, p.Y + FaceOffset, FaceOffset, lighting: true, blocker: p, lowestAffectedY: low);
+                MarkBox(p, ProbePadding, low - FaceOffset, p.Y + FaceOffset, FaceOffset, lighting: true, blocker: p, lowestAffectedY: low);
+                MarkBox(p, FaceOffset, low - FaceOffset, p.Y + FaceOffset, ProbePadding, lighting: true, blocker: p, lowestAffectedY: low);
             }
             else skyLight.ApplyPrecipitationChange(change);
 
@@ -1558,11 +1559,11 @@ namespace Blockiverse.Gameplay
         }
 
         void MarkBox(BlockPosition p, int padX, int minY, int maxY, int padZ, bool lighting = false,
-            BlockPosition? blocker = null) =>
-            MarkBounds(p.X - padX, p.X + padX, minY, maxY, p.Z - padZ, p.Z + padZ, lighting, blocker);
+            BlockPosition? blocker = null, int? lowestAffectedY = null) =>
+            MarkBounds(p.X - padX, p.X + padX, minY, maxY, p.Z - padZ, p.Z + padZ, lighting, blocker, lowestAffectedY);
 
         void MarkBounds(int minX, int maxX, int minY, int maxY, int minZ, int maxZ, bool lighting,
-            BlockPosition? blocker = null)
+            BlockPosition? blocker = null, int? lowestAffectedY = null)
         {
             int size = world.ChunkSize;
             int firstY = Math.Max(0, minY) / size;
@@ -1577,7 +1578,7 @@ namespace Blockiverse.Gameplay
                 {
                     if (!world.Contains(new BlockPosition(x * size, 0, z * size))) continue;
                     for (int y = firstY; y <= lastY; y++)
-                        Request(new ChunkCoordinate(x, y, z), false, lighting, blocker);
+                        Request(new ChunkCoordinate(x, y, z), false, lighting, blocker, lowestAffectedY);
                 }
                 return;
             }
@@ -1588,7 +1589,7 @@ namespace Blockiverse.Gameplay
             for (int y = firstY; y <= lastY; y++)
             for (int z = firstZ; z <= lastZ; z++)
             for (int x = firstX; x <= lastX; x++)
-                Request(new ChunkCoordinate(x, y, z), false, lighting, blocker);
+                Request(new ChunkCoordinate(x, y, z), false, lighting, blocker, lowestAffectedY);
         }
 
         static int FloorDiv(int value, int size) => value >= 0 ? value / size : -((-value + size - 1) / size);
