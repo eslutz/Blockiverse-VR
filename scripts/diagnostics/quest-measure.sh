@@ -192,10 +192,14 @@ check_headset() {
     acquiring=0
     return 0
   fi
-  if [ "$mode" = idle ] && [ "$DESK" = approved ] && [ "$STARTED" = 0 ]; then
+  # Home can publish a map before the first valid pose. Only wait until
+  # first lock. RESTORE stays set throughout the batch, so a later loss
+  # cannot restart acquisition or reset the shared wake deadline.
+  if [ "$DESK" = approved ] && [ "$STARTED" = 0 ] &&
+     { [ "$mode" = idle ] || { [ "$WAIT" = approved ] && [ "$mode" = invalid-pose ]; }; }; then
     if [ "$RESTORE" = 0 ]; then
       acquiring=1
-      echo "Desk startup: idle off-head map. Waiting for initial tracking after presence."
+      echo "Desk startup: initial $mode. Waiting for initial tracking after presence."
       return 0
     fi
     if [ "$acquiring" = 1 ] && [ $((SECONDS - began_override)) -lt "$initial_limit" ]; then return 0; fi

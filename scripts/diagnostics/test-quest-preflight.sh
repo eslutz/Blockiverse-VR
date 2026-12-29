@@ -74,6 +74,11 @@ case "$4" in
       echo 'MapTrackingStatus : MapTracking'
       valid=1
       if [ "$FIXTURE_MODE" = pose-lost ]; then valid=0; fi
+      if [[ "$FIXTURE_MODE" = pose-initial-* ]]; then
+        echo sample >> "$CALLS.$FIXTURE_MODE.samples"
+        n=$(wc -l < "$CALLS.$FIXTURE_MODE.samples")
+        if (( n <= 2 )) || [[ "$FIXTURE_MODE" = pose-initial-loss && "$n" = 4 ]]; then valid=0; fi
+      fi
       if [ "$FIXTURE_MODE" = pose-conflict ]; then echo 'HMD tracking 6DoF -> 3DoF'; fi
       echo '    Hmd:'
       echo "      Time: 50.00  Tracking Level: 6DOF (PosTracked=$valid, PosValid=1, OrientTracked=1, OrientValid=1)  Valid: Yes"
@@ -208,6 +213,22 @@ for mode in pose-lost pose-conflict pose-stale pose-ready; do
   fi
 done
 echo "Live HMD without history, stale pose, loss and conflicting mode checks passed."
+
+for mode in pose-initial-loss pose-initial-ready; do
+  code=0
+  count=$(grep -c '^start$' "$CALLS")
+  FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$mode" --desk approved --startup-wait approved || code=$?
+  [ -f "$CALLS.$mode.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+  grep -q 'mode=invalid-pose acquiring=1 presence=1 launched=0' "$fixture/$mode.device.txt"
+  if [ "$mode" = pose-initial-loss ]; then
+    [ "$code" = 10 ] && [ "$(wc -l < "$CALLS.$mode.samples")" = 4 ] && [ "$(grep -c '^start$' "$CALLS")" = "$count" ] || exit 1
+  else
+    [ "$code" = 5 ] && [ "$(grep -c '^start$' "$CALLS")" = "$((count+1))" ] || exit 1
+    grep -q 'mode=6dof acquiring=1 presence=1 launched=0' "$fixture/$mode.device.txt"
+  fi
+done
+echo "Initial invalid pose wait and immediate post-lock stop passed."
 
 cat > "$fixture/pwsh" <<'MOCK'
 #!/usr/bin/env bash

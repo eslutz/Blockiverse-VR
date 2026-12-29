@@ -75,7 +75,9 @@ samples before each launch. Never retry after loss of lock. The batch shares one
 15-minute Meta proximity timeout and restores the sensor on exit.
 For each explicitly approved cold start add `--startup-wait approved` to allow
 up to 30 seconds for the first system screen to clear **on its own** when acquiring a
-dormant map. Default behavior stops on a prompt. Never dismiss a prompt, retry an
+dormant map or waiting for the first valid HMD pose. The same 30 seconds cover wake,
+acquisition and three stable checks. An invalid pose after lock stops immediately.
+Default behavior stops on a prompt. Never dismiss a prompt, retry an
 interrupted route automatically or launch without confirmed tracking. A later
 prompt, movement, tracking loss, suspension or focus loss stops the capture.
 Preflight records tracking classifications in the run’s `.device.txt` file.

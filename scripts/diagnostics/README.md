@@ -223,7 +223,8 @@ Use a single mode for a single approval.
 
 The default is an immediate stop on a boundary prompt. For one separately authorized cold start
 only, `--desk approved --startup-wait approved` permits a passive initial wait of up to 30 seconds
-from the override request while acquiring a dormant map. A system screen already visible before
+from wake (or override if already awake) for a dormant map or an initially invalid HMD pose.
+The clock never resets on a change of tracking state. A system screen already visible before
 the override still stops the run. The launcher sends no input. While the first screen is visible
 it counts no ready samples. The screen must clear by itself, followed by three clear tracking
 checks. Once clear, another prompt stops the run. A tracking loss after the first good sample
