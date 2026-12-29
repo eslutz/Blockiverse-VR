@@ -4,6 +4,48 @@ This pass starts from `32533ff8` on `fix/alpha56-walkthrough`. The [earlier Ques
 measurements](walkthrough-final.md#local-candidate-fc329389) apply to the earlier
 `fc329389` Review. Do not transfer those results to a new package.
 
+## Nearby mesh preparation ef0ccc26
+
+Review `ef0ccc26` keeps the lighting bounds check and the foreground edit
+and collision path. After a dense edit, a spare worker can prepare one
+pending adjacent mesh within the existing budget. The usual queue still
+selects the next chunk. A new edit invalidates the snapshot, including a
+coalesced request. If a valid result is unavailable the foreground rebuild
+proceeds without waiting. Focused Unity tests passed 36/36 PlayMode and
+123/123 EditMode, including queue order and an intervening edit.
+
+### Interrupted comparison on 2026-12-29
+
+Only the Review package changed. The installed APK SHA-256 was
+`dea21cad1f6c6c5e0517e7c3c55fca630a1f9c4241279d096000de9ff75efcab`.
+The untraced Quest 3 run on seed 6401 acquired three consecutive 6DoF
+samples after one wake. All eight completed scenes met the application
+targets at 71.98–72.02 FPS, at most 0.65% adjusted late intervals and
+zero missing terrain frames. Each cell shows the runtime stale count
+followed by the number of sampled seconds.
+
+| Scene | Pre-lantern | Bounds fix | Prepared neighbor |
+| --- | ---: | ---: | ---: |
+| Digging | 11 / 44 | 66 / 44 | 15 / 44 |
+| Night walk | 8 / 44 | 8 / 44 | 15 / 43 |
+| Storm streaming | 9 / 44 | 18 / 44 | 21 / 44 |
+| First eight combined | 35 / 352 | 95 / 350 | 66 / 350 |
+
+In digging, the active foreground rebuild p95 fell from 3.97 to 2.49 ms.
+Both segment receipts recorded 297 collider cooks. Median GPU time was
+9.86 ms on both builds at the most common matched setting (level 4,
+545 MHz). The other seven scenes rose from 29 to 51 stale frames, including
+scenes with no terrain rebuilds. This single comparison cannot identify
+the cause or count individual frame reuses.
+
+The stationary pose check stopped the route during underwater. Focus and
+tracking remained active. The receipt does not distinguish an unavailable
+pose from a pose outside the allowed displacement or rotation. Normal
+sensing was verified on exit. The failed run has no frame CSV. Exclude
+underwater, lodge, shoreline and Pack until a fresh approved run completes.
+See `Delivery-50cfb609/Quest-ef0ccc26/Partial.md`, `interrupted.json`,
+`plain.log` and `Partial.py` in local evidence. Keep this run separate.
+
 ## Digging submission trace 77bb4f95
 
 On 2026-12-29 a separate approved desk session on the installed Review
@@ -29,10 +71,8 @@ separate from the ordinary comparison below. There were 164 stale flags,
 including 77 where the source advanced. The one-second stale counts in
 the ordinary runs cannot identify individual frame reuses.
 
-Keep the lighting bounds check. The next candidate is to shorten secondary
-synchronous mesh work while preserving immediate edits, collision, lighting
-and seam correctness. The capture did not identify the dirty reason or
-chunk for each rebuild. No game source changed during this investigation.
+The capture did not identify the dirty reason or chunk for each rebuild.
+It motivated the nearby mesh preparation change above.
 
 ## Lighting read bounds 77bb4f95
 

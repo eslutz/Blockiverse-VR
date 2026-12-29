@@ -14,15 +14,22 @@ Keep investigation source changes in place for Eric to review. Discuss the
 results with him before restoring or discarding any investigation source.
 Keep unrelated Unity-generated import changes separate from the investigation.
 
-Review `77bb4f95` is installed. The [Quest comparison](docs/testing/walkthrough-offline.md#lighting-read-bounds-77bb4f95)
+Review `ef0ccc26` is installed. It prepares one eligible adjacent mesh on a
+worker while keeping direct edits and collision immediate. In the [partial
+comparison](docs/testing/walkthrough-offline.md#nearby-mesh-preparation-ef0ccc26),
+digging fell from 66 to 15 runtime stale frames in 44 sampled seconds.
+Eight scenes completed. The stationary pose check stopped the run during
+underwater. Normal sensing was verified. A fresh approved integrated run
+is needed to check the remaining four scenes and higher counts elsewhere,
+particularly night walking and storm streaming. Keep the failed receipt.
+
+The previous [Quest comparison for 77bb4f95](docs/testing/walkthrough-offline.md#lighting-read-bounds-77bb4f95)
 passed all 12 application checks. The bounds check restored 30 rebuilds per
 steady digging cycle, down from 38. Digging repeats rose from 52 to 66
 in 44 sampled seconds. Keep the bounds fix. A separate [digging trace](docs/testing/walkthrough-offline.md#digging-submission-trace-77bb4f95)
 found 75 of 87 actual frame reuses at the second consecutive rebuild.
 Submission left 7.19 ms for a completion signal taking 10.32 ms at the
-median. Investigate reducing secondary synchronous mesh work while
-preserving immediate geometry and collision. Use ordinary runs for rates.
-Both desk sessions are complete and normal sensing was verified on exit.
+median. Use ordinary runs for rates and traces for frame IDs and deadlines.
 
 Use a fresh world for the lighting review. Check the lodge entrance, stairs,
 cellar, refueling and the multiplayer Everlight rule. Lanterns burn their
