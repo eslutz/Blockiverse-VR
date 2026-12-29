@@ -38,9 +38,13 @@ namespace Blockiverse.Gameplay
 
         readonly Queue<ChunkBuild> building = new(MaxBuilds);
         readonly Stack<ChunkBuild> idleBuilds = new(MaxBuilds);
+        ChunkBuild preparation;
+        ChunkCoordinate foregroundChunk;
+        MeshLightReads spareReads;
 
         /// <summary>Chunks whose surface is being worked out on worker threads right now.</summary>
-        public int BuildingChunkCount => building.Count;
+        public int BuildingChunkCount => building.Count + (preparation == null ? 0 : 1);
+        public int PreparedEditCount { get; private set; }
 
         // Without a head there is no telling what is near.
         bool BuildsInBackground(ChunkCoordinate chunk, ChunkCoordinate? eye) =>
@@ -58,6 +62,12 @@ namespace Blockiverse.Gameplay
 
         void StartBuild(ChunkCoordinate chunk, bool initial, bool distantOnly = false, bool lighting = false)
         {
+            building.Enqueue(ScheduleBuild(chunk, initial, distantOnly, lighting));
+        }
+
+        ChunkBuild ScheduleBuild(ChunkCoordinate chunk, bool initial, bool distantOnly, bool lighting,
+            MeshLightReads reads = null)
+        {
             using var scope = CopyMarker.Auto();
             // Clearing a dirty request transfers it to this worker. Supersede an
             // older picture even though the new surface has not been published yet.
@@ -65,13 +75,63 @@ namespace Blockiverse.Gameplay
                 building.Peek().Dropped = true;
             var build = idleBuilds.Count > 0 ? idleBuilds.Pop() : new ChunkBuild(new ChunkMeshWork(world, registry, skyLight, emitterIndex));
             build.Work.Take(chunk, NeedsDistantMesh(chunk), InStartArea(chunk), grovePlants);
+            build.Work.Reads = reads;
             build.Initial = initial;
             build.Dropped = false;
             build.DistantOnly = distantOnly;
             build.LightingOnly = lighting;
             build.Revision = distantOnly ? rebuildQueue.Revisions(chunk).visual : rebuildQueue.NextRevision();
             build.Task = Task.Run(build.Run);
-            building.Enqueue(build);
+            return build;
+        }
+
+        // A dense edit already used this frame's foreground slot. Prepare one
+        // adjacent surface during rendering, without claiming it or delaying
+        // the first upload/cook. The regular pump still decides what goes next.
+        void LateUpdate()
+        {
+            if (!foregroundEditBuilt || budgetFrame != Time.frameCount || TerrainBudget == null ||
+                rebuildQueue == null || rebuildQueue.Count == 0 || rebuildQueue.HasInitialMeshes ||
+                BuildingChunkCount != 0 || sightlines == null || ViewerChunk() is not ChunkCoordinate eye) return;
+            var next = rebuildQueue.PeekPending(eye);
+            if (Math.Abs(next.X - foregroundChunk.X) + Math.Abs(next.Y - foregroundChunk.Y) +
+                Math.Abs(next.Z - foregroundChunk.Z) != 1 || BuildsInBackground(next, eye) ||
+                world.IsChunkEmpty(next) || rebuildQueue.Revisions(next).visual == 0) return;
+            if (!TerrainBudget.TryBegin(TerrainWorkBudget.Work.Mesh, out var charge)) return;
+            using (charge)
+            {
+                spareReads ??= new MeshLightReads();
+                spareReads.Reset(next.Y * world.ChunkSize - ChunkMeshBuilder.EmitterPadding);
+                preparation = ScheduleBuild(next, false, false, rebuildQueue.IsLightingOnly(next), spareReads);
+                rebuildQueue.WatchPreparation(next);
+            }
+        }
+
+        // No task wait on the edit path. A missed prediction, new request or
+        // busy worker leaves the original synchronous path available.
+        ChunkBuild TakePreparation(ChunkCoordinate chunk)
+        {
+            if (preparation == null || preparation.Dropped || !preparation.Task.IsCompleted ||
+                rebuildQueue.Preparing is not ChunkCoordinate watched || !watched.Equals(chunk)) return null;
+            var result = preparation;
+            preparation = null;
+            if (Finish(result)) return result;
+            ReleaseBuild(result);
+            return null;
+        }
+
+        void ReleaseBuild(ChunkBuild build)
+        {
+            build.Work.Release();
+            idleBuilds.Push(build);
+        }
+
+        void RetirePreparation(bool wait = false)
+        {
+            if (preparation == null || !wait && !preparation.Task.IsCompleted) return;
+            Finish(preparation);
+            ReleaseBuild(preparation);
+            preparation = null;
         }
 
         // Hands over what is ready, oldest first, within this frame's share.
@@ -124,8 +184,7 @@ namespace Blockiverse.Gameplay
                 ++RebuiltChunks;
                 Publish(chunk, work.Blocks, work.Openings, work.Terrain, work.Fluid, work.Foliage, build.Revision, work);
             }
-            work.Release();
-            idleBuilds.Push(build);
+            ReleaseBuild(build);
             if (!finished && !build.Dropped && !build.DistantOnly) RebuildChunk(chunk);
         }
 
@@ -146,6 +205,7 @@ namespace Blockiverse.Gameplay
         // The chunk is about to be rebuilt from newer blocks, or its column is gone.
         void DropBuilds(ChunkCoordinate chunk)
         {
+            if (preparation != null && preparation.Work.Chunk.Equals(chunk)) preparation.Dropped = true;
             foreach (var build in building)
                 if (build.Work.Chunk.Equals(chunk)) build.Dropped = true;
         }
@@ -167,6 +227,7 @@ namespace Blockiverse.Gameplay
         // The workers and their copies belong to one world.
         void DropAllBuilds()
         {
+            RetirePreparation(wait: true);
             while (building.Count > 0)
             {
                 var build = building.Dequeue();

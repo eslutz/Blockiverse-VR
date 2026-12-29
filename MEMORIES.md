@@ -17,8 +17,12 @@ Keep unrelated Unity-generated import changes separate from the investigation.
 Review `77bb4f95` is installed. The [Quest comparison](docs/testing/walkthrough-offline.md#lighting-read-bounds-77bb4f95)
 passed all 12 application checks. The bounds check restored 30 rebuilds per
 steady digging cycle, down from 38. Digging repeats rose from 52 to 66
-in 44 sampled seconds. Keep the fix and investigate delivery separately.
-Normal sensing was verified on exit. This desk session is complete.
+in 44 sampled seconds. Keep the bounds fix. A separate [digging trace](docs/testing/walkthrough-offline.md#digging-submission-trace-77bb4f95)
+found 75 of 87 actual frame reuses at the second consecutive rebuild.
+Submission left 7.19 ms for a completion signal taking 10.32 ms at the
+median. Investigate reducing secondary synchronous mesh work while
+preserving immediate geometry and collision. Use ordinary runs for rates.
+Both desk sessions are complete and normal sensing was verified on exit.
 
 Use a fresh world for the lighting review. Check the lodge entrance, stairs,
 cellar, refueling and the multiplayer Everlight rule. Lanterns burn their

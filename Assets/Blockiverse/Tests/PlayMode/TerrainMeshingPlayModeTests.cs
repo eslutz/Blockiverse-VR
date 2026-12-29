@@ -546,6 +546,49 @@ namespace Blockiverse.Tests.PlayMode
 
         [UnityTest]
         [Timeout(120000)]
+        public IEnumerator PreparedSeamHonoursTheNextFrameAndRejectsAnInterveningEdit()
+        {
+            Build();
+            yield return Settle();
+            // Leave the optional preparation lane available independently of
+            // machine speed. The one-foreground-edit limit still applies.
+            typeof(VoxelWorldRenderer).GetProperty(nameof(VoxelWorldRenderer.TerrainBudget))
+                .SetValue(terrain, new TerrainWorkBudget(timestamp: () => 0));
+            var at = new BlockPosition(8, 16, 35);
+            var upper = world.GetChunkCoordinate(at);
+            var lower = new ChunkCoordinate(upper.X, upper.Y - 1, upper.Z);
+            var original = world.GetBlock(at);
+            var other = original == BlockRegistry.Graystone ? BlockRegistry.Air : BlockRegistry.Graystone;
+            foreach (bool invalidate in new[] { false, true })
+            {
+                yield return null;
+                var floor = terrain.ChunkRevisions(lower);
+                var initial = terrain.ChunkRevisions(upper);
+                int hits = terrain.PreparedEditCount;
+                world.SetBlock(at, invalidate ? original : other);
+                terrain.RebuildDirty();
+                Assert.That(terrain.ChunkRevisions(lower).visual, Is.GreaterThan(floor.visual));
+                terrain.SendMessage("LateUpdate");
+                Assert.That(terrain.BuildingChunkCount, Is.EqualTo(1));
+                Assert.That(terrain.ChunkRevisions(upper).visual, Is.EqualTo(initial.visual));
+                // Hold back the normal pump while the snapshot runs. A new
+                // request can coalesce into the existing dirty entry.
+                terrain.enabled = false;
+                if (invalidate) world.SetBlock(new BlockPosition(8, 19, 35), BlockRegistry.LumenLamp);
+                yield return new WaitForSecondsRealtime(.1f);
+                terrain.enabled = true;
+                terrain.RebuildDirty();
+                Assert.That(terrain.ChunkRevisions(upper).visual, Is.GreaterThan(initial.visual));
+                Assert.That(terrain.PreparedEditCount - hits, Is.EqualTo(invalidate ? 0 : 1));
+                yield return Settle();
+                var final = terrain.ChunkRevisions(upper);
+                Assert.That(final.solid, Is.EqualTo(final.visual));
+                AssertCurrent(invalidate ? "Changed prepared seam" : "Prepared seam");
+            }
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
         public IEnumerator VerticalSeamPublishesSupportAndOwnerOnSeparateFrames()
         {
             Build();

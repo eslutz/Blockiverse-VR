@@ -1177,7 +1177,7 @@ namespace Blockiverse.Gameplay
             public long Requested, Visual, Solid;
         }
         readonly Dictionary<(int x, int z), (long generation, Layer[] layers)> columns = new();
-        // Only synchronous relights collect reads. Cap retained masks at 512 KiB even
+        // Nearby edits and relights collect reads. Cap retained masks at 512 KiB even
         // in a streaming world. A slot collision or a new mesh revision falls back
         // to the existing conservative ranges, including during worker publication.
         readonly (long revision, MeshLightReads reads)[] lightReads = new (long, MeshLightReads)[64];
@@ -1190,6 +1190,16 @@ namespace Blockiverse.Gameplay
             slot.reads ??= new MeshLightReads();
             slot.reads.Reset(chunk.Y * world.ChunkSize - ChunkMeshBuilder.EmitterPadding);
             return slot.reads;
+        }
+
+        // The worker owns a separate mask until its mesh is accepted. Recycle the
+        // displaced mask only after the main thread has swapped the revision too.
+        internal MeshLightReads AdoptReads(ChunkCoordinate chunk, long read, MeshLightReads reads)
+        {
+            ref var slot = ref lightReads[ReadSlot(chunk)];
+            var spare = slot.reads;
+            slot = (read, reads);
+            return spare;
         }
 
         long revision;
@@ -1263,9 +1273,22 @@ namespace Blockiverse.Gameplay
         internal bool IsLightingOnly(ChunkCoordinate chunk) => lightingOnly.Contains(chunk);
         internal bool IsDirty(ChunkCoordinate chunk) => dirtyChunks.Contains(chunk);
 
+        // Preparing one pending neighbour must leave its FIFO position, support
+        // dependencies and original request revision intact until publication.
+        internal ChunkCoordinate? Preparing { get; private set; }
+        internal ChunkCoordinate PeekPending(ChunkCoordinate eye) => dirtyChunks.Peek(eye);
+        internal void WatchPreparation(ChunkCoordinate chunk) => Preparing = chunk;
+
+        void InvalidatePreparation(ChunkCoordinate chunk)
+        {
+            if (Preparing is ChunkCoordinate pending && pending.Equals(chunk)) Preparing = null;
+        }
+
         void Request(ChunkCoordinate chunk, bool initial, bool lighting = false, BlockPosition? blocker = null,
             int? lowestAffectedY = null)
         {
+            // Even a coalesced lighting change can invalidate a frozen snapshot.
+            InvalidatePreparation(chunk);
             if (lighting)
             {
                 // A later lighting notification cannot downgrade queued geometry.
@@ -1331,6 +1354,7 @@ namespace Blockiverse.Gameplay
         // again. Returns true if the chunk was queued.
         public bool ClearDirty(ChunkCoordinate chunk)
         {
+            InvalidatePreparation(chunk);
             unhurried.Remove(chunk);
             lightingOnly.Remove(chunk);
             if (!dirtyChunks.Remove(chunk)) return false;

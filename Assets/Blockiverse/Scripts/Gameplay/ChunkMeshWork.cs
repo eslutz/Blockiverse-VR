@@ -41,6 +41,7 @@ namespace Blockiverse.Gameplay
         public ChunkMeshData Terrain { get; private set; }
         public ChunkMeshData Fluid => fluid;
         public ChunkMeshData Foliage => foliage;
+        internal MeshLightReads Reads;
 
         /// <summary>Owned by this work item until release, just like Terrain.</summary>
         public DistantChunkMesh Distant { get; private set; }
@@ -75,7 +76,7 @@ namespace Blockiverse.Gameplay
         {
             Openings = ChunkSightlines.Openings(blocks.World, registry, Chunk, sight);
             Terrain = ChunkMeshBuilder.Build(buffers, blocks.World, registry, Chunk, out fluid, out foliage, sky, lamps,
-                grovePlants: grovePlants);
+                grovePlants: grovePlants, reads: Reads);
             if (PreparedDistant)
                 DistantReady = Distant.Build(blocks.World, registry, Chunk, Terrain, Fluid, coarse);
         }
@@ -84,6 +85,7 @@ namespace Blockiverse.Gameplay
         public void Release()
         {
             blocks.Release();
+            Reads = null;
             Terrain = fluid = foliage = null;
         }
     }

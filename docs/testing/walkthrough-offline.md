@@ -4,6 +4,36 @@ This pass starts from `32533ff8` on `fix/alpha56-walkthrough`. The [earlier Ques
 measurements](walkthrough-final.md#local-candidate-fc329389) apply to the earlier
 `fc329389` Review. Do not transfer those results to a new package.
 
+## Digging submission trace 77bb4f95
+
+On 2026-12-29 a separate approved desk session on the installed Review
+captured 27 seconds of digging on seed 6401. The route completed, the three
+APK hashes stayed unchanged and normal sensing was verified on exit. See
+the local evidence under `Delivery-50cfb609/Quest-77bb4f95/Deadlines`,
+including `Investigation.md`, `timeline.html`, SQL and offline checks.
+
+Of 1,942 complete refreshes, 87 reused the previous app frame ID. In 84
+cases the requested frame targeted that refresh. Three targeted the next.
+Of the 84, 75 coincided with the second of two consecutive terrain rebuilds.
+For these 75, the median time from submission to compositor source lookup
+was 7.19 ms, compared with 14.32 ms between edits. Submission to the fence
+completion signal took 10.32 ms in both groups. The median signal was
+2.82 ms late on the affected second rebuilds and 3.81 ms early between edits.
+All 16 detailed rebuild slices overlapped the render thread waiting for
+main-thread commands for their full duration.
+
+The trace reported buffer loss. Detailed Unity markers ended around 2.62 s.
+XR frame and refresh IDs remained continuous across the measured window.
+The instrumented digging leg averaged 70.62 FPS. Keep this diagnostic
+separate from the ordinary comparison below. There were 164 stale flags,
+including 77 where the source advanced. The one-second stale counts in
+the ordinary runs cannot identify individual frame reuses.
+
+Keep the lighting bounds check. The next candidate is to shorten secondary
+synchronous mesh work while preserving immediate edits, collision, lighting
+and seam correctness. The capture did not identify the dirty reason or
+chunk for each rebuild. No game source changed during this investigation.
+
 ## Lighting read bounds 77bb4f95
 
 The Quest 3 completed the integrated route on seed 6401 in Review
@@ -27,8 +57,8 @@ lower runtime burst maximum of two. Storm streaming rose from 14 in 43 s
 to 18 in 44 s. Night walking fell from 16 to eight and underwater from two to
 one. These are single captures with different clock distributions. The bounds
 fix removed the extra rebuilds. Frame delivery during digging remains open.
-Before further mesh changes, correlate edit frames with render submission
-and display deadlines. This comparison used one desk session.
+This comparison used one desk session. The separate trace above investigates
+render submission and display deadlines.
 
 ## Lantern follow-up b6484fdd
 

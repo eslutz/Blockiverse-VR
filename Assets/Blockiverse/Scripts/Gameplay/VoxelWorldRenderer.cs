@@ -45,6 +45,8 @@ namespace Blockiverse.Gameplay
             TerrainBudget?.BeginFrame(budgetFrame);
             meshesUsed = cooksUsed = 0;
             foregroundEditBuilt = false;
+            if (preparation != null && (preparation.Dropped || rebuildQueue?.Preparing == null))
+                RetirePreparation();
             ReleaseBakeHandles(wait: false);
             FollowViewer();
         }
@@ -129,6 +131,7 @@ namespace Blockiverse.Gameplay
         {
             bool next = UsesGroveModels(token);
             if (next == grovePlants) return;
+            if (preparation != null) preparation.Dropped = true;
             // Retire snapshots taken with the old profile, then let the normal
             // frame budget service only chunks with pack-dependent geometry.
             PublishAllBuilds();
@@ -437,7 +440,7 @@ namespace Blockiverse.Gameplay
                 // If the edit has a support dependency, submit the support
                 // first. The owner keeps its queue position until next frame.
                 if (direct && rebuilt > 0 && !rebuildQueue.IsDirty(firstEdit)) break;
-                bool full = building.Count >= MaxBuilds;
+                bool full = BuildingChunkCount >= MaxBuilds;
                 var chunk = rebuildQueue.PeekNext(!direct && !full && (meshOrder & 3) == 3 ? null : focus,
                     DirectChunks, includeGeometry: direct);
                 bool background = BuildsInBackground(chunk, focus);
@@ -457,7 +460,7 @@ namespace Blockiverse.Gameplay
                     // Finished work has to leave the workers, or nothing would ever move on.
                     if (editFirst) PublishBuilds();
                     editFirst = false;
-                    if (building.Count < MaxBuilds) continue;
+                    if (BuildingChunkCount < MaxBuilds) continue;
                     YieldMeshTurn();
                     break;
                 }
@@ -470,6 +473,7 @@ namespace Blockiverse.Gameplay
                     if (!direct) ++meshOrder;
                     bool initial = rebuildQueue.HasInitialMeshes;
                     bool lighting = rebuildQueue.IsLightingOnly(chunk);
+                    var prepared = background ? null : TakePreparation(chunk);
                     rebuildQueue.ClearDirty(chunk);
                     if (background) StartBuild(chunk, initial, lighting: lighting);
                     else
@@ -480,8 +484,11 @@ namespace Blockiverse.Gameplay
                         // Bound synchronous edit work across input and Update,
                         // leaving empty layers, cooks and worker publication free.
                         if (TerrainBudget != null && editFirst && !initial && !lighting && !world.IsChunkEmpty(chunk))
+                        {
                             foregroundEditBuilt = true;
-                        RebuildChunk(chunk, lighting, trackEdit: editFirst && !initial);
+                            foregroundChunk = chunk;
+                        }
+                        RebuildChunk(chunk, lighting, trackEdit: editFirst && !initial, prepared: prepared);
                     }
                     ++meshesUsed;
                     ++rebuilt;
@@ -508,7 +515,7 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        int RebuildChunk(ChunkCoordinate chunk, bool lightingOnly = false, bool trackEdit = false)
+        int RebuildChunk(ChunkCoordinate chunk, bool lightingOnly = false, bool trackEdit = false, ChunkBuild prepared = null)
         {
             using ProfilerMarker.AutoScope scope = RebuildChunkMarker.Auto();
             // A pending geometry build may own a newer layout than the displayed mesh.
@@ -518,6 +525,20 @@ namespace Blockiverse.Gameplay
 
             DropBuilds(chunk);
             ++RebuiltChunks;
+            if (prepared != null)
+            {
+                using var publish = PublishMarker.Auto();
+                var work = prepared.Work;
+                spareReads = rebuildQueue.AdoptReads(chunk, prepared.Revision, work.Reads);
+                ++PreparedEditCount;
+                try
+                {
+                    if (lightingOnly && TryRelight(chunk, work.Terrain, work.Fluid, work.Foliage, prepared.Revision))
+                        return chunkTriangleCounts[chunk];
+                    return Publish(chunk, work.Blocks, work.Openings, work.Terrain, work.Fluid, work.Foliage, prepared.Revision, work);
+                }
+                finally { ReleaseBuild(prepared); }
+            }
             long read = rebuildQueue.NextRevision();
             ulong openings = sightlines?.Openings(world, registry, chunk) ?? 0;
 
