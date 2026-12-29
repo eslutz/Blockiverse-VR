@@ -10,6 +10,11 @@ The underwater hitch cleared in both. The shadow run met the application
 targets but did not establish the 0.5 ms GPU budget. Use a fresh world.
 Keep worn acceptance, the paired-headset check and combat review separate.
 
+Review `3e8efc0d` completed the [lantern comparison](docs/testing/walkthrough-offline.md#lantern-review-3e8efc0d).
+All 12 application timing checks passed but digging repeats rose from 11 to 71.
+The subsequent lighting cache changes need a separate device comparison.
+Do not carry the first run’s device approval over to a new test.
+
 Use a fresh world for the lighting review. Check the lodge entrance, stairs,
 cellar, refueling and the multiplayer Everlight rule. Lanterns burn their
 charge underwater. Keep the Keeper Lumen installations fixed. Creative has

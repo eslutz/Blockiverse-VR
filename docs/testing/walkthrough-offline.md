@@ -4,6 +4,42 @@ This pass starts from `32533ff8` on `fix/alpha56-walkthrough`. The [earlier Ques
 measurements](walkthrough-final.md#local-candidate-fc329389) apply to the earlier
 `fc329389` Review. Do not transfer those results to a new package.
 
+## Lantern Review 3e8efc0d
+
+The Quest 3 ran the integrated route on seed 6401 in Review. The APK SHA-256
+was `8d2fd5a9aedbe62e2c04b4bd2c1ebe7011bba8f382618b2c19139a63727e45b2`.
+The installed normal app and pilot hashes stayed unchanged. Normal proximity
+sensing was verified after the run. One startup acquired tracking on the desk.
+
+All 12 scenes averaged 71.97–72.02 FPS. None showed a missing terrain column
+or more than 0.56% late application frames after clock precision adjustment.
+The compositor repeated 119 frames in 495 sampled seconds, up from 45 in 498
+seconds on `4d7f2aef`. Digging rose from 11 to 71, storm streaming from 9 to
+18 and underwater from zero to five. The only double interval moved from
+storm streaming to digging. GPU clock differences and one run per build
+limit attribution. The change needs a hardware check before worn review.
+
+During digging the rebuild marker exceeded 4 ms in 108 frames, up from one.
+Its 95th percentile on active frames rose from 3.67 to 4.27 ms. The follow-up
+prepares lamp properties once per bake and reuses occlusion checks only within
+that bake. Direct edits record the light probes they used. An edit that moves
+a fixture's wick invalidates its full lighting range. Preserve the light matrix,
+the route, the frame budget and the existing draw distance when comparing.
+
+For the Editor measurement set `BLOCKIVERSE_LAMP_BENCH=1` and run
+`RepeatedCampEditsRestoreTheSameLighting` in EditMode. Compare the 300
+timed bakes after warmup, including the color digest. This uses a smaller
+generated camp. Editor latency cannot establish Quest frame delivery.
+`MovingTheWickUpdatesSurfacesAcrossTheSeamEvenBehindTheEdit` compares the
+incremental result to fresh meshes after adding and removing wall support.
+
+With graphics enabled and `BLOCKIVERSE_MESH_REVIEW` set to an output folder,
+`RenderLanternRefuelingAcrossMountHeights` exports Unity pose captures. Set
+`BLOCKIVERSE_REFUEL_MOTION=1` for the whole sequence. Verify that the right
+hand holds the flask throughout and the stream enters the cap. The refill
+is authoritative at tick 44 of 60. Inspect a ground mount, low and high posts,
+a wall and a hanging Lantern. The timing route alone does not prove that
+the player saw these actions or that a guest observed them in sync.
 ## Findings and regression coverage
 
 | Area | Result and repeatable check |

@@ -408,6 +408,31 @@ namespace Blockiverse.Tests.PlayMode
 
         [UnityTest]
         [Timeout(120000)]
+        public IEnumerator MovingTheWickUpdatesSurfacesAcrossTheSeamEvenBehindTheEdit()
+        {
+            Build();
+            yield return Settle();
+            var face = new BlockPosition(17, 37, 36);
+            var lamp = new BlockPosition(10, 37, 36);
+            var support = new BlockPosition(9, 37, 36);
+            world.SetBlock(face, BlockRegistry.Graystone);
+            world.SetBlock(lamp, BlockRegistry.Lantern);
+            yield return Settle();
+            var chunk = world.GetChunkCoordinate(face);
+            Color[] Colors() => Chunk(chunk).GetComponent<MeshFilter>().sharedMesh.colors;
+            var initial = Colors();
+            world.SetBlock(support, BlockRegistry.Graystone);
+            yield return Settle();
+            Assert.That(Colors(), Is.Not.EqualTo(initial));
+            AssertCurrent("Recessed wick after adding side support");
+            world.SetBlock(support, BlockRegistry.Air);
+            yield return Settle();
+            Assert.That(Colors(), Is.EqualTo(initial));
+            AssertCurrent("Repositioned wick after removing side support");
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
         public IEnumerator RepeatedDiggingSkipsUnrelatedRelightsButStillTracksBlockedAndOpenRays()
         {
             Build();

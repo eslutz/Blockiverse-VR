@@ -150,6 +150,52 @@ namespace Blockiverse.Tests.EditMode
             emitters = new VoxelEmitterIndex(world, Registry);
         }
 
+        [Test]
+        public void RepeatedCampEditsRestoreTheSameLighting()
+        {
+            var preset = new SurvivalTerrainPreset(Registry,
+                WorldGenerationSettings.CreateSurvivalTerrain(192, 128, 192, 16, Seed));
+            world = preset.GenerateNewWorld();
+            Index();
+            Assert.That(preset.Sites.TryFind(WorldSites.Shelter, out var camp), Is.True);
+            var target = camp + new BlockPosition(0, 0, 2);
+            var chunk = world.GetChunkCoordinate(target);
+            var block = new BlockPosition(target.X, preset.Sites.SurfaceY(target.X, target.Z), target.Z);
+            var old = world.GetBlock(block);
+            int oldState = world.GetBlockState(block);
+            Assert.That(old, Is.Not.EqualTo(BlockRegistry.Air));
+            var reads = new MeshLightReads();
+            var watch = new Stopwatch();
+            var times = new List<double>();
+            var queue = new ChunkRebuildQueue(world, sky, emitters);
+            var reference = new Color[2][];
+            // Exercise repeated surface removal and replacement, including a
+            // second bake where clearing the old dependencies is essential.
+            bool bench = Environment.GetEnvironmentVariable("BLOCKIVERSE_LAMP_BENCH") == "1";
+            for (int i = 0; i < (bench ? 312 : 4); ++i)
+            {
+                world.SetBlock(block, i % 2 == 0 ? BlockRegistry.Air : old, true, i % 2 == 0 ? 0 : oldState);
+                reads.Reset(chunk.Y * world.ChunkSize - VoxelLightSampler.MaxEmitterReachDistance);
+                watch.Restart();
+                var mesh = ChunkMeshBuilder.Build(world, Registry, chunk, out _, out _, sky, emitters, reads: reads);
+                watch.Stop();
+                if (i >= 12) times.Add(watch.Elapsed.TotalMilliseconds);
+                if (i < 2) reference[i] = mesh.Colors.ToArray();
+                else if (i < 4 || i >= 310) CollectionAssert.AreEqual(reference[i % 2], mesh.Colors);
+            }
+            queue.Detach();
+            Assert.That(reference[0].Length, Is.GreaterThan(0));
+            Assert.That(reference[1].Any(c => c.g > 0), Is.True);
+            if (bench)
+            {
+                times.Sort();
+                int digest = 0;
+                foreach (var color in reference.SelectMany(s => s))
+                    digest = unchecked(digest * 31 + color.GetHashCode());
+                TestContext.WriteLine($"Camp mesh {chunk} at {block}, {reference[1].Length} colors, {digest}, median {times[150]:F3} ms, p95 {times[285]:F3} ms");
+            }
+        }
+
         // Compare the lit surface with the same sampler given every lamp in the world,
         // including both warm and cool lamps outside the chunk being meshed.
         [TestCase(8)]

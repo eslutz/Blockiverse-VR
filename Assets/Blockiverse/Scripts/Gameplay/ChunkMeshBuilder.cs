@@ -120,11 +120,13 @@ namespace Blockiverse.Gameplay
             // Six four-cell tiles span a standard 16-cell chunk and the light
             // probes on either side. Keep the tile count fixed for other chunk sizes.
             const int Across = 6;
+            public readonly VoxelLightSampler.RayCells Rays = new();
             readonly List<MeshEmitter>[] tiles = new List<MeshEmitter>[Across * Across * Across];
             int x0, y0, z0, side;
 
             public void Prepare(VoxelWorld world, BlockRegistry registry, int x, int y, int z, List<BlockPosition> sources, int visualStakes = 0)
             {
+                Rays.Begin();
                 foreach (var tile in tiles) tile?.Clear();
                 x0 = x - MaxInteriorLightSteps;
                 y0 = y - MaxInteriorLightSteps;
@@ -135,7 +137,8 @@ namespace Blockiverse.Gameplay
                     var source = sources[i];
                     bool stake = i >= sources.Count - visualStakes;
                     var lamp = registry.Get(world.GetBlock(source));
-                    int reach = (stake ? LightSources.Stake : LightSources.Get(lamp.Id)).Radius + 1;
+                    var profile = stake ? LightSources.Stake : LightSources.Get(lamp.Id);
+                    int reach = profile.Radius + 1;
                     // Both points lie inside their cells. An axis separation greater
                     // than the integer reach puts the sample outside the sphere.
                     int sx = source.X - x0, sy = source.Y - y0, sz = source.Z - z0;
@@ -144,22 +147,28 @@ namespace Blockiverse.Gameplay
                     int zMin = Math.Max(0, sz - reach) / side, zMax = Last(sz + reach);
                     if (xMin > xMax || yMin > yMax || zMin > zMax ||
                         Sealed(world, registry, source, lamp, reach)) continue;
-                    var emitter = new MeshEmitter(source, lamp, stake ? VoxelLightSampler.EmitterLightOffset :
-                        VoxelLightSampler.EmitterOffset(world, registry, source, lamp.Id), stake);
+                    var emitter = new MeshEmitter(source, stake ? VoxelLightSampler.EmitterLightOffset :
+                        VoxelLightSampler.EmitterOffset(world, registry, source, lamp.Id), profile);
                     for (int ty = yMin; ty <= yMax; ty++)
                     for (int tz = zMin; tz <= zMax; tz++)
                     for (int tx = xMin; tx <= xMax; tx++)
                     {
                         // The cube around the light contains tiles outside its sphere.
-                        int dx = Gap(tx, sx), dy = Gap(ty, sy), dz = Gap(tz, sz);
-                        if (dx * dx + dy * dy + dz * dz >= reach * reach) continue;
+                        float dx = Gap(tx, x0, emitter.Point.x), dy = Gap(ty, y0, emitter.Point.y);
+                        float dz = Gap(tz, z0, emitter.Point.z);
+                        if (dx * dx + dy * dy + dz * dz >= emitter.RadiusSquared) continue;
                         (tiles[Index(tx, ty, tz)] ??= new List<MeshEmitter>()).Add(emitter);
                     }
                 }
             }
 
-            // Minimum possible distance between any point in a tile and a source cell.
-            int Gap(int tile, int source) => Math.Max(0, Math.Max(tile * side - source - 1, source - (tile + 1) * side));
+            // Face samples are strictly inside the tile. Compare with the
+            // mounted wick itself, keeping the wider halo for collecting blocks.
+            float Gap(int tile, int origin, float point)
+            {
+                int min = origin + tile * side;
+                return Mathf.Max(0, Mathf.Max(min - point, point - (min + side)));
+            }
 
             // Every ray to a buried emitter must cross a neighbouring cell. Only
             // cull in continuous terrain: a ray that exits the loaded world sees sky.
@@ -243,7 +252,7 @@ namespace Blockiverse.Gameplay
         // For callers that bring none of their own.
         [ThreadStatic] static Buffers pooled;
 
-        static readonly BlockPosition[] NeighborOffsets =
+        internal static readonly BlockPosition[] NeighborOffsets =
         {
             new(1, 0, 0),
             new(-1, 0, 0),
@@ -453,7 +462,7 @@ namespace Blockiverse.Gameplay
                             float sky = VoxelLightSampler.SampleSkyExposure(world, registry, position, skyLight: skyLight, reads: reads);
                             float fixturePool = 0f;
                             float reach = selfEmission > 0f ? 0f : nearbyEmitters == null ? 1f :
-                                VoxelLightSampler.SampleMeshEmitters(world, registry, position, default, lights.At(position), out fixturePool, reads);
+                                VoxelLightSampler.SampleMeshEmitters(world, registry, position, default, lights.At(position), out fixturePool, reads, lights.Rays);
                             var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach, fixturePool, glassTriangles);
                             faceCount += fixture.Draw(definition.Id, selfEmission,
                                 LightSupport(world, registry, position, definition.Id), world, grovePlants);
@@ -488,7 +497,7 @@ namespace Blockiverse.Gameplay
                             float ownReach = nearbyEmitters == null
                                 ? 1.0f
                                 : VoxelLightSampler.SampleMeshEmitters(
-                                    world, registry, position, default, lights.At(position), out foliagePool, reads);
+                                    world, registry, position, default, lights.At(position), out foliagePool, reads, lights.Rays);
                             Color foliageColor = VoxelLightSampler.ToVertexColor(ownSky, ownReach, selfEmission, foliagePool);
                             if (snow == 0) packGeometry = true;
 
@@ -594,7 +603,7 @@ namespace Blockiverse.Gameplay
                                 ? 1.0f
                                 : foundLitCell && lights.At(lightCell) is { Count: > 0 } candidates
                                     ? depthFade * VoxelLightSampler.SampleMeshEmitters(
-                                        world, registry, lightCell, NeighborOffsets[face], candidates, out pool, reads)
+                                        world, registry, lightCell, NeighborOffsets[face], candidates, out pool, reads, lights.Rays)
                                     : 0.0f;
                             Color vertexColor = VoxelLightSampler.ToVertexColor(skyExposure, emitterReach, selfEmission, depthFade * pool);
 
@@ -1514,6 +1523,17 @@ namespace Blockiverse.Gameplay
             // Point lights cast diagonal shadows. A wall can change a ray even if
             // neither material emits, but only within reach of a nearby source.
             if (emitters == null) return;
+            // An edit beside a mounted lamp can move the wick itself. Rays
+            // on the other side need updating even if none hit the support.
+            if (emitters.Count != 0 && LightSources.CanSupport(before) != LightSources.CanSupport(after))
+                foreach (var dir in ChunkMeshBuilder.NeighborOffsets)
+                {
+                    var neighbor = p + dir;
+                    if (!world.TryGetLoadedBlock(neighbor, out var id) || !LightSources.IsFixture(id)) continue;
+                    if (LightSources.Support(world, skyLight.Registry, neighbor, change) !=
+                        LightSources.Support(world, skyLight.Registry, neighbor))
+                        MarkEmitterRange(neighbor, LightSources.Get(id).Radius);
+                }
             if (before.EmissiveLight != after.EmissiveLight ||
                 before.EmissiveLight > 0 && (change.PreviousBlock != change.NewBlock ||
                     change.NewBlock == BlockRegistry.Lantern &&

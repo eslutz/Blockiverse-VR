@@ -262,25 +262,77 @@ namespace Blockiverse.Gameplay
         public readonly struct MeshEmitter
         {
             public readonly BlockPosition Position;
-            public readonly BlockDefinition Material;
-            public readonly bool Stake;
-            public readonly Vector3 Offset;
-            public MeshEmitter(BlockPosition position, BlockDefinition material, Vector3 offset, bool stake = false)
+            public readonly Vector3 Point;
+            public readonly float RadiusSquared, SignedBrightness;
+
+            // One value per source, shared by every receiving face. A tile
+            // holds no material references and never resolves a block profile.
+            public MeshEmitter(BlockPosition position, Vector3 offset, LightSourceDefinition light)
             {
                 Position = position;
-                Material = material;
-                Stake = stake;
-                Offset = offset;
+                Point = new Vector3(position.X, position.Y, position.Z) + offset;
+                RadiusSquared = light.Radius * light.Radius;
+                SignedBrightness = light.Cool ? -light.Brightness : light.Brightness;
+            }
+        }
+
+        static MeshEmitter ResolveEmitter(VoxelWorld world, BlockRegistry registry, BlockPosition p, bool stake)
+        {
+            if (stake) return new MeshEmitter(p, EmitterLightOffset, LightSources.Stake);
+            var id = world.GetBlock(p);
+            return new MeshEmitter(p, EmitterOffset(world, registry, p, id), LightSources.Get(id));
+        }
+
+        // Adjacent faces trace many of the same cells. Keep an exact, bounded
+        // memo of those reads for one bake. A collision replaces an entry, never
+        // the answer. Missing frontier cells still terminate the ray immediately.
+        public sealed class RayCells
+        {
+            const int Size = 4096;
+            struct Cell
+            {
+                public BlockPosition Position;
+                public int Stamp;
+                public bool Open;
+            }
+            readonly Cell[] cells = new Cell[Size];
+            int stamp = 1;
+
+            public void Begin()
+            {
+                if (++stamp != int.MaxValue) return;
+                System.Array.Clear(cells, 0, Size);
+                stamp = 1;
+            }
+
+            internal bool TryPassage(VoxelWorld world, BlockRegistry registry, BlockDefinition[] defs,
+                BlockPosition p, MeshLightReads reads, out bool open)
+            {
+                int hash = (p.X & 15) | ((p.Z & 15) << 4) | ((p.Y & 15) << 8);
+                ref Cell cell = ref cells[hash];
+                if (cell.Stamp == stamp && cell.Position == p)
+                {
+                    open = cell.Open;
+                    return true;
+                }
+                reads?.Cell(p);
+                open = true;
+                if (!world.TryGetLoadedBlock(p, out var id)) return false;
+                cell.Stamp = stamp;
+                cell.Position = p;
+                open = cell.Open = IsLightPassable(GetDefinition(registry, defs, id));
+                return true;
             }
         }
 
         public static float SampleMeshEmitters(VoxelWorld world, BlockRegistry registry, BlockPosition airPosition,
-            BlockPosition faceNormal, List<MeshEmitter> sources, out float pool, MeshLightReads reads = null) =>
-            SampleEmitterReachCore(world, registry, airPosition, faceNormal, null, sources, out pool, reads);
+            BlockPosition faceNormal, List<MeshEmitter> sources, out float pool, MeshLightReads reads = null,
+            RayCells rays = null) =>
+            SampleEmitterReachCore(world, registry, airPosition, faceNormal, null, sources, out pool, reads, rays: rays);
 
         static float SampleEmitterReachCore(VoxelWorld world, BlockRegistry registry,
             BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
-            List<MeshEmitter> prepared, out float pool, MeshLightReads reads = null, int visualStakes = 0)
+            List<MeshEmitter> prepared, out float pool, MeshLightReads reads = null, int visualStakes = 0, RayCells rays = null)
         {
             using (s_SampleEmitterReachMarker.Auto())
             {
@@ -300,31 +352,23 @@ namespace Blockiverse.Gameplay
                 float cutoff = MaxEmitterReachDistance * MaxEmitterReachDistance;
                 for (int i = 0; i < count; i++)
                 {
-                    var source = prepared == null ? default : prepared[i];
-                    BlockPosition emitter = prepared == null ? emitters[i] : source.Position;
-                    Vector3 offset = prepared != null ? source.Offset : i >= count - visualStakes ? EmitterLightOffset :
-                        EmitterOffset(world, registry, emitter, world.GetBlock(emitter));
-                    Vector3 point = new Vector3(emitter.X, emitter.Y, emitter.Z) + offset;
+                    var source = prepared != null ? prepared[i] :
+                        ResolveEmitter(world, registry, emitters[i], i >= count - visualStakes);
+                    Vector3 point = source.Point;
                     Vector3 delta = point - sample;
                     float d2 = delta.sqrMagnitude;
-                    if (d2 > cutoff) continue;
+                    if (d2 > cutoff || d2 >= source.RadiusSquared) continue;
                     bool facing = !directional || Vector3.Dot(delta, normal) > 0f;
                     if (!facing && d2 > 36f) continue;
 
-                    var definition = source.Material ?? GetDefinition(registry, defs, world.GetBlock(emitter));
-                    BlockId id = definition.Id;
-                    var profile = source.Stake || i >= count - visualStakes ? LightSources.Stake : LightSources.Get(id);
-                    float level = profile.Radius;
-                    if (level <= 0f || d2 >= level * level)
-                        continue;
-
+                    var emitter = source.Position;
                     const float falloff = .10f;
-                    float attenuation = Mathf.Max(0f, 1f - d2 / (level * level));
-                    float strength = profile.Brightness * attenuation * attenuation / (1f + falloff * d2);
-                    bool cool = profile.Cool;
+                    float attenuation = Mathf.Max(0f, 1f - d2 / source.RadiusSquared);
+                    float strength = Mathf.Abs(source.SignedBrightness) * attenuation * attenuation / (1f + falloff * d2);
+                    bool cool = source.SignedBrightness < 0f;
                     // Equal brightness uses warm first, independent of index insertion order.
                     if (reach != 0f && strength < best) continue;
-                    if (facing && HasLineOfSight(world, registry, defs, sample, point, emitter, reads))
+                    if (facing && HasLineOfSight(world, registry, defs, sample, point, emitter, reads, rays))
                         reach = 1f;
                     else
                     {
@@ -333,14 +377,14 @@ namespace Blockiverse.Gameplay
                         if (d2 > 36f || strength * .3f <= best ||
                             !IsLightPassable(world, registry, defs, airPosition)) continue;
                         var center = sample + normal * (.5f - FaceRayEpsilon);
-                        if (directional && HasLineOfSight(world, registry, defs, center, point, emitter, reads))
+                        if (directional && HasLineOfSight(world, registry, defs, center, point, emitter, reads, rays))
                             strength *= .3f;
                         else
                         {
                             // A recessed fixture illuminates the air just outside its
                             // opening. Both legs must stay clear. This contributes only
                             // diffuse colour, never direct light through a solid wall.
-                            if (strength * .18f <= best || !HasBounce(world, registry, defs, center, emitter, reads)) continue;
+                            if (strength * .18f <= best || !HasBounce(world, registry, defs, center, emitter, reads, rays)) continue;
                             strength *= .18f;
                         }
                     }
@@ -358,7 +402,7 @@ namespace Blockiverse.Gameplay
 
         // A single indirect path may turn at an open voxel beside the emitter.
         static bool HasBounce(VoxelWorld world, BlockRegistry registry, BlockDefinition[] defs,
-            Vector3 sample, BlockPosition source, MeshLightReads reads)
+            Vector3 sample, BlockPosition source, MeshLightReads reads, RayCells rays)
         {
             for (int axis = 0; axis < 3; ++axis)
             {
@@ -371,7 +415,7 @@ namespace Blockiverse.Gameplay
                 if (!world.TryGetLoadedBlock(opening, out var block) ||
                     !IsLightPassable(GetDefinition(registry, defs, block))) continue;
                 var bounce = new Vector3(opening.X + .5f, opening.Y + .5f, opening.Z + .5f);
-                if (HasLineOfSight(world, registry, defs, sample, bounce, opening, reads)) return true;
+                if (HasLineOfSight(world, registry, defs, sample, bounce, opening, reads, rays)) return true;
             }
             return false;
         }
@@ -383,7 +427,7 @@ namespace Blockiverse.Gameplay
             BlockDefinition[] defs,
             Vector3 from,
             Vector3 to,
-            BlockPosition endCell, MeshLightReads reads)
+            BlockPosition endCell, MeshLightReads reads, RayCells rays)
         {
             Vector3 delta = to - from;
             float length = delta.magnitude;
@@ -433,6 +477,12 @@ namespace Blockiverse.Gameplay
                     return true;
 
                 var cell = new BlockPosition(x, y, z);
+                if (rays != null)
+                {
+                    if (!rays.TryPassage(world, registry, defs, cell, reads, out bool open)) return true;
+                    if (!open) return false;
+                    continue;
+                }
                 reads?.Cell(cell);
                 if (!world.TryGetLoadedBlock(cell, out var block))
                     return true;

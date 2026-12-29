@@ -62,18 +62,25 @@ namespace Blockiverse.Voxel
         public const float WallOffset = 5f / 16f;
         static readonly BlockPosition[] Walls = { new(1, 0, 0), new(-1, 0, 0), new(0, 0, 1), new(0, 0, -1) };
 
-        public static BlockPosition Support(VoxelWorld world, BlockRegistry registry, BlockPosition cell)
+        public static bool CanSupport(BlockDefinition def)
+        {
+            var block = def.Id;
+            return def.IsSolid && def.HasGroundCollider && !IsFixture(block) &&
+                !FurnitureGeometry.HasParts(block) && !Furniture.IsDoor(block) &&
+                block != BlockRegistry.PantryJar && block != BlockRegistry.ReedBasket &&
+                block != BlockRegistry.PondBasket && block != BlockRegistry.Campfire;
+        }
+
+        public static BlockPosition Support(VoxelWorld world, BlockRegistry registry, BlockPosition cell,
+            BlockChange? beforeEdit = null)
         {
             bool Solid(BlockPosition offset)
             {
                 var test = cell + offset;
                 if (!world.Contains(test)) return false;
-                var block = world.GetBlock(test);
-                var def = registry.Get(block);
-                return def.IsSolid && def.HasGroundCollider && !IsFixture(block) &&
-                    !FurnitureGeometry.HasParts(block) && !Furniture.IsDoor(block) &&
-                    block != BlockRegistry.PantryJar && block != BlockRegistry.ReedBasket &&
-                    block != BlockRegistry.PondBasket && block != BlockRegistry.Campfire;
+                var block = beforeEdit is BlockChange edit && edit.Position == test
+                    ? edit.PreviousBlock : world.GetBlock(test);
+                return CanSupport(registry.Get(block));
             }
             if (Solid(new BlockPosition(0, -1, 0))) return default;
             foreach (var direction in Walls) if (Solid(direction)) return direction;

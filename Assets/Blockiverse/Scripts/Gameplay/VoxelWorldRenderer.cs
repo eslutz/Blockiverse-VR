@@ -481,7 +481,7 @@ namespace Blockiverse.Gameplay
                         // leaving empty layers, cooks and worker publication free.
                         if (TerrainBudget != null && editFirst && !initial && !lighting && !world.IsChunkEmpty(chunk))
                             foregroundEditBuilt = true;
-                        RebuildChunk(chunk, lighting);
+                        RebuildChunk(chunk, lighting, trackEdit: editFirst && !initial);
                     }
                     ++meshesUsed;
                     ++rebuilt;
@@ -508,7 +508,7 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        int RebuildChunk(ChunkCoordinate chunk, bool lightingOnly = false)
+        int RebuildChunk(ChunkCoordinate chunk, bool lightingOnly = false, bool trackEdit = false)
         {
             using ProfilerMarker.AutoScope scope = RebuildChunkMarker.Auto();
             // A pending geometry build may own a newer layout than the displayed mesh.
@@ -533,7 +533,7 @@ namespace Blockiverse.Gameplay
             // the Set* calls below copy everything into the Mesh before that can happen.
             ChunkMeshData meshData = ChunkMeshBuilder.Build(
                 world, registry, chunk, out ChunkMeshData fluidData, out ChunkMeshData foliageData, skyLight, emitterIndex,
-                grovePlants: grovePlants, reads: lightingOnly ? rebuildQueue.BeginRelight(chunk, read) : null);
+                grovePlants: grovePlants, reads: lightingOnly || trackEdit ? rebuildQueue.BeginRelight(chunk, read) : null);
             if (lightingOnly && TryRelight(chunk, meshData, fluidData, foliageData, read))
                 return chunkTriangleCounts[chunk];
             return Publish(chunk, world, openings, meshData, fluidData, foliageData, read);
