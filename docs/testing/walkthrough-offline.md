@@ -152,7 +152,7 @@ waiting for visual work. Both versions took six updates to empty the
 queues on the first edit. The timing fixture adds no waits to the game.
 These local tests cannot measure compositor delivery.
 
-In the last installed run, 53 of 55 digging repeats fell outside the
+In the `24a224ff` run, 53 of 55 digging repeats fell outside the
 one-second bin containing collection. The second with the most rebuilds
 had no repeats. The profiler also recorded 23 gaps above 18 ms between
 successive wall-clock samples, all with terrain work. The compositor
@@ -189,14 +189,66 @@ sample's application interval stayed near 13.89 ms. Record this separately
 from the initial stall. The follow-up wait also appeared after the earlier
 night-walk stalls at offsets 34 and 35.
 
-Use the [diagnostic route](../../scripts/diagnostics/README.md) with
-`--mode integrated --graphics trace` for one separately approved
-attribution run. Check the entire underwater leg, the Z 181.5–184.5
-window and the digging leg. Compare a separate untraced integrated run
-against `24a224ff` for all twelve scenarios. Keep resolution, clocks,
-repeat counts, bursts, long intervals and terrain gaps visible alongside
-the normal application limits. Watch the night walk and storm especially.
-Keep the receipts under `Implementation/Delivery-24a224ff`.
+The [diagnostic route](../../scripts/diagnostics/README.md) used
+`--mode integrated --graphics trace` for attribution. A separate untraced
+run compared all twelve scenarios against `24a224ff`. The receipts are
+under `Implementation/Delivery-24a224ff`.
+
+### Quest comparison on 50cfb609
+
+The 29 December UTC control is the untraced seed 6401 integrated run
+`4fa1404395464991b92d2fba41d2bea1`. Its Review APK SHA-256 starts with
+`cefd932ada6d`. All 12 scenarios cleared 71.5 FPS and 1% clock-adjusted
+late frames with no empty terrain columns. Digging fell from 930 to 456
+mesh rebuilds, 593 to 298 collider cooks and 55 to 16 repeats over 44
+sampled seconds. The night walk peaked at 13.897 ms. Keep both as controls.
+
+Underwater still reached 41.667 ms. The separate graphics run
+`20158aa38621440581a43aac816219b3` showed fallback hands and one new Lit
+state when the last additional light left view. The render-thread wait
+was 33.91 ms. Direct pipeline creation timing was unavailable. At a fixed
+shadow mode the tracked avatar now uses one compiled URP Lit program
+across two fog modes, zero or more pixel lights and palm emission. The
+render test checks 12 combinations against stock Lit, including the actual
+property block used for local hand lighting.
+
+Storm streaming showed 11 repeats in 44 sampled seconds, up from 9 in
+43. A 27.78 ms interval recurred near 5.4 seconds in all five recent runs
+beside a 9.1–12.5 ms leaf check. Loading now excludes leaves proven to be
+supported by logs in their own column. Uncertain leaves keep their original
+tick. Removing a trunk still marks its canopy. Tests cover exact change
+order, dense builds, persistence, column unload, negative coordinates and
+the core seam.
+
+The runtime reported a maximum of 15 in a one-second sample with only two
+repeats. The preceding sample contained 13. Synchronous CSV export between
+scenes may have contributed. Scenario and integrated routes now defer frame
+CSV formatting until measurement has ended, with bounded storage and the
+original time windows. Keep the raw runtime maximum and
+repeat count separate. Compare every scene, including the small fluctuations
+at night camp, blizzard and Pack. Those three had no long app intervals.
+Preserve autosave and weather.
+
+### Review candidate 4d7f2aef
+
+The corrected Review source `4d7f2aef` passed 3,208 EditMode, 535 PlayMode
+and 160 Meta XR Simulator checks, with no missing or skipped tests. The
+full PlayMode and simulator runs matched Unity's reference colors in all
+12 cases. The synthetic 195-column replay reduced the median decay tick
+from 3.582 ms to below 0.001 ms with some extra work per incoming column.
+Editor timings varied, including a 9.995 ms outlier in one column. Check
+the actual Quest frame delivery before calling either hitch fixed.
+
+The isolated Review APK has build GUID `f90cbe1efc204626a5c716120b70d821`
+and SHA-256 `950845d66fe9806833112227ba4e783cce183413091039aa8ca7f220ef495cdf`.
+The package ID, signer, version, permissions and boot configuration except
+for build identity match `50cfb609`. The Android build verified the packed
+shader and its multiview shadow variants. Device comparison is pending.
+
+The local evidence is under `Implementation/Delivery-50cfb609`. Keep
+the prior control in `Implementation/Delivery-24a224ff/Quest-50cfb609`.
+Compare untraced runs only. Use a separate graphics trace to inspect the
+last-lamp transition, leaving settings, resolution and sampling unchanged.
 
 ## Software results
 
@@ -222,13 +274,15 @@ earlier device evidence.
 
 ## Remaining acceptance
 
-1. For the next separately approved Review session, build from a clean tree
-   and verify its identity. Reuse the known route and feature scenarios with
-   casting off. Prioritize the remaining swim and digging timings above.
-   Keep the night walk as a regression check. Include a normal autosave interval.
-   Check Pack, lodge, storm, blizzard and digging. Compare repeats and burst
-   length, as well as app FPS ≥71.5, late frames ≤1% after timer precision
-   and zero missing terrain columns. Retain strict counts.
+1. After approval, verify the Review APK identity before and after installing.
+   Keep casting off and use automatic resolution on seed 6401. Run the 12
+   integrated scenarios once without tracing and once with graphics tracing.
+   Compare the ordinary run to the untraced `50cfb609` control. Inspect all
+   of swimming, especially Z 181.5–184.5, and storm streaming near 5.4 s.
+   Preserve digging, night walk, normal autosaves and the other scenarios.
+   Compare sample coverage, clocks, render scale, repeats, runtime maxima
+   and long intervals. Retain strict counts. Require app FPS ≥71.5, late
+   frames ≤1% after timestamp precision and zero missing terrain columns.
 2. Match crowd, nonzero casters, sun, view, render scale and GPU clock for
    camp and shore. Keep the 0.5 ms incremental shadow budget. Record the
    foveation setting reported by the runtime at both render scales.
