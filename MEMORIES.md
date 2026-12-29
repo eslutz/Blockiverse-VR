@@ -1,13 +1,14 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-28 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-29 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
 ## Quest interaction and Alpha 56 walkthrough
 
-The last verified Review installation was `eb232210`. The
-[lighting and digging changes](docs/testing/walkthrough-offline.md#night-walk-swimming-and-digging)
-are local and await a new build and a separately approved integrated run.
-Use a fresh world. The matched camp shadow GPU comparison remains open.
+The last verified Review installation was `24a224ff`. Its
+[integrated run](docs/testing/walkthrough-offline.md#quest-comparison-on-24a224ff)
+cleared the night hitch once. Swimming still stalled for 41.7 ms and digging
+still repeated frames despite 74% fewer mesh rebuilds. Use a fresh world.
+The matched camp shadow GPU comparison remains open.
 
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 (`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
@@ -78,9 +79,9 @@ Preflight records tracking classifications in the run’s `.device.txt` file.
 Keep each stopped receipt. Use a fresh label for any later authorized start.
 Do not restart a completed batch to fill in a different one. See the earlier
 [local Review evidence](docs/testing/walkthrough-final.md#local-candidate-fc329389)
-for the creature audition and paused human reactions. All 22 sections met
-the FPS and adjusted lateness targets on `eb232210` with normal sensing
-restored. Two long intervals and the digging repeats still need comparison.
+for the creature audition and paused human reactions. The latest run
+compared all 12 integrated scenarios with `eb232210`. The separate movement
+and shadow sessions were last measured on `eb232210`.
 Verify `hzdb --device "$SERIAL" device proximity status` reports normal behavior after
 every exit. Require a fresh receipt matching the build, run and expected
 sections (ten for scenarios, twelve for integrated), `presenceOverridden=true`

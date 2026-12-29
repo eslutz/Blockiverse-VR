@@ -86,11 +86,30 @@ The focused runs passed 98 EditMode and 59 PlayMode checks, including a
 temporary Android Vulkan comparison. The permanent checks include
 `LastVisibleLampAndShadowCasterDoNotSwitchVoxelPipelines` and
 `RepeatedDiggingSkipsUnrelatedRelightsButStillTracksBlockedAndOpenRays`.
-For the next approved verification use one cold `integrated` run, seed
-6401, casting off, automatic resolution, same scenario order. Compare the
-individual intervals at the crossings and the digging repeats, longest
-burst, rebuilds, cooks, GPU level, resolution and missing columns. Check
-all other sections for regressions before drawing conclusions from averages.
+
+### Quest comparison on 24a224ff
+
+The 29 December UTC desk run compared `24a224ff` with `eb232210` on the same
+Quest 3. Seed 6401, automatic resolution, no casting, same 12 integrated
+scenarios in order. The run ID was `521dd90513d4484baa83e21580bdbe28`.
+The receipt matched APK build GUID `8683590e50124bb4aa55ca767b211790`.
+All sections met the limits at 71.93–72.02 FPS and 0.46–0.71% adjusted late
+intervals with zero missing columns, startup pauses or runtime sample gaps.
+The headset began at 41°C versus 35°C earlier. Thermal status remained
+normal. Proximity was restored. Alpha and pilot hashes stayed unchanged.
+
+| Scenario | Earlier → current | Interpretation |
+|---|---|---|
+| Night walk | 180.547 → 13.902 ms peak, 23 → 8 repeats, longest burst 14 → 2 | Passed this run. Peak at Z 290–293 was 13.891 ms at full resolution. |
+| Swimming | 41.673 → 41.662 ms peak, 6 → 7 repeats, longest burst 4 → 5 | Open. At 17.247 s near Z 182.61 the preceding 44.488 ms loop included 32.655 ms at frame start, without a collection or terrain rebuild. |
+| Digging | 3,554 → 930 rebuilds, 595 → 593 cooks, 63 → 55 repeats in 44 sampled seconds | Partial. Burst stayed at three. A 27.778 ms interval followed a 19.150 ms loop with 3.004 ms of collection and 3.665 ms rebuilding terrain. |
+| Storm streaming | 32 → 9 repeats, one → three 27.778 ms intervals | Watch app timing separately from compositor delivery. |
+
+The run compared only integrated scenarios. Recheck swimming with render
+thread and GPU submission timing around Z 181.5–184.5. For digging, correlate
+repeats with collection and frame delivery before further mesh changes.
+The single comparison cannot isolate clock changes or demonstrate stability
+across runs.
 
 ## Software results
 
@@ -118,8 +137,8 @@ earlier device evidence.
 
 1. For the next separately approved Review session, build from a clean tree
    and verify its identity. Reuse the known route and feature scenarios with
-   casting off. Capture the render and main threads around the night walk
-   near 41.9 s and swimming near 19 s. Include a normal autosave interval.
+   casting off. Prioritize the remaining swim and digging timings above.
+   Keep the night walk as a regression check. Include a normal autosave interval.
    Check Pack, lodge, storm, blizzard and digging. Compare repeats and burst
    length, as well as app FPS ≥71.5, late frames ≤1% after timer precision
    and zero missing terrain columns. Retain strict counts.
