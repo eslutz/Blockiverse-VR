@@ -5,8 +5,9 @@ and [second review](walkthrough-second-review.md). It records implementation
 separately from hands-on acceptance. N01 is excluded at Eric’s request.
 The arm solver, reach and elbow lengths stay as they were.
 
-See the [offline follow-up](walkthrough-offline.md) for the changes after
-the installed `fc329389` Review and the remaining device checks.
+See the [latest Review results](walkthrough-offline.md#review-candidate-4d7f2aef)
+for the installed build and remaining checks. The measurements below
+belong to the earlier builds identified in each section.
 
 ## Baseline
 

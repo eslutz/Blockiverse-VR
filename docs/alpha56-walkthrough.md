@@ -1,5 +1,10 @@
 # Alpha 56 walkthrough remediation
 
+See [Review 4d7f2aef](testing/walkthrough-offline.md#review-candidate-4d7f2aef)
+for current device results. Earlier sections describe their named builds.
+A56-67 now has a moon rendering fix and automated coverage. Appearance
+through the headset lenses still needs confirmation.
+
 The source baseline is 554f11a3. Each row retains the walkthrough ID and implementation order. The unrelated controller hardware incident is excluded.
 
 Review implementation, automated coverage, Quest measurements and wearer observations separately. An open check is never a pass. Preserve the two installed packages and their saves during review. Do not request another dizziness or double vision reproduction.

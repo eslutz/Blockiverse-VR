@@ -243,12 +243,26 @@ The isolated Review APK has build GUID `f90cbe1efc204626a5c716120b70d821`
 and SHA-256 `950845d66fe9806833112227ba4e783cce183413091039aa8ca7f220ef495cdf`.
 The package ID, signer, version, permissions and boot configuration except
 for build identity match `50cfb609`. The Android build verified the packed
-shader and its multiview shadow variants. Device comparison is pending.
+shader and its multiview shadow variants.
 
 The local evidence is under `Implementation/Delivery-50cfb609`. Keep
 the prior control in `Implementation/Delivery-24a224ff/Quest-50cfb609`.
-Compare untraced runs only. Use a separate graphics trace to inspect the
-last-lamp transition, leaving settings, resolution and sampling unchanged.
+The installed candidate's receipts are in `Quest-4d7f2aef` under the new
+evidence folder. All 12 untraced scenarios passed on seed 6401 at automatic
+resolution, 71.98–72.02 FPS, under 0.68% adjusted late and zero missing
+columns. Run `daf4446c4a8a491da4cd564e971b1633` recorded 45 repeats in
+498 sampled seconds versus 54 in 496. Pack rose from three to six.
+Digging retained 456 rebuilds and 298 cooks with 11 repeats versus 16.
+Storm dropped from 11 to nine. The previous 5.4 s leaf spike cleared.
+One 27.78 ms interval at 44.44 s followed 7.34 ms of collection.
+
+The first trace lost its USB log. The approved rerun
+`b7a0d007919844988b737f12d887dc22` completed all 12 scenarios. Underwater
+peaked at 13.900 ms traced and 13.898 ms untraced versus 41.667 ms before.
+At the last lamp the graphics state count held at 24 and the render-thread
+wait peaked at 1.325 ms. Direct pipeline timing was unavailable. The trace
+had two 27.78 ms digging intervals and one in storm. Keep the untraced
+run for comparisons. These results do not establish worn acceptance.
 
 ## Software results
 
@@ -272,20 +286,29 @@ isolate filtering in the Editor. They cannot establish Quest cost or comfort.
 Keep the local receipts under `Implementation/Offline-32533ff8` with the
 earlier device evidence.
 
+### Shadow comparison on 4d7f2aef
+
+Run `3eeb08ce9ab2484dae6368690352ec18` completed four 12-second views
+at full scale on seed 6401. The camp used hard then soft shadows. The shore
+reversed that order. All four reached 71.998–72.061 FPS with at most 0.694%
+adjusted late and no missing columns. Normal sensing was restored and all
+three APK hashes matched. See `Quest-4d7f2aef/shadow.md` and `shadow.json`.
+
+At camp, GPU level 4 and 545 MHz yielded eight hard and five soft samples.
+Median soft cost increased by 0.630 ms against a 0.5 ms budget. Presented
+actors changed from 11 to 13. Shore had no common GPU clock, so its raw
+1.200 ms difference cannot isolate filtering. All four end snapshots had
+zero NPC casters. These results leave the cost target open. Sun speed,
+shadow settings and game code are unchanged.
+
 ## Remaining acceptance
 
-1. After approval, verify the Review APK identity before and after installing.
-   Keep casting off and use automatic resolution on seed 6401. Run the 12
-   integrated scenarios once without tracing and once with graphics tracing.
-   Compare the ordinary run to the untraced `50cfb609` control. Inspect all
-   of swimming, especially Z 181.5–184.5, and storm streaming near 5.4 s.
-   Preserve digging, night walk, normal autosaves and the other scenarios.
-   Compare sample coverage, clocks, render scale, repeats, runtime maxima
-   and long intervals. Retain strict counts. Require app FPS ≥71.5, late
-   frames ≤1% after timestamp precision and zero missing terrain columns.
-2. Match crowd, nonzero casters, sun, view, render scale and GPU clock for
-   camp and shore. Keep the 0.5 ms incremental shadow budget. Record the
-   foveation setting reported by the runtime at both render scales.
+1. Keep the untraced run as the delivery control. Monitor Pack repeats and
+   the isolated storm and digging intervals. Both integrated runs are done.
+2. Before another GPU comparison use a controlled fixture with a fixed
+   crowd and active casters. Match the sun, camera, scale and GPU clock.
+   Record foveation at both render scales. Keep the 0.5 ms budget.
+
 3. Group checks in one approved desk session when possible. Wake once.
    Allow up to 30 seconds for initial readiness without input. Stop on a
    persistent boundary prompt, subsequent tracking loss, movement, suspension

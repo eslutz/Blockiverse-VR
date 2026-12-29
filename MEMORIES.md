@@ -4,16 +4,11 @@ Updated 2026-12-29 UTC. Keep durable decisions here and detailed checks in [test
 
 ## Quest interaction and Alpha 56 walkthrough
 
-The last verified Review installation was `50cfb609`. Its
-[untraced control](docs/testing/walkthrough-offline.md#quest-comparison-on-50cfb609)
-passed all 12 application targets. Digging dropped to 456 rebuilds, 298
-collider cooks and 16 runtime repeats. Swimming still stalled for 41.7 ms.
-The [local Review build](docs/testing/walkthrough-offline.md#review-candidate-4d7f2aef)
-shares tracked lighting programs across the last lamp, screens supported
-canopies on load and moves CSV export after the final measurement.
-Quest verification is open. Compare the ordinary integrated run with
-`50cfb609` and keep the diagnostic graphics trace separate. Use a fresh
-world. The matched camp shadow GPU comparison remains open.
+Review `4d7f2aef` is installed. The [Quest results](docs/testing/walkthrough-offline.md#review-candidate-4d7f2aef)
+cover all 12 integrated scenarios and a separate completed graphics trace.
+The underwater hitch cleared in both. The shadow run met the application
+targets but did not establish the 0.5 ms GPU budget. Use a fresh world.
+Keep worn acceptance, the paired-headset check and combat review separate.
 
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 (`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
@@ -87,8 +82,8 @@ Keep each stopped receipt. Use a fresh label for any later authorized start.
 Do not restart a completed batch to fill in a different one. See the earlier
 [local Review evidence](docs/testing/walkthrough-final.md#local-candidate-fc329389)
 for the creature audition and paused human reactions. The latest run
-compared all 12 integrated scenarios with `24a224ff`. The separate movement
-and shadow sessions were last measured on `eb232210`.
+compared all 12 integrated scenarios with `50cfb609`. The separate movement
+session was last measured on `eb232210`. The latest shadow run used `4d7f2aef`.
 Verify `hzdb --device "$SERIAL" device proximity status` reports normal behavior after
 every exit. Require a fresh receipt matching the build, run and expected
 sections (ten for scenarios, twelve for integrated), `presenceOverridden=true`
