@@ -38,13 +38,46 @@ The full Unity run passed 3,257/3,257 EditMode and 543/543 PlayMode with
 no skips. This includes the three earlier failures for the placement
 preview, the last local light underwater and avatar tracking recovery.
 
-Use the next approved untraced integrated run to compare actual rebuilds,
-queue peaks, foreground work and runtime stale counts. Compare all 12
-scenes with the complete runs and only the first eight with `ef0ccc26`.
-Keep the 71.5 FPS minimum, 1% adjusted late limit and zero missing
-terrain frames per scene. Editor request counts cannot predict the
-number of meshes the renderer will combine or the frames it will deliver.
-Local evidence is under `Delivery-50cfb609/StreamingStudy-ef0ccc26`.
+### Quest comparison 7191288c
+
+The untraced, automatic-resolution Quest 3 run on 2026-12-30 UTC used
+seed 6401 and passed all 12 scenes. Scene averages were 71.98–72.01 FPS,
+with at most 0.679% adjusted late intervals and zero missing terrain frames.
+The limits are 71.5 FPS minimum and 1% adjusted late per scene. The app
+recorded 36,727 frames. The table shows runtime stale counts / seconds
+sampled, independently of application timing. There were no sample gaps.
+
+| Scene | Pre-lantern | 77bb4f95 | ef0ccc26 | 7191288c |
+| --- | ---: | ---: | ---: | ---: |
+| Night walk | 8 / 44 | 8 / 44 | 15 / 43 | 12 / 44 |
+| Storm streaming | 9 / 44 | 18 / 44 | 21 / 44 | 13 / 44 |
+| Digging | 11 / 44 | 66 / 44 | 15 / 44 | 9 / 44 |
+| Underwater | 0 / 44 | 1 / 44 | Incomplete | 3 / 44 |
+| First eight | 35 / 352 | 95 / 350 | 66 / 350 | 37 / 349 |
+| All twelve | 45 / 498 | 103 / 496 | Incomplete | 52 / 495 |
+
+The same 55 night-walk columns required 1,324 rebuilds, down from 1,746
+on `ef0ccc26`. Storm streaming loaded 314 and released 30 again. Rebuilds
+fell from 4,608 to 3,894. The peak visual queues fell from 427 to 318 and
+from 1,432 to 1,187 respectively. During digging, the active foreground
+rebuild p95 was 2.53 ms with a 3.89 ms peak. At 8.986 seconds there were
+42 queued updates. The following 4.5-second cycle counted 70 rebuilds
+as that queue drained. The final seven cycles counted 28–29 each.
+
+The only two-period app interval was 27.78 ms at 43.775 seconds in the
+storm. The preceding row recorded 6.773 ms of garbage collection and
+9.314 ms publishing meshes. These markers can overlap. The pre-lantern
+storm also had one two-period interval. Underwater peaked at 13.90 ms.
+The largest reported burst was five repeats in Pack. GPU clocks and
+temperatures varied. One run per build cannot establish the cause of a
+specific repeat or guarantee worn comfort.
+
+The Review APK SHA-256 was
+`c26978353cceba3d7b4d9eb418db7b9ba434b8a868ab11b440e6674807221fdb`.
+The signed in-place update preserved Alpha and pilot hashes. The app
+closed and normal proximity sensing and standby were verified. Local
+evidence is under `Delivery-50cfb609/Quest-7191288c` and
+`Delivery-50cfb609/StreamingStudy-ef0ccc26`.
 
 ## Nearby mesh preparation ef0ccc26
 

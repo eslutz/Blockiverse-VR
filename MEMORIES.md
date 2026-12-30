@@ -1,6 +1,6 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-29 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-30 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
 ## Quest interaction and Alpha 56 walkthrough
 
@@ -14,19 +14,15 @@ Keep investigation source changes in place for Eric to review. Discuss the
 results with him before restoring or discarding any investigation source.
 Keep unrelated Unity-generated import changes separate from the investigation.
 
-The [streaming fix](docs/testing/walkthrough-offline.md#streaming-light-reach)
-limits distant refreshes and visual candidates by individual light radius.
-The seed 6401 replay cut requested layers from 4,055 to 2,160 before batching.
-Quest delivery still needs one approved integrated run with this change.
-
-The last installed Review, `ef0ccc26`, prepares one eligible adjacent mesh on
-a worker while keeping direct edits and collision immediate. In the [partial
-comparison](docs/testing/walkthrough-offline.md#nearby-mesh-preparation-ef0ccc26),
-digging fell from 66 to 15 runtime stale frames in 44 sampled seconds.
-The stationary pose check stopped the run during underwater after eight
-completed scenes. Normal sensing was verified. Retain the failed receipt
-and use only matching scenes for comparisons, especially night walking,
-storm streaming and digging.
+Review `7191288c` is installed. The [integrated Quest comparison](docs/testing/walkthrough-offline.md#quest-comparison-7191288c)
+passed all 12 application checks. Limiting light queries and terrain refreshes
+by individual source radius reduced night and storm mesh rebuilds. Runtime
+stale counts fell from 103 to 52 across the complete route, versus 45 before
+lanterns. Digging recorded nine. Keep the adjacent mesh preparation fix.
+Watch night and storm travel, a storm interval with garbage collection,
+and the Pack and shoreline bursts in worn review. Alpha and pilot hashes
+were unchanged. Normal sensing was verified. This desk approval is spent.
+Use only the first eight scenes from [interrupted ef0ccc26](docs/testing/walkthrough-offline.md#nearby-mesh-preparation-ef0ccc26).
 
 The previous [Quest comparison for 77bb4f95](docs/testing/walkthrough-offline.md#lighting-read-bounds-77bb4f95)
 passed all 12 application checks. The bounds check restored 30 rebuilds per
