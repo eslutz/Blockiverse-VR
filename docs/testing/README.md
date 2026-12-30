@@ -51,6 +51,45 @@ The build also rejects Editor and test assemblies in the player. Hosted
 checks validate prefab references for Quest and Linux server configurations.
 Run both checks when changing assembly references or scripting symbols.
 
+## Quest 72 Hz performance standards
+
+Use the following targets for Blockiverse Alpha on Quest. They are project
+criteria. Store eligibility, graphics quality and worn comfort need their
+own checks. Compare equivalent routes, settings and builds. A previous
+personal best is context, not an acceptance threshold.
+
+| Signal | Good | Monitor | Investigate |
+| --- | --- | --- | --- |
+| Mean application FPS per scene | ≥71.5 | 70 to below 71.5 | below 70 |
+| Precision-adjusted late intervals per scene | ≤1% | above 1% through 2% | above 2% |
+| Repeated refreshes across the run | ≤0.5% | above 0.5% through 1% | above 1% |
+| Repeated refreshes per scene | ≤1% | above 1% through 2% | above 2% |
+| Longest reported consecutive repeats | 0–3 | 4–6 | 7 or more |
+| Missing terrain frames | 0 | — | any |
+| Thermal throttling | none | isolated | sustained |
+| Player-reported stutter | none | isolated | reproducible |
+
+Use unrounded values. Divide repeat counts by 72 times the number of
+eligible one-second runtime samples. Sum numerators and denominators
+before calculating the route rate. Count actual reported bursts separately.
+Do not add app lateness to compositor repeats. Use the adjusted counter
+that allows 0.001 ms for clock rounding. Keep strict counts for diagnosis.
+A positive end-of-scene thermal status is a warning signal. Two consecutive
+positive scene readings trigger investigation as a proxy for sustained
+pressure. Confirm throttling separately during longer battery testing.
+
+The worst rating wins. Good and monitor pass the automated check.
+Monitor calls for watching the affected moments in ordinary play.
+Investigate blocks automatic acceptance. An incomplete measurement
+needs valid evidence. Unassessed player comfort stays open. Reproducible
+hitches or discomfort override a numerical pass. Stop if uncomfortable.
+Assess dynamic resolution by visible blur, distraction, time reduced and
+depth of reduction. A brief minimum by itself does not fail the check.
+
+Run the [Quest diagnostics](../../scripts/diagnostics/README.md) at
+meaningful milestones. Use the integrated 12-scene route for comparison.
+An unattended test cannot establish physical acceptance.
+
 ## Survival mining on Quest
 
 - Start with fresh preferences. Confirm Swing, strike a Branchwood Log with alternating

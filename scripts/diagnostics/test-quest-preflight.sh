@@ -286,7 +286,14 @@ echo "Graphics trace flags, per-leg sample pairing, missing trace rejection and 
 
 # Selecting the comparison package is independent of the shadow comparison mode.
 before=$(wc -l < "$CALLS")
-FIXTURE_MODE=batch-comparison bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+cat > "$fixture/score" <<'MOCK'
+#!/usr/bin/env bash
+[ -f "$CALLS.batch-comparison.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+[[ "$*" == *"separate.json --integrated --gate" ]] || exit 1
+echo scored
+MOCK
+chmod +x "$fixture/score"
+QUEST_PYTHON="$fixture/score" FIXTURE_MODE=batch-comparison bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
   --out "$fixture" --label separate --app comparison --mode integrated --desk approved
 tail -n "+$((before+1))" "$CALLS" > "$fixture/separate.calls"
 grep -Fxq 'pm path dev.ericslutz.blockiversevr.comparison' "$fixture/separate.calls"
@@ -294,4 +301,5 @@ grep -Fxq 'run-as dev.ericslutz.blockiversevr.comparison cat files/review-6401.j
 grep -Fxq 'am force-stop dev.ericslutz.blockiversevr.comparison' "$fixture/separate.calls"
 if grep -Eq '^(run-as|am force-stop) dev\.ericslutz\.blockiversevr\.review' "$fixture/separate.calls"; then exit 1; fi
 [ -s "$fixture/separate.json" ] && [ -f "$CALLS.batch-comparison.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+grep -Fxq scored "$fixture/separate.performance.md"
 echo "Comparison-only package selection, receipt and cleanup passed."

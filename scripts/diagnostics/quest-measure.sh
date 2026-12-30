@@ -11,7 +11,7 @@
 #                         [--coarse <chunks>] [--resolution fixed] [--desk approved [--startup-wait approved]]
 #                         [--app review|comparison] [--graphics trace] (scenarios or integrated only, diagnostic runs only)
 # Exit codes: 2 usage, 3 wrong package or build, 4 headset in use, 5 no start, 6 route incomplete,
-#             10 the headset needs its wearer.
+#             7 performance investigation or incomplete evidence, 10 the headset needs its wearer.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 SERIAL= ADB= APK= OUT= LABEL= MODE=timing SEED=6401 COARSE= RESOLUTION= DESK=no WAIT=no GRAPHICS=no APP=review
@@ -51,7 +51,7 @@ P="$FAMILY.$APP"
 mkdir -p "$OUT" && OUT=$(cd "$OUT" && pwd) || exit 2
 for MODE in "${modes[@]}"; do
 select_label "$MODE"
-for ext in json device.txt log frames.csv mem.txt graphics.csv; do
+for ext in json device.txt log frames.csv mem.txt graphics.csv performance.md; do
   [ ! -e "$OUT/$LABEL.$ext" ] || { echo "Label already used. Keep the earlier evidence."; exit 2; }
 done
 done
@@ -121,6 +121,16 @@ finish() {
     fi
   fi
   [ -n "${BEFORE:-}" ] && { [ "$(others)" = "$BEFORE" ] && echo "Other Blockiverse packages unchanged." || echo "WARNING: another Blockiverse package changed."; }
+  # Score only after the app has stopped and normal sensing is restored.
+  if [ "$result" = 0 ] && [ "$GRAPHICS" = no ]; then
+    for mode in "${modes[@]}"; do
+      [ "$mode" = integrated ] || continue
+      select_label "$mode"
+      "${QUEST_PYTHON:-python}" -B "$(native "$ROOT/scripts/diagnostics/quest_review.py")" \
+        "$(native "$OUT/$LABEL.json")" --integrated --gate > "$OUT/$LABEL.performance.md" || result=7
+      cat "$OUT/$LABEL.performance.md"
+    done
+  fi
   exit "$result"
 }
 WANT=$(sha256sum "$APK" | cut -d' ' -f1 | tr -d '\\')

@@ -263,7 +263,14 @@ Run `df5edb88b27144b99c4ac3db1ffe45d2` matched all 12 legs of both
 Review runs, both original Comparison runs and the first repair. No
 samples were missing from the measured windows. The slowest leg averaged
 71.93 FPS, the highest adjusted late fraction was 0.525%, and no frames
-had missing terrain. All application checks passed. Hold the merge.
+had missing terrain. All application checks passed.
+
+The subsequently adopted [72 Hz criteria](README.md#quest-72-hz-performance-standards)
+rate this run monitor. The overall repeat rate was 0.224%. Night walking,
+shoreline and Pack reported consecutive bursts of 4, 6 and 4. The earlier
+merge hold was lifted for the walkthrough branch. The same gameplay source
+was packaged as Review `f4a2a4f6` and verified on installation. Comparison
+was then removed. These results belong to the earlier Comparison APK.
 
 | Measurement | Review, later run | First repair | Follow-up |
 | --- | ---: | ---: | ---: |

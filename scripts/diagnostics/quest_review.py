@@ -116,7 +116,7 @@ def summarize(leg, rows, samples, clocks):
         "overBudget", "overBudgetBeyondPrecision", "longestMissStreak", "emptyColumnFrames",
         "visibleLand", "visibleAir", "visibleWater", "presentedActors", "npcShadowCasters",
         "gen0Collections", "unityAllocatedBytes", "managedHeapBytes")}
-    data.update(**runtime(samples, clocks), **cadence(leg, rows), **population_work(rows),
+    data.update(missingBurst=any(s.stale_max is None for s in samples), **runtime(samples, clocks), **cadence(leg, rows), **population_work(rows),
                 strictPct=budget("overBudget"), beyondPrecisionPct=budget("overBudgetBeyondPrecision"),
                 intervalP99=dist("intervalMs", "p99"), longestMs=dist("intervalMs", "max"),
                 cpuP95=dist("cpuFrameMs"), mainP95=dist("mainThreadMs"), renderP95=dist("renderThreadMs"),
@@ -135,6 +135,49 @@ def summarize(leg, rows, samples, clocks):
             if stage["name"] == "GC.Collect" and stage["cpuMs"]["samples"]:
                 data["gcMarkerPeakMs"] = stage["cpuMs"]["max"]
     return data
+
+
+def band(value, good, monitor):
+    if value is None:
+        return "incomplete"
+    return "good" if value <= good else "monitor" if value <= monitor else "investigate"
+
+
+def worst(grades):
+    return max(grades, key=("good", "monitor", "incomplete", "investigate").index)
+
+
+def performance(run, stutter="unassessed"):
+    """Use unrounded leg measurements and weight the route by seconds sampled."""
+    legs = list(run["legs"].values())
+    valid_hz = abs((run.get("hz") or 0) - 72) < .05
+    flags = []
+    if not valid_hz or run["skipped"] or run["traceGraphics"] or (run["profileStages"] and not run["frameCsv"]):
+        flags.append("incomplete")
+    prior_hot = False
+    for leg in legs:
+        seconds = leg["secondsSampled"]
+        pct = 100 * leg["stale"] / (72 * seconds) if valid_hz and seconds else None
+        thermal = leg["thermalStatus"]
+        hot = thermal is not None and thermal > 0
+        checks = dict(fps=band(-leg["fps"], -71.5, -70),
+                      late=band(leg["beyondPrecisionPct"], 1, 2),
+                      repeats=band(pct, 1, 2), burst=band(leg["staleBurstMaxFrames"], 3, 6),
+                      terrain=band(leg["emptyColumnFrames"], 0, 0),
+                      thermal=band(None if thermal is None else int(hot) + int(hot and prior_hot), 0, 1))
+        if leg["sampleGaps"] or seconds < int(leg["seconds"]) - 2 or leg.get("missingBurst"):
+            checks["coverage"] = "incomplete"
+        prior_hot = hot
+        leg.update(repeatPct=pct, grade=worst(checks.values()), checks=checks,
+                   attention=", ".join(k for k, v in checks.items() if v != "good") or "none")
+        flags.append(leg["grade"])
+    n = sum(x["secondsSampled"] for x in legs)
+    pct = 100 * sum(x["stale"] for x in legs) / (72 * n) if valid_hz and n else None
+    overall = band(pct, .5, 1)
+    flags.extend([overall, {"unassessed":"good", "none":"good", "isolated":"monitor",
+                            "reproducible":"investigate"}[stutter]])
+    return dict(grade=worst(flags), repeatPct=pct, repeatGrade=overall,
+                playerStutter=stutter, incomplete="incomplete" in flags)
 
 
 def read_run(receipt):
@@ -161,6 +204,7 @@ def read_run(receipt):
     # Consume the generator's trailing orphan-row check.
     if next(source, None) is not None:
         raise ValueError("Unexpected extra frame leg")
+    result["performance"] = performance(result)
     return result
 
 
@@ -296,6 +340,10 @@ def markdown(data):
         if run["profileStages"] and not run["frameCsv"]:
             print("Missing frame CSV. Frame-only measurements are unavailable.\n")
         rows = run["legs"].values()
+        policy = run["performance"]
+        print(f"**{policy['grade'].upper()}** · player stutter {policy['playerStutter']}\n")
+        table([policy], ("repeatPct", "repeatGrade", "incomplete"))
+        table(rows, ("name", "grade", "attention", "repeatPct", "staleBurstMaxFrames"))
         table(rows, ("name", "frames", "fps", "overBudget", "strictPct", "overBudgetBeyondPrecision",
                      "beyondPrecisionPct", "multiPeriodIntervals", "estimatedExtraPeriods", "emptyColumnFrames"))
         table(rows, ("name", "secondsSampled", "sampleGaps", "runtimeMinFps", "stale", "stalePerSecond",
@@ -337,14 +385,25 @@ if __name__ == "__main__":
     parser.add_argument("--side-by-side", action="store_true",
                         help="compare the Comparison app against a matching --prior Review run")
     parser.add_argument("--json", action="store_true", help="emit JSON instead of Markdown")
+    parser.add_argument("--gate", action="store_true", help="exit 1 for investigate or incomplete")
+    parser.add_argument("--integrated", action="store_true", help="require all 12 integrated scenes")
+    parser.add_argument("--stutter", choices=("unassessed", "none", "isolated", "reproducible"), default="unassessed")
     args = parser.parse_args()
     try:
         result = analyze(args.receipt, args.prior, side_by_side=args.side_by_side)
+        current = result["current"]
+        if args.integrated and list(current["legs"]) != (
+                "day-camp night-camp night-walk rain-camp storm-new-terrain blizzard-camp "
+                "turn-heavy-view digging underwater lodge shoreline pack-open").split():
+            raise ValueError("Expected all twelve integrated scenarios in order")
+        policy = current["performance"] = performance(current, args.stutter)
         if args.json:
             print(json.dumps(result, indent=2, allow_nan=False))
         else:
             if hasattr(sys.stdout, "reconfigure"):
                 sys.stdout.reconfigure(encoding="utf-8")
             markdown(result)
+        if args.gate and policy["grade"] in ("investigate", "incomplete"):
+            sys.exit(1)
     except (KeyError, OSError, ValueError, TypeError, IndexError) as exc:
         parser.error(str(exc))

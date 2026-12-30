@@ -140,12 +140,16 @@ def delivery(folder, label, windows=False):
     for _, leg, start, samples in legs:
         times, values = next(source) if profiled else ([], [])
         late = 100 * leg["overBudget"] / leg["frames"]
+        adjusted = leg.get("overBudgetBeyondPrecision")
+        adjusted_pct = 100 * adjusted / leg["frames"] if adjusted is not None else None
         thermal = leg.get("thermalStatus", -1)
         base = dict(run=label, build=report["build"], mode="stages" if profiled else "timing",
                     presenceOverride=report.get("presenceOverridden"), seed=report["seed"], leg=leg["name"],
                     warmupSec=leg.get("warmupSeconds"), appFps=round(leg["fps"], 3),
                     **cadence(leg, values), appOverBudget=leg["overBudget"], strictOverBudgetPct=round(late, 3),
-                    appPass=leg["fps"] >= 71.5 and late <= 1, emptyFrames=leg.get("emptyColumnFrames"),
+                    adjustedLatePct=adjusted_pct,
+                    appPass=leg["fps"] >= 71.5 and (adjusted_pct if adjusted_pct is not None else late) <= 1
+                    and leg.get("emptyColumnFrames", 0) == 0, emptyFrames=leg.get("emptyColumnFrames"),
                     xrDrops=leg["dropped"] if leg["dropped"] >= 0 else None, thermalEnd=thermal if thermal >= 0 else None)
         if windows:
             for sample in samples:

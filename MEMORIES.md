@@ -14,17 +14,15 @@ Keep investigation source changes in place for Eric to review. Discuss the
 results with him before restoring or discarding any investigation source.
 Keep unrelated Unity-generated import changes separate from the investigation.
 
-Blockiverse Comparison `0319b9ef-45035c4e` is installed separately. The
-[follow-up](docs/testing/walkthrough-offline.md#follow-up-quest-comparison)
-passed 413 focused Unity tests and 12 app checks on Quest. Keep the merge
-on hold. Storm allocation and collider gains held. Storm repeats fell to
-15, but shoreline reached 11 and 70% scale, with 80 repeats overall.
-Digging and underwater also rose versus the first repair. Keep Review
-`7191288c` as control and preserve the investigation sources. The approved
-desk run is complete. Normal sensing and app hashes were verified. Full
-suites and worn teleport checks are pending.
+Review `f4a2a4f6` is installed on the Quest. The temporary Comparison
+app was removed after verifying Review. Alpha and the private pilot were
+unchanged. Normal sensing is enabled. Use the [72 Hz standards](docs/testing/README.md#quest-72-hz-performance-standards)
+for future checks. The [prior Comparison measurement](docs/testing/walkthrough-offline.md#follow-up-quest-comparison)
+of this gameplay source scored monitor for bursts in night walking,
+shoreline and Pack. Its overall repeat rate was 0.224%. The repackaged
+Review APK has not been run. Full suites and worn checks remain open.
 
-Review `7191288c` is installed. The [integrated Quest comparison](docs/testing/walkthrough-offline.md#quest-comparison-7191288c)
+Review `7191288c` is the archived lantern control. The [integrated Quest comparison](docs/testing/walkthrough-offline.md#quest-comparison-7191288c)
 passed all 12 application checks. Limiting light queries and terrain refreshes
 by individual source radius reduced night and storm mesh rebuilds. Runtime
 stale counts fell from 103 to 52 across the complete route, versus 45 before

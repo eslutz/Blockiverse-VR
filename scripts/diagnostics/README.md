@@ -74,7 +74,17 @@ python -B scripts/diagnostics/quest_stage_frames.py <folder>/<label>.frames.csv 
 
 Use the timing run for acceptance and a separate instrumented run for attribution. Check build, seed,
 presence mode, power source, performance levels and starting temperature before comparing runs.
-The app gate uses the unrounded receipt (≥71.5 FPS and ≤1% over budget at 72 Hz). Report empty ground,
+Apply the [72 Hz standards](../../docs/testing/README.md#quest-72-hz-performance-standards).
+For an integrated capture without graphics tracing, `quest-measure.sh` automatically writes
+`<label>.performance.md` after device cleanup. Set `QUEST_PYTHON` to a Python 3 executable if
+`python` is unavailable. Launcher exit 7 means investigate, incomplete evidence or scoring error.
+To rescore saved runs offline use
+`python -B scripts/diagnostics/quest_review.py <receipt.json> --integrated --gate`.
+Add `--json` for machine output or `--stutter isolated|reproducible|none` for worn observations.
+The offline gate exits 0 for good or monitor, 1 for investigate or incomplete, 2 on invalid input.
+Omit `--integrated` for individual diagnostic routes. Never use a trace for acceptance.
+The delivery CSV appPass field covers only good application timing and ground, falling back to
+strict timing for older receipts. The full verdict requires adjusted timing. Report empty ground,
 XR drops and runtime stale frames separately. An empty counter means unavailable. A single hitch can
 reuse the same image for many refreshes.
 
@@ -307,8 +317,7 @@ walking and stair fixtures still own collision checks.
 Require a fresh completed receipt, three named legs and matching per-frame
 logs. Inspect application intervals, compositor repeats and longest burst,
 CPU/GPU levels, allocation, thermal state and render scale. Report any missing
-metric. At 72 Hz each section needs at least 71.5 application FPS and at
-most 1% late application intervals. Treat compositor repeats separately.
+metric. Apply the shared 72 Hz standards above. Treat compositor repeats separately.
 Compare against the earlier mixed walk only as context. A guard interruption
 invalidates the capture. Leave sensing enabled unless the specific desk
 run and temporary proximity override have been authorized. Stop at a
