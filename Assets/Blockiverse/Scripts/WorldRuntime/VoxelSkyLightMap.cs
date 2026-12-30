@@ -377,27 +377,34 @@ namespace Blockiverse.Gameplay
             int lowestCanopy = int.MaxValue;
             float transmittance = 1.0f;
 
-            for (int y = world.Bounds.Height - 1; y >= 0; y--)
+            const int height = VoxelWorld.StorageSectionHeight;
+            Span<BlockId> blocks = stackalloc BlockId[height];
+            for (int section = (world.Bounds.Height - 1) / height; section >= 0 && opaqueTop < 0; section--)
             {
-                BlockDefinition definition = registry.Get(world.GetBlock(new BlockPosition(x, y, z)));
-
-                if (surface < 0 && definition.IsRenderable && CatchesPrecipitation(definition))
-                    surface = y;
-                if (!definition.IsRenderable || !definition.BlocksLight)
-                    continue;
-
-                if (top < 0)
-                    top = y;
-
-                if (definition.LightTransmission <= 0.0f)
+                int count = world.ReadVerticalSection(x, section, z, blocks);
+                for (int i = count - 1; i >= 0; i--)
                 {
-                    // Opaque: everything below is fully shadowed. Nothing lower can matter.
-                    opaqueTop = y;
-                    break;
-                }
+                    if (blocks[i] == BlockRegistry.Air) continue;
+                    int y = section * height + i;
+                    BlockDefinition definition = registry.Get(blocks[i]);
+                    if (surface < 0 && definition.IsRenderable && CatchesPrecipitation(definition))
+                        surface = y;
+                    if (!definition.IsRenderable || !definition.BlocksLight)
+                        continue;
 
-                lowestCanopy = y;
-                transmittance *= definition.LightTransmission;
+                    if (top < 0)
+                        top = y;
+
+                    if (definition.LightTransmission <= 0.0f)
+                    {
+                        // Opaque: everything below is fully shadowed. Nothing lower can matter.
+                        opaqueTop = y;
+                        break;
+                    }
+
+                    lowestCanopy = y;
+                    transmittance *= definition.LightTransmission;
+                }
             }
 
             int index = Locate(x, z, out var profile);

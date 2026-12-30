@@ -14,6 +14,16 @@ Keep investigation source changes in place for Eric to review. Discuss the
 results with him before restoring or discarding any investigation source.
 Keep unrelated Unity-generated import changes separate from the investigation.
 
+Blockiverse Comparison `0319b9ef-45035c4e` is installed separately. The
+[follow-up](docs/testing/walkthrough-offline.md#follow-up-quest-comparison)
+passed 413 focused Unity tests and 12 app checks on Quest. Keep the merge
+on hold. Storm allocation and collider gains held. Storm repeats fell to
+15, but shoreline reached 11 and 70% scale, with 80 repeats overall.
+Digging and underwater also rose versus the first repair. Keep Review
+`7191288c` as control and preserve the investigation sources. The approved
+desk run is complete. Normal sensing and app hashes were verified. Full
+suites and worn teleport checks are pending.
+
 Review `7191288c` is installed. The [integrated Quest comparison](docs/testing/walkthrough-offline.md#quest-comparison-7191288c)
 passed all 12 application checks. Limiting light queries and terrain refreshes
 by individual source radius reduced night and storm mesh rebuilds. Runtime

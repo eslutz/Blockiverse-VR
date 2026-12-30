@@ -23,13 +23,14 @@ namespace Blockiverse.Editor
         {
             if (globalDefines.Split(';').Any(symbol => symbol.Trim() is Symbol or "BLOCKIVERSE_ALPHA_DIALOGUE"))
                 throw new BuildFailedException("Remove global dialogue defines. Only the separate development build can enable voice.");
-            if (globalDefines.Split(';').Any(symbol => symbol.Trim() == BlockiverseBuildSmoke.ReviewSymbol))
+            if (globalDefines.Split(';').Any(symbol => symbol.Trim() is BlockiverseBuildSmoke.ReviewSymbol
+                or BlockiverseBuildSmoke.ComparisonSymbol))
                 throw new BuildFailedException("Remove the global review define. Use the isolated review build target.");
             if (package != BlockiverseBuildSmoke.PackageFor(target))
                 throw new BuildFailedException($"Android package does not match the requested {target} target.");
             if (target != AndroidApkTarget.Ordinary && (options & BuildOptions.Development) == 0)
                 throw new BuildFailedException("Only the ordinary APK may be released.");
-            if (target == AndroidApkTarget.Review && (customKeystore || (options & BuildOptions.AutoRunPlayer) != 0))
+            if (BlockiverseBuildSmoke.HasReviewRoute(target) && (customKeystore || (options & BuildOptions.AutoRunPlayer) != 0))
                 throw new BuildFailedException("Review requires development signing and manual installation.");
         }
 

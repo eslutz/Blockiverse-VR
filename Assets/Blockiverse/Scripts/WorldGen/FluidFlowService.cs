@@ -266,20 +266,34 @@ namespace Blockiverse.WorldGen
             bool south = world.IsFrontierColumnLoaded(chunkX, chunkZ - 1);
             bool north = world.IsFrontierColumnLoaded(chunkX, chunkZ + 1);
             if (!west && !east && !south && !north) return;
+            // Read contiguous runs per neighbour without alternating the world's
+            // column cache on every cell. Retain the exact feeder traversal order.
+            const int height = VoxelWorld.StorageSectionHeight;
+            Span<BlockId> w = stackalloc BlockId[height];
+            Span<BlockId> e = stackalloc BlockId[height];
+            Span<BlockId> s = stackalloc BlockId[height];
+            Span<BlockId> n = stackalloc BlockId[height];
             for (int i = 0; i < Edge; i++)
-            for (int y = 0; y < world.Bounds.Height; y++)
+            for (int section = 0; section * height < world.Bounds.Height; section++)
             {
-                if (west) WakeBorderCell(world, new BlockPosition(x0 - 1, y, z0 + i), feeders);
-                if (east) WakeBorderCell(world, new BlockPosition(x0 + Edge, y, z0 + i), feeders);
-                if (south) WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 - 1), feeders);
-                if (north) WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 + Edge), feeders);
+                int wc = west ? world.ReadVerticalSection(x0 - 1, section, z0 + i, w) : 0;
+                int ec = east ? world.ReadVerticalSection(x0 + Edge, section, z0 + i, e) : 0;
+                int sc = south ? world.ReadVerticalSection(x0 + i, section, z0 - 1, s) : 0;
+                int nc = north ? world.ReadVerticalSection(x0 + i, section, z0 + Edge, n) : 0;
+                int count = Math.Max(Math.Max(wc, ec), Math.Max(sc, nc));
+                for (int j = 0; j < count; j++)
+                {
+                    int y = section * height + j;
+                    if (j < wc) WakeBorderCell(world, new BlockPosition(x0 - 1, y, z0 + i), w[j], feeders);
+                    if (j < ec) WakeBorderCell(world, new BlockPosition(x0 + Edge, y, z0 + i), e[j], feeders);
+                    if (j < sc) WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 - 1), s[j], feeders);
+                    if (j < nc) WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 + Edge), n[j], feeders);
+                }
             }
         }
 
-        void WakeBorderCell(VoxelWorld world, BlockPosition cell, Queue<BlockPosition> feeders)
+        void WakeBorderCell(VoxelWorld world, BlockPosition cell, BlockId block, Queue<BlockPosition> feeders)
         {
-            // The caller has already checked that the neighbouring frontier column is loaded.
-            BlockId block = world.GetBlock(cell);
             if (!FluidBlocks.TryGetFamily(block, out var family)) return;
             QueueActive(world, family, cell);
             if (FluidBlocks.IsSource(block) || (FluidBlocks.IsFlow(block) && flowLevels.ContainsKey(cell)))

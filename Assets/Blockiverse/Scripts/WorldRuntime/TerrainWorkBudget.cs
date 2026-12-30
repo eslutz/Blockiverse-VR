@@ -16,7 +16,9 @@ namespace Blockiverse.Gameplay
         public const double DefaultMilliseconds = 3.0;
         readonly Func<long> timestamp;
         readonly long limit;
+        readonly long streamingLimit;
         long spent;
+        bool streaming;
         int frame = -1, waiting, reserved = -1, lastReserved;
 
         public TerrainWorkBudget(double milliseconds = DefaultMilliseconds, Func<long> timestamp = null)
@@ -24,6 +26,11 @@ namespace Blockiverse.Gameplay
             if (!(milliseconds > 0) || !double.IsFinite(milliseconds))
                 throw new ArgumentOutOfRangeException(nameof(milliseconds));
             limit = Math.Max(1L, (long)(milliseconds * Stopwatch.Frequency / 1000));
+            // A column can make many meshes and collision surfaces ready at once.
+            // Reserve one third for variation in the final indivisible operation
+            // and handing the new geometry to the renderer. Idle frames keep the
+            // full allowance to drain deferred work.
+            streamingLimit = limit - limit / 3;
             this.timestamp = timestamp ?? Stopwatch.GetTimestamp;
         }
 
@@ -50,6 +57,7 @@ namespace Blockiverse.Gameplay
             frame = current;
             waiting = 0;
             spent = 0;
+            streaming = false;
         }
 
         // The owner retired its last request, e.g. a change of focus removed a
@@ -61,16 +69,19 @@ namespace Blockiverse.Gameplay
             if (reserved == lane) reserved = -1;
         }
 
-        public bool TryBegin(Work work, out Charge charge)
+        public bool TryBegin(Work work, out Charge charge, bool directEdit = false)
         {
             int lane = (int)work;
-            if (spent >= limit || reserved >= 0 && reserved != lane)
+            bool column = work == Work.Column;
+            long available = (streaming || column) && !directEdit ? streamingLimit : limit;
+            if (spent >= available || reserved >= 0 && reserved != lane)
             {
                 waiting |= 1 << lane;
                 charge = default;
                 return false;
             }
             reserved = -1;
+            streaming |= column;
             waiting &= ~(1 << lane);
             charge = new Charge(this, lane, timestamp());
             return true;

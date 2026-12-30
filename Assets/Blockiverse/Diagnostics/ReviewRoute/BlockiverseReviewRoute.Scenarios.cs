@@ -208,8 +208,7 @@ namespace Blockiverse.UI
                     if (bench && report.profileStages)
                         duration = name switch
                         {
-                            "night-walk" => scenarioSeconds,
-                            "storm-new-terrain" => Math.Min(30, scenarioSeconds),
+                            "night-walk" or "storm-new-terrain" => scenarioSeconds,
                             "underwater" or "pack-open" => Math.Min(24, scenarioSeconds),
                             _ => Math.Min(3, scenarioSeconds)
                         };

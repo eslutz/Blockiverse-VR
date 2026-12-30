@@ -102,6 +102,7 @@ namespace Blockiverse.Gameplay
         BlockiverseLocalAtmosphere atmosphere;
         readonly CascadeFeedback cascades = new();
         readonly List<PendingThunder> pendingThunder = new(MaxPendingThunder);
+        static readonly Unity.Profiling.ProfilerMarker StrikeMarker = new("Blockiverse.Weather.LightningStrike");
 
         public WeatherExposure Exposure => exposure;
 
@@ -275,6 +276,8 @@ namespace Blockiverse.Gameplay
             local = environment;
             exposure = WeatherExposure.Sample(activeWorld, HeadCell(head.position), head.position);
             reduced = HasVisuals && vfxCuePlayer.ParticleIntensityScale < 1f;
+            if (boltView == null && HasVisuals && vfxCuePlayer.AllowFlashEffects)
+                EnsureBoltView().PrepareForViewer();
             if (lightingCycle != null)
                 lightingCycle.SetLocalWeather(exposure.FogScale,
                     local.Precipitation == PrecipitationKind.Snow ? local.PrecipitationIntensity : 0f);
@@ -511,6 +514,7 @@ namespace Blockiverse.Gameplay
 
         void OnLightningStruck(BlockPosition strike)
         {
+            using var marker = StrikeMarker.Auto();
             if (!BlockiverseRuntimeState.WorldRunning ||
                 !TryGetHeadTransform(out Transform head))
                 return;

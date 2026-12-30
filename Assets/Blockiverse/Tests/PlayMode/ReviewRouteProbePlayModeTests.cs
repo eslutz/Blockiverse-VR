@@ -271,7 +271,8 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(durations.Any(ms => ms > 0f), Is.True, "Capture the other active Unity player loop phases.");
             int sample = (int)peak.GetType().GetField("sample").GetValue(peak);
             foreach (string key in new[] { "PreLateUpdate.EndGraphicsJobsAfterScriptUpdate",
-                "PostLateUpdate.PlayerSendFrameStarted", "Blockiverse.WorldSession.StartAutoSave" })
+                "PostLateUpdate.PlayerSendFrameStarted", "Blockiverse.WorldSession.StartAutoSave",
+                "Blockiverse.Weather.LightningStrike" })
             {
                 int index = System.Array.IndexOf(markerNames, key);
                 Assert.That(names.Count(n => n == key), Is.EqualTo(1));

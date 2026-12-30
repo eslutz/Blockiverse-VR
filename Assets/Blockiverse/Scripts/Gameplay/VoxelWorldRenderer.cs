@@ -443,7 +443,7 @@ namespace Blockiverse.Gameplay
                 bool full = BuildingChunkCount >= MaxBuilds;
                 var chunk = rebuildQueue.PeekNext(!direct && !full && (meshOrder & 3) == 3 ? null : focus,
                     DirectChunks, includeGeometry: direct);
-                bool background = BuildsInBackground(chunk, focus);
+                bool background = BuildsInBackground(chunk, focus, allowNewTerrain: !flushEdit && !editFirst);
                 // A dependent surface stays queued while earlier geometry is on a worker.
                 // Never block the frame waiting for a trunk or a floor to finish.
                 if (!background && IsBuildingNear(chunk) && rebuildQueue.NeedsSupport(chunk))
@@ -465,7 +465,7 @@ namespace Blockiverse.Gameplay
                     break;
                 }
                 TerrainWorkBudget.Charge charge = default;
-                if (TerrainBudget != null && !TerrainBudget.TryBegin(TerrainWorkBudget.Work.Mesh, out charge))
+                if (TerrainBudget != null && !TerrainBudget.TryBegin(TerrainWorkBudget.Work.Mesh, out charge, directEdit: direct))
                     break;
                 using (charge)
                 {
@@ -608,7 +608,7 @@ namespace Blockiverse.Gameplay
             // visible mesh and no reachable collision surface, so it needs no GameObject. Don't
             // spawn one (saves memory, culling, scene-graph cost, and a MeshCollider cook), and
             // release any object a prior state had created (e.g. a chunk just mined out to air),
-            // which also deregisters its runtime TeleportationArea as the object is destroyed.
+            // deregistering its individual teleport surfaces before destroying the object.
             // Foliage counts here too: a chunk holding only grass has no terrain and no fluid, and
             // releasing it would delete the vegetation the builder just produced.
             if (meshData.FaceCount == 0 && fluidData.FaceCount == 0 && foliageData.FaceCount == 0)
@@ -768,8 +768,11 @@ namespace Blockiverse.Gameplay
                     return;
 
                 ForgetCook(chunk, CollisionLayers.Fluid);
+                var surface = fluidObject.GetComponent<MeshCollider>();
+                if (surface.sharedMesh != null)
+                    SetTeleportSurface(chunk, CollisionLayers.Fluid, surface, false);
                 fluidObject.GetComponent<MeshFilter>().sharedMesh?.Clear();
-                fluidObject.GetComponent<MeshCollider>().sharedMesh = null;
+                surface.sharedMesh = null;
                 return;
             }
 
@@ -998,7 +1001,10 @@ namespace Blockiverse.Gameplay
                 // The fluid child object itself goes down with its parent below; destroy its
                 // pooled mesh here so it is not leaked.
                 if (fluidObject != null)
+                {
+                    SetTeleportSurface(chunk, CollisionLayers.Fluid, fluidObject.GetComponent<MeshCollider>(), false);
                     DestroyGeneratedObject(fluidObject.GetComponent<MeshFilter>()?.sharedMesh);
+                }
 
                 fluidObjects.Remove(chunk);
             }
@@ -1020,7 +1026,8 @@ namespace Blockiverse.Gameplay
                 if (chunkObject != null)
                 {
                     // One pooled mesh per chunk, shared by the filter and collider — destroy it
-                    // once, then the object (its fluid child + TeleportationArea go with it).
+                    // once, then the object and its children.
+                    SetTeleportSurface(chunk, CollisionLayers.Solid, chunkObject.GetComponent<MeshCollider>(), false);
                     DestroyGeneratedObject(chunkObject.GetComponent<MeshFilter>()?.sharedMesh);
                     ReleaseDistantMesh(chunkObject.GetComponent<VoxelChunkTarget>());
                     DestroyGeneratedObject(chunkObject);
@@ -1113,10 +1120,11 @@ namespace Blockiverse.Gameplay
             if (!TryGetCollision(chunk, layer, out var collider, out var mesh)) return;
             // A distant visual has no landing surface until its collider is ready.
             // Register solid ground and water with XRI at that same boundary.
-            bool firstSurface = collider.sharedMesh == null && layer != CollisionLayers.Foliage;
+            bool hadSurface = collider.sharedMesh != null;
             AssignColliderMesh(collider, mesh);
-            if (firstSurface && collider.sharedMesh != null)
-                ConfigureTeleportationArea(collider.gameObject, collider);
+            bool hasSurface = collider.sharedMesh != null;
+            if (hasSurface != hadSurface)
+                SetTeleportSurface(chunk, layer, collider, hasSurface);
             ++CookedColliders;
             if (layer == CollisionLayers.Solid) rebuildQueue.Cooked(chunk);
         }
@@ -1230,21 +1238,6 @@ namespace Blockiverse.Gameplay
             return chunkObject;
         }
 
-        // Makes the chunk surface a native teleport target so the XRI teleport ray can land the
-        // player on the actual voxel terrain. Runtime-only so edit-mode rendering tests do not
-        // spawn an XRInteractionManager.
-        static void ConfigureTeleportationArea(GameObject chunkObject, Collider chunkCollider)
-        {
-            if (!Application.isPlaying)
-                return;
-
-            if (!chunkObject.TryGetComponent(out VoxelTeleportationArea area))
-                area = chunkObject.AddComponent<VoxelTeleportationArea>();
-
-            if (!area.colliders.Contains(chunkCollider))
-                area.colliders.Add(chunkCollider);
-        }
-
         void RefreshStats()
         {
             stats = new VoxelRenderStats(chunkObjects.Count, totalTriangleCount, PendingVisualRebuildCount);
@@ -1294,6 +1287,7 @@ namespace Blockiverse.Gameplay
         {
             DropAllBuilds();
             DropAllBakes();
+            ClearTeleportAreas();
             // Pooled fluid meshes first: the child objects themselves go down with their parents.
             foreach (GameObject fluidObject in fluidObjects.Values)
             {

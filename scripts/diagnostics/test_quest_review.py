@@ -137,6 +137,29 @@ class QuestReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 analyze(self.path)
 
+    def test_separate_app_needs_an_explicit_matched_review_prior(self):
+        old = self.folder / "review.json"
+        self.receipt.update(package="dev.ericslutz.blockiversevr.review", run="original")
+        self.save(old)
+        self.receipt.update(package="dev.ericslutz.blockiversevr.comparison", run="new")
+        self.save()
+        with self.assertRaisesRegex(ValueError, "package"):
+            analyze(self.path, old)
+        with self.assertRaisesRegex(ValueError, "prior"):
+            analyze(self.path, side_by_side=True)
+        self.assertIn("camp-hard", analyze(self.path, old, side_by_side=True)["comparisons"])
+        with self.assertRaisesRegex(ValueError, "package"):
+            analyze(old, self.path, side_by_side=True)
+        self.receipt.update(automaticResolution=True)
+        self.save()
+        with self.assertRaisesRegex(ValueError, "automaticResolution"):
+            analyze(self.path, old, side_by_side=True)
+        for package in ("dev.ericslutz.blockiversevr", "dev.ericslutz.blockiversevr.personaplexpilot"):
+            self.receipt.update(automaticResolution=False, package=package)
+            self.save()
+            with self.assertRaisesRegex(ValueError, "package"):
+                analyze(self.path, old, side_by_side=True)
+
     def test_reject_mismatched_prior_seed(self):
         self.receipt["seed"] = 2718
         old = self.folder / "other.json"

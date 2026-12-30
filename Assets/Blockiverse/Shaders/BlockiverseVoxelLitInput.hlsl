@@ -142,6 +142,14 @@ void BlockiverseApplyFluidWave(float mask, float4 wave, inout float3 positionWS,
     // (a side wall that is not riding a surface) and a far-field vertex stay exactly where the CPU
     // put them — the levelling bias below must not be an exception to that.
     float gate = mask * distanceFade;
+    // The depth and colour passes share this test. Skip both wave pairs only
+    // where displacement, levelling and slope are already exactly zero.
+    UNITY_BRANCH
+    if (gate == 0.0)
+    {
+        waveNormal = float3(0.0, 1.0, 0.0);
+        return;
+    }
     float amp = wave.x * gate;
     float k = wave.y;
     float t = _Time.y * wave.z;

@@ -8,6 +8,8 @@ namespace Blockiverse.Core
         public const string ProductName = "Blockiverse VR";
         public const string CompanyName = "Eric Slutz";
         public const string AndroidApplicationIdentifier = "dev.ericslutz.blockiversevr";
+        public const string ReviewApplicationIdentifier = AndroidApplicationIdentifier + ".review";
+        public const string ComparisonApplicationIdentifier = AndroidApplicationIdentifier + ".comparison";
         public const string XrRigRootName = "BlockiverseXRRig";
         public const string CreativeWorldRootName = "Creative World";
         public const string BootScenePath = "Assets/Blockiverse/Scenes/Boot.unity";

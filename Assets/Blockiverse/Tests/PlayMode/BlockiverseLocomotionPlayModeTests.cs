@@ -1869,6 +1869,18 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(arc.IsSelecting(next), Is.True);
                 Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
+                // A second collider streams into the selected area. Crossing within it must
+                // land at the final ray hit even though the selected interactable is unchanged.
+                var adjacent = first.GetComponent<BoxCollider>();
+                Assert.That(first.UnregisterCollider(adjacent), Is.True);
+                Assert.That(next.RegisterCollider(adjacent), Is.True);
+                aim.position -= 2f * Vector3.right;
+                yield return null;
+                yield return null;
+                Assert.That(arc.IsSelecting(next), Is.True);
+                Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
+                Assert.That(hit.collider, Is.SameAs(adjacent));
+                Assert.That(landings, Is.Zero);
                 Release(pad.leftShoulder);
                 yield return null;
                 yield return null;

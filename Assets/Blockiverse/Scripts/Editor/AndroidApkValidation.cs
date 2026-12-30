@@ -161,8 +161,9 @@ namespace Blockiverse.Editor
             string package = BlockiverseBuildSmoke.PackageFor(target);
             if (!badging.StartsWith($"package: name='{package}' ", StringComparison.Ordinal))
                 throw new BuildFailedException($"Expected Android package {package}.");
-            if (target == AndroidApkTarget.Review &&
-                !badging.Split('\n').Any(line => line.Trim() == $"application-label:'{BlockiverseBuildSmoke.ReviewLabel}'"))
+            bool route = BlockiverseBuildSmoke.HasReviewRoute(target);
+            if (route &&
+                !badging.Split('\n').Any(line => line.Trim() == $"application-label:'{BlockiverseBuildSmoke.ReviewLabelFor(target)}'"))
                 throw new BuildFailedException("Review APK has the wrong application label.");
 
             const string metadata = "assets/bin/Data/Managed/Metadata/global-metadata.dat";
@@ -181,7 +182,7 @@ namespace Blockiverse.Editor
                 string code = reader.ReadToEnd();
                 if (managed && !code.Contains("NpcRelationshipState"))
                     throw new BuildFailedException("Resident simulation missing from APK metadata.");
-                if (managed && code.Contains("BlockiverseReviewRoute") != (target == AndroidApkTarget.Review))
+                if (managed && code.Contains("BlockiverseReviewRoute") != route)
                     throw new BuildFailedException("The unattended route must only be present in the isolated review package.");
                 if (target != AndroidApkTarget.VoicePilot && new[] {
                     "NpcStoryInvite", "NpcMemoryBook", "NpcSpeechGate", "NpcDuplexBuffer", "NpcHoldRecording",

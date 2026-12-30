@@ -50,7 +50,8 @@ namespace Blockiverse.Tests.PlayMode
             {
                 "night-walk" => elapsed >= 40.5 && elapsed < 43,
                 "underwater" or "pack-open" => elapsed >= 17 && elapsed < 20.5,
-                "storm-new-terrain" => elapsed < 1 || elapsed >= 25.5 && elapsed < 27,
+                "storm-new-terrain" => elapsed < 1 || elapsed >= 25.5 && elapsed < 27 ||
+                                       elapsed >= 42.5 && elapsed < 44.5,
                 "lodge" or "blizzard-camp" => elapsed < 1.8,
                 _ => false
             };
@@ -102,7 +103,9 @@ namespace Blockiverse.Tests.PlayMode
                 long bytes = frame.GetSampleMetadataAsLong(i, 0);
                 total += bytes;
                 Allocations++;
-                if (bytes < 4096) continue;
+                // The late storm hitch followed a collection. Include the many
+                // small allocations as well as single large buffers in this leg.
+                if (bytes < 4096 && name != "storm-new-terrain") continue;
                 addresses.Clear();
                 path.Clear();
                 frame.GetSampleCallstack(i, addresses);

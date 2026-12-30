@@ -47,9 +47,18 @@ namespace Blockiverse.Gameplay
         public int PreparedEditCount { get; private set; }
 
         // Without a head there is no telling what is near.
-        bool BuildsInBackground(ChunkCoordinate chunk, ChunkCoordinate? eye) =>
-            Application.isPlaying && sightlines != null && eye is ChunkCoordinate near &&
-            (!Within(chunk, near, DirectChunks) || rebuildQueue.IsUnhurried(chunk)) && !world.IsChunkEmpty(chunk);
+        bool BuildsInBackground(ChunkCoordinate chunk, ChunkCoordinate? eye, bool allowNewTerrain = false)
+        {
+            if (!Application.isPlaying || sightlines == null || eye is not ChunkCoordinate near)
+                return false;
+            // First geometry in a streamed column can cost several milliseconds. Use the
+            // existing ordered workers outside the immediate neighbourhood. Never let
+            // this rule defer an edit, its support, or a surface already in use.
+            bool background = !Within(chunk, near, DirectChunks) || rebuildQueue.IsUnhurried(chunk) ||
+                (allowNewTerrain && !Within(chunk, near, 1) && !chunkTargets.ContainsKey(chunk) &&
+                 world.IsFrontierColumnLoaded(chunk.X, chunk.Z));
+            return background && !world.IsChunkEmpty(chunk);
+        }
 
         /// <summary>
         /// Brackets a tick of the world. What it changes is drawn over the next frames, near the
@@ -94,6 +103,10 @@ namespace Blockiverse.Gameplay
                 rebuildQueue == null || rebuildQueue.Count == 0 || rebuildQueue.HasInitialMeshes ||
                 BuildingChunkCount != 0 || sightlines == null || ViewerChunk() is not ChunkCoordinate eye) return;
             var next = rebuildQueue.PeekPending(eye);
+            // Only a geometry seam is worth a speculative snapshot. Relighting the
+            // floor below an interior edit can otherwise occupy a worker just as
+            // the next direct edit arrives, even though the shape never changed.
+            if (rebuildQueue.IsLightingOnly(next)) return;
             if (Math.Abs(next.X - foregroundChunk.X) + Math.Abs(next.Y - foregroundChunk.Y) +
                 Math.Abs(next.Z - foregroundChunk.Z) != 1 || BuildsInBackground(next, eye) ||
                 world.IsChunkEmpty(next) || rebuildQueue.Revisions(next).visual == 0) return;
@@ -102,7 +115,7 @@ namespace Blockiverse.Gameplay
             {
                 spareReads ??= new MeshLightReads();
                 spareReads.Reset(next.Y * world.ChunkSize - ChunkMeshBuilder.EmitterPadding);
-                preparation = ScheduleBuild(next, false, false, rebuildQueue.IsLightingOnly(next), spareReads);
+                preparation = ScheduleBuild(next, false, false, false, spareReads);
                 rebuildQueue.WatchPreparation(next);
             }
         }

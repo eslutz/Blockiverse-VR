@@ -266,6 +266,32 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(caught, Is.GreaterThan(3), "Setup: the trunk must be on a worker.");
         }
 
+        [UnityTest]
+        public IEnumerator SecondRingArrivalUsesOrderedWorkersAndKeepsTheLatestGeometry()
+        {
+            Build();
+            yield return Settle();
+            // The viewer is in column 0,2. A new column two away is inside the
+            // normal immediate edit radius but outside the contact neighbourhood.
+            Arrive(-2, 2);
+            bool working = false;
+            for (int i = 0; i < 90 && Pending; i++)
+            {
+                yield return null;
+                if (terrain.BuildingChunkCount > 0)
+                {
+                    working = true;
+                    break;
+                }
+            }
+            Assert.That(working, Is.True);
+            var edited = new BlockPosition(-24, 20, 40);
+            world.SetBlock(edited, BlockRegistry.Graystone);
+            terrain.RebuildDirty();
+            yield return Settle();
+            AssertColumn(-2, 2, "Streamed outer ring after edit");
+        }
+
         // As on a walk into new land: the next columns arrive while their neighbours are being made.
         [UnityTest]
         [Timeout(120000)]
@@ -386,11 +412,14 @@ namespace Blockiverse.Tests.PlayMode
             var fluid = ground.transform.Find("Fluid");
             Assert.That(fluid, Is.Not.Null);
             var water = fluid.gameObject;
+            var manager = terrain.GetComponentsInChildren<VoxelTeleportationArea>().First().interactionManager;
             Assert.That(terrain.IsCollisionDeferred(east), Is.True);
             foreach (var surface in new[] { ground, water })
             {
-                Assert.That(surface.GetComponent<MeshCollider>().sharedMesh, Is.Null);
+                var collider = surface.GetComponent<MeshCollider>();
+                Assert.That(collider.sharedMesh, Is.Null);
                 Assert.That(surface.GetComponent<VoxelTeleportationArea>(), Is.Null);
+                Assert.That(manager.TryGetInteractableForCollider(collider, out _), Is.False);
             }
 
             rig.transform.position = new Vector3(184, 20, 32);
@@ -400,9 +429,82 @@ namespace Blockiverse.Tests.PlayMode
             {
                 var collider = surface.GetComponent<MeshCollider>();
                 Assert.That(collider.sharedMesh, Is.Not.Null);
-                var area = surface.GetComponent<VoxelTeleportationArea>();
-                Assert.That(area, Is.Not.Null);
-                Assert.That(area.colliders, Is.EqualTo(new[] { collider }));
+                Assert.That(manager.TryGetInteractableForCollider(collider, out var mapped), Is.True);
+                Assert.That(mapped, Is.TypeOf<VoxelTeleportationArea>());
+                var area = (VoxelTeleportationArea)mapped;
+                // Check the whole group's membership against independently enumerated cooked
+                // meshes. No uncooked, wrong-height, vegetation or cross-medium entries.
+                var expected = new List<Collider>();
+                for (int x = 8; x < 12; x++)
+                for (int z = 0; z < 4; z++)
+                {
+                    var owner = Chunk(new ChunkCoordinate(x, 0, z));
+                    var part = surface == water ? owner.transform.Find("Fluid") : owner.transform;
+                    if (part == null) continue;
+                    var other = part.GetComponent<MeshCollider>();
+                    if (other.sharedMesh != null) expected.Add(other);
+                }
+                Assert.That(area.colliders, Is.EquivalentTo(expected));
+                Assert.That(expected.Count, Is.GreaterThan(1));
+                foreach (var other in expected)
+                {
+                    Assert.That(manager.TryGetInteractableForCollider(other, out var target), Is.True);
+                    Assert.That(target, Is.SameAs(area));
+                }
+                var plants = ground.transform.Find("Foliage");
+                if (plants != null)
+                    Assert.That(manager.TryGetInteractableForCollider(plants.GetComponent<MeshCollider>(), out _), Is.False);
+            }
+
+            var oldGround = ground.GetComponent<MeshCollider>();
+            var oldWater = water.GetComponent<MeshCollider>();
+            var neighbor = Chunk(new ChunkCoordinate(10, 0, 2)).GetComponent<MeshCollider>();
+            Assert.That(manager.TryGetInteractableForCollider(neighbor, out var original), Is.True);
+            terrain.FrontierColumnUnloaded(east.X, east.Z);
+            Assert.That(manager.TryGetInteractableForCollider(oldGround, out _), Is.False);
+            Assert.That(manager.TryGetInteractableForCollider(oldWater, out _), Is.False);
+            Assert.That(manager.TryGetInteractableForCollider(neighbor, out var remaining), Is.True);
+            Assert.That(remaining, Is.SameAs(original));
+            yield return null;
+            terrain.FrontierColumnLoaded(east.X, east.Z);
+            yield return Settle();
+            var returned = Chunk(east);
+            Assert.That(manager.TryGetInteractableForCollider(returned.GetComponent<MeshCollider>(), out var restored), Is.True);
+            Assert.That(restored, Is.SameAs(original));
+            Assert.That(manager.TryGetInteractableForCollider(
+                returned.transform.Find("Fluid").GetComponent<MeshCollider>(), out var restoredWater), Is.True);
+            Assert.That(restoredWater, Is.Not.SameAs(restored));
+        }
+
+        [UnityTest]
+        [Timeout(120000)]
+        public IEnumerator DrainingAndRefillingWaterReleasesOnlyItsOwnTeleportTarget()
+        {
+            Build();
+            yield return Settle();
+            var pool = new BlockPosition(9, 38, 35);
+            world.SetBlock(new BlockPosition(9, 37, 35), BlockRegistry.Graystone);
+            world.SetBlock(pool, BlockRegistry.Freshwater);
+            yield return Settle();
+            var chunk = Chunk(world.GetChunkCoordinate(pool));
+            var solid = chunk.GetComponent<MeshCollider>();
+            var water = chunk.transform.Find("Fluid").GetComponent<MeshCollider>();
+            var manager = terrain.GetComponentsInChildren<VoxelTeleportationArea>().First().interactionManager;
+            Assert.That(manager.TryGetInteractableForCollider(solid, out var ground), Is.True);
+            for (int cycle = 0; cycle < 2; cycle++)
+            {
+                Assert.That(manager.TryGetInteractableForCollider(water, out var target), Is.True);
+                var area = (VoxelTeleportationArea)target;
+                Assert.That(area.colliders, Is.EqualTo(new[] { water }));
+                world.SetBlock(pool, BlockRegistry.Air);
+                yield return Settle();
+                Assert.That(manager.TryGetInteractableForCollider(water, out _), Is.False);
+                Assert.That(manager.TryGetInteractableForCollider(solid, out var current), Is.True);
+                Assert.That(current, Is.SameAs(ground));
+                yield return null;
+                Assert.That(area == null, Is.True, "The empty group must be retired.");
+                world.SetBlock(pool, BlockRegistry.Freshwater);
+                yield return Settle();
             }
         }
 
@@ -664,6 +766,25 @@ namespace Blockiverse.Tests.PlayMode
                 var shown = terrain.ChunkRevisions(owner);
                 Assert.That(shown.solid, Is.EqualTo(shown.visual));
             }
+        }
+
+        [UnityTest]
+        public IEnumerator InteriorEditLeavesLightingRefreshQueuedEvenWithTimeForPreparation()
+        {
+            Build();
+            yield return Settle();
+            typeof(VoxelWorldRenderer).GetProperty(nameof(VoxelWorldRenderer.TerrainBudget))
+                .SetValue(terrain, new TerrainWorkBudget(timestamp: () => 0));
+            yield return null;
+            var at = new BlockPosition(12, 26, 36);
+            world.SetBlock(at, BlockRegistry.Graystone);
+            terrain.RebuildDirty();
+            Assert.That(Shows(at), Is.True);
+            Assert.That(terrain.PendingVisualRebuildCount, Is.Positive, "The light below must change.");
+            terrain.SendMessage("LateUpdate");
+            Assert.That(terrain.BuildingChunkCount, Is.Zero);
+            yield return Settle();
+            AssertColumn(0, 2, "Interior edit with skylight refresh");
         }
 
         [UnityTest]

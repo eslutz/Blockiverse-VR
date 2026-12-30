@@ -28,7 +28,11 @@ namespace Blockiverse.UI
     {
         const int StandardSeed = 6401;
         int seed = StandardSeed;
-        const string Package = BlockiverseProject.AndroidApplicationIdentifier + ".review";
+#if BLOCKIVERSE_COMPARISON
+        const string Package = BlockiverseProject.ComparisonApplicationIdentifier;
+#else
+        const string Package = BlockiverseProject.ReviewApplicationIdentifier;
+#endif
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -192,7 +196,8 @@ namespace Blockiverse.UI
             {
                 "PreLateUpdate.EndGraphicsJobsAfterScriptUpdate",
                 "PostLateUpdate.PlayerSendFrameStarted",
-                "Blockiverse.WorldSession.StartAutoSave"
+                "Blockiverse.WorldSession.StartAutoSave",
+                "Blockiverse.Weather.LightningStrike"
             };
             static readonly int Width = Extra.Length + Names.Length + WindowNames.Length;
             readonly int[] windowIndices = new int[WindowNames.Length];

@@ -14,17 +14,22 @@ if [ "${2:-}" = --review ]; then
     *-review.apk) build_method=Blockiverse.Editor.BlockiverseBuildSmoke.BuildReviewAndroid ;;
     *) echo 'Use a separate output ending in -review.apk for public Quest review.' >&2; exit 64 ;;
   esac
+elif [ "${2:-}" = --comparison ]; then
+  case "${1:-}" in
+    *-comparison.apk) build_method=Blockiverse.Editor.BlockiverseBuildSmoke.BuildComparisonAndroid ;;
+    *) echo 'Use a separate output ending in -comparison.apk for hardware comparisons.' >&2; exit 64 ;;
+  esac
 elif [ "${2:-}" = --private-dialogue-side-by-side ]; then
   case "${1:-}" in
     *-side-private.apk) build_method=Blockiverse.Editor.NpcPilotBuild.BuildSideBySide ;;
     *) echo 'Use a separate output ending in -side-private.apk for a parallel pilot.' >&2; exit 64 ;;
   esac
 elif [ "$#" -gt 1 ]; then
-  echo 'Usage: build-development-apk.sh [output.apk] [--review | --private-dialogue-side-by-side]' >&2
+  echo 'Usage: build-development-apk.sh [output.apk] [--review | --comparison | --private-dialogue-side-by-side]' >&2
   exit 64
 else
   case "$OUTPUT_PATH" in
-    -*|*-review.apk|*-private.apk) echo 'Select a build target explicitly after the output path.' >&2; exit 64 ;;
+    -*|*-review.apk|*-comparison.apk|*-private.apk) echo 'Select a build target explicitly after the output path.' >&2; exit 64 ;;
   esac
 fi
 if [ "$#" -gt 2 ]; then exit 64; fi
@@ -72,8 +77,8 @@ unity_args=(
 
 # A runtime override cannot isolate the OpenXR frames that precede the first scene.
 if [ "${UNITY_REVIEW_FIXED_VIEWPORT:-0}" = 1 ]; then
-  if [ "${2:-}" != --review ]; then
-    echo "A fixed startup viewport requires --review." >&2
+  if [ "${2:-}" != --review ] && [ "${2:-}" != --comparison ]; then
+    echo "A fixed startup viewport requires --review or --comparison." >&2
     exit 64
   fi
   unity_args+=(-blockiverseReviewFixedViewport)
@@ -106,7 +111,7 @@ fi
 
 "$UNITY_EDITOR" "${unity_args[@]}"
 
-if [ "${2:-}" = --review ]; then
+if [ "${2:-}" = --review ] || [ "${2:-}" = --comparison ]; then
   # Run the same recorded-cast and public package checks as the ordinary gate.
   source_dir="$(dirname "$UNITY_EDITOR")"
   case "$(uname -s)" in

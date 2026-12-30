@@ -13,7 +13,7 @@ using UnityEngine.XR.Management;
 
 namespace Blockiverse.Editor
 {
-    public enum AndroidApkTarget { Ordinary, Review, VoicePilot }
+    public enum AndroidApkTarget { Ordinary, Review, VoicePilot, Comparison }
 
     public static class BlockiverseBuildSmoke
     {
@@ -24,8 +24,9 @@ namespace Blockiverse.Editor
         const string SigningConfigPathArgument = "-blockiverseSigningConfigPath";
         const string DefaultBuildOutputPath = "Builds/Android/BlockiverseVR-development.apk";
         const string DefaultReviewBuildOutputPath = "Builds/Android/BlockiverseVR-review.apk";
-        internal const string ReviewLabel = "Blockiverse Review";
+        const string DefaultComparisonBuildOutputPath = "Builds/Android/BlockiverseVR-comparison.apk";
         internal const string ReviewSymbol = "BLOCKIVERSE_REVIEW_ROUTE";
+        internal const string ComparisonSymbol = "BLOCKIVERSE_COMPARISON";
         const string DefaultReleaseBuildOutputPath = "Builds/Android/BlockiverseVR-release.apk";
         const string DefaultLinuxServerOutputPath = "Builds/LinuxServer/BlockiverseServer";
         const string BaseVersionFilePath = "ProjectSettings/BlockiverseVersion.txt";
@@ -77,13 +78,27 @@ namespace Blockiverse.Editor
         [MenuItem("Blockiverse/Build/Review Android APK")]
         public static void BuildReviewAndroid() => BuildDevelopmentApk(AndroidApkTarget.Review);
 
+        [MenuItem("Blockiverse/Build/Comparison Android APK")]
+        public static void BuildComparisonAndroid() => BuildDevelopmentApk(AndroidApkTarget.Comparison);
+
+        internal static bool HasReviewRoute(AndroidApkTarget target) =>
+            target is AndroidApkTarget.Review or AndroidApkTarget.Comparison;
+
+        internal static string ReviewLabelFor(AndroidApkTarget target) => target switch
+        {
+            AndroidApkTarget.Review => "Blockiverse Review",
+            AndroidApkTarget.Comparison => "Blockiverse Comparison",
+            _ => throw new BuildFailedException("Expected an isolated review target.")
+        };
+
         static AndroidApkTarget? developmentTarget;
         internal static AndroidApkTarget ActiveTarget => developmentTarget ?? AndroidApkTarget.Ordinary;
 
         internal static string PackageFor(AndroidApkTarget target) => target switch
         {
             AndroidApkTarget.Ordinary => BlockiverseProject.AndroidApplicationIdentifier,
-            AndroidApkTarget.Review => BlockiverseProject.AndroidApplicationIdentifier + ".review",
+            AndroidApkTarget.Review => BlockiverseProject.ReviewApplicationIdentifier,
+            AndroidApkTarget.Comparison => BlockiverseProject.ComparisonApplicationIdentifier,
             AndroidApkTarget.VoicePilot => NpcPilotBuild.Package,
             _ => throw new BuildFailedException("Unknown Android application target.")
         };
@@ -91,9 +106,11 @@ namespace Blockiverse.Editor
         public static void VerifyOutputTarget(string path, AndroidApkTarget target)
         {
             bool review = path.EndsWith("-review.apk", StringComparison.OrdinalIgnoreCase);
+            bool comparison = path.EndsWith("-comparison.apk", StringComparison.OrdinalIgnoreCase);
             bool pilot = path.EndsWith("-private.apk", StringComparison.OrdinalIgnoreCase);
-            if (review != (target == AndroidApkTarget.Review) || pilot != (target == AndroidApkTarget.VoicePilot))
-                throw new BuildFailedException("Keep review, private and ordinary APK outputs separate.");
+            if (review != (target == AndroidApkTarget.Review) || comparison != (target == AndroidApkTarget.Comparison)
+                || pilot != (target == AndroidApkTarget.VoicePilot))
+                throw new BuildFailedException("Keep comparison, review, private and ordinary APK outputs separate.");
         }
 
         // The local build scripts own this Editor process. A plain -quit skips the
@@ -144,7 +161,7 @@ namespace Blockiverse.Editor
         public static IDisposable ConfigureReviewViewport(AndroidApkTarget target, bool fixedViewport)
         {
             if (!fixedViewport) return DisposableAction.None;
-            if (target != AndroidApkTarget.Review)
+            if (!HasReviewRoute(target))
                 throw new BuildFailedException("Fixed startup resolution is only available in the isolated Review player.");
 
             var settings = UnityEngine.XR.OpenXR.OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
@@ -166,8 +183,12 @@ namespace Blockiverse.Editor
         static void BuildDevelopmentPlayer(AndroidApkTarget target)
         {
             if (developmentTarget.HasValue) throw new BuildFailedException("Nested Android development build.");
-            string outputPath = GetArgumentValue(BuildOutputArgument) ??
-                (target == AndroidApkTarget.Review ? DefaultReviewBuildOutputPath : DefaultBuildOutputPath);
+            string outputPath = GetArgumentValue(BuildOutputArgument) ?? (target switch
+            {
+                AndroidApkTarget.Review => DefaultReviewBuildOutputPath,
+                AndroidApkTarget.Comparison => DefaultComparisonBuildOutputPath,
+                _ => DefaultBuildOutputPath
+            });
             VerifyOutputTarget(outputPath, target);
             string outputDirectory = Path.GetDirectoryName(outputPath);
 
@@ -184,9 +205,9 @@ namespace Blockiverse.Editor
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageFor(target));
             if (target == AndroidApkTarget.VoicePilot)
                 PlayerSettings.productName = "Blockiverse Voice Pilot";
-            if (target == AndroidApkTarget.Review)
+            if (HasReviewRoute(target))
             {
-                PlayerSettings.productName = ReviewLabel;
+                PlayerSettings.productName = ReviewLabelFor(target);
                 PlayerSettings.Android.useCustomKeystore = false;
                 PlayerSettings.enableFrameTimingStats = true;
             }
@@ -202,6 +223,7 @@ namespace Blockiverse.Editor
                 {
                     AndroidApkTarget.VoicePilot => new[] { NpcPilotBuild.Symbol },
                     AndroidApkTarget.Review => new[] { ReviewSymbol },
+                    AndroidApkTarget.Comparison => new[] { ReviewSymbol, ComparisonSymbol },
                     _ => Array.Empty<string>()
                 }
             };

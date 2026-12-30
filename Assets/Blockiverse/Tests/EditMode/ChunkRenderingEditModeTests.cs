@@ -1872,6 +1872,8 @@ namespace Blockiverse.Tests.EditMode
                     "excludeLayers stays fully set as contact-pair defence in depth on top of the cleared collision-matrix row.");
                 Assert.That(fluidObject.GetComponent<TeleportationArea>(), Is.Null,
                     "TeleportationArea wiring is guarded by Application.isPlaying; edit mode must not spawn XRI runtime components.");
+                Assert.That(worldObject.GetComponentsInChildren<TeleportationArea>(true), Is.Empty,
+                    "Edit mode must also leave the renderer free of shared teleport targets.");
             }
             finally
             {

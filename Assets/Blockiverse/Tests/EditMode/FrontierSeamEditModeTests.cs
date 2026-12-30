@@ -420,6 +420,56 @@ namespace Blockiverse.Tests.EditMode
                 Is.EqualTo(WorldEditResult.Success));
         }
 
+        [TestCase(17, 25)]
+        [TestCase(-1, -15)]
+        public void VerticalSectionsMatchPointReadsThroughPartialRoofAndEmptySpace(int x, int z)
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 51, 32), 16, Seed);
+            if (x < 0) world.LoadFrontierColumn(-1, -1);
+            world.SetBlock(new BlockPosition(x, 15, z), BlockRegistry.Graystone, false);
+            world.SetBlock(new BlockPosition(x, 16, z), BlockRegistry.Freshwater, false);
+            world.SetBlock(new BlockPosition(x, 50, z), BlockRegistry.Graystone, false);
+            var blocks = new BlockId[VoxelWorld.StorageSectionHeight];
+            for (int section = 0; section < 4; section++)
+            {
+                int count = world.ReadVerticalSection(x, section, z, blocks);
+                int expected = section == 2 ? 0 : section == 3 ? 3 : 16;
+                Assert.That(count, Is.EqualTo(expected));
+                for (int i = 0; i < count; i++)
+                    Assert.That(blocks[i], Is.EqualTo(world.GetBlock(new BlockPosition(x, section * 16 + i, z))));
+            }
+            Assert.That(world.ReadVerticalSection(-32, 0, z, blocks), Is.Zero);
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            Assert.That(sky.HasSkyAccess(new BlockPosition(x, 49, z)), Is.False);
+            Assert.That(sky.HasSkyAccess(new BlockPosition(x, 50, z)), Is.True);
+            Assert.That(sky.HasSkyAccess(new BlockPosition(x, 1, z + 1)), Is.True);
+        }
+
+        [Test]
+        public void BorderFeedersRecoverAllFourFacesAcrossSectionsAndPartialRoof()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 35, 16), 16, Seed);
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            world.LoadFrontierColumn(-2, -2);
+            var seams = new[]
+            {
+                (source: new BlockPosition(-33, 15, -22), flow: new BlockPosition(-32, 15, -22)),
+                (source: new BlockPosition(-16, 16, -22), flow: new BlockPosition(-17, 16, -22)),
+                (source: new BlockPosition(-22, 31, -33), flow: new BlockPosition(-22, 31, -32)),
+                (source: new BlockPosition(-22, 34, -16), flow: new BlockPosition(-22, 34, -17))
+            };
+            foreach (var (source, flow) in seams)
+            {
+                world.LoadFrontierColumn(source.X >> 4, source.Z >> 4);
+                world.SetBlock(source, BlockRegistry.Freshwater, false);
+                world.SetBlock(flow, FluidBlocks.FlowOf(FluidFamily.Freshwater), false);
+            }
+            fluid.TrackFrontierColumn(world, -2, -2);
+            foreach (var seam in seams)
+                Assert.That(world.FlowLevel(seam.flow), Is.EqualTo(FluidBlocks.FlowDistance(FluidFamily.Freshwater) - 1));
+        }
+
         [Test]
         public void ASourceBesideALoadingColumnWakesAndFlowsIntoIt()
         {

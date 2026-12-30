@@ -9,12 +9,12 @@
 # Usage: quest-measure.sh --serial <serial> --adb <adb> --apk <review.apk> --out <folder> --label <name>
 #                         [--mode timing|stages|probe|scenarios|dry-walk|dry-sprint|comparison|integrated] [--seed 6401]
 #                         [--coarse <chunks>] [--resolution fixed] [--desk approved [--startup-wait approved]]
-#                         [--graphics trace] (scenarios or integrated only, diagnostic runs only)
+#                         [--app review|comparison] [--graphics trace] (scenarios or integrated only, diagnostic runs only)
 # Exit codes: 2 usage, 3 wrong package or build, 4 headset in use, 5 no start, 6 route incomplete,
 #             10 the headset needs its wearer.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
-SERIAL= ADB= APK= OUT= LABEL= MODE=timing SEED=6401 COARSE= RESOLUTION= DESK=no WAIT=no GRAPHICS=no
+SERIAL= ADB= APK= OUT= LABEL= MODE=timing SEED=6401 COARSE= RESOLUTION= DESK=no WAIT=no GRAPHICS=no APP=review
 while [ $# -gt 1 ]; do
   case "$1" in
     --serial) SERIAL=$2 ;; --adb) ADB=$2 ;; --apk) APK=$2 ;; --out) OUT=$2 ;; --label) LABEL=$2 ;;
@@ -22,6 +22,7 @@ while [ $# -gt 1 ]; do
     --desk) [ "$2" = approved ] || exit 2; DESK=approved ;;
     --startup-wait) [ "$2" = approved ] || exit 2; WAIT=approved ;;
     --graphics) [ "$2" = trace ] || exit 2; GRAPHICS=trace ;;
+    --app) case "$2" in review|comparison) APP=$2 ;; *) echo "Use --app review or --app comparison." >&2; exit 2 ;; esac ;;
     *) echo "Unknown option $1" >&2; exit 2 ;;
   esac; shift 2
 done
@@ -44,7 +45,8 @@ case "$MODE" in timing|stages|probe|scenarios|dry-walk|dry-sprint|comparison|int
 done
 case "$RESOLUTION" in ''|fixed) ;; *) echo "Unknown resolution $RESOLUTION" >&2; exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-P=dev.ericslutz.blockiversevr.review FAMILY=dev.ericslutz.blockiversevr
+FAMILY=dev.ericslutz.blockiversevr
+P="$FAMILY.$APP"
 [[ "$LABEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Use a simple label."; exit 2; }
 mkdir -p "$OUT" && OUT=$(cd "$OUT" && pwd) || exit 2
 for MODE in "${modes[@]}"; do
@@ -89,7 +91,7 @@ tracking() { q "dumpsys tracking && cat /proc/uptime" | awk '
     else if (!valid) print "invalid-pose"
     else print "stale-pose"
   }'; }
-route() { pwsh -NoProfile -File "$(native "$ROOT/scripts/unity/quest-review-route.ps1")" "$@" -AdbPath "$ADB" -Serial "$SERIAL"; }
+route() { pwsh -NoProfile -File "$(native "$ROOT/scripts/unity/quest-review-route.ps1")" "$@" -App "$APP" -AdbPath "$ADB" -Serial "$SERIAL"; }
 LOGPID= RESTORE=0 STARTED=0
 proximity() { hzdb --device "$SERIAL" device proximity "$@"; }
 stop_review() {

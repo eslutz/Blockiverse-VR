@@ -100,6 +100,34 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ColumnFramesLeaveHeadroomAndStillAcceptThePlayersEdit()
+        {
+            long clock = 0;
+            long quarterMs = System.Diagnostics.Stopwatch.Frequency / 4000;
+            var budget = new TerrainWorkBudget(3, () => clock);
+            budget.BeginFrame(1);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Column, out var column), Is.True);
+            using (column) clock += 9 * quarterMs;
+            budget.BeginFrame(1);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Collider, out _), Is.False);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out _), Is.False);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out var edit, directEdit: true), Is.True);
+            using (edit) clock += 4 * quarterMs;
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out _, directEdit: true), Is.False);
+
+            budget.BeginFrame(2);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Collider, out var cook), Is.True);
+            using (cook) clock += 9 * quarterMs;
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Column, out _), Is.False);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out var mesh), Is.True);
+            mesh.Dispose();
+            budget.BeginFrame(3);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Mesh, out _), Is.False);
+            Assert.That(budget.TryBegin(TerrainWorkBudget.Work.Column, out var deferred), Is.True);
+            deferred.Dispose();
+        }
+
+        [Test]
         public void ReturningToAColumnCancelsItsRetirementAndReleasesTheReservedTurn()
         {
             var world = CoreWorld();

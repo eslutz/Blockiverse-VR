@@ -95,6 +95,7 @@ namespace Blockiverse.Tests.EditMode
             {
                 [AndroidApkTarget.Ordinary] = ordinary,
                 [AndroidApkTarget.Review] = ordinary + ".review",
+                [AndroidApkTarget.Comparison] = ordinary + ".comparison",
                 [AndroidApkTarget.VoicePilot] = ordinary + ".voicepilot"
             };
             const BuildOptions dev = BuildOptions.Development;
@@ -109,7 +110,7 @@ namespace Blockiverse.Tests.EditMode
                 if (target != AndroidApkTarget.Ordinary)
                     Assert.Throws<BuildFailedException>(() =>
                         NpcPilotBuild.VerifyBuildPolicy(package, BuildOptions.None, target, "", false));
-                foreach (var flag in new[] { "BLOCKIVERSE_ALPHA_DIALOGUE", "BLOCKIVERSE_PRIVATE_DIALOGUE", "BLOCKIVERSE_REVIEW_ROUTE" })
+                foreach (var flag in new[] { "BLOCKIVERSE_ALPHA_DIALOGUE", "BLOCKIVERSE_PRIVATE_DIALOGUE", "BLOCKIVERSE_REVIEW_ROUTE", "BLOCKIVERSE_COMPARISON" })
                     Assert.Throws<BuildFailedException>(() =>
                         NpcPilotBuild.VerifyBuildPolicy(package, dev, target, "GAME; " + flag + ";XR", false));
             }
@@ -124,6 +125,18 @@ namespace Blockiverse.Tests.EditMode
                     BlockiverseBuildSmoke.VerifyOutputTarget("game" + suffix, AndroidApkTarget.Review));
             Assert.Throws<BuildFailedException>(() =>
                 BlockiverseBuildSmoke.VerifyOutputTarget("game-REVIEW.apk", AndroidApkTarget.Ordinary));
+            const AndroidApkTarget comparison = AndroidApkTarget.Comparison;
+            Assert.Throws<BuildFailedException>(() =>
+                NpcPilotBuild.VerifyBuildPolicy(packages[comparison], dev, comparison, "", true));
+            Assert.Throws<BuildFailedException>(() =>
+                NpcPilotBuild.VerifyBuildPolicy(packages[comparison], dev | BuildOptions.AutoRunPlayer, comparison, "", false));
+            BlockiverseBuildSmoke.VerifyOutputTarget("game-comparison.apk", comparison);
+            foreach (var other in packages.Keys.Where(key => key != comparison))
+                Assert.Throws<BuildFailedException>(() =>
+                    BlockiverseBuildSmoke.VerifyOutputTarget("game-COMPARISON.apk", other));
+            foreach (string suffix in new[] { "-development.apk", "-review.apk", "-side-private.apk", "-release.apk" })
+                Assert.Throws<BuildFailedException>(() =>
+                    BlockiverseBuildSmoke.VerifyOutputTarget("game" + suffix, comparison));
         }
 
         [Test]
@@ -137,7 +150,7 @@ namespace Blockiverse.Tests.EditMode
                 string manifest = Path.Combine(root.FullName, "AndroidManifest.xml");
                 File.WriteAllText(manifest, $"<manifest xmlns:android='{android}'><application/></manifest>");
                 foreach (var target in new[] { AndroidApkTarget.Ordinary, AndroidApkTarget.Review,
-                    AndroidApkTarget.VoicePilot, AndroidApkTarget.Review, AndroidApkTarget.Ordinary,
+                    AndroidApkTarget.VoicePilot, AndroidApkTarget.Comparison, AndroidApkTarget.Review, AndroidApkTarget.Ordinary,
                     AndroidApkTarget.VoicePilot, AndroidApkTarget.Ordinary })
                 {
                     NpcPilotBuild.PrepareGradleLibrary(root.FullName, target);
@@ -197,6 +210,19 @@ namespace Blockiverse.Tests.EditMode
                 string id = BlockiverseProject.AndroidApplicationIdentifier + (mutation == "package" ? ".voicepilot" : "");
                 string badging = $"package: name='{id}' versionName='0.1.0-alpha.run43.1.123abcd'";
                 string review = $"package: name='{id}.review' versionName='0.1.0'\napplication-label:'Blockiverse Review'\n";
+                string comparison = $"package: name='{id}.comparison' versionName='0.1.0'\napplication-label:'Blockiverse Comparison'\n";
+                if (mutation == "route")
+                {
+                    AndroidApkValidation.VerifyResidentPackage(path, comparison, AndroidApkTarget.Comparison);
+                    Assert.Throws<BuildFailedException>(() =>
+                        AndroidApkValidation.VerifyResidentPackage(path, comparison, AndroidApkTarget.Review));
+                    Assert.Throws<BuildFailedException>(() =>
+                        AndroidApkValidation.VerifyResidentPackage(path, review, AndroidApkTarget.Comparison));
+                    Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyResidentPackage(path,
+                        comparison.Replace("Blockiverse Comparison", "Blockiverse Review"), AndroidApkTarget.Comparison));
+                }
+                else Assert.Throws<BuildFailedException>(() =>
+                    AndroidApkValidation.VerifyResidentPackage(path, comparison, AndroidApkTarget.Comparison));
                 if (valid)
                 {
                     AndroidApkValidation.VerifyResidentPackage(path, badging, AndroidApkTarget.Ordinary);

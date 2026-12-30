@@ -41,9 +41,9 @@ namespace Blockiverse.Gameplay
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
             base.IsSelectableBy(interactor) && HasLanding(interactor);
 
-        static bool HasLanding(IXRInteractor interactor) =>
+        bool HasLanding(IXRInteractor interactor) =>
             interactor is XRRayInteractor ray && ray.TryGetCurrent3DRaycastHit(out var hit) &&
-            TryAimLanding(ray, hit, out _);
+            colliders.Contains(hit.collider) && TryAimLanding(ray, hit, out _);
 
         public const float StepDistance = .8f;
         const float MaxStepHeight = 1f;
@@ -141,7 +141,7 @@ namespace Blockiverse.Gameplay
             // Changing chunks or losing headroom can also end selection.
             // Only a deliberate release over a still-valid surface may move us.
             if (interactor is not XRRayInteractor ray || ray.selectInput.ReadIsPerformed() ||
-                !TryAimLanding(ray, hit, out var landing))
+                !colliders.Contains(hit.collider) || !TryAimLanding(ray, hit, out var landing))
                 return false;
 
             teleportationProvider = ray.GetComponentInParent<TeleportationProvider>();

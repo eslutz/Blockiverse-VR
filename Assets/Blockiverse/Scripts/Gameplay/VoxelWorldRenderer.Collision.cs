@@ -18,6 +18,48 @@ namespace Blockiverse.Gameplay
         [Flags]
         internal enum CollisionLayers { None = 0, Solid = 1, Fluid = 2, Foliage = 4 }
 
+        // Every cooked surface keeps its own ray hit and XRI collider mapping. Share the
+        // interactable and its event lists across at most 4x4 chunks at a single height.
+        // Water has its own targets. Signed shifts also group negative frontier coordinates.
+        readonly Dictionary<(ChunkCoordinate, CollisionLayers), VoxelTeleportationArea> teleportAreas = new();
+
+        void SetTeleportSurface(ChunkCoordinate chunk, CollisionLayers layer, MeshCollider surface, bool ready)
+        {
+            if (!Application.isPlaying || layer == CollisionLayers.Foliage || surface == null) return;
+            var key = (new ChunkCoordinate(chunk.X >> 2, chunk.Y, chunk.Z >> 2), layer);
+            if (!teleportAreas.TryGetValue(key, out var area))
+            {
+                if (!ready) return;
+                // A separate owner survives unloading the first chunk. Keep its hierarchy
+                // free of colliders so XRI never discovers uncooked or foliage children.
+                var owner = new GameObject("Terrain teleport area") { layer = surface.gameObject.layer };
+                owner.transform.SetParent(transform, false);
+                area = owner.AddComponent<VoxelTeleportationArea>();
+                teleportAreas.Add(key, area);
+            }
+
+            if (ready)
+                area.RegisterCollider(surface);
+            else if (area.UnregisterCollider(surface) && area.colliders.Count == 0)
+            {
+                teleportAreas.Remove(key);
+                area.enabled = false;
+                DestroyGeneratedObject(area.gameObject);
+            }
+        }
+
+        void ClearTeleportAreas()
+        {
+            foreach (var area in teleportAreas.Values)
+            {
+                if (area == null) continue;
+                // Destroy runs at frame end. Unregister now when swapping worlds.
+                area.enabled = false;
+                DestroyGeneratedObject(area.gameObject);
+            }
+            teleportAreas.Clear();
+        }
+
         // Set while a landing area or a whole world is made on purpose, wherever the player is.
         bool cookEverywhere;
         ChunkCoordinate? collisionCenter;

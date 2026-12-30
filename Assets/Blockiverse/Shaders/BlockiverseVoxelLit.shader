@@ -298,16 +298,21 @@ Shader "Blockiverse/Voxel Lit"
                         float2 local = (input.uv * grid - tileCenter) / _FluidAtlasGrid.zw + 0.5;
                     #endif
                     local += waveNormal.xz * lerp(0.16, 2.0, lava) * surfaceMask;
-                    float phase = dot(positionWS, float3(0.77, 0.58, 0.56)) + _Time.y * lerp(1.19, 0.49, lava);
-                    float swell, drift;
-                    sincos(phase, swell, drift);
-                    // A broad, slow circulation of the crust. The phase
-                    // comes from world space on both sides of a chunk seam.
-                    local += float2(swell, drift) * (0.064 * surfaceMask * lava);
-                    float fall = _Time.y * lerp(0.59, 0.081, lava);
-                    float2 column = float2(positionWS.y * lerp(0.37, 0.16, lava) + frac(fall * 0.5) * 2.0,
-                                           (positionWS.x + positionWS.z) * 0.60 + 0.055 * swell);
-                    output.uv = lerp(local, column, wall);
+                    // Open water uses only the refracted coordinates. Reserve the
+                    // extra oscillation for falling columns and molten crust.
+                    output.uv = local;
+                    UNITY_BRANCH
+                    if (wall > 0.0 || lava > 0.0)
+                    {
+                        float phase = dot(positionWS, float3(0.77, 0.58, 0.56)) + _Time.y * lerp(1.19, 0.49, lava);
+                        float swell, drift;
+                        sincos(phase, swell, drift);
+                        local += float2(swell, drift) * (0.064 * surfaceMask * lava);
+                        float fall = _Time.y * lerp(0.59, 0.081, lava);
+                        float2 column = float2(positionWS.y * lerp(0.37, 0.16, lava) + frac(fall * 0.5) * 2.0,
+                                               (positionWS.x + positionWS.z) * 0.60 + 0.055 * swell);
+                        output.uv = lerp(local, column, wall);
+                    }
                 #elif defined(_BLOCKIVERSE_DISTANT)
                     output.uv = input.uv;
                     output.tile = input.tile;
@@ -615,6 +620,11 @@ Shader "Blockiverse/Voxel Lit"
                     (saturate(dot(normalWS, mainLight.direction)) *
                      mainLight.distanceAttenuation * skyShadow * bakedSky);
 
+                float3 eyeDelta = GetWorldSpaceViewDir(input.positionWS);
+                half distant = smoothstep(64.0, 484.0, dot(eyeDelta, eyeDelta));
+                half pool = min(input.color.a, 1.0h - input.color.a) * (1.0h / .48h);
+                half realtimeWeight = 1.0h - distant * saturate(pool * 80.0h);
+
                 // Realtime punctual lights (glowwick, lumen lamp, campfire, spark flare, emberflow).
                 // Deliberately NOT sky-gated: an enclosed room lit by a torch must read as lit.
                 half3 additional = half3(0.0h, 0.0h, 0.0h);
@@ -638,6 +648,12 @@ Shader "Blockiverse/Voxel Lit"
                     #endif
 
                     uint pixelLightCount = _ADDITIONAL_LIGHTS ? GetAdditionalLightsCount() : 0u;
+                    // Forward assigns lights to the whole chunk, including pixels where
+                    // the baked pool already has the full weight. Avoid sampling their
+                    // shadow maps there. Clustered Forward uses its own iterator.
+                    #if !USE_CLUSTER_LIGHT_LOOP
+                        if (realtimeWeight == 0.0h) pixelLightCount = 0u;
+                    #endif
                     LIGHT_LOOP_BEGIN(pixelLightCount)
                         Light light = GetAdditionalLight(lightIndex, input.positionWS);
                         additional += AccumulatePunctual(lightIndex, light, normalWS, emitterReach, input.positionWS);
@@ -656,26 +672,20 @@ Shader "Blockiverse/Voxel Lit"
                 // Fade to a stable, depth-tested pool before most slot changes. A small indirect
                 // floor also keeps crowded workshops readable at arm's length. Combine with
                 // max before tone mapping so a lamp never adds its own contribution twice.
-                float3 eyeDelta = GetWorldSpaceViewDir(input.positionWS);
-                half distant = smoothstep(64.0, 484.0, dot(eyeDelta, eyeDelta));
-                half pool = min(input.color.a, 1.0h - input.color.a) * (1.0h / .48h);
-                half3 bakedPool = SurfacePool(input.color.a < .5h ? -pool : pool);
-                // Preserve mobile hand lights where there is no fixed light to fade to.
-                additional = max(additional * (1.0h - distant * saturate(pool * 80.0h)),
-                    max(bakedPool, SurfacePool(_MovingLight.y)) * lerp(.85h, 1.55h, distant));
-
-                // URP's punctual attenuation is rcp(distanceSqr) with no near clamp, and an emitter
-                // sits only ~0.5-0.9 m from the faces of its own block, so raw attenuation reaches
-                // 1.2-4.0. The URP asset has HDR off, so without this every surface within about a
-                // metre of a glowwick would saturate to flat white. Reinhard keeps the canonical
-                // brightness ladder intact while leaving headroom for bright fixtures on neutral surfaces.
-                // Occlusion is resolved per light inside the loop above -- each light gets its own
-                // shadow map or the baked gate, never both -- so this is scale and range
-                // compression only.
-                additional *= half(_AdditionalLightScale);
-                additional = additional / (half3(1.0h, 1.0h, 1.0h) + .5h * additional);
-
-                lighting += additional;
+                // Open water and unlit ground cover large contiguous regions. Zero local
+                // light stays zero through the entire blend and Reinhard compression.
+                UNITY_BRANCH
+                if (pool != 0.0h || _MovingLight.y != 0.0h || any(additional != 0.0h))
+                {
+                    half3 bakedPool = SurfacePool(input.color.a < .5h ? -pool : pool);
+                    // Preserve mobile hand lights where there is no fixed light to fade to.
+                    additional = max(additional * realtimeWeight,
+                        max(bakedPool, SurfacePool(_MovingLight.y)) * lerp(.85h, 1.55h, distant));
+                    // Per-light occlusion has already been applied. Keep the original
+                    // compression near bright emitters on the non-HDR Quest renderer.
+                    additional *= half(_AdditionalLightScale);
+                    lighting += additional / (half3(1.0h, 1.0h, 1.0h) + .5h * additional);
+                }
 
                 // An emitter block lights its own faces. Without this a lone glowwick in a sealed
                 // cave would render black inside the pool of light it casts.
@@ -698,7 +708,7 @@ Shader "Blockiverse/Voxel Lit"
                     half glint = 1 - smoothstep(.009, .020 + aa, abs(stripe - .49));
                     glint += .70 * (1 - smoothstep(.004, .011 + aa, abs(stripe - .57)));
                     glint *= smoothstep(.06, .18, edge) * (1 - smoothstep(.35, .63, tileUV.x));
-                    half3 viewDir = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
+                    half3 viewDir = SafeNormalize(eyeDelta);
                     half grazing = 1 - saturate(abs(dot(normalWS, viewDir)));
                     half reflection = grazing * grazing;
                     half3 pane = lerp(half3(.32, .64, .68), half3(.81, .94, 1), reflection);
@@ -723,7 +733,7 @@ Shader "Blockiverse/Voxel Lit"
                     // one-metre vertex spacing. An independent high-frequency sparkle sine would
                     // alias past ~20 m -- and alias DIFFERENTLY in each eye, which is binocular
                     // rivalry: invisible in the flat game view, a comfort defect in the headset.
-                    half3 viewDir = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
+                    half3 viewDir = SafeNormalize(eyeDelta);
                     half3 halfDir = SafeNormalize(mainLight.direction + viewDir);
                     half spec = pow(saturate(dot(normalWS, halfDir)), 32.0) * half(input.fluid.z) * (1.0h - molten);
                     // Gated by the same shadow and sky terms as the diffuse sun above. Without the

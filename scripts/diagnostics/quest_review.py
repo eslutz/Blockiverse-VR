@@ -211,7 +211,9 @@ def compare(before, after, *, shadow=False):
                        for k in keys})
 
 
-def analyze(receipt, prior=None):
+def analyze(receipt, prior=None, *, side_by_side=False):
+    if side_by_side and not prior:
+        raise ValueError("Side-by-side comparison requires a prior Review receipt")
     current = read_run(receipt)
     data = dict(current=current, shadows={}, prior=None, comparisons={}, unmatched={})
     measured = current["legs"]
@@ -226,8 +228,16 @@ def analyze(receipt, prior=None):
             data["shadows"][scene] = result
     if prior:
         earlier = data["prior"] = read_run(prior)
-        mismatch = [k for k in ("seed", "device", "package", "profileStages", "traceGraphics", "eyeWidth", "eyeHeight")
+        mismatch = [k for k in ("seed", "device", "profileStages", "traceGraphics", "eyeWidth", "eyeHeight")
                     if earlier[k] != current[k]]
+        if side_by_side:
+            if (earlier["package"], current["package"]) != (
+                    "dev.ericslutz.blockiversevr.review", "dev.ericslutz.blockiversevr.comparison"):
+                raise ValueError("Expected the Review package followed by Comparison")
+            mismatch.extend(k for k in ("coarseChunks", "automaticResolution", "viewChunks", "foveation")
+                            if current[k] != earlier[k])
+        elif earlier["package"] != current["package"]:
+            mismatch.append("package")
         if abs((earlier["hz"] or 0) - (current["hz"] or 0)) > .05:
             mismatch.append("hz")
         if mismatch:
@@ -279,7 +289,7 @@ def markdown(data):
         print(f"## {key.title()} · {run['receipt']}\n")
         if run["traceGraphics"]:
             print("Graphics tracing was active. Use this run for diagnosis only.\n")
-        print(f"Build {run['build']} · {run['device']} · seed {run['seed']} · {run['hz']} Hz · "
+        print(f"Build {run['build']} · {run['package']} · {run['device']} · seed {run['seed']} · {run['hz']} Hz · "
               f"matched by {run['alignment']}\n")
         if run["skipped"]:
             print("Skipped", run["skipped"], "\n")
@@ -324,10 +334,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--prior", type=Path)
+    parser.add_argument("--side-by-side", action="store_true",
+                        help="compare the Comparison app against a matching --prior Review run")
     parser.add_argument("--json", action="store_true", help="emit JSON instead of Markdown")
     args = parser.parse_args()
     try:
-        result = analyze(args.receipt, args.prior)
+        result = analyze(args.receipt, args.prior, side_by_side=args.side_by_side)
         if args.json:
             print(json.dumps(result, indent=2, allow_nan=False))
         else:

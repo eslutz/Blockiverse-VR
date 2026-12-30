@@ -235,6 +235,33 @@ namespace Blockiverse.Voxel
             }
         }
 
+        public const int StorageSectionHeight = Edge;
+
+        // Read one vertical run, resolving the core or frontier store once. Only
+        // the returned prefix is valid. Missing and uniform air sections have
+        // no work for sky or fluid scans and leave the scratch buffer untouched.
+        public int ReadVerticalSection(int x, int sectionY, int z, Span<BlockId> result)
+        {
+            if ((uint)sectionY >= (uint)chunksY) return 0;
+            int y = sectionY << Shift;
+            var store = FindStore(new BlockPosition(x, y, z), out int index);
+            var section = store?[index];
+            if (section == null) return 0;
+            int count = Math.Min(Edge, Bounds.Height - y);
+            if (section.Cells == null)
+            {
+                if (section.Palette[0] == BlockRegistry.Air) return 0;
+                result.Slice(0, count).Fill(section.Palette[0]);
+            }
+            else
+            {
+                int local = Local(x, 0, z);
+                for (int i = 0; i < count; i++, local += Edge * Edge)
+                    result[i] = section.Palette[section.Cells[local]];
+            }
+            return count;
+        }
+
         // Read one column on demand. The common case resolves the live storage
         // chunk once, while the top and bottom cells may span a chunk seam.
         public bool TryGetVerticalSpan(BlockPosition at, out BlockId below, out BlockId center, out BlockId above)

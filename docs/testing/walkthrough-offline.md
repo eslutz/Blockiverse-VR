@@ -79,6 +79,225 @@ closed and normal proximity sensing and standby were verified. Local
 evidence is under `Delivery-50cfb609/Quest-7191288c` and
 `Delivery-50cfb609/StreamingStudy-ef0ccc26`.
 
+### Shared terrain teleport targets
+
+A local experiment on top of `7191288c` keeps every cooked collider and
+registers it with a shared Unity XRI teleport area. Each area covers at
+most four by four chunks at one height. Water and ground stay separate.
+The ray must hit a current member of the area when the player releases
+the stick. Removing a column or draining a pond drops its mapping immediately.
+
+One [allocation replay](../../scripts/diagnostics/README.md#profile-short-allocation-windows-on-the-desktop)
+per version covered the entire 45-second storm. Three main-thread samples
+showed 211 new targets before and 40 after. Total allocations in the
+samples fell from 5.26 to 3.99 MB. At 42.5–44.5 seconds both runs cooked
+60 colliders. The candidate created no new areas in that window.
+
+| Editor measurement | Before | Candidate |
+| --- | ---: | ---: |
+| Storm columns loaded / collider cooks | 314 / 1,072 | 315 / 1,069 |
+| Storm allocation over 45 seconds | 53.21 MB | 48.05 MB |
+| Night walk allocation over 45 seconds | 29.03 MB | 27.17 MB |
+| Storm peak / total collection time | 6.11 / 14.51 ms | 4.56 / 15.97 ms |
+| Night walk peak / total collection time | 3.48 / 6.50 ms | 7.74 / 10.79 ms |
+
+Neither trip recorded empty columns. Stack capture changes timing.
+Focused checks passed 63 EditMode and 74 PlayMode cases, including both
+replay modes, final ray hit, headroom, deferred collision, unloading,
+return and water removal. The full suites remain pending for this candidate.
+Raw evidence is in `Delivery-50cfb609/StormAllocations-7191288c`.
+
+### Side-by-side Quest comparison
+
+[Blockiverse Comparison](../../scripts/diagnostics/README.md#side-by-side-hardware-comparison)
+uses `dev.ericslutz.blockiversevr.comparison`. The local build label
+`0319b9ef-459d26e7` identifies the base commit and the first eight digits
+of the SHA-256 of the uncommitted Blockiverse source patch. Packaging
+passed 46 EditMode tests, 14 analysis tests and the simulated launcher checks.
+The installed APK SHA-256 was
+`601fe82848e79a274fe1ebd97c21ba221e8e9a8462fda4916c07580aa35f4ee9`.
+
+One unattended integrated run on Quest 3 used the same 6401 route, 72 Hz,
+automatic resolution and diagnostics as the saved Review run. Both passed
+12 of 12 application checks with zero missing terrain frames. Comparison
+averaged 71.95–72.01 FPS by scene with at most 0.525% adjusted late frames.
+Both headset logs covered all measured windows without gaps.
+
+| Measure | Review 7191288c | Comparison |
+| --- | ---: | ---: |
+| Headset repeats / sampled seconds | 52 / 495 | 48 / 496 |
+| Night walk / digging repeats | 12 / 9 | 4 / 5 |
+| Storm / shoreline / underwater repeats | 13 / 4 / 3 | 19 / 7 / 4 |
+| Route allocation | 178.54 MB | 163.87 MB |
+| Total collection time | 61.35 ms | 70.31 ms |
+| Storm allocation / peak collection | 56.43 MB / 6.77 ms | 50.03 MB / 2.71 ms |
+| Storm collider work | 201.38 ms | 124.22 ms |
+| Two-period application intervals | 1 | 2 |
+
+Both storms loaded 314 columns. Review's long storm interval followed a
+collection. Comparison recorded 27.78 ms at 44.099 s in the storm and
+10.486 s at the shoreline. No collection or new collider cook appeared
+in the nine samples around either Comparison interval. The storm still
+had 398 queued visual updates. Both shoreline queues were empty. Per-second
+repeat counts cannot assign causes to individual frames.
+
+Device temperatures and clock levels differed across this first pair.
+The session ended with
+Comparison stopped, normal proximity restored and Alpha, Review and pilot
+hashes unchanged. Evidence is in
+`Delivery-50cfb609/StormAllocations-7191288c/Comparison`.
+
+### Storm and shoreline confirmation
+
+On 2026-12-30 UTC the same two installed APKs each ran once more.
+The integrated route is the only installed profile with both moving
+storm and rotating shoreline. It preserved the preceding scenes and
+warmup, automatic resolution, 72 Hz, seed 6401 and camera paths.
+Use the two scenes below for the merge decision.
+
+| Headset repeats / sampled seconds | Saved Review | Saved Comparison | Fresh Review | Fresh Comparison |
+| --- | ---: | ---: | ---: | ---: |
+| Storm | 13 / 44 | 19 / 44 | 8 / 43 | 19 / 43 |
+| Shoreline | 4 / 29 | 7 / 29 | 0 / 29 | 5 / 29 |
+
+Hold the merge. Comparison had more storm repeats in both pairs despite
+the temperature order reversing. Both Comparison runs recorded a 27.78 ms
+app interval at 44.099 and 44.104 s respectively. The preceding
+`PostLateUpdate.PlayerSendFrameStarted` readings were 16.403 and 17.539 ms.
+Neither window contained a GC marker. Review peaked below 1.73 ms in this
+marker between 43.65 and 44.35 s on both runs. All storms loaded 314 columns.
+In the new pair, allocations fell from 56.42 to 50.27 MB and collider work
+from 214.57 to 130.11 ms. The timing marker identifies a useful trace window.
+It cannot assign the per-second headset repeats to a specific frame.
+
+The fresh shoreline repeats were all in the first eligible second.
+The original 10.486 s hitch did not recur. The one fresh long interval on
+Comparison was at 0.032 s, before the eligible runtime samples. Comparison
+rendered below full scale for 19.43 s versus 5.22 s in Review. Its minimum
+scale dropped to 72.6% versus 90.8%. This deeper dip occurred once.
+Neither app rebuilt terrain or cooked colliders during the shoreline.
+Check the transition and the 20–23 s sightline separately.
+
+All four runs passed all application checks with no missing terrain.
+Clock levels varied. The two fresh sessions had no startup pauses,
+tracking interruptions or sample gaps. Normal proximity, both apps stopped
+and all four APK hashes were verified after each run. Keep the sources
+separate pending Eric's decision. Local evidence is in
+`Delivery-50cfb609/StormAllocations-7191288c/Comparison/StormShore-20261230`.
+
+### Storm and shoreline frame delivery
+
+On 2026-12-30 UTC the installed Comparison experiment `0319b9ef-459d26e7`
+ran once with two short Meta traces. The gameplay diff against Review
+was shared XRI teleport registration. Shading, reduced effects, camera
+paths and automatic resolution matched. Neither scene establishes that
+registration caused the repeats. Keep the shared targets in the experiment.
+
+XR waits aligned the traces to the frame CSV with correlations above 0.99.
+In the captured storm interval (14.33 s to the end), three of four reuses
+coincided with column adoption. Completion missed source selection by
+0.10–0.61 ms across those four frames. Six more reuses belonged to the
+transition after the leg. At 20.55 s in the shoreline turn, the compositor
+reused a frame as render scale changed from 91% to 82%. The next app frame
+targeted the following refresh. No columns or meshes changed there.
+Exclude the traced session from performance comparisons.
+
+The first repair `0319b9ef-4770dfae` reads vertical sections once for sky
+and fluid border work, prepares an invisible lightning draw, and omits
+unused wave and texture calculations. It passed 224 EditMode and 92
+PlayMode tests. An untraced 6401 run passed 12 application checks with
+zero empty terrain frames. Counts below compare with the fresh pair above.
+
+| Measurement | Review | Comparison before | First repair |
+| --- | ---: | ---: | ---: |
+| Storm repeats / sampled seconds | 8 / 43 | 19 / 43 | 20 / 44 |
+| Storm managed allocation (MB) | 56.42 | 50.27 | 50.18 |
+| Storm collider work (ms) | 214.57 | 130.11 | 126.04 |
+| Storm column adoption (ms) | 526.60 | 536.21 | 307.98 |
+| Shoreline repeats / sampled seconds | 0 / 29 | 5 / 29 | 2 / 29 |
+| Shoreline minimum scale | 90.8% | 72.6% | 72.6% |
+| Shoreline time below full scale (s) | 5.22 | 19.43 | 19.00 |
+
+All storms still loaded 314 columns. First-five-second rebuilds increased
+from 766 to 925 and collider cooks from 674 to 726 versus the preceding
+Comparison. These five seconds accounted for 14 of 20 storm repeats by
+sample midpoint. The 44.10 s hitch did not recur, but the new marker
+recorded no lightning strike. The lightning hypothesis remains open.
+The two shoreline repeats were together at entry. The resolution dip
+persisted during the demanding water view. Full-route repeats fell from
+71 to 61, including 11 to 3 in digging, while night walk rose from 12
+to 16 and underwater from 3 to 5. Keep the merge on hold.
+
+Both sessions ended with normal proximity sensing and cold test apps.
+The Review, Alpha and private pilot hashes were unchanged. Evidence is in
+`Delivery-50cfb609/StormAllocations-7191288c/Comparison/StormShore-20261230/Delivery`.
+Use `Trace.md` for timing alignment and `Report.md` for the untraced run.
+
+### Follow-up streaming and water changes
+
+The follow-up patch `0319b9ef-45035c4e` keeps shared teleport targets and
+the section reads. On frames admitting columns, ordinary terrain work
+stops starting new units after two of the usual three milliseconds. A unit
+already running finishes. Reservations preserve progress across frames,
+and direct edits can still use the full budget. New frontier surfaces in
+the second chunk ring can use the existing two ordered workers. The
+immediate neighbourhood, edit flush and existing surfaces retain their
+previous scheduling. The Forward shader skips fully faded punctual
+lookups and avoids blending and compressing an all-zero local light term.
+Light levels, shadow settings and dynamic resolution limits are unchanged.
+
+An intermediate PlayMode run failed `ThePlayersOwnEditNeverWaitsForAWorker`.
+With unused frame time, speculative geometry preparation could also pick
+up a lighting-only neighbour. It now requires a geometry change. A new
+test deliberately leaves budget available after an interior edit. The
+original check, the new check and preparation across actual geometry seams
+all passed on the final sources. Focused runs passed 298/298 EditMode and
+115/115 PlayMode with no skips. See `Headroom/StormShore-E3.xml` and
+`Headroom/StormShore-P3.xml` under the delivery evidence folder.
+
+### Follow-up Quest comparison
+
+On 2026-12-30 UTC the separate Comparison APK `0319b9ef-45035c4e` completed
+the 12 integrated scenarios on Quest 3, seed 6401, automatic resolution.
+Run `df5edb88b27144b99c4ac3db1ffe45d2` matched all 12 legs of both
+Review runs, both original Comparison runs and the first repair. No
+samples were missing from the measured windows. The slowest leg averaged
+71.93 FPS, the highest adjusted late fraction was 0.525%, and no frames
+had missing terrain. All application checks passed. Hold the merge.
+
+| Measurement | Review, later run | First repair | Follow-up |
+| --- | ---: | ---: | ---: |
+| Storm repeats / sampled seconds | 8 / 43 | 20 / 44 | 15 / 44 |
+| Storm managed allocations (MB) | 56.42 | 50.18 | 50.63 |
+| Storm collider work (ms) | 214.57 | 126.04 | 130.22 |
+| Storm column adoption (ms) | 526.60 | 307.98 | 327.61 |
+| Shoreline repeats / sampled seconds | 0 / 29 | 2 / 29 | 11 / 29 |
+| Shoreline minimum scale | 90.8% | 72.6% | 70.0% |
+| Shoreline seconds below full scale | 5.22 | 19.00 | 19.84 |
+| Digging repeats | 27 | 3 | 18 |
+| Underwater repeats | 9 | 5 | 12 |
+| Night walk repeats | 7 | 16 | 14 |
+| Route repeats / sampled seconds | 69 / 494 | 61 / 495 | 80 / 496 |
+
+All storms loaded 314 columns. In the first five seconds the follow-up
+rebuilt 639 meshes and cooked 582 colliders. Eight repeats fell in five
+one-second bins by midpoint versus 14 in four bins on the first repair.
+At the end of storm 229 visuals and zero colliders were queued. Both
+queues were empty by the first measured blizzard frame. There was no
+recorded lightning strike. The earlier 44 s hitch remains unverified.
+
+Shoreline had five repeats at entry and six in a sample ending at 12.69 s.
+The 70% minimum occurred at 10.52 s. No shoreline meshes or colliders
+were rebuilt. Digging and underwater each had a maximum app interval
+under 14 ms despite higher repeats. Inspect display timing separately
+from app intervals. GPU clocks and temperatures differed between runs.
+One run cannot establish the cause of the increase.
+
+The presence override was removed, normal sensing was verified and the
+Review, Alpha and private pilot hashes were unchanged. Under the delivery
+evidence folder, see `Headroom/Report.md`, `All.csv`, `TimingWindows.csv`
+and `Checks.csv` for the runs and caveats.
+
 ## Nearby mesh preparation ef0ccc26
 
 Review `ef0ccc26` keeps the lighting bounds check and the foreground edit

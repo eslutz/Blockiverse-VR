@@ -8,6 +8,8 @@ param(
     [string] $AdbPath,
     # With -AdbPath, the serial of the one headset to use.
     [string] $Serial,
+    [ValidateSet('review','comparison')]
+    [string] $App = 'review',
     [switch] $ProfileStages,
     # Fixed views with one part of the picture removed at a time. See scripts/diagnostics/README.md.
     [switch] $Probe,
@@ -33,8 +35,9 @@ if ($TraceGraphics -and !($Scenarios -or $Integrated)) { throw 'Graphics tracing
 if ($PresenceOverridden -and (!$AdbPath -or !$Serial)) { throw 'Desk runs require an explicit USB device.' }
 $presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
 if ($AdbPath -and !$Serial) { throw 'Select the USB device with -Serial.' }
-$package = 'dev.ericslutz.blockiversevr.review'
+$package = if ($App -eq 'comparison') { 'dev.ericslutz.blockiversevr.comparison' } else { 'dev.ericslutz.blockiversevr.review' }
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../TestResults/Unity/ReviewRoute'))
+if ($App -eq 'comparison') { $root = Join-Path $root 'Comparison' }
 $active = Join-Path $root 'active.txt'
 $target = @('-s', $Serial)
 if ($Serial -and -not $AdbPath) { throw 'A serial needs -AdbPath.' }

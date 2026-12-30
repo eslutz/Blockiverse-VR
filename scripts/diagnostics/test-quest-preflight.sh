@@ -29,7 +29,7 @@ echo "$4" >> "$CALLS"
 case "$4" in
   "input keyevent KEYCODE_WAKEUP") touch "$CALLS.woken" ;;
   "run-as "*) if [ -f "$CALLS.receipt" ]; then cat "$CALLS.receipt"; fi ;;
-  "pidof dev.ericslutz.blockiversevr.review") if [ -f "$CALLS.running" ]; then echo 123; fi ;;
+  "pidof dev.ericslutz.blockiversevr.review"|"pidof dev.ericslutz.blockiversevr.comparison") if [ -f "$CALLS.running" ]; then echo 123; fi ;;
   "am force-stop "*) if [ -f "$CALLS.running" ]; then mv "$CALLS.running" "$CALLS.stopped"; fi ;;
   "pidof "*" || echo cold") echo cold ;;
   "pm path "*) echo 'package:/app/base.apk' ;;
@@ -143,6 +143,12 @@ code=0
 bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
   --out "$fixture" --label invalid --desk false || code=$?
 [ "$code" = 2 ] || exit 1
+for invalid in ordinary voicepilot dev.ericslutz.blockiversevr 'review;bad'; do
+  code=0
+  bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label invalid --app "$invalid" || code=$?
+  [ "$code" = 2 ] || exit 1
+done
 for label in guardian '../escape'; do
   code=0
   bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
@@ -232,6 +238,11 @@ echo "Initial invalid pose wait and immediate post-lock stop passed."
 
 cat > "$fixture/pwsh" <<'MOCK'
 #!/usr/bin/env bash
+if [ "$FIXTURE_MODE" = batch-comparison ]; then
+  [[ "$*" = *" -App comparison "* ]] || exit 1
+else
+  [[ "$*" = *" -App review "* ]] || exit 1
+fi
 if [[ "$FIXTURE_MODE" = batch-trace* && "$*" != *-TraceGraphics* ]]; then exit 1; fi
 if [ "$4" = Start ]; then
   echo start >> "$CALLS.batch"
@@ -272,3 +283,15 @@ for mode in batch-trace batch-trace-missing; do
   if [ "$mode" = batch-trace ]; then [ "$code" = 0 ] || exit 1; else [ "$code" = 6 ] || exit 1; fi
 done
 echo "Graphics trace flags, per-leg sample pairing, missing trace rejection and sensor restoration passed."
+
+# Selecting the comparison package is independent of the shadow comparison mode.
+before=$(wc -l < "$CALLS")
+FIXTURE_MODE=batch-comparison bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+  --out "$fixture" --label separate --app comparison --mode integrated --desk approved
+tail -n "+$((before+1))" "$CALLS" > "$fixture/separate.calls"
+grep -Fxq 'pm path dev.ericslutz.blockiversevr.comparison' "$fixture/separate.calls"
+grep -Fxq 'run-as dev.ericslutz.blockiversevr.comparison cat files/review-6401.json' "$fixture/separate.calls"
+grep -Fxq 'am force-stop dev.ericslutz.blockiversevr.comparison' "$fixture/separate.calls"
+if grep -Eq '^(run-as|am force-stop) dev\.ericslutz\.blockiversevr\.review' "$fixture/separate.calls"; then exit 1; fi
+[ -s "$fixture/separate.json" ] && [ -f "$CALLS.batch-comparison.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+echo "Comparison-only package selection, receipt and cleanup passed."

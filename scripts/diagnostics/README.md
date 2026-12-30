@@ -164,13 +164,14 @@ BLOCKIVERSE_ROUTE_ALLOCATIONS=1 UNITY_PLAYMODE_NOGRAPHICS=0 UNITY_TEST_DIAGNOSTI
 
 The Editor replays the 12 gameplay legs and the paired views. On the gameplay route it uses the
 45-second path speed and shortens the unrelated sections. It records the night walk at 40.5–43 s,
-underwater and Pack at 17–20.5 s, lodge and blizzard at 0–1.8 s, and storm at 0–1 and 25.5–27 s.
+underwater and Pack at 17–20.5 s, lodge and blizzard at 0–1.8 s, and storm at 0–1, 25.5–27 and 42.5–44.5 s.
 The reduced route changes elapsed session time, so a five-minute autosave need not fall in the
 same window. Use `SaveSnapshotCapturesQuestSizedDeltasWithoutPerCellObjects` to isolate capture cost.
 
-Keep `desktop.json`, `desktop.frames.csv`, the seven binary Profiler slices and `allocations.tsv` together.
+Keep `desktop.json`, `desktop.frames.csv`, the eight binary Profiler slices and `allocations.tsv` together.
 Each TOTAL row sums all managed allocation samples on the main thread of one recorded frame.
-Individual rows show allocations of at least 4 KiB, with their managed stack or the enclosing
+Individual rows show every allocation during storm samples and allocations of at least 4 KiB
+in the other scenes, with their managed stack or the enclosing
 Profiler samples when symbols are unavailable. Frame indices are local to a slice. Stack recording
 changes timing. Use the unprofiled headset run for frame delivery.
 
@@ -192,6 +193,42 @@ rendering settings from a regular Review build and cannot establish normal perfo
 The capture exits early on a fatal signal and rejects a stale receipt before copying frame data.
 If startup fails, match the saved failure receipt to the current launch and build before reporting
 which condition failed. A focused display alone cannot establish headset tracking.
+
+## Side-by-side hardware comparison
+
+Use this development target to leave an installed Review baseline, Alpha and private
+pilot intact. **Blockiverse Comparison** uses `dev.ericslutz.blockiversevr.comparison`,
+separate Android storage, the public game content, Review diagnostics and local
+development signing. It has no pilot permissions or release target. Record the base
+commit, the exact source diff for an uncommitted investigation, and both APK hashes.
+Choose a new output filename for every candidate.
+
+```sh
+bash scripts/unity/build-development-apk.sh "$CANDIDATE" --comparison
+bash scripts/diagnostics/apk-identity.sh "$BASELINE" "$CANDIDATE"
+```
+
+Use a path ending in `-comparison.apk`. Confirm both IDs and labels, matching developer
+certificates, permissions and versions. With approval, check that the comparison
+package is absent and install only that package on the selected USB Quest. Verify its
+hash on the headset and compare all other Blockiverse APK hashes with the preinstall
+record. Keep the original Review receipt, log and frame CSV together.
+
+For a separately approved desk run with passive startup waiting, use the normal
+preflight below. `--app comparison` selects the APK and `--mode integrated` selects
+the twelve scenarios. The unrelated `--mode comparison` selects the shadow benchmark.
+Without `--app`, the launcher continues to use Review. Never supply an arbitrary package ID.
+
+```sh
+bash scripts/diagnostics/quest-measure.sh --serial "$SERIAL" --adb "$ADB" --apk "$CANDIDATE" \
+  --out "$OUT" --label trial --app comparison --mode integrated --seed 6401 \
+  --desk approved --startup-wait approved
+python -B scripts/diagnostics/quest_review.py "$OUT/trial.json" --prior "$PRIOR" --side-by-side
+```
+
+The reader accepts this package change only with the explicit option and a prior Review
+measurement. Verify normal sensing, cold process state and the protected APK hashes after
+the run. Compare application timing and compositor repeats separately.
 
 ## A headset run
 
