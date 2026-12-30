@@ -2,11 +2,15 @@
 
 This document defines the canonical Blockiverse survival/crafting ruleset, including block types, terrain, resources, tools, crafting, mining, world generation, inventory behavior, and progression. Runtime implementation should replace temporary registries and world presets with the canonical IDs, schemas, and rules defined here and in the companion documents.
 
+**Hybrid freshwater · Addendum L.** The water rules in this revision describe the
+planned simulation. Use a matching game and world version. Never reinterpret a
+pre-change freshwater source as a working well on load.
+
 Assumptions:
 
 - `1 block = 1 cubic tile`
-- World height is `0–255`
-- Sea level is `96`
+- Read bounds and sea level from the compatible generation preset and save. The current new Survival Terrain baseline is 128 blocks high with sea level 64.
+- The older 256-high example below cannot be used to infer a waterline or classify an ocean in another preset.
 - Chunks are `16 × 16` columns
 - Game simulation runs at `20 ticks/second`
 
@@ -93,6 +97,7 @@ save/version metadata from voxel_save_versioning_schema.md
 | `MALLET` | Mallet | Crafted stone/brick blocks, salvage |
 | `KNIFE` | Knife | Cutting, food prep, hide, vines |
 | `TILLER` | Tiller | Farming soil preparation |
+| `WELL_AUGER` | Well Auger | Open a spring bore in an eligible excavated floor (§7.5) |
 
 ### 1.3 Suggested Block Schema
 
@@ -130,6 +135,7 @@ calendar. Each peer integrates its own needs once per world tick. Rates use
 | Hunger ticks per point | 1,080 (90 min full) | 720 (60 min full) | 480 (40 min full) |
 | Thirst ticks per point | 720 (60 min full) | 540 (45 min full) | 360 (30 min full) |
 | Submerged air | 1,200 ticks (60 s) | 900 ticks (45 s) | 600 ticks (30 s) |
+| Full freshwater bucket (§9.7) | 4 blocks | 1 block | ¼ block |
 | Stamina regen rate | ×1 | ×1 | ×1 |
 | Starvation damage interval | ×2 (half as often) | ×1 | ×0.5 |
 | Starvation damage per interval | ×1 | ×1 | ×2 |
@@ -138,7 +144,11 @@ calendar. Each peer integrates its own needs once per world tick. Rates use
 | Environment exposure damage per interval | ×1 | ×1 | ×2 |
 | Fall damage | 50% | 100% | 150% |
 
-Difficulty does not change mining times, tool durability, crafting costs, drop tables, world
+The capacity rule changes how much freshwater a bucket holds. The volume of a
+block and the supply from each bore stay constant. A recipe that calls for one
+full bucket still consumes one full bucket at the current difficulty.
+
+Difficulty does not change mining times, tool durability, recipe item counts, drop tables, world
 generation, or mob-equivalent hazards beyond the damage scaling above — it is a survival-pressure
 dial, not a content gate. Stamina regen is intentionally identical across all three: it governs
 mining/sprint pacing, not survival pressure. Hazard and fall damage are scaled per-hit
@@ -195,7 +205,7 @@ Blocks stack to `99` unless otherwise noted.
 | Leafmoss | `leafmoss` | Soft leafy canopy block. | 0.2 | Sickle / 0 | `leafmoss ×1`, 20% `meadow_seed ×1` |
 | Thornbrush | `thornbrush` | Hazardous shrub. Damages entities walking through it. | 0.3 | Sickle / 0 | `reed_fiber ×1`, 25% `resin_blob ×1` |
 | Reedgrass | `reedgrass` | Tall wetland plant. Source of fiber. | 0.1 | Sickle / 0 | `reed_fiber ×1–3` |
-| Freshwater | `freshwater` | Drinkable fluid. Flows up to 10 blocks horizontally. | — | Bucket | `freshwater_bucket` |
+| Freshwater | `freshwater` | Drinkable water. Finite inland storage and flow, with tagged ocean boundaries (§5.4). | — | Bucket | `freshwater_bucket` |
 | Brine | `brine` | Salty water. Can be boiled into brightsalt. | — | Bucket | `brine_bucket` |
 | Emberflow | `emberflow` | Hot damaging fluid. Flows slowly. Creates basalt when cooled. | — | Special | None |
 | Wooden Stairs | `wooden_stairs` | One metre of rise in four treads. | 2.0 | Axe / 0 | `wooden_stairs ×1` |
@@ -293,7 +303,9 @@ for each attempt:
 
 ### 5.1 Chunk and Height Generation
 
-World constants:
+The following constants and height formula illustrate an older terrain profile.
+For hybrid water, use the active generator and the saved dimensions for that
+world. Do not substitute these sample values during generation or conversion.
 
 ```ts
 CHUNK_SIZE = 16;
@@ -386,7 +398,9 @@ Use `brine` instead of `freshwater` in dune coastlines, salt flats, and enclosed
 A spring pool may sit above this table within a sealed rock bed. The Mossroot landing
 and Glassway dock also have lined basins at the level of the settlement. Each elevated
 water cell must have solid banks and a solid bottom or adjacent water of the same kind.
-These locally contained water sources never change the terrain flood height.
+Initialize these elevated pools with finite water. A spring pool only receives a
+continuous supply if its design explicitly places a bore. These features never
+change the terrain flood height.
 
 Emberflow placement (rolled once per carved cave pocket during §5.5 carving, matching the
 §5.5 flood table):
@@ -396,36 +410,86 @@ if pocketCenterY < 18 and pocketRoll(seed, pocket) < 0.10:
     fill carved cells below y = 18 with emberflow sources
 ```
 
-Fluid behavior:
+#### Stored freshwater and supply
 
-| Fluid | Flow Distance | Tick Rate | Special Rule |
-|---|---:|---:|---|
-| Freshwater | 10 blocks | Every 5 ticks | Turns emberflow source contact into `black_basalt` |
-| Brine | 8 blocks | Every 6 ticks | Can be boiled into `brightsalt` |
-| Emberflow | 4 blocks | Every 12 ticks | Deals heat damage; burns adjacent wood/foliage away |
+The following [Addendum L](../architecture/Blockiverse_Architecture_Addendum_L_Hybrid_Water.md) design replaces the current ten-block horizontal freshwater limit when finite water ships. Until then, falling freshwater resets its horizontal reach on each drop.
 
-Flow distance counts the source cell: a freshwater source plus its flowing cells spans at
-most 10 blocks horizontally. Pouring over an edge resets the budget — a fall restarts the
-full horizontal distance from the landing cell. Sources are permanent blocks; flowing cells
-are simulated (spread and retract with the source) and are never collectable.
+A full `freshwater` cell holds `Q` integer units. Choose a multiple of four
+and trial `Q = 16` under Addendum L. Empty cells have zero units. A full freshwater cell can drain,
+even when placed by world generation. A spring (`freshwater_spring`) is an
+independently saved bore feature (§7.5).
+Its output immediately becomes ordinary finite water.
 
-Falls take priority over lateral spread. At a ledge, prefer an open drop over a
-level path and resume ordinary spread if it is sealed. Thin weather snow washes
-away. Full-height snow remains a bank. Removing a feed recomputes the affected
-gradient from all surviving feeds. Each cell takes the strongest remaining
-path. Disconnected water thins, falling columns drain from the top and the
-outer edges recede on the fluid's own cadence. Loading a save or joining a
-host reconstructs the same gradients from the cells. Determine which cells can
-advance at the start of each step so a newly fed edge waits for the next step
-on every peer.
+Initialize inland lakes, village basins and flooded freshwater caves from the
+generated volume once. A breached village pool must remain drained after leaving,
+returning, saving or rejoining. Preserve changed empty cells as well as partial
+ones. Require explicit conversion or a separate new world for old saves.
 
-The edge of a stream can be shallower than a block. Use the two triangles of
-the rendered surface for foot, body, eye and contact samples. A swimmer can
-lean into the air beside a column while remaining buoyant in it. The small
-visual ripple does not move the player's camera or change immersion.
-A sloping surface remains visible beneath a solid bank when air separates
-the water from the underside. Ease the shallow-water fade over the first
-four metres while preserving long-distance and deep-water extinction.
+Only a generation tag identifies a legacy ocean reservoir. Keep it at its
+existing level. Prevent automatic exchange across its boundary in the first
+pass. A bucket can withdraw ocean water and carry that measured amount inland.
+An explicit return to the ocean is a measured export under §9.7.
+Never infer a reservoir from sea level, proximity, connectivity or pool size.
+
+Advance active cells on the synchronized world tick. Let water fall into available
+space first, then flow toward lower surfaces through connected openings. Transfers
+debit and credit the same quantity. Preserve shallow films even when the renderer
+hides them. In still connected basins, let surfaces level to the chosen precision.
+No horizontal distance cutoff, reset at a fall, drying, absorption or uphill pumping
+applies to finite freshwater.
+
+A breach above the bed leaves water below the sill. A wider opening can discharge
+more water. Continued inflow can hold the pool above a narrow outlet. Without
+a supply, a channel can drain while a downstream hollow stays wet. Before placing
+a solid in stored water, reserve valid space for displaced water or refuse the
+edit without changing the world or the player's inventory.
+
+#### Other fluids and contacts
+
+| Fluid | Horizontal reach | Update timing | Special rule |
+|---|---|---|---|
+| Freshwater | Governed by available volume and terrain | Synchronized water step under Addendum L | Freshwater contact converts an Emberflow source to `black_basalt`. |
+| Brine | 8 blocks | Every 6 ticks | Can be boiled into `brightsalt`. |
+| Emberflow | 4 blocks | Every 12 ticks | Deals heat damage and burns adjacent wood or foliage. |
+
+Keep freshwater and brine distinct at contact. Preserve the existing Emberflow
+reaction without creating a new freshwater supply. Thin weather snow washes away.
+Full-height snow remains a bank.
+
+Brine and Emberflow retain their source and flow rules. Count each source
+in the reach above. An open drop takes priority and renews the reach at its
+landing. Collect only eligible sources of those fluids. When a feed disappears,
+recompute from surviving feeds, retract disconnected flow on its own cadence
+and restore gradients on load or join. A newly fed edge waits for the next step.
+
+Use the common physical surface from [the environment rules](voxel_world_environment_effects.md#194-water-surface-rendering)
+for the feet, body, eyes, contact, teleport and presentation. Sample authoritative
+partial fills without cosmetic waves. The player's eyes can clear the surface
+while the body remains buoyant.
+
+Keep the sloping surface visible below a solid bank when an air gap separates
+it from the underside. Ease the shallow-water fade over the first four
+metres while preserving long-distance and deep-water extinction.
+
+### Field notes for the proposed water system
+
+<!-- water-preview -->
+#### Cut a channel
+
+Dig a shallow notch in the bank of an inland pond. Water will run out until the surface reaches the bottom of the notch. Deepen the channel and more water can escape. A low opening can drain the pond completely.
+
+#### Carry what you need
+
+Take a bucket to the pond. If only a little water remains, you can carry a partial load. Pour just enough into a planting bed and keep the rest. The water you take leaves the pond with you.
+
+#### Find a lasting supply
+
+A full pool can still run dry. For a steady supply, use a Well Auger to open a spring. The spring feeds the pool over time. Leave room for the rising water and give any overflow a safe route downhill.
+
+#### Return to the shore
+
+Repairing a bank stops the leak. To raise the waterline again, bring water back or let a spring refill the pool. Even after you leave and reload the world, a drained pond stays dry unless water reaches it.
+<!-- /water-preview -->
 
 ### 5.5 Cave Generation
 
@@ -701,6 +765,42 @@ Examples:
 | Axe | Strip log | Optional alternate action turns `branchwood_log` into `smooth_branchwood` |
 | Knife | Collect resin | Required for full `resin_knot` drops |
 | Pickaxe | Mine ore | Required for all mineral resource nodes |
+| Well Auger | Open a bore | Use on the eligible third block after two ordinary excavations. |
+
+### 7.5 Well Auger and spring bores
+
+Craft the reusable Well Auger (`well_auger`) as a progression tool. The tool
+is the investment. Keep it after each successful bore. Do not require a new
+spring item or a bucket of water per square. Set the recipe, station and unlock
+point during progression testing. This special tool has no generic material
+variant in §9.5.
+
+1. Choose a site, including a raised terrace built by the player. On the first
+   accepted ordinary removal of an exposed ground block, record its block Y
+   coordinate `T` in that world column. Do not use sea level, the original
+   generator height or the player's position.
+2. Excavate `T` and `T − 1` with ordinary tools. Aim the auger at the solid
+   floor `T − 2`, the proposed third block. Require two clear excavated spaces
+   above it, current reach, permission and a drillable floor. A stale or
+   protected target cannot consume inventory or create a bore.
+3. Preserve the pending column record across reloads and player changes.
+   Refilling the shaft with a solid, rebuilding the column above it or
+   changing the target floor invalidates the attempt. A fresh excavation
+   starts from the new local surface. Digging deeper with ordinary tools
+   cannot open a spring. Edits in a neighboring column leave the reference
+   alone.
+4. Use the auger once per eligible floor square. The authority replaces the
+   pending dig record with the bore state. For a wider well, validate each
+   new column independently. Same-height bores that share an edge form one
+   spring. A diagonal contact alone does not join them.
+
+Each open bore offers the same steady supply to its outlet or the free surface
+in its open shaft. Two open bores can deliver twice the volume if the outlet
+can accept it. A blocked outlet pauses production without banking unused water.
+A cap stops only its own bore. Removing the cap lets the bore resume when there
+is room. Capping or scooping leaves previously emitted water in the simulation
+except for the quantity actually withdrawn. Tune supply and outlet throughput
+in the hand-authored spring valley before fixing production values.
 
 ---
 
@@ -874,7 +974,7 @@ deepsteel_bar
 | `lantern ×1` | Build Table | `rosycopper_bar ×1`, `glass_shard ×2`, `glowwick ×1` | Waterproof flame |
 | `lantern_oil ×1` | Build Table | `loomflax_seed ×2`, `resin_knot ×1` | Full lantern charge |
 | `lumen_lamp ×1` | Build Table | `lumen_crystal ×3`, `clearpane_glass ×2`, `sunmetal_bar ×2`, `staropal_shard ×1` | Permanent fixture |
-| `clean_water_flask ×1` | Campfire | `water_flask ×1`, `freshwater_bucket ×1` | Restores thirst and stamina; returns `empty_bucket` |
+| `clean_water_flask ×1` | Campfire | `water_flask ×1`, one full `freshwater_bucket` | Restores thirst and stamina. Returns `empty_bucket`. |
 | `brightsalt ×3` | Campfire | `brine_bucket ×1` | Boiled brine; returns `empty_bucket` |
 | `trail_ration ×2` | Prep Board | `grain_bundle ×2`, `berry_cluster ×2`, `brightsalt ×1` | Long-lasting food |
 | `berry_mash ×1` | Prep Board | `berry_cluster ×3` | Quick food |
@@ -882,11 +982,48 @@ deepsteel_bar
 | `spark_flare ×3` | Build Table | `spark_niter ×1`, `reed_fiber ×1`, `embercoal ×1` | Temporary bright light |
 | `small_blast_charge ×1` | Bellows Forge | `spark_niter ×4`, `fiber_cord ×2`, `clay_lump ×2` | Breaks weak stone in radius 2 |
 | `empty_bucket ×1` | Build Table | `rosycopper_bar ×3` | Fluid container |
-| `freshwater_bucket ×1` | Fill action | `empty_bucket ×1` on freshwater | Carries freshwater |
+| `freshwater_bucket ×1` | Scoop | Empty or partially filled freshwater bucket on reachable freshwater | Carries the exact volume withdrawn. |
 | `brine_bucket ×1` | Fill action | `empty_bucket ×1` on brine | Carries brine |
 
-Buckets are only crafted empty; filled buckets come from the fill action on a fluid source.
-Pouring a filled bucket places its source block and hands the empty bucket back.
+### 9.7 Bucket transfers
+
+Craft buckets empty. Preserve the existing brine source and pour behavior.
+A freshwater bucket carries an exact nonnegative quantity in the same units as
+the world. Keep separate fluid types. Never mix brine and freshwater in one vessel.
+
+| World difficulty | Full capacity | Example with 16 units per block |
+|---|---:|---:|
+| Easy | `4Q` | 64 units |
+| Normal | `Q` | 16 units |
+| Hard | `Q / 4` | 4 units |
+
+- **Scoop.** Withdraw up to the lesser of free bucket capacity and accessible
+  water in a bounded, connected set of eligible cells at the aimed surface.
+  A shallow moving stream is valid. A dry bore cannot fill a bucket directly.
+  Drawing from a spring-fed pool leaves every bore in place.
+- **Pour.** Transfer up to the lesser of carried volume and reachable free
+  capacity at the target. Keep the rest in the same bucket. Pouring creates
+  finite water, never a spring. A full Easy bucket pouring into a bounded basin
+  with 1½ blocks of room deposits 24 trial units and keeps 40.
+- **Ocean boundary.** Directly targeting an eligible tagged ocean cell is
+  the sole bucket exception to finite source and destination limits. An
+  accepted withdrawal fills only the free space in the bucket. An explicit
+  return exports the accepted contents, leaving the ocean level fixed.
+  Never redirect inland overflow to an ocean automatically.
+- **Commit once.** Validate reach, current slot, fluid type, protected cells
+  and capacity together at the authority. Never draw or pour across a sealed
+  rim, another liquid or an unavailable boundary. Update the affected cells
+  and bucket in a single operation. Reject a zero transfer without changes. Keep the
+  original slot and return `empty_bucket` only at zero. Carry the quantity
+  through storage, drops, pickup, saves and reconnects without rescaling.
+- **Craft.** One clean flask consumes the water in one bucket full at the
+  world's difficulty and returns that same vessel empty. Reject a partial
+  bucket before consuming either ingredient. Account for the craft as an
+  explicit use of water, separate from transfer between vessel and world.
+- **Drink directly.** Charge a measured positive amount of available freshwater
+  for a successful drink. Commit that withdrawal and its thirst benefit together.
+  Reject a drink with insufficient water or an invalid target without removing
+  water or granting the benefit. Tune the amount separately from bucket size.
 
 ---
 
@@ -1011,7 +1148,7 @@ do not consume locked slots
 return container items after consuming their contents
 ```
 
-Example: crafting with a `freshwater_bucket` consumes the water but returns `empty_bucket`.
+The clean-flask craft requires a full `freshwater_bucket` and returns `empty_bucket` (§9.7).
 
 ### 10.7 Durability and Repair
 
@@ -1061,7 +1198,7 @@ river_silt
 Conversion requirements:
 
 ```ts
-hasWaterNearby = any freshwater block within 4 horizontal blocks and 1 vertical block
+hasWaterNearby = any positive freshwater fill within 4 horizontal blocks and 1 vertical block
 ```
 
 If no water is nearby, the action consumes `clean_water_flask ×1` (the emptied `water_flask` returns).
@@ -1167,7 +1304,7 @@ Campfire actions:
 
 Owen also trades two uncooked portions for Berry Clusters. The [current recipe index](../field-guide/crafting/README.md) lists every station, batch and ingredient.
 
-Clean water comes from the §9.6 Campfire craft (`water_flask` + `freshwater_bucket`, one flask
+Clean water comes from the §9.6 Campfire craft (`water_flask` + full `freshwater_bucket`, one flask
 per craft with the bucket returned) — there is no batch purification recipe.
 
 ---
@@ -1278,7 +1415,8 @@ Tool durability system
 Inventory stack manager
 Crafting station logic
 Smelting/forge fuel logic
-Fluid update logic
+Finite freshwater, springs, excavation records and measured bucket transfers (Addendum L)
+Brine and Emberflow source and flow updates
 Crop growth tick
 Container storage logic
 ```
@@ -1305,4 +1443,5 @@ Sickle
 Mallet
 Knife
 Tiller
+Well Auger (special progression tool)
 ```

@@ -32,7 +32,7 @@ Structures should:
 
 ## 2. Shared constants and IDs
 
-Use the shared constants from the Survival and Environment rulesets.
+The numeric heights in this document illustrate the older 256-high terrain profile. Resolve elevations against the active preset and compatible save. For the current 128-high Survival Terrain baseline use sea level 64. Never use the example 96 to locate a pool, infer an ocean boundary or validate a bore in that world.
 
 ```ts
 CHUNK_SIZE = 16;
@@ -115,6 +115,27 @@ if targetBlock has tag "resource_node"
 Default policy is `reject`. A resource-site structure such as `drybrush_niter_pit`, `lumen_hollow`, or `ember_vent_outpost` may use `allow_for_resource_site`, but it should replace no more than `maxResourceNodesReplaced` nodes and should only replace resources related to the structure theme.
 
 ---
+
+### Freshwater in the finished site · Addendum L
+
+Use the initial terrain water pass for site selection. After grading, roads,
+foundations and basin geometry are final, initialize each inland pool once
+from its authored or generated volume. Count only water-bearing space. A
+permanent supply requires an explicit spring bore. Never infer one from a
+village marker, a full cell, the old freshwater source ID or a pond's elevation.
+Keep the generator's legacy ocean tag separate.
+
+For the village pool fixture, inspect the bed, one-block bank, high spillway
+and downhill catch basin in section. Use a real opening below a supported
+walkway. An embankment made of full blocks must obstruct flow. Test both
+cases after removing and replacing a bank block. A visual water face must
+never cover an empty cell to conceal a generation error.
+
+Publish the same starting geometry and fill to every participant. Restoring
+a generated site applies saved fill changes, including explicit dry cells,
+before activating the pool. Rebuilding a road or revisiting a settlement
+cannot restore the original water. After publication, displace stored water
+into available capacity or refuse a conflicting solid edit.
 
 ## 4. Structure categories
 
@@ -748,7 +769,7 @@ Entrance clearance:
 ```ts
 for each marker_entrance:
     clear area width 2, height 3, length marker.data.length ?? 4
-    do not remove worldroot, deepmantle below y=4, or protected fluid sources
+    do not remove worldroot, deepmantle below y=4, protected bores, or protected legacy fluid sources
 ```
 
 ---

@@ -24,7 +24,7 @@ Biome vegetation should:
 
 ## 2. Core constants
 
-These constants match the Survival and Environment rulesets.
+The numeric heights in this document illustrate the older 256-high terrain profile. Resolve elevations against the active preset and compatible save. For the current 128-high Survival Terrain baseline use sea level 64. Never use the example 96 to locate a pool, infer an ocean boundary or validate a bore in that world.
 
 ```ts
 TICKS_PER_SECOND = 20;
@@ -750,6 +750,25 @@ function validatePlantPlacement(rule, x, y, z) {
 
 ---
 
+### Water availability under Addendum L
+
+For generation, count a reachable freshwater pool or other usable freshwater
+in the completed terrain. Reserve explicitly authored springs for sites that
+are meant to replenish. The starter resource test must not convert a pond
+into an inexhaustible source or require the player to own a Well Auger.
+
+Use actual liquid and its salinity for distance, irrigation and habitat tests.
+A dry bore, a graphic ripple or stored ice cannot hydrate a field. A positive
+finite fill can satisfy a simple nearby-water test. Aquatic plants also need
+the depth, substrate, stillness and other conditions of their own species.
+Use the committed partial surface to measure depth. Invalidate affected checks
+on drainage and refill even when the material ID is unchanged.
+
+A plant sharing a water cell preserves the underlying fill. Planting,
+regrowth and removal cannot duplicate that water. Keep soil moisture and
+weather bonuses separate from the finite volume budget. Respect the
+simulation boundary when resolving nearby water.
+
 ## 13. Biome-specific rules
 
 ### 13.1 Meadow
@@ -771,7 +790,7 @@ if Meadow is selected as spawn biome:
         at least 4 Branchwood trees;
         at least 8 surface_pebbles or shingle_gravel/flinty_shingle opportunities;
         at least 4 fiber-bearing plants;
-        at least 1 freshwater source within 80 blocks;
+        at least 1 accessible freshwater supply within 80 blocks (a finite pool qualifies);
 ```
 
 ### 13.2 Pinewild

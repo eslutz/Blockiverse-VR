@@ -1,5 +1,7 @@
 # Voxel Audio and VFX Ruleset
 
+**Proposed revision · Addendum L — Hybrid water.** Apply the following water feedback rules to finite freshwater, spring outlets and bucket transfers.
+
 Survival swings give one local hit cue, chip burst and striking-hand pulse on deliberate
 contact. Scale their intensity with inward speed up to 2.4 m/s. Reserve break feedback
 and item drops for confirmed harvests.
@@ -17,7 +19,7 @@ This document defines how Blockiverse VR should present audio, haptics, particle
 
 | Goal | Rule |
 |---|---|
-| Original identity | Blockiverse's audio identity must be its own. Music and visual motifs are original project assets. Sound effects may be built from licensed third-party source material under Â§7, but the resulting cues must not imitate protected voxel-game sounds, music, UI, mobs, or branding. |
+| Original identity | Blockiverse's audio identity must be its own. Music and visual motifs are original project assets. Sound effects may be built from licensed third-party source material under §7, but the resulting cues must not imitate protected voxel-game sounds, music, UI, mobs, or branding. |
 | VR comfort | Avoid abrupt full-screen flashes, excessive camera-space particles, loud spikes, or haptic patterns that can cause discomfort. |
 | Decoupled presentation | Gameplay code raises events; audio, haptics, and VFX subscribe as presentation systems. |
 | Quest performance | Effects must be pooled, short-lived, low-overdraw, and bounded by budgets suitable for Quest 3/3S. |
@@ -216,11 +218,11 @@ Keep the listening indicator and captions readable with every slider at zero.
 | `bandage` | `Bandage` | Healing wrap successfully used. | 2D. | 0.68s | Medium | None |
 | `eat` | `Eat` | Edible consumable used. | 2D. | 0.44s | Medium | None |
 | `drink` | `Drink` | Drinkable consumable used. | 2D. | 0.90s | Medium | None |
-| `water_scoop` | `WaterScoop` | Drinking straight from a world fluid source. | 2D. | 0.72s | Medium | None |
+| `water_scoop` | `WaterScoop` | Confirmed drinking from an eligible body of water. | 2D. | 0.72s | Medium | None |
 | `water_splash` | `WaterSplash` | Body enters water (`Dry`/`Wading` to `Surfaced`/`Swimming`). Volume scales with descent speed, so a step off a bank and a fall from height are distinguishable. | 2D. | 1.10s | Medium | None |
 | `swim_stroke`, `swim_stroke_02`, `swim_stroke_03` | `SwimStroke` | Swim cadence while the swim provider owns vertical motion and the player is actually travelling. | 2D, one rotation shared across the waterline. | 0.70–0.76s | Low | None |
 | `submerged_loop` | `SubmergedLoop` | Freshwater or brine with the head submerged, including ducking while wading. A 0.35 s release smooths bobbing along the waterline. | Weather loop. | 12.01s | Low | None |
-| `waterfall_loop` | `WaterfallLoop` | Nearest fed freshwater or brine landing within 7 m. | One spatial wash for both water types. | 21.00s | Low | None |
+| `waterfall_loop` | `WaterfallLoop` | Nearest active freshwater impact or fed brine landing within 7 m. | One spatial wash for both water types. | 21.00s | Low | None |
 | `emberfall_loop` | `EmberfallLoop` | Nearest fed Emberflow landing within 7 m. | Spatial wash in place of the shore. | 19.00s | Low | None |
 | `ember_pop_01` through `ember_pop_03` | `EmberPop` | Hot splash or an occasional snap near a still molten surface. | Single spatial voice. | 0.22–0.29s | Low | None |
 | `emberflow_loop` | `MoltenShore` | Nearest exposed molten surface within 8 m of a dry observer with no nearby hot fall. | Spatial loop. | 22.00s | Low | None |
@@ -244,7 +246,7 @@ Keep the listening indicator and captions readable with every slider at zero.
 
 ## 6. Deferred audio cue catalog
 
-None. `water_scoop` was the last deferred cue and now ships â€” see Â§5.
+None. `water_scoop` was the last deferred cue and now ships — see §5.
 
 ---
 
@@ -462,23 +464,23 @@ enum BlockiverseVfxCue {
 
 | Cue ID | Trigger | Particle Count | Lifetime | Shape | Notes |
 |---|---|---:|---:|---|---|
-| `block_break_dust` | Block removed. | 8â€“12 | 0.25â€“0.45s | Small cube chips + dust puffs. | Tint from block category. |
-| `block_place_puff` | Block placed. | 4â€“8 | 0.15â€“0.30s | Small inward/outward snap puff. | Less noisy than break. |
-| `block_chip_burst` | Hard stone/resource hit. | 4â€“6 | 0.20s | Tiny angular chips. | Use for future mining progress. |
-| `resource_spark` | Rare ore/crystal mined. | 4â€“8 | 0.35s | Small glints. | Avoid excessive brightness. |
-| `craft_success_spark` | Craft accepted. | 6â€“10 | 0.40s | Gentle UI/world spark. | Use in station or panel. |
-| `craft_fail_puff` | Craft rejected. | 3â€“5 | 0.25s | Small gray puff. | Pair with UI text. |
+| `block_break_dust` | Block removed. | 8–12 | 0.25–0.45s | Small cube chips + dust puffs. | Tint from block category. |
+| `block_place_puff` | Block placed. | 4–8 | 0.15–0.30s | Small inward/outward snap puff. | Less noisy than break. |
+| `block_chip_burst` | Hard stone/resource hit. | 4–6 | 0.20s | Tiny angular chips. | Use for future mining progress. |
+| `resource_spark` | Rare ore/crystal mined. | 4–8 | 0.35s | Small glints. | Avoid excessive brightness. |
+| `craft_success_spark` | Craft accepted. | 6–10 | 0.40s | Gentle UI/world spark. | Use in station or panel. |
+| `craft_fail_puff` | Craft rejected. | 3–5 | 0.25s | Small gray puff. | Pair with UI text. |
 | `inventory_panel_pulse` | Inventory opens. | 0 | 0.20s | UI scale/alpha pulse. | Prefer UI animation over particles. |
 | `selection_pulse` | Hotbar slot selected. | 0 | 0.15s | UI outline pulse. | No particle cost. |
 | `teleport_arrival_puff` | Teleport lands on dry ground. | 10, or 5 with Reduced Particles | 0.30 s | Small radial puff at the feet. | Use a surface ring in the shallows. Swim entry owns the splash in deep water. |
 | `rain_splash` | Sampled raindrop hits solid ground. | 2 per hit | 0.35 s | Tiny splash. | Limit to 30 live. |
-| Surface ring | Rain, wading or a stroke at the freshwater or brine surface. | 1 per contact | 0.38â€“0.40 s | Expand with the wave height. | Limit to 24 live. Suppress with Reduced Particles. |
+| Surface ring | Rain, wading or a stroke at the freshwater or brine surface. | 1 per contact | 0.38–0.40 s | Start at the physical waterline. Retire if the surface dries. | Limit to 24 live. Suppress with Reduced Particles. |
 | Bubbles | Eyes underwater, plus a stroke burst outside the centre of view. | Up to 14/s | Up to 4.2 s | Pop at the bed, walls or waterline. | Limit to 96 live. Reduced Particles uses quarter rate and no bursts. |
-| `snowflake_drift` | Snow weather. | Weather pool | 2â€“5s | Falling flakes. | Camera-relative volume with low density. |
-| `fog_wisp` | Fog pockets. | Weather pool | 3â€“6s | Slow wisps. | Avoid near-camera opacity. |
-| `lightning_flash` | Lightning strike. | 0â€“1 | 0.04 s attack | Distance-scaled ambient pulse with a decaying tail, as defined in [environment Â§10.5](voxel_world_environment_effects.md#105-bolt-flash-and-thunder). | Suppress with Reduced Flash. |
-| `torch_spark` | Torch/campfire active. | 1â€“3/sec/source | 0.40s | Tiny ember. | Only nearest sources. |
-| `campfire_ember` | Campfire active. | 3â€“8/sec | 0.60s | Rising embers. | Distance culled. |
+| `snowflake_drift` | Snow weather. | Weather pool | 2–5s | Falling flakes. | Camera-relative volume with low density. |
+| `fog_wisp` | Fog pockets. | Weather pool | 3–6s | Slow wisps. | Avoid near-camera opacity. |
+| `lightning_flash` | Lightning strike. | 0–1 | 0.04 s attack | Distance-scaled ambient pulse with a decaying tail, as defined in [environment §10.5](voxel_world_environment_effects.md#105-bolt-flash-and-thunder). | Suppress with Reduced Flash. |
+| `torch_spark` | Torch/campfire active. | 1–3/sec/source | 0.40s | Tiny ember. | Only nearest sources. |
+| `campfire_ember` | Campfire active. | 3–8/sec | 0.60s | Rising embers. | Distance culled. |
 
 ---
 
@@ -511,23 +513,46 @@ contact from the new surface bank without advancing the walking cycle.
 Aiming, changing targets and losing input focus are silent. Do not play
 a soil fallback when the player lands over deep water.
 
+### Hybrid water feedback
+
+Read the shared physical surface from [environment §19.4](voxel_world_environment_effects.md#194-water-surface-rendering).
+Sample the committed fill, including very thin sheets. Use the same eye
+transition as the breath and visibility systems. Cosmetic ripples, fading
+and shader quality must never start a splash, a stroke or a submerged loop.
+
+| Situation | Feedback |
+| --- | --- |
+| A bank opens or a spillway widens | Use actual falling transfers at exposed landings. Scale a pooled spatial wash and spray to recent discharge within existing budgets. Do not play one sound per moving voxel. |
+| A bore is drilled, placed or capped | Confirm the accepted tool or placement action once. Show the actual state in the interface. A blocked outlet emits no water cue. A downstream cascade can continue after capping until the remaining water settles. |
+| A bucket is filled or poured | Confirm the accepted transfer once and display the retained contents, including a partial remainder. A failed or zero-volume request produces no success sound or splash. |
+| A shallow film remains | Stop flow cues once movement ceases. Allow independent footsteps, rain rings and contact effects only where the surface still exists. |
+| A client joins or returns | Clear stale loops and rebuild nearby continuous effects from current conditions. Never replay historical transfers, edits or one-shot effects from a restored snapshot. |
+
+Aggregate current impacts locally from accepted simulation changes. Do not
+send per-cell presentation events. Keep only the nearest eligible waterfall
+loop within 7 m for the combined freshwater and brine group. Stop or retarget
+when its landing goes dry, settles, unloads or becomes inaudible. A source
+marker, a full cell or a visually animated texture alone cannot sustain it.
+Retain the separate Emberflow mix and quench rules. Use the existing 24-ring
+pool and respect Reduced Particles, haptic settings and the visible controls.
+
 ### Day/night ambience
 
 | Condition | Audio | VFX/Lighting |
 |---|---|---|
 | Day | Habitat and temperature scale a separate wildlife loop. Start the daytime mix at clock fraction 0.05 and return to night at 0.55. | Warmer sky and brighter directional light. |
 | Sunset/sunrise | Gentle transition layer. | Warm horizon tint. |
-| Night | Quiet nocturnal movement, fading to silence at 2 Â°C and below. | Cooler sky and lower global light. |
+| Night | Quiet nocturnal movement, fading to silence at 2 °C and below. | Cooler sky and lower global light. |
 | Underground | Cave ambience overrides most surface ambience. | Reduced sky/weather VFX. |
 
 ### Cloud coverage
 
 | Cloud Coverage | Presentation |
 |---:|---|
-| 0.0â€“0.25 | Clear sky, full sunlight. |
-| 0.25â€“0.65 | Soft light dimming, sparse cloud forms. |
-| 0.65â€“0.90 | Overcast, muted sunlight, possible rain layer. |
-| 0.90â€“1.00 | Storm lighting, darker sky, thunder possible. |
+| 0.0–0.25 | Clear sky, full sunlight. |
+| 0.25–0.65 | Soft light dimming, sparse cloud forms. |
+| 0.65–0.90 | Overcast, muted sunlight, possible rain layer. |
+| 0.90–1.00 | Storm lighting, darker sky, thunder possible. |
 
 ### Rain
 
@@ -565,26 +590,26 @@ Comfort rules:
 
 | Setting | Effect |
 |---|---|
-| Reduced Flash disabled | Lightning raises ambient briefly. It never modulates the key light â€” see environment ruleset section 10.5 for the shadow-pass reason. |
+| Reduced Flash disabled | Lightning raises ambient briefly. It never modulates the key light — see environment ruleset section 10.5 for the shadow-pass reason. |
 | Reduced Flash enabled | Suppresses the bolt and the sky flash entirely; thunder audio still conveys the storm. |
 | Weather volume low | Thunder respects the weather bus, and the per-strike distance volume folds in beneath it rather than around it. |
-| Haptics disabled | No thunder rumble. **Not implemented** â€” there is no thunder haptic yet. |
+| Haptics disabled | No thunder rumble. **Not implemented** — there is no thunder haptic yet. |
 | Reduced thunder audio | **Not implemented.** `ReducedFlash` and `ReducedParticles` are visual-only settings today. |
 
 ### Fog
 
 | Fog Density | Presentation |
 |---:|---|
-| 0.0â€“0.2 | No visible fog particles; optional URP fog only. |
-| 0.2â€“0.5 | Light distance fog; no near-camera wisps. |
-| 0.5â€“0.8 | Thicker distance fog and sparse low wisps. |
-| 0.8â€“1.0 | Dense fog; cap visibility effects to preserve comfort and navigation. |
+| 0.0–0.2 | No visible fog particles; optional URP fog only. |
+| 0.2–0.5 | Light distance fog; no near-camera wisps. |
+| 0.5–0.8 | Thicker distance fog and sparse low wisps. |
+| 0.8–1.0 | Dense fog; cap visibility effects to preserve comfort and navigation. |
 
 ### Snow
 
 | Rule | Value |
 |---|---:|
-| Snow particle density | 80â€“160 visible flakes. |
+| Snow particle density | 80–160 visible flakes. |
 | Flake speed | Slow; avoid rapid camera-relative streaks. |
 | Accumulation VFX | Prefer material/terrain state changes over many particles. |
 | Snow audio | Soft wind layer; no constant high-frequency hiss. |
@@ -713,10 +738,10 @@ block edit disabled: haptic/UI hint + status icon
 | Minimum frame rate | 72 FPS stable. |
 | Optimization target | 90 FPS where feasible. |
 | Runtime allocations per feedback event | 0 B after warmup. |
-| One-shot particle systems active | â‰¤ 16. |
-| Weather particles visible | â‰¤ 250 rain or â‰¤ 160 snow for the initial Quest budget. |
-| Total active audio voices | â‰¤ 24. |
-| Long-running spatial loops | â‰¤ 8 nearest relevant loops. |
+| One-shot particle systems active | ≤ 16. |
+| Weather particles visible | ≤ 250 rain or ≤ 160 snow for the initial Quest budget. |
+| Total active audio voices | ≤ 24. |
+| Long-running spatial loops | ≤ 8 nearest relevant loops. |
 | Lightning | One 0.04 s rise and a decaying tail within 0.30 s total. Reduced Flash suppresses the bolt, pulse and flash particles. |
 | Full-screen overdraw effects | Avoid for Quest comfort and performance. |
 | Particle collision | Avoid except cheap rain splash approximations. |
@@ -837,4 +862,8 @@ VFX are pooled and allocate no garbage during repeated block edits.
 Reduced Flash suppresses lightning flash VFX.
 Reduced Particles lowers weather/block particle counts.
 Quest-device smoke testing confirms no obvious audio clipping, runaway haptics, or particle frame spikes.
+A breached finite pool falls quiet after draining. A spring-fed fall persists only while water lands.
+A capped spring leaves the downstream tail audible until its final transfer.
+A partial bucket transfer produces one accepted result, including after a network correction.
+Reload, resync and changing graphics settings never replay water impacts or alter stored fill.
 ```

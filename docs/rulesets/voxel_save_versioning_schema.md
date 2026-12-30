@@ -1,11 +1,14 @@
 # Voxel Unified Save and Versioning Schema
 
 Version: 2.0
+
+> **Addendum L · Proposed hybrid freshwater amendment.** The alpha v1 writer is the baseline. The new required water records and compatibility checks below apply when hybrid water ships. The examples describe logical fields, without fixing a new shipped format or version.
+
 Companion documents: `voxel_survival_ruleset.md`, `voxel_creative_ruleset.md`, `voxel_survival_menus.md`, `voxel_world_environment_effects.md`, `voxel_structure_generation_ruleset.md`, `voxel_biome_vegetation_ruleset.md`, `voxel_multiplayer_networking_ruleset.md`, and `voxel_audio_vfx_ruleset.md`
 
 This document defines the unified save format, the single-canonical-schema versioning policy, registry compatibility rules, chunk serialization, player data, inventory data, environment state, structure state, vegetation state, and validation behavior for the voxel game rulesets.
 
-The schema is single-canonical with fail-fast loading: there is exactly one supported on-disk schema version at a time, and a save must match it exactly to load. The schema supports Survival and Creative worlds with deterministic generation from a seed in bounded, finite worlds. Saves written by a different schema version are never converted or upgraded — they are refused with a clear, controlled error.
+The schema is single-canonical with fail-fast loading: there is exactly one supported on-disk schema version at a time, and a save must match it exactly to load. The schema supports Survival and Creative worlds with deterministic generation from a seed in the generated core and any streamed frontier supported by the preset. The runtime refuses incompatible worlds with a controlled error and leaves them intact. Section 23 describes a separate, optional offline process for recognized older freshwater data.
 
 ---
 
@@ -28,11 +31,12 @@ A world has a generated core of fixed size (384 × 384 blocks for new worlds; th
 
 ## 2. Version taxonomy
 
-The save uses a single canonical integer schema version plus informational metadata. Registry compatibility is checked by content hash, not by a version field.
+The save uses a single canonical integer schema version, required gameplay markers and informational build metadata. Registry compatibility is checked by content hash, not by a version field.
 
 | Version Field | Example | Meaning |
 |---|---|---|
 | `schemaVersion` | `1` | The single canonical on-disk save schema version. Must match the engine's `CurrentSchemaVersion` exactly. |
+| `waterRulesId` and `unitsPerCell` | Exact water rules and integer resolution | Required in the hybrid format even when the world is dry. |
 | `engineVersion` | `0.1.0` | Game executable or engine build version (informational only). |
 | `contentPackVersion` | `pack-id@1.0.0` | Optional external content pack version (informational only). |
 
@@ -42,21 +46,7 @@ The engine defines one supported schema version, `CurrentSchemaVersion` (current
 
 **`CurrentSchemaVersion` is frozen at `1` for the whole of alpha. Do not bump it when the save format changes.**
 
-The reflex on a format change is to bump the schema version. Pre-beta that reflex is wrong, and it is worth being explicit about why:
-
-- There is nobody whose worlds need preserving. The app is unreleased.
-- No migration path exists, and none is planned before beta (Section 12).
-- Load already refuses any mismatch outright, so a bump changes nothing about what loads — it only changes the number in the error message.
-
-Bumping therefore buys no safety and only makes the version a record of churn. This constant reached `5` that way, across a project that has never shipped and has never migrated a save; it was reset to `1` on 2026-08-26 because the intervening numbers recorded nothing.
-
-So during alpha:
-
-- **Format changes land inside `v1`.** Add, remove, or reshape fields without touching the version.
-- **Dev saves that no longer parse are recreated, not migrated.** That is the accepted cost of the freeze, and it is cheaper than the bookkeeping it replaces.
-- **Versioning starts moving at beta**, when real players have worlds worth keeping — which is also when the first migration path becomes a requirement rather than a hypothetical.
-
-One consequence to expect rather than route around: `CurrentSchemaVersion` also travels in the multiplayer approval payload, so any future change to it refuses joins between builds on either side of the change. That is the field working as designed.
+Format changes can land inside v1. A matching number alone does not establish compatibility. Keep the population, terrain and registry checks, then verify the freshwater rules and encoding before loading. Preserve incompatible slots. An operator or player may choose a separate fresh world. Multiplayer also checks its required protocol and rules before admission.
 
 ### 2.1 Single-schema load policy
 
@@ -64,7 +54,8 @@ One consequence to expect rather than route around: `CurrentSchemaVersion` also 
 schemaVersion is a single integer.
 Load requires manifest.schemaVersion == CurrentSchemaVersion exactly.
 Any other value (older or newer) refuses the load with a controlled error.
-Saves are never converted, upgraded, or loaded in a degraded recovery mode.
+Hybrid water also requires a matching waterRulesId and unitsPerCell.
+Never convert in place, upgrade on load or substitute a degraded recovery mode.
 ```
 
 Rules:
@@ -73,7 +64,10 @@ Rules:
 if manifest.schemaVersion != engine.CurrentSchemaVersion:
     refuse to load with: "World save schema {manifest.schemaVersion} is unsupported (expected {engine.CurrentSchemaVersion}).";
 
-// Registry compatibility is a separate, non-fatal concern (see Section 7):
+if !matchesRequiredWaterRulesAndEncoding(manifest, engine):
+    refuse load and preserve the original slot
+
+// Only unrelated, recoverable registry drift can continue (see Section 7).
 if manifest.blockRegistryHash != engine.currentBlockRegistryHash:
     log non-fatal warning and continue loading;
     unknown block/item IDs fall back to missing_block / missing_item placeholders;
@@ -112,7 +106,7 @@ in `dimensions/main/simulation.json` before loading. Store actor identities,
 positions, homes, daily timers, care state and per-player progression in the
 same snapshot as the world. A pending attack is transient. A missing marker,
 invalid population or missing active record prevents loading. Start a new
-world for this build. There is no migration for earlier worlds.
+world for this build. A water conversion cannot migrate earlier population layouts.
 
 `simulation.json` has an optional `GroundItems` array. Each entry holds finite world
 coordinates `X`, `Y`, `Z`, a `Stack`, `RemainingTicks`, `ProtectionTicks` and a `LocalOwner`
@@ -218,6 +212,8 @@ ore#1               // punctuation-heavy unstable ID
 ```ts
 type SaveManifest = {
   schemaVersion: number;            // single canonical integer; must equal CurrentSchemaVersion (1)
+  waterRulesId: string;             // required for hybrid worlds
+  unitsPerCell: number;             // exact positive integer Q divisible by four
   engineVersion: string;            // informational only
 
   blockRegistryHash: string;        // content hash of the block registry at save time
@@ -266,6 +262,8 @@ Example:
 ```json
 {
   "schemaVersion": 1,
+  "waterRulesId": "example-hybrid-rules",
+  "unitsPerCell": 16,
   "engineVersion": "0.1.0",
   "blockRegistryHash": "sha256:9f1c0a3e7b2d4c6f8a1b5d7e9c0f2a4b6d8e0c1f3a5b7d9e1c3f5a7b9d0e2c4f",
   "itemRegistryHash": "sha256:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
@@ -328,7 +326,7 @@ When a requested archive or user pack is missing, the game tells the player and 
 ```ts
 type WorldRules = {
   gameMode: "survival" | "creative";
-  difficulty: "calm" | "normal" | "hard";
+  difficulty: "easy" | "normal" | "hard";
   worldPreset: "survival_terrain" | "flat_builder";
   environmentPreset: "normal" | "clear_builder" | "storm_test" | "winter_test";
 
@@ -352,7 +350,9 @@ type CreativeRulesSave = {
 };
 ```
 
-Difficulty values are placeholders until the player/entity/combat rulesets define detailed behavior.
+Persist the world’s difficulty across mode changes and reloads. It determines bucket capacity, never cell size or spring output. Preserve each vessel’s actual quantity. Refuse any change that would leave an over-capacity vessel unresolved.
+
+The required water rules identify volume encoding, terrain and ocean classification, transfer order and limits, spring rate, boundary handling and other simulation choices that affect results. The candidate resolution is 16 units per full cell. Reject unknown or mismatched rules and precision. Never guess missing fields from a seed, the alpha schema number or a texture pack.
 
 ---
 
@@ -382,7 +382,7 @@ The save does not need to store full registries if the base game registry is bun
 
 ### 7.2 Registry compatibility tolerance
 
-Registry compatibility is tolerant. Stored IDs are never rewritten or converted. When the registry has changed since a save was created, loading continues and unresolved content resolves to engine-reserved placeholders.
+First refuse a missing or incompatible definition necessary to interpret water, springs, caps, frozen stores or bucket contents. For unrelated content, registry compatibility is tolerant. Stored IDs are never rewritten or converted. When the registry has changed since a save was created, loading continues and unresolved content resolves to engine-reserved placeholders.
 
 Block registry hash mismatch (non-fatal):
 
@@ -548,7 +548,7 @@ type ChunkSection = {
   blockData: string;                    // bit-packed or RLE-encoded indices into blockPalette
   skyLight?: string;                    // packed 0..15 nibbles
   blockLight?: string;                  // packed 0..15 nibbles
-  fluidData?: string;                   // optional if fluids are separate from blocks
+  fluidData?: string;                   // separate channel only when required data lives here
   metadata?: Record<string, unknown>;
 };
 ```
@@ -593,6 +593,24 @@ array as `[]` rather than dropping the key. The saving is the per-delta zero, wh
 — a fully-edited section would otherwise carry roughly 8 KB of zeros.
 
 Light is not persisted at all: `skyLight`/`blockLight` are rebuilt on load.
+
+---
+
+### 9.4 Hybrid freshwater checkpoint
+
+Save one completed simulation step. Use sparse deltas against the exact generation baseline and retain changes in unloaded frontier columns. A newly dry cell in a generated village pool needs an explicit zero override. Omitting it refills the pool on reload. A change in fill alone must dirty the cell even when its block ID is unchanged.
+
+| Record | Required meaning |
+|---|---|
+| Cell | Position and integer freshwater fill from zero to Q. Preserve finite versus tagged ocean classification wherever regeneration cannot reproduce it. Fixed ocean cells exchange no passive flow with finite neighbors. Account for approved bucket withdrawals and explicit returns as boundary transfers. |
+| Frozen store | A frozen full finite cell holds Q units in ice and zero as liquid. Preserve its origin, separate from legacy ice. Thaw transfers that store back exactly once. Mining the tagged ice consumes the reserve once as part of the harvest. Untagged frostglass creates no water. |
+| Spring | Position of each installed `freshwater_spring` bore and its cap state. Retain a blocked outlet as an open bore with no accumulated credit. Derive same-height edge-connected groups, available discharge and visual effects on load. A cap never clears downstream fill. |
+| Excavation | For each valid dig, record column, starting local top block Y = T and progress through removal of T and T−1. Preserve built terraces. Solid refill, rebuilding above the shaft or changing the floor invalidates the attempt. On successful use of the `well_auger` at T−2, retire the record and store the bore. Do not infer a dig from an existing hole. |
+| Pending work | Store the completed tick, outstanding scheduled work, ordering or cursor, suspended boundary work and any rate remainder affecting the next step. An equivalent deterministic reconstruction must produce the same next step and must not repeat a discharge. |
+
+Keep the generated baseline and its changes distinct. Restore terrain and edits, then all water records and pending work before enabling actors, sampling the waterline or advancing time. A closed or unloaded boundary transfers zero. Retain frontier work while suspended and resume its persisted schedule only when eligible. There is no catch-up discharge or production debt for blocked, unloaded or paused time. Rebuild the presentation from the same partial heights as gameplay.
+
+Reject duplicate or out-of-range records, incomplete required arrays, inconsistent cap or ice state, impossible bucket amounts and missing changed regions. The general defaults for legacy block states and the repair table in §22 cannot recreate missing required water data. A simulated change counts as a saved edit even when no player touched the region.
 
 ---
 
@@ -722,6 +740,8 @@ type ItemMetadata = {
   originalMissingId?: string;
 };
 ```
+
+**Hybrid buckets.** Persist the freshwater type and exact integer amount in every owner’s stack, including hands, containers, stations, ground drops and disconnected player records. A content ID alone cannot distinguish two partial fills. Zero is the empty vessel. A nonempty freshwater bucket contains at most 4Q on Easy, Q on Normal or Q/4 on Hard. At the candidate resolution the limits are 64, 16 and 4 units. Never scale the stored amount on load or infer fullness from the item ID. Keep bucket stacks at one. Preserve brine behavior.
 
 ### 12.2 Inventory slot
 
@@ -1045,7 +1065,8 @@ worldSizePreset (small or medium)
 bounds / dimension limits
 chunkSize
 seed
-blockRegistryHash, itemRegistryHash (mismatch is a non-fatal warning, not a join blocker)
+waterRulesId, unitsPerCell and saved world difficulty for hybrid worlds
+blockRegistryHash, itemRegistryHash (unrelated local drift may warn, network admission still requires exact matches)
 environmentStateHash, when environment state is deterministic
 structureStateHash, when structures are generated
 vegetationStateHash, when vegetation is generated
@@ -1085,6 +1106,8 @@ possible and reports a failed save. Loading recovers a lone backup after an
 interruption. The picker sees a new world only once `manifest.json` exists.
 The region swap protects terrain edits. Other files are replaced individually.
 
+**Hybrid transaction requirement.** A scoop or pour can change several regions and one inventory. Capture them together with pending water work and the same world tick. Stage all participants as one recoverable generation. Publish the generation only after validation and retain the previous complete one until success. A region swap by itself is insufficient. After an interrupted save, restore the previous complete generation or the complete new one. Never recover half a transfer.
+
 Crash safety rule:
 
 ```ts
@@ -1111,6 +1134,7 @@ Dirty flags should be granular enough to avoid full-world saves.
 
 | Dirty Flag | Meaning | Save Target |
 |---|---|---|
+| `water_state` | Fill, ice, spring, cap, excavation or pending step changed | Affected regions and simulation work in the same commit as changed vessels |
 | `chunk_blocks` | Blocks changed in chunk | Region file chunk entry |
 | `chunk_light` | Light cache changed | Region file chunk entry or cache rebuild |
 | `block_entities` | Container/station data changed | Region file chunk entry |
@@ -1134,7 +1158,8 @@ schemaVersion matches the current schema (exact match; otherwise refuse load)
 worldSeed exists
 main dimension exists
 player file exists for selected player
-registry hashes match, or mismatch is logged as a non-fatal warning
+water compatibility and all records in §9.4 pass before play
+registry hashes match, or only unrelated drift is logged as a non-fatal warning
 region files have valid chunk indexes
 chunk coordinates match region coordinates
 block palette IDs exist or can become missing_block
@@ -1149,7 +1174,7 @@ container slot counts match container definitions
 |---|---|
 | Missing optional UI file | Recreate with defaults |
 | Missing thumbnail | Regenerate when world loads |
-| Missing non-loaded region | Treat as not generated and regenerate from seed |
+| Missing non-loaded region | Regenerate only if proven untouched. Preserve the save and refuse recovery if required water changes are missing. |
 | Corrupt generated-only chunk with no player edits | Regenerate from seed |
 | Corrupt player-modified chunk | Load backup or quarantine chunk file |
 | Unknown block ID | Use `missing_block` placeholder |
@@ -1184,14 +1209,25 @@ if player is standing on solid block
 | Scenario | Behavior |
 |---|---|
 | Save schema does not match current schema | Refuse load with: "World save schema {n} is unsupported (expected {m})." |
-| Registry hash mismatch | Log a non-fatal warning and continue loading. |
+| Hybrid marker, required content or water checkpoint missing or incompatible | Refuse load, preserve the original and offer a separate new world. |
+| Unrelated registry hash mismatch | Log a non-fatal warning and continue loading. |
 | Missing/unknown block or item content | Resolve to `missing_block` / `missing_item` placeholders and warn. |
 | Missing optional content pack | Load with placeholders if content is not required. |
 | Corrupt generated-only chunk with no player edits | Regenerate from seed. |
 | Corrupt player-modified chunk | Load backup or quarantine the chunk file. |
 | Experimental rules enabled | Show warning in World Details menu. |
 
-There is no save-conversion path and no degraded recovery mode. A save either matches the current schema and loads, or it is refused with a clear, controlled error.
+### 23.1 Older freshwater worlds
+
+Normal play, hosting and join never migrate a save. An optional offline converter may operate on a separate copy only when it recognizes the complete source format and can reproduce the old generator, edits, ocean tags and fluid state. Preserve the original and refuse uncertain inputs. Do not classify water by height, size or present connectivity.
+
+1. Reconstruct the old world at its saved tick. Keep tagged oceans fixed. Convert each remaining freshwater source to Q stored units, including all ordinary village pool cells. Convert each occupied flow cell once by integrating its undisplaced surface over the cell footprint, rounding to the nearest unit with ties up and limiting the result to 1…Q. Report quantization. Empty cells stay dry. Preserve brine and Emberflow. Create no implicit spring or excavation record.
+2. Give each old full freshwater bucket Q units regardless of difficulty. On Easy that is a quarter bucket. On Hard require three additional empty vessels owned by the same inventory to split the amount into four equal fills. If a safe split is impossible, refuse conversion. Never discard overflow, create vessels or borrow from another owner.
+3. Rebuild active work for the converted state without advancing time. Compare the conversion ledger against the fresh checkpoint after reload, including each vessel, unchanged boundaries and dry overrides. Report conversions and splits. Publish the separate output only after validation. The new marker prevents a second conversion.
+
+### 23.2 Acceptance
+
+Save mid-breach, with a capped neighbor beside an open bore, halfway through excavation and after partial transfers on all difficulties. Repeat across chunk edges, frontier unload and reload, freeze and thaw, and a simulated interrupted write. Compare the restored state and next steps with uninterrupted play. Verify that legacy and incompatible hybrid saves remain untouched.
 
 ---
 
@@ -1332,6 +1368,8 @@ Stable registry ID policy
 Missing block/item placeholder policy
 Autosave transaction sequence
 Exact schemaVersion match check (refuse load on mismatch)
+Hybrid rules match, sparse fills, springs, excavation, frozen stores and partial bucket checks
+Consistent world, work queue and inventory generation across interrupted writes
 Registry hash mismatch warning
 Load validation and safe player position repair
 ```

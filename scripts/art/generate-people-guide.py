@@ -7,6 +7,7 @@ from itertools import combinations
 from pathlib import Path
 
 from field_print import (
+    water_preview,
     BODY,
     BOLD,
     BRASS,
@@ -340,7 +341,7 @@ for label in LEADS:
         key = label + str(idx)
         PAGES[key] = page
         OBS.append((key, label + f"   /   {idx + 1}", label, rows))
-TOTAL = page
+TOTAL = page + 1  # Final design preview
 
 
 def render(path):
@@ -357,6 +358,10 @@ def render(path):
     connections()
     for entry in OBS:
         observation(*entry)
+    start("village-water", "The village pool", TOTAL, "Preview")
+    text("The village pool", 36, 98, 33, TITLE, GREEN)
+    water_preview("voxel_living_settlements_ruleset.md")
+    c.showPage()
     c.save()
     print(path)
 

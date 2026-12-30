@@ -44,6 +44,49 @@ Kate is the road warden. Her patrol visits the camp, Mossroot and Glassway. On e
 
 Players see places by name. The journal shows town names, and Mara's rumours give a place's name, its distance and a compass direction (north is +Z). A rumour never names a town or shows raw ids or coordinates.
 
+### The village pool · Addendum L
+
+Use a lined village pool as the reference for finite freshwater. Start with
+a known volume and no hidden source. A low breach lets the pool drain into
+reachable lower ground. A higher cut retains water below the sill. Repairs
+close the opening. Returning to the settlement, talking to a resident or
+loading the save must leave the actual water level intact.
+
+Read the committed waterline when a bank changes. Recheck wet walkways,
+usable exits, reachable work locations and aquatic habitat. Residents must
+use an available safe route or wait for conditions to change. A dry cell
+cannot support a swimmer or count as a submerged planting bed. Use the
+existing species and path rules. Do not generate replacement water to
+preserve a schedule, a quest or a visual effect.
+
+**Tess and Ben.** Verify *Below the Waterline* in a bed that has drained,
+then restore the right depth with buckets or a spring and allow the water to
+settle. Explain the unmet planting condition and preserve earned progress.
+For *Safe Passage*, check actual dry access when the objective requires it.
+A changed shoreline cannot award duplicate credit or erase an accepted turn-in.
+Test the pier at its generated location, including worlds where it moves to
+Reedwater Landing.
+
+### Field notes for the proposed water system
+
+<!-- water-preview -->
+#### Follow the water
+
+A break in the village pool can turn a dry walkway into a stream. Watch where the water settles. Villagers who need to reach a workshop will look for a safe way around the flooded stretch or wait for a route to open.
+
+#### Check the planting bed
+
+During Below the Waterline, look at the depth of the planting bed. If the pool has drained, repair the bank and bring water in buckets or feed the bed from a spring. Give the water time to settle before planting.
+
+#### Walk the approach
+
+For Safe Passage, follow the path all the way to the pier. In some worlds the pier stands at Reedwater Landing. Where the task calls for dry access, check the low spots along the approach after the pool has overflowed.
+
+#### Come back after repairs
+
+Talking to a resident or returning to the village will leave the water where it settled. If the shore changes again, you keep the progress you earned. A second visit to a repaired crossing cannot earn the same reward twice.
+<!-- /water-preview -->
+
 ### Daily life, furniture and carried objects
 
 Benches face adjacent tables. New sleeping porches have planks beneath the beds and a window behind each pillow. Keep the foot of each bed accessible. Sleeping residents rest their arms beside them with eyes closed. Seated residents bend their elbows toward their laps.

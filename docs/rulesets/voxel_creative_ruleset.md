@@ -8,6 +8,10 @@ and sections 0, 2 and 17–20 identify supported Quest behavior. Other design
 examples describe possible extensions. They grant no additional permissions.
 Creative and Survival share world, content and feedback registries.
 
+**Hybrid freshwater · Addendum L.** Water and Spring in §15 are planned
+palette actions. An earlier build's fluid placement rules cannot stand in for
+these two distinct actions.
+
 The Creative rules do not preserve temporary reduced worlds as a separate target. Builder worlds should use canonical presets such as `survival_terrain` and `flat_builder`. Existing working VR interaction behavior should be retained while the underlying world content migrates to the canonical rules.
 
 ---
@@ -233,7 +237,7 @@ type CreativeCatalogCategory =
 | Lighting | Glowwicks, Lanterns, Lumen Lanterns, Everlight Lanterns, Campfires, Spark Flares |
 | Stations | Build Table, Clay Kiln, Bellows Forge, Prep Board, Mend Bench |
 | Containers | Reed Basket, Storage Crate, Deep Locker, Tool Rack, Pantry Jar |
-| Fluids | Freshwater bucket, Brine bucket, optional Emberflow container if enabled |
+| Fluids | Water, Spring, Brine bucket, optional Emberflow container if enabled |
 | Utility | Wayflags, ladders, buckets, flasks, bandages |
 | World Edit | Fill tool, replace tool, copy tool, region wand, delete tool |
 
@@ -289,6 +293,7 @@ Examples:
 | `tier 5` | Ironroot tools, Deepmantle mining tools |
 | `ore` | All raw ores and resource nodes |
 | `farm` | Tiller, seeds, crops, tended soil |
+| `water` | Water (finite), Spring (steady supply) |
 
 ---
 
@@ -360,7 +365,7 @@ function getMineTimeSeconds(block, tool, player) {
 | Crafted blocks | Instant break |
 | Resource nodes | Instant break |
 | Plants | Instant break |
-| Fluids | Removed with delete action or replaced by placement |
+| Fluids | Apply the fluid edit and displacement rules in §15. |
 | Containers | Break allowed; contents behavior depends setting |
 | Worldroot | Not breakable unless admin setting is enabled |
 | Protected spawn blocks | Not breakable unless player has build permission |
@@ -425,7 +430,7 @@ else:
 | Logs/planks/stone | Can be placed on any exposed face |
 | Plants | Can ignore soil support if `freePlantPlacement` is enabled |
 | Crops | Can be placed at any growth stage from catalog presets |
-| Fluids | Place source block if fluid placement is enabled |
+| Fluids | Select Water for one finite block or Spring for a continuing supply. Follow §15. |
 | Light sources | Normal placement by default |
 | Doors/hatches | Normal placement by default |
 | Containers | Place empty unless copied from existing filled container |
@@ -442,7 +447,7 @@ allowCreativeEmberflowPlacement = false; // enable only for admins/debug
 
 ### 8.3 Replace placement
 
-When Creative player places a block into a replaceable block, the replaceable block disappears without drops.
+Ordinary replaceable blocks disappear without drops. For water, apply the displacement check in §15 before replacing anything.
 
 Replaceable blocks:
 
@@ -452,7 +457,7 @@ snowpack layer
 reedgrass
 grass-like decoration
 small plant
-fluid, only if replaceFluidWithBlock is true
+fluid, only if replaceFluidWithBlock is true and the edit satisfies §15
 ```
 
 ---
@@ -588,7 +593,9 @@ above y = 96:
 
 ## 12. World editing actions
 
-Creative mode may include special actions that operate on regions. These should be permission-gated in multiplayer.
+Creative region actions are offline only. The generic examples below are subject
+to §15. Reject a region operation that would bypass a water displacement check,
+duplicate a spring or silently erase stored water.
 
 ```ts
 type RegionSelection = {
@@ -661,7 +668,7 @@ Default paste behavior:
 | Setting | Default |
 |---|---|
 | Paste air blocks | False |
-| Paste fluids | False |
+| Paste fluids | False. Exclude water fill, bores, caps and excavation records from clipboard data. |
 | Paste containers with contents | Permission required |
 | Rotate pasted structure | Optional, 90-degree increments |
 | Mirror pasted structure | Optional |
@@ -681,8 +688,8 @@ type UndoRecord = {
 Undo rule:
 
 ```ts
-undo restores beforeBlocks exactly, including metadata
-redo restores afterBlocks exactly, including metadata
+undo restores beforeBlocks, including metadata, only after the expected-state check in §15
+redo restores afterBlocks, including metadata, under the same check
 ```
 
 ---
@@ -694,6 +701,8 @@ Creative should support a pick-block action.
 ```ts
 function pickBlock(player, targetedBlock) {
   if player.gameMode != "CREATIVE": return;
+  if targetedBlock.isSpringBore: return selectCatalogEntry("freshwater_spring");
+  if targetedBlock.isFreshwater: return selectCatalogEntry("freshwater");
   let stack = createItemStack(targetedBlock.itemId, getDefaultCreativeCount(targetedBlock.itemId));
 
   if player.input.copyMetadata:
@@ -712,7 +721,8 @@ Metadata copy examples:
 | Storage Crate | Contents only if permission allows |
 | Lumen Lantern | Permanent fixed installation |
 | Everlight Lantern | Unlimited placement and handheld use in Creative. No Survival reward credit. |
-| Water or brine | Fluid level/source state |
+| Freshwater or bore | Select Water or Spring. Do not copy live volume, cap state, origin or bore identity. |
+| Brine | Existing fluid level and source state |
 | Sign/label block, if added | Text only if permission allows |
 
 ---
@@ -742,35 +752,52 @@ if container.hasContents and player.copyMode == "WITH_CONTENTS":
 
 ## 15. Fluid rules in Creative mode
 
-Creative fluid placement should be controlled because fluids can cause large updates.
+Use the shared finite freshwater simulation from Addendum L and the
+[Survival water rules](voxel_survival_ruleset.md#54-water-and-fluids).
+Offer both palette entries in Flat Builder and Survival Terrain. Disabling
+generated fluids in Flat Builder leaves deliberate placement available.
 
-| Fluid | Creative Placement Default |
-|---|---|
-| Freshwater | Allowed |
-| Brine | Allowed |
-| Emberflow | Admin/debug only |
+| Palette entry | Default | One accepted placement |
+|---|---|---|
+| **Water** | Allowed | Add exactly one full block of finite water (`Q` units). Reject the placement if the target cannot accept the whole amount. |
+| **Spring** | Allowed | Place one steady bore at the chosen location and elevation. No auger or excavation depth is required. |
+| Brine bucket | Allowed | Keep the existing brine source rules. |
+| Emberflow | Admin/debug only | Keep the existing heat, flow and contact rules. |
 
-Fluid placement behavior:
+Use the existing `freshwater` material for Water. The `freshwater_spring`
+palette action places a bore feature with its own state. Do not allocate
+a second kind of water block.
 
-```ts
-if player places freshwater_bucket in Creative:
-    place freshwater source block
-    do not consume bucket
+**Water** can settle in a pond, spread thinly or drain over an edge. The
+catalog stays available for another placement. Supply from the first placement
+ends after the stored amount drains. A bucket’s difficulty-based capacity never
+changes this amount.
 
-if player uses empty_bucket on fluid in Creative:
-    remove fluid source if deleteFluidWithBucket is true
-    selected bucket becomes matching fluid bucket
-```
+**Spring** uses the same per-bore supply, blockage and cap behavior as Survival.
+Edge-adjacent bores at the same height add supply independently. A second
+placement on the same bore cannot double it. Capping pauses one bore. Removing
+a Spring ends that supply. Either action leaves previously released water free
+to settle. A narrow outlet can restrict discharge even when both bores are open.
 
-Recommended safeguards:
+**Protect the volume.** Use the normal authority, reach, bounds, collision and
+permission checks for every edit. A solid can replace water only if the full
+displaced volume has a valid destination. Otherwise refuse the edit. Treat a
+deliberate Creative deletion of water as an explicit removal of the selected
+amount. Show the affected quantity before accepting it. Selecting Water never
+copies a reservoir or creates a hidden source. Keep the tagged ocean boundary
+separate from these actions. A real bucket transfer follows Survival §9.7.
 
-| Setting | Default |
-|---|---|
-| Max fluid updates per tick | 4096 |
-| Allow infinite fluid spread | True for normal fluid rules |
-| Allow emberflow placement | False |
-| Allow replace fluid with block | True |
-| Allow delete fluid by clicking | True |
+**Replay only safe edits.** Before undo or redo, compare the expected block,
+water fill and bore state for the complete affected set. Reject stale actions,
+including a Water placement whose fill has since moved. Never restore an old
+pool by copying a stale region or rewind downstream simulation when removing
+a Spring. Record the change once, after acceptance. A refused edit changes
+neither history nor the world.
+
+Keep the existing 4,096 fluid-update ceiling as a starting work budget per
+tick. Carry excess work forward. Never truncate a spill or discard volume
+to meet the budget. Check a high waterfall twice in the same terrain, once
+with Water and once with Spring. Only the Spring sustains it.
 
 ---
 
@@ -822,6 +849,7 @@ offline only. A dedicated guest receives no administrative controls.
 | Entry | Result |
 |---|---|
 | Wrist or Menu → Blocks | Select a category or search across categories. A press cannot transfer to a different block when the page changes. |
+| Blocks → Fluids | Show Water as one finite block and Spring as a steady supply. Distinguish open, obstructed and capped bores. |
 | Tools → Pick | Trigger on an eligible block to hold that type. |
 | Tools → Select region | Choose the first and opposite corner with either hand. Show the current corner and the resulting bounds. |
 | Fill and Replace | Use the selected block. Identify both materials before confirming replacement. |
@@ -842,8 +870,9 @@ specification describe additional capabilities and do not add controls to Quest.
 
 ## 20. Save data rules
 
-The world manifest carries the mode and preset in the
-[version 1 save format](voxel_save_versioning_schema.md).
+The [world manifest](voxel_save_versioning_schema.md) carries the mode and preset.
+Save finite fill, drained cells, bore positions and caps independently of the
+catalog. Require a compatible water revision before opening or joining a world.
 Preserve transferable block state in regions. Clipboard operations exclude
 inventory contents, ownership and unique identities. Undo and redo compare
 both the block ID and state before changing a cell.
@@ -898,6 +927,7 @@ both the block ID and state before changing a cell.
   },
   "fluids": {
     "allowFreshwaterPlacement": true,
+    "allowSpringPlacement": true,
     "allowBrinePlacement": true,
     "allowEmberflowPlacement": false,
     "maxFluidUpdatesPerTick": 4096
@@ -947,6 +977,6 @@ Copy/paste
 Undo/redo
 Creative world presets
 Permission-gated multiplayer Creative roles
-Fluid placement safeguards
+Water and Spring placement, cap, displacement and undo safeguards
 Container copy permissions
 ```

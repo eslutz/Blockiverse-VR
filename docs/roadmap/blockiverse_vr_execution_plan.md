@@ -63,6 +63,28 @@ Backward compatibility is handled by save migrations, not by preserving temporar
 
 ---
 
+### Hybrid freshwater work under Addendum L
+
+Follow the [architecture plan](../architecture/Blockiverse_Architecture_Plan.md) and [Addendum L on hybrid water](../architecture/Blockiverse_Architecture_Addendum_L_Hybrid_Water.md) for the rollout below.
+
+This is a proposed change spanning the existing phases. Keep the current
+Quest-first order. Use the [Survival](../rulesets/voxel_survival_ruleset.md)
+and [Creative](../rulesets/voxel_creative_ruleset.md) water contracts and the
+[water compatibility rules](../rulesets/voxel_save_versioning_schema.md).
+
+| Work | Completion evidence |
+| --- | --- |
+| 1. Establish a repeatable baseline | Build a hand-authored spring valley and a village pool with a low bank and higher sill. Record the old eight-block limit and inspect geometry before changing flow. |
+| 2. Validate the shared simulation | Trial integer fill on the synchronized tick. Compare one and two bores, narrow and wide openings, a blocked outlet, partial fills, thin sheets, closed boundaries and a long channel. Balance every unit. Keep bore output and transfer limits adjustable during testing. |
+| 3. Give players control | Test the reusable Well Auger, two preliminary cuts and third-block drilling on natural and built terrain. Test all three bucket capacities, partial pours, caps and separate Creative Water and Spring entries. Verify safe displacement and undo. |
+| 4. Preserve the result | Check changed dry cells, frozen reserves, excavation state, caps, pending work, inventory and fill through save, unload, rejoin and replay. Reject incompatible versions without changing the original. Test conversion only on a copy. |
+| 5. Verify the experience | Compare waterline, contact, breath, effects, wildlife, planting and guest views. Profile active and settled areas on Quest 3 and 3S. Preserve the swimming test hold in Addendum H. Regenerate the Field Guide after tool and recipe choices are finalized. |
+
+Run simulation, serialization and authority tests automatically. Retain
+manual checks for VR interaction and comfort. Confirm all four Addendum L
+scenarios before expanding scope. Do not treat the proposed precision or
+outlet rates as release settings until the measurements support them.
+
 ## 2. Product target
 
 ### Platform

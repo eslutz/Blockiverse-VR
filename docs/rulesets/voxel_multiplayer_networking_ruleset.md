@@ -6,6 +6,8 @@
 **Engine/runtime target:** Unity 6, C#, URP, OpenXR, Meta XR SDK, Netcode for GameObjects, Unity Transport
 **Primary multiplayer scope:** Local LAN co-op and self-hosted dedicated servers; paid hosted worlds later
 
+> **Addendum L · Proposed hybrid freshwater amendment.** The existing wire sizes and protocol 14 describe the baseline. Hybrid water requires coordinated changes to admission, world snapshots, simulation and inventories. Use the same water rules for solo authority, LAN hosts and private dedicated servers.
+
 > **Amendment 2026-08-21 — dedicated server mode.** This ruleset originally described two session
 > modes (host and client) on a LAN. It now also covers a **self-hosted dedicated server**: a headless
 > process that owns the authoritative world with no local player. See
@@ -337,6 +339,16 @@ enum ChunkAuthorityRole {
 | Publish fallback avatar pose | Owner only | Owner only |
 | Play local audio/VFX | Yes | Yes |
 
+### Hybrid freshwater authority
+
+The host owns bucket transfers, spring creation, cap changes, persisted excavation and world edits affecting water. Keep the synced world tick and the simulation split in [ADR 0013](https://github.com/eslutz/Blockiverse-VR/blob/e9bc4b76da85b8edde80b194a2f31b5c8251ee71/docs/adr/0013-streamed-worlds.md#L49).
+
+- **Core.** Peers advance the same integer updates from the same committed inputs, tick and work order. Stamp accepted changes with the effective simulation step and sequence. Apply them once at that boundary. Corrections replace the affected state and pending work. Never add a second spring discharge to a step already simulated.
+- **Frontier.** Only the host advances water there. Replicate authoritative results, including changes to fill with unchanged block IDs. Cache unloaded column changes for adoption before use. The host retains suspended work without catch-up flow.
+- **Boundaries.** Ordinary active chunk edges pass water exactly once per transfer. The core/frontier `SimSees` seam, unloaded neighbors and world limits have zero flux. Resume eligible work when a neighbor loads. Tagged legacy ocean cells cannot passively fill or drain finite pools. Keep explicit ocean bucket exchanges separate. Preserve brine and Emberflow rules.
+
+Local rendering distance, wave motion and frame rate have no authority over stored volume. Read wading, eye level, breath, targeting and underwater effects from the same committed partial-cell surface. Retain the established local comfort and profile rules for locomotion and needs.
+
 ### Single-player rule
 
 Single-player should use the same validation path as the host path:
@@ -351,7 +363,7 @@ This prevents single-player logic from diverging from multiplayer host validatio
 
 ## 5. Connection handshake
 
-The join payload travels in Netcode's connection-approval data and is validated by the host
+The baseline join payload travels in Netcode's connection-approval data and is validated by the host
 before the client is admitted. It is a separator-delimited body plus an HMAC-SHA256 signature
 keyed on the session join code:
 
@@ -377,6 +389,10 @@ generic "malformed"), then the signature, and only then the content fields. An u
 wrongly-signed payload never produces a specific mismatch reason — it is not trustworthy enough
 to report one from.
 
+### Hybrid admission
+
+When adopting Addendum L, revise the required protocol on client and server together. Include `waterRulesId` and `unitsPerCell` in the validated approval data. Match the [save contract](voxel_save_versioning_schema.md) and shared rules for integer precision, ocean tagging, bore output, transfer order, step budgets and boundary behavior. Reject older protocol layouts or mismatched rules before world transfer, even if both advertise alpha save schema 1. Do not silently fall back to source blocks. Keep normal registry and version checks.
+
 ### Handshake validation
 
 Rejection reasons are the names of `BlockiverseJoinRejectionReason`. The host returns the name as
@@ -386,7 +402,7 @@ multiplayer session menu maps it to player-facing text.
 | Condition | Result |
 |---|---|
 | Session already full | Reject with `SessionFull`. |
-| Protocol version mismatch | Reject with `ProtocolMismatch`. |
+| Protocol version or required hybrid water rules mismatch | Reject with `ProtocolMismatch`. |
 | Malformed, over-long, or wrongly-signed payload | Reject with `InvalidJoinPayload`. |
 | Game version mismatch | Reject with `GameVersionMismatch`. |
 | World save schema mismatch | Reject with `UnsupportedWorldVersion`. |
@@ -459,7 +475,7 @@ Canonical world presets:
 
 ### Host world metadata (wire header)
 
-The fixed 108-byte header includes the world's `spawnPosition`, a `snapshotId`, the
+The baseline fixed 108-byte header includes the world's `spawnPosition`, a `snapshotId`, the
 `batchCount` and a separate `gameMode` (0 Creative, 1 Survival). A preset supplies terrain.
 Only the accepted generation sets the guest's mode, so a cancelled or stale generation
 cannot change permissions. Reject unsupported modes and headers of the wrong length.
@@ -478,6 +494,19 @@ accelerated tick contributes one quarter of ordinary hunger and thirst.
 The reliable rest sequence governs sleep ticks while periodic clock corrections
 wait. Guest inventory changes continue to require host acknowledgement.
 
+### Hybrid checkpoint and ordered changes
+
+Capture one completed tick and one world sequence. Extend the header with the water rules, integer units per cell (Q), water record counts and the relevant water work position. Carry world difficulty with the same snapshot. Recalculate writer capacities and bounds when changing any wire layout. Never infer hybrid support from the legacy header length.
+
+Include these records with the block baseline and simulation markers.
+
+- Sparse finite fill changes, including explicit zeroes over generated freshwater, frozen reserves and non-regenerable boundary changes.
+- Individual `freshwater_spring` positions and cap states, valid excavation anchors and progress. Derive same-height edge-connected groups from the bores.
+- Scheduled core water work and ordering needed to produce the same next step. Frontier work stays on the host and is saved there. Guests receive the resulting frontier state.
+- Exact per-vessel amounts and revisions through the existing private inventory, visible container, station and ground-item channels. Keep other players’ private inventories out of world batches.
+
+Stage all required records under the same snapshot ID and verify counts, bounds, uniqueness and complete batch coverage. Never apply a partial water checkpoint or start a spring while waiting for missing data. Apply later changes once in order at their effective ticks. If a guest has advanced past a required edit and cannot reproduce the committed order, suspend dependent actions and request §7.5 resynchronization. Do the same on a sequence gap or confirmed divergence. Never replay old player commands during recovery.
+
 ### Late-join snapshot
 
 The changed-block set is **batched**. A single message carrying every changed block exceeds Unity
@@ -490,6 +519,7 @@ not an optimization.
 |---|---:|
 | Blocks per batch | 200 × 20 bytes |
 | Simulation records per batch | 125 × 32 bytes for saplings, wild plants or harvested berries |
+| Hybrid water records | Batch by actual encoded size under the existing 4,000-byte record payload budget. Include water batches in the common frame budget. |
 | Delivery | Reliable fragmented sequenced, so the header always precedes its batches |
 | Superseded snapshots | Batches whose `snapshotId` does not match the pending snapshot are discarded |
 | Warning threshold | Log when the changed-block set exceeds 10,000 |
@@ -497,13 +527,13 @@ not an optimization.
 When a client connects after the host already has changed blocks:
 
 1. Host freezes each changed cell and each cell carrying non-default state exactly once. A replanted leaf that matches the original block still needs its persistent flag. Host allocates a `snapshotId` and sends the world snapshot header with the resulting `batchCount`.
-2. The host sends batches of block IDs and state, followed by marker batches. Their combined total is `batchCount`. Both use the same snapshot ID, contiguous indices and eight-batch frame budget. Each marker gives its kind, position, elapsed ticks or deadline, validated registry ID and remaining attempts. The host sends no player data on this channel.
+2. The host sends batches of block IDs and state, simulation markers and any required water records. Their combined total is `batchCount`. All share the same snapshot ID, contiguous indices and eight-batch frame budget. Each marker gives its kind, position, elapsed ticks or deadline, validated registry ID and remaining attempts. The host sends no player data on this channel.
 3. Client starts regenerating the world from the header on a background task, and accumulates
    batches as they arrive — generation and transfer overlap.
 4. Client applies changed blocks after generation finishes and every batch arrives.
    Each frontier cell must be tracked for regeneration. This includes both cells of a bed
    independently, even when the edit began in the core. Core edits can be applied untracked.
-5. Replace all growth and regrowth queues with captured progress, including empty queues. Restore weather and the clock. Cell state carries spent flare fuel. The fluid simulation resumes at the captured tick.
+5. Replace all growth and regrowth queues with captured progress, including empty queues. Restore weather and the clock. Cell state carries spent flare fuel. Restore all water state and the correct next work before resuming from the captured tick. A frozen clock adds no missed spring output.
 6. Apply newer environment corrections and replay buffered deltas after the snapshot sequence.
    A forward correction advances simulation by the missing ticks. A peer running ahead waits for
    the host. A frozen host cannot catch up, so a peer with a lead requests an authoritative
@@ -537,7 +567,7 @@ and never waits for this step.
 | `Blockiverse.ChunkAuthority.MutationRequest` | Client → Host | Reliable sequenced | Request a block edit. |
 | `Blockiverse.ChunkAuthority.MutationDelta` | Host → Clients | Reliable sequenced | Broadcast accepted authoritative edit. |
 | `Blockiverse.ChunkAuthority.ChunkSnapshot` | Host → Client | Reliable fragmented sequenced | Late-join world header, including batch count. |
-| `Blockiverse.ChunkAuthority.ChunkSnapshotBatch` | Host → Client | Reliable fragmented sequenced | One bounded batch of changed blocks. |
+| `Blockiverse.ChunkAuthority.ChunkSnapshotBatch` | Host → Client | Reliable fragmented sequenced | One bounded batch of changed blocks, markers or hybrid water records. |
 | `Blockiverse.ChunkAuthority.MutationResult` | Host → Client | Reliable sequenced | Report rejection or correction. |
 | `Blockiverse.ChunkAuthority.EnvironmentSnapshot` | Host → Client(s) | Reliable sequenced | Weather state/RNG and world time. |
 | `Blockiverse.ChunkAuthority.ResyncRequest` | Client → Host | Reliable fragmented sequenced | Ask for a fresh world snapshot after a sequence gap or repeated timeouts. |
@@ -592,6 +622,10 @@ function SubmitMutation(position, newBlock): MutationResult {
 | Block is outside the requesting player's reach | `OutOfReach` |
 | Client already has the maximum unanswered requests in flight | `PendingRequestLimitReached` (rejected locally, never sent) |
 
+### Water-affecting edits
+
+Validate the expected water revision as well as the block. A bank excavation, new obstruction, frozen reserve or cap change can affect multiple records. Commit the accepted world changes, affected work and any item transfer as one transaction. Send ordered groups tied to the same effective tick and sequence. Stage bounded fragments before publishing a group. Pair private inventory results by transaction and revision. Never expose a spendable stale vessel alongside a committed world transfer. A block-ID-only delta is insufficient for these operations.
+
 ### Accepted mutation delta payload
 
 ```json
@@ -611,6 +645,8 @@ function SubmitMutation(position, newBlock): MutationResult {
 ```
 
 ### Client delta application
+
+The following simple case is for a standalone block edit. Water groups require the complete transaction above.
 
 ```ts
 function ApplyDelta(delta): DeltaApplyState {
@@ -720,6 +756,7 @@ inventory, consumption and vitals. The world mode applies to everyone. See the [
 | Action | Host | Client |
 |---|---|---|
 | Place selected block | Validate and commit directly. | Send mutation request to host. |
+| Water or Spring | Check Creative rights and space. Water adds exactly Q finite units where legal. Spring installs one bore without a depth check. | Request the selected action and target. No local discharge or speculative inventory change. |
 | Break block | Validate and commit directly. | Send mutation request with `newBlockId = Air`. |
 | Undo or redo | Check current block, permissions and occupied cells. | Submit a validated single-block request and advance history only on acceptance. |
 | Panel input | Keep local UI controls from also issuing world requests. | Apply the same local gate. The host still validates any command it receives. |
@@ -737,6 +774,8 @@ canPlacePreview =
   world.GetBlock(position) == Air &&
   !IntersectsPlayerBounds(position)
 ```
+
+For Water, Spring and cap changes, use the corresponding fluid admission checks from [Creative §15](voxel_creative_ruleset.md) instead of the simple air-only preview. Never restore a stale water snapshot to undo a placement after the water has moved.
 
 A client preview result is not authoritative and must not create a real block until the host delta
 arrives. Speculative predicted edits are deferred — see §7.5.
@@ -809,6 +848,15 @@ commands without renumbering existing ones and update both game and server toget
 | Shared crate | Host owns shared crate inventory; canonical slot count comes from container rules. |
 | Client snapshots | Clients replace local inventory/crate views from host snapshots. |
 | Command result | Clients clear pending request when matching result is received. |
+
+### Freshwater commands
+
+Send intent, target, observed state, request ID and the relevant hand, slot and inventory revision. The authority checks reach, mode, current terrain, actual tool or vessel and legal target. Never trust a client-supplied fill amount, depth, cap state or emission rate.
+
+- Record the exposed top block T when the first ordinary removal is accepted. For a bore, validate the reusable `well_auger` and the column’s recorded excavation of T and T−1. Reject a rebuilt column, solid refill, changed floor or inaccessible T−2 target. Install the feature once and retire the dig record. Validate each adjacent bore and each cap independently.
+- For a scoop or pour, compute accepted units from the actual water available and available destination capacity. A full bucket holds 4Q, Q or Q/4 on Easy, Normal or Hard. Partial fills retain their exact units in every stack transfer. Taking water leaves the bore intact. Never alter bore rate for difficulty. Validate direct drinking and purification against the same water records. Commit the withdrawal and benefit together.
+- A bucket explicitly targeting a tagged ocean can import or return measured contents while the ocean level stays fixed. Validate that boundary at the authority. Never automatically export an inland spill or a bucket remainder.
+- Serialize competing actions. A rejected or stale request moves no water. A duplicate never spends a bucket or creates a second bore. Return current world and private inventory revisions on correction.
 
 ### Swing mining
 
@@ -1062,6 +1110,7 @@ height
 depth
 chunkSize
 seed
+waterRulesId, unitsPerCell and persisted world difficulty for hybrid worlds
 ```
 
 Recommended future additions:
@@ -1095,6 +1144,8 @@ If Blockiverse later adds in-app voice, this document must be updated before imp
 ## 14. Bandwidth and rate limits
 
 ### Current application-payload estimates
+
+These are baseline estimates. For hybrid worlds, measure a sustained spill beyond eight cells and a late join during a spring-fed breach. Include queue depth, snapshot bytes, frame pacing, correction rate and actual changed cells per tick. Bound transmission work without dropping committed transfers. Do not send every unchanged cell or treat simulation updates as extra player requests.
 
 | Message | Current Writer Capacity |
 |---|---:|
@@ -1130,7 +1181,7 @@ These estimates exclude Netcode headers, Unity Transport headers, retransmits, c
 | Client resync requests served by the host | 2 per 10 s/client — a resync re-sends the whole world |
 | Held-trigger repeat edits | 10 accepted edits/sec/client default (client-side input pacing) |
 | Batch world edit | Host-only; max 512 blocks per command for the initial LAN release |
-| Late-join snapshot | 200 blocks or 125 markers per batch. Warn above 10,000 changed blocks. |
+| Late-join snapshot | 200 blocks, 125 markers or a bounded batch of water records. Warn above 10,000 changed blocks. |
 | Pending commands | Max 64 pending per client for block edits and for survival commands (§7.5) |
 
 The host limiter counts *requests received*, which is deliberately above the ~20 edits/sec a
@@ -1143,6 +1194,7 @@ held-trigger building is paced client-side and never reaches it.
 |---|---|
 | Block mutation requests | Reliable sequenced |
 | Block mutation deltas | Reliable sequenced |
+| Hybrid water changes | Reliable sequenced groups with complete bounded batches for larger updates. |
 | Snapshot data | Reliable fragmented sequenced, batched under the transport payload ceiling (§2, §6) |
 | Survival commands | Reliable sequenced |
 | Inventory snapshots | Reliable fragmented sequenced |
@@ -1418,7 +1470,7 @@ this change. Activation requires the roadmap, privacy and two-device gates in th
 | Block mutation authority | Host accepts valid edits, rejects invalid/stale edits, clients cannot commit directly. |
 | Chunk delta log | Sequence IDs are nonzero, increasing, replayable, and wrap safely. |
 | Join handshake | Payload carries the compatibility fields; each mismatch yields its own rejection reason; an unsigned payload never yields a specific one. |
-| Snapshot batching | Header round-trips `snapshotId`/`batchCount`; a batch stays under the transport payload ceiling; a header claiming more batches than blocks is refused. |
+| Snapshot batching | Header round-trips `snapshotId`/`batchCount`; a batch stays under the transport payload ceiling; reject counts inconsistent with the complete set of block, marker and water records. |
 | Avatar pose wire format | Compressed pose round-trips within visual tolerance; stale sequences are dropped; comparison survives the counter wrap. |
 | LAN discovery beacon | Round-trips session details; rejects wrong join code, tampered payload, oversized payload, and missing source address; host names are sanitized. |
 | Survival commands | Harvest/craft/crate commands are validated and do not duplicate on repeated request ID. |
@@ -1430,6 +1482,9 @@ this change. Activation requires the roadmap, privacy and two-device gates in th
 
 | Test Area | Required Assertions |
 |---|---|
+| Village pool and spring valley | Breach and cap during late join. Compare total fill, per-cell state and the next discharge tick, including a dry override, an ordinary chunk edge and a closed core/frontier seam. |
+| Competing transfers | Two clients scoop the last units. Duplicate, delay and reorder requests. Account for every unit in the world and buckets after rejoin at each difficulty. |
+| Creative waterfall | Distinguish a one-block Water placement from a permanent Spring. Reconnect during draining and confirm no replicated source appears. |
 | Host/client lifecycle | Host starts, client joins, both stop cleanly. |
 | Client block edit | Client request is host-validated and converges on host/client. |
 | Host block edit | Host edit broadcasts to connected clients. |
@@ -1481,6 +1536,8 @@ Host mutation request handler
 Host chunk delta broadcaster
 Client ordered delta applier
 Late-join snapshot sender/applier (batched)
+Required hybrid rules verification and complete water checkpoint
+Atomic bucket changes and authoritative bore validation
 Client resync request/serve path
 LAN discovery beacon + session list
 Survival command request/result protocol

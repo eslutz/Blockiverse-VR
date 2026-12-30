@@ -1,6 +1,10 @@
 # Voxel World Environment Effects Ruleset
 
 Version: 1.0
+**Proposed revision · Addendum L — Hybrid water.** Finite freshwater and
+player-built springs use the shared simulation. The following changes describe
+the target behavior and require validation on the intended Quest build.
+
 Companion documents: `voxel_survival_ruleset.md`, `voxel_creative_ruleset.md`, `voxel_structure_generation_ruleset.md`, `voxel_biome_vegetation_ruleset.md`, `voxel_save_versioning_schema.md`, `voxel_multiplayer_networking_ruleset.md`, and `voxel_audio_vfx_ruleset.md`
 
 This document defines the world environment systems: day/night cycle, lighting, cloud coverage, rain, thunderstorms and lightning, fog, and snow. Rules are written so they can be converted directly into game logic.
@@ -350,6 +354,7 @@ the main-thread chunk rebuild was measured as too expensive.
 **Fails safe:** with the shadow keyword stripped from a build, every light reports no owned slice
 and G gates everything — the same behavior every emitter had before this model existed.
 
+Use the undisplaced surface in §19.4 for contact, including a shallow sheet.
 A held Glowwick goes out when its tip enters fluid. The wet wrapping darkens
 on each player's model independently, even when another player owns the
 moving light. Lift the wick 6 cm clear to relight it. This margin keeps
@@ -371,7 +376,9 @@ the lower of the previous and current opaque tops. Extend that range by
 the upward and horizontal sky probes and the interior face search. Emitters
 need a separate volume for diagonal shadows, including changes above the
 edited block. Recheck water walls across a horizontal and vertical chunk
-boundary when the lower fluid family changes.
+boundary when either fluid family or fill changes. Coalesce repeated edits
+within a simulation step. A change from wet to dry must also clear waterline
+data on neighboring solids and refresh affected lighting and fixture states.
 
 ---
 
@@ -860,9 +867,14 @@ wisps in exposed foggy conditions. Reduced Particles removes the wisps.
 | Campfire | 10% chance every 5 seconds to extinguish if exposed and intensity > 0.5 |
 | Glowwick | No effect unless block becomes waterlogged |
 | Emberflow | Rain over an exposed surface produces steam. Only the fluid reaction with adjacent freshwater can convert a source to black basalt. |
-| Exposed cauldron/jar block, if added | Fills slowly with freshwater |
+| Rain on open water or a vessel | Presentation only. No stored freshwater enters the simulation. |
 | Loose snow | Rain increases melt rate if temperature > 0 |
 | Player | Optional wetness status if survival temperature system is enabled |
+
+Rain, splash particles and melting snow add no units to basins, bores or
+buckets under Addendum L. Soil moisture remains a separate growing condition.
+It neither drains the pool nor replenishes a spring. Test for actual liquid
+when checking nearby water. A dry bore or a cosmetic ripple cannot irrigate.
 
 ### 9.4 Soil moisture
 
@@ -1301,14 +1313,18 @@ Optional survival effects:
 
 ## 13. Ice and freezing rules
 
-Freshwater can freeze in cold conditions. Brine freezes only in extreme cold.
+For finite freshwater, only a full, settled exposed cell can freeze. A partial
+sheet cannot turn into a solid block and thaw into more water. Keep the tagged
+legacy ocean outside this finite conversion. Preserve the brine rule and the
+separate Emberflow reaction. Neither may produce a freshwater reserve.
 
 ```ts
 canFreezeWater(pos) =
-    blockAt(pos).id == "freshwater"
+    isFiniteFreshwater(pos)
+    and fillUnits(pos) == Q
+    and isSettled(pos)
     and hasOpenSky(pos)
     and currentTemperatureC <= -4
-    and fluidIsStillSource(pos)
 ```
 
 Brine rule:
@@ -1321,20 +1337,30 @@ canFreezeBrine(pos) =
     and fluidIsStillSource(pos)
 ```
 
-Freeze update every 120 seconds:
+Evaluate every 120 seconds on the synchronized simulation clock. Use the
+world's deterministic weather rolls. Test settled state after committed
+transfers. A cell awaiting hydraulic work is ineligible.
 
 ```ts
-if canFreezeWater(pos) and random() < 0.25:
-    setBlock(pos, "frostglass")
+if canFreezeWater(pos) and freezeRoll(pos, tick) < 0.25:
+    freezeFiniteCell(pos, Q)
+
+if hasFrozenFreshwaterReserve(pos) and currentTemperatureC > 4 and visibleLight >= 12:
+    if thawRoll(pos, tick) < 0.15:
+        thawFiniteCell(pos, Q)
 ```
 
-Thaw rule:
+Freeze replaces exactly `Q` liquid units with frostglass holding that reserve
+at the same position. Thaw releases exactly `Q` there and clears the reserve.
+Commit each change atomically, wake affected flow work and preserve bore and
+cap metadata independently. An obstructed bore pauses without accruing output.
 
-```ts
-if blockAt(pos).id == "frostglass" and currentTemperatureC > 4 and visibleLight >= 12:
-    if random() < 0.15 per 120-second update:
-        setBlock(pos, "freshwater")
-```
+Mining this ice consumes the reserve once as an explicit conversion to the
+ordinary harvest result, even if the drop roll yields nothing. Never issue
+both a drop and a thaw refund. Ordinary generated or player-placed frostglass
+carries no reserve and cannot create freshwater. Reject a stale thaw or harvest
+after a competing edit. Persist the tagged reserve through unload, reload and
+resynchronization. Rendering or replaying the visual change has no effect.
 
 ---
 
@@ -1439,7 +1465,7 @@ Use staggered updates to avoid per-tick cost.
 | Soil moisture | Every 1200 ticks | Loaded chunks only |
 | Snow accumulation | Every 1200 ticks | Loaded exposed columns only |
 | Snow melt | Every 1200 ticks | Loaded exposed columns only |
-| Ice freeze/thaw | Every 2400 ticks | Loaded exposed fluid columns only |
+| Ice freeze/thaw | Every 2400 ticks | Loaded exposed liquid and tagged frozen columns under §13 |
 | Lightning check | Every 100 ticks during thunderstorm | Climate region |
 | Fog smoothing | Every tick | Climate region/rendering |
 
@@ -1468,7 +1494,7 @@ Update cache when:
 
 ```txt
 A block is placed or removed in the column
-A fluid source is placed or removed in the column
+A fluid fill, family, frozen reserve, spring outlet or cap changes in the column
 A tree grows or is removed
 Terrain generation completes
 A world edit operation modifies the column
@@ -1541,16 +1567,40 @@ scales to 65% under leaves or glass, 42% under roofs, 24% at cave mouths and
 
 ### 19.4 Water surface rendering
 
-The simulation shares its sparse flow levels with the mesher. Each flow corner
-uses the strongest adjacent feed at that grid point, even across chunk boundaries.
-Sources, columns and mixed-family contacts keep a full edge. Other corners taper
-toward the bank. Changes in level refresh the mesh even if a cell keeps its ID.
-The same triangles drive immersion, heat contact, ripple height and teleports.
+**One physical waterline.** Let `Q` be the ruleset’s integer units per full
+cell. Sixteen is a trial resolution. For an exposed finite cell with bottom
+elevation `y` and committed fill `f` in `1..Q`, use `y + f / Q` in block units.
+Zero is dry. A full cell below a continuous stack contributes its full depth
+without an interior top face. A bore supplies units only when it discharges.
+Its existence never implies a full water cell.
+
+Use that same surface for the two undisplaced top triangles, immersion at
+feet, torso and eyes, breath, held-item contact, teleport validation,
+underwater lighting, fog, splash positions and the waterline on adjacent
+solids. Preserve the Survival eye transition band. A downward wave never
+moves the player, changes breath or turns a dry tile into a valid landing.
+
+At a shared edge, cull the overlapping interval and emit only the exposed
+difference. Equal-height surfaces meet continuously, including at a chunk
+boundary or a freshwater/brine contact. Do not raise a low cell to the
+strongest neighboring feed, smooth away a real step, or draw water through
+a solid. Preserve the legacy ocean, brine and Emberflow surface rules and
+hydraulic boundaries. Geometric contact grants no transfer permission.
+Tagged legacy ocean cells remain fixed with no passive exchange across a
+finite boundary. Keep brine distinct and preserve Emberflow reactions.
+
+Invalidate both sides of an affected edge on a committed fill change, even
+if the block ID stays the same. Keep local queries independent of whether
+a neighboring mesh has finished rebuilding. A shallow layer can lose
+decorative highlights or fade visually. Keep its units, wet footprint,
+target feedback and gameplay effects until the simulation moves it.
 
 The material scrolls the current within the padded atlas tile. Freshwater uses
 broken blue highlights, brine uses longer teal strokes and Emberflow moves a
 slower pattern of dark crust and glowing seams. Each family still uses one
-source tile and one colour sample. The mesh and gameplay work with custom packs.
+base tile and one colour sample. The existing pack term “source tile” identifies
+the artwork. Stored, poured and spring-fed freshwater all use the same tile.
+No new flow texture or per-fill material is required.
 
 Water is transparent and wave-animated. Folded from the retired water-surface-rendering ADR
 (2026-08-20, PR #328); where a decision went against the obvious answer, the reason is recorded so
@@ -1569,6 +1619,9 @@ it is not "fixed" later.
   crack. The surface mask marks emitted `+Y` faces, plus the foot of a side wall standing on a
   lower same-family surface — without that exception the wave opens a ~5 cm see-through slit under
   every flowing-water step. Wave normal and highlight are gated on the baked normal facing up.
+  Limit visual displacement to the available local thickness. Reuse the same
+  offset at touching edges and the foot of each step so shallow cells cannot
+  expose the bottom or open a seam between families or chunks.
 - **Depth-primed transparency: exactly one blended layer per pixel.** A `ColorMask 0`
   `WaterDepthPrime` pass at queue `Transparent − 1` (with `Offset 1, 1`) claims each pixel for the
   nearest water fragment; the shading pass blends at `Transparent` with `ZTest LEqual`. Both passes
@@ -1612,7 +1665,10 @@ type SavedEnvironmentData = {
 };
 ```
 
-Snow depth, soil moisture, and wetness are block or chunk data.
+Snow depth, soil moisture, and wetness are block or chunk data. The shared
+save schema owns finite fill, frozen reserves, spring and cap state and
+pending simulation work. Never reconstruct volume from wetness, fog,
+surface animation or neighboring blocks.
 
 ```ts
 type SavedChunkEnvironmentData = {
@@ -1693,7 +1749,9 @@ one nearest campfire within 10 m, one Glowwick or Spark Flare within 4 m and
 one molten surface within 8 m. Keep the spatial anchors in world space as the
 player turns and moves. Campfires have smoke and embers. Reduced Particles
 keeps small flames, lowers their rate and removes smoke, sparks and steam.
-Check fed columns within seven metres of the viewer. Each exposed landing
+Within seven metres of the viewer, use committed downward transfers for
+finite freshwater and the existing fed columns for other liquids. A spring
+with no outlet and a stationary wet wall are silent. Each exposed landing
 edge emits freshwater or brine spray, or hot Emberflow flecks. Skip shared
 edges, walls, unsupported film and open drops. Use foam and ripples only
 where the stream strikes a wet surface. Limit each burst to eight edges
@@ -1707,6 +1765,9 @@ Emberflow pop and its short spark burst share a position and frame. Still
 molten surfaces pop more quietly and less often. Use the Weather volume
 for both loops and the pops. Reduced Particles leaves their audio intact.
 Pause, submersion and leaving the world stop the local impact effects.
+After a cap or breach repair, continue fall effects only while the remaining
+water reaches the landing. Retire them when transfer stops. Rain and player
+contacts can still make rings on a settled pool.
 
 Rain rings inherit the actual surface height, fluid tint and local sky exposure.
 Skip dry, roofed or molten impacts. Keep at most two overlapping rain rings
@@ -1743,6 +1804,20 @@ Environment simulation should raise state changes and impact events; presentatio
 Multiplayer rule: the host owns environment state and lightning/block transformation results. Clients may render local precipitation particles from synced environment state, but block changes caused by weather must arrive as authoritative world deltas.
 
 ---
+
+### 22.1 Hybrid water checks
+
+- Breach the village pool across a chunk edge. Compare the falling surface,
+  exposed walls, dry bank, submerged view and splash heights after each step.
+- Repeat with one and two open bores, a narrow outlet and then a wider one.
+  Cap each bore separately. Inspect the final still surface with waves on and
+  off. Quality settings must preserve all fill and immersion decisions.
+- Compare a one-unit sheet, a full cell, a layered stack and an equal-height
+  brine boundary from above and below. Check that settled thin water survives
+  reload and that an edited bank cannot reveal an internal water curtain.
+- Freeze, reload and thaw a full cell. Repeat with mining before thaw. Check
+  total liquid plus reserved volume, accounting for explicit conversion only.
+  Attempt the same freeze on a partial cell and verify that its fill survives.
 
 ## 23. Minimal implementation checklist
 

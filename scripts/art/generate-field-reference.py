@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from field_print import (
+    water_preview,
     BODY,
     BOLD,
     BRASS,
@@ -110,7 +111,7 @@ def paginate():
 
 BOOK, CONTENTS, DEST, INDEX = paginate()
 INDEX_PAGES = list(group(sorted(INDEX), 66))
-TOTAL = len(BOOK) + 1 + len(INDEX_PAGES)
+TOTAL = len(BOOK) + 1 + len(INDEX_PAGES) + 1  # Final design preview
 
 
 def icon(key, x, y, w):
@@ -488,6 +489,9 @@ def render(path):
         )
         index_page(names)
         c.showPage()
+    page_header(TOTAL, "Water in motion", 1, 1, "PREVIEW")
+    water_preview("voxel_survival_ruleset.md")
+    c.showPage()
     c.save()
     print(f"{len(DEST)} entries and {TOTAL} pages in {path}")
 

@@ -33,6 +33,25 @@ occupancy and block state before publishing an edit. The client keeps a
 refused undo available. See [networking](../rulesets/voxel_multiplayer_networking_ruleset.md)
 for snapshot order and replay handling.
 
+## Proposed freshwater actions · Addendum L
+
+The table above describes the integration candidate. A hybrid-water build
+requires a compatible rules and protocol revision before any of the following
+actions can be exchanged.
+
+| Action | Who can request it | Required authority check |
+| --- | --- | --- |
+| Dig and auger a bore | Survival builder with the relevant tools | Recorded column, two clear cuts, third-block floor, tool, permission and reach |
+| Scoop or pour | Player with a valid vessel and permitted interaction | Owned slot, actual contents, available water or space and an atomic debit and credit |
+| Place Water or Spring | Creative builder with fluid placement enabled | One full finite measure or a valid bore position at the chosen height |
+| Cap or uncap | Player allowed to edit that bore | Current bore identity and cap state. Change no downstream fill. |
+| Undo a Creative edit involving water | Owner of the accepted action under the existing undo rules | All affected state still matches. Refuse a stale reversal. |
+
+Solo play validates locally. A headset host or dedicated server validates
+shared edits. None of these actions grants guests region tools, administrative
+controls or authority over the simulation. Losing focus or reconnecting
+cannot resubmit an accepted action.
+
 ## Quest controls
 
 Either Trigger uses or places, either Grip takes or mines. One XRI ray and

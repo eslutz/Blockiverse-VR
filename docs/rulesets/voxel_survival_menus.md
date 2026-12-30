@@ -287,6 +287,29 @@ A drop produces one recoverable stack with the chosen count and contents.
 Use a transient slot label and a selection detail area. Explain the next action
 and any unavailable action at the selection. Do not require a separate gear page.
 
+#### Hybrid freshwater interactions · Addendum L
+
+Use the water surface that gameplay samples. Aiming at water with a bucket
+offers a transfer. Aiming at a bore offers **Cap** or **Uncap** when permitted.
+Show which action owns the press. Use a second, deliberate input after a
+target change. Never execute both actions from one press.
+
+| Selection | Show the player |
+| --- | --- |
+| Well Auger | The recorded excavation depth and next eligible action. After two ordinary cuts, identify the floor for the third-block bore. Explain a changed floor, protection or insufficient reach. |
+| Freshwater bucket | Contents and capacity in blocks, independent of the stack count. A full bucket holds 4 blocks on Easy, 1 on Normal or ¼ on Hard. Report actual accepted volume and remainder after a partial transfer. |
+| Creative Water | A finite deposit of one block. Indicate when there is no room for the whole amount. |
+| Creative Spring | A continuing supply at the selected elevation. Show open, obstructed and capped states distinctly. No excavation is required. |
+
+Show the same amount on Belt, Pack, storage, drop inspection and the selected
+crafting input. A partly filled bucket does not satisfy a full-bucket ingredient.
+For example, after an Easy pour of 1½ blocks from a full bucket, the player
+keeps 2½ of 4 blocks. A rejected transfer preserves the prior amount. Keep
+the indicator readable with reduced effects and without sound or color.
+Wait for the accepted result before final feedback. Clear any stale preview
+on interruption or rejoin. Follow the [Survival transfer rules](voxel_survival_ruleset.md#97-bucket-transfers)
+and [Creative placement rules](voxel_creative_ruleset.md#15-fluid-rules-in-creative-mode).
+
 ### 6.10 Crafting Menu
 
 Open Craft from Pack or use a bench directly. List makeable recipes first.

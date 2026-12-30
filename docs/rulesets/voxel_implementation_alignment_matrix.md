@@ -85,6 +85,27 @@ sky_shelf
 
 ---
 
+### Hybrid freshwater mapping · Addendum L
+
+| Earlier interpretation | Target behavior |
+| --- | --- |
+| Every freshwater source is permanent | Treat inland freshwater as stored volume. Keep the generator's explicit ocean classification separate. |
+| A flowing cell is a distance from a feed | Retain integer fill, including partial cells and explicit drained overrides. Remove the eight-block freshwater cutoff. |
+| A bucket places a source | Transfer measured contents. Surplus remains in the same vessel. Capacity depends on difficulty. |
+| One Creative water action | **Water** adds one block of finite volume. **Spring** installs a bore. |
+| Drilling inferred from current elevation | Record the local top before the first cut. Validate the next cut and auger the third block. |
+
+Use `freshwater` for the material, `freshwater_spring` for the bore feature
+and `well_auger` for the reusable tool. Keep `empty_bucket` and
+`freshwater_bucket` with actual contents on the vessel. The texture's
+source tile does not identify a supply. Add no spring merely because an
+old block looks like water.
+
+Keep legacy conversion out of ordinary gameplay. Preserve the original,
+use only a validated offline copy and refuse ambiguous conversions. See
+[save rules](voxel_save_versioning_schema.md) and
+[networking rules](voxel_multiplayer_networking_ruleset.md).
+
 ## 6. Migration checklist
 
 ```txt
