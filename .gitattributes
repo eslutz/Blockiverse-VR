@@ -8,6 +8,9 @@
 *.apk filter=lfs diff=lfs merge=lfs -text
 Assets/Blockiverse/Art/Models/Equipped/**/*.obj text eol=lf
 Assets/Blockiverse/Art/Models/Equipped/**/*.mtl text eol=lf
+Assets/Blockiverse/Art/Models/Flora/**/*.obj text eol=lf
+Assets/Blockiverse/Art/Models/Flora/**/*.mtl text eol=lf
+Assets/Blockiverse/Art/Resources/Flora/*.bytes filter=lfs diff=lfs merge=lfs -text
 
 *.cs text eol=lf
 *.asmdef text eol=lf

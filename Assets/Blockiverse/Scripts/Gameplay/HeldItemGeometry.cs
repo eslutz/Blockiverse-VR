@@ -108,7 +108,10 @@ namespace Blockiverse.Gameplay
             return mask;
         }
 
-        internal static Mesh BuildBlock(BlockId id, out bool cutout, bool wetWick = false)
+        internal static Mesh BuildBlock(BlockId id, out bool cutout, bool wetWick = false) => BuildBlock(id, out cutout, out _, wetWick);
+
+        // A plant takes the plant palette. Anything else takes the block atlas, cut out or solid.
+        internal static Mesh BuildBlock(BlockId id, out bool cutout, out bool plant, bool wetWick = false)
         {
             var world = new VoxelWorld(new WorldBounds(4, 4, 4), 4, 1);
             world.ApplyPlayerEdit(new BlockChange(new BlockPosition(1, 1, 1), BlockRegistry.Air, id), false);
@@ -119,7 +122,8 @@ namespace Blockiverse.Gameplay
             ChunkMeshData solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage,
                 combineFixtureVisuals: true);
             ChunkMeshData data = solid.Vertices.Count != 0 ? solid : foliage;
-            cutout = data == foliage || data.CutoutTriangleCount != 0;
+            plant = data.PlantTriangleCount != 0;
+            cutout = !plant && (data == foliage || data.CutoutTriangleCount != 0);
             if (data.Vertices.Count == 0)
                 return null;
 

@@ -2535,12 +2535,12 @@
     "id": "sapling",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "sapling",
-    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "texture": "Assets/Blockiverse/Art/Resources/Flora/flora_palette.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/sapling.png",
     "sprite_guid": "18225efdad1d4fa0b346c60e1605312d",
     "validation": "file verified",
-    "output_sha256": "6a935bbcd223485e396d15e7cf73861ae944cde4a00300eab97fbe562b615e02"
+    "output_sha256": "1a26a5b7dcdbdef0666f34143a9dfe4b0708eafd7054de0543ab563195d79057"
   },
   {
     "category": "icons",
@@ -2643,7 +2643,7 @@
     "destination": "Assets/Blockiverse/Art/Textures/Items/snow_block.png",
     "sprite_guid": "7d002faa7d002faa7d002faa7d002faa",
     "validation": "file verified",
-    "output_sha256": "643cde33fae30a346e4272968b94f1c4a11ca5ccdbdb1cedb2f56fcce03dbddb"
+    "output_sha256": "bcf465538cc5347672aeeff2faca2addc08878fd8ad8856703634d43334d4531"
   },
   {
     "category": "icons",
@@ -2655,7 +2655,7 @@
     "destination": "Assets/Blockiverse/Art/Textures/Items/snowcap_turf.png",
     "sprite_guid": "5a2490e05a2490e05a2490e05a2490e0",
     "validation": "file verified",
-    "output_sha256": "66197c8c8c95f11617b888a02c143ba5e58bf4ea7fe997ba52106555872a772b"
+    "output_sha256": "1b493db3eea360b6c496db2135ac43df5916d63a8edc1dae5e47cdfecd8f893c"
   },
   {
     "category": "icons",
@@ -2881,12 +2881,12 @@
     "id": "thornbrush",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "thornbrush",
-    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "texture": "Assets/Blockiverse/Art/Resources/Flora/flora_palette.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/thornbrush.png",
     "sprite_guid": "a0a78721a0a78721a0a78721a0a78721",
     "validation": "file verified",
-    "output_sha256": "90302f9d0bddf06712dbcbb75a6bf36c0bede6be8da600db2f44415d3f67a3d7"
+    "output_sha256": "b925234903996c33f2ba1bcbf5f45fa4fe07ce403f9352dd950c55f4ad73dee1"
   },
   {
     "category": "icons",

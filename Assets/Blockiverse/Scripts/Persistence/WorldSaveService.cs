@@ -1682,7 +1682,8 @@ namespace Blockiverse.Persistence
                 throw new IOException("Too many dropped items.");
             foreach (VxlwGroundItem item in items)
             {
-                if (item == null || !(item.Y >= 0 && item.Y < height &&
+                // Converting NaN to int gives 0 on ARM, which would pass the bounds check.
+                if (item == null || !float.IsFinite(item.X) || !float.IsFinite(item.Z) || !(item.Y >= 0 && item.Y < height &&
                     new WorldBounds(width, height, depth).WithinLimit((int)Math.Floor(item.X), (int)Math.Floor(item.Z))) ||
                     item.RemainingTicks <= 0 ||
                     item.RemainingTicks > GroundItemStore.DespawnTicks || item.ProtectionTicks < 0 ||

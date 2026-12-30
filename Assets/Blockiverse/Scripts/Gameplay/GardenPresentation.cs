@@ -22,6 +22,8 @@ namespace Blockiverse.Gameplay
         int nextLight;
         readonly List<Color32> paint = new(9000);
         readonly List<int> indices = new(27000);
+        readonly List<(int at, Vector3 normal)> leafNormals = new(9000);
+        readonly List<Vector3> normals = new(9000);
         // Only the aquatic portions of the shared mesh can bend. Keep their
         // original vertices for regrowth and for the next animal to pass.
         struct Fronds
@@ -84,6 +86,7 @@ namespace Blockiverse.Gameplay
             vertices.Clear();
             paint.Clear();
             indices.Clear();
+            leafNormals.Clear();
             for (int i = 0; i < beds.Count; i++)
             {
                 var v = beds[i];
@@ -94,7 +97,7 @@ namespace Blockiverse.Gameplay
                 else
                 {
                     int start = vertices.Count;
-                    Grow(p, v, d);
+                    Grow(p, v);
                     if (d.Aquatic && vertices.Count > start)
                     {
                         float top = 0;
@@ -116,6 +119,13 @@ namespace Blockiverse.Gameplay
             mesh.SetUVs(1, shade);
             mesh.SetTriangles(indices, 0);
             mesh.RecalculateNormals();
+            if (leafNormals.Count > 0)
+            {
+                // Pegs, stones and lamps keep the computed ones.
+                mesh.GetNormals(normals);
+                foreach (var (at, normal) in leafNormals) normals[at] = normal;
+                mesh.SetNormals(normals);
+            }
             if (fronds.Count > 0)
             {
                 current.AddRange(vertices);
@@ -203,96 +213,52 @@ namespace Blockiverse.Gameplay
             if (root != null) UnityEngine.Object.Destroy(root);
         }
 
-        void Grow(Vector3 p, GardenView view, GardenDefinition d)
+        // Kelp and lily stems are modelled for this much water and reach for the surface.
+        const float KelpHeight = 2.66f, LilyPad = .88f;
+
+        void Grow(Vector3 p, GardenView view)
         {
-            K k = view.Kind;
-            uint tip = view.Dormant ? 0x928369 : d.Tint;
-            uint stem = view.Dormant ? 0x685940u : d.Group == GardenGroup.Brine ? 0x347873u :
-                d.Aquatic ? 0x3d884eu : 0x508234u;
+            var model = PlantModels.ForGarden(view.Kind, view.Stage);
+            if (model == null) return;
+            // The last stage is a hair short of its full size, as the models are.
             float scale = .26f + view.Stage * .24f;
-            int count = 3 + view.Stage;
-            int offset = (view.Floor.X * 11 + view.Floor.Z * 5) % 12;
-            bool ripe = view.Stage == GardenCatalog.Mature;
-            bool tall = k is K.TideKelp or K.GlassleafEelgrass or K.CrownBladderweed;
-            if (k == K.ButtonLily && !view.Dormant)
+            float stretch = 1, lift = 0, knee = float.MaxValue;
+            if (view.Kind == K.TideKelp)
+                stretch = Mathf.Clamp((view.Depth - .14f) / KelpHeight, .2f, 1);
+            else if (view.Kind == K.ButtonLily)
             {
-                float h = Mathf.Max(.2f, view.Depth - .12f) * scale;
-                var top = p + h * Up;
-                Rod(p, top, .022f, stem);
-                Bud(top - .03f * Up, .33f * scale, .035f, stem);
-                if (ripe)
-                {
-                    for (int i = 0; i < 5; i++) Bud(top + Out(i * 72) * .09f, .085f, .064f, 0xffeaa8);
-                    Bud(top + .06f * Up, .068f, .05f, tip);
-                }
-                return;
+                // Only the stem grows. The pads and the flower keep their shape on the water.
+                knee = (LilyPad - .05f) * scale;
+                lift = (Mathf.Max(.2f, view.Depth - .12f) - LilyPad) * scale;
+                stretch = Mathf.Max(.1f, (knee + lift) / knee);
+                lift = knee * (stretch - 1);
             }
-            if (k == K.DeeplampCap)
+
+            float turn = (view.Floor.X * 11 + view.Floor.Z * 5) % 12 * (Mathf.PI / 6);
+            float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
+            int first = vertices.Count;
+            for (int i = 0; i < model.Vertices.Length; i++)
             {
-                for (int i = 0; i < 3; i++)
-                {
-                    var foot = p + Out(offset + 120 * i) * .19f * scale;
-                    var crown = foot + Up * ((.47f - i * .12f) * scale);
-                    Rod(foot, crown, .048f * scale, 0xe1ccb0);
-                    Bud(crown, .165f * scale, .068f * scale, tip);
-                    Bud(crown + .04f * Up * scale, .176f * scale, .093f * scale, 0xead4a2);
-                }
-                return;
+                Vector3 q = model.Vertices[i], n = model.Normals[i];
+                q.y = q.y < knee ? q.y * stretch : q.y + lift;
+                vertices.Add(p + new Vector3(q.x * cos + q.z * sin, q.y, q.z * cos - q.x * sin));
+                leafNormals.Add((first + i, new Vector3(n.x * cos + n.z * sin, n.y, n.z * cos - n.x * sin)));
+                paint.Add(view.Dormant ? Dry(model.Colors[i]) : model.Colors[i]);
             }
-            if (k is K.Copperroot or K.RimeTurnip or K.GoldcapSquash)
+            // This shader draws front faces only and a leaf is a single sheet, so list both sides.
+            for (int i = 0; i < model.Indices.Length; i += 3)
             {
-                if (k == K.GoldcapSquash)
-                {
-                    for (int i = 0; i < 6; i++)
-                        Bud(p + scale * (Out(i * 60) * .128f + Up * .182f), .17f * scale, .21f * scale,
-                            ripe ? (i % 2 == 0 ? tip : 0xe68e1eu) : stem);
-                    Rod(p, p + .42f * Up * scale, .036f, 0x735031);
-                }
-                else Bud(p + .035f * Up, .18f * scale, .19f * scale, ripe ? tip : stem);
+                int a = first + model.Indices[i], b = first + model.Indices[i + 1], c = first + model.Indices[i + 2];
+                Tri(a, b, c);
+                Tri(a, c, b);
             }
-            if (k is K.Loomflax or K.Brushbean or K.ScarletBrinebrush or K.CrownBladderweed)
-            {
-                float h = (tall ? 2.56f : .86f) * scale;
-                Vector3 crown = p + Up * h;
-                Rod(p, crown, .03f * scale, stem);
-                for (int i = 0; i < count; i++)
-                {
-                    var axis = Out(offset + i * 137);
-                    var basePoint = p + Up * (h * (.16f + .12f * i));
-                    Blade(basePoint, axis, .24f * scale, .19f * scale, .061f * scale,
-                        stem, k == K.ScarletBrinebrush ? tip : 0x7ca147);
-                    if (ripe && k != K.Loomflax)
-                        Bud(basePoint + axis * .1f, .061f, k == K.Brushbean ? .136f : .078f, tip);
-                }
-                if (k == K.Loomflax && ripe)
-                {
-                    for (int i = 0; i < 5; i++) Bud(crown + Out(i * 72) * .062f, .059f, .049f, tip);
-                    Bud(crown + Up * .035f, .041f, .035f, 0xf9d66a);
-                }
-                return;
-            }
-            bool fan = k is K.SiltFan or K.BrineLace or K.MirrorFan;
-            bool bead = k is K.Pebblewort or K.Pearlwort or K.SaltButtons or K.ColdstreamTassel or K.CandleThread;
-            float height = k switch
-            {
-                K.TideKelp => Mathf.Min(2.66f, view.Depth - .14f),
-                K.GlassleafEelgrass => 1.72f,
-                K.BluewaterMoss or K.Pearlwort => .17f,
-                K.Pebblewort or K.SaltButtons or K.AnchorCress or K.GoldcapSquash => .32f,
-                K.CaveNeedle or K.Inkroot => .76f,
-                _ => .52f
-            };
-            for (int i = 0; i < count; i++)
-            {
-                var dir = Out(offset * 31 + i * (fan ? 180 : 137));
-                float h = Mathf.Max(.08f, height * scale * (1 - i % 3 * .14f));
-                float extent = scale * (fan ? .115f + i * .06f : .22f + i % 3 * .065f);
-                float width = scale * (k is K.CaveNeedle or K.CandleThread ? .019f :
-                    k is K.BluewaterMoss or K.SiltFan ? .137f : k == K.BrookRibbon ? .042f : .078f);
-                var point = Blade(p, dir, h, extent, width, stem,
-                    !d.Aquatic ? 0x8eb94du : bead && !ripe ? stem : tip);
-                if (ripe && bead) Bud(point, .055f, k == K.ColdstreamTassel ? .095f : .05f, tip);
-            }
+        }
+
+        // A resting plant keeps its shading in the colours of straw.
+        static Color32 Dry(Color32 c)
+        {
+            float light = (c.r * .3f + c.g * .59f + c.b * .11f) / 255f;
+            return Color32.Lerp(new Color32(0x4a, 0x3d, 0x2b, 255), new Color32(0xb4, 0xa3, 0x80, 255), light);
         }
 
         void Deposit(Vector3 p, K kind, uint tint)
@@ -378,25 +344,6 @@ namespace Blockiverse.Gameplay
         void Tri(int a, int b, int c)
         {
             indices.Add(a); indices.Add(b); indices.Add(c);
-        }
-
-        Vector3 Blade(Vector3 p, Vector3 axis, float h, float reach, float radius, uint baseTint, uint tint)
-        {
-            var side = Vector3.Cross(axis, Up) * radius;
-            var mid = p + Up * (h * .68f) + axis * (.31f * reach);
-            var point = p + axis * reach + Up * h;
-            // Separate backs give fresh normals underwater.
-            for (int i = 0; i < 2; i++)
-            {
-                int n = vertices.Count;
-                Vertex(p, baseTint);
-                Vertex(mid - side, tint);
-                Vertex(mid + side, tint);
-                Vertex(point, tint);
-                Tri(n, n + 1 + i, n + 2 - i);
-                Tri(n + 2 - i, n + 1 + i, n + 3);
-            }
-            return point;
         }
 
         void Bud(Vector3 center, float r, float height, uint tint, byte opacity = 255)

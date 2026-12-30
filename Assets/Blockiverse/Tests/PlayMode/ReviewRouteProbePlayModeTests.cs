@@ -243,11 +243,13 @@ namespace Blockiverse.Tests.PlayMode
             while (renderer.PendingVisualRebuildCount > 0 && Time.realtimeSinceStartup < limit) yield return null;
             // Batch mode displays nothing, so Unity does not announce a render by itself. This proves the
             // Boot scene's terrain listens for it and hides chunks from the real head camera.
-            typeof(Application).GetMethod("InvokeOnBeforeRender", Private).Invoke(null, null);
+            // Call only our own listeners. OpenXR listens too, and would start a headset session that never draws
+            // a frame in batch mode. That stops Unity's clock for every later test.
+            Assert.That(RenderListeners(typeof(VoxelWorldRenderer).Assembly), Is.Positive, "The terrain must listen for rendering.");
             var displays = new List<XRDisplaySubsystem>();
             SubsystemManager.GetSubsystems(displays);
             limit = Time.realtimeSinceStartup + 10;
-            while (displays.Count > 0 && !displays.Exists(d => d.running) && Time.realtimeSinceStartup < limit) yield return null;
+            while (!Application.isBatchMode && displays.Count > 0 && !displays.Exists(d => d.running) && Time.realtimeSinceStartup < limit) yield return null;
             var display = displays.Find(d => d.running);
 
             var route = new GameObject("Probe").AddComponent<BlockiverseReviewRoute>();
@@ -298,6 +300,15 @@ namespace Blockiverse.Tests.PlayMode
             }
             Assert.That(seen["small-view"].Groups["eye"].Value, Is.Not.EqualTo(seen["shipped"].Groups["eye"].Value), "Fewer pixels were not drawn.");
 
+            int RenderListeners(Assembly ours)
+            {
+                var blocks = (IEnumerable)typeof(Application).Assembly.GetType("UnityEngine.BeforeRenderHelper")
+                    .GetField("s_OrderBlocks", Private).GetValue(null);
+                var calls = blocks.Cast<object>().Select(b => (System.Delegate)b.GetType().GetField("callback", Private | BindingFlags.Public).GetValue(b))
+                    .Where(c => c != null).SelectMany(c => c.GetInvocationList()).Where(c => c.Method.DeclaringType.Assembly == ours).ToArray();
+                foreach (var call in calls) call.DynamicInvoke();
+                return calls.Length;
+            }
             int Count(string look, string field) => int.Parse(seen[look].Groups[field].Value);
             void Set(string field, object value) => typeof(BlockiverseReviewRoute).GetField(field, Private).SetValue(route, value);
             void Call(string method, params object[] args) => typeof(BlockiverseReviewRoute).GetMethod(method, Private).Invoke(route, args);

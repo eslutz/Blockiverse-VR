@@ -52,6 +52,7 @@ namespace Blockiverse.Gameplay
         public const string FluidMaterialName = "Blockiverse Authored Fluid Atlas Material";
         public const string FluidDepthPrimeMaterialName = "Blockiverse Authored Fluid Depth Prime Material";
         public const string CutoutMaterialName = "Blockiverse Authored Cutout Atlas Material";
+        public const string PlantMaterialName = "Blockiverse Plant Palette Material";
         public const string SkyMaterialName = "Blockiverse Authored Sky Atlas Material";
 
         // LightMode tag of the water depth-prime pass. Only the prime material runs it; terrain and
@@ -515,6 +516,20 @@ namespace Blockiverse.Gameplay
             SetFloatIfPresent(material, "_Cutoff", DefaultAlphaCutoff);
 
             material.name = CutoutMaterialName;
+            return material;
+        }
+
+        // Plant models. They are real geometry, so nothing is cut out and the tile GPU keeps its early
+        // depth test. Their colours come from the plant palette, which no texture set replaces.
+        public static Material CreatePlantMaterial(
+            Material sourceMaterial, Texture2D selectedAtlas = null, string textureSetId = BlockTextureSetIds.Default)
+        {
+            Material material = CreateMaterial(sourceMaterial, selectedAtlas, textureSetId);
+            // A leaf is one sheet of triangles and shows both of its sides.
+            ApplySurfaceState(material, "Opaque", (int)RenderQueue.Geometry, BlendMode.One, BlendMode.Zero, 1.0f, CullMode.Off);
+            material.DisableKeyword(CutoutShaderKeyword);
+            SetBaseTexture(material, PlantModels.Palette);
+            material.name = PlantMaterialName;
             return material;
         }
 

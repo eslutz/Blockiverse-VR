@@ -16,6 +16,8 @@ namespace Blockiverse.Gameplay
         // keeps someone walking along a chunk border from flipping it back and forth.
         const int DistantChunks = 7, NearAgainChunks = 6;
         const int SkipDistantChunks = 3;
+        // From about 32 blocks a plant's fine parts are a pixel or two wide and are left out.
+        const int SparePlantChunks = 3, FullPlantChunks = 2;
         // From about 288 blocks a block is some three pixels wide, so two are drawn as one, without
         // plants. Only the start area is ever that far away: streamed columns stay within view range.
         public const int DefaultCoarseChunks = 18;
@@ -142,6 +144,14 @@ namespace Blockiverse.Gameplay
                     target.SurfaceRenderer.shadowCastingMode = full ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
                 if (target.FluidRenderer != null) target.FluidRenderer.forceRenderingOff = !full;
                 if (target.DistantRenderer != null) target.DistantRenderer.forceRenderingOff = hidden || !distant;
+            }
+            int spareLimit = target.FoliageSpare ? FullPlantChunks : SparePlantChunks;
+            bool spare = distance >= spareLimit * spareLimit;
+            if (force || spare != target.FoliageSpare)
+            {
+                target.FoliageSpare = spare;
+                if (target.FoliageRenderer != null)
+                    target.FoliageRenderer.forceMeshLod = (short)(spare ? SparePlants : FullPlants);
             }
             if (force || plantsHidden != target.FoliageHidden)
             {

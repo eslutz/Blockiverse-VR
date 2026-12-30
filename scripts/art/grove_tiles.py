@@ -9,6 +9,8 @@ GROVE_TILES = frozenset(
         "spark_flare",
         "campfire",
         "snowpack",
+        "snow_block",
+        "snowcap_turf",
         "work_plank",
         "wooden_stairs",
         "build_table",
@@ -89,6 +91,42 @@ def liquid(name, x, y):
     return palette[max(0, min(step, 6))]
 
 
+def grain(x, y, seed):
+    """Hash for one pixel. It repeats every 32 pixels, so the tile has no seams."""
+    n = ((x % 32) * 374761393 + (y % 32) * 668265263 + seed * 1442695041) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return n ^ (n >> 16)
+
+
+def cover(x, y, cells, seed):
+    """Smooth 0 to 1 noise with the given number of cells across, wrapped at the edges."""
+    fx, fy = x * cells / 32, y * cells / 32
+    ix, iy = int(fx), int(fy)
+    u, v = fx - ix, fy - iy
+    u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+    a, b, c, d = (grain((ix + i) % cells, (iy + j) % cells, seed) % 1000 / 999 for j in (0, 1) for i in (0, 1))
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
+
+
+def snow(name, x, y):
+    """Snow seen from above, so no edge may look like the top. The block sides have their own tile."""
+    step = int((cover(x, y, 8, 71) * 0.6 + grain(x, y, 71) % 100 / 100 * 0.4) * 4)
+    if name == "snow_block":
+        if x in (0, 31) or y in (0, 31):
+            return "c3d7df"
+        return ("cfe0e8", "dce9ef", "e7f1f5", "f2f8fa")[min(3, step)]
+    # Snowcap turf: grass tips show where the snow is thin.
+    depth = cover(x, y, 5, 53) * 0.6 + cover(x, y, 10, 59) * 0.4
+    if depth < 0.37 and grain(x, y // 2, 61) % 100 < 72:
+        blade = grain(x, y // 2, 11) % 100 / 100 * 0.55 + cover(x, y, 8, 12) * 0.45
+        return ("56756d", "638379", "719286", "82a294", "98b5a7")[min(4, int(blade * 5))]
+    if depth < 0.43:
+        return "bdd1ce"
+    if grain(x, y, 67) % 100 < 2:
+        return "82a294"
+    return ("cfdfe0", "dde9e9", "e8f1f0", "f3f8f7")[min(3, step)]
+
+
 def paint(name, x, y):
     u, v = x - 15.5, y - 15.5
     r = math.hypot(u, v)
@@ -96,6 +134,8 @@ def paint(name, x, y):
     if name.startswith(("freshwater", "brine", "emberflow")):
         c = liquid(name, x, y)
         noise = noise // 3
+    elif name in ("snow_block", "snowcap_turf"):
+        c, noise = snow(name, x, y), 0
     elif name == "snowpack":
         c = "d5e6ee" if (x + int(3 * math.sin(y * 0.4))) % 16 < 3 and y % 11 < 3 else "eef6fa"
         if (x * 39 + y * 73) % 89 == 0:

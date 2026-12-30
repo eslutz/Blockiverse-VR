@@ -395,6 +395,9 @@ python3 scripts/art/generate-art-assets.py        # block/item/UI/VFX textures +
 # Recompose all four texture-set atlases from their committed per-set Source/ PNGs. Needed
 # after any atlas geometry change (ATLAS_ROWS / tile size / padding); no LFS baseline, no ffmpeg.
 python3 scripts/art/prepare-block-texture-sets.py --atlas-only
+# Wild and garden plant models. Needs only the standard library. --pack keeps hand-edited OBJ files.
+python3 scripts/art/flora/build.py
+python3 scripts/art/flora/build.py --check       # packed file matches the OBJ files
 python3 scripts/audio/generate-audio.py          # music, Classic, bandage, snow and quench (NumPy)
 python3 scripts/audio/generate-journal.py        # original interaction cues, requires NumPy
 python3 scripts/audio/generate-journal.py --check # compare a fresh render with shipped WAVs

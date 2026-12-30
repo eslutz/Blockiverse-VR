@@ -61,13 +61,18 @@ namespace Blockiverse.Gameplay
         public List<int> GlassTriangles { get; }
         public int GlassTriangleCount => (GlassTriangles?.Count ?? 0) / 3;
 
-        // Explicit per-vertex normals. Only the foliage mesh supplies these: Mesh.RecalculateNormals
-        // on intersecting vertical quads yields horizontal normals, which lights grass as a set
-        // of vertical planes and reads near-black from above. Null on meshes that are happy to be
+        // Explicit per-vertex normals. Only the foliage mesh supplies these: recalculated normals
+        // would light upright leaves as a set of walls that read near-black from above. Null on meshes that are happy to be
         // recalculated (cube faces are).
         public List<Vector3> Normals { get; }
 
         internal FoliageTargetGeometry FoliageTargets { get; set; }
+
+        // Foliage meshes only: plant models, drawn with the plant palette instead of the atlas that
+        // Triangles use for snow and flames. Detail holds the fine parts that distant chunks leave out.
+        public List<int> PlantTriangles { get; internal set; }
+        public List<int> PlantDetail { get; internal set; }
+        public int PlantTriangleCount => ((PlantTriangles?.Count ?? 0) + (PlantDetail?.Count ?? 0)) / 3;
 
         public int TriangleCount => Triangles.Count / 3;
         public int CutoutTriangleCount => CutoutTriangles == null ? 0 : CutoutTriangles.Count / 3;
@@ -105,6 +110,7 @@ namespace Blockiverse.Gameplay
             public readonly List<Vector2> FoliageUvs = new();
             public readonly List<Color> FoliageColors = new();
             public readonly List<Vector3> FoliageNormals = new();
+            public readonly List<int> PlantTriangles = new(), PlantDetail = new();
         }
 
         // The emitter index also includes minerals buried several chunks away.
@@ -253,10 +259,7 @@ namespace Blockiverse.Gameplay
         // NeighborOffsets[3] is (0, -1, 0). Everything that is neither 2 nor 3 is a side wall.
         public const int BottomFaceIndex = 3;
 
-        public const int CrossQuadsPerBlock = 3;
-
-        // How far a ground decal floats above the cell floor: enough to beat depth precision at
-        // Quest's far plane, little enough that it never reads as hovering.
+        // How far above the cell floor the interaction target of ground cover lies.
         public const float DecalGroundOffset = 0.02f;
 
         static readonly Vector3[,] FaceVertices =
@@ -312,6 +315,7 @@ namespace Blockiverse.Gameplay
             if (registry == null)
                 throw new ArgumentNullException(nameof(registry));
 
+            PlantModels.EnsureLoaded();
             Buffers buffers = pooled ??= new();
             buffers.Emitters.Clear();
             if (emitters != null) CollectEmitters(world, chunk, emitters, buffers.Emitters);
@@ -396,6 +400,8 @@ namespace Blockiverse.Gameplay
             foliageUvs.Clear();
             foliageColors.Clear();
             foliageNormals.Clear();
+            buffers.PlantTriangles.Clear();
+            buffers.PlantDetail.Clear();
             int foliageFaceCount = 0;
 
             int startX = chunk.X * world.ChunkSize;
@@ -495,18 +501,11 @@ namespace Blockiverse.Gameplay
                                     foliageFaceCount++;
                                 }
                             }
-                            else if (shape == BlockRenderShape.Cross)
-                            {
-                                AddCrossQuads(targets,
-                                    foliageVertices, foliageTriangles, foliageUvs, foliageColors, foliageNormals,
-                                    position, definition.Id, foliageColor);
-                                foliageFaceCount += CrossQuadsPerBlock;
-                            }
                             else
                             {
-                                AddGroundDecal(targets,
-                                    foliageVertices, foliageTriangles, foliageUvs, foliageColors, foliageNormals,
-                                    position, definition.Id, foliageColor);
+                                PlantModel model = PlantModels.For(definition.Id) ??
+                                    throw new InvalidOperationException($"No plant model for {definition.CanonicalId}.");
+                                AddPlant(buffers, model, position, shape, foliageColor);
                                 foliageFaceCount++;
                             }
 
@@ -638,7 +637,10 @@ namespace Blockiverse.Gameplay
                 fluidVertices, fluidTriangles, fluidUvs, fluidColors, fluidFaceCount, fluidVertexData);
             foliageMesh = new ChunkMeshData(
                 foliageVertices, foliageTriangles, foliageUvs, foliageColors, foliageFaceCount,
-                normals: foliageNormals) { FoliageTargets = targets };
+                normals: foliageNormals)
+            {
+                FoliageTargets = targets, PlantTriangles = buffers.PlantTriangles, PlantDetail = buffers.PlantDetail
+            };
 
             // FaceCount is the terrain face total and drives the renderer's "is this chunk empty"
             // check, so a chunk holding ONLY leaves must not report zero — it would be released and
@@ -830,122 +832,57 @@ namespace Blockiverse.Gameplay
             return falloff;
         }
 
-        // Three fixed planes retain depth in stereo (vegetation ruleset §4a.2).
-        static void AddCrossQuads(
-            FoliageTargetGeometry targets,
-            List<Vector3> vertices,
-            List<int> triangles,
-            List<Vector2> uvs,
-            List<Color> colors,
-            List<Vector3> normals,
-            BlockPosition position,
-            BlockId blockId,
-            Color vertexColor)
+        // A real model per plant and stage (vegetation ruleset §4a.2). Position hashed, so a remesh and
+        // every peer give each plant the same look.
+        static void AddPlant(Buffers buffers, PlantModel model, BlockPosition position, BlockRenderShape shape, Color light)
         {
-            Rect uvRect = BlockVisualAtlas.GetTileRect(blockId);
             var origin = new Vector3(position.X, position.Y, position.Z);
-
-            // Every cross used to be the same two corner-to-corner quads at exactly 1.0 tall, so a
-            // field of grass was one silhouette stamped on a lattice: uniform height and a visible
-            // grid. Position-hashed so it is stable across remeshes and identical on every peer.
-            uint h = DeterministicHash.Hash(0, position.X, position.Y, position.Z, salt: CrossVariantSalt);
-
-            // Continuous yaw, not a 90-degree snap -- a snap still lines neighbours up.
-            float yaw = (h & 1023u) / 1024.0f * Mathf.PI;
-            float height = Mathf.Lerp(0.66f, 1.0f, ((h >> 10) & 255u) / 255.0f);
-            float offsetX = ((((h >> 18) & 63u) / 63.0f) - 0.5f) * 0.24f;
-            float offsetZ = ((((h >> 24) & 63u) / 63.0f) - 0.5f) * 0.24f;
-
-            var centre = origin + new Vector3(0.5f + offsetX, 0.0f, 0.5f + offsetZ);
-
-            targets.AddPlant(centre, height);
-            for (int plane = 0; plane < CrossQuadsPerBlock; plane++)
+            uint h = DeterministicHash.Hash(0, position.X, position.Y, position.Z, salt: PlantVariantSalt);
+            Vector3 foot;
+            float turn, tall = 1f, wide = 1f;
+            if (shape == BlockRenderShape.Decal)
             {
-                float angle = yaw + plane * (Mathf.PI / CrossQuadsPerBlock);
-                var half = new Vector3(Mathf.Cos(angle), 0.0f, Mathf.Sin(angle)) * CrossHalfWidth;
-                var top = new Vector3(0.0f, height, 0.0f);
-
-                AddFoliageQuad(vertices, triangles, uvs, colors, normals, uvRect, vertexColor,
-                    centre - half,
-                    centre - half + top,
-                    centre + half + top,
-                    centre + half);
+                // Ground cover fills its block edge to edge, so it only takes quarter turns.
+                turn = (h & 3u) * (Mathf.PI / 2f);
+                foot = origin + new Vector3(.5f, 0f, .5f);
+                buffers.FoliageTargets.AddDecal(foot + Vector3.up * DecalGroundOffset);
             }
+            else
+            {
+                // Continuous yaw, not a 90-degree snap -- a snap still lines neighbours up.
+                turn = (h & 1023u) / 1024.0f * (2f * Mathf.PI);
+                float size = ((h >> 10) & 255u) / 255.0f;
+                tall = Mathf.Lerp(.8f, 1f, size);
+                wide = Mathf.Lerp(.9f, 1f, size);
+                float offsetX = ((((h >> 18) & 63u) / 63.0f) - 0.5f) * 0.24f;
+                float offsetZ = ((((h >> 24) & 63u) / 63.0f) - 0.5f) * 0.24f;
+                foot = origin + new Vector3(0.5f + offsetX, 0.0f, 0.5f + offsetZ);
+                // The target does not shrink with a seedling, which would be hard to point at.
+                buffers.FoliageTargets.AddPlant(foot, Mathf.Lerp(0.66f, 1.0f, size));
+            }
+
+            float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
+            int first = buffers.FoliageVertices.Count;
+            var vertices = model.Vertices;
+            var normals = model.Normals;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector3 p = vertices[i], n = normals[i];
+                buffers.FoliageVertices.Add(new Vector3(
+                    foot.x + (p.x * cos + p.z * sin) * wide,
+                    foot.y + p.y * tall,
+                    foot.z + (p.z * cos - p.x * sin) * wide));
+                buffers.FoliageNormals.Add(new Vector3(n.x * cos + n.z * sin, n.y, n.z * cos - n.x * sin));
+                buffers.FoliageUvs.Add(model.Uvs[i]);
+                buffers.FoliageColors.Add(light);
+            }
+            var indices = model.Indices;
+            for (int i = 0; i < indices.Length; i++)
+                (i < model.CoreCount ? buffers.PlantTriangles : buffers.PlantDetail).Add(first + indices[i]);
         }
 
         // Distinct from the placement salts so orientation and placement cannot correlate.
-        const int CrossVariantSalt = 7717;
-        const float CrossHalfWidth = 0.5f;
-
-        // A single quad just above the cell floor, for flat groundcover (moss, lichen, leaf
-        // litter). Distinct name for the same reflection reason as AddCrossQuads.
-        static void AddGroundDecal(
-            FoliageTargetGeometry targets,
-            List<Vector3> vertices,
-            List<int> triangles,
-            List<Vector2> uvs,
-            List<Color> colors,
-            List<Vector3> normals,
-            BlockPosition position,
-            BlockId blockId,
-            Color vertexColor)
-        {
-            Rect uvRect = BlockVisualAtlas.GetTileRect(blockId);
-            var origin = new Vector3(position.X, position.Y, position.Z);
-            float y = DecalGroundOffset;
-            targets.AddDecal(origin + new Vector3(0.5f, y, 0.5f));
-
-            // Same winding as the cube top face so it faces up.
-            AddFoliageQuad(vertices, triangles, uvs, colors, normals, uvRect, vertexColor,
-                origin + new Vector3(0, y, 1),
-                origin + new Vector3(1, y, 1),
-                origin + new Vector3(1, y, 0),
-                origin + new Vector3(0, y, 0));
-        }
-
-        // Shared quad emitter for the foliage stream. Writes an explicit UP normal for every
-        // vertex instead of leaving it to Mesh.RecalculateNormals: recalculated normals on
-        // intersecting vertical planes point sideways, so grass would light as a pair of walls and
-        // read near-black from above. Shading foliage as though it faces the sky is both the
-        // cheaper and the better-looking answer.
-        static void AddFoliageQuad(
-            List<Vector3> vertices,
-            List<int> triangles,
-            List<Vector2> uvs,
-            List<Color> colors,
-            List<Vector3> normals,
-            Rect uvRect,
-            Color vertexColor,
-            Vector3 bottomLeft,
-            Vector3 topLeft,
-            Vector3 topRight,
-            Vector3 bottomRight)
-        {
-            int vertexStart = vertices.Count;
-
-            vertices.Add(bottomLeft);
-            vertices.Add(topLeft);
-            vertices.Add(topRight);
-            vertices.Add(bottomRight);
-
-            for (int i = 0; i < 4; i++)
-            {
-                colors.Add(vertexColor);
-                normals.Add(Vector3.up);
-            }
-
-            uvs.Add(new Vector2(uvRect.xMin, uvRect.yMin));
-            uvs.Add(new Vector2(uvRect.xMin, uvRect.yMax));
-            uvs.Add(new Vector2(uvRect.xMax, uvRect.yMax));
-            uvs.Add(new Vector2(uvRect.xMax, uvRect.yMin));
-
-            triangles.Add(vertexStart + 0);
-            triangles.Add(vertexStart + 1);
-            triangles.Add(vertexStart + 2);
-            triangles.Add(vertexStart + 0);
-            triangles.Add(vertexStart + 2);
-            triangles.Add(vertexStart + 3);
-        }
+        const int PlantVariantSalt = 7717;
 
         // Signature is changed in place rather than overloaded: ChunkRenderingEditModeTests looks
         // this method up by name via reflection, and a second overload would throw AmbiguousMatch.

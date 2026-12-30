@@ -12,6 +12,8 @@ Related: [ADR 0012](../adr/0012-user-supplied-texture-packs.md) for why the form
 
 A texture pack replaces **block textures**. It does not change models, sounds, UI, item icons, shaders, or game rules.
 
+Wild plants, their growth stages and flat groundcover are models with their own palette. Tiles named after them, such as `meadow_tuft` or `moss_carpet`, still load but no longer change how the plant looks.
+
 Grove is the default for new worlds. Enhanced remains in the texture menu. A world
 saved with `original`, `ai` or `ai_simplified` keeps that choice. The client looks
 for the corresponding installed pack named `archive_original`, `archive_ai` or

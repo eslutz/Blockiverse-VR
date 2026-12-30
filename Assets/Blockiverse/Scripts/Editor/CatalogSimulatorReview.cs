@@ -79,7 +79,7 @@ namespace Blockiverse.Editor
                 ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var data);
                 var mesh = new Mesh();
                 mesh.SetVertices(data.Vertices);
-                mesh.SetTriangles(data.Triangles, 0);
+                mesh.SetTriangles(data.PlantTriangles.Concat(data.PlantDetail).ToArray(), 0);
                 mesh.SetNormals(data.Normals);
                 mesh.SetColors(data.Colors);
                 mesh.SetUVs(0, data.Uvs);
@@ -89,7 +89,8 @@ namespace Blockiverse.Editor
                 patch.transform.position = camera.position + patch.transform.rotation * new Vector3(-2.8f, -.78f, 1.45f);
                 patch.transform.localScale = Vector3.one * .7f;
                 patch.AddComponent<MeshFilter>().sharedMesh = mesh;
-                material = BlockVisualAtlas.CreateCutoutMaterial(null, CurrentAtlas(), "enhanced");
+                // Plants keep their own palette, so this measures the models, not the atlas.
+                material = BlockVisualAtlas.CreatePlantMaterial(null, CurrentAtlas(), "enhanced");
                 patch.AddComponent<MeshRenderer>().sharedMaterial = material;
             }
             if (original && baseline == null)

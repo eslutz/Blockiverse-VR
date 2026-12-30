@@ -1611,7 +1611,7 @@ namespace Blockiverse.Tests.EditMode
                 var plant = root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage");
                 var target = plant.GetComponentInParent<VoxelChunkTarget>();
                 var visual = plant.GetComponent<MeshFilter>().sharedMesh;
-                Assert.That(visual.vertexCount, Is.EqualTo(4 * ChunkMeshBuilder.CrossQuadsPerBlock));
+                Assert.That(visual.vertexCount, Is.EqualTo(PlantModels.For(BlockRegistry.SaltReed).Vertices.Length));
                 Assert.That(plant.sharedMesh, Is.Not.SameAs(visual));
                 Assert.That(plant.gameObject.layer, Is.EqualTo(BlockiverseProject.PassableLayerIndex));
                 Assert.That(plant.excludeLayers.value, Is.EqualTo(~0));
@@ -1666,8 +1666,10 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0), out _, out ChunkMeshData data);
-                Assert.That(data.FaceCount, Is.EqualTo(4));
-                Assert.That(data.TriangleCount, Is.EqualTo(2 * data.FaceCount));
+                Assert.That(data.FaceCount, Is.EqualTo(2), "One per plant.");
+                Assert.That(data.TriangleCount, Is.Zero, "Only snow and flames use the block atlas.");
+                Assert.That(data.PlantTriangleCount, Is.EqualTo(
+                    (PlantModels.For(BlockRegistry.Reedgrass).Indices.Length + PlantModels.For(BlockRegistry.MossCarpet).Indices.Length) / 3));
                 material = CreateBlockAtlasMaterial(out atlas);
                 var renderer = root.AddComponent<VoxelWorldRenderer>();
                 renderer.Configure(world, registry, material, -1);
@@ -1810,7 +1812,7 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        static Material CreateBlockAtlasMaterial(out Texture2D atlasTexture)
+        internal static Material CreateBlockAtlasMaterial(out Texture2D atlasTexture)
         {
             atlasTexture = new Texture2D(
                 BlockVisualAtlas.AtlasWidthPixels,

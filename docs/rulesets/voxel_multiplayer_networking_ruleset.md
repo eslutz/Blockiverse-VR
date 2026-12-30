@@ -673,6 +673,7 @@ a client whose host has gone quiet — a failure mode that exists at any latency
 | Maximum unanswered survival commands | 64 |
 | Request timeout | 1500 ms |
 | Buffered out-of-order deltas retained | 256 |
+| Deltas retained while a joining client builds its world | 8,192 |
 | Sequence-gap timeout before resync | 1500 ms |
 | Minimum spacing between resync requests | 5 s |
 

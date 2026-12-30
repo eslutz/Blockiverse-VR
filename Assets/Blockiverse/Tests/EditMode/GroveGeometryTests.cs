@@ -187,7 +187,8 @@ namespace Blockiverse.Tests.EditMode
                     writer.WriteLine(System.FormattableString.Invariant($"v {p.x-5} {p.y-5} {p.z-5}"));
                 foreach (var uv in mesh.Uvs)
                     writer.WriteLine(System.FormattableString.Invariant($"vt {uv.x} {uv.y}"));
-                var triangles = mesh.Triangles.Concat(mesh.CutoutTriangles ?? Enumerable.Empty<int>()).ToArray();
+                var triangles = mesh.Triangles.Concat(mesh.CutoutTriangles ?? Enumerable.Empty<int>())
+                    .Concat(mesh.PlantTriangles ?? Enumerable.Empty<int>()).Concat(mesh.PlantDetail ?? Enumerable.Empty<int>()).ToArray();
                 for (int i = 0; i < triangles.Length; i += 3)
                 {
                     int x = triangles[i]+1, y = triangles[i+1]+1, z = triangles[i+2]+1;
