@@ -19,6 +19,41 @@ namespace Blockiverse.Tests.EditMode
             public int LightAt(BlockPosition feet) => 15;
         }
 
+        [Test]
+        public void GeneratedStairsMatchTheFinishOfEachTrail()
+        {
+            // A small map can have a level main road. Cover both kinds of rise across maps.
+            int dirt = 0, gravel = 0;
+            foreach (int seed in new[] { 6401, 2718, 671, -844396252 })
+            {
+                var settings = WorldGenerationSettings.CreateSurvivalTerrain(192, 128, 192, 16, seed);
+                var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+                var world = preset.GenerateNewWorld();
+                var trails = preset.Sites.Trails;
+                var shared = trails.SelectMany(t => t).GroupBy(p => p).Where(g => g.Count() > 1)
+                    .Select(g => g.Key).ToHashSet();
+                foreach (var trail in trails)
+                {
+                    var floors = trail.Where(p => !shared.Contains(p))
+                        .Select(p => p + new BlockPosition(0, -1, 0)).ToArray();
+                    var finish = floors.Where(p => BlockState.CanSurface(world.GetBlock(p)))
+                        .Select(p => BlockState.Surface(world.GetBlockState(p)))
+                        .FirstOrDefault(f => f == PathSurface.Dirt || f == PathSurface.Gravel);
+                    if (finish == PathSurface.None) continue;
+                    foreach (var floor in floors.Where(p => BlockState.IsStair(world.GetBlock(p))))
+                    {
+                        bool wood = finish == PathSurface.Dirt;
+                        Assert.That(world.GetBlock(floor),
+                            Is.EqualTo(wood ? BlockRegistry.WoodenStairs : BlockRegistry.CutstoneStairs),
+                            $"{finish} at {floor} in {seed}");
+                        if (wood) dirt++; else gravel++;
+                    }
+                }
+            }
+            Assert.That(dirt, Is.Positive);
+            Assert.That(gravel, Is.Positive);
+        }
+
         [TestCase(128, 6401)]
         [TestCase(128, 8675309)]
         [TestCase(128, 54782)]

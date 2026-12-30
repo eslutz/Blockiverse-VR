@@ -60,16 +60,20 @@ namespace Blockiverse.WorldGen
 
             // JoinGrades reserves landings at turns and junctions. Every remaining
             // rise has a single downhill approach, including shared stretches.
-            var stairs = new Dictionary<BlockPosition, int>();
-            foreach (var walk in sites.Trails)
-            for (int i = 1; i < walk.Length; i++)
+            PathSurface Finish(int trail) => trail < trunks ? PathSurface.Gravel : PathSurface.Dirt;
+            BlockId Stair(PathSurface finish) => finish == PathSurface.Dirt ? B.WoodenStairs : B.CutstoneStairs;
+            var stairs = new Dictionary<BlockPosition, (int facing, PathSurface finish)>();
+            for (int trail = 0; trail < sites.Trails.Count; trail++)
+            for (int i = 1; i < sites.Trails[trail].Length; i++)
             {
+                var walk = sites.Trails[trail];
                 var a = walk[i - 1];
                 var b = walk[i];
                 if (a.Y == b.Y) continue;
                 if (a.Y > b.Y) (a, b) = (b, a);
                 int facing = BlockState.StairFacing(b.X - a.X, b.Z - a.Z, 0);
-                stairs[b] = facing;
+                // Main routes come first and own shared approaches.
+                stairs.TryAdd(b, (facing, Finish(trail)));
             }
 
             // Build crossings once. Give a shared junction the main route's finish.
@@ -83,7 +87,7 @@ namespace Blockiverse.WorldGen
                     var feet = street[i];
                     if (!roads.Remove(feet.X + feet.Z * width)) continue;
                     var previous = street[i - 1];
-                    var material = trunk ? PathSurface.Gravel : PathSurface.Dirt;
+                    var material = Finish(trail);
                     Build(feet, feet, material, i);
                     if (!trunk) continue;
                     int x = feet.X + (feet.Z - previous.Z);
@@ -109,7 +113,7 @@ namespace Blockiverse.WorldGen
                 // Approaches to the offset market walks and the kiln can end
                 // on plain turf outside the central stone cross.
                 if (!BlockState.CanSurface(world.GetBlock(floor))) continue;
-                world.SetBlock(floor, B.CutstoneStairs, false, step.Value);
+                world.SetBlock(floor, Stair(step.Value.finish), false, step.Value.facing);
             }
 
             void Build(BlockPosition feet, BlockPosition center, PathSurface material, int step)
@@ -121,9 +125,9 @@ namespace Blockiverse.WorldGen
                 bool bridge = surface + 1 < WorldConstants.SeaLevel && feet.Y == WorldConstants.SeaLevel;
                 if (!bridge || step % 5 == 0)
                     for (int y = surface; y < feet.Y - 1; y++) stamp.Put(0, y - feet.Y, 0, B.CutstoneBlock);
-                if (stairs.TryGetValue(center, out int facing))
+                if (stairs.TryGetValue(center, out var rise))
                     world.SetBlock(new BlockPosition(feet.X, feet.Y - 1, feet.Z),
-                        bridge ? B.WoodenStairs : B.CutstoneStairs, false, facing);
+                        Stair(material), false, rise.facing);
                 else if (bridge)
                 {
                     stamp.Put(0, -1, 0, B.WorkPlank);
