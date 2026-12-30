@@ -346,13 +346,12 @@ namespace Blockiverse.Gameplay
         internal static int CollectEmitters(VoxelWorld world, ChunkCoordinate chunk, VoxelEmitterIndex emitters, List<BlockPosition> results)
         {
             int size = world.ChunkSize, startX = chunk.X * size, startY = chunk.Y * size, startZ = chunk.Z * size;
-            const int reach = EmitterPadding;
+            const int reach = MaxInteriorLightSteps;
             var min = new BlockPosition(startX - reach, startY - reach, startZ - reach);
             var max = new BlockPosition(End(startX, size, world.Bounds.Width) - 1 + reach,
                 Math.Min(startY + size, world.Bounds.Height) - 1 + reach,
                 End(startZ, size, world.Bounds.Depth) - 1 + reach);
-            emitters.CollectInRange(min, max, results);
-            return emitters.AppendVisualStakes(min, max, results);
+            return emitters.CollectVisualSources(min, max, results);
         }
 
         // Runs on worker threads too, with a snapshot in place of the world and its light. It may only
@@ -1569,13 +1568,11 @@ namespace Blockiverse.Gameplay
         void MarkOccludedLight(BlockPosition p)
         {
             if (emitters.Count == 0 && emitters.VisualStakeCount == 0) return;
-            const int r = ChunkMeshBuilder.EmitterPadding;
             nearbyEmitters.Clear();
-            var min = new BlockPosition(p.X - r, p.Y - r, p.Z - r);
-            var max = new BlockPosition(p.X + r, p.Y + r, p.Z + r);
-            emitters.CollectInRange(min, max, nearbyEmitters);
-            int firstStake = nearbyEmitters.Count;
-            emitters.AppendVisualStakes(min, max, nearbyEmitters);
+            var min = new BlockPosition(p.X - FaceOffset, p.Y - FaceOffset, p.Z - FaceOffset);
+            var max = new BlockPosition(p.X + FaceOffset, p.Y + FaceOffset, p.Z + FaceOffset);
+            int stakes = emitters.CollectVisualSources(min, max, nearbyEmitters);
+            int firstStake = nearbyEmitters.Count - stakes;
             for (int i = 0; i < nearbyEmitters.Count; i++)
             {
                 var source = nearbyEmitters[i];
@@ -1600,7 +1597,7 @@ namespace Blockiverse.Gameplay
 
                 // A straight voxel ray never doubles back along an axis. The
                 // receiving face can still lie behind its sample by FaceOffset.
-                int span = Math.Min(r, FaceOffset + Mathf.CeilToInt(left));
+                int span = Math.Min(ChunkMeshBuilder.EmitterPadding, FaceOffset + Mathf.CeilToInt(left));
                 MarkBounds(p.X - (source.X < p.X ? FaceOffset : span), p.X + (source.X > p.X ? FaceOffset : span),
                     p.Y - (source.Y < p.Y ? FaceOffset : span), p.Y + (source.Y > p.Y ? FaceOffset : span),
                     p.Z - (source.Z < p.Z ? FaceOffset : span), p.Z + (source.Z > p.Z ? FaceOffset : span),
@@ -1608,7 +1605,12 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        internal void MarkEmitterRange(BlockPosition p, int radius = LightSources.MaxRadius)
+        internal void MarkEmitterRange(BlockPosition p, int radius = LightSources.MaxRadius) =>
+            ReachEmitter(p, radius, null);
+
+        // Edits request relighting immediately. Streaming batches the same
+        // receivers with the other layers waiting for a column's neighbours.
+        void ReachEmitter(BlockPosition p, int radius, Dictionary<(int x, int z), ulong> reached)
         {
             int size = world.ChunkSize;
             int r = radius + 1 + ChunkMeshBuilder.MaxInteriorLightSteps;
@@ -1630,8 +1632,13 @@ namespace Blockiverse.Gameplay
                     int axis = Math.Max(dy, Math.Max(dx, dz));
                     int shorter = Math.Max(0, axis - ChunkMeshBuilder.MaxInteriorLightSteps);
                     int nearest2 = dx * dx + dy * dy + dz * dz - axis * axis + shorter * shorter;
-                    if (nearest2 <= radius * radius)
-                        Request(new ChunkCoordinate(x, y, z), false, lighting: true);
+                    if (nearest2 > radius * radius) continue;
+                    if (reached == null) Request(new ChunkCoordinate(x, y, z), false, lighting: true);
+                    else
+                    {
+                        reached.TryGetValue((x, z), out ulong mask);
+                        reached[(x, z)] = mask | 1ul << y;
+                    }
                 }
             }
         }
@@ -1689,30 +1696,26 @@ namespace Blockiverse.Gameplay
         internal void CollectColumn(int chunkX, int chunkZ, Dictionary<(int x, int z), ulong> reached)
         {
             int size = world.ChunkSize, layers = (world.Bounds.Height + size - 1) / size;
-            if (emitters != null && emitters.Count != 0)
-            {
-                nearbyEmitters.Clear();
-                emitters.CollectInRange(new BlockPosition(chunkX * size, 0, chunkZ * size),
-                    new BlockPosition((chunkX + 1) * size - 1, world.Bounds.Height - 1, (chunkZ + 1) * size - 1),
-                    nearbyEmitters);
-                const int r = ChunkMeshBuilder.EmitterPadding;
-                foreach (var p in nearbyEmitters)
-                    for (int z = FloorDiv(p.Z - r, size); z <= FloorDiv(p.Z + r, size); z++)
-                    for (int x = FloorDiv(p.X - r, size); x <= FloorDiv(p.X + r, size); x++)
-                    for (int y = Math.Max(0, p.Y - r) / size; y <= Math.Min(world.Bounds.Height - 1, p.Y + r) / size; y++)
-                        Reach(x, y, z);
-            }
+            // Geometry, fluid corners and sky probes all need the full seam.
+            ulong all = layers >= 64 ? ulong.MaxValue : (1ul << layers) - 1;
             for (int dz = -1; dz <= 1; dz++)
             for (int dx = -1; dx <= 1; dx++)
             {
-                for (int y = 0; y < layers; y++) Reach(chunkX + dx, y, chunkZ + dz);
+                int x = chunkX + dx, z = chunkZ + dz;
+                if (world.Contains(new BlockPosition(x * size, 0, z * size))) reached[(x, z)] = all;
             }
 
-            void Reach(int x, int y, int z)
+            // Only lights that can cross an entire intervening chunk add any
+            // receivers. Include the outward probe used on buried faces.
+            if (emitters == null || emitters.Count == 0) return;
+            for (int y = 0; y < layers; y++)
             {
-                if (!world.Contains(new BlockPosition(x * size, 0, z * size))) return;
-                reached.TryGetValue((x, z), out ulong mask);
-                reached[(x, z)] = mask | 1ul << y;
+                var sources = emitters.InChunk(new ChunkCoordinate(chunkX, y, chunkZ));
+                for (int i = 0; i < sources.Count; i++)
+                {
+                    var (position, radius) = sources[i];
+                    if (radius + FaceOffset >= size) ReachEmitter(position, radius, reached);
+                }
             }
         }
 

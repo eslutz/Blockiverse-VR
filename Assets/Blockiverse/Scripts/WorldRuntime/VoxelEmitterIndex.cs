@@ -7,13 +7,16 @@ namespace Blockiverse.Gameplay
     // Chunk-bucketed index of every light-emitting block in the world, kept current from block
     // changes. The mesh builder asks it for the emitters within reach of a chunk so the per-face
     // line-of-sight bake only traces toward lights that could actually touch the chunk, instead
-    // of scanning a padded 48^3 volume on every rebuild. Engine-free, like VoxelSkyLightMap.
+    // of scanning the full padded volume on every rebuild. Engine-free, like VoxelSkyLightMap.
     public sealed class VoxelEmitterIndex
     {
         readonly VoxelWorld world;
         readonly BlockRegistry registry;
         readonly HashSet<BlockId> emissiveBlocks = new();
-        readonly Dictionary<ChunkCoordinate, List<BlockPosition>> buckets = new();
+        // The renderer retires a column after its voxels have gone, but before
+        // its light buckets are removed. Keep the reach with the source so a
+        // departing mineral and a departing long-range fixture stay distinct.
+        readonly Dictionary<ChunkCoordinate, List<(BlockPosition position, int radius)>> buckets = new();
         readonly List<BlockPosition> scanScratch = new();
 
         public VoxelEmitterIndex(VoxelWorld world, BlockRegistry registry)
@@ -53,6 +56,9 @@ namespace Blockiverse.Gameplay
         /// <summary>Chunk buckets currently allocated; for tests that unloading frees them.</summary>
         public int BucketCount => buckets.Count;
 
+        public IReadOnlyList<(BlockPosition position, int radius)> InChunk(ChunkCoordinate chunk) =>
+            buckets.TryGetValue(chunk, out var bucket) ? bucket : Array.Empty<(BlockPosition, int)>();
+
         /// <summary>ADR 0013: indexes the emitters of a newly loaded frontier column.</summary>
         public void LoadColumn(int chunkX, int chunkZ)
         {
@@ -85,7 +91,7 @@ namespace Blockiverse.Gameplay
                 if (!buckets.TryGetValue(key, out var bucket)) continue;
                 for (int i = bucket.Count - 1; i >= 0; --i)
                 {
-                    var p = bucket[i];
+                    var p = bucket[i].position;
                     if (p.X < x0 || p.X >= x0 + 16 || p.Z < z0 || p.Z >= z0 + 16) continue;
                     bucket.RemoveAt(i);
                     Count--;
@@ -113,8 +119,11 @@ namespace Blockiverse.Gameplay
         void IndexCollected()
         {
             foreach (BlockPosition position in scanScratch)
-                if (Active(world, position, world.GetBlock(position), world.GetBlockState(position)))
-                    Add(position);
+            {
+                var id = world.GetBlock(position);
+                if (Active(world, position, id, world.GetBlockState(position)))
+                    Add(position, id);
+            }
 
             scanScratch.Clear();
         }
@@ -123,7 +132,8 @@ namespace Blockiverse.Gameplay
         public void CollectAll(List<BlockPosition> results)
         {
             if (results == null) throw new ArgumentNullException(nameof(results));
-            foreach (var bucket in buckets.Values) results.AddRange(bucket);
+            foreach (var bucket in buckets.Values)
+                foreach (var source in bucket) results.Add(source.position);
         }
 
         // A placed light occupies its voxel. Fluid directly over a wick covers
@@ -151,7 +161,7 @@ namespace Blockiverse.Gameplay
             if (wickChanged)
             {
                 if (FluidBlocks.IsFluid(change.NewBlock)) Remove(wick);
-                else Add(wick);
+                else Add(wick, BlockRegistry.Glowwick);
             }
 
             bool wasEmitter = emissiveBlocks.Contains(change.PreviousBlock) &&
@@ -160,10 +170,14 @@ namespace Blockiverse.Gameplay
                 Active(world, change.Position, change.NewBlock, change.NewState);
 
             if (wasEmitter == isEmitter)
+            {
+                if (isEmitter && change.PreviousBlock != change.NewBlock)
+                    Add(change.Position, change.NewBlock);
                 return wickChanged;
+            }
 
             if (isEmitter)
-                Add(change.Position);
+                Add(change.Position, change.NewBlock);
             else
                 Remove(change.Position);
 
@@ -173,12 +187,29 @@ namespace Blockiverse.Gameplay
         public bool Contains(BlockPosition position)
         {
             return world.Contains(position) &&
-                   buckets.TryGetValue(world.GetChunkCoordinate(position), out List<BlockPosition> bucket) &&
-                   bucket.Contains(position);
+                   buckets.TryGetValue(world.GetChunkCoordinate(position), out var bucket) &&
+                   Find(bucket, position) >= 0;
         }
 
-        // Appends every emitter whose block position lies inside [min, max] (inclusive).
-        public void CollectInRange(BlockPosition min, BlockPosition max, List<BlockPosition> results)
+        // Probe bounds already include any outward steps through a covered face.
+        // Keep the sampler's one-cell allowance for offset wicks and surface
+        // samples. The final spherical cutoff and occlusion stay in the sampler.
+        public int CollectVisualSources(BlockPosition firstProbe, BlockPosition lastProbe, List<BlockPosition> results)
+        {
+            const int r = VoxelLightSampler.MaxEmitterReachDistance;
+            var min = firstProbe + new BlockPosition(-r, -r, -r);
+            var max = lastProbe + new BlockPosition(r, r, r);
+            Collect(min, max, results, visual: true);
+            int stakeReach = r - LightSources.MaxRadius + LightSources.Stake.Radius;
+            return AppendVisualStakes(firstProbe + new BlockPosition(-stakeReach, -stakeReach, -stakeReach),
+                lastProbe + new BlockPosition(stakeReach, stakeReach, stakeReach), results);
+        }
+
+        // Gameplay and inventory queries ask for the whole box regardless of visual reach.
+        public void CollectInRange(BlockPosition min, BlockPosition max, List<BlockPosition> results) =>
+            Collect(min, max, results, visual: false);
+
+        void Collect(BlockPosition min, BlockPosition max, List<BlockPosition> results, bool visual)
         {
             if (results == null)
                 throw new ArgumentNullException(nameof(results));
@@ -196,15 +227,16 @@ namespace Blockiverse.Gameplay
                 {
                     for (int cx = minChunk.X; cx <= maxChunk.X; cx++)
                     {
-                        if (!buckets.TryGetValue(new ChunkCoordinate(cx, cy, cz), out List<BlockPosition> bucket))
+                        if (!buckets.TryGetValue(new ChunkCoordinate(cx, cy, cz), out var bucket))
                             continue;
 
                         for (int i = 0; i < bucket.Count; i++)
                         {
-                            BlockPosition position = bucket[i];
-                            if (position.X >= min.X && position.X <= max.X &&
-                                position.Y >= min.Y && position.Y <= max.Y &&
-                                position.Z >= min.Z && position.Z <= max.Z)
+                            var (position, radius) = bucket[i];
+                            int trim = visual ? LightSources.MaxRadius - radius : 0;
+                            if (position.X >= min.X + trim && position.X <= max.X - trim &&
+                                position.Y >= min.Y + trim && position.Y <= max.Y - trim &&
+                                position.Z >= min.Z + trim && position.Z <= max.Z - trim)
                             {
                                 results.Add(position);
                             }
@@ -214,31 +246,40 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        void Add(BlockPosition position)
+        static int Find(List<(BlockPosition position, int radius)> bucket, BlockPosition position)
+        {
+            for (int i = 0; i < bucket.Count; i++)
+                if (bucket[i].position == position) return i;
+            return -1;
+        }
+
+        void Add(BlockPosition position, BlockId id)
         {
             ChunkCoordinate chunk = world.GetChunkCoordinate(position);
-            if (!buckets.TryGetValue(chunk, out List<BlockPosition> bucket))
+            if (!buckets.TryGetValue(chunk, out var bucket))
+                buckets[chunk] = bucket = new();
+
+            int radius = LightSources.Get(id).Radius;
+            if (radius == 0) radius = LightSources.MaxRadius;
+            int existing = Find(bucket, position);
+            if (existing >= 0)
             {
-                bucket = new List<BlockPosition>();
-                buckets[chunk] = bucket;
-            }
-
-            if (bucket.Contains(position))
+                bucket[existing] = (position, radius);
                 return;
-
-            bucket.Add(position);
+            }
+            bucket.Add((position, radius));
             Count++;
         }
 
         void Remove(BlockPosition position)
         {
             ChunkCoordinate chunk = world.GetChunkCoordinate(position);
-            if (!buckets.TryGetValue(chunk, out List<BlockPosition> bucket))
+            if (!buckets.TryGetValue(chunk, out var bucket))
                 return;
 
-            if (!bucket.Remove(position))
-                return;
-
+            int index = Find(bucket, position);
+            if (index < 0) return;
+            bucket.RemoveAt(index);
             Count--;
             if (bucket.Count == 0)
                 buckets.Remove(chunk);

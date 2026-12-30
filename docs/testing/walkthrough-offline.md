@@ -4,6 +4,48 @@ This pass starts from `32533ff8` on `fix/alpha56-walkthrough`. The [earlier Ques
 measurements](walkthrough-final.md#local-candidate-fc329389) apply to the earlier
 `fc329389` Review. Do not transfer those results to a new package.
 
+## Streaming light reach
+
+On the seed 6401 Quest route, the night walk loaded the same 55 columns
+before and after the lantern update. Mesh rebuilds rose from 1,486 to
+1,746 on `ef0ccc26`. Storm streaming loaded 314 columns, released 30
+and went from 4,355 to 4,608 rebuilds. Across the four complete runs
+through `77bb4f95`, all 59 storm stale-frame reports fell in the 115
+sampled seconds with rebuilds. The other 60 seconds had none. These
+one-second totals cannot identify individual submission deadlines.
+
+Loading and retiring a column applied the longest possible light reach
+to every source. The search margin grew from 20 to 29 blocks even for
+a Staropal Geode with a five-block radius. The index now keeps the
+radius with each source through column retirement. Geometry, water and
+daylight still refresh every layer of the immediate neighbours. More
+distant layers use the same distance test as direct light edits. Mesh
+and actor lighting queries skip sources outside the sample region.
+Gameplay queries, light profiles, attenuation and view distance are unchanged.
+
+The EditMode replay `GeneratedMineralsOnlyRefreshTheLocalSeam` loads the
+55 frontier columns at the end of the walk in a fixed order. It found
+2,037 sources. Layer requests before batching fell from 4,055 to 2,160.
+All 1,895 eliminated requests were beyond the immediate neighbours.
+Across 440 vertical chunks, visual light candidates fell from 112,091
+to 25,810. Every discarded source was out of range. Other cases cover
+replacement, long-range light removal, negative chunk coordinates,
+stake ordering, wall edits and prepared meshes. The final focused suites
+passed 281/281 EditMode and 52/52 PlayMode. An independent geometry
+check across all 11 profiles found no excluded receiver within range.
+
+The full Unity run passed 3,257/3,257 EditMode and 543/543 PlayMode with
+no skips. This includes the three earlier failures for the placement
+preview, the last local light underwater and avatar tracking recovery.
+
+Use the next approved untraced integrated run to compare actual rebuilds,
+queue peaks, foreground work and runtime stale counts. Compare all 12
+scenes with the complete runs and only the first eight with `ef0ccc26`.
+Keep the 71.5 FPS minimum, 1% adjusted late limit and zero missing
+terrain frames per scene. Editor request counts cannot predict the
+number of meshes the renderer will combine or the frames it will deliver.
+Local evidence is under `Delivery-50cfb609/StreamingStudy-ef0ccc26`.
+
 ## Nearby mesh preparation ef0ccc26
 
 Review `ef0ccc26` keeps the lighting bounds check and the foreground edit

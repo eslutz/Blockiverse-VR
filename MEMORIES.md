@@ -14,14 +14,19 @@ Keep investigation source changes in place for Eric to review. Discuss the
 results with him before restoring or discarding any investigation source.
 Keep unrelated Unity-generated import changes separate from the investigation.
 
-Review `ef0ccc26` is installed. It prepares one eligible adjacent mesh on a
-worker while keeping direct edits and collision immediate. In the [partial
+The [streaming fix](docs/testing/walkthrough-offline.md#streaming-light-reach)
+limits distant refreshes and visual candidates by individual light radius.
+The seed 6401 replay cut requested layers from 4,055 to 2,160 before batching.
+Quest delivery still needs one approved integrated run with this change.
+
+The last installed Review, `ef0ccc26`, prepares one eligible adjacent mesh on
+a worker while keeping direct edits and collision immediate. In the [partial
 comparison](docs/testing/walkthrough-offline.md#nearby-mesh-preparation-ef0ccc26),
 digging fell from 66 to 15 runtime stale frames in 44 sampled seconds.
-Eight scenes completed. The stationary pose check stopped the run during
-underwater. Normal sensing was verified. A fresh approved integrated run
-is needed to check the remaining four scenes and higher counts elsewhere,
-particularly night walking and storm streaming. Keep the failed receipt.
+The stationary pose check stopped the run during underwater after eight
+completed scenes. Normal sensing was verified. Retain the failed receipt
+and use only matching scenes for comparisons, especially night walking,
+storm streaming and digging.
 
 The previous [Quest comparison for 77bb4f95](docs/testing/walkthrough-offline.md#lighting-read-bounds-77bb4f95)
 passed all 12 application checks. The bounds check restored 30 rebuilds per

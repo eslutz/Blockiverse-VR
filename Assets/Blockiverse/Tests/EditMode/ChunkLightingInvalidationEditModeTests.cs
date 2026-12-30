@@ -9,6 +9,36 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ChunkLightingInvalidationEditModeTests
     {
+        [Test]
+        public void AShortLightReplacedInPlaceKeepsTheNewRadiusAndStakeOrder()
+        {
+            var world = new VoxelWorld(new WorldBounds(64, 64, 64), 16, 17);
+            var cell = new BlockPosition(20, 20, 20);
+            var source = new BlockPosition(43, 20, 20);
+            var stake = new BlockPosition(20, 20, 33);
+            world.SetBlock(source, BlockRegistry.StaropalGeode);
+            var index = new VoxelEmitterIndex(world, BlockRegistry.Default);
+            var queue = new ChunkRebuildQueue(world, null, index);
+            index.SetVisualStake(stake, true);
+            var sources = new List<BlockPosition>();
+            Assert.That(index.CollectVisualSources(cell, cell, sources), Is.EqualTo(1));
+            CollectionAssert.AreEqual(new[] { stake }, sources);
+            sources.Clear();
+            index.CollectInRange(cell, source, sources);
+            CollectionAssert.AreEqual(new[] { source }, sources, "Raw queries still include distant minerals");
+
+            world.SetBlock(source, BlockRegistry.EverlightLantern);
+            sources.Clear();
+            Assert.That(index.CollectVisualSources(cell, cell, sources), Is.EqualTo(1));
+            CollectionAssert.AreEqual(new[] { source, stake }, sources, "Visual stakes stay at the tail");
+            world.SetBlock(source, BlockRegistry.Glowwick);
+            sources.Clear();
+            Assert.That(index.CollectVisualSources(cell, cell, sources), Is.EqualTo(1));
+            CollectionAssert.AreEqual(new[] { stake }, sources);
+            Assert.That(index.Count, Is.EqualTo(1));
+            queue.Detach();
+        }
+
         [TestCase(147, 218)]
         [TestCase(-36, -9)]
         public void RelightMasksRejectWrappedColumnsBeyondTheActualProbes(int x, int z)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Npc;
@@ -625,6 +626,108 @@ namespace Blockiverse.Tests.EditMode
             world.UnloadFrontierColumn(-2, -1);
             field.Sample(world, eye);
             Assert.That(field.Any, Is.False);
+        }
+
+        [Test]
+        public void GeneratedMineralsOnlyRefreshTheLocalSeam()
+        {
+            // The frontier cap visible at the end of the seed 6401 night walk.
+            // Count requested layers before the renderer coalesces neighbouring arrivals.
+            var world = new VoxelWorld(new WorldBounds(384, 128, 384), 16, Seed);
+            var stream = new FrontierStreamer(world, Seed);
+            var index = new VoxelEmitterIndex(world, BlockRegistry.Default);
+            var queue = new ChunkRebuildQueue(world, null, index);
+            int requests = 0, distant = 0;
+            stream.ColumnLoaded += (x, z) =>
+            {
+                index.LoadColumn(x, z);
+                queue.MarkColumn(x, z);
+                foreach (var c in queue.DrainDirtyChunks())
+                {
+                    ++requests;
+                    if (Mathf.Abs(c.X - x) > 1 || Mathf.Abs(c.Z - z) > 1) ++distant;
+                }
+            };
+            for (int dz = 6; dz <= 10; dz++)
+            for (int dx = -10; dx <= 10; dx++)
+                if (dx * dx + dz * dz <= 100) stream.LoadNow(11 + dx, 18 + dz);
+
+            TestContext.WriteLine($"{world.FrontierColumnCount} columns, {index.Count} sources, {requests} requests, {distant} beyond seam");
+            Assert.That(index.Count, Is.Positive);
+            Assert.That(requests, Is.Positive);
+            Assert.That(distant, Is.Zero, "Short mineral and fluid light cannot cross a full column");
+
+            // Compare every probe box against a full range query. No discarded
+            // voxel may be inside the radius of any probe in the box.
+            var full = new List<BlockPosition>();
+            var nearby = new List<BlockPosition>();
+            int considered = 0, retained = 0;
+            const int r = VoxelLightSampler.MaxEmitterReachDistance;
+            foreach (var (x, z) in world.FrontierColumns())
+            for (int y = 0; y < world.Bounds.Height; y += 16)
+            {
+                var min = new BlockPosition(16 * x - 4, y - 4, 16 * z - 4);
+                var max = min + new BlockPosition(23, 23, 23);
+                full.Clear();
+                nearby.Clear();
+                index.CollectInRange(min + new BlockPosition(-r, -r, -r), max + new BlockPosition(r, r, r), full);
+                index.CollectVisualSources(min, max, nearby);
+                considered += full.Count;
+                retained += nearby.Count;
+                int cursor = 0;
+                foreach (var p in full)
+                {
+                    if (cursor < nearby.Count && p == nearby[cursor]) { cursor++; continue; }
+                    int Gap(int v, int lo, int hi) => Mathf.Max(0, Mathf.Max(lo - v - 1, v - hi - 1));
+                    int dx = Gap(p.X, min.X, max.X), dy = Gap(p.Y, min.Y, max.Y), dz = Gap(p.Z, min.Z, max.Z);
+                    int radius = LightSources.Get(world.GetBlock(p)).Radius;
+                    if (dx * dx + dy * dy + dz * dz <= radius * radius)
+                        Assert.Fail($"Missing light {p} within reach of {min} to {max}");
+                }
+                Assert.That(cursor, Is.EqualTo(nearby.Count), "Preserve source order");
+            }
+            TestContext.WriteLine($"Generated light candidates {retained} of {considered}");
+            Assert.That(retained, Is.Positive.And.LessThan(considered));
+            queue.Detach();
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OnlyLightsThatReachPastTheSeamRefreshTheSecondRing(bool fromWest)
+        {
+            var world = CoreWorld();
+            int column = fromWest ? -1 : 4;
+            int first = fromWest ? 0 : 3, second = fromWest ? 1 : 2;
+            world.LoadFrontierColumn(column, 1);
+            var source = new BlockPosition(fromWest ? -1 : 64, 64, 24);
+            world.SetBlock(source, BlockRegistry.StaropalGeode);
+            var index = new VoxelEmitterIndex(world, BlockRegistry.Default);
+            var queue = new ChunkRebuildQueue(world, null, index);
+            var target = new ChunkCoordinate(second, 4, 1);
+            void Check(bool reaches)
+            {
+                queue.MarkColumn(column, 1);
+                var dirty = queue.DrainDirtyChunks();
+                Assert.That(dirty, Does.Contain(new ChunkCoordinate(first, 0, 0)), "Diagonal seam, bottom layer");
+                Assert.That(dirty, Does.Contain(new ChunkCoordinate(first, 7, 2)), "Diagonal seam, top layer");
+                if (reaches) Assert.That(dirty, Does.Contain(target), "Light across a full intervening column");
+                else Assert.That(dirty, Has.No.Member(target), "Outside the short light's reach");
+                Assert.That(dirty, Has.No.Member(new ChunkCoordinate(second, 4, 3)), "Beyond the sphere, inside its box");
+            }
+
+            Check(false);
+            // Replacing one active emitter with another preserves its index membership.
+            world.SetBlock(source, BlockRegistry.EverlightLantern);
+            queue.DrainDirtyChunks();
+            Check(true);
+            world.SetBlock(source, BlockRegistry.Glowwick);
+            queue.DrainDirtyChunks();
+            Check(false);
+            world.UnloadFrontierColumn(column, 1);
+            Check(false);
+            index.UnloadColumn(column, 1);
+            Assert.That(index.Count, Is.Zero);
+            queue.Detach();
         }
 
         [Test]

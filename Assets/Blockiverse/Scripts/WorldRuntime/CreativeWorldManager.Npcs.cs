@@ -24,10 +24,8 @@ namespace Blockiverse.Gameplay
                 return new UnityEngine.Vector2(1f, 0f);
 
             float sky = VoxelLightSampler.SampleSkyExposure(World, Registry, cell, skyLight: SkyLight);
-            const int r = VoxelLightSampler.MaxEmitterReachDistance;
             npcLightSources.Clear();
-            Emitters.CollectInRange(Offset(cell, -r, -r, -r), Offset(cell, r, r, r), npcLightSources);
-            int stakes = Emitters.AppendVisualStakes(Offset(cell, -r, -r, -r), Offset(cell, r, r, r), npcLightSources);
+            int stakes = Emitters.CollectVisualSources(cell, cell, npcLightSources);
             VoxelLightSampler.SampleEmitterReach(World, Registry, cell, default, npcLightSources, out float pool, stakes);
             return new UnityEngine.Vector2(sky, pool);
         }
