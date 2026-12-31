@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
+using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
@@ -11,6 +13,100 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class LightingCycleEditModeTests
     {
+        [TestCase(BlockiverseProject.BootScenePath)]
+        [TestCase(BlockiverseProject.MultiplayerTestScenePath)]
+        [TestCase(BlockiverseProject.ServerScenePath)]
+        public void AuthoredWorldScenesStartWithTheSameCalendar(string path)
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenPreviewScene(path);
+            try
+            {
+                var clocks = new List<WorldTimeClock>();
+                foreach (var root in scene.GetRootGameObjects())
+                    clocks.AddRange(root.GetComponentsInChildren<WorldTimeClock>(true));
+                Assert.That(clocks.Count, Is.EqualTo(1), path);
+                var clock = clocks[0];
+                Assert.That(clock.DayLengthSeconds, Is.EqualTo(1920f), path);
+                Assert.That(clock.NormalizedTime, Is.EqualTo(WorldTimeClock.DefaultStartNormalizedTime), path);
+                clock.AdvanceRuntime(1200f);
+                Assert.That(clock.NormalizedTime, Is.EqualTo(WorldTimeClock.NightStartNormalizedTime).Within(.0001f), path);
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        [Test]
+        public void DawnCalendarRoundTripsEveryTickAndKeepsSleepOnTheSameTimeline()
+        {
+            for (int tick = 0; tick < SimulationTime.TicksPerDay; tick++)
+            {
+                float phase = SimulationTime.SolarPhase(tick);
+                if (WorldConstants.IsDay(phase) != (tick < 24000) || SimulationTime.SolarTick(phase) != tick)
+                    Assert.Fail($"Calendar mismatch at tick {tick}, phase {phase}.");
+            }
+            Assert.That(SimulationTime.SolarPhase(9600), Is.EqualTo(.25f));
+            Assert.That(SimulationTime.SolarPhase(29760), Is.EqualTo(.75f));
+            var owner = new GameObject("Dawn clock");
+            try
+            {
+                var clock = owner.AddComponent<WorldTimeClock>();
+                clock.ResetForWorld(0);
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.05f));
+                Assert.That(clock.DayLengthSeconds, Is.EqualTo(1920f));
+                clock.AdvanceRuntime(1200f);
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(24000));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.55f));
+                int charged = 0;
+                clock.Ticked += ticks => { if (clock.AdvancingSleep) charged += ticks; };
+                Assert.That(clock.AdvanceSleep(5000, stillSleeping: () => charged < 1234), Is.EqualTo(1234));
+                Assert.That(clock.AdvancingSleep, Is.False);
+                Assert.That(clock.AdvanceSleep(14400), Is.EqualTo(14400 - 1234));
+                Assert.That(charged, Is.EqualTo(14400));
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(38400));
+                Assert.That(clock.DayIndex, Is.EqualTo(1));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.05f));
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
+        [Test]
+        public void SolarJumpsFreezeAndLegacyCalendarRestoresPreserveElapsedProgress()
+        {
+            var owner = new GameObject("Saved clock");
+            try
+            {
+                var clock = owner.AddComponent<WorldTimeClock>();
+                clock.ResetForWorld(8L * SimulationTime.TicksPerDay + 23999);
+                clock.AdvanceRuntime(.025f);
+                Assert.That(clock.Fraction, Is.EqualTo(.5d).Within(.0001d));
+                Assert.That(WorldTimeClock.IsDay(clock.NormalizedTime), Is.True);
+                long savedTick = clock.TotalElapsedTicks;
+                clock.SetNormalizedTime(.75f);
+                clock.SetTimeScale(0);
+                var saved = clock.CaptureCalendar();
+                clock.ResetForWorld(0);
+                clock.RestoreCalendar(saved, savedTick);
+                clock.AdvanceRuntime(60);
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(savedTick));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.75f));
+                Assert.That(clock.Fraction, Is.EqualTo(.5d).Within(.0001d));
+                clock.SetTimeScale(1f);
+                clock.AdvanceRuntime(.025f);
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(savedTick + 1));
+                Assert.That(clock.DayIndex, Is.EqualTo(8));
+                clock.RestoreCalendar(default, 30000);
+                Assert.That(clock.Calendar, Is.EqualTo(WorldCalendar.Legacy));
+                Assert.That(clock.DayIndex, Is.EqualTo(1));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.47f).Within(.00001f));
+                clock.ResetForWorld(0);
+                Assert.That(clock.Calendar, Is.EqualTo(WorldCalendar.Dawn));
+                Assert.That(clock.NormalizedTime, Is.EqualTo(.05f));
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
         [Test]
         public void WorldTimeClockWrapsNormalizedTime()
         {
@@ -416,20 +512,54 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void EmitterLightRangeAndIntensityFollowCanonicalEmissiveLevels()
+        public void EmitterRangeAndBrightnessAreIndependentOfSourceLevel()
         {
-            // 5.3 propagates block light one level per block, and one block is one Unity unit,
-            // so a level-9 glowwick must actually reach nine blocks.
-            Assert.That(GlowwickLightManager.GetLightRange(9), Is.EqualTo(9.0f).Within(0.001f));
-            Assert.That(GlowwickLightManager.GetLightRange(14), Is.EqualTo(14.0f).Within(0.001f));
+            Assert.That(GlowwickLightManager.GetLightRange(BlockRegistry.Glowwick), Is.EqualTo(8f));
+            Assert.That(GlowwickLightManager.GetLightRange(BlockRegistry.LumenLamp), Is.EqualTo(20f));
+            Assert.That(GlowwickLightManager.GetLightRange(BlockRegistry.Lantern), Is.EqualTo(12f));
+            Assert.That(GlowwickLightManager.GetLightRange(BlockRegistry.Campfire), Is.EqualTo(10f));
+            Assert.That(GlowwickLightManager.GetLightIntensity(BlockRegistry.SparkFlare),
+                Is.GreaterThan(GlowwickLightManager.GetLightIntensity(BlockRegistry.Glowwick)));
+            Assert.That(GlowwickLightManager.GetLightIntensity(BlockRegistry.Campfire),
+                Is.GreaterThan(GlowwickLightManager.GetLightIntensity(BlockRegistry.Lantern)));
+        }
 
-            // Brightness has to preserve the canonical ladder rather than compress it.
-            Assert.That(
-                GlowwickLightManager.GetLightIntensity(15),
-                Is.GreaterThan(GlowwickLightManager.GetLightIntensity(9)));
-            Assert.That(
-                GlowwickLightManager.GetLightIntensity(9) / GlowwickLightManager.GetLightIntensity(15),
-                Is.EqualTo(9.0f / 15.0f).Within(0.001f));
+        [Test]
+        public void HangingLanternSharesThePunctualBudgetAndLeavesADarkPost()
+        {
+            var registry = BlockRegistry.Default;
+            var world = new VoxelWorld(new WorldBounds(48, 32, 48), 16, 42);
+            var cell = new BlockPosition(3, 3, 3);
+            var floor = new BlockPosition(3, 2, 3);
+            world.SetBlock(floor, BlockRegistry.LanternPost);
+            world.SetBlock(cell, BlockRegistry.Lantern);
+            for (int x = 0; x < 30; x++)
+                world.SetBlock(new BlockPosition(x, 26, 42), BlockRegistry.Glowwick);
+            var index = new VoxelEmitterIndex(world, registry);
+            var host = new GameObject("Post lighting");
+            try
+            {
+                var lights = host.AddComponent<GlowwickLightManager>();
+                lights.Configure(world, registry, sharedEmitters: index);
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Lantern));
+                Assert.That(lights.TryGetLight(cell, out var light));
+                Assert.That(light.range, Is.EqualTo(LightSources.Lantern.Radius));
+                Assert.That(light.intensity, Is.EqualTo(GlowwickLightManager.CalibratedIntensity(
+                    LightSources.Lantern, GlowwickLightManager.LightColorForBlock(BlockRegistry.Lantern))).Within(.001f));
+                Assert.That(lights.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
+                Assert.That(index.Count, Is.EqualTo(31));
+                var scratch = new List<BlockPosition>();
+                index.CollectVisualSources(cell, cell, scratch);
+                CollectionAssert.AreEqual(new[] { cell }, scratch);
+                var probe = new BlockPosition(5, 3, 3);
+                Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, probe, default, scratch,
+                    out float pool), Is.EqualTo(1f));
+                Assert.That(pool, Is.Positive);
+                world.SetBlock(cell, BlockRegistry.Air);
+                Assert.That(lights.IsTrackingEmitter(cell), Is.False);
+                Assert.That(world.GetBlock(floor), Is.EqualTo(BlockRegistry.LanternPost));
+            }
+            finally { Object.DestroyImmediate(host); }
         }
 
         [Test]
@@ -609,7 +739,7 @@ namespace Blockiverse.Tests.EditMode
                     emitters: new VoxelEmitterIndex(world, registry));
                 bool core = false, pool = false;
                 for (int i = 0; i < passable.Vertices.Count; i++)
-                    core |= passable.Vertices[i].y >= 1.5f && passable.Colors[i].b >= .6f;
+                    core |= passable.Vertices[i].y == 1f + 4f / 16 && passable.Colors[i].b >= .6f;
                 for (int i = 0; i < mesh.Vertices.Count; i++)
                 {
                     Vector3 v = mesh.Vertices[i];
@@ -623,6 +753,24 @@ namespace Blockiverse.Tests.EditMode
             {
                 Object.DestroyImmediate(host);
             }
+        }
+
+        [Test]
+        public void RecessedLampLightsTheOpenCornerButNotASealedWall()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 108);
+            var lamp = new BlockPosition(4, 2, 4);
+            world.SetBlock(lamp, BlockRegistry.LumenLamp);
+            world.SetBlock(new BlockPosition(4, 1, 4), BlockRegistry.Graystone);
+            var sources = new List<BlockPosition> { lamp };
+            var cell = new BlockPosition(5, 0, 4);
+            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, cell, default,
+                sources, out float pool), Is.Zero, "The sill hides the lamp.");
+            Assert.That(pool, Is.Negative, "Cool diffuse light reaches the open corner.");
+            world.SetBlock(new BlockPosition(5, 2, 4), BlockRegistry.Graystone);
+            VoxelLightSampler.SampleEmitterReach(world, registry, cell, default, sources, out pool);
+            Assert.That(pool, Is.Zero, "The enclosed lamp cannot leak through the sill.");
         }
 
         [Test]
@@ -666,6 +814,118 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Sample(5), Is.Zero);
             world.SetBlock(new BlockPosition(6, 2, 2), BlockRegistry.Air);
             Assert.That(Sample(5), Is.GreaterThan(0f));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void OnlyTheDoorFaceTowardTheSourceReceivesTheLightPool(bool highEdge, bool outside)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var registry = BlockRegistry.Default;
+            var sill = new BlockPosition(8, 1, 8);
+            world.RegisterDoorFrame(sill, true, highEdge);
+            world.SetBlock(sill, BlockRegistry.Doorleaf, false);
+            world.SetBlock(new BlockPosition(8, 2, 8), BlockRegistry.DoorleafUpper, false);
+            world.SetBlock(new BlockPosition(8, 1, outside ? 10 : 6), BlockRegistry.LumenLamp, false);
+            var mesh = ChunkMeshBuilder.Build(world, registry, default, out _, out _,
+                emitters: new VoxelEmitterIndex(world, registry));
+            int lit = 0, unlit = 0;
+            for (int i = 0; i < mesh.Triangles.Count; i += 3)
+            {
+                Vector3 a = mesh.Vertices[mesh.Triangles[i]];
+                Vector3 b = mesh.Vertices[mesh.Triangles[i + 1]];
+                Vector3 c = mesh.Vertices[mesh.Triangles[i + 2]];
+                if (a.z < 8 || a.z > 9 || a.z != b.z || a.z != c.z) continue;
+                bool facesSource = (Vector3.Cross(b - a, c - a).z > 0) == outside;
+                if (facesSource) lit++;
+                else unlit++;
+                for (int n = 0; n < 3; n++)
+                {
+                    int j = mesh.Triangles[i + n];
+                    Assert.That(mesh.Colors[j].g, Is.EqualTo(facesSource ? 1f : 0f));
+                    Assert.That(mesh.Colors[j].a < .5f, Is.EqualTo(facesSource), "Cool light pool");
+                }
+            }
+            Assert.That(lit, Is.Positive);
+            Assert.That(unlit, Is.EqualTo(lit));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ClosedDoorSeparatesExteriorLumenFromInteriorCampfireAtAChunkSeam(bool positive)
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 32), 16, 6401);
+            var registry = BlockRegistry.Default;
+            var sill = new BlockPosition(8, 1, 16);
+            var upper = new BlockPosition(8, 2, 16);
+            var fire = new BlockPosition(9, 1, 14);
+            var lumen = new BlockPosition(8, 1, 18);
+            var floor = new BlockPosition(8, 1, 13);
+            var normal = new BlockPosition(0, 1, 0);
+            for (int x = 0; x < 16; x++)
+            {
+                for (int y = 1; y <= 3; y++)
+                    world.SetBlock(new BlockPosition(x, y, 16),
+                        x == 4 && y == 2 ? BlockRegistry.ClearpaneGlass : BlockRegistry.WorkPlank, false);
+                for (int z = 12; z < 20; z++)
+                {
+                    world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.Graystone, false);
+                    world.SetBlock(new BlockPosition(x, 4, z), BlockRegistry.WorkPlank, false);
+                }
+            }
+            world.RegisterDoorFrame(sill, true, positive);
+            world.SetBlock(sill, BlockRegistry.Doorleaf, false);
+            world.SetBlock(upper, BlockRegistry.DoorleafUpper, false);
+            world.SetBlock(lumen, BlockRegistry.LumenLamp, false);
+            world.SetBlock(fire, BlockRegistry.Campfire, false);
+            var sky = new VoxelSkyLightMap(world, registry);
+            var index = new VoxelEmitterIndex(world, registry);
+            var queue = new ChunkRebuildQueue(world, sky, index);
+            var host = new GameObject("Door, window and opposing light sources");
+            try
+            {
+                var camera = host.AddComponent<Camera>();
+                camera.transform.position = new Vector3(8.5f, 2, 13.5f);
+                var lights = host.AddComponent<GlowwickLightManager>();
+                lights.Configure(world, registry, camera);
+                Assert.That(lights.TryGetLight(fire, out var warm));
+                Assert.That(lights.TryGetLight(lumen, out var cool));
+                Assert.That(warm.shadows, Is.Not.EqualTo(LightShadows.None));
+                Assert.That(cool.shadows, Is.EqualTo(LightShadows.None));
+
+                float Direct(BlockPosition at, params BlockPosition[] sources) =>
+                    VoxelLightSampler.SampleEmitterReach(world, registry, at, normal, sources);
+                Assert.That(Direct(floor, lumen), Is.Zero);
+                Assert.That(Direct(floor, fire), Is.EqualTo(1f));
+                Assert.That(Direct(sill, lumen), Is.EqualTo(positive ? 0f : 1f));
+                Assert.That(Direct(sill, fire), Is.EqualTo(positive ? 1f : 0f));
+                Assert.That(VoxelLightSampler.DoorSky(world, registry, sill, BlockRegistry.Doorleaf, sky, null),
+                    Is.Positive, "The doorway retains room-side ambient fill.");
+                foreach (var pair in new[] { new[] { fire, lumen }, new[] { lumen, fire } })
+                {
+                    Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, floor, normal, pair, out var pool),
+                        Is.Zero, "The fire cannot grant unshadowed direct light to the Lumen behind the door.");
+                    Assert.That(pool, Is.Positive, "The visible warm source still lights the room.");
+                }
+
+                foreach (bool open in new[] { true, false })
+                {
+                    world.SetBlock(sill, open ? BlockRegistry.DoorleafOpen : BlockRegistry.Doorleaf);
+                    world.SetBlock(upper, open ? BlockRegistry.DoorleafUpperOpen : BlockRegistry.DoorleafUpper);
+                    var dirty = queue.DrainDirtyChunks();
+                    Assert.That(dirty, Does.Contain(new ChunkCoordinate(0, 0, 0)));
+                    Assert.That(dirty, Does.Contain(new ChunkCoordinate(0, 0, 1)));
+                    Assert.That(Direct(floor, lumen), Is.EqualTo(open ? 1f : 0f));
+                    Assert.That(Direct(floor, fire, lumen), Is.EqualTo(open ? 1f : 0f));
+                }
+            }
+            finally
+            {
+                queue.Detach();
+                Object.DestroyImmediate(host);
+            }
         }
 
         [Test]
@@ -751,9 +1011,10 @@ namespace Blockiverse.Tests.EditMode
             var emitters = new List<BlockPosition> { new(0, 1, 1) };
             var up = new BlockPosition(0, 1, 0);
 
-            // A level-9 glowwick reaches 9 blocks (+1 margin so the bake never cuts inside the
-            // realtime light's own falloff); clear sight all the way but 20 blocks is simply too far.
-            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(8, 1, 1), up, emitters), Is.EqualTo(1.0f));
+            // The face seven blocks along is inside the eight-block radius.
+            // The one at eight is just outside, accounting for the height of the wick.
+            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(7, 1, 1), up, emitters), Is.EqualTo(1f));
+            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(8, 1, 1), up, emitters), Is.Zero);
             Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(20, 1, 1), up, emitters), Is.EqualTo(0.0f));
         }
 
@@ -855,7 +1116,7 @@ namespace Blockiverse.Tests.EditMode
             float lit = VoxelLightSampler.SampleAirLight(world, registry, air);
 
             Assert.That(lit, Is.GreaterThan(unlit));
-            Assert.That(lit, Is.GreaterThanOrEqualTo(registry.Get(BlockRegistry.LumenLamp).EmissiveLight / 15.0f));
+            Assert.That(lit, Is.EqualTo(1f));
 
             var cover = new BlockPosition(4, 5, 5);
             world.SetBlock(cover, BlockRegistry.Freshwater);
@@ -863,7 +1124,7 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(new BlockPosition(4, 4, 5), BlockRegistry.Glowwick);
             Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(unlit));
             world.SetBlock(cover, BlockRegistry.Air);
-            Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(9f / 15f));
+            Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(8f / 15f));
         }
 
         [Test]
@@ -892,9 +1153,9 @@ namespace Blockiverse.Tests.EditMode
             registry.TryGet(BlockRegistry.StaropalGeode,      out BlockDefinition staropal);
             registry.TryGet(BlockRegistry.Graystone,          out BlockDefinition graystone);
 
-            Assert.That(glowwick.EmissiveLight,   Is.EqualTo(9));
+            Assert.That(glowwick.EmissiveLight,   Is.EqualTo(8));
             Assert.That(campfire.EmissiveLight,   Is.EqualTo(12));
-            Assert.That(lumenLamp.EmissiveLight,  Is.EqualTo(14));
+            Assert.That(lumenLamp.EmissiveLight,  Is.EqualTo(18));
             Assert.That(sparkFlare.EmissiveLight, Is.EqualTo(15));
 
             // Natural cave light (voxel_world_environment_effects.md §5.3). These shipped at 0 for a
@@ -921,12 +1182,10 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void CaveCrystalsLightCropsEnoughForReedsAndBerriesButNotGrain()
+        public void CaveCrystalsReachTheirCanonicalLevelInAnAdjacentCell()
         {
-            // Adopting the canonical 7/5 is a deliberate GAMEPLAY change: ResolveCropGrowthConditions
-            // feeds SampleAirLight into CropGrowthConditions.LightLevel and FarmingService gates on
-            // MinLight (grain 8, berry 7, reed 5). This pins how far that reaches so it cannot drift
-            // into "grain grows underground" unnoticed.
+            // Air light only. Crops grow by sunlight alone, which is pinned by
+            // CreativeWorldManagerCropTrackingEditModeTests.OnlySunlightReachesCrops.
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var world = new VoxelWorld(new WorldBounds(8, 8, 8), chunkSize: 8, seed: 44);
 
@@ -948,9 +1207,6 @@ namespace Blockiverse.Tests.EditMode
             int staropalLight = Mathf.RoundToInt(
                 Mathf.Clamp01(VoxelLightSampler.SampleAirLight(world, registry, air)) * 15.0f);
             Assert.That(staropalLight, Is.EqualTo(5));
-
-            // Berry MinLight 7 and reed MinLight 5 are reachable; grain MinLight 8 is not.
-            Assert.That(quartzLight, Is.LessThan(8));
         }
 
         [Test]

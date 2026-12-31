@@ -38,7 +38,11 @@ class GeneratedArtAssetTests(unittest.TestCase):
         ui_names = [sprite[0] for sprite in self.generator.UI_SPRITES]
         vfx_names = [sprite[0] for sprite in self.generator.VFX_SPRITES]
 
-        self.assertEqual(len(block_names), 98)
+        self.assertEqual(len(block_names), 105)
+        self.assertIn("fireplace", block_names)
+        self.assertIn("chimney", block_names)
+        self.assertIn("wooden_stairs", block_names)
+        self.assertIn("cutstone_stairs", block_names)
         self.assertEqual(len(set(block_names)), len(block_names))
         self.assertIn("worldroot", block_names)
         self.assertIn("mend_bench", block_names)
@@ -48,6 +52,8 @@ class GeneratedArtAssetTests(unittest.TestCase):
         self.assertNotIn("fired_brick", block_names)
 
         self.assertGreaterEqual(len(item_names), 55)
+        self.assertIn("fireplace", item_names)
+        self.assertIn("chimney", item_names)
         self.assertIn("fired_brick", item_names)
         self.assertIn("reedwood_pickaxe", item_names)
         self.assertIn("field_bandage", item_names)
@@ -152,8 +158,8 @@ class GeneratedArtAssetTests(unittest.TestCase):
                 self.assertIn("    mipMapsPreserveCoverage: 1\n", meta)
                 # Guards the RGB half of cutout filtering; preserveCoverage only fixes alpha.
                 self.assertIn("  alphaIsTransparency: 1\n", meta)
-                self.assertIn("  filterMode: 0\n", meta)
-                self.assertIn("  aniso: 1\n", meta)
+                self.assertIn("  filterMode: 2\n", meta)
+                self.assertIn("  aniso: 2\n", meta)
                 self.assertIn("    textureCompression: 0\n", meta)
 
     def test_resource_and_crop_blocks_use_shape_cues(self):

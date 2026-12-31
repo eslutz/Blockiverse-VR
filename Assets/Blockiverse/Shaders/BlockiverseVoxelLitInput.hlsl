@@ -7,7 +7,10 @@
 // makes that impossible to get wrong.
 CBUFFER_START(UnityPerMaterial)
     float4 _BaseMap_ST;
+    float4 _BaseMap_TexelSize;
     float4 _BaseColor;
+    float4 _MovingLight;
+    float4 _TerrainHorizon;
     float _BakedLightFloor;
     float _AdditionalLightScale;
     float _SelfEmissionStrength;
@@ -39,6 +42,44 @@ CBUFFER_START(UnityPerMaterial)
     // untouched.
     float _Cutoff;
 CBUFFER_END
+
+// Use native trilinear sampling at the original gradients. Clamp the filter
+// footprint to the eight-texel gutter on a 768 x 480 atlas (proportional
+// for installed packs). Beyond it the next mip includes a neighbouring tile.
+// Standalone icons on the same shader have their entire mip chain available.
+half4 SampleSurfaceTextureGrad(TEXTURE2D_PARAM(map, state), float2 uv, float2 dx, float2 dy)
+{
+    float2 size = _BaseMap_TexelSize.zw;
+    float2 span = max(abs(dx), abs(dy)) * size;
+    if (size.x >= 768.0 && size.x * 5.0 == size.y * 8.0)
+    {
+        float gutter = size.x / 96.0;
+        float2 footprint = float2(length(dx * size), length(dy * size));
+        float2 scale = gutter / max(footprint, gutter);
+        #if defined(BLOCKIVERSE_CASTER) && defined(_BLOCKIVERSE_CUTOUT)
+            // A one-metre leaf tile projects onto ~17 shadow texels at 30m
+            // on the Quest 1024 map. Keep at least 2 source pixels of
+            // coverage as the light moves, even on magnified projections.
+            // A wider floor made sparse masks fully solid in the control run.
+            float minimumWidth = gutter * .25;
+            scale *= max(1.0, minimumWidth / max(footprint, .0001));
+        #endif
+        dx *= scale.x;
+        dy *= scale.y;
+    }
+    // At magnification retain a flat texel interior. Blend across a boundary
+    // only within one projected pixel. Never differentiate the snapped UV.
+    float2 texel = uv * size;
+    float2 nearest = floor(texel + .5);
+    float2 width = clamp(span, .001, 1.0);
+    uv = (nearest + clamp((texel - nearest) / width, -.5, .5)) * _BaseMap_TexelSize.xy;
+    return SAMPLE_TEXTURE2D_GRAD(map, state, uv, dx, dy);
+}
+
+half4 SampleSurfaceTexture(TEXTURE2D_PARAM(map, state), float2 uv)
+{
+    return SampleSurfaceTextureGrad(TEXTURE2D_ARGS(map, state), uv, ddx(uv), ddy(uv));
+}
 
 // Alpha cutout, shared by every pass that can draw foliage. ForwardLit clips so gaps are see
 // through; ShadowCaster clips so a lacy canopy does not cast a solid cube shadow inside the
@@ -101,6 +142,14 @@ void BlockiverseApplyFluidWave(float mask, float4 wave, inout float3 positionWS,
     // (a side wall that is not riding a surface) and a far-field vertex stay exactly where the CPU
     // put them — the levelling bias below must not be an exception to that.
     float gate = mask * distanceFade;
+    // The depth and colour passes share this test. Skip both wave pairs only
+    // where displacement, levelling and slope are already exactly zero.
+    UNITY_BRANCH
+    if (gate == 0.0)
+    {
+        waveNormal = float3(0.0, 1.0, 0.0);
+        return;
+    }
     float amp = wave.x * gate;
     float k = wave.y;
     float t = _Time.y * wave.z;

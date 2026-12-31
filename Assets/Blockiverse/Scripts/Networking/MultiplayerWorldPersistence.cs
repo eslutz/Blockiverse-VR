@@ -29,6 +29,7 @@ namespace Blockiverse.Networking
         }
 
         public FreshWorldSpec FreshWorldOverride { get; set; }
+        public WorldCreationOptions NewWorldOptions { get; set; }
         const string DefaultWorldName = "Multiplayer World";
         const string DefaultWorldPreset = WorldPresetIds.SurvivalTerrain;
 
@@ -264,6 +265,7 @@ namespace Blockiverse.Networking
             // crates must not dump their (generated) loot into the player. The authoritative container
             // contents are restored explicitly below.
             worldManager.SuppressContainerAutoLoot = true;
+            worldManager.ReplayingRecordedChanges = true;
             try
             {
                 result.ApplyTo(worldManager.World, preserveLoadedBlockChanges: true);
@@ -279,6 +281,7 @@ namespace Blockiverse.Networking
                 if (survivalSync != null)
                 {
                     survivalSync.RestorePopulation(result.Data.Population);
+                    survivalSync.RestoreWorldProfile(result.Data.ProfileScope);
                     survivalSync.RestoreGroundItems(result.Data.GroundItems);
                     survivalSync.RestoreStationStates(WorldSaveStateMapper.FromSavedStations(result.Data.Stations));
                     survivalSync.RestoreLocalInventory(
@@ -304,6 +307,7 @@ namespace Blockiverse.Networking
             finally
             {
                 worldManager.SuppressContainerAutoLoot = false;
+                worldManager.ReplayingRecordedChanges = false;
             }
             worldDifficulty = result.Data.Difficulty ?? string.Empty;
             vitalsRuntime?.ConfigureDifficulty(worldDifficulty);
@@ -319,22 +323,22 @@ namespace Blockiverse.Networking
 
         // Hosted Survival uses the same core as the New World menu. The smaller
         // title world cannot fit Reedwater. Preserve saved sizes on the load path.
-        (string preset, int seed) FreshSettings()
+        (string preset, int seed, WorldCreationOptions options) FreshSettings()
         {
             FreshWorldSpec spec = FreshWorldOverride;
             string preset = WorldPresetIds.Normalize(spec?.Preset);
             // The default LAN seed is stable. Dedicated servers promise a random
             // seed on first creation unless the operator supplied world.seed.
             int seed = spec == null ? 6401 : spec.Seed ?? UnityEngine.Random.Range(int.MinValue, int.MaxValue);
-            return (preset, seed);
+            return (preset, seed, NewWorldOptions);
         }
 
-        static GeneratedCreativeWorld GenerateFreshWorld((string preset, int seed) settings)
+        static GeneratedCreativeWorld GenerateFreshWorld((string preset, int seed, WorldCreationOptions options) settings)
         {
-            var (preset, seed) = settings;
+            var (preset, seed, options) = settings;
             bool flat = preset == WorldPresetIds.FlatBuilder;
             (int width, int depth) = WorldSaveGeneration.SizeFor(flat ? "medium" : WorldPresetIds.StreamedCoreSize);
-            return WorldSaveGeneration.GenerateNewWorld(preset, seed, width, depth);
+            return WorldSaveGeneration.GenerateNewWorld(preset, seed, width, depth, options);
         }
 
         bool InitializeFreshMultiplayerWorldBeforeHostStart(string path, out string failureReason)
@@ -368,9 +372,10 @@ namespace Blockiverse.Networking
                     generated.GenerationPreset,
                     generated.ContainerLoot, generated.Sites, deferInitialRendererRebuild: Application.isPlaying);
                 worldManager.SetGameMode(FreshWorldOverride?.GameMode ?? WorldGameMode.Survival);
+                worldManager.WorldTimeClock?.SetNormalizedTime(generated.Settings.Options.InitialPhase);
                 if (survivalSync != null)
                 {
-                    survivalSync.ResetForNewWorld();
+                    survivalSync.ResetForNewWorld(localPlayer: FreshWorldOverride == null);
                     survivalSync.AcceptWorldMode();
                 }
             }
@@ -500,6 +505,7 @@ namespace Blockiverse.Networking
 
             if (survivalSync != null)
             {
+                extras.ProfileScope = survivalSync.WorldProfileScope;
                 extras.Population = survivalSync.ExportPopulation();
                 extras.GroundItems = survivalSync.ExportGroundItems();
                 extras.Stations = WorldSaveStateMapper.ToSavedStations(survivalSync.ExportStationStates());

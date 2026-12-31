@@ -24,18 +24,18 @@ namespace Blockiverse.Networking
         public static GeneratedCreativeWorld GenerateNewWorld(
             string worldPreset,
             ulong menuSeed,
-            string worldSize)
+            string worldSize, WorldCreationOptions options = default)
         {
             int seed = FoldSeed(menuSeed);
             (int width, int depth) = SizeFor(worldSize);
-            return GenerateNewWorld(worldPreset, seed, width, depth);
+            return GenerateNewWorld(worldPreset, seed, width, depth, options);
         }
 
         public static GeneratedCreativeWorld GenerateNewWorld(
             string worldPreset,
             int seed,
             int width,
-            int depth)
+            int depth, WorldCreationOptions options = default)
         {
             BlockRegistry registry = BlockRegistry.Default;
 
@@ -43,12 +43,12 @@ namespace Blockiverse.Networking
             {
                 case CreativeWorldGenerationPreset.FlatCreative:
                     var flatSettings = new WorldGenerationSettings(
-                        width, BuilderWorldHeight, depth, WorldConstants.ChunkSize, seed, FlatBuilderGroundHeight);
+                        width, BuilderWorldHeight, depth, WorldConstants.ChunkSize, seed, FlatBuilderGroundHeight, options: options);
                     return GenerateWorld(CreativeWorldGenerationPreset.FlatCreative, registry, flatSettings);
             }
 
             WorldGenerationSettings settings = WorldGenerationSettings.CreateSurvivalTerrain(
-                width, SurvivalWorldHeight, depth, WorldConstants.ChunkSize, seed);
+                width, SurvivalWorldHeight, depth, WorldConstants.ChunkSize, seed, options: options);
             return GenerateSurvival(registry, settings, newWorld: true);
         }
 
@@ -82,6 +82,8 @@ namespace Blockiverse.Networking
                     return GenerateSurvival(registry, settings, newWorld: false, TerrainRevision.Original);
                 case CreativeWorldGenerationPreset.SurvivalSpacedVegetation:
                     return GenerateSurvival(registry, settings, newWorld: false, TerrainRevision.SpacedVegetation);
+                case CreativeWorldGenerationPreset.SurvivalGradedSettlements:
+                    return GenerateSurvival(registry, settings, newWorld: false, TerrainRevision.GradedSettlements);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(preset));
             }
@@ -89,13 +91,17 @@ namespace Blockiverse.Networking
 
         static GeneratedCreativeWorld GenerateSurvival(
             BlockRegistry registry, WorldGenerationSettings settings, bool newWorld,
-            TerrainRevision revision = TerrainRevision.SpacedVegetation)
+            TerrainRevision revision = TerrainRevision.GradedSettlements)
         {
             var terrain = new SurvivalTerrainPreset(registry, settings);
             VoxelWorld world = newWorld ? terrain.GenerateNewWorld() : terrain.Generate(revision);
-            var preset = world.TerrainRevision == TerrainRevision.SpacedVegetation
-                ? CreativeWorldGenerationPreset.SurvivalSpacedVegetation
-                : CreativeWorldGenerationPreset.SurvivalLite;
+            var preset = world.TerrainRevision switch
+            {
+                TerrainRevision.Original => CreativeWorldGenerationPreset.SurvivalLite,
+                TerrainRevision.SpacedVegetation => CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                TerrainRevision.GradedSettlements => CreativeWorldGenerationPreset.SurvivalGradedSettlements,
+                _ => throw new ArgumentOutOfRangeException(nameof(revision))
+            };
             return new GeneratedCreativeWorld(registry, settings, world, preset, terrain.ContainerLoot, terrain.Sites);
         }
 
@@ -135,14 +141,16 @@ namespace Blockiverse.Networking
                     var flatSettings = new WorldGenerationSettings(
                         data.Width, data.Height, data.Depth, data.ChunkSize, data.Seed,
                         groundHeight: Math.Min(FlatBuilderGroundHeight, data.Height - 2),
-                        spawnPosition: spawnPosition);
+                        spawnPosition: spawnPosition, options: data.CreationOptions);
                     return GenerateWorld(CreativeWorldGenerationPreset.FlatCreative, registry, flatSettings);
             }
 
             spawnPosition ??= SurvivalSpawnResolver.ResolveOriginalTerrain(data.Seed, data.Width, data.Height, data.Depth);
             WorldGenerationSettings settings = WorldGenerationSettings.CreateSurvivalTerrain(
-                data.Width, data.Height, data.Depth, data.ChunkSize, data.Seed, spawnPosition);
-            return GenerateSurvival(registry, settings, newWorld: false, data.TerrainRevision);
+                data.Width, data.Height, data.Depth, data.ChunkSize, data.Seed, spawnPosition, data.CreationOptions);
+            var generated = GenerateSurvival(registry, settings, newWorld: false, data.TerrainRevision);
+            generated.World.RestoreStarterRecipients(data.StarterRecipients);
+            return generated;
         }
 
         // The world spawn anchors terrain generation and respawns. The returning player

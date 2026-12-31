@@ -16,6 +16,71 @@ namespace Blockiverse.Tests.EditMode
     public sealed class ChunkRenderingEditModeTests
     {
         [Test]
+        public void PathSurfacesRefreshTheOtherEndOfStepsAtIntersectingChunkSeams()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 6401);
+            var p = new BlockPosition(15, 15, 15);
+            var id = BlockRegistry.MeadowTurf;
+            world.SetBlock(p, id, false);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, BlockRegistry.Default));
+            foreach (var surface in new[] { PathSurface.Gravel, PathSurface.None })
+            {
+                world.SetBlock(p, id, true, BlockState.PathState(surface));
+                var dirty = queue.DrainDirtyChunks();
+                Assert.That(dirty, Does.Contain(new ChunkCoordinate(1, 1, 0)));
+                Assert.That(dirty, Does.Contain(new ChunkCoordinate(0, 1, 1)));
+            }
+            queue.Detach();
+        }
+
+        [TestCase(PathSurface.Dirt)]
+        [TestCase(PathSurface.Gravel)]
+        [TestCase(PathSurface.Stone)]
+        public void PathSurfacesUseOneFlushTopAndPersistOnWorkerSnapshots(PathSurface finish)
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
+            var p = new BlockPosition(15, 2, 4);
+            var neighbor = new BlockPosition(16, 2, 4);
+            var id = BlockRegistry.SnowcapTurf;
+            world.SetBlock(p, id, false);
+            var host = BlockMutationAuthority.CreateHost(world, BlockRegistry.Default);
+            int state = BlockState.PathState(finish);
+            var request = new BlockMutationRequest(0, new BlockChange(p, id, id, 0, state));
+            Assert.That(host.TryCommit(request).Accepted, Is.True);
+            Assert.That(host.TryCommit(request).Accepted, Is.False, "Reject delayed duplicate edits.");
+            Assert.That(world.GetBlock(p), Is.EqualTo(id));
+            Assert.That(world.SnapshotChanges().Single().Position, Is.EqualTo(p));
+            var single = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default);
+            Assert.That(single.FaceCount, Is.EqualTo(10), "Five unmodified faces and five flush top patches.");
+            float area = 0;
+            for (int i = 0; i < single.Triangles.Count; i += 3)
+            {
+                var a = single.Vertices[single.Triangles[i]];
+                var b = single.Vertices[single.Triangles[i + 1]];
+                var c = single.Vertices[single.Triangles[i + 2]];
+                if (a.y == 3 && b.y == 3 && c.y == 3) area += Vector3.Cross(b - a, c - a).y * .5f;
+            }
+            Assert.That(area, Is.EqualTo(1f).Within(.0001f));
+            world.SetBlock(neighbor, BlockRegistry.MeadowTurf, false, BlockState.PathState(PathSurface.Dirt));
+            var snapshot = new VoxelWorld.Snapshot(world);
+            snapshot.Take(0, 0, 31, 15, default, default);
+            try
+            {
+                var clear = new BlockMutationRequest(0, new BlockChange(p, id, id, state, BlockState.ClearedPath));
+                Assert.That(host.TryCommit(clear).Accepted, Is.True);
+                Assert.That(world.GetBlockState(p), Is.EqualTo(BlockState.ClearedPath));
+                Assert.That(snapshot.World.GetBlockState(p), Is.EqualTo(state));
+                Assert.That(ChunkMeshBuilder.Build(snapshot.World, BlockRegistry.Default, default).FaceCount, Is.EqualTo(8),
+                    "Shared edge omits a side face and one border strip across the chunk seam.");
+            }
+            finally { snapshot.Release(); }
+            world.SetBlock(p + new BlockPosition(0, 1, 0), BlockRegistry.WorkPlank);
+            Assert.That(host.TryCommit(new BlockMutationRequest(0,
+                new BlockChange(p, id, id, BlockState.ClearedPath, state))).Accepted, Is.False);
+            Assert.That(BlockState.ValidForReplay(id, state | BlockState.Persistent, BlockRegistry.Default), Is.False);
+        }
+
+        [Test]
         public void ClearingAndRequeueingWorkCannotStealAnOlderChunksTurn()
         {
             var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
@@ -32,6 +97,78 @@ namespace Blockiverse.Tests.EditMode
             CollectionAssert.AreEqual(new[] { older }, queue.DrainDirtyChunks(1));
             CollectionAssert.AreEqual(new[] { retired }, queue.DrainDirtyChunks(1));
             queue.Detach();
+        }
+
+        [Test]
+        public void NearbyMeshesReceiveCollisionBeforeTheBacklogWhileOlderMeshesStillAdvance()
+        {
+            var world = new VoxelWorld(new WorldBounds(96, 16, 16), 16, 5);
+            var root = new GameObject("Streaming backlog");
+            var viewer = new GameObject("Local viewer");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.VisualRebuildBudget = renderer.ColliderRebuildBudget = 1;
+                viewer.transform.position = new Vector3(88, 8, 8);
+                renderer.Configure(world, BlockRegistry.Default, material, -1, localViewer: viewer.transform);
+                var near = new BlockPosition(88, 8, 8);
+                world.SetBlock(new BlockPosition(8, 8, 8), BlockRegistry.Graystone);
+                world.SetBlock(near, BlockRegistry.Graystone);
+                renderer.RebuildDirty();
+                var first = root.GetComponentsInChildren<MeshCollider>().Single();
+                Assert.That(first.sharedMesh, Is.Not.Null);
+                Assert.That(first.sharedMesh.bounds.center.x, Is.GreaterThan(80f));
+                for (int i = 0; i < 3; i++)
+                {
+                    world.SetBlock(near, i % 2 == 0 ? BlockRegistry.MeadowTurf : BlockRegistry.Graystone);
+                    renderer.RebuildDirty();
+                }
+                Assert.That(root.GetComponentsInChildren<MeshCollider>().Any(c =>
+                    c.sharedMesh != null && c.sharedMesh.bounds.center.x < 16f), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(viewer);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
+        [Test]
+        public void QueuedCollisionFollowsTheNewFootingWhenTheViewerMovesBeforeCooking()
+        {
+            var world = new VoxelWorld(new WorldBounds(96, 32, 16), 16, 5);
+            var root = new GameObject("Pending collision after relocation");
+            var viewer = new GameObject("Local viewer");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                viewer.transform.position = new Vector3(8, 16.5f, 8);
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.ColliderRebuildBudget = 0;
+                renderer.VisualRebuildBudget = 12;
+                renderer.Configure(world, BlockRegistry.Default, material, -1, localViewer: viewer.transform);
+                foreach (int x in new[] { 8, 72, 88 })
+                    world.SetBlock(new BlockPosition(x, 15, 8), BlockRegistry.Graystone);
+                renderer.RebuildDirty();
+                Assert.That(renderer.PendingColliderRebuildCount, Is.EqualTo(3));
+                viewer.transform.position = new Vector3(88, 16.5f, 8);
+                renderer.ProcessPendingColliderRebuilds(1);
+                var first = root.GetComponentsInChildren<MeshCollider>().Single(c => c.sharedMesh != null);
+                Assert.That(first.sharedMesh.bounds.center.x, Is.GreaterThan(80f),
+                    "The floor beneath the current head must beat both the old focus and the adjacent column.");
+                renderer.ProcessPendingColliderRebuilds(2);
+                Assert.That(renderer.PendingColliderRebuildCount, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(viewer);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
         }
 
         [Test]
@@ -593,7 +730,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(atlas, Is.Not.Null, $"Atlas texture for set '{setId}' must exist at {path}");
                 Assert.That(atlas.width, Is.EqualTo(BlockVisualAtlas.AtlasWidthPixels), $"Atlas '{setId}' width mismatch.");
                 Assert.That(atlas.height, Is.EqualTo(BlockVisualAtlas.AtlasHeightPixels), $"Atlas '{setId}' height mismatch.");
-                Assert.That(atlas.filterMode, Is.EqualTo(FilterMode.Point), $"Atlas '{setId}' must be point-filtered.");
+                Assert.That(atlas.filterMode, Is.EqualTo(FilterMode.Trilinear), $"Atlas '{setId}' must blend adjacent mip levels.");
 
                 TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 Assert.That(importer, Is.Not.Null);
@@ -688,6 +825,37 @@ namespace Blockiverse.Tests.EditMode
                 UnityEngine.Object.DestroyImmediate(worldObject);
                 UnityEngine.Object.DestroyImmediate(blockMaterial);
                 UnityEngine.Object.DestroyImmediate(atlasTexture);
+            }
+        }
+
+        [Test]
+        public void DrainingAColumnClearsWaterContactFromThePooledSolidMesh()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var liquid = new BlockPosition(4, 2, 4);
+            world.SetBlock(new BlockPosition(4, 1, 4), BlockRegistry.Graystone);
+            var root = new GameObject("Changing waterline");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.Configure(world, BlockRegistry.Default, material, -1);
+                var filter = root.GetComponentInChildren<MeshFilter>();
+                var solid = filter.sharedMesh;
+                Assert.That(solid.uv2, Is.Empty);
+                world.SetBlock(liquid, BlockRegistry.Freshwater);
+                renderer.RebuildDirty();
+                Assert.That(solid.uv2.Count(c => c.y > 0f), Is.EqualTo(4));
+                world.SetBlock(liquid, BlockRegistry.Air);
+                renderer.RebuildDirty();
+                Assert.That(filter.sharedMesh, Is.SameAs(solid));
+                Assert.That(solid.uv2, Is.Empty);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
             }
         }
 
@@ -1323,7 +1491,7 @@ namespace Blockiverse.Tests.EditMode
             float lampEmission = mesh.Colors.Max(color => color.b);
             float stoneEmission = mesh.Colors.Min(color => color.b);
 
-            Assert.That(lampEmission, Is.EqualTo(14.0f / 15.0f * .35f).Within(0.001f),
+            Assert.That(lampEmission, Is.EqualTo(.8f * .75f).Within(0.001f),
                 "Lamp faces retain a reduced emission floor while the light keeps full reach.");
             Assert.That(stoneEmission, Is.EqualTo(0.0f).Within(0.0001f));
         }
@@ -1486,8 +1654,9 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [Test]
-        public void PlantTargetsAcceptEveryApproachWithoutBlockingMovement()
+        [TestCase(BlockTextureSetIds.Grove)]
+        [TestCase(BlockTextureSetIds.Enhanced)]
+        public void PlantTargetsAcceptEveryApproachWithoutBlockingMovement(string pack)
         {
             var world = new VoxelWorld(new WorldBounds(112, 80, 112), chunkSize: 16, seed: 101652131);
             BlockRegistry registry = BlockRegistry.CreateDefault();
@@ -1502,13 +1671,16 @@ namespace Blockiverse.Tests.EditMode
             {
                 material = CreateBlockAtlasMaterial(out atlas);
                 var renderer = root.AddComponent<VoxelWorldRenderer>();
-                renderer.Configure(world, registry, material, -1, deferInitialRebuild: true);
+                renderer.Configure(world, registry, material, -1, textureSetId: pack, deferInitialRebuild: true);
                 renderer.RebuildSpawnRegion(reed, radiusChunks: 0);
                 Physics.SyncTransforms();
                 var plant = root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage");
                 var target = plant.GetComponentInParent<VoxelChunkTarget>();
                 var visual = plant.GetComponent<MeshFilter>().sharedMesh;
-                Assert.That(visual.vertexCount, Is.EqualTo(4 * ChunkMeshBuilder.CrossQuadsPerBlock));
+                int expectedVertices = pack == BlockTextureSetIds.Grove
+                    ? PlantModels.For(BlockRegistry.SaltReed).Vertices.Length
+                    : 4 * ChunkMeshBuilder.CrossQuadsPerBlock;
+                Assert.That(visual.vertexCount, Is.EqualTo(expectedVertices));
                 Assert.That(plant.sharedMesh, Is.Not.SameAs(visual));
                 Assert.That(plant.gameObject.layer, Is.EqualTo(BlockiverseProject.PassableLayerIndex));
                 Assert.That(plant.excludeLayers.value, Is.EqualTo(~0));
@@ -1548,8 +1720,9 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [Test]
-        public void PlantTargetsFollowRemeshAndReleaseTheirNativeMeshes()
+        [TestCase(BlockTextureSetIds.Grove)]
+        [TestCase(BlockTextureSetIds.Enhanced)]
+        public void PlantTargetsFollowRemeshAndReleaseTheirNativeMeshes(string pack)
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 1);
             BlockRegistry registry = BlockRegistry.CreateDefault();
@@ -1562,12 +1735,26 @@ namespace Blockiverse.Tests.EditMode
             Material material = null;
             try
             {
-                ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0), out _, out ChunkMeshData data);
-                Assert.That(data.FaceCount, Is.EqualTo(4));
-                Assert.That(data.TriangleCount, Is.EqualTo(2 * data.FaceCount));
+                bool grove = pack == BlockTextureSetIds.Grove;
+                ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0), out _, out ChunkMeshData data,
+                    grovePlants: grove);
+                if (grove)
+                {
+                    Assert.That(data.FaceCount, Is.EqualTo(2), "One per model.");
+                    Assert.That(data.TriangleCount, Is.Zero, "Only snow and flames use the Grove block atlas here.");
+                    Assert.That(data.PlantTriangleCount, Is.EqualTo(
+                        (PlantModels.For(BlockRegistry.Reedgrass).Indices.Length +
+                         PlantModels.For(BlockRegistry.MossCarpet).Indices.Length) / 3));
+                }
+                else
+                {
+                    Assert.That(data.FaceCount, Is.EqualTo(4), "Three reed quads and one carpet.");
+                    Assert.That(data.TriangleCount, Is.EqualTo(2 * data.FaceCount));
+                    Assert.That(data.PlantTriangleCount, Is.Zero);
+                }
                 material = CreateBlockAtlasMaterial(out atlas);
                 var renderer = root.AddComponent<VoxelWorldRenderer>();
-                renderer.Configure(world, registry, material, -1);
+                renderer.Configure(world, registry, material, -1, textureSetId: pack);
                 MeshCollider Plant() => root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage");
                 void Refresh()
                 {
@@ -1698,6 +1885,8 @@ namespace Blockiverse.Tests.EditMode
                     "excludeLayers stays fully set as contact-pair defence in depth on top of the cleared collision-matrix row.");
                 Assert.That(fluidObject.GetComponent<TeleportationArea>(), Is.Null,
                     "TeleportationArea wiring is guarded by Application.isPlaying; edit mode must not spawn XRI runtime components.");
+                Assert.That(worldObject.GetComponentsInChildren<TeleportationArea>(true), Is.Empty,
+                    "Edit mode must also leave the renderer free of shared teleport targets.");
             }
             finally
             {
@@ -1707,7 +1896,7 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        static Material CreateBlockAtlasMaterial(out Texture2D atlasTexture)
+        internal static Material CreateBlockAtlasMaterial(out Texture2D atlasTexture)
         {
             atlasTexture = new Texture2D(
                 BlockVisualAtlas.AtlasWidthPixels,

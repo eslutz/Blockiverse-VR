@@ -6,6 +6,19 @@ namespace Blockiverse.WorldGen
 {
     partial class SettlementBuilding
     {
+        // The lot is graded clear to the sky. Read the roof actually built for
+        // this variant, including the upper storey of the inn. A continuous
+        // masonry flue seals both slabs against weather and water, with the
+        // outlet one full block above the local roof.
+        void BuildChimney(VoxelWorld world, BlockPosition hearth)
+        {
+            int roof = StructureService.FindSurfaceY(world, hearth.X, hearth.Z);
+            if (roof < hearth.Y + (Upstairs ? 7 : 3) || roof + 2 >= world.Bounds.Height)
+                throw Invalid($"no clear chimney outlet at {hearth}");
+            for (int y = hearth.Y + 1; y <= roof + 1; y++)
+                world.SetBlock(new BlockPosition(hearth.X, y, hearth.Z), B.Chimney);
+        }
+
         // Each storey is four blocks high. The inn has two stacked
         // stair flights. A traveler can reach the cellar from the far
         // end of the same staircase, without crossing a sleeping space.
@@ -48,13 +61,15 @@ namespace Blockiverse.WorldGen
             for (int z = 1; z <= 5; z++)
             for (int y = 4; y <= 6; y++)
                 if (z <= 2 || z == 5 || y == 6)
-                    Put(0, y, z, z == 2 && y == 6 ? B.LumenLamp : B.WorkPlank);
+                    Put(0, y, z, B.WorkPlank);
+            // Keep the partition continuous. The lamp occupies the room on its west side.
+            Put(-1, 6, 2, B.Lantern);
             Put(-half + 1, 4, 1, B.WoodenBed);
             Put(-half + 1, 4, 2, B.WoodenBedFoot);
             Put(-half + 1, 4, 5, B.Table);
             Put(-half + 2, 4, 5, B.Stool);
-            // The front lintel is inside the garden lantern quest radius.
-            Put(0, 2, Depth - 1, B.LumenLamp);
+            // Mount one cell inside the rear wall, clear of the two-high doorway.
+            Put(0, 2, Depth - 2, B.Lantern);
             if (inn)
             {
                 Put(1, 4, 1, B.WoodenBed);
@@ -67,19 +82,34 @@ namespace Blockiverse.WorldGen
                 Put(-4, -4, 3, B.Shelf);
                 Put(-3, -4, 5, B.ReedBasket);
                 Put(-2, -4, 5, B.PantryJar);
-                Put(0, -2, 0, B.LumenLamp);
-                Put(0, -2, 6, B.LumenLamp);
+                Put(0, -2, 1, B.Lantern);
+                Put(0, -2, Depth - 2, B.Lantern);
             }
 
             for (int step = 0; step <= 4; step++)
             {
                 int z = step + 1;
-                // Reserve the stairwell through both floor slabs. Keep
-                // three air blocks above each step for the player's jump.
+                // Clear the reserved shaft through both slabs. In the inn the
+                // underside of one flight is the ceiling over the next.
                 for (int y = inn ? -4 : 0; y <= 6; y++) Put(stair, y, z, B.Air);
-                Put(stair, step - 1, z, B.WorkPlank);
-                if (inn) Put(stair, step - 5, z, B.CutstoneBlock);
-                else for (int y = 0; y < step - 1; y++) Put(stair, y, z, B.WorkPlank);
+                if (!inn)
+                    for (int y = 0; y < step - 1; y++) Put(stair, y, z, B.WorkPlank);
+            }
+            Flight(world, front + new BlockPosition(stair, 0, 1), 4, B.WoodenStairs, true);
+            if (inn) Flight(world, front + new BlockPosition(stair, -4, 1), 4, B.CutstoneStairs, true);
+        }
+
+        // The first cell is the lower landing at foot height. Every storey
+        // rises toward +Z, the zero-facing direction shared with placement.
+        internal static void Flight(VoxelWorld world, BlockPosition start, int rise, BlockId stair, bool tracked)
+        {
+            for (int step = 0; step <= rise; step++)
+            {
+                var feet = start + new BlockPosition(0, step, step);
+                world.SetBlock(feet + new BlockPosition(0, -1, 0), step > 0 ? stair :
+                    stair == B.WoodenStairs ? B.WorkPlank : B.CutstoneBlock, tracked);
+                for (int h = 0; h < 3; h++)
+                    world.SetBlock(feet + new BlockPosition(0, h, 0), B.Air, tracked);
             }
         }
 
@@ -131,12 +161,11 @@ namespace Blockiverse.WorldGen
                 void Put(int y, BlockId block) => world.SetBlock(p + new BlockPosition(0, y, 0), block);
 
                 // Remove the original gable and close the new one right
-                // up to its roof. Keep the lamps on the center beams.
+                // up to its roof before mounting the lamps.
                 for (int y = top; y <= 5; y++)
                 {
                     if (y == roof) Put(y, lodge && variant == 0 ? B.WorkPlank : B.DarkSlate);
                     else if (wall && y < roof) Put(y, panel);
-                    else if (y == 3 && house && dx == 0 && dz == 0) Put(y, B.LumenLamp);
                     else Put(y, B.Air);
                 }
                 if (!inside) continue;
@@ -144,8 +173,12 @@ namespace Blockiverse.WorldGen
                 if (!wall)
                 {
                     // Clear old walls under the eave and obsolete awning posts.
-                    Put(2, lodge && x == 4 && z == 5 ? B.LumenLamp : B.Air);
-                    if (Kind == Structure.Inn) Put(3, dx == 0 && dz == 0 ? B.LumenLamp : B.Air);
+                    // Attach to the inner wall, clear of the furniture below and
+                    // independent of the roof height. BuildLevels adds the inn lights.
+                    bool lamp = (house && x == 2 || lodge && x == 4) && z == Depth - 2 ||
+                        Kind == Structure.Workshop && x == width / 2 && z == (facesPositiveZ ? 1 : Depth - 2);
+                    Put(2, lamp ? B.Lantern : B.Air);
+                    if (Kind == Structure.Inn) Put(3, B.Air);
                     continue;
                 }
 
@@ -158,15 +191,17 @@ namespace Blockiverse.WorldGen
                 for (int y = 0; y < top; y++)
                 {
                     if (door && y < 2) continue;
-                    // A tall traveler may ascend one block onto the rear trail.
-                    if (door && lodge && (z == Depth - 1 || side) && y == 2) Put(y, B.Air);
-                    else if (lodge && x == 7 && z == 0 && y == 2) Put(y, B.LumenLamp);
-                    else if (post) Put(y, y == 0 && variant != 0 ? sill : trim);
+                    if (post) Put(y, y == 0 && variant != 0 ? sill : trim);
                     else if ((y == 1 && window) || (y == 3 && door)) Put(y, B.ClearpaneGlass);
                     else if (y == 2 && (door || variant == 2)) Put(y, trim);
                     else Put(y, y == 0 && variant == 1 ? sill : panel);
                 }
             }
+
+            // The lamptender works outside. Never replace the lintel or put a
+            // lamp above the dining seats. Use her actual job location.
+            if (lodge)
+                world.SetBlock(SettlementFurnishings.CampLamp.At(origin), B.LumenLamp);
 
             // Project a timber rain hood over the entry without a post in
             // the street. The wider lodge can cover its whole dining side.

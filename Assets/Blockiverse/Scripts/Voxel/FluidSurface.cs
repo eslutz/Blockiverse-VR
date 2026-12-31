@@ -10,8 +10,7 @@ namespace Blockiverse.Voxel
         // keep a full edge. A one-unit tail forms a shallow, visible lip.
         public static float Corner(VoxelWorld world, int x, int y, int z, FluidFamily family)
         {
-            int max = FluidBlocks.FlowDistance(family);
-            int best = 0;
+            float best = 0;
             for (int dz = -1; dz <= 0; dz++)
             for (int dx = -1; dx <= 0; dx++)
             {
@@ -19,7 +18,8 @@ namespace Blockiverse.Voxel
                 if (!world.Contains(cell)) continue;
                 var id = world.GetBlock(cell);
                 if (!FluidBlocks.TryGetFamily(id, out var other)) continue;
-                if (other != family || FluidBlocks.IsSource(id)) return 1;
+                if (!FluidBlocks.SharesSurface(other, family) || FluidBlocks.IsSource(id)) return 1;
+                int max = FluidBlocks.FlowDistance(other);
                 int level = world.FlowLevel(cell);
                 // An unsimulated preview retains its full block. In a live
                 // field zero means a detached stream. Leave a shallow film
@@ -28,9 +28,32 @@ namespace Blockiverse.Voxel
                 if (level == 0) level = 1;
                 var above = new BlockPosition(cell.X, y + 1, cell.Z);
                 if (world.Contains(above) && FluidBlocks.IsFluid(world.GetBlock(above))) return 1;
-                best = Math.Max(level, best);
+                // Different water families have different flow budgets.
+                // Compare heights, so the shared rim is identical from both sides.
+                best = Math.Max((level + .5f) / (max + .5f), best);
             }
-            return best == 0 ? 1f : (best + .5f) / (max + .5f);
+            return best == 0 ? 1f : best;
+        }
+
+        // A covered cell has no top quad. At the boundary shared with it,
+        // a displaced open surface would expose a slit under the solid.
+        // This test also applies to the foot of a wall riding that surface.
+        public static bool CoveredCorner(VoxelWorld world, BlockRegistry registry,
+            int x, int y, int z, FluidFamily family)
+        {
+            if (y + 1 >= world.Bounds.Height) return false;
+            for (int dz = -1; dz <= 0; dz++)
+            for (int dx = -1; dx <= 0; dx++)
+            {
+                var above = new BlockPosition(x + dx, y + 1, z + dz);
+                if (!world.Contains(above)) continue;
+                var cap = world.GetBlock(above);
+                if (cap == BlockRegistry.Air || !registry.Get(cap).OccludesFaces) continue;
+                var cell = new BlockPosition(above.X, y, above.Z);
+                if (FluidBlocks.TryGetFamily(world.GetBlock(cell), out var other) &&
+                    FluidBlocks.SharesSurface(other, family)) return true;
+            }
+            return false;
         }
 
         public static float WorldY(VoxelWorld world, BlockPosition top, float x, float z)

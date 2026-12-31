@@ -21,7 +21,9 @@ namespace Blockiverse.Gameplay
             Joint.Tail, Joint.Tip, Joint.Head, Joint.LeftHand, Joint.RightHand, Joint.LeftFoot, Joint.RightFoot
         };
 
-        public readonly Mesh Mesh;
+        internal readonly NpcKind Kind;
+        public const float HeadSupport = .083f;
+        public readonly Mesh Mesh, Sleeping;
         public readonly Mesh LeftGrip, RightGrip;
         public readonly Vector3[] Pivots;
         public readonly Material Surface;
@@ -35,11 +37,17 @@ namespace Blockiverse.Gameplay
 
         internal NpcRigArt(NpcKind kind, int variant, int lod, FieldModel source)
         {
+            Kind = kind;
             string id = NpcCatalog.Get(kind).Id;
             int style = Mathf.Clamp(variant, 0, kind.AppearanceCount() - 1);
             if (!source || !source.surface || source.levels == null || source.levels.Length != 3)
                 throw new System.InvalidOperationException($"Missing field model {id} style {style}.");
             Mesh = source.levels[Mathf.Clamp(lod, 0, 2)];
+            if (source.sleeping?.Length == 3)
+            {
+                Sleeping = source.sleeping[Mathf.Clamp(lod, 0, 2)];
+                if (!Application.isEditor && Sleeping.isReadable) Sleeping.UploadMeshData(true);
+            }
             if (source.grips?.Length == 6)
             {
                 int first = Mathf.Clamp(lod, 0, 2) * 2;

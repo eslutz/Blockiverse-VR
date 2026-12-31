@@ -33,6 +33,7 @@ namespace Blockiverse.UI
         bool hasTitleMenuPose;
         bool registered;
         bool awaitingRelease;
+        bool systemBlocked;
         WorldSpaceUiPlacementController activePanel;
         IInteractionAim pointerSource;
         internal IInteractionAim PointerSource => pointerSource ??= menuController == null ? null :
@@ -263,9 +264,32 @@ namespace Blockiverse.UI
             DetachFromController();
         }
 
+        // The platform keyboard may take the trigger release without suspending
+        // the app. Keep text focus, disable panel hits and cancel existing drags.
+        void BlockSystemInput()
+        {
+            if (systemBlocked) return;
+            systemBlocked = true;
+            foreach (var (_, screen) in screens)
+                if (screen.AcceptsInput) screen.SetVisible(true, false);
+        }
+
         void LateUpdate()
         {
             if (menuController == null) return;
+            if (menuController.SystemOwnsInput)
+            {
+                BlockSystemInput();
+                return;
+            }
+            if (systemBlocked)
+            {
+                // Discard a keyboard confirmation edge even if the platform
+                // reports the physical release on this frame.
+                systemBlocked = false;
+                awaitingRelease = true;
+                return;
+            }
             if (activePanel != null && menuController.CanDismissPlayerPanel &&
                 activePanel.ShouldDismiss(Time.unscaledDeltaTime))
                 menuController.DismissPlayerPanel();
@@ -320,11 +344,13 @@ namespace Blockiverse.UI
                     placement.PlacementMode == BlockiversePanelPlacementMode.RecenterOnShow)
                     activePanel = placement;
 
-                if (acceptsInput && !controller.AcceptsInput && menuController.IsUiPressHeld)
+                if (acceptsInput && (systemBlocked || menuController.SystemOwnsInput ||
+                    !controller.AcceptsInput && menuController.IsUiPressHeld))
                 {
                     awaitingRelease = true;
                     acceptsInput = false;
                 }
+                if (controller is PackScreenController pack) pack.PrepareRoute(activeId);
                 controller.SetVisible(visible, acceptsInput);
             }
 

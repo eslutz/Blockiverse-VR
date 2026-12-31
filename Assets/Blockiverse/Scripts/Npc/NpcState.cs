@@ -9,6 +9,9 @@ namespace Blockiverse.Npc
     {
         // 0..15 independent of the renderer's dynamic light budget.
         int LightAt(BlockPosition feet);
+
+        // The same scale without lamps, fires or glowing blocks. Soil crops grow by this alone.
+        int SunlightAt(BlockPosition feet) => LightAt(feet);
     }
 
     public readonly struct NpcPlayer
@@ -19,9 +22,11 @@ namespace Blockiverse.Npc
         public readonly float ForwardX, ForwardZ;
         public readonly Inventory Bag;
         public readonly bool Moving, Adult;
+        public readonly PlayerCapsule Capsule;
 
         public NpcPlayer(string key, BlockPosition feet, Inventory bag, int equippedSlot = -1,
-            float forwardX = 0, float forwardZ = 1, BlockPosition light = default, int emission = 0, bool moving = false, bool adult = false)
+            float forwardX = 0, float forwardZ = 1, BlockPosition light = default, int emission = 0, bool moving = false,
+            bool adult = false, PlayerCapsule? capsule = null)
         {
             Key = key;
             Feet = feet;
@@ -30,9 +35,10 @@ namespace Blockiverse.Npc
             ForwardX = forwardX;
             ForwardZ = forwardZ;
             Light = light;
-            Emission = Math.Clamp(emission, 0, NpcCatalog.MaxLight);
+            Emission = Math.Clamp(emission, 0, LightSources.Maximum);
             Moving = moving;
             Adult = adult;
+            Capsule = capsule ?? new PlayerCapsule(feet.X + .5f, feet.Y, feet.Z + .5f, PlayerCapsule.StandingHeight);
         }
     }
 
@@ -47,6 +53,14 @@ namespace Blockiverse.Npc
         [NonSerialized] public NpcVisit visit;
         public int gardenProgress;
         public bool stayingAtInn;
+
+        // Everyone who finishes the story collects one Everlight from Nell. After
+        // that it is an ordinary item with no owner on record.
+        public bool everlightClaimed;
+        public bool FinishedStory => (completed & StoryMask) == StoryMask;
+        public bool AwardPending => FinishedStory && !everlightClaimed;
+        // The release story is fixed even if a later update adds side quests.
+        public const int StoryMask = (1 << ((int)NpcQuest.Lanterns + 1)) - 1;
         public static int ResidentMask => (1 << NpcCatalog.PeopleCount) - 1;
 
         static NpcRelationshipState[] CreateRelationships()
@@ -176,6 +190,11 @@ namespace Blockiverse.Npc
         [NonSerialized] internal long separatedSince = -1;
         [NonSerialized] internal NpcNavigation.DaylightPath retreat;
         [NonSerialized] internal NpcNavigation.WalkRoute commute;
+        [NonSerialized] internal BlockPosition lastCell, routeGoal;
+        [NonSerialized] internal bool reversing;
+        [NonSerialized] internal BlockPosition refuge, avoidStep;
+        [NonSerialized] internal long avoidUntil;
+        [NonSerialized] internal int reversals;
 
         public BlockPosition Feet
         {
@@ -211,14 +230,37 @@ namespace Blockiverse.Npc
             actor.arrivedHome = false;
             actor.retreat = default;
             actor.commute = null;
+            actor.lastCell = actor.routeGoal = default;
+            actor.reversing = false;
+            actor.refuge = actor.avoidStep = default;
+            actor.avoidUntil = actor.reversals = 0;
             actor.separatedSince = -1;
             return actor;
+        }
+    }
+
+    // Host-only obligation attached to a generated doorway. Keep the absolute
+    // world tick so reloading cannot restart the grace period or skip it.
+    [Serializable]
+    public struct NpcDoorClose
+    {
+        public int x, y, z;
+        public long due;
+        public BlockPosition Position => new(x, y, z);
+
+        public NpcDoorClose(BlockPosition lower, long due)
+        {
+            x = lower.X;
+            y = lower.Y;
+            z = lower.Z;
+            this.due = due;
         }
     }
 
     [Serializable]
     public sealed class NpcSave
     {
+        public NpcDoorClose[] pendingDoors = Array.Empty<NpcDoorClose>();
         public GardenPlot[] gardens = Array.Empty<GardenPlot>();
         public NpcActor[] actors = Array.Empty<NpcActor>();
         public NpcProfile[] players = Array.Empty<NpcProfile>();
@@ -230,6 +272,7 @@ namespace Blockiverse.Npc
         public NpcSave Copy()
         {
             var copy = (NpcSave)MemberwiseClone();
+            if (pendingDoors.Length != 0) copy.pendingDoors = (NpcDoorClose[])pendingDoors.Clone();
             copy.gardens = Array.ConvertAll(gardens, b => b.Copy());
             copy.actors = Array.ConvertAll(actors, a => a.Copy());
             copy.players = Array.ConvertAll(players, p => p.Copy());
@@ -251,6 +294,15 @@ namespace Blockiverse.Npc
             if (!GardenPlot.Valid(gardens, bounds) || actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > NpcSimulation.MaxProfiles ||
                 day < 0 || day > 10000000 || nextId <= 0 || nextId > int.MaxValue - NpcCatalog.MaxActors ||
                 !(phase >= 0 && phase < 1) || nextSpawn < 0) return Fail(out reason, "invalid header, caps or garden plots");
+            if (pendingDoors == null || pendingDoors.Length > NpcCatalog.MaxActors * 2)
+                return Fail(out reason, "invalid pending door count");
+            if (pendingDoors.Length != 0)
+            {
+                var doors = new HashSet<BlockPosition>();
+                foreach (var door in pendingDoors)
+                    if (door.due < 0 || !bounds.Contains(door.Position) || door.y >= bounds.Height - 1 ||
+                        !doors.Add(door.Position)) return Fail(out reason, "invalid pending door");
+            }
             var keys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in players)
             {
@@ -261,6 +313,7 @@ namespace Blockiverse.Npc
                     !NpcCatalog.ValidDiscovery(p.seen) || ((p.accepted | p.objectives) & ~NpcCatalog.QuestMask) != 0 ||
                     (p.completed & ~p.accepted) != 0 || !bounds.WithinLimit(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
                     p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || p.lastSeenTick < 0 || (p.trailProgress & ~3) != 0) return Fail(out reason, $"invalid player profile {p?.key}");
+                if (p.everlightClaimed && !p.FinishedStory) return Fail(out reason, "a story reward was claimed before the story ended");
             }
             foreach (var bed in gardens)
             {
@@ -316,12 +369,25 @@ namespace Blockiverse.Npc
         public bool Following => (Flags & 8) != 0;
         public bool Fed => (Flags & 16) != 0;
         public bool Ready => (Flags & 32) != 0;
-        public bool AtWorkshop => (Flags & 64) != 0;
+        public bool AtWorkshop => (Flags & 64) != 0 && Kind != NpcKind.Lamptender;
+        public const int RefuelTicks = 3 * SimulationTime.TicksPerSecond;
+        public const int PourTick = 44;
+        // A working tender always faces a cardinally adjacent fixture. The two
+        // high bits select its height and the other six carry actual host ticks.
+        // Furniture and refueling are mutually exclusive in an actor snapshot.
+        public readonly byte ActionDetail;
+        public bool Refueling => IsRefuel(Kind, Action, Flags);
+        public float RefuelProgress => Refueling ? (ActionDetail & 63) / (float)RefuelTicks : 0;
+        public BlockPosition RefuelTarget => Refueling ?
+            RestPlace.At(NpcNavigation.Offset(Feet, 0, ActionDetail >> 6, 0), Facing / 2 + 1) : default;
+        static bool IsRefuel(NpcKind kind, NpcAction action, byte flags) =>
+            kind == NpcKind.Lamptender && action == NpcAction.Work && (flags & 64) != 0;
         public BlockPosition InteractionCell => RestPlace.At(Feet, Furniture & 15);
         public bool FinishedBatch => (Flags & 128) != 0;
 
         public static bool ValidWorkFlags(NpcKind kind, NpcAction action, byte flags) =>
-            flags < 64 || action == NpcAction.Work && (kind is NpcKind.Clara or NpcKind.Bram) && (flags & 64) != 0;
+            flags < 64 || action == NpcAction.Work && (flags & 64) != 0 &&
+                (kind is NpcKind.Clara or NpcKind.Bram || kind == NpcKind.Lamptender && (flags & 128) == 0);
 
         // The host derives the look from the saved world day. No random roll on load or join.
         public NpcView(NpcActor a, string key, int day, byte light) : this(a.id, a.kind, a.Feet, a.action, a.facing,
@@ -329,10 +395,12 @@ namespace Blockiverse.Npc
             (byte)((!string.IsNullOrEmpty(key) && a.owner == key ? 1 : 0) | (a.Tamed ? 2 : 0) |
             (a.young ? 4 : 0) | (a.following ? 8 : 0) | (a.fedDay == day ? 16 : 0) |
             (a.Tamed && !a.young && a.fedDay == day && a.gatheredDay != day ? 32 : 0) |
-            (a.action == NpcAction.Work && a.activityPlayer == null ? a.workVisual : 0)), light, a.furniture) { }
+            (a.action == NpcAction.Work && a.activityPlayer == null ? a.workVisual : 0)), light, a.furniture,
+            a.workVisual != 0 && a.workbench?.Lamp is BlockPosition lamp ? (byte)(lamp.Y - a.y) : (byte)0,
+            a.workbench?.RefuelElapsed ?? 0) { }
 
         public NpcView(int id, NpcKind kind, BlockPosition feet, NpcAction action, byte facing, byte variant, int hp, byte flags,
-            byte light = 15, byte furniture = 0)
+            byte light = 15, byte furniture = 0, byte refuelHeight = 0, byte refuelTicks = 0)
         {
             Id = id;
             Kind = kind;
@@ -343,7 +411,26 @@ namespace Blockiverse.Npc
             Hp = hp;
             Flags = flags;
             Light = light;
-            Furniture = furniture;
+            bool refueling = IsRefuel(kind, action, flags);
+            Furniture = refueling ? (byte)0 : furniture;
+            ActionDetail = refueling ? (byte)((refuelHeight << 6) | refuelTicks) : furniture;
+        }
+
+        public static bool TryFromWire(WorldBounds bounds, int id, NpcKind kind, BlockPosition feet, NpcAction action,
+            byte facing, byte variant, byte hp, byte flags, byte light, byte detail, out NpcView view)
+        {
+            view = default;
+            if (id <= 0 || !bounds.WithinLimit(feet) || (int)kind >= NpcCatalog.SpeciesCount ||
+                action > NpcAction.Last || facing > 7 || variant >= kind.AppearanceCount() ||
+                hp > NpcCatalog.Get(kind).Health || light > NpcCatalog.MaxLight || !ValidWorkFlags(kind, action, flags)) return false;
+            bool refueling = IsRefuel(kind, action, flags);
+            byte height = (byte)(detail >> 6), ticks = (byte)(detail & 63);
+            if (refueling ? (facing & 1) != 0 || height > 2 || ticks > RefuelTicks : !RestPlace.Valid(detail, kind))
+                return false;
+            var candidate = new NpcView(id, kind, feet, action, facing, variant, hp, flags, light, detail, height, ticks);
+            if (refueling && !bounds.WithinLimit(candidate.RefuelTarget)) return false;
+            view = candidate;
+            return true;
         }
     }
 

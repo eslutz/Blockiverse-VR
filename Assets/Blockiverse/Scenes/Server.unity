@@ -320,8 +320,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d4c1b06c5557474d9423efdec259c87, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.WorldTimeClock
-  dayLengthSeconds: 1200
-  normalizedTime: 0.22
+  dayLengthSeconds: 1920
+  normalizedTime: 0.05
   timeScale: 1
 --- !u!4 &1984854114
 Transform:

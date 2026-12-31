@@ -272,9 +272,9 @@ namespace Blockiverse.Tests.EditMode
                 BlockiverseProjectBootstrapper.QuestShadowDistanceMeters.ToString("0.###"));
             AssertUrpValue(asset, "m_ShadowCascadeCount", "1");
 
-            // Hard shadows only: Unity flags soft shadows as a significant cost on tile-based
-            // mobile/XR GPUs, and Meta's mobile-VR guidance says hard-or-none.
-            AssertUrpValue(asset, "m_SoftShadowsSupported", "0");
+            // Directional edges use URP's lowest filtered tier.
+            AssertUrpValue(asset, "m_SoftShadowsSupported", "1");
+            AssertUrpValue(asset, "m_SoftShadowQuality", "2");
 
             // Unused atlases that only cost memory and shader variants.
             AssertUrpValue(asset, "m_SupportsLightCookies", "0");
@@ -289,6 +289,36 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(match.Success, Is.True, $"{key} is missing from the generated URP asset.");
             Assert.That(match.Groups[1].Value, Is.EqualTo(expected), $"{key} has an unexpected value.");
+        }
+
+        [Test]
+        public void LastVisibleLampAndShadowCasterDoNotSwitchVoxelPipelines()
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(VoxelShaderPath);
+            Assert.That(shader, Is.Not.Null);
+            Assert.That(ShaderUtil.ShaderHasError(shader), Is.False);
+            foreach (var name in new[] { "_ADDITIONAL_LIGHTS", "_ADDITIONAL_LIGHT_SHADOWS" })
+            {
+                var keyword = shader.keywordSpace.FindKeyword(name);
+                Assert.That(keyword.isValid && keyword.isOverridable, Is.True, name);
+                Assert.That(keyword.isDynamic, Is.True, name);
+            }
+        }
+
+        [Test]
+        public void TrackedLightingKeepsOneForwardProgramAcrossWaterAndTheLastLamp()
+        {
+            var shader = Resources.Load<Shader>("TrackedLit");
+            Assert.That(shader, Is.Not.Null);
+            Assert.That(ShaderUtil.ShaderHasError(shader), Is.False);
+            foreach (var name in new[] { "FOG_EXP", "FOG_EXP2", "_EMISSION" })
+            {
+                var keyword = shader.keywordSpace.FindKeyword(name);
+                Assert.That(keyword.isValid && keyword.isDynamic, Is.True, name);
+            }
+            Assert.That(shader.keywordSpace.FindKeyword("_ADDITIONAL_LIGHTS").isValid, Is.False,
+                "URP's zero-light count must take the same path as a populated per-object list.");
+            Assert.That(shader.keywordSpace.FindKeyword("_ADDITIONAL_LIGHT_SHADOWS").isValid, Is.True);
         }
 
         [Test]
@@ -449,6 +479,33 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DedicatedBuildExcludesClientRendererAndRestoresAllLevels(bool interrupt)
+        {
+            var pipeline = GraphicsSettings.defaultRenderPipeline;
+            int level = QualitySettings.GetQualityLevel();
+            var overrides = Enumerable.Range(0, QualitySettings.names.Length)
+                .Select(QualitySettings.GetRenderPipelineAssetAt).ToArray();
+            Assert.That(pipeline, Is.Not.Null);
+
+            void SimulateBuild()
+            {
+                using var scope = BlockiverseBuildSmoke.SuspendServerRendering();
+                Assert.That(GraphicsSettings.defaultRenderPipeline, Is.Null);
+                for (int i = 0; i < overrides.Length; i++)
+                    Assert.That(QualitySettings.GetRenderPipelineAssetAt(i), Is.Null);
+                if (interrupt) throw new OperationCanceledException();
+            }
+
+            if (interrupt) Assert.Throws<OperationCanceledException>(SimulateBuild);
+            else SimulateBuild();
+            Assert.That(GraphicsSettings.defaultRenderPipeline, Is.SameAs(pipeline));
+            Assert.That(QualitySettings.GetQualityLevel(), Is.EqualTo(level));
+            for (int i = 0; i < overrides.Length; i++)
+                Assert.That(QualitySettings.GetRenderPipelineAssetAt(i), Is.SameAs(overrides[i]));
+        }
+
         [TestCase(BuildTarget.Android, false)]
         [TestCase(BuildTarget.Android, true)]
         [TestCase(BuildTarget.StandaloneLinux64, true)]
@@ -589,7 +646,7 @@ namespace Blockiverse.Tests.EditMode
             StringAssert.Contains(epochSeconds, File.ReadAllText(workflow),
                 $"{workflow} must derive Android versionCode from the 2020-01-01T00:00:00Z epoch.");
 
-            StringAssert.Contains(epochSeconds, File.ReadAllText("docs/adr/0005-release-versioning.md"),
+            StringAssert.Contains(epochSeconds, File.ReadAllText("docs/architecture/decisions/0005-release-versioning.md"),
                 "ADR 0005 must document the epoch the workflows actually use.");
         }
 
@@ -834,6 +891,33 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(overlaySource, Does.Not.Contain("Debug.isDebugBuild"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FixedStartupViewportIsScopedToReviewEvenOnBuildFailure(bool fail)
+        {
+            var feature = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android)
+                .GetFeature<UnityEngine.XR.OpenXR.Features.AutomaticDynamicResolutionFeature>();
+            Assert.That(feature.enabled, Is.True);
+            foreach (var target in new[] { AndroidApkTarget.Ordinary, AndroidApkTarget.VoicePilot })
+            {
+                Assert.Throws<UnityEditor.Build.BuildFailedException>(() =>
+                    BlockiverseBuildSmoke.ConfigureReviewViewport(target, true));
+                using (BlockiverseBuildSmoke.ConfigureReviewViewport(target, false))
+                    Assert.That(feature.enabled, Is.True);
+            }
+
+            void Build()
+            {
+                using var viewport = BlockiverseBuildSmoke.ConfigureReviewViewport(AndroidApkTarget.Review, true);
+                Assert.That(feature.enabled, Is.False);
+                if (fail) throw new System.InvalidOperationException("Simulated build failure");
+            }
+
+            if (fail) Assert.Throws<System.InvalidOperationException>(Build);
+            else Build();
+            Assert.That(feature.enabled, Is.True);
+        }
+
         [Test]
         public void AndroidOpenXrSettingsAreConfiguredForQuest()
         {
@@ -845,6 +929,13 @@ namespace Blockiverse.Tests.EditMode
             var foveation = androidSettings.GetFeature<UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature>();
             Assert.That(foveation != null && foveation.enabled, Is.True);
             Assert.That(foveation.UseEyeTracking, Is.False, "Fixed foveation must not request eye tracking.");
+            var resolution = androidSettings.GetFeature<UnityEngine.XR.OpenXR.Features.AutomaticDynamicResolutionFeature>();
+            Assert.That(resolution != null && resolution.enabled, Is.True);
+            Assert.That((resolution.minResolutionScalar, resolution.maxResolutionScalar), Is.EqualTo((.7f, 1f)));
+            var rig = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Blockiverse/Prefabs/BlockiverseXRRig.prefab");
+            // The property reads false without a graphics device, so read what is saved.
+            using (var head = new SerializedObject(rig.GetComponentsInChildren<Camera>(true).Single(c => c.CompareTag("MainCamera"))))
+                Assert.That(head.FindProperty("m_AllowDynamicResolution").boolValue, Is.True);
             Assert.That(androidSettings.GetFeatures().Any(feature => feature != null && feature.enabled &&
                 feature.GetType().Name is "MetaXRFoveationFeature" or "MetaXREyeTrackedFoveationFeature"), Is.False,
                 "Android must have only one provider controlling foveation.");
@@ -1037,6 +1128,8 @@ namespace Blockiverse.Tests.EditMode
 
             string source = File.ReadAllText(AndroidActivityTitleRuntimePath);
             StringAssert.Contains("RuntimeInitializeOnLoadMethod", source);
+            StringAssert.Contains("AndroidApplication.InvokeOnUIThread", source);
+            StringAssert.Contains("Application.productName", source);
             StringAssert.Contains("setTitle", source);
             StringAssert.Contains("ActivityManager$TaskDescription", source);
             StringAssert.Contains("setTaskDescription", source);

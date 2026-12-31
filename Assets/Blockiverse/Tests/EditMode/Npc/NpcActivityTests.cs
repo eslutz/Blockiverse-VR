@@ -11,7 +11,7 @@ using K = Blockiverse.Npc.NpcKind;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // Phase 2 of docs/proposals/npc-review/plan.md: the day plan, reactions,
+    // Phase 2 of docs/planning/proposals/settlements.md: the day plan, reactions,
     // and the specified reactions the review found untested (#18).
     public sealed class NpcActivityTests
     {

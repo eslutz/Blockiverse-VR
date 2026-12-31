@@ -82,7 +82,7 @@ namespace Blockiverse.Networking
             w.WriteByteSafe((byte)p.gardenProgress);
             w.WriteByteSafe((byte)(p.bodySlot + 1));
             w.WriteByteSafe((byte)p.trailProgress);
-            w.WriteByteSafe((byte)(p.stayingAtInn ? 1 : 0));
+            w.WriteByteSafe((byte)((p.everlightClaimed ? 2 : 0) | (p.stayingAtInn ? 1 : 0)));
             foreach (var state in p.relationships)
             {
                 w.WriteByteSafe((byte)state.trust);
@@ -107,7 +107,7 @@ namespace Blockiverse.Networking
                 w.WriteByteSafe(a.Variant);
                 w.WriteByteSafe((byte)a.Hp);
                 w.WriteByteSafe(a.Flags);
-                w.WriteByteSafe(a.Furniture);
+                w.WriteByteSafe(a.ActionDetail);
             }
             ResolveNetworkManager().CustomMessagingManager.SendNamedMessage(ActorsMessage, client, w, NetworkDelivery.UnreliableSequenced);
         }
@@ -140,10 +140,12 @@ namespace Blockiverse.Networking
             r.ReadByteSafe(out byte garden);
             r.ReadByteSafe(out byte body);
             r.ReadByteSafe(out byte trail);
-            r.ReadByteSafe(out byte room);
+            r.ReadByteSafe(out byte perks);
+            bool room = (perks & 1) != 0, claimed = (perks & 2) != 0;
             if (!world.Bounds.WithinLimit(survey) || !NpcCatalog.ValidDiscovery(seen) ||
                 ((accepted | objectives) & ~NpcCatalog.QuestMask) != 0 || (completed & ~accepted) != 0 ||
-                room > 1 || (room != 0 && (completed & (1 << (int)NpcQuest.Windows)) == 0) ||
+                perks > 3 || (claimed && (completed & NpcProfile.StoryMask) != NpcProfile.StoryMask) ||
+                (room && (completed & (1 << (int)NpcQuest.Windows)) == 0) ||
                 garden > 7 || body > Survival.Inventory.DefaultSlotCount || trail > 3)
             {
                 RejectNpcSnapshot("journal header");
@@ -157,10 +159,11 @@ namespace Blockiverse.Networking
             p.gardenProgress = garden;
             p.bodySlot = body - 1;
             p.trailProgress = trail;
-            p.stayingAtInn = room != 0;
+            p.stayingAtInn = room;
+            p.everlightClaimed = claimed;
             bool dirty = journal == null || journal.seen != seen || journal.accepted != accepted || journal.completed != completed ||
                 journal.objectives != objectives || journal.gardenProgress != garden ||
-                journal.bodySlot != p.bodySlot || journal.trailProgress != trail || journal.stayingAtInn != p.stayingAtInn;
+                journal.everlightClaimed != claimed || journal.bodySlot != p.bodySlot || journal.trailProgress != trail || journal.stayingAtInn != p.stayingAtInn;
             for (int i = 0; i < p.relationships.Length; i++)
             {
                 r.ReadByteSafe(out byte trust);
@@ -211,17 +214,15 @@ namespace Blockiverse.Networking
                 r.ReadByteSafe(out byte variant);
                 r.ReadByteSafe(out byte hp);
                 r.ReadByteSafe(out byte flags);
-                r.ReadByteSafe(out byte furniture);
+                r.ReadByteSafe(out byte detail);
                 var feet = new BlockPosition(x, y, z);
-                if (id <= 0 || !npcIds.Add(id) || !world.Bounds.WithinLimit(feet) || kind >= NpcCatalog.SpeciesCount ||
-                    action > (int)NpcAction.Last || !RestPlace.Valid(furniture, (NpcKind)kind) ||
-                    facing > 7 || variant >= ((NpcKind)kind).AppearanceCount() || hp > NpcCatalog.Get((NpcKind)kind).Health ||
-                    !NpcView.ValidWorkFlags((NpcKind)kind, (NpcAction)action, flags))
+                if (!npcIds.Add(id) || !NpcView.TryFromWire(world.Bounds, id, (NpcKind)kind, feet, (NpcAction)action,
+                    facing, variant, hp, flags, light, detail, out var view))
                 {
                     RejectNpcSnapshot($"actor {id} kind {kind} action {action}");
                     return;
                 }
-                npcBuffer.Add(new NpcView(id, (NpcKind)kind, feet, (NpcAction)action, facing, variant, hp, flags, light, furniture));
+                npcBuffer.Add(view);
             }
             lastNpcSnapshot = tick;
             SurveyPoint = survey;
@@ -234,16 +235,17 @@ namespace Blockiverse.Networking
             }
         }
 
-        bool SendNpcRequest(int id, NpcRequest request)
+        bool SendNpcRequest(int id, NpcRequest request, bool? strikeLeft)
         {
             if (!ReadyForNpcs) return false;
-            using var w = new FastBufferWriter(13, Allocator.Temp);
+            using var w = new FastBufferWriter(14, Allocator.Temp);
             if (++nextNpcRequest == 0) nextNpcRequest++;
             lastRequestedActor = ReplyActor(id, request);
             w.WriteValueSafe(nextNpcRequest);
             w.WriteValueSafe(worldManager.World.Seed);
             w.WriteValueSafe(id);
             w.WriteByteSafe((byte)request);
+            w.WriteByteSafe((byte)(strikeLeft.HasValue ? strikeLeft.Value ? 1 : 2 : 0));
             ResolveNetworkManager().CustomMessagingManager.SendNamedMessage(RequestMessage, NetworkManager.ServerClientId, w);
             return true;
         }
@@ -251,7 +253,7 @@ namespace Blockiverse.Networking
         void ReceiveNpcRequest(ulong client, FastBufferReader r)
         {
             if (!CanProcessHostRequests() || client == ResolveLocalClientId() || !CanShareInventoryWith(client) ||
-                r.Length - r.Position != 13 || populationWorld == null) return;
+                r.Length - r.Position != 14 || populationWorld == null) return;
             if (!hostCommandRateLimiter.TryConsume(client, HostCommandTimeSeconds))
             {
                 NoteViolation(client, "population command flood");
@@ -261,10 +263,12 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out int seed);
             r.ReadValueSafe(out int id);
             r.ReadByteSafe(out byte kind);
+            r.ReadByteSafe(out byte hand);
+            if (hand > 2 || (hand != 0 && kind != (byte)NpcRequest.Strike)) return;
             if (serial == 0 || seed != populationWorld.Seed || kind > (byte)NpcRequest.Last ||
                 (npcSequences.TryGetValue(client, out uint last) && unchecked((int)(serial - last)) <= 0)) return;
             npcSequences[client] = serial;
-            var result = ProcessNpcRequest(client, id, (NpcRequest)kind);
+            var result = ProcessNpcRequest(client, id, (NpcRequest)kind, hand == 0 ? (bool?)null : hand == 1);
             string line = result.Text ?? string.Empty;
             if (line.Length > MaxNpcLine) line = line.Substring(0, MaxNpcLine);
             using var w = new FastBufferWriter(16 + 4 * MaxNpcLine, Allocator.Temp);

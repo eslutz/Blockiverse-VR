@@ -9,10 +9,14 @@ using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.XR.Management;
+using UnityEngine.Rendering;
 using UnityEngine.XR.Management;
+using QualitySettings = UnityEngine.QualitySettings;
 
 namespace Blockiverse.Editor
 {
+    public enum AndroidApkTarget { Ordinary, Review, VoicePilot, Comparison }
+
     public static class BlockiverseBuildSmoke
     {
         const string BuildOutputArgument = "-blockiverseBuildOutput";
@@ -21,6 +25,10 @@ namespace Blockiverse.Editor
         const string BuildVersionCodeArgument = "-blockiverseBuildVersionCode";
         const string SigningConfigPathArgument = "-blockiverseSigningConfigPath";
         const string DefaultBuildOutputPath = "Builds/Android/BlockiverseVR-development.apk";
+        const string DefaultReviewBuildOutputPath = "Builds/Android/BlockiverseVR-review.apk";
+        const string DefaultComparisonBuildOutputPath = "Builds/Android/BlockiverseVR-comparison.apk";
+        internal const string ReviewSymbol = "BLOCKIVERSE_REVIEW_ROUTE";
+        internal const string ComparisonSymbol = "BLOCKIVERSE_COMPARISON";
         const string DefaultReleaseBuildOutputPath = "Builds/Android/BlockiverseVR-release.apk";
         const string DefaultLinuxServerOutputPath = "Builds/LinuxServer/BlockiverseServer";
         const string BaseVersionFilePath = "ProjectSettings/BlockiverseVersion.txt";
@@ -31,6 +39,7 @@ namespace Blockiverse.Editor
         public static void BuildAndInstallAndroid()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultBuildOutputPath;
+            VerifyOutputTarget(outputPath, AndroidApkTarget.Ordinary);
             string outputDirectory = Path.GetDirectoryName(outputPath);
 
             if (!string.IsNullOrEmpty(outputDirectory))
@@ -66,9 +75,123 @@ namespace Blockiverse.Editor
         }
 
         [MenuItem("Blockiverse/Build/Development Android APK")]
-        public static void BuildDevelopmentAndroid()
+        public static void BuildDevelopmentAndroid() => BuildDevelopmentApk(AndroidApkTarget.Ordinary);
+
+        [MenuItem("Blockiverse/Build/Review Android APK")]
+        public static void BuildReviewAndroid() => BuildDevelopmentApk(AndroidApkTarget.Review);
+
+        [MenuItem("Blockiverse/Build/Comparison Android APK")]
+        public static void BuildComparisonAndroid() => BuildDevelopmentApk(AndroidApkTarget.Comparison);
+
+        internal static bool HasReviewRoute(AndroidApkTarget target) =>
+            target is AndroidApkTarget.Review or AndroidApkTarget.Comparison;
+
+        internal static string ReviewLabelFor(AndroidApkTarget target) => target switch
         {
-            string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultBuildOutputPath;
+            AndroidApkTarget.Review => "Blockiverse Review",
+            AndroidApkTarget.Comparison => "Blockiverse Comparison",
+            _ => throw new BuildFailedException("Expected an isolated review target.")
+        };
+
+        static AndroidApkTarget? developmentTarget;
+        internal static AndroidApkTarget ActiveTarget => developmentTarget ?? AndroidApkTarget.Ordinary;
+
+        internal static string PackageFor(AndroidApkTarget target) => target switch
+        {
+            AndroidApkTarget.Ordinary => BlockiverseProject.AndroidApplicationIdentifier,
+            AndroidApkTarget.Review => BlockiverseProject.ReviewApplicationIdentifier,
+            AndroidApkTarget.Comparison => BlockiverseProject.ComparisonApplicationIdentifier,
+            AndroidApkTarget.VoicePilot => NpcPilotBuild.Package,
+            _ => throw new BuildFailedException("Unknown Android application target.")
+        };
+
+        public static void VerifyOutputTarget(string path, AndroidApkTarget target)
+        {
+            bool review = path.EndsWith("-review.apk", StringComparison.OrdinalIgnoreCase);
+            bool comparison = path.EndsWith("-comparison.apk", StringComparison.OrdinalIgnoreCase);
+            bool pilot = path.EndsWith("-private.apk", StringComparison.OrdinalIgnoreCase);
+            if (review != (target == AndroidApkTarget.Review) || comparison != (target == AndroidApkTarget.Comparison)
+                || pilot != (target == AndroidApkTarget.VoicePilot))
+                throw new BuildFailedException("Keep comparison, review, private and ordinary APK outputs separate.");
+        }
+
+        // The local build scripts own this Editor process. A plain -quit skips the
+        // beforeAssemblyReload cleanup registered by packages such as Unity Netcode.
+        // Only request the reload after the build, validation and settings restoration
+        // have all succeeded. Other callers, including release CI, own their own exit.
+        const string ExitAfterReload = "-blockiverseExitAfterReload";
+        const string PendingBuildExit = "Blockiverse.Editor.PendingBuildExit";
+
+        static void RunLocalBuild(Action build)
+        {
+            build();
+            if (!UnityEngine.Application.isBatchMode ||
+                !Array.Exists(Environment.GetCommandLineArgs(), arg => arg == ExitAfterReload)) return;
+
+            SessionState.SetBool(PendingBuildExit, true);
+            double deadline = EditorApplication.timeSinceStartup + 60;
+            EditorApplication.update += CheckReload;
+            EditorUtility.RequestScriptReload();
+
+            void CheckReload()
+            {
+                if (EditorApplication.timeSinceStartup < deadline) return;
+                EditorApplication.update -= CheckReload;
+                SessionState.EraseBool(PendingBuildExit);
+                UnityEngine.Debug.LogError("Timed out waiting for the post-build assembly reload.");
+                EditorApplication.Exit(1);
+            }
+        }
+
+        [UnityEditor.Callbacks.DidReloadScripts]
+        static void FinishLocalBuild()
+        {
+            if (!UnityEngine.Application.isBatchMode || !SessionState.GetBool(PendingBuildExit, false)) return;
+            SessionState.EraseBool(PendingBuildExit);
+            EditorApplication.delayCall += () =>
+            {
+                UnityEngine.Debug.Log("Post-build assembly reload completed.");
+                EditorApplication.Exit(EditorUtility.scriptCompilationFailed ? 1 : 0);
+            };
+        }
+
+        internal static void BuildDevelopmentApk(AndroidApkTarget target) =>
+            RunLocalBuild(() => BuildDevelopmentPlayer(target));
+
+        // The route's runtime resolution switch runs after OpenXR has already prepared frames.
+        // Isolate startup in a Review player without changing the generated production settings.
+        public static IDisposable ConfigureReviewViewport(AndroidApkTarget target, bool fixedViewport)
+        {
+            if (!fixedViewport) return DisposableAction.None;
+            if (!HasReviewRoute(target))
+                throw new BuildFailedException("Fixed startup resolution is only available in the isolated Review player.");
+
+            var settings = UnityEngine.XR.OpenXR.OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
+            var feature = settings?.GetFeature<UnityEngine.XR.OpenXR.Features.AutomaticDynamicResolutionFeature>();
+            if (feature == null || !feature.enabled)
+                throw new BuildFailedException("The generated automatic viewport feature is missing or disabled.");
+
+            feature.enabled = false;
+            EditorUtility.SetDirty(feature);
+            UnityEngine.Debug.Log("Review diagnostic: fixed viewport from OpenXR initialization.");
+            return new DisposableAction(() =>
+            {
+                feature.enabled = true;
+                EditorUtility.SetDirty(feature);
+                AssetDatabase.SaveAssetIfDirty(feature);
+            });
+        }
+
+        static void BuildDevelopmentPlayer(AndroidApkTarget target)
+        {
+            if (developmentTarget.HasValue) throw new BuildFailedException("Nested Android development build.");
+            string outputPath = GetArgumentValue(BuildOutputArgument) ?? (target switch
+            {
+                AndroidApkTarget.Review => DefaultReviewBuildOutputPath,
+                AndroidApkTarget.Comparison => DefaultComparisonBuildOutputPath,
+                _ => DefaultBuildOutputPath
+            });
+            VerifyOutputTarget(outputPath, target);
             string outputDirectory = Path.GetDirectoryName(outputPath);
 
             if (!string.IsNullOrEmpty(outputDirectory))
@@ -76,12 +199,19 @@ namespace Blockiverse.Editor
 
             BlockiverseProjectBootstrapper.Run();
             using var playerSettings = PreservePlayerBuildSettings(BuildTarget.Android);
+            using var resetTarget = new DisposableAction(() => developmentTarget = null);
+            developmentTarget = target;
+            using var viewport = ConfigureReviewViewport(target, Array.Exists(Environment.GetCommandLineArgs(),
+                arg => arg == "-blockiverseReviewFixedViewport"));
             ConfigureAndroidVersion(allowLocalDevelopmentDefaults: true, requireExplicitVersion: false);
-            // Give a USB tester a separate sandbox without replacing their signed Alpha.
-            if (NpcPilotBuild.Active)
-            {
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, NpcPilotBuild.Package);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageFor(target));
+            if (target == AndroidApkTarget.VoicePilot)
                 PlayerSettings.productName = "Blockiverse Voice Pilot";
+            if (HasReviewRoute(target))
+            {
+                PlayerSettings.productName = ReviewLabelFor(target);
+                PlayerSettings.Android.useCustomKeystore = false;
+                PlayerSettings.enableFrameTimingStats = true;
             }
 
             var options = new BuildPlayerOptions
@@ -91,7 +221,13 @@ namespace Blockiverse.Editor
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
                 options = BuildOptions.Development | BuildOptions.CompressWithLz4,
-                extraScriptingDefines = NpcPilotBuild.Active ? new[] { NpcPilotBuild.Symbol } : Array.Empty<string>()
+                extraScriptingDefines = target switch
+                {
+                    AndroidApkTarget.VoicePilot => new[] { NpcPilotBuild.Symbol },
+                    AndroidApkTarget.Review => new[] { ReviewSymbol },
+                    AndroidApkTarget.Comparison => new[] { ReviewSymbol, ComparisonSymbol },
+                    _ => Array.Empty<string>()
+                }
             };
             if (Array.Exists(Environment.GetCommandLineArgs(), value =>
                     string.Equals(value, CleanBuildArgument, StringComparison.OrdinalIgnoreCase)))
@@ -109,7 +245,7 @@ namespace Blockiverse.Editor
                     throw new InvalidOperationException(
                         $"Android development build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
-                AndroidApkValidation.Verify(outputPath, NpcPilotBuild.Active);
+                AndroidApkValidation.Verify(outputPath, target);
                 ReportBuildResults(summary);
             }
         }
@@ -118,6 +254,7 @@ namespace Blockiverse.Editor
         public static void BuildReleaseAndroid()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultReleaseBuildOutputPath;
+            VerifyOutputTarget(outputPath, AndroidApkTarget.Ordinary);
             string outputDirectory = Path.GetDirectoryName(outputPath);
 
             if (!string.IsNullOrEmpty(outputDirectory))
@@ -167,7 +304,39 @@ namespace Blockiverse.Editor
         //
         // Deliberately calls RunServer(), not Run(): Run() calls ConfigureAndroidPlayer, which
         // switches the active build target to Android and would churn the Library mid-build.
-        public static void BuildLinuxServer()
+        public static void BuildLinuxServer() => RunLocalBuild(BuildLinuxServerPlayer);
+
+        // Even a headless build serializes the default pipeline and quality overrides.
+        // The Android renderer includes WorldUiRenderObjects from the client-only UI assembly.
+        public static IDisposable SuspendServerRendering()
+        {
+            var pipelines = new UnityEngine.Object[QualitySettings.names.Length + 1];
+            pipelines[0] = GraphicsSettings.defaultRenderPipeline;
+            QualitySettings.ForEach((index, _) => pipelines[index + 1] = QualitySettings.renderPipeline);
+            var ids = new GlobalObjectId[pipelines.Length];
+            GlobalObjectId.GetGlobalObjectIdsSlow(pipelines, ids);
+            var restore = new DisposableAction(() =>
+            {
+                // Unity can unload unused assets when it switches to the build scene.
+                GlobalObjectId.GlobalObjectIdentifiersToObjectsSlow(ids, pipelines);
+                GraphicsSettings.defaultRenderPipeline = (RenderPipelineAsset)pipelines[0];
+                QualitySettings.ForEach((index, _) =>
+                    QualitySettings.renderPipeline = (RenderPipelineAsset)pipelines[index + 1]);
+            });
+            try
+            {
+                QualitySettings.ForEach(() => QualitySettings.renderPipeline = null);
+                GraphicsSettings.defaultRenderPipeline = null;
+                return restore;
+            }
+            catch
+            {
+                restore.Dispose();
+                throw;
+            }
+        }
+
+        static void BuildLinuxServerPlayer()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultLinuxServerOutputPath;
             string outputDirectory = Path.GetDirectoryName(outputPath);
@@ -178,6 +347,7 @@ namespace Blockiverse.Editor
             BlockiverseProjectBootstrapper.RunServer();
             using var playerSettings = PreservePlayerBuildSettings(BuildTarget.StandaloneLinux64);
             ConfigureServerVersion();
+            using var rendering = SuspendServerRendering();
 
             StandaloneBuildSubtarget previousSubtarget = EditorUserBuildSettings.standaloneBuildSubtarget;
             // The simulator and headless Linux share Standalone settings. Leaving the
@@ -308,9 +478,11 @@ namespace Blockiverse.Editor
             var ids = new GlobalObjectId[preloads.Length];
             GlobalObjectId.GetGlobalObjectIdsSlow(preloads, ids);
             string product = PlayerSettings.productName;
+            bool timings = PlayerSettings.enableFrameTimingStats;
             string androidId = target == BuildTarget.Android ? PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) : null;
             string version = PlayerSettings.bundleVersion;
             int androidCode = target == BuildTarget.Android ? PlayerSettings.Android.bundleVersionCode : 0;
+            bool customKey = target == BuildTarget.Android && PlayerSettings.Android.useCustomKeystore;
 
             return new DisposableAction(() =>
             {
@@ -318,10 +490,14 @@ namespace Blockiverse.Editor
                     PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, androidId);
                 if (PlayerSettings.productName != product)
                     PlayerSettings.productName = product;
+                if (PlayerSettings.enableFrameTimingStats != timings)
+                    PlayerSettings.enableFrameTimingStats = timings;
                 if (PlayerSettings.bundleVersion != version)
                     PlayerSettings.bundleVersion = version;
                 if (target == BuildTarget.Android && PlayerSettings.Android.bundleVersionCode != androidCode)
                     PlayerSettings.Android.bundleVersionCode = androidCode;
+                if (target == BuildTarget.Android && PlayerSettings.Android.useCustomKeystore != customKey)
+                    PlayerSettings.Android.useCustomKeystore = customKey;
 
                 var restored = new UnityEngine.Object[ids.Length];
                 GlobalObjectId.GlobalObjectIdentifiersToObjectsSlow(ids, restored);

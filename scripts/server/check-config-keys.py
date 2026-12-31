@@ -29,7 +29,7 @@ from pathlib import Path
 
 RESOLVER = Path("Assets/Blockiverse/Scripts/Server/BlockiverseServerOptionsResolver.cs")
 INSTALLER = Path("scripts/server/install.sh")
-DOCS = Path("docs/server/configuration.md")
+DOCS = Path("docs/engineering/server/configuration.md")
 
 KEY = r"[a-z_]+\.[a-z_.]+"
 NAMESPACES = {"server", "world", "persistence", "security", "log", "admin"}

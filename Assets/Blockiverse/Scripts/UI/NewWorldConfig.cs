@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Collections.Generic;
 using Blockiverse.UI.Toolkit;
 using Blockiverse.Core;
+using Blockiverse.Voxel;
 
 namespace Blockiverse.UI
 {
@@ -53,6 +54,18 @@ namespace Blockiverse.UI
         // gets the large core, which holds both towns, and the land beyond it streams in.
         public const string CoreSize = WorldPresetIds.StreamedCoreSize;
         public string WorldSize => CoreSize;
+        public StartingBiome Biome { get; private set; }
+        public StartingTime Time { get; private set; }
+        public bool HungerAndThirstEnabled { get; private set; } = true;
+        public bool StoryEnabled { get; private set; } = true;
+        public WorldCreationOptions Options => new(WorldPreset == WorldPresetIds.FlatBuilder ? StartingBiome.Automatic : Biome,
+            Time, IsCreativeMode || HungerAndThirstEnabled, IsCreativeMode || StoryEnabled);
+
+        public void CycleBiome(bool forward = true) => Biome = WorldCreationOptions.Next(Biome, forward);
+        public void CycleTime(bool forward = true) => Time = WorldCreationOptions.Next(Time, forward);
+        public void ToggleNeeds() => HungerAndThirstEnabled = !HungerAndThirstEnabled;
+        public void ToggleStory() => StoryEnabled = !StoryEnabled;
+
         public string WorldPreset => WorldPresetOptions[worldPresetIndex];
         public string TextureSet => textures[textureSetIndex].token;
         public string TextureName => BlockiverseTextureSelection.IsPackToken(TextureSet)

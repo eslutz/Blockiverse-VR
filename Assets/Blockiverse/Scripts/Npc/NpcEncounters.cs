@@ -92,6 +92,9 @@ namespace Blockiverse.Npc
     {
         uint Roll(int salt, int index) => DeterministicHash.Hash(world.Seed, (int)(now / 40), index, day, salt);
 
+        const int SpawnRadius = 32;
+        const int SpawnRadiusSquared = SpawnRadius * SpawnRadius;
+
         void SpawnHostile(NpcPlayer player)
         {
             int count = 0, nearby = 0;
@@ -99,11 +102,13 @@ namespace Blockiverse.Npc
             {
                 if (!a.kind.Hostile()) continue;
                 count++;
-                if (Distance2(a.Feet, player.Feet) <= 32 * 32) nearby++;
+                if (Distance2(a.Feet, player.Feet) <= SpawnRadiusSquared) nearby++;
             }
             if (actors.Count + CountPets(true) - CountPets(false) >= NpcCatalog.MaxActors ||
                 count >= NpcCatalog.MaxHostiles || nearby >= 3 || Profile(player.Key)?.safeUntil > now) return;
-            // A bounded sample of seed sites, never an arbitrary empty cell.
+            // Site lists span the entire world. Reject remote candidates before probing
+            // lighting and connected volumes. Keep the same rolls, order and final range
+            // test, including the possible displacement from a landmark or cave floor.
             for (int i = 0; i < 40; i++)
             {
                 BlockPosition p;
@@ -112,14 +117,18 @@ namespace Blockiverse.Npc
                 {
                     var pool = sites.Pools[(int)(Roll(805, i) % sites.Pools.Count)];
                     p = Offset(pool, (int)(Roll(806, i) % 7) - 3, -1, (int)(Roll(807, i) % 7) - 3);
-                    if (!world.Contains(p) || WorldConstants.IsDay(phase) && LightAt(p) > NpcCatalog.Dark) continue;
+                    if (Distance2(p, player.Feet) > SpawnRadiusSquared || !world.Contains(p) ||
+                        WorldConstants.IsDay(phase) && LightAt(p) > NpcCatalog.Dark) continue;
                     kind = world.GetBlock(p) == BlockRegistry.Brine ? NpcKind.Saltclaw : NpcKind.Siltmaw;
                     if (nav.Volume(p, kind.Motion(), 12) < 12) continue;
                 }
                 else if (i % 5 == 0 && sites.Landmarks.Count != 0)
                 {
                     var site = sites.Landmarks[(int)(Roll(801, i) % sites.Landmarks.Count)];
-                    if (site.IsSettlement || !nav.FindFloor(site.Feet, 3, out p, occupied)) continue;
+                    // FindFloor can shift by three cells on each axis. The diagonal is under six.
+                    const int reach = SpawnRadius + 6;
+                    if (site.IsSettlement || Distance2(site.Feet, player.Feet) > reach * reach ||
+                        !nav.FindFloor(site.Feet, 3, out p, occupied) || Distance2(p, player.Feet) > SpawnRadiusSquared) continue;
                     kind = site.Underground ? NpcKind.Vaultback :
                         Biome(p) == TerrainBiome.Pinewild ? NpcKind.Rootlurker :
                         Biome(p) == TerrainBiome.Tundra ? NpcKind.RimeProwler : NpcKind.Reedcaller;
@@ -129,13 +138,16 @@ namespace Blockiverse.Npc
                     p = sites.CaveFloors[(int)(Roll(802, i) % sites.CaveFloors.Count)];
                     kind = NpcKind.Hollowbell;
                     var perch = Offset(p, 0, 3, 0);
+                    const int rattlerReach = SpawnRadius + 2;
+                    bool nearFloor = Distance2(p, player.Feet) <= rattlerReach * rattlerReach;
+                    if (!nearFloor && Distance2(perch, player.Feet) > SpawnRadiusSquared) continue;
                     if (Roll(810, i) % 3 == 0 && nav.Volume(perch, NpcMotion.Glide, 32) >= 32 &&
                         nav.Clear(p, perch) && RoofNear(perch))
                     {
                         p = perch;
                         kind = NpcKind.RiftSkimmer;
                     }
-                    else if (Roll(811, i) % 2 == 0 && Distance2(p, player.Feet) <= 34 * 34 &&
+                    else if (Roll(811, i) % 2 == 0 && nearFloor &&
                         SlateNearby(p) && nav.FindRattlerFloor(p, out var ledge) && SlateNearby(ledge))
                     {
                         p = ledge;
@@ -149,6 +161,7 @@ namespace Blockiverse.Npc
                     int z = player.Feet.Z - 32 + (int)(Roll(804, i) % 65);
                     if (x < 0 || x >= world.Bounds.Width || z < 0 || z >= world.Bounds.Depth) continue;
                     p = new BlockPosition(x, sites.SurfaceY(x, z) + 1, z);
+                    if (Distance2(p, player.Feet) > SpawnRadiusSquared) continue;
                     kind = (TerrainBiome)biomes.BiomeIndexAt(x, z) switch
                     {
                         TerrainBiome.Dunes or TerrainBiome.Drybrush => NpcKind.Dunewheel,
@@ -159,7 +172,7 @@ namespace Blockiverse.Npc
                         _ => NpcKind.Veilpaw
                     };
                 }
-                if (Distance2(p, player.Feet) > 32 * 32 || !SpawnAllowed(p, kind)) continue;
+                if (Distance2(p, player.Feet) > SpawnRadiusSquared || !SpawnAllowed(p, kind)) continue;
                 var actor = Add(kind, p, 0);
                 if (actor != null) actor.restUntil = now + 20;
                 return;
@@ -288,6 +301,7 @@ namespace Blockiverse.Npc
             {
                 if (light <= NpcCatalog.Dark)
                 {
+                    a.refuge = default;
                     if (a.darkSince < 0) a.darkSince = now;
                     if (now - a.darkSince < NpcCatalog.DarkRecovery)
                     {
@@ -305,11 +319,12 @@ namespace Blockiverse.Npc
                 else
                 {
                     a.darkSince = -1;
+                    if (now >= a.nextMove && a.refuge != default && FollowRefuge(a)) return;
                     if (now >= a.nextMove && !Move(a, a.Home, NpcAction.Retreat, 4, true))
                     {
                         // In full daylight a local search may be entirely bright.
                         // Move toward a known opening rather than oscillating.
-                        if (!TryDistantRefuge(a)) a.action = NpcAction.Cower;
+                        if (now < a.avoidUntil || !TryDistantRefuge(a)) a.action = NpcAction.Cower;
                     }
                     return;
                 }
@@ -488,9 +503,23 @@ namespace Blockiverse.Npc
                 best = d;
                 target = p;
             }
-            if (target == default || !nav.Next(a.Feet, target, out var step, occupied)) return false;
-            StepTo(a, step, NpcAction.Retreat, 6);
-            return true;
+            a.refuge = target;
+            return target != default && FollowRefuge(a);
+        }
+
+        bool FollowRefuge(NpcActor a)
+        {
+            var target = a.refuge;
+            if (world.Contains(target) && nav.Walkable(target) && LightAt(target) <= NpcCatalog.Dark)
+            {
+                bool found = nav.Next(a.Feet, target, out var step, occupied,
+                    avoidFirst: now < a.avoidUntil ? a.avoidStep : null);
+                sample.LocalSearches++;
+                sample.LocalNodes += nav.Expanded;
+                if (found && StepTo(a, step, NpcAction.Retreat, 6)) return true;
+            }
+            a.refuge = default;
+            return false;
         }
 
         // Acquisition and the full warning use the same territory and sanctuary
@@ -548,6 +577,10 @@ namespace Blockiverse.Npc
         // Only hostiles drop loot; the fallback keeps the old answer for any other kind.
         public static ItemId Loot(NpcKind kind) => kind.Hostile() ? HostileProfile.For(kind).Loot : ItemId.ReedFiber;
 
+        // A body can cross into the cell beside its feet. Contact there reaches the
+        // player, unless another creature stands in the way.
+        bool Overhangs(NpcPlayer p, BlockPosition cell) => p.Capsule.BlocksWalking(cell) && !ActorOccupies(cell);
+
         bool Rush(NpcActor a, NpcPlayer p)
         {
             int dx = Math.Sign(a.intent.X - a.x), dz = Math.Sign(a.intent.Z - a.z);
@@ -559,8 +592,11 @@ namespace Blockiverse.Npc
                     LightAt(next) > NpcCatalog.Dark || sites.InSettlement(next) ||
                     (a.kind == NpcKind.Dunewheel && next.Y != a.y)) break;
                 if (next == p.Feet) return true;
-                if (occupied.Contains(next)) break;
-                StepTo(a, next, NpcAction.Strike, 8);
+                // Stop before the player's body, but only strike along the warned line.
+                if (occupied.Contains(next))
+                    return i + 1 < AttackRange(a.kind) && Overhangs(p, next) &&
+                        nav.Neighbor(next, direction, a.kind.Motion(), out var behind) && behind == p.Feet;
+                if (!StepTo(a, next, NpcAction.Strike, 8)) break;
             }
             return false;
         }
@@ -578,8 +614,20 @@ namespace Blockiverse.Npc
                 var q = Offset(from, (end.X - from.X) * t / length, (end.Y - from.Y) * t / length,
                     (end.Z - from.Z) * t / length);
                 if (!nav.Passable(q, NpcMotion.Glide) || LightAt(q) > NpcCatalog.Dark ||
-                    occupied.Contains(q) || sites.InSettlement(q)) return false;
-                if (q == end) break;
+                    sites.InSettlement(q)) return false;
+                // The warned contact is the target's upper body. Stop one
+                // cell short, as for a rush. A reservation there is expected,
+                // but a different creature in the way still blocks the dive.
+                if (q == end)
+                {
+                    if (occupied.Contains(q) && ActorOccupies(q)) return false;
+                    break;
+                }
+                if (occupied.Contains(q))
+                {
+                    if (!Overhangs(p, q)) return false;
+                    break;
+                }
                 previous = q;
             }
             // Keep an exit for the recovery climb. A roof placed during the dive
@@ -591,7 +639,7 @@ namespace Blockiverse.Npc
                     LightAt(cell) <= NpcCatalog.Dark && !sites.InSettlement(cell))
                 { exit = true; break; }
             if (!exit) return false;
-            if (previous != from) StepTo(a, previous, NpcAction.Strike, 10);
+            if (previous != from && !StepTo(a, previous, NpcAction.Strike, 10)) return false;
             return Distance2(a.intent, p.Feet) == 0;
         }
 
@@ -619,9 +667,9 @@ namespace Blockiverse.Npc
                 if (Distance2(a.Feet, a.intent) == 4 && a.y == a.intent.Y)
                 {
                     int dx = Math.Sign(a.intent.X - a.x), dz = Math.Sign(a.intent.Z - a.z);
-                    if (!nav.Step(a.Feet, dx, dz, out var next) || occupied.Contains(next) ||
+                    if (!nav.Step(a.Feet, dx, dz, out var next) ||
                         LightAt(next) > NpcCatalog.Dark || sites.InSettlement(next)) return;
-                    StepTo(a, next, NpcAction.Strike, 8);
+                    if (!(hit && Overhangs(p, next)) && !StepTo(a, next, NpcAction.Strike, 8)) return;
                 }
             }
             else

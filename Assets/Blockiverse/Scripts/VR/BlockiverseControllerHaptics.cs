@@ -17,10 +17,11 @@ namespace Blockiverse.VR
         public float Amplitude { get; }
         public float DurationSeconds { get; }
 
-        public static BlockiverseHapticPattern BlockBreak => new(0.6f, 0.05f);
+        public static BlockiverseHapticPattern BlockBreak => new(.72f, .064f);
+        public static BlockiverseHapticPattern MiningImpact => new(.35f, .032f);
         public static BlockiverseHapticPattern BlockPlace => new(0.4f, 0.04f);
-        public static BlockiverseHapticPattern UiTick => new(0.25f, 0.02f);
-        public static BlockiverseHapticPattern UiClick => new(0.34f, 0.035f);
+        public static BlockiverseHapticPattern UiTick => new(.20f, .018f);
+        public static BlockiverseHapticPattern UiClick => new(.66f, .072f);
         public static BlockiverseHapticPattern Pickup => new(.43f, .055f);
         public static BlockiverseHapticPattern Strike => new(.58f, .065f);
         public static BlockiverseHapticPattern StrikeRefused => new(.17f, .065f);

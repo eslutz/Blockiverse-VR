@@ -29,7 +29,10 @@ namespace Blockiverse.UI
         BlockiverseComfortSettings comfort;
         BlockiverseFeedbackSettings mix;
         IBlockiverseHeightReset heightReset;
+        HeightRecovery recovery;
+        float nextHeightRead;
         bool soundTab;
+        ToggleButtonGroup tabs;
         int textureIndex;
 
         public override string ScreenId => MenuActions.SettingsScreen;
@@ -46,6 +49,7 @@ namespace Blockiverse.UI
             values.Clear();
             sliders.Clear();
             buttons.Clear();
+            tabs = Require<ToggleButtonGroup>(root, "bv-settings-tabs", ref ok);
             play = Require<VisualElement>(root, "bv-preferences-play", ref ok);
             sound = Require<VisualElement>(root, "bv-preferences-sound", ref ok);
             heading = Require<Label>(root, "bv-preferences", ref ok);
@@ -113,6 +117,7 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
+            tabs = null;
             names.Clear();
             values.Clear();
             sliders.Clear();
@@ -176,13 +181,38 @@ namespace Blockiverse.UI
 
         public void RequestClose() => DispatchAction(MenuActions.SettingsClose);
 
-        public void ResetPlayerHeight()
+        IBlockiverseHeightReset HeightOwner()
         {
             var target = heightReset;
             if (target == null || target is Object unity && unity == null)
                 target = MenuController != null ? MenuController.GetComponentInChildren<IBlockiverseHeightReset>(true)
                     : GetComponentInParent<IBlockiverseHeightReset>(true);
-            target?.ResetHeight();
+            return target;
+        }
+
+        public void ResetPlayerHeight() => HeightOwner()?.ResetHeight();
+
+        void Update()
+        {
+            if (!IsBound || !IsVisible || soundTab || Time.unscaledTime < nextHeightRead) return;
+            nextHeightRead = Time.unscaledTime + .25f;
+            var active = HeightOwner()?.Recovery ?? HeightRecovery.None;
+            if (recovery != active) RefreshHeight(active);
+        }
+
+        void RefreshHeight(HeightRecovery active)
+        {
+            recovery = active;
+            var reset = buttons["reset"];
+            reset.style.display = active == HeightRecovery.None ? DisplayStyle.None : DisplayStyle.Flex;
+            reset.text = Text(active == HeightRecovery.RestoreOffset ? "restore_offset" : "reset");
+            if (soundTab || textureIndex < 0) return;
+            help.text = active switch
+            {
+                HeightRecovery.Recalibrate => Text("height_help"),
+                HeightRecovery.RestoreOffset => Text("offset_help"),
+                _ => Text("shade_help")
+            };
         }
 
         void OnButton(ClickEvent evt)
@@ -283,6 +313,7 @@ namespace Blockiverse.UI
         public void RefreshFromSettings()
         {
             if (!IsBound || play == null) return;
+            tabs.SetValueWithoutNotify(new ToggleButtonGroupState(soundTab ? 2UL : 1UL, 2));
             play.style.display = soundTab ? DisplayStyle.None : DisplayStyle.Flex;
             sound.style.display = soundTab ? DisplayStyle.Flex : DisplayStyle.None;
             buttons["play"].EnableInClassList("hs-button--selected", !soundTab);
@@ -322,6 +353,7 @@ namespace Blockiverse.UI
             values["controllers"].text = Text(!c.SingleControllerEnabled ? "both" :
                 c.SingleControllerHand == Role.Left ? "left" : "right");
             values["height"].text = Text(c.RealPlayerHeightEnabled ? "real" : "standard");
+            RefreshHeight(HeightOwner()?.Recovery ?? HeightRecovery.None);
             values["swing"].text = OnOff(c.SwingEnabled);
             SetSlider("size", c.UiScale);
             values["dark"].text = OnOff(c.DarkJournal);

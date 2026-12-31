@@ -85,6 +85,33 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void SmallerBagCannotPartiallyRestoreOrLoseTheStashedHands()
+        {
+            inventory.SetSlot(0, new ItemStack(ItemId.BerryCluster, 3));
+            inventory.SetSlot(1, new ItemStack(ItemId.Graystone, 2));
+            inventory.SetSlot(12, new ItemStack(ItemId.BerryCluster, 1));
+            inventory.SetSlot(13, new ItemStack(ItemId.WorkPlank, 1));
+            inventory.RestoreHands(1, 0);
+            Assert.That(modeSwitch.SwitchToCreative(inventory), Is.True);
+            Assert.That(inventory.HasHandSelection, Is.False);
+
+            var tooSmall = new Inventory(registry, 2, 2);
+            tooSmall.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 2));
+            Assert.That(modeSwitch.SwitchToSurvival(tooSmall), Is.False);
+            Assert.That(modeSwitch.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
+            Assert.That(tooSmall.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 2)));
+            Assert.That(tooSmall.GetSlot(1).IsEmpty, Is.True);
+
+            var fits = new Inventory(registry, 3, 2);
+            Assert.That(modeSwitch.SwitchToSurvival(fits), Is.True);
+            Assert.That(fits.LeftSlot, Is.EqualTo(1));
+            Assert.That(fits.RightSlot, Is.Zero);
+            Assert.That(fits.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BerryCluster, 4)));
+            Assert.That(fits.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.Graystone, 2)));
+            Assert.That(fits.GetSlot(2), Is.EqualTo(new ItemStack(ItemId.WorkPlank, 1)));
+        }
+
+        [Test]
         public void RoundTripSurvivalCreativeSurvivalPreservesItems()
         {
             inventory.Add(new ItemStack(ItemId.ReedwoodSpade, 1));

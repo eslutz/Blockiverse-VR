@@ -1,5 +1,6 @@
 using System;
 using Blockiverse.Survival;
+using Blockiverse.Core;
 using Blockiverse.Voxel;
 
 namespace Blockiverse.Persistence
@@ -8,8 +9,11 @@ namespace Blockiverse.Persistence
     public sealed class VxlwManifest
     {
         public int SchemaVersion;
+        public int CreationRules;
+        public string[] StarterRecipients;
         public string SaveFormatVersion;
         public string WorldName;
+        public string ProfileScope; // opaque id only, never private profile contents
         public int Seed;
         public int Width;
         public int Height;
@@ -18,6 +22,7 @@ namespace Blockiverse.Persistence
         // ADR 0013: the world streams past its Width x Depth core to this distance from the
         // core's centre. Edits out there are saved like any other. 0 in saves written before.
         public int FrontierLimit;
+        public int PathLayoutVersion;
         public string WorldPreset;
         public TerrainRevision TerrainRevision;
         public string TextureSet;
@@ -49,6 +54,7 @@ namespace Blockiverse.Persistence
     public sealed class VxlwEnvironment
     {
         public long WorldTimeTicks;
+        public CalendarState Calendar;
         public string WeatherState;
         // Full weather-machine position: ticks accumulated in the current state plus the RNG
         // position, so a loaded world resumes the exact weather timeline instead of restarting it.
@@ -64,6 +70,9 @@ namespace Blockiverse.Persistence
         public int SlotCount;
         public int HotbarSlotCount;
         public int SelectedHotbarSlotIndex;
+        public bool HasHandSelection;
+        public int LeftSlot;
+        public int RightSlot;
         public SavedInventorySlot[] Slots;
         public SavedInventorySlot[] SurvivalInventorySnapshot;
         // Player presence: rig position/heading and survival vitals. HasPlayerState guards the
@@ -78,6 +87,7 @@ namespace Blockiverse.Persistence
         public int Hunger;
         public int Thirst;
         public int Stamina;
+        public SurvivalVitalsProgress Progress;
     }
 
     [Serializable]
@@ -95,7 +105,6 @@ namespace Blockiverse.Persistence
         public string SaveFormatVersion;
         public VxlwSaplingProgress[] Saplings;
         public VxlwWildRegrowthMarker[] WildRegrowth;
-        public VxlwBerrybushRegrowth[] BerrybushRegrowth;
         public VxlwGroundItem[] GroundItems;
         public Npc.NpcSave Population;
     }
@@ -130,15 +139,6 @@ namespace Blockiverse.Persistence
         public int Z;
         public long RegrowAfterTick;
         public int AttemptsLeft;
-    }
-
-    [Serializable]
-    public sealed class VxlwBerrybushRegrowth
-    {
-        public int X;
-        public int Y;
-        public int Z;
-        public int AccumulatedTicks;
     }
 
     [Serializable]

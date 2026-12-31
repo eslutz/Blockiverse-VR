@@ -45,6 +45,10 @@ namespace Blockiverse.Gameplay
 
         WorldTimeClock worldTimeClock;
         BlockiversePlayerRigAnchor rigAnchor;
+        IBlockiverseInputRig inputRig;
+        bool underwater;
+        string guestVitalsKey;
+        long lastGuestTick = -1;
         Transform cachedHeadTransform;
         SceneBinding<CreativeWorldManager> worldBinding;
         SceneBinding<MultiplayerSurvivalSync> syncBinding;
@@ -61,6 +65,7 @@ namespace Blockiverse.Gameplay
         SurvivalDifficultyProfile difficulty = SurvivalDifficultyProfile.Normal;
 
         public PlayerVitals Vitals { get; } = new PlayerVitals();
+        public bool HungerAndThirstEnabled => worldManager == null || worldManager.World?.CreationOptions.HungerAndThirstEnabled != false;
         public SurvivalVitals SurvivalVitals { get; } = new SurvivalVitals();
 
         // Core read-model seams (IPlayerVitalsView / ISurvivalVitalsView) so UI binds vitals
@@ -108,6 +113,9 @@ namespace Blockiverse.Gameplay
         public void ConfigureDifficulty(string difficultyId)
         {
             difficulty = SurvivalDifficultyProfile.FromId(difficultyId);
+            SurvivalVitals.ConfigureAir(difficulty);
+            if (worldManager != null && worldManager.World != null)
+                worldManager.World.Difficulty = difficulty.Kind;
         }
 
         void OnEnable()
@@ -203,20 +211,59 @@ namespace Blockiverse.Gameplay
             survivalSync.ConfigureLocalConsumableCheck(WouldBenefitFrom);
             survivalSync.WorldDrinkRequested -= OnWorldDrinkRequested;
             survivalSync.WorldDrinkRequested += OnWorldDrinkRequested;
+            survivalSync.GuestProfileChanged -= BindGuestVitals;
+            survivalSync.GuestProfileChanged += BindGuestVitals;
+            BindGuestVitals(survivalSync.GuestProfileKey);
             survivalSync.CommandFeedback -= OnCommandFeedback;
             survivalSync.CommandFeedback += OnCommandFeedback;
         }
 
         void UnwireSurvivalSync()
         {
+            BindGuestVitals(null);
             if (survivalSync == null)
                 return;
 
+            survivalSync.GuestProfileChanged -= BindGuestVitals;
             survivalSync.EncounterDamage -= OnEncounterDamage;
             survivalSync.ReleaseLocalConsumableCheck(WouldBenefitFrom);
             survivalSync.ConsumableConsumed -= OnConsumableConsumed;
             survivalSync.WorldDrinkRequested -= OnWorldDrinkRequested;
             survivalSync.CommandFeedback -= OnCommandFeedback;
+        }
+
+        // The host owns inventory and clock. Guest needs are private, belong to
+        // this world, and must never move the rig on reconnect. The ordinary
+        // player save and a guest profile share the same vitals representation.
+        void BindGuestVitals(string scope)
+        {
+            string key = scope == null ? null : "Blockiverse.GuestVitals." + scope;
+            if (guestVitalsKey == key) return;
+            if (guestVitalsKey != null)
+            {
+                var saved = CaptureVitals();
+                if (Vitals.IsDead)
+                {
+                    saved.Health = Vitals.MaxHealth;
+                    saved.Hunger = saved.Thirst = saved.Stamina = SurvivalVitals.Max;
+                    saved.Progress = default;
+                }
+                BlockiversePlayerStorage.SetString(guestVitalsKey, JsonUtility.ToJson(saved));
+            }
+            guestVitalsKey = key;
+            lastGuestTick = -1;
+            if (key == null) return;
+            string json = BlockiversePlayerStorage.GetString(key);
+            SavedPlayerState state = null;
+            try { if (!string.IsNullOrEmpty(json)) state = JsonUtility.FromJson<SavedPlayerState>(json); }
+            catch (ArgumentException) { BlockiversePlayerStorage.DeleteKey(key); }
+            if (state == null || state.Health <= 0) ResetVitalsToFull();
+            else
+            {
+                ResetContactState();
+                hasLastDeathDropPosition = false;
+                RestoreVitals(state);
+            }
         }
 
         // Vitals only deplete (and hazards only damage) in survival mode; creative players are immune.
@@ -232,16 +279,41 @@ namespace Blockiverse.Gameplay
 
         void OnWorldTick(int ticks)
         {
-            if (BlockiverseRuntimeState.IsGamePaused || !InSurvivalMode || Vitals.IsDead)
+            if (ticks <= 0 || !BlockiverseRuntimeState.WorldRunning || !InSurvivalMode || Vitals.IsDead)
                 return;
 
-            int starvationDamage = SurvivalVitals.Tick(ticks, difficulty);
+            if (guestVitalsKey != null && worldTimeClock != null)
+            {
+                long end = worldTimeClock.TotalElapsedTicks;
+                // Replaying a corrected world snapshot must not charge the same
+                // local need twice. Skipped offline time never creates a debt.
+                if (end <= lastGuestTick) return;
+                if (lastGuestTick >= 0) ticks = (int)Math.Min(ticks, end - lastGuestTick);
+                lastGuestTick = end;
+                if (worldManager != null && worldManager.World != null && worldManager.World.Difficulty != difficulty.Kind)
+                    difficulty = SurvivalDifficultyProfile.FromKind(worldManager.World.Difficulty);
+                if (SurvivalVitals.AirCapacity != difficulty.AirTicks) SurvivalVitals.ConfigureAir(difficulty);
+            }
+            int starvationDamage = SurvivalVitals.Tick(ticks, difficulty,
+                worldTimeClock != null && worldTimeClock.AdvancingSleep, HungerAndThirstEnabled);
             if (starvationDamage > 0)
                 Vitals.ApplyDamage(starvationDamage);
 
             int environmentDamage = TickEnvironmentExposure(ticks);
             if (environmentDamage > 0)
                 Vitals.ApplyDamage(environmentDamage);
+
+            if (Vitals.IsDead || worldManager == null || worldManager.World == null || inputRig == null ||
+                !inputRig.HasTrackedHead) return;
+            ResolveHeadTransform();
+            if (cachedHeadTransform == null) return;
+            var eye = cachedHeadTransform.position;
+            underwater = FluidSubmersion.TrySampleEye(worldManager.World, eye.x, eye.y, eye.z, underwater,
+                out var family) && FluidBlocks.IsWater(family);
+            int damage = SurvivalVitals.TickAir(ticks, underwater, out bool low, out bool critical);
+            if (low) VitalWarningRaised?.Invoke(new VitalWarning(Vital.Air, Vital.None));
+            if (critical) VitalWarningRaised?.Invoke(new VitalWarning(Vital.None, Vital.Air));
+            if (damage > 0) Vitals.ApplyDamage(damage);
         }
 
         // Periodic scan of the cells the player occupies/stands on for hazardous blocks; each
@@ -346,6 +418,7 @@ namespace Blockiverse.Gameplay
 
         void ResetContactState()
         {
+            underwater = false;
             vitalWarnings = default;
             ResetFallTracking();
             nextHazardScanTime = 0f;
@@ -530,6 +603,8 @@ namespace Blockiverse.Gameplay
             if (rigAnchor != null)
                 rigAnchor.Relocated -= ResetFallTracking;
             rigAnchor = next;
+            inputRig = rigAnchor != null ? rigAnchor.GetComponent<IBlockiverseInputRig>() : null;
+            underwater = false;
             if (rigAnchor != null)
                 rigAnchor.Relocated += ResetFallTracking;
             cachedHeadTransform = null;
@@ -544,7 +619,7 @@ namespace Blockiverse.Gameplay
             cachedHeadTransform = camera != null ? camera.transform : null;
         }
 
-        bool WouldBenefitFrom(ItemId item) => ConsumableEffects.WouldBenefit(item, Vitals, SurvivalVitals);
+        bool WouldBenefitFrom(ItemId item) => ConsumableEffects.WouldBenefit(item, Vitals, SurvivalVitals, HungerAndThirstEnabled);
 
         void OnConsumableConsumed(ItemStack consumed)
         {
@@ -583,18 +658,22 @@ namespace Blockiverse.Gameplay
                 return null;
 
             Vector3 position = rig.position;
-            return new SavedPlayerState
+            var saved = CaptureVitals();
+            saved.PositionX = position.x;
+            saved.PositionY = position.y;
+            saved.PositionZ = position.z;
+            saved.YawDegrees = rig.eulerAngles.y;
+            return saved;
+        }
+
+        SavedPlayerState CaptureVitals() => new()
             {
-                PositionX = position.x,
-                PositionY = position.y,
-                PositionZ = position.z,
-                YawDegrees = rig.eulerAngles.y,
                 Health = Vitals.CurrentHealth,
                 Hunger = SurvivalVitals.Hunger,
                 Thirst = SurvivalVitals.Thirst,
-                Stamina = SurvivalVitals.Stamina
+                Stamina = SurvivalVitals.Stamina,
+                Progress = SurvivalVitals.CaptureProgress()
             };
-        }
 
         // Death-return saves must persist the state the player will resume from, even if the menu
         // action order changes. Build a post-respawn snapshot without mutating live vitals.
@@ -612,6 +691,7 @@ namespace Blockiverse.Gameplay
             state.Hunger = SurvivalVitals.Max;
             state.Thirst = SurvivalVitals.Max;
             state.Stamina = SurvivalVitals.Max;
+            state.Progress = default;
             return state;
         }
 
@@ -631,8 +711,14 @@ namespace Blockiverse.Gameplay
             BlockiverseRigPlacement.PositionAt(
                 new Vector3(state.PositionX, state.PositionY, state.PositionZ),
                 state.YawDegrees, ResolveRigTransform());
+            RestoreVitals(state);
+        }
+
+        void RestoreVitals(SavedPlayerState state)
+        {
             Vitals.RestoreHealth(state.Health);
-            SurvivalVitals.RestoreFrom(state.Hunger, state.Thirst, state.Stamina);
+            SurvivalVitals.RestoreFrom(state.Hunger, state.Thirst, state.Stamina, state.Progress);
+            if (!HungerAndThirstEnabled) SurvivalVitals.SuppressNeeds();
         }
 
         // Full health/hunger/thirst/stamina without moving the rig.

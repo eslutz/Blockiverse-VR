@@ -7,6 +7,37 @@ namespace Blockiverse.Tests.EditMode.Networking
 {
     public sealed class EquippedToolSelectionEditModeTests
     {
+        [TestCase(true)]
+        [TestCase(false)]
+        public void PointerTransferLeavesEquipmentInPlaceAndSlotTransferIsExclusive(bool left)
+        {
+            var root = new GameObject("Independent grips");
+            try
+            {
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, null);
+                Inventory bag = sync.LocalInventory;
+                bag.SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+                bag.SetSlot(2, new ItemStack(ItemId.BerryCluster, 3));
+                sync.EquipHand(left, 1);
+                sync.EquipHand(!left, 2);
+                sync.SetHandFocus(left);
+                Assert.That(sync.LocalEquippedToolId, Is.EqualTo("flint_pickaxe"));
+                Assert.That(sync.HoldsConsumable(!left), Is.True);
+                sync.SetHandFocus(!left);
+                Assert.That(sync.HandSlot(left), Is.EqualTo(1));
+                Assert.That(sync.LocalEquippedItemId, Is.EqualTo(ItemId.BerryCluster.Value));
+                sync.EquipHand(left, 2);
+                Assert.That(sync.HandSlot(!left), Is.EqualTo(-1));
+                Assert.That(sync.HandSlot(left), Is.EqualTo(2));
+                Assert.That(bag.GetSlot(2).Count, Is.EqualTo(3));
+                Assert.That(bag.GetSlot(1).ItemId, Is.EqualTo(ItemId.FlintPickaxe));
+                sync.EquipHand(!left, bag.HotbarSlotCount);
+                Assert.That(sync.HandSlot(!left), Is.EqualTo(-1));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [Test]
         public void OnlyTheSelectedPlayersHotbarToolHasAnEquippedModel()
         {

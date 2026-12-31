@@ -6,7 +6,6 @@ namespace Blockiverse.WorldGen
 {
     public sealed class VegetationService
     {
-        const int SaplingGrowthIntervalTicks = 1200;
         const int LeafDecayMaxDistance = 5;
         const int LeafDecayIntervalTicks = 120;
 
@@ -21,13 +20,18 @@ namespace Blockiverse.WorldGen
         readonly List<BlockPosition> leafDecayScratch = new();
         bool leafDecayCandidatesSeeded;
 
+        // The supporting logs of each 16-block section one decay pass has looked at, as a range
+        // of supportLogs. Valid within that pass only: logs and loaded columns change between.
+        readonly Dictionary<(int x, int y, int z), (int start, int end)> supportSections = new();
+        readonly List<BlockPosition> supportLogs = new();
+
         // Scratch lists reused across TickSapling calls to avoid per-tick allocations.
         readonly List<BlockPosition> saplingRemoveScratch = new();
         readonly List<(BlockPosition pos, int accumulated)> saplingAdvanceScratch = new();
         readonly List<(BlockPosition pos, int value)> saplingUpdateScratch = new();
 
-        // Scratch list for ScanAndTrackSaplings' flat-array sweep (world init / late join).
-        readonly List<BlockPosition> saplingScanScratch = new();
+        // Reuse the scan buffer for startup saplings and newly loaded trees.
+        readonly List<BlockPosition> treeScanScratch = new();
 
         Func<int, int, int> biomeResolver; // (x, z) → TerrainBiome as int; null = default Meadow
 
@@ -41,6 +45,10 @@ namespace Blockiverse.WorldGen
             biomeResolver = biomeAt;
             worldSeed = seed;
         }
+
+        // The set and the test below name the same blocks; the test is the cheap form for single cells.
+        static readonly HashSet<BlockId> SupportBlocks =
+            new() { BlockRegistry.BranchwoodLog, BlockRegistry.SmoothBranchwood };
 
         public static bool IsLeafSupportBlock(BlockId block) =>
             block == BlockRegistry.BranchwoodLog || block == BlockRegistry.SmoothBranchwood;
@@ -72,7 +80,7 @@ namespace Blockiverse.WorldGen
         /// <summary>§9.2 Needlebranch — the conifer of Pinewild.</summary>
         public void PlaceNeedlebranchTree(VoxelWorld world, BlockPosition basePos, bool trackChange = false)
         {
-            if (world.TerrainRevision == TerrainRevision.SpacedVegetation)
+            if (world.TerrainRevision != TerrainRevision.Original)
             {
                 PlaceTaperedNeedlebranch(world, basePos, trackChange);
                 return;
@@ -144,7 +152,7 @@ namespace Blockiverse.WorldGen
         /// <summary>§9.6 Frostbranch — the tall, sparse-crowned tree of Tundra.</summary>
         public void PlaceFrostbranchTree(VoxelWorld world, BlockPosition basePos, bool trackChange = false)
         {
-            if (world.TerrainRevision == TerrainRevision.SpacedVegetation)
+            if (world.TerrainRevision != TerrainRevision.Original)
             {
                 int height = TreeHeight(world, basePos, 4, 6, 5791);
                 if (!TrunkClear(world, basePos, height)) return;
@@ -360,34 +368,56 @@ namespace Blockiverse.WorldGen
             // Flat-array sweeps (see VoxelWorld.CollectBlockPositions) — a per-position GetBlock
             // scan over a full-size world (4M+ blocks) stalls the main thread on world init,
             // including the late-join client finalize path.
-            saplingScanScratch.Clear();
-            world.CollectBlockPositions(BlockRegistry.Sapling, saplingScanScratch);
-            world.CollectBlockPositions(BlockRegistry.Sapling_S1, saplingScanScratch);
-            world.CollectBlockPositions(BlockRegistry.Sapling_S2, saplingScanScratch);
-            foreach (BlockPosition pos in saplingScanScratch)
-            {
-                if (!saplingTicks.ContainsKey(pos))
-                    saplingTicks[pos] = 0;
-            }
-            saplingScanScratch.Clear();
+            treeScanScratch.Clear();
+            world.CollectBlockPositions(BlockRegistry.Sapling, treeScanScratch);
+            world.CollectBlockPositions(BlockRegistry.Sapling_S1, treeScanScratch);
+            world.CollectBlockPositions(BlockRegistry.Sapling_S2, treeScanScratch);
+            foreach (BlockPosition pos in treeScanScratch)
+                TrackSapling(pos);
+            treeScanScratch.Clear();
         }
 
-        static readonly HashSet<BlockId> SaplingBlocks =
-            new() { BlockRegistry.Sapling, BlockRegistry.Sapling_S1, BlockRegistry.Sapling_S2 };
+        static readonly HashSet<BlockId> ColumnTrees = new(SupportBlocks)
+        {
+            BlockRegistry.Sapling, BlockRegistry.Sapling_S1, BlockRegistry.Sapling_S2
+        };
 
-        /// <summary>Tracks the saplings of a frontier column that just loaded, keeping any
-        /// already-tracked sapling's progress.</summary>
+        /// <summary>Track new saplings and queue leaves that may lack support.
+        /// Saved edits have already been applied without change events.</summary>
         public void TrackFrontierColumn(VoxelWorld world, int chunkX, int chunkZ)
         {
-            saplingScanScratch.Clear();
-            world.CollectColumnBlockPositions(chunkX, chunkZ, SaplingBlocks, saplingScanScratch);
-            foreach (BlockPosition pos in saplingScanScratch)
-                TrackSapling(pos);
-            saplingScanScratch.Clear();
-            // The startup seed covers only the core, and a column's saved edits load without
-            // change events, so a canopy whose tree was felled before the column unloaded would
-            // otherwise never be checked again. Supported leaves drop out on the first check.
-            world.CollectColumnBlockPositions(chunkX, chunkZ, LeafBlocks, leafDecayCandidates);
+            Span<BlockPosition> columnLogs = stackalloc BlockPosition[32];
+            int logs = 0;
+            treeScanScratch.Clear();
+            world.CollectColumnBlockPositions(chunkX, chunkZ, ColumnTrees, treeScanScratch);
+            foreach (BlockPosition pos in treeScanScratch)
+            {
+                if (!IsLeafSupportBlock(world.GetBlock(pos)))
+                    TrackSapling(pos);
+                else if (logs < columnLogs.Length)
+                    columnLogs[logs++] = pos;
+            }
+            treeScanScratch.Clear();
+
+            // A loaded column and its own logs cannot separate at an unload or cross
+            // the core seam. Certify support locally as columns arrive, avoiding one
+            // large sweep of healthy trees on the next decay tick. A later felled
+            // trunk still requeues its canopy via MarkLeafDecayCandidates. Reloads
+            // are checked after saved edits. Never trust support from a neighbour
+            // here or remove a leaf early. Dense builds use the ordinary sweep.
+            if (logs == 0 || logs == columnLogs.Length)
+            {
+                world.CollectColumnBlockPositions(chunkX, chunkZ, LeafBlocks, leafDecayCandidates);
+                return;
+            }
+            world.CollectColumnBlockPositions(chunkX, chunkZ, LeafBlocks, treeScanScratch);
+            foreach (var leaf in treeScanScratch)
+            {
+                int i = 0;
+                while (i < logs && !WithinReach(leaf, columnLogs[i])) i++;
+                if (i == logs) leafDecayCandidates.Add(leaf);
+            }
+            treeScanScratch.Clear();
         }
 
         static readonly HashSet<BlockId> LeafBlocks = new() { BlockRegistry.Leafmoss };
@@ -423,7 +453,7 @@ namespace Blockiverse.WorldGen
                 }
 
                 int accumulated = kv.Value + ticks;
-                if (accumulated >= SaplingGrowthIntervalTicks)
+                if (accumulated >= world.GrowthIntervalTicks)
                     toAdvance.Add((kv.Key, accumulated));
                 else
                     toUpdate.Add((kv.Key, accumulated));
@@ -431,7 +461,7 @@ namespace Blockiverse.WorldGen
 
             foreach (var pos in toRemove)         saplingTicks.Remove(pos);
             foreach (var (pos, val) in toUpdate)  saplingTicks[pos] = val;
-            foreach (var (pos, accumulated) in toAdvance) AdvanceSapling(world, pos, accumulated - SaplingGrowthIntervalTicks);
+            foreach (var (pos, accumulated) in toAdvance) AdvanceSapling(world, pos, accumulated - world.GrowthIntervalTicks);
         }
 
         void AdvanceSapling(VoxelWorld world, BlockPosition pos, int remainder)
@@ -472,12 +502,12 @@ namespace Blockiverse.WorldGen
                     return;
                 }
 
-                if (remainder < SaplingGrowthIntervalTicks)
+                if (remainder < world.GrowthIntervalTicks)
                 {
                     saplingTicks[pos] = remainder;
                     return;
                 }
-                remainder -= SaplingGrowthIntervalTicks;
+                remainder -= world.GrowthIntervalTicks;
             }
         }
 
@@ -499,15 +529,14 @@ namespace Blockiverse.WorldGen
             }
         }
 
-        const long WildRegrowthRetryDelayTicks = SimulationTime.TicksPerDay;
-
         readonly List<WildRegrowthMarker> wildRegrowthQueue = new();
 
         // Call when a wild plant is harvested. currentTick is the absolute world time in ticks
         // (long, matching WorldTimeClock.TotalElapsedTicks).
-        public void MarkWildHarvest(BlockId blockId, BlockPosition position, long currentTick)
+        public void MarkWildHarvest(BlockId blockId, BlockPosition position, long currentTick,
+            WorldCalendar calendar = WorldCalendar.Dawn)
         {
-            int delay = WildRegrowthDelayTicks(blockId);
+            int delay = WildRegrowthDelayTicks(blockId, SimulationTime.DayTicks(calendar));
             if (delay <= 0) return;
             wildRegrowthQueue.Add(new WildRegrowthMarker(blockId, position, currentTick + delay));
         }
@@ -543,7 +572,7 @@ namespace Blockiverse.WorldGen
                     // Spot is unsupported (no ground below) — delay and retry.
                     wildRegrowthQueue[i] = new WildRegrowthMarker(
                         marker.BlockId, marker.Position,
-                        currentTick + WildRegrowthRetryDelayTicks,
+                        currentTick + world.DayTicks,
                         marker.AttemptsLeft - 1);
                 }
                 else
@@ -596,13 +625,12 @@ namespace Blockiverse.WorldGen
             wildRegrowthQueue.AddRange(markers);
         }
 
-        static int WildRegrowthDelayTicks(BlockId blockId)
+        static int WildRegrowthDelayTicks(BlockId blockId, int day)
         {
-            if (blockId == BlockRegistry.Berrybush)   return 2 * SimulationTime.TicksPerDay;
-            if (blockId == BlockRegistry.GrainStalk)  return 3 * SimulationTime.TicksPerDay;
-            if (blockId == BlockRegistry.Reedgrass)   return SimulationTime.TicksPerDay;
-            if (blockId == BlockRegistry.Thornbrush)  return 4 * SimulationTime.TicksPerDay;
-            return 2 * SimulationTime.TicksPerDay; // default 2 days for any other small plant
+            if (blockId == BlockRegistry.GrainStalk) return 3 * day;
+            if (blockId == BlockRegistry.Reedgrass) return day;
+            if (blockId == BlockRegistry.Thornbrush) return 4 * day;
+            return 2 * day;
         }
 
         // ── Leaf decay ───────────────────────────────────────────────────────
@@ -664,6 +692,8 @@ namespace Blockiverse.WorldGen
             leafDecayScratch.Clear();
             leafDecayScratch.AddRange(leafDecayCandidates);
             leafDecayCandidates.Clear();
+            supportSections.Clear();
+            supportLogs.Clear();
 
             foreach (BlockPosition pos in leafDecayScratch)
             {
@@ -682,7 +712,7 @@ namespace Blockiverse.WorldGen
                 if (BlockState.IsPersistent(world.GetBlockState(pos)))
                     continue;
 
-                if (!HasNearbyLog(world, pos, LeafDecayMaxDistance))
+                if (!IsSupported(world, pos))
                     world.SetBlock(pos, BlockRegistry.Air);
                 // Supported leaves leave the candidate set; MarkLeafDecayCandidates re-adds
                 // them when a nearby log is removed.
@@ -694,6 +724,53 @@ namespace Blockiverse.WorldGen
             // Single flat-array pass; per-position GetBlock over a full-size world (4M+ blocks)
             // pays a bounds check and index computation per block and stalls the first decay tick.
             world.CollectBlockPositions(BlockRegistry.Leafmoss, leafDecayCandidates);
+        }
+
+        // The same answer as HasNearbyLog(world, leaf, LeafDecayMaxDistance), for a pass over many
+        // leaves. A column that just loaded brings hundreds, and reading up to 1,331 blocks for
+        // each was a visible hitch. Here a section is read once and its leaves share the logs in
+        // it. The pass must stay in one tick: every peer decays the core on the same one.
+        bool IsSupported(VoxelWorld world, BlockPosition leaf)
+        {
+            // The reach is shorter than a section, so on each axis it spans the leaf's own section
+            // and at most one more. The own column comes first: a generated tree stays inside it.
+            int homeX = leaf.X >> 4, homeY = leaf.Y >> 4, homeZ = leaf.Z >> 4;
+            int nextX = Neighbour(leaf.X), nextY = Neighbour(leaf.Y), nextZ = Neighbour(leaf.Z);
+            for (int i = 0; i < 8; i++)
+            {
+                bool offY = (i & 1) != 0, offX = (i & 2) != 0, offZ = (i & 4) != 0;
+                if (offY && nextY == homeY || offX && nextX == homeX || offZ && nextZ == homeZ) continue;
+                if (SectionSupports(world, leaf, (offX ? nextX : homeX, offY ? nextY : homeY, offZ ? nextZ : homeZ)))
+                    return true;
+            }
+            return false;
+
+            static int Neighbour(int cell)
+            {
+                int low = cell - LeafDecayMaxDistance >> 4, high = cell + LeafDecayMaxDistance >> 4;
+                return low != cell >> 4 ? low : high;
+            }
+        }
+
+        static bool WithinReach(BlockPosition leaf, BlockPosition log) =>
+            Math.Abs(log.X - leaf.X) <= LeafDecayMaxDistance && Math.Abs(log.Y - leaf.Y) <= LeafDecayMaxDistance &&
+            Math.Abs(log.Z - leaf.Z) <= LeafDecayMaxDistance;
+
+        bool SectionSupports(VoxelWorld world, BlockPosition leaf, (int x, int y, int z) section)
+        {
+            if (!supportSections.TryGetValue(section, out var logs))
+            {
+                int start = supportLogs.Count;
+                world.CollectSectionBlockPositions(section.x, section.y, section.z, SupportBlocks, supportLogs);
+                supportSections.Add(section, logs = (start, supportLogs.Count));
+            }
+            for (int i = logs.start; i < logs.end; i++)
+            {
+                BlockPosition log = supportLogs[i];
+                if (WithinReach(leaf, log) && world.SimSees(leaf, log))
+                    return true;
+            }
+            return false;
         }
 
         // Searches a cube of half-extent maxDist, not a sphere. Corner-diagonal leaves

@@ -13,6 +13,7 @@ namespace Blockiverse.VR
         const float MineHitCueIntervalSeconds = .4f;
         const float AimGrace = .2f;
         Role miningHand;
+        uint miningGeneration;
         int miningSlot;
         string miningItem;
         bool mining, tunnelling;
@@ -32,10 +33,11 @@ namespace Blockiverse.VR
             CancelMining();
             mining = inputRig.Mining = true;
             miningHand = hand.Role;
+            miningGeneration = inputRig.InteractionGeneration(miningHand);
             miningTarget = aim.Context.TakeTarget;
             miningBlock = aim.Context.Solid.Value;
             miningPoint = aim.Point;
-            miningSlot = survivalSync.SelectedHotbarSlotIndex;
+            miningSlot = survivalSync.FocusedSlot;
             miningItem = survivalSync.LocalEquippedItemId;
             miningElapsedSeconds = aimLost = 0f;
             miningRequiredSeconds = Mathf.Max(.001f, aim.Harvest.WorkRequired / (float)MiningFormula.TicksPerSecond);
@@ -48,9 +50,10 @@ namespace Blockiverse.VR
         {
             if (!mining && !tunnelling) return;
             var hand = For(miningHand);
-            if (inputRig == null || !hand.Ready || !inputRig.CanInteract(miningHand) ||
+            if (inputRig == null || !hand.Ready || !inputRig.CanDeliver(miningHand, miningGeneration) ||
+                !inputRig.CanInteract(miningHand) ||
                 inputRig.ActingHand != miningHand || !SurvivalInteractionActive ||
-                survivalSync.SelectedHotbarSlotIndex != miningSlot || survivalSync.LocalEquippedItemId != miningItem)
+                survivalSync.FocusedSlot != miningSlot || survivalSync.LocalEquippedItemId != miningItem)
             {
                 CancelMining();
                 return;
@@ -85,7 +88,7 @@ namespace Blockiverse.VR
             RaiseMiningProgress();
             if (miningElapsedSeconds < miningRequiredSeconds)
             {
-                if (Time.time >= nextMineCueTime)
+                if (Time.deltaTime > 0 && Time.time >= nextMineCueTime)
                 {
                     nextMineCueTime = Time.time + MineHitCueIntervalSeconds;
                     PlayMineStrikeFeedback();
@@ -144,6 +147,8 @@ namespace Blockiverse.VR
 
         void PlayMineStrikeFeedback()
         {
+            var haptics = miningHand == Role.Left ? inputRig.LeftControllerHaptics : inputRig.RightControllerHaptics;
+            haptics?.SendPattern(BlockiverseHapticPattern.MiningImpact);
             audioBinding.Resolve(this, ref audioCuePlayer);
             vfxBinding.Resolve(this, ref vfxCuePlayer);
 
@@ -171,43 +176,51 @@ namespace Blockiverse.VR
 
         BlockPosition? occupiedSeat;
 
+        bool StandOnFloor(BlockPosition feet)
+        {
+            if (inputRig == null || !inputRig.TrySetSeatPose(feet, false)) return false;
+            occupiedSeat = null;
+            return true;
+        }
+
+        // Only turn on entry, never while seated or on a bed. A fixed cardinal
+        // order breaks ties between tables, independent of the approach angle.
+        Vector3 TableDirection(BlockPosition seat)
+        {
+            if (interactionController == null || survivalSync.LocalSeat == null) return default;
+            for (int distance = 1; distance <= 2; distance++)
+                for (int side = 0; side < 4; side++)
+                {
+                    int x = side == 0 ? 1 : side == 1 ? -1 : 0;
+                    int z = side == 2 ? 1 : side == 3 ? -1 : 0;
+                    var point = new BlockPosition(seat.X + x * distance, seat.Y, seat.Z + z * distance);
+                    if (!interactionController.TryGetBlock(point, out var block)) continue;
+                    if (block != BlockRegistry.Table && block != BlockRegistry.BuildTable) continue;
+                    if (distance == 2 && (!interactionController.TryGetBlock(
+                        new BlockPosition(seat.X + x, seat.Y, seat.Z + z), out var between) ||
+                        between != BlockRegistry.Air)) continue;
+                    return new Vector3(x, 0, z);
+                }
+            return default;
+        }
+
         void UpdateSeat()
         {
             if (inputRig == null) return;
-            var seat = survivalSync != null ? survivalSync.LocalSeat : null;
-            bool resting = survivalSync != null && survivalSync.LocalResting;
-            if (resting && (inputRig.StandPressed || inputRig.UpPressed))
-            {
+            if (survivalSync != null && survivalSync.LocalResting && inputRig.StandPressed)
                 survivalSync.LeaveFurniture();
-                seat = null;
-            }
-            inputRig.Sitting = seat.HasValue;
+
+            // A guest remains seated until the host has reserved a safe exit.
+            var seat = survivalSync != null ? survivalSync.LocalSeat ?? survivalSync.LocalBed : null;
             inputRig.Resting = survivalSync != null && survivalSync.LocalResting;
-            if (!seat.HasValue) { occupiedSeat = null; return; }
-            var origin = inputRig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
-            if (origin == null || origin.Camera == null) return;
-            var p = seat.Value;
-            var eye = origin.Camera.transform.position;
-            var center = new Vector3(p.X + .5f, p.Y + .5f, p.Z + .5f);
-            if (occupiedSeat == seat)
+            if (!seat.HasValue)
             {
-                // A physical step or locomotion off the seat also stands up.
-                if (Vector3.ProjectOnPlane(eye - center, Vector3.up).sqrMagnitude > .64f)
-                    survivalSync.LeaveFurniture();
+                occupiedSeat = null;
+                inputRig.SetSeated(false);
                 return;
             }
-            // Move the XR origin once. Never animate the tracked head, change
-            // viewing direction, or drag a player back after they step away.
-            var controller = inputRig.CharacterController;
-            bool enabled = controller != null && controller.enabled;
-            if (enabled) controller.enabled = false;
-            try
-            {
-                center.y += origin.CameraInOriginSpaceHeight;
-                if (origin.MoveCameraToWorldLocation(center)) occupiedSeat = seat;
-                else survivalSync.LeaveFurniture();
-            }
-            finally { if (enabled) controller.enabled = true; }
+            if (occupiedSeat != seat && inputRig.TrySetSeatPose(seat.Value, true, TableDirection(seat.Value)))
+                occupiedSeat = seat;
         }
     }
 }

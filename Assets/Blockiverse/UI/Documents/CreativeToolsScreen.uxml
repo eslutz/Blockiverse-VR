@@ -24,6 +24,28 @@
                     </Bindings>
                 </engine:Button>
             </engine:VisualElement>
+            <engine:VisualElement name="bv-path-row" class="ctl-row" picking-mode="Ignore">
+                <engine:Button name="bv-path-dirt" text="Dirt Path" class="hs-button" style="flex-grow: 1; flex-basis: 0; margin-right: 8px;">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.path.dirt" />
+                    </Bindings>
+                </engine:Button>
+                <engine:Button name="bv-path-gravel" text="Gravel Path" class="hs-button" style="flex-grow: 1; flex-basis: 0; margin-right: 8px;">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.path.gravel" />
+                    </Bindings>
+                </engine:Button>
+                <engine:Button name="bv-path-stone" text="Stone Path" class="hs-button" style="flex-grow: 1; flex-basis: 0; margin-right: 8px;">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.path.stone" />
+                    </Bindings>
+                </engine:Button>
+                <engine:Button name="bv-path-remove" text="Remove Path" class="hs-button" style="flex-grow: 1; flex-basis: 0; margin-right: 0px;">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.path.remove" />
+                    </Bindings>
+                </engine:Button>
+            </engine:VisualElement>
             <engine:Label name="bv-corners" picking-mode="Ignore" class="hs-body hs-figures" />
 
             <engine:VisualElement class="journal-columns" picking-mode="Ignore">

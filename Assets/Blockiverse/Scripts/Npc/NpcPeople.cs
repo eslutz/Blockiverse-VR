@@ -65,6 +65,8 @@ namespace Blockiverse.Npc
                     a.furniture >= 16 && (!world.Contains(RestPlace.At(a.Feet, a.furniture >> 4)) ||
                         !Furniture.IsSurface(world.GetBlock(RestPlace.At(a.Feet, a.furniture >> 4)))))
                 {
+                    if (TrySleeperFoot(a, out var foot) && foot != a.Feet && !reservedBodies.Contains(foot))
+                        occupied.Remove(foot);
                     a.furniture = 0;
                     a.nextMove = now;
                     a.action = NpcAction.Idle;
@@ -85,9 +87,7 @@ namespace Blockiverse.Npc
             if (a.action != NpcAction.Walk && a.furniture == 0) NoticeNoise(a);
             if (now < a.nextMove) return;
             bool evening = GardenHours(phase);
-            bool rest = RestHours(phase);
-            if (a.kind == NpcKind.Mara) rest = phase >= .02f && phase < .31f;
-            if (a.kind == NpcKind.Owen) rest = phase < .1f;
+            bool rest = SleepHours(a.kind, phase);
             // Everyone but the road warden goes to their rest place in a storm,
             // so the shelter label always matches somewhere indoors.
             bool sheltering = Storm && a.kind != NpcKind.Kate;
@@ -125,7 +125,7 @@ namespace Blockiverse.Npc
                     // The road warden walks out to the harbour on alternate days.
                     destination = PatrolStop(phase) switch
                     {
-                        0 => camp, 1 => HarbourPatrol(harbour, now) ? reedwater : village, 2 => market, _ => Offset(market, 0, 0, 5)
+                        0 => camp, 1 => HarbourPatrol(harbour, now, world.Calendar) ? reedwater : village, 2 => market, _ => Offset(market, 0, 0, 5)
                     };
                     atWork = NpcAction.Guard;
                     break;
@@ -178,6 +178,7 @@ namespace Blockiverse.Npc
                 if (a.stuck > 3 && nav.FindFloor(destination, 3, out var detour, occupied))
                     Move(a, detour, NpcAction.Walk, 12);
             }
+            byte heading = a.facing;
             if (!rest && atWork != NpcAction.Warn && a.kind != NpcKind.Kate)
             {
                 if (Greet(a)) return;
@@ -193,6 +194,13 @@ namespace Blockiverse.Npc
                     if (a == other || (other.kind != NpcKind.Clara && other.kind != NpcKind.Della) ||
                         Distance2(a.Feet, other.Feet) > 9) continue;
                     a.facing = (byte)Facing(a.Feet, other.Feet);
+                    // Turn first. Speaking keeps the feet planted.
+                    if (heading != a.facing)
+                    {
+                        a.action = NpcAction.Watch;
+                        a.nextMove = now + 8;
+                        return;
+                    }
                     a.action = NpcAction.Talk;
                     break;
                 }

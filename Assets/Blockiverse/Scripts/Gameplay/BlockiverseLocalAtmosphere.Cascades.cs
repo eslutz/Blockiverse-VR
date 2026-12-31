@@ -24,6 +24,8 @@ namespace Blockiverse.Gameplay
         Texture2D frothMask;
         ParticleSystem froth;
         BlockiverseSurfaceRipples wake;
+        VoxelSkyLightMap columns;
+        WorldMediumSample waterLight;
         public int SprayParticles => Count(foam.System) + Count(sparks.System);
 
         void SetCascade(CascadeImpacts field, Material material)
@@ -109,8 +111,11 @@ namespace Blockiverse.Gameplay
                 // swimmer's eyes are right beside a landing.
                 if (NearEyes(hit.Point)) continue;
                 Vector3 side = Vector3.Cross(hit.Outward, Vector3.up);
+                float exposure = hot || columns == null ? 1f :
+                    columns.SkyTransmittance(VoxelWorldCoordinates.ToBlockPosition(hit.Point + Vector3.up * .05f));
                 if (ripple && hit.Wet)
-                    wake.Emit(hit.Point + side * Range(-.32f, .32f), hit.Point.y, hit.Family, false);
+                    wake.Emit(hit.Point + side * Range(-.32f, .32f), hit.Point.y,
+                        waterLight.SurfaceTint(hit.Family, exposure, false), false);
 
                 var tint = hit.Family switch
                 {
@@ -118,6 +123,7 @@ namespace Blockiverse.Gameplay
                     FluidFamily.Emberflow => new Color(1f, .97f, .76f),
                     _ => new Color(.87f, .96f, 1f, .97f)
                 };
+                if (!hot) tint = waterLight.ParticleTint(tint, exposure, true);
                 if (ripple && hit.Wet)
                 {
                     Vector3 surf = hit.Point + Vector3.up * .037f + side * Range(-.076f, .076f);

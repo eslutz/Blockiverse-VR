@@ -14,10 +14,13 @@
     "Blockiverse.WorldGen",
     "UnityEngine.UI",
     "Unity.XR.CoreUtils",
+    "Unity.XR.OpenXR",
     "Unity.TextMeshPro",
     "Unity.Netcode.Runtime",
     "Unity.Localization",
     "Unity.ResourceManager",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
     "Blockiverse.UI.Toolkit"
   ],
   "includePlatforms": [],

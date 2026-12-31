@@ -75,12 +75,19 @@ namespace Blockiverse.Survival
         public static readonly ItemId Sapling              = new("sapling");
         public static readonly ItemId WorkPlank            = new("work_plank");
         public static readonly ItemId CutstoneBlock        = new("cutstone_block");
+        public static readonly ItemId GravelPath = new("gravel_path");
+        public static readonly ItemId StonePath = new("stone_path");
+        public static readonly ItemId WoodenStairs         = new("wooden_stairs");
+        public static readonly ItemId CutstoneStairs       = new("cutstone_stairs");
         public static readonly ItemId FiredBrick           = new("fired_brick");
         public static readonly ItemId FiredBrickBlock      = new("fired_brick_block");
         public static readonly ItemId ClearpaneGlass       = new("clearpane_glass");
         public static readonly ItemId MirrorPane           = new("mirror_pane");
         public static readonly ItemId BuildTable           = new("build_table");
         public static readonly ItemId Glowwick             = new("glowwick");
+        public static readonly ItemId Lantern = new("lantern");
+        public static readonly ItemId EverlightLantern = new("everlight_lantern");
+        public static readonly ItemId LanternOil = new("lantern_oil");
         public static readonly ItemId LumenLamp            = new("lumen_lamp");
         public static readonly ItemId SparkFlare           = new("spark_flare");
         public static readonly ItemId StorageCrate         = new("storage_crate");
@@ -97,6 +104,8 @@ namespace Blockiverse.Survival
         public static readonly ItemId Table                = new("table");
         public static readonly ItemId Shelf                = new("shelf");
         public static readonly ItemId Campfire             = new("campfire");
+        public static readonly ItemId Fireplace            = new("fireplace");
+        public static readonly ItemId Chimney              = new("chimney");
         public static readonly ItemId ClayKiln             = new("clay_kiln");
         public static readonly ItemId BellowsForge         = new("bellows_forge");
         public static readonly ItemId PrepBoard            = new("prep_board");
@@ -207,7 +216,7 @@ namespace Blockiverse.Survival
         public static readonly ItemId BrineGlaze = new("brine_glaze");
         public static readonly ItemId Windglass = new("windglass");
         public static readonly ItemId FrostDye = new("frost_dye");
-        public static readonly ItemId WaterproofStakeLamp = new("waterproof_stake_lamp");
+        public static readonly ItemId LanternPost = new("lantern_post");
         public static readonly ItemId PlantingPeg = new("planting_peg");
         public static readonly ItemId SpringStew = new("spring_stew");
         public static readonly ItemId BerryCordial = new("berry_cordial");

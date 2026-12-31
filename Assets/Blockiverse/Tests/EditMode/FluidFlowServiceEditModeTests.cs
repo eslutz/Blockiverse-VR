@@ -37,8 +37,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(FluidBlocks.IsFreshwater(BlockRegistry.Emberflow), Is.False);
 
             // §5.4 fluid behavior table.
-            Assert.That(FluidBlocks.FlowDistance(FluidFamily.Freshwater), Is.EqualTo(8));
-            Assert.That(FluidBlocks.FlowDistance(FluidFamily.Brine), Is.EqualTo(6));
+            Assert.That(FluidBlocks.FlowDistance(FluidFamily.Freshwater), Is.EqualTo(10));
+            Assert.That(FluidBlocks.FlowDistance(FluidFamily.Brine), Is.EqualTo(8));
             Assert.That(FluidBlocks.FlowDistance(FluidFamily.Emberflow), Is.EqualTo(4));
             Assert.That(FluidBlocks.TickCadence(FluidFamily.Freshwater), Is.EqualTo(5));
             Assert.That(FluidBlocks.TickCadence(FluidFamily.Brine), Is.EqualTo(6));
@@ -66,12 +66,12 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(world.GetBlock(new BlockPosition(16, 1, 15)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
 
             // Let the pool spread out fully, then verify the §5.4 horizontal span: the source
-            // plus its flowing cells cover 8 blocks; the 9th cell stays dry.
+            // plus its flowing cells cover 10 blocks; the 11th cell stays dry.
             service.Tick(world, 65);
-            Assert.That(world.GetBlock(new BlockPosition(16 + 7, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
-            Assert.That(world.GetBlock(new BlockPosition(16 + 8, 1, 16)), Is.EqualTo(BlockRegistry.Air));
-            Assert.That(world.GetBlock(new BlockPosition(16 - 7, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
-            Assert.That(world.GetBlock(new BlockPosition(16 - 8, 1, 16)), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(world.GetBlock(new BlockPosition(16 + 9, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
+            Assert.That(world.GetBlock(new BlockPosition(16 + 10, 1, 16)), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(world.GetBlock(new BlockPosition(16 - 9, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
+            Assert.That(world.GetBlock(new BlockPosition(16 - 10, 1, 16)), Is.EqualTo(BlockRegistry.Air));
         }
 
         [Test]
@@ -94,10 +94,10 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(world.GetBlock(new BlockPosition(17, 5, 16)), Is.EqualTo(BlockRegistry.Air),
                 "A fed column never spreads sideways in midair.");
 
-            // The landing restarts the full horizontal budget: the floor pool spans 7 cells out
+            // The landing restarts the full horizontal budget: the floor pool spans 9 cells out
             // from the landing column even though the source sits far above the floor.
-            Assert.That(world.GetBlock(new BlockPosition(16 + 7, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
-            Assert.That(world.GetBlock(new BlockPosition(16 + 8, 1, 16)), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(world.GetBlock(new BlockPosition(16 + 9, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
+            Assert.That(world.GetBlock(new BlockPosition(16 + 10, 1, 16)), Is.EqualTo(BlockRegistry.Air));
         }
 
         [Test]
@@ -432,6 +432,143 @@ namespace Blockiverse.Tests.EditMode
             return restored;
         }
 
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        public void ExcavatedBankAtADeepSourceFillsAcrossTheChunkSeamAndSurvivesRestore(FluidFamily family)
+        {
+            var world = CreateFlooredWorld();
+            for (int z = 7; z <= 9; ++z)
+            for (int x = 14; x <= 19; ++x)
+            for (int y = 1; y <= 2; ++y)
+                world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone);
+            var deep = new BlockPosition(15, 1, 8);
+            var lake = new BlockPosition(15, 2, 8);
+            var bank = new BlockPosition(16, 2, 8);
+            var sealedOff = new BlockPosition(18, 2, 8);
+            var source = FluidBlocks.SourceOf(family);
+            world.SetBlock(lake, source);
+            world.SetBlock(deep, source);
+            var live = CreateWiredService(world);
+            Assert.That(live.ActiveCellCount, Is.Zero);
+            Assert.That(BankArea(world), Is.Zero, "Solid bank covers the feeder.");
+            world.SetBlock(bank, BlockRegistry.Air);
+            world.SetBlock(sealedOff, BlockRegistry.Air);
+            Assert.That(BankArea(world), Is.EqualTo(1f), "The new opening exposes a full side until the first tick.");
+            var guest = RestorePool(world, 0, out var replay);
+            int cadence = FluidBlocks.TickCadence(family);
+            live.Tick(world, cadence - 1);
+            Assert.That(world.GetBlock(bank), Is.EqualTo(BlockRegistry.Air));
+            live.Tick(world, cadence);
+            replay.Tick(guest, cadence);
+            var reload = RestorePool(world, cadence, out var restored);
+            live.Tick(world, 90);
+            replay.Tick(guest, 90);
+            restored.Tick(reload, 90);
+            foreach (var view in new[] { world, guest, reload })
+            {
+                Assert.That(view.GetBlock(deep), Is.EqualTo(source));
+                Assert.That(view.GetBlock(lake), Is.EqualTo(source));
+                Assert.That(view.GetBlock(bank), Is.EqualTo(FluidBlocks.FlowOf(family)));
+                Assert.That(view.FlowLevel(bank), Is.EqualTo(FluidBlocks.FlowDistance(family) - 1));
+                Assert.That(view.GetBlock(sealedOff), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(FluidSurface.Corner(view, 16, 2, 8, family), Is.EqualTo(1));
+                float budget = FluidBlocks.FlowDistance(family);
+                Assert.That(FluidSurface.Corner(view, 17, 2, 8, family),
+                    Is.EqualTo((budget - .5f) / (budget + .5f)).Within(.00001f));
+                Assert.That(BankArea(view), Is.Zero, "No curtain between the source and its fed cell.");
+            }
+            AssertWorldsMatch(world, guest);
+            AssertWorldsMatch(world, reload);
+            Assert.That(live.ActiveCellCount + replay.ActiveCellCount + restored.ActiveCellCount, Is.Zero);
+        }
+
+        [Test]
+        public void RemovingABankAndItsRoofPreservesTheSlopeAcrossChunksThenDrains()
+        {
+            foreach (var family in new[] { FluidFamily.Freshwater, FluidFamily.Brine })
+            foreach (int sign in new[] { 1, -1 })
+            {
+                var world = CreateFlooredWorld();
+                var block = new BlockPosition(sign > 0 ? 16 : 15, 1, 12);
+                var roof = block + new BlockPosition(0, 1, 0);
+                var spring = block + new BlockPosition(-sign, 0, 0);
+                world.SetBlock(block, BlockRegistry.MeadowTurf);
+                world.SetBlock(roof, BlockRegistry.MeadowTurf);
+                world.SetBlock(spring, FluidBlocks.SourceOf(family));
+                var service = CreateWiredService(world);
+                world.SetBlock(block, BlockRegistry.Air);
+                service.Tick(world, 120);
+                CheckBank();
+                world.SetBlock(roof, BlockRegistry.Air);
+                service.Tick(world, 240);
+                CheckBank();
+                world.SetBlock(spring, BlockRegistry.Air);
+                service.Tick(world, 480);
+                Assert.That(CountBlocks(world, FluidBlocks.FlowOf(family)), Is.Zero);
+
+                void CheckBank()
+                {
+                    var flow = FluidBlocks.FlowOf(family);
+                    var reach = FluidBlocks.FlowDistance(family);
+                    Assert.That(world.GetBlock(block), Is.EqualTo(flow));
+                    Assert.That(world.GetBlock(spring + new BlockPosition((reach - 1) * sign, 0, 0)), Is.EqualTo(flow));
+                    Assert.That(world.GetBlock(spring + new BlockPosition(reach * sign, 0, 0)), Is.EqualTo(BlockRegistry.Air));
+                    ChunkMeshBuilder.Build(world, BlockRegistry.Default, world.GetChunkCoordinate(block), out var mesh);
+                    float covered = 0f;
+                    for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                    {
+                        var a = mesh.Vertices[mesh.Triangles[i]];
+                        var b = mesh.Vertices[mesh.Triangles[i + 1]];
+                        var c = mesh.Vertices[mesh.Triangles[i + 2]];
+                        var center = (a + b + c) / 3;
+                        if ((int)center.x != block.X || (int)center.z != block.Z || center.y <= 1f) continue;
+                        covered += UnityEngine.Mathf.Max(0, UnityEngine.Vector3.Cross(b - a, c - a).y) * .5f;
+                    }
+                    Assert.That(covered, Is.EqualTo(1f).Within(.001f), $"Gap at {block}, roof {world.GetBlock(roof)}");
+                }
+            }
+        }
+
+        [Test]
+        public void FlowUnderBankKeepsItsExposedSlopingTop()
+        {
+            var world = CreateFlooredWorld();
+            var flow = CreateWiredService(world);
+            world.SetBlock(new BlockPosition(12, 2, 12), BlockRegistry.MeadowTurf);
+            world.SetBlock(new BlockPosition(11, 1, 12), BlockRegistry.Freshwater);
+            flow.Tick(world, 50);
+            ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(1, 0, 1), out var mesh);
+            int found = 0;
+            for (int i = 0; i < mesh.Triangles.Count; i += 3)
+            {
+                var a = mesh.Vertices[mesh.Triangles[i]];
+                var b = mesh.Vertices[mesh.Triangles[i + 1]];
+                var c = mesh.Vertices[mesh.Triangles[i + 2]];
+                var center = (a + b + c) / 3;
+                if ((int)center.x == 12 && (int)center.z == 12 && center.y > 1 && center.y < 2 &&
+                    UnityEngine.Vector3.Cross(b - a, c - a).y > 0) found++;
+            }
+            Assert.That(found, Is.EqualTo(2));
+        }
+
+        static float BankArea(VoxelWorld world)
+        {
+            float area = 0;
+            for (int cx = 1; cx <= 2; ++cx)
+            {
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(cx, 0, 1), out var mesh);
+                for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                {
+                    var a = mesh.Vertices[mesh.Triangles[i]];
+                    var b = mesh.Vertices[mesh.Triangles[i + 1]];
+                    var c = mesh.Vertices[mesh.Triangles[i + 2]];
+                    if (a.x == 16 && b.x == 16 && c.x == 16)
+                        area += .5f * UnityEngine.Vector3.Cross(b - a, c - a).magnitude;
+                }
+            }
+            return area;
+        }
+
         [Test]
         public void RemovingOneOfTwoSpringsPreservesTheOtherGradientAndMatchesReload()
         {
@@ -443,12 +580,12 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(west, BlockRegistry.Freshwater);
             world.SetBlock(east, BlockRegistry.Freshwater);
             sim.Tick(world, 55);
-            Assert.That(world.FlowLevel(shared), Is.EqualTo(7));
+            Assert.That(world.FlowLevel(shared), Is.EqualTo(9));
             bool refreshed = false;
             world.FlowLevelChanged += cell => refreshed |= cell.Equals(shared);
             world.SetBlock(east, BlockRegistry.Air);
             Assert.That(refreshed, Is.True);
-            Assert.That(world.FlowLevel(shared), Is.EqualTo(3));
+            Assert.That(world.FlowLevel(shared), Is.EqualTo(5));
             var restored = RestorePool(world, 55, out var replay);
             for (int tick = 55; tick <= 110; tick += 5)
             {
@@ -472,22 +609,25 @@ namespace Blockiverse.Tests.EditMode
             var source = new BlockPosition(16, 5, 16);
             world.SetBlock(source, BlockRegistry.Freshwater);
             sim.Tick(world, 80);
-            var east = new BlockPosition(23, 1, 16);
-            var west = new BlockPosition(9, 1, 16);
+            int radius = FluidBlocks.FlowDistance(FluidFamily.Freshwater) - 1;
+            var east = new BlockPosition(16 + radius, 1, 16);
+            var west = new BlockPosition(16 - radius, 1, 16);
             var top = new BlockPosition(16, 4, 16);
             var middle = new BlockPosition(16, 3, 16);
-            float before = FluidSurface.WorldY(world, east, 23.5f, 16.5f);
+            Assert.That(world.GetBlock(east), Is.EqualTo(BlockRegistry.FreshwaterFlow));
+            Assert.That(world.GetBlock(west), Is.EqualTo(BlockRegistry.FreshwaterFlow));
+            float before = FluidSurface.WorldY(world, east, east.X + .5f, 16.5f);
             world.SetBlock(source, BlockRegistry.Air);
-            Assert.That(FluidSurface.WorldY(world, east, 23.5f, 16.5f), Is.LessThanOrEqualTo(before));
-            Assert.That(FluidSurface.WorldY(world, east, 23.5f, 16.5f), Is.LessThan(1.2f));
+            Assert.That(FluidSurface.WorldY(world, east, east.X + .5f, 16.5f), Is.LessThanOrEqualTo(before));
+            Assert.That(FluidSurface.WorldY(world, east, east.X + .5f, 16.5f), Is.LessThan(1.2f));
             Assert.That(world.GetBlock(top), Is.EqualTo(BlockRegistry.FreshwaterFlow));
             sim.Tick(world, 85);
             Assert.That(world.GetBlock(top), Is.EqualTo(BlockRegistry.Air));
             Assert.That(world.GetBlock(middle), Is.EqualTo(BlockRegistry.FreshwaterFlow));
             Assert.That(world.GetBlock(east), Is.EqualTo(BlockRegistry.Air));
             Assert.That(world.GetBlock(west), Is.EqualTo(BlockRegistry.Air));
-            Assert.That(world.GetBlock(new BlockPosition(22, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
-            Assert.That(world.GetBlock(new BlockPosition(10, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
+            Assert.That(world.GetBlock(new BlockPosition(east.X - 1, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
+            Assert.That(world.GetBlock(new BlockPosition(west.X + 1, 1, 16)), Is.EqualTo(BlockRegistry.FreshwaterFlow));
             sim.Tick(world, 90);
             Assert.That(world.GetBlock(middle), Is.EqualTo(BlockRegistry.Air));
             sim.Tick(world, 150);

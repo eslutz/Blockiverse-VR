@@ -20,6 +20,28 @@ namespace Blockiverse.Tests.EditMode
                 yield return new BlockPosition(x, y, z);
         }
 
+        [TestCase(6401)]
+        [TestCase(2718)]
+        public void CancelledAndUnrelatedColumnsDoNotChangeSubsequentTerrainOrTreeState(int seed)
+        {
+            var bounds = new WorldBounds(64, 128, 64);
+            var expected = new VoxelWorld(bounds, Edge, seed);
+            var actual = new VoxelWorld(bounds, Edge, seed);
+            var generator = new FrontierGenerator(seed, bounds.Height);
+            expected.LoadFrontierColumn(-5, 6);
+            new FrontierGenerator(seed, bounds.Height).Generate(expected, -5, 6);
+
+            actual.LoadFrontierColumn(-5, 6);
+            Assert.Throws<OperationCanceledException>(() =>
+                generator.Generate(actual, -5, 6, new System.Threading.CancellationToken(true)));
+            generator.Generate(actual, 0, 0);
+            generator.Generate(actual, -5, 6);
+            foreach (var cell in Column(-5, 6, bounds.Height))
+                if (expected.GetBlock(cell) != actual.GetBlock(cell) ||
+                    expected.GetBlockState(cell) != actual.GetBlockState(cell))
+                    Assert.Fail($"Unexpected block or state at {cell} after cancellation and reuse");
+        }
+
         // Underground, away from spawn and every generated site, a frontier
         // column holds what the core generator put there: strata, caves and veins.
         [TestCase(6401)]

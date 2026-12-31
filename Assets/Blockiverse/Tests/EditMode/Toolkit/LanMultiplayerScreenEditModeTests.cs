@@ -4,6 +4,7 @@ using Blockiverse.MetaPlatform;
 using Blockiverse.Networking;
 using Blockiverse.UI;
 using Blockiverse.UI.Toolkit;
+using Blockiverse.Voxel;
 using NUnit.Framework;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -111,6 +112,41 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(root.Q<Button>("bv-lan-host"), Is.Not.Null);
             Assert.That(root.Q<Label>("bv-lan-status"), Is.Not.Null);
             Assert.That(root.Q<Button>("bv-lan-discovery-slot-4"), Is.Not.Null);
+        }
+
+        [Test]
+        public void LanCreationControlsReflectTheHostsChoice()
+        {
+            var session = CreateSession();
+            var persistence = session.gameObject.AddComponent<MultiplayerWorldPersistence>();
+            persistence.NewWorldOptions = new WorldCreationOptions(StartingBiome.Dunes, StartingTime.Sunset, false, false);
+            controller.Configure(session);
+            controller.SetVisible(true, true);
+            try
+            {
+                Assert.That(root.Q<Toggle>("bv-lan-story").value, Is.False);
+                Assert.That(root.Q<Toggle>("bv-lan-needs").value, Is.False);
+                var biome = root.Q<Button>("bv-lan-biome");
+                var time = root.Q<Button>("bv-lan-time");
+                var oldBiome = biome.text;
+                var oldTime = time.text;
+                InvokeInviteAction("CycleBiome");
+                InvokeInviteAction("CycleTime");
+                Assert.That(biome.text, Is.Not.EqualTo(oldBiome));
+                Assert.That(time.text, Is.Not.EqualTo(oldTime));
+                Assert.That(persistence.NewWorldOptions.Biome, Is.EqualTo(StartingBiome.Tundra));
+                Assert.That(persistence.NewWorldOptions.Time, Is.EqualTo(StartingTime.Night));
+                // A detached EditMode tree does not dispatch ChangeEvent. Exercise the
+                // actual callback while the registration test guards both subscriptions.
+                root.Q<Toggle>("bv-lan-needs").SetValueWithoutNotify(true);
+                using (var change = ChangeEvent<bool>.GetPooled(false, true))
+                    typeof(LanMultiplayerScreenController).GetMethod("NeedsChanged",
+                        BindingFlags.NonPublic | BindingFlags.Instance).Invoke(controller, new object[] { change });
+                Assert.That(persistence.NewWorldOptions.HungerAndThirstEnabled);
+                Assert.That(persistence.NewWorldOptions.StoryEnabled, Is.False);
+                Assert.That(session.NetworkManager.IsListening, Is.False);
+            }
+            finally { controller.SetVisible(false, false); }
         }
 
         [Test]

@@ -156,11 +156,15 @@ namespace Blockiverse.Editor
 
         // A cached Gradle export can contain pilot classes even when the final
         // manifest has no microphone declaration. Inspect the actual compiled code.
-        public static void VerifyResidentPackage(string apk, string badging, bool privatePilot)
+        public static void VerifyResidentPackage(string apk, string badging, AndroidApkTarget target)
         {
-            string package = privatePilot ? NpcPilotBuild.Package : BlockiverseProject.AndroidApplicationIdentifier;
+            string package = BlockiverseBuildSmoke.PackageFor(target);
             if (!badging.StartsWith($"package: name='{package}' ", StringComparison.Ordinal))
                 throw new BuildFailedException($"Expected Android package {package}.");
+            bool route = BlockiverseBuildSmoke.HasReviewRoute(target);
+            if (route &&
+                !badging.Split('\n').Any(line => line.Trim() == $"application-label:'{BlockiverseBuildSmoke.ReviewLabelFor(target)}'"))
+                throw new BuildFailedException("Review APK has the wrong application label.");
 
             const string metadata = "assets/bin/Data/Managed/Metadata/global-metadata.dat";
             using var zip = ZipFile.OpenRead(apk);
@@ -178,7 +182,9 @@ namespace Blockiverse.Editor
                 string code = reader.ReadToEnd();
                 if (managed && !code.Contains("NpcRelationshipState"))
                     throw new BuildFailedException("Resident simulation missing from APK metadata.");
-                if (!privatePilot && new[] {
+                if (managed && code.Contains("BlockiverseReviewRoute") != route)
+                    throw new BuildFailedException("The unattended route must only be present in the isolated review package.");
+                if (target != AndroidApkTarget.VoicePilot && new[] {
                     "NpcStoryInvite", "NpcMemoryBook", "NpcSpeechGate", "NpcDuplexBuffer", "NpcHoldRecording",
                     "dev.blockiverse.pilot.", "dev/blockiverse/pilot/", "story-invite.json",
                     ".npc-alpha.json", "127.0.0.1:874", "api.openai.com", "OpenAI sharing",
@@ -306,9 +312,10 @@ namespace Blockiverse.Editor
             return output;
         }
 
-        internal static void Verify(string apk, bool privatePilot = false)
+        internal static void Verify(string apk, AndroidApkTarget target = AndroidApkTarget.Ordinary)
         {
 #if UNITY_ANDROID
+            bool privatePilot = target == AndroidApkTarget.VoicePilot;
             string sdk = UnityEditor.Android.AndroidExternalToolsSettings.sdkRootPath;
             string jdk = UnityEditor.Android.AndroidExternalToolsSettings.jdkRootPath;
             string signer = Directory.GetDirectories(Path.Combine(sdk, "build-tools"))
@@ -322,10 +329,10 @@ namespace Blockiverse.Editor
             string fullPath = Path.GetFullPath(apk);
             string aapt2 = Path.Combine(buildTools, Environment.OSVersion.Platform == PlatformID.Win32NT ? "aapt2.exe" : "aapt2");
             VerifyContents(apk, ValidateWithSdk(aapt2, $"dump resources \"{fullPath}\""));
-            VerifyResidentPackage(apk, ValidateWithSdk(aapt, $"dump badging \"{fullPath}\""), privatePilot);
+            VerifyResidentPackage(apk, ValidateWithSdk(aapt, $"dump badging \"{fullPath}\""), target);
             VerifyPermissions(ValidateWithSdk(aapt, $"dump permissions \"{fullPath}\""), privatePilot);
             VerifyPromptPolicy(ValidateWithSdk(aapt, $"dump xmltree \"{fullPath}\" AndroidManifest.xml"), privatePilot);
-            string output = ValidateWithSdk(java, $"-jar \"{signer}\" verify --verbose \"{fullPath}\"");
+            string output = ValidateWithSdk(java, $"-jar \"{signer}\" verify --verbose --print-certs \"{fullPath}\"");
             UnityEngine.Debug.Log($"Verified Android APK contents, permissions and signature: {apk}\n{output}");
 #else
             throw new BuildFailedException("Select Android as the active build target to verify the APK signature.");

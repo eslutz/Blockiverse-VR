@@ -170,6 +170,15 @@ namespace Blockiverse.Tests.EditMode
                 s.affection = -44;
                 Inspect(Rows(active, kind));
             }
+            {
+                var story = Build(K.Nell, Scenario.Friend);
+                story.Profile.completed = NpcProfile.StoryMask;
+                var offers = Rows(story, K.Nell);
+                Assert.That(offers.Count(row => row.Request == R.Everlight), Is.EqualTo(1));
+                Inspect(offers);
+                Assert.That(story.Ask(K.Nell, R.Everlight).Accepted, Is.True);
+                Assert.That(Rows(story, K.Nell).Any(row => row.Request == R.Everlight), Is.False);
+            }
             var care = new List<NpcMenuItem>();
             foreach (byte flags in new byte[] { 0, 3, 1 | 2 | 16 | 32 })
             {

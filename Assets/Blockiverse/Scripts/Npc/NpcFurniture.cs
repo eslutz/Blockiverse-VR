@@ -22,13 +22,55 @@ namespace Blockiverse.Npc
             _ => feet
         };
 
+        // Benches and stools each occupy one cell. Find the closest open
+        // edge to the side the player approached from, without crossing
+        // diagonal corners or stepping up onto the furniture.
+        public static bool TryStand(VoxelWorld world, BlockRegistry registry, BlockPosition seat,
+            BlockPosition approach, int clearance, Func<BlockPosition, bool> occupied, out BlockPosition feet)
+        {
+            feet = default;
+            int best = int.MaxValue;
+            for (int side = 1; side <= 4; side++)
+            {
+                var candidate = At(seat, side);
+                int distance = Distance2(approach, candidate);
+                if (distance >= best || !StandClear(world, registry, candidate, clearance, occupied)) continue;
+                best = distance;
+                feet = candidate;
+            }
+            if (best != int.MaxValue) return true;
+            // A mined seat can leave a clear floor at its own former site.
+            feet = seat;
+            return StandClear(world, registry, feet, clearance, occupied);
+        }
+
+        public static bool StandClear(VoxelWorld world, BlockRegistry registry, BlockPosition feet,
+            int clearance, Func<BlockPosition, bool> occupied)
+        {
+            var support = Offset(feet, 0, -1, 0);
+            if (clearance is < 2 or > 3 || !world.Contains(support)) return false;
+            var floor = world.GetBlock(support);
+            var definition = registry.Get(floor);
+            if (!Furniture.CanStandOn(definition)) return false;
+            for (int y = 0; y < clearance; y++)
+            {
+                var cell = Offset(feet, 0, y, 0);
+                if (!world.Contains(cell) || occupied?.Invoke(cell) == true) return false;
+                var block = world.GetBlock(cell);
+                if (block != B.Air && (!registry.Get(block).IsPassable || FluidBlocks.IsFluid(block) ||
+                    block == B.Campfire || Furniture.IsWoodwork(block) || Furniture.IsBed(block))) return false;
+            }
+            return true;
+        }
+
         public static bool Usable(VoxelWorld world, BlockPosition p, bool sleep)
         {
             if (!world.Contains(p) || !Vacant(p)) return false;
             var b = world.GetBlock(p);
             if (!sleep) return Furniture.IsSeat(b) && Vacant(Offset(p, 0, 1, 0));
-            var end = Offset(p, 0, 0, 1);
-            return b == B.Bedroll || b == B.WoodenBed && Vacant(end) && world.GetBlock(end) == B.WoodenBedFoot;
+            var end = Furniture.SleepFoot(p, b);
+            return b == B.Bedroll ? Furniture.BedrollLegsClear(world, p) :
+                b == B.WoodenBed && Vacant(end) && world.GetBlock(end) == B.WoodenBedFoot;
 
             bool Vacant(BlockPosition cell)
             {
@@ -40,6 +82,20 @@ namespace Blockiverse.Npc
 
     public sealed partial class NpcSimulation
     {
+        // A bed can be removed after the last decision, before this tick's
+        // occupancy rebuild. Never infer a direction from air or a new block.
+        bool TrySleeperFoot(NpcActor actor, out BlockPosition foot)
+        {
+            foot = default;
+            if (actor.action != NpcAction.Sleep || actor.furniture == 0) return false;
+            var head = actor.InteractionCell;
+            if (!world.Contains(head)) return false;
+            var id = world.GetBlock(head);
+            if (id != B.Bedroll && id != B.WoodenBed) return false;
+            foot = Furniture.SleepFoot(head, id);
+            return true;
+        }
+
         public bool ResidentUsing(BlockPosition place)
         {
             foreach (var a in actors)
@@ -56,9 +112,15 @@ namespace Blockiverse.Npc
             foreach (var a in actors)
             {
                 if (a.Feet == cell || a.InteractionCell == cell) return true;
-                if (cell.X != a.x || cell.Z != a.z || cell.Y <= a.y) continue;
-                float height = NpcCatalog.Get(a.kind).Height * (a.young ? .62f : 1);
-                if (cell.Y < a.y + Math.Max(1, (int)Math.Ceiling(height))) return true;
+                // The approach is retained for wake-up. A bedroll occupies a
+                // single voxel, but a sleeper's legs also block placement.
+                if (cell.Y == a.y && TrySleeperFoot(a, out var foot) && cell == foot) return true;
+                if (cell.Y < a.y || Math.Abs(cell.X - a.x) > 1 || Math.Abs(cell.Z - a.z) > 1) continue;
+                float scale = a.young ? .62f : 1;
+                var shape = new NpcFootprint(a.kind, a.action);
+                if (cell.Y >= a.y + Math.Max(1, (int)Math.Ceiling(shape.Height * scale))) continue;
+                if (cell.X == a.x && cell.Z == a.z || a.kind.Animal() &&
+                    shape.OverlapsNeighbor(cell.X - a.x, cell.Z - a.z, a.facing, scale)) return true;
             }
             return false;
         }
@@ -78,8 +140,6 @@ namespace Blockiverse.Npc
         // across a wall. Every route step is checked against the live world.
         bool TakeBreak(NpcActor a, bool rest, BlockPosition destination)
         {
-            if (a.kind == NpcKind.Kate) rest = false;
-            if (a.kind == NpcKind.Lamptender) rest = phase >= .69f && phase < .96f;
             // Finish the trip home before settling down. Otherwise the closest
             // bunk at the end of a visit can keep a resident in another town.
             if (!rest) a.arrivedHome = false;
@@ -107,6 +167,11 @@ namespace Blockiverse.Npc
                 if (!rest && Distance2(p, a.Feet) > 24 * 24) continue;
                 if (distance > 24 * 24 && Distance2(p, a.Feet) > 24 * 24) continue;
                 if (p == a.failedPlace && now < a.retryPlace || !Available(p, rest) || ResidentUsing(p)) continue;
+                if (rest)
+                {
+                    var foot = Furniture.SleepFoot(p, world.GetBlock(p));
+                    if (reservedBodies.Contains(foot) || foot != a.Feet && occupied.Contains(foot)) continue;
+                }
                 for (int i = 1; i <= 4; i++)
                 {
                     var stand = RestPlace.At(p, i);
@@ -130,6 +195,7 @@ namespace Blockiverse.Npc
             }
 
             a.action = rest ? NpcAction.Sleep : NpcAction.Sit;
+            if (rest) occupied.Add(Furniture.SleepFoot(choice, world.GetBlock(choice)));
             a.facing = (byte)Facing(choice, approach);
             int surface = 0;
             int nearest = int.MaxValue;

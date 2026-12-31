@@ -81,7 +81,8 @@ namespace Blockiverse.Editor
             "com.unity.openxr.feature.input.metaquestpro",
             "com.unity.openxr.feature.compositionlayers",
             "com.meta.openxr.feature.metaxr",
-            UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature.featureId
+            UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature.featureId,
+            "com.unity.openxr.feature.ViewportDynamicResolution"
         };
 
         // The editor runs on the Standalone OpenXR settings. The Meta XR Simulator presents Touch
@@ -813,9 +814,16 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
         {
             const string label = "Blockiverse World UI";
             var feature = renderer.rendererFeatures.OfType<RenderObjects>().FirstOrDefault(x => x != null && x.name == label);
+            if (feature != null && feature.GetType() == typeof(RenderObjects))
+            {
+                // Upgrade just our generated pass. Leave unrelated renderer features alone.
+                renderer.rendererFeatures.Remove(feature);
+                UnityEngine.Object.DestroyImmediate(feature, true);
+                feature = null;
+            }
             if (feature == null)
             {
-                feature = ScriptableObject.CreateInstance<RenderObjects>();
+                feature = ScriptableObject.CreateInstance<WorldUiRenderObjects>();
                 feature.name = label;
                 AssetDatabase.AddObjectToAsset(feature, renderer);
                 renderer.rendererFeatures.Add(feature);
@@ -884,11 +892,9 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             SetSerializedBool(serializedAsset, "m_AdditionalLightShadowsSupported", true);
             SetSerializedInt(serializedAsset, "m_AdditionalLightsShadowmapResolution", 1024);
 
-            // Hard shadows only. Unity warns that soft shadows cost significantly on tile-based
-            // mobile/untethered XR GPUs, and Meta's mobile-VR guidance is "Hard Shadows Only or
-            // Disable Shadows". Hard edges also suit a hard-edged voxel world.
-            SetSerializedBool(serializedAsset, "m_SoftShadowsSupported", false);
-            SetSerializedInt(serializedAsset, "m_SoftShadowQuality", 1);
+            // Low PCF for the shared directional map. Local lights remain hard.
+            SetSerializedBool(serializedAsset, "m_SoftShadowsSupported", true);
+            SetSerializedInt(serializedAsset, "m_SoftShadowQuality", 2);
 
             // Nothing in the project sets Light.cookie or uses reflection probes, so these only
             // reserved atlas memory and extra shader variants.
@@ -1009,6 +1015,14 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
                     var gaze = settings.FindProperty("useEyeTracking") ??
                         throw new InvalidOperationException("Missing OpenXR eye tracking configuration.");
                     gaze.boolValue = false;
+                    settings.ApplyModifiedPropertiesWithoutUndo();
+                }
+                // The headset may draw a heavy moment at a lower resolution, down to 0.7 of the width and height.
+                if (feature is UnityEngine.XR.OpenXR.Features.AutomaticDynamicResolutionFeature resolution)
+                {
+                    using var settings = new SerializedObject(resolution);
+                    settings.FindProperty("m_MinResolutionScalar").floatValue = .7f;
+                    settings.FindProperty("m_MaxResolutionScalar").floatValue = 1f;
                     settings.ApplyModifiedPropertiesWithoutUndo();
                 }
                 EditorUtility.SetDirty(feature);

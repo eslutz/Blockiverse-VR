@@ -34,7 +34,7 @@ namespace Blockiverse.Npc
             _ => throw new ArgumentOutOfRangeException(nameof(quest))
         };
 
-        // Marker, Destination, HasLightPath, MarkerLit and StakeAt live in NpcQuestMarkers.
+        // Marker, Destination, HasLightPath, and MarkerLit live in NpcQuestMarkers.
 
         bool ThreeLights(BlockPosition center, NpcQuest quest)
         {
@@ -42,11 +42,7 @@ namespace Blockiverse.Npc
             for (int i = 0; i < LightPathCount; i++)
             {
                 var at = Marker(center, quest, i);
-                if (MarkerLit(world, at, radius)) continue;
-                bool staked = false;
-                foreach (var stake in stakes)
-                    if (StakeAt(stake, at, radius)) { staked = true; break; }
-                if (!staked) return false;
+                if (!MarkerLit(world, at, radius)) return false;
             }
             return true;
         }
@@ -72,6 +68,11 @@ namespace Blockiverse.Npc
             {
                 if (p.Knows(a.kind) || Distance2(a.Feet, player.Feet) > (a.kind.Named() ? 16 : 100)) continue;
                 if (nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(a.Feet, 0, 1, 0), true)) p.seen |= 1UL << (int)a.kind;
+            }
+            if (!world.CreationOptions.StoryEnabled)
+            {
+                if (oldSeen != p.seen || oldSlot != p.bodySlot) ProfileChanged?.Invoke(p.key);
+                return;
             }
             if (Distance2(player.Feet, yard) <= 9 * 9)
             {
@@ -112,6 +113,9 @@ namespace Blockiverse.Npc
         {
             if (player.Bag == null || !world.Contains(player.Feet) || request > NpcRequest.Last ||
                 !profiles.TryGetValue(player.Key, out var p)) return NpcResult.No("Wait for the world to be ready.");
+            if (!world.CreationOptions.StoryEnabled && request is NpcRequest.Restore or NpcRequest.Table
+                or NpcRequest.MarkExit or NpcRequest.Everlight)
+                return NpcResult.No("Stories are disabled in this world.");
             if (request == NpcRequest.CancelVisit && id == 0 && EligibleSolo(player) && p.visit.Active)
             {
                 CancelVisit(p);
@@ -197,10 +201,20 @@ namespace Blockiverse.Npc
             return NpcResult.No("Move closer and keep a clear line of sight.");
         }
 
+        static NpcResult ClaimStoryAward(NpcKind kind, NpcProfile p, Inventory bag)
+        {
+            if (kind != NpcKind.Nell || !p.AwardPending)
+                return NpcResult.No(NpcLines.DoneAlready(kind), "No story reward is waiting.");
+            if (!bag.TryAddAll(new ItemStack(ItemId.EverlightLantern, 1))) return NpcResult.No(NpcLines.RewardSpace(kind));
+            p.everlightClaimed = true;
+            return NpcResult.Yes(NpcLines.Celebration(kind), true, detail: "Received the Everlight Lantern.");
+        }
+
         NpcResult Talk(NpcActor a, NpcPlayer player, NpcProfile p, NpcRequest request)
         {
             var state = p.Feelings(a.kind);
             var resident = ResidentProfile.For(a.kind);
+            if (request == NpcRequest.Everlight) return ClaimStoryAward(a.kind, p, player.Bag);
             if (request == NpcRequest.Quest) return Quest(a.kind, p, resident.Quest, player);
             if (request == NpcRequest.Together && (a.kind == NpcKind.Della || a.kind == NpcKind.Clara))
                 return Quest(a.kind, p, NpcQuest.Lanterns, player);
@@ -309,13 +323,13 @@ namespace Blockiverse.Npc
             NpcQuest.Forge => new(ItemId.BronzeBar, 2),
             NpcQuest.Beneath => new(ItemId.SparkFlare, 5),
             NpcQuest.Home => new(ItemId.GrainBundle, 5),
-            NpcQuest.Light => new(ItemId.LumenLamp, 2),
+            NpcQuest.Light => new(ItemId.LumenLamp, 1),
             NpcQuest.Rescue => new(ItemId.FieldBandage, 4),
             NpcQuest.EmptyTable => new(ItemId.BerryCordial, 1),
             NpcQuest.Windows => new(ItemId.Bedroll, 1),
             NpcQuest.Waterline => new(ItemId.GardenKit, 1),
-            NpcQuest.Passage => new(ItemId.WaterproofStakeLamp, 3),
-            NpcQuest.Lanterns => new(ItemId.LumenLamp, 4),
+            NpcQuest.Passage => new ItemStack(ItemId.Lantern, 3).WithDurability(LanternFuel.StarterState),
+            NpcQuest.Lanterns => new(ItemId.LumenLamp, 1),
             _ => throw new ArgumentOutOfRangeException(nameof(quest))
         };
 
@@ -351,18 +365,23 @@ namespace Blockiverse.Npc
             if (quest == NpcQuest.Light && (!staged.Remove(ItemId.GlassShard, LightShards) || !staged.Remove(ItemId.LumenCrystal, 1)))
                 return NpcResult.No("Bring two glass shards and a lumen crystal.");
             ItemStack gift = Reward(quest);
-            if (!staged.TryAddAll(gift)) return NpcResult.No(NpcLines.RewardSpace(kind));
+            // Lanterns carry individual charge, so allocate each one on the staged bag.
+            int units = gift.ItemId == ItemId.Lantern ? gift.Count : 1;
+            for (int i = 0; i < units; i++)
+                if (!staged.TryAddAll(units > 1 ? gift.WithCount(1) : gift))
+                    return NpcResult.No(NpcLines.RewardSpace(kind));
             player.Bag.RestoreFrom(staged);
             p.completed |= 1 << (int)quest;
             if (quest == NpcQuest.Lanterns)
             {
                 p.Feelings(NpcKind.Clara).Apply(NpcKind.Clara, Deed.Lanterns, day);
                 p.Feelings(NpcKind.Della).Apply(NpcKind.Della, Deed.Lanterns, day);
-                return NpcResult.Yes(Thanks(quest), true);
             }
-            p.Feelings(kind).Apply(kind, Deed.Quest, day);
+            else p.Feelings(kind).Apply(kind, Deed.Quest, day);
+            // The recording exporter excludes journal-only text under detail:.
             return NpcResult.Yes(Thanks(quest), true,
-                detail: "Received " + gift.Count + " × " + ItemRegistry.Default.Get(gift.ItemId).Name + ".");
+                detail: "Received " + gift.Count + " × " + ItemRegistry.Default.Get(gift.ItemId).Name + "." +
+                    (p.AwardPending ? " Visit Nell for your story reward." : ""));
         }
     }
 }

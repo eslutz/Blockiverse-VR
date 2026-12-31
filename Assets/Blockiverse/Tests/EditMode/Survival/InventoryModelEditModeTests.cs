@@ -10,6 +10,235 @@ namespace Blockiverse.Tests.Survival.EditMode
     public sealed class InventoryModelEditModeTests
     {
         [Test]
+        public void FullStoreChecksSpaceAtThePostHarvestSurfaceBeforeBreakingABlock()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var target = new BlockPosition(4, 4, 5);
+            var shelf = new BlockPosition(5, 4, 5);
+            world.SetBlock(target, BlockRegistry.Graystone, false);
+            world.SetBlock(shelf, BlockRegistry.Graystone, false);
+            var item = new ItemStack(ItemId.Graystone, 1);
+            var bag = new Inventory(slotCount: 1, hotbarSlotCount: 1);
+            bag.SetSlot(0, new ItemStack(ItemId.WorkPlank, 1));
+            var ground = new GroundItemStore();
+            ground.RefreshSupport(world);
+            var neighbor = ground.Spawn(item, 5.5f, 5.5f, 5.5f, 0, "player");
+            for (int i = 1; i < GroundItemStore.MaxSavedItems; ++i)
+                ground.Spawn(item, i % 16, 0, i / 16, 0, i.ToString());
+            int revision = ground.Revision;
+            bool Fits(BlockPosition? removed, BlockPosition? partner = null) =>
+                ground.CanAcceptDrops(bag, new[] { item }, 4.5f, 4.5f, 5.5f, 0, "player",
+                    removedCell: removed, removedCompanion: partner);
+            Assert.That(Fits(null), Is.True);
+            Assert.That(Fits(target), Is.False, "The stack would land too far below its neighbor.");
+            Assert.That(Fits(target, shelf), Is.True, "Both stacks would land together.");
+            Assert.That(ground.Find(neighbor.Id), Is.SameAs(neighbor));
+            Assert.That(ground.Revision, Is.EqualTo(revision));
+            Assert.That(world.GetBlock(target), Is.EqualTo(BlockRegistry.Graystone));
+        }
+
+        [Test]
+        public void FallingOntoANewerStackResolvesContactAndStopsAtTheCeiling() => AssertLanding(1);
+
+        [Test]
+        public void FallingOntoANewerFullLayerLeavesAllNineSupportsInPlace() => AssertLanding(9);
+
+        static void AssertLanding(int baseCount)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var store = new GroundItemStore();
+            var shelf = new BlockPosition(4, 2, 5);
+            world.SetBlock(shelf, BlockRegistry.WorkPlank);
+            world.SetBlock(new BlockPosition(4, 0, 5), BlockRegistry.Graystone);
+            store.RefreshSupport(world);
+            var stack = new ItemStack(ItemId.Graystone, 1);
+            var top = store.Spawn(stack, 4.5f, 4, 5.5f, 1, "a");
+            var bases = new GroundItem[baseCount];
+            for (int n = 0; n < baseCount; ++n)
+                bases[n] = store.Spawn(stack, 4.5f + ((n + 1) % 3 - 1) * .334f, 1,
+                    5.5f + ((n / 3 + 1) % 3 - 1) * .334f, 1, "base" + n);
+            world.SetBlock(shelf, BlockRegistry.Air);
+            store.RefreshSupport(world);
+            var first = store.Find(top.Id);
+            foreach (var bottom in bases)
+            {
+                Assert.That(bottom.Y, Is.EqualTo(1 + GroundItemStore.CenterHeight));
+                Assert.That(store.Find(bottom.Id), Is.SameAs(bottom), "A falling stone cannot displace its support");
+            }
+            var center = bases[0];
+            Assert.That(first.Y, Is.EqualTo(center.Y + 2 * GroundItemStore.CenterHeight).Within(.0001f));
+            Assert.That(first.X, Is.EqualTo(center.X));
+            Assert.That(first.Z, Is.EqualTo(center.Z));
+            world.SetBlock(shelf, BlockRegistry.WorkPlank);
+            store.RefreshSupport(world);
+            Assert.That(store.Find(top.Id), Is.SameAs(first));
+            foreach (var bottom in bases) Assert.That(store.Find(bottom.Id), Is.SameAs(bottom));
+            for (int n = 0; n < GroundItemStore.MaxSavedItems; ++n)
+            {
+                if (!store.TrySpawn(stack, 4.5f, 1, 5.5f, 1, "owner" + n, out var drop)) break;
+                Assert.That(drop.Y, Is.LessThan(1.91f));
+                foreach (var existing in store.Items)
+                    if (existing.Id != drop.Id)
+                        Assert.That(existing.DistanceSquaredTo(drop.X, drop.Y, drop.Z), Is.GreaterThanOrEqualTo(.1799f * .1799f));
+            }
+            Assert.That(store.Count, Is.InRange(10, 36));
+            Assert.That(store.TrySpawn(stack, 4.5f, 1, 5.5f, 1, "overflow", out _), Is.False);
+        }
+
+        [Test]
+        public void DropsClearDiagonalWallsEvenWhenBothCardinalNeighborsAreOpen()
+        {
+            foreach (int dx in new[] { -1, 1 })
+            foreach (int dz in new[] { -1, 1 })
+            {
+                var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+                world.SetBlock(new BlockPosition(4, 0, 5), BlockRegistry.Graystone);
+                world.SetBlock(new BlockPosition(4 + dx, 1, 5 + dz), BlockRegistry.WorkPlank);
+                var store = new GroundItemStore();
+                store.RefreshSupport(world);
+                float x = dx < 0 ? 4.01f : 4.99f, z = dz < 0 ? 5.01f : 5.99f;
+                var drop = store.Spawn(new ItemStack(ItemId.Graystone, 1), x, 3, z, 1);
+                const float inset = GroundItemStore.Clearance * .5f;
+                Assert.That(drop.X, Is.InRange(4 + inset, 5 - inset));
+                Assert.That(drop.Z, Is.InRange(5 + inset, 6 - inset));
+                Assert.That(drop.Y, Is.EqualTo(1 + GroundItemStore.CenterHeight));
+            }
+        }
+
+        [Test]
+        public void DropsRespectWallsStairRisersAndARepeatedPickupAfterCapacityChanges()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            world.SetBlock(new BlockPosition(4, 0, 5), BlockRegistry.Graystone);
+            world.SetBlock(new BlockPosition(3, 1, 5), BlockRegistry.WorkPlank);
+            world.SetBlock(new BlockPosition(9, 1, 5), BlockRegistry.WoodenStairs);
+            var store = new GroundItemStore();
+            store.RefreshSupport(world);
+            var stone = new ItemStack(ItemId.Graystone, 2);
+            var plank = new ItemStack(ItemId.WorkPlank, 1);
+            var first = store.Spawn(stone, 4.01f, 3f, 5.5f, 1);
+            Assert.That(first.X, Is.GreaterThanOrEqualTo(4 + GroundItemStore.Clearance * .5f));
+            var second = store.Spawn(plank, 4.245f, 3f, 5.5f, 2);
+            Assert.That(second.DistanceSquaredTo(first.X, first.Y, first.Z), Is.GreaterThanOrEqualTo(.33f * .33f));
+            var riser = store.Spawn(plank, 9.5f, 3, 5.24f, 3);
+            Assert.That(riser.Y, Is.EqualTo(1.5f + GroundItemStore.CenterHeight).Within(.001f));
+            Assert.That(GroundItemStore.SweepDistanceSquared(0, 0, 1, 0, .5f, .1f), Is.EqualTo(.01f).Within(.0001f));
+            var saved = new GroundItemStore();
+            saved.RefreshSupport(world);
+            foreach (var item in store.Items)
+                saved.RestoreStack(item.Stack, item.X, item.Y, item.Z, 4, 300, 0, "");
+            Assert.That(saved.Items.Select(i => (i.X, i.Y, i.Z)), Is.EqualTo(store.Items.Select(i => (i.X, i.Y, i.Z))));
+
+            int capacity = ItemRegistry.Default.Get(ItemId.Graystone).MaxStackSize;
+            var bag = new Inventory(slotCount: 1, hotbarSlotCount: 1);
+            bag.SetSlot(0, stone.WithCount(capacity - 1));
+            bool Collect(out ItemStack taken) => store.TryPickup(first.Id, bag, 4.5f, 1, 5.5f, 5, "owner", out taken);
+            Assert.That(Collect(out _), Is.False);
+            Assert.That(store.Find(first.Id).Stack.Count + bag.GetSlot(0).Count, Is.EqualTo(capacity + 1));
+            bag.SetSlot(0, stone.WithCount(capacity - 2));
+            Assert.That(Collect(out var accepted), Is.True);
+            Assert.That(accepted, Is.EqualTo(stone));
+            Assert.That(Collect(out _), Is.False);
+            Assert.That(bag.GetSlot(0).Count, Is.EqualTo(capacity));
+        }
+
+        [Test]
+        public void GroundStacksFollowSupportWithoutChangingIdentityOrOwnership()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var store = new GroundItemStore();
+            store.RefreshSupport(world);
+            var low = new BlockPosition(4, 2, 5);
+            var high = new BlockPosition(4, 3, 5);
+            world.SetBlock(low, BlockRegistry.MeadowTurf);
+            world.SetBlock(high, BlockRegistry.WorkPlank);
+            var stack = new ItemStack(ItemId.ResinKnot, 1);
+            var first = store.Spawn(stack, 4.6f, 6.5f, 5.2f, 10, "owner");
+            Assert.That(first.Y, Is.EqualTo(4 + GroundItemStore.CenterHeight));
+            var merged = store.Spawn(stack, 4.5f, 5.8f, 5.2f, 16, "owner");
+            Assert.That(merged.Id, Is.EqualTo(first.Id));
+            Assert.That(merged.Stack.Count, Is.EqualTo(2));
+            world.SetBlock(high, BlockRegistry.Air);
+            store.RefreshSupport(world);
+            var moved = store.Find(first.Id);
+            Assert.That(moved.Y, Is.EqualTo(3 + GroundItemStore.CenterHeight));
+            Assert.That(moved.Stack, Is.EqualTo(merged.Stack));
+            Assert.That(moved.ProtectedUntilTick, Is.EqualTo(merged.ProtectedUntilTick));
+            Assert.That(moved.DespawnTick, Is.EqualTo(merged.DespawnTick));
+            Assert.That(moved.IsProtectedFrom("visitor", 17), Is.True);
+            int revision = store.Revision;
+            store.RefreshSupport(world);
+            Assert.That(store.Revision, Is.EqualTo(revision), "No per-frame snapshot churn");
+            world.SetBlock(high, BlockRegistry.StorageCrate);
+            store.RefreshSupport(world);
+            Assert.That(store.Find(first.Id).Y, Is.EqualTo(first.Y), "Placing support lifts the same stack");
+        }
+
+        [Test]
+        public void DropSupportFollowsTheSharedFurnitureShapeAcrossRotationAndRemoval()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var ground = new GroundItemStore();
+            var cell = new BlockPosition(4, 3, 5);
+            world.SetBlock(new BlockPosition(4, 2, 5), BlockRegistry.Graystone);
+            world.SetBlock(cell, BlockRegistry.Stool);
+            ground.RefreshSupport(world);
+            var seat = ground.Spawn(new ItemStack(ItemId.Graystone, 1), 4.34f, 6, 5.5f, 1);
+            var edge = ground.Spawn(new ItemStack(ItemId.ResinKnot, 1), 4.05f, 6, 5.5f, 1);
+            Assert.That(edge.Y, Is.EqualTo(3 + GroundItemStore.CenterHeight), "Outside the seat footprint");
+            Check(7.7f);
+            world.SetBlock(cell, BlockRegistry.Bench);
+            Check(7.7f);
+            world.SetBlock(new BlockPosition(5, 3, 5), BlockRegistry.Table);
+            Check(14.25f);
+            world.SetBlock(cell, BlockRegistry.BuildTable);
+            Check(13.9f);
+            world.SetBlock(cell, BlockRegistry.Air);
+            Check(0);
+
+            void Check(float sixteenths)
+            {
+                ground.RefreshSupport(world);
+                Assert.That(ground.Find(seat.Id).Y,
+                    Is.EqualTo(3 + sixteenths / 16f + GroundItemStore.CenterHeight).Within(.0001f));
+            }
+        }
+
+        [Test]
+        public void GroundSupportUsesTheLocalWaterEdgeAndWaitsForFrontierAdoption()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var store = new GroundItemStore();
+            store.RefreshSupport(world);
+            var water = new BlockPosition(16, 2, 5);
+            var shore = new BlockPosition(15, 3, 5);
+            world.SetBlock(shore, BlockRegistry.WorkPlank);
+            store.RestoreStack(new ItemStack(ItemId.WorkPlank, 1, ItemId.ClayLump),
+                16.2f, 8.2f, 5.4f, 32, 500, 30, "owner");
+            var saved = store.Items[0];
+            Assert.That(saved.Y, Is.EqualTo(8.2f), "Wait until the actual base exists");
+            world.LoadFrontierColumn(1, 0);
+            world.SetBlock(water, BlockRegistry.Freshwater);
+            store.RefreshSupport(world);
+            var floating = store.Find(saved.Id);
+            Assert.That(floating.Y, Is.EqualTo(3 + GroundItemStore.CenterHeight));
+            var land = store.Spawn(new ItemStack(ItemId.Graystone, 1), 15.85f, 8, 5.4f, 32);
+            Assert.That(land.Y, Is.EqualTo(4 + GroundItemStore.CenterHeight));
+            world.UnloadFrontierColumn(1, 0);
+            store.RefreshSupport(world);
+            Assert.That(store.Find(saved.Id), Is.SameAs(floating));
+            world.LoadFrontierColumn(1, 0);
+            world.SetBlock(new BlockPosition(16, 1, 5), BlockRegistry.Graystone);
+            store.RefreshSupport(world);
+            Assert.That(store.Find(saved.Id).Y, Is.EqualTo(2 + GroundItemStore.CenterHeight));
+            var bag = new Inventory();
+            Assert.That(store.TryPickup(saved.Id, bag, 16.2f, 3.8f, 5.4f, 33, "visitor", out _), Is.False);
+            Assert.That(store.TryPickup(saved.Id, bag, 16.2f, 3.8f, 5.4f, 33, "owner", out var result), Is.True);
+            Assert.That(result, Is.EqualTo(saved.Stack));
+            Assert.That(store.TryPickup(saved.Id, bag, 16.2f, 3.8f, 5.4f, 33, "owner", out _), Is.False);
+        }
+
+        [Test]
         public void FullGroundStoreCanMergeButNeverOverflowsOrSharesOneSpaceAcrossSeveralDrops()
         {
             var ground = new GroundItemStore();
@@ -216,6 +445,35 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(inventory.HotbarSlotCount, Is.EqualTo(Inventory.DefaultHotbarSlotCount));
             Assert.That(inventory.HotbarSlotCount, Is.EqualTo(10));
             Assert.That(Enumerable.Range(0, inventory.SlotCount).All(slot => inventory.GetSlot(slot).IsEmpty), Is.True);
+        }
+
+        [Test]
+        public void MovePreservesStockAndEquipmentAcrossBeltAndPack()
+        {
+            var bag = new Inventory();
+            var stack = new ItemStack(ItemId.WorkPlank, 5, ItemId.ClayLump);
+            bag.SetSlot(0, stack);
+            bag.SetSlot(1, new ItemStack(ItemId.BerryCluster, 1));
+            bag.RestoreHands(0, 1);
+            Assert.That(bag.Move(0, 1, 5), Is.EqualTo(InventoryMove.Swap));
+            Assert.That((bag.LeftSlot, bag.RightSlot), Is.EqualTo((1, 0)));
+            Assert.That(bag.Move(1, 2, 2), Is.EqualTo(InventoryMove.Split));
+            Assert.That(bag.LeftSlot, Is.EqualTo(1));
+            Assert.That(bag.GetSlot(2).ContentId, Is.EqualTo(ItemId.ClayLump));
+            var revision = bag.Revision;
+            foreach (var amount in new[] { -1, 0, 4, int.MaxValue })
+                Assert.That(bag.Move(1, 2, amount), Is.EqualTo(InventoryMove.Refused));
+            Assert.That(bag.Move(1, 0, 1), Is.EqualTo(InventoryMove.Refused));
+            Assert.That(bag.Move(1, 1, 3), Is.EqualTo(InventoryMove.Refused));
+            Assert.That(bag.Revision, Is.EqualTo(revision));
+            Assert.That(bag.Move(1, 2, 3), Is.EqualTo(InventoryMove.Merge));
+            Assert.That(bag.LeftSlot, Is.EqualTo(2));
+            Assert.That(bag.GetSlot(2), Is.EqualTo(stack));
+            Assert.That(bag.Move(2, 43, 5), Is.EqualTo(InventoryMove.Move));
+            Assert.That((bag.LeftSlot, bag.RightSlot), Is.EqualTo((-1, 0)));
+            Assert.That(bag.Move(43, 11, 5), Is.EqualTo(InventoryMove.Move));
+            Assert.That(bag.GetSlot(11), Is.EqualTo(stack));
+            Assert.That(bag.CountOf(ItemId.WorkPlank), Is.EqualTo(5));
         }
 
         [Test]

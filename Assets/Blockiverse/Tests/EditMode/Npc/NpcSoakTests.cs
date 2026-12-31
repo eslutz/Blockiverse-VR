@@ -13,7 +13,7 @@ namespace Blockiverse.Tests.EditMode
 {
     // NPC review item 19: residents, players and spawning running together across
     // several in-game days. Every other fixture pins nextSpawn far in the future;
-    // this one leaves spawning on. See docs/proposals/npc-review/report.md.
+    // this one leaves spawning on. See docs/planning/proposals/settlements.md.
     public sealed class NpcSoakTests
     {
         // Full daylight by day, darkness at night, so hostiles spawn and hunt.

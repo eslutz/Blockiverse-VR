@@ -12,12 +12,12 @@ namespace Blockiverse.Networking
             if (world == null || !world.Contains(position)) return false;
             var block = world.GetBlock(position);
             return ContainerInventoryStore.IsContainerBlock(block) ||
-                StationProximity.TryGetStationForBlock(block, out _);
+                StationProximity.TryGetActiveStation(world, position, out _);
         }
 
-        public UseContext DescribeUse(BlockPosition? target, BlockPosition placement, NpcView? actor = null)
+        public UseContext DescribeUse(BlockPosition? target, BlockPosition placement, NpcView? actor = null, bool? leftHand = null)
         {
-            var held = EquippedItem;
+            var held = leftHand.HasValue ? GetHotbarSlotOrEmpty(LocalInventory, HandSlot(leftHand.Value)) : EquippedItem;
             var world = ResolveWorldOrNull();
             var c = new UseContext
             {
@@ -40,9 +40,27 @@ namespace Blockiverse.Networking
             c.Target = at;
             var block = world.GetBlock(at);
             c.Block = block;
+            c.PathPreview = held.ItemId == ItemId.GravelPath || held.ItemId == ItemId.StonePath ||
+                BlockState.CanSurface(block) && itemRegistry.TryGet(held.ItemId, out var brush) &&
+                brush.ToolClass == HarvestToolKind.Spade;
+            if (block == BlockRegistry.Lantern || block == BlockRegistry.Fireplace)
+            {
+                c.GroundState = world.GetBlockState(at);
+                // Like flares, fixtures receive authoritative state transitions
+                // on guests, not a new world delta every simulation tick.
+                c.MirroredFuel = IsActiveClientOnly();
+            }
+            if (BlockState.CanSurface(block))
+            {
+                c.GroundState = world.GetBlockState(at);
+                c.CanSurface = !c.Garden.HasValue && BlockState.ExposedGround(world, at);
+            }
             bool headTracked = TryResolveClientWorldPosition(ResolveLocalClientId(), out var head);
             c.OutsideReach |= headTracked && !IsBlockWithinInteractionReach(head, at);
             c.OutsideStationReach = headTracked && !StationProximity.IsWithinRadius(ToBlockPosition(head), at);
+
+            if (Furniture.IsBed(block) || Furniture.IsSeat(block))
+                c.Rest = CheckRest(ResolveLocalClientId(), at, out _);
 
             if (world.Contains(placement))
             {
@@ -111,15 +129,16 @@ namespace Blockiverse.Networking
             return eye;
         }
 
-        public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost)
+        public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost, int placementState = 0)
         {
             var c = DescribeUse(targetBlock, placement);
             var decision = UseVerbResolver.Resolve(c);
             requestSentToHost = false;
             var cell = c.Target;
-            int slot = SelectedHotbarSlotIndex;
+            int slot = FocusedSlot;
             switch (decision.Trigger)
             {
+                case UseVerb.None when c.Rest == RestOutcome.TooFar:
                 case UseVerb.Sit:
                 case UseVerb.Sleep:
                     return SubmitRest(cell, out requestSentToHost);
@@ -134,6 +153,14 @@ namespace Blockiverse.Networking
                     return LastCommandResult = SurvivalCommandResult.Accept(SurvivalCommandKind.None, 0);
                 case UseVerb.Strip:
                     return TrySubmitStripLog(cell, out requestSentToHost, slot);
+                case UseVerb.Refuel:
+                    return TryRefuelLantern(cell, c.Block == BlockRegistry.Fireplace
+                        ? LanternSupplies.PlacedFireplace : LanternSupplies.PlacedLantern, slot, out requestSentToHost);
+                case UseVerb.DirtPath:
+                case UseVerb.GravelPath:
+                case UseVerb.StonePath:
+                case UseVerb.RemovePath:
+                    return SubmitPath(c, slot, out requestSentToHost);
                 case UseVerb.Till:
                     return TrySubmitTill(cell, out requestSentToHost, slot);
                 case UseVerb.Plant:
@@ -153,7 +180,7 @@ namespace Blockiverse.Networking
                 case UseVerb.Bandage:
                     return TrySubmitUseConsumable(out requestSentToHost, slot);
                 case UseVerb.Place:
-                    return TrySubmitPlace(placement, out requestSentToHost, slot);
+                    return TrySubmitPlace(placement, out requestSentToHost, slot, placementState);
                 default:
                     var reason = decision.Hint switch
                     {
@@ -180,7 +207,7 @@ namespace Blockiverse.Networking
             }
             if (ContainerInventoryStore.IsContainerBlock(block))
                 return SubmitContainerCommand(SurvivalCommandKind.ContainerOpen, targetBlock, -1, default, out requestSentToHost);
-            if (StationProximity.TryGetStationForBlock(block, out CraftingStation type) &&
+            if (StationProximity.TryGetActiveStation(ResolveWorldOrNull(), targetBlock, out CraftingStation type) &&
                 !SmeltingStationModel.IsTimedStation(type))
             {
                 // Browsing instant recipes is local. The host rechecks proximity, inputs

@@ -1,6 +1,19 @@
+.hb-root .hb-launch {
+    position: absolute; left: 50%; top: 50%; margin: -28px 0 0 -28px;
+    padding: 0; width: 56px; height: 56px; min-height: 56px; min-width: 56px;
+    border-width: 0; background-color: transparent; justify-content: center; align-items: center;
+}
+.hb-launch .hb-launch-icon {
+    width: 37px; height: 37px; border-radius: 19px; border-width: 3px;
+    border-color: var(--hs-accent); background-color: var(--hs-chip); color: var(--hs-ink);
+}
+.hb-launch:hover .hb-launch-icon, .hb-launch:active .hb-launch-icon { border-color: var(--hs-ink); }
+.hb-root .hb-launch.hb-closed { display: none; }
 /* Metres at the one-metre pose. The launcher scales all rows together at the wrist. */
 .hb-popup { width: 445px; height: 410px; flex-shrink: 0; justify-content: space-between; overflow: visible; }
-.hb-status { width: 100%; height: 110px; margin-bottom: 30px; flex-shrink: 0; justify-content: center; padding: 1px 9px; }
+.hb-status { width: 100%; height: 134px; margin-bottom: 6px; flex-shrink: 0; justify-content: center; padding: 1px 9px; }
+.hb-caption.hb-phase { min-width: 90px; margin-right: 14px; }
+.hb-caption.hb-weather { min-width: 74px; max-width: 158px; flex-shrink: 1; -unity-text-align: middle-left; }
 .hb-line, .hb-meter { flex-direction: row; align-items: center; justify-content: center; }
 .hb-meters { justify-content: space-evenly; height: 36px; }
 .hb-meter { flex-shrink: 0; }
@@ -38,3 +51,19 @@
 .hb-row .hb-slot:hover { border-color: var(--hs-focus); background-color: var(--hs-hover); }
 .hb-row .hb-slot--selected { translate: 0 0; }
 .hb-closed, .hb-slot__count--hidden, .hb-strip--hidden { display: none; }
+
+.hb-has-pins .hb-tiles .hb-tile { width: 101px; min-width: 0; font-size: 21px; }
+#bv-pins-show, .hb-pins-panel { display: none; }
+.hb-has-pins #bv-pins-show { display: flex; }
+.hb-pins-open .hb-tiles { height: 270px; }
+.hb-pins-open .hb-tiles .hb-tile, .hb-pins-open #bv-pins-show, .hb-pins-open .hb-strip, .hb-pins-open .hb-name-row { display: none; }
+.hb-pins-open .hb-pins-panel { display: flex; width: 100%; height: 100%; padding: 6px; }
+.hb-pins-list { flex-grow: 1; }
+.hb-pins-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.hb-pins-copy { flex-grow: 1; flex-shrink: 1; }
+.hb-pins-copy Label { color: var(--hs-ink); font-size: 19px; margin: 0; padding: 0; }
+.hb-pins-detail { white-space: normal; }
+.hb-pins-panel .hb-pins-action { height: 46px; min-height: 46px; min-width: 85px; padding: 0 8px; margin: 2px; font-size: 19px; }
+
+.hb-root .hb-temperature { min-width: 92px; height: 32px; margin: 0; padding: 0 3px; color: var(--hs-ink); background-color: var(--hs-chip); font-size: 18px; }
+.hb-root .hb-temperature.hb-low { color: var(--hs-oxide-text); }

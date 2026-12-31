@@ -49,11 +49,10 @@ namespace Blockiverse.Npc
         // from the object to face, including when the latter is solid.
         Duty Assignment(NpcActor a)
         {
-            bool night = a.kind == K.Lamptender ? phase >= .69f && phase < .96f : RestHours(phase);
+            bool night = SleepHours(a.kind, phase);
             BlockPosition V(int x, int z) => Offset(village, x, 0, z);
             BlockPosition M(int x, int z) => Offset(market, x, 0, z);
             BlockPosition Y(int x, int z) => Offset(yard, x, 0, z);
-            BlockPosition C(int x, int z) => Offset(camp, x, 0, z);
             // Pier work is measured from the pier; the harbour's lots mirror Mossroot's.
             BlockPosition L(int x, int z) => Offset(landing, x, 0, z);
             BlockPosition R(int x, int z) => Offset(reedwater, x, 0, z);
@@ -61,7 +60,7 @@ namespace Blockiverse.Npc
             {
                 var bed = a.kind switch
                 {
-                    K.Lamptender => C(0, 2),
+                    K.Lamptender => a.Home,
                     K.Caretaker => V(-5, 6), K.Baker => V(-6, -6), K.Pondkeeper => R(6, -6),
                     K.Porter => M(-10, -10), K.Netmender => M(9, 10), K.Artisan => M(11, 10),
                     K.Archivist => Y(1, 1), K.Mason => Y(-2, -2), _ => Y(-1, -2)
@@ -97,8 +96,8 @@ namespace Blockiverse.Npc
                     return opening || closing || Wet ? new Duty(V(-6, -6), V(-7, -6)) :
                         phase < .3f ? new Duty(V(-6, -3), V(-6, 0)) : new Duty(V(-5, 0), V(-5, -1));
                 case K.Lamptender:
-                    return opening || closing || Wet ? new Duty(C(3, -3), C(3, -2)) :
-                        side > 0 ? new Duty(C(1, 2), C(2, 3)) : new Duty(C(-2, 0), C(-2, -1));
+                    // Each tender stays in their own town between maintenance rounds.
+                    return new Duty(a.Home, Offset(a.Home, -1, 0, side));
                 case K.Artisan:
                     return opening || closing ? new Duty(M(10, 10), M(9, 10)) :
                         new Duty(M(7 + side, 0), M(7, 1));
@@ -147,6 +146,7 @@ namespace Blockiverse.Npc
             }
             if (best == int.MaxValue)
             {
+                RecordDuty(a, DutyReason.WorkstationOccupied, task.Station);
                 a.action = fleeing ? NpcAction.Warn : NpcAction.Idle;
                 a.nextMove = now + 28;
                 return;
@@ -158,15 +158,18 @@ namespace Blockiverse.Npc
 
             if (a.Feet != goal)
             {
-                if (Distance2(a.Feet, goal) > 16 && Commute(a, goal)) return;
+                if (!fleeing && (Distance2(a.Feet, goal) > 16 || a.stuck >= 2) && Commute(a, goal)) return;
                 // Porters and bakers carry their goods between buildings in daylight.
                 var gait = !fleeing && !Wet && a.kind is K.Porter or K.Baker && task.Action != NpcAction.Rest
                     ? NpcAction.Carry : NpcAction.Walk;
-                if (!Move(a, goal, gait, fleeing ? 8 : 12))
+                var outcome = TryMove(a, goal, gait, fleeing ? 8 : 12);
+                if (outcome == NpcNavigation.RouteResult.Deferred) return;
+                if (outcome != NpcNavigation.RouteResult.Step)
                 {
-                    a.action = fleeing ? NpcAction.Warn : NpcAction.Watch;
+                    RecordDuty(a, DutyReason.Obstructed, goal);
+                    a.action = fleeing ? NpcAction.Warn : NpcAction.Idle;
                     a.facing = (byte)Facing(a.Feet, goal, a.facing);
-                    a.nextMove = now + 8 + a.id % 5;
+                    a.nextMove = Math.Max(a.nextMove, now + 8 + a.id % 5);
                 }
                 return;
             }
@@ -176,7 +179,35 @@ namespace Blockiverse.Npc
             a.nextMove = now + 20 + a.id % 9;
             if (!task.Colleague.HasValue)
             {
-                if (task.Action == NpcAction.Watch && !fleeing) Pastime(a, goal);
+                if (task.Action == NpcAction.Watch && !fleeing && !Pastime(a, goal))
+                {
+                    // Stagger short upkeep between shifts, without forging a
+                    // production batch or taking a worker away from a real job.
+                    if (!Wet && now - a.lastMoved >= 30 * SimulationTime.TicksPerSecond &&
+                        (now / SimulationTime.TicksPerSecond + a.id * 13L) % 60 < 7 && !sites.IsPublicEntrance(a.Feet))
+                    {
+                        if (a.kind is K.Pondkeeper or K.Netmender && FindWater(a.Feet, out var pool))
+                        {
+                            a.action = NpcAction.Fish;
+                            a.facing = (byte)Facing(a.Feet, pool, a.facing);
+                        }
+                        else a.action = a.kind is K.Archivist or K.Salvager or K.Porter ? NpcAction.Read : NpcAction.Sweep;
+                        return;
+                    }
+                    // Between batches a worker may have neither a partner nor
+                    // supplies. Keep the real idle interval distinct from a
+                    // lookout or an active, ingredient-backed workshop task.
+                    a.action = NpcAction.Idle;
+                    var eye = Offset(a.Feet, 0, 1, 0);
+                    for (int turn = 0; turn < 8; turn++)
+                    {
+                        byte facing = (byte)((a.facing + turn) % 8);
+                        NpcFootprint.Heading(facing, out int x, out int z);
+                        if (!nav.Clear(eye, Offset(eye, 2 * x, 0, 2 * z))) continue;
+                        a.facing = facing;
+                        break;
+                    }
+                }
                 return;
             }
             foreach (var other in actors)

@@ -8,13 +8,22 @@ namespace Blockiverse.Gameplay
     {
         static float LegReach(NpcKind kind) => kind == NpcKind.Bram ? .268f : .253f;
 
+        // A brief, infrequent check of the actual occupational prop uses
+        // each role's work pose. Host work and refuelling remain authoritative.
+        static float IdleGesture(NpcAction action, float time, float age, bool walking)
+        {
+            if (walking || action is not (NpcAction.Idle or NpcAction.Watch)) return 0;
+            float cycle = Mathf.Repeat(time, 7.8f);
+            return .67f * Mathf.SmoothStep(0, 1, age - .8f) * Mathf.SmoothStep(0, 1, 1 - Mathf.Abs(cycle - 1.4f) / 1.4f);
+        }
+
         // The wrists carry the props. Keep their orientation independent of
         // elbow flexion so a lifted lamp still hangs below its handle.
         void PoseResident(NpcKind kind, NpcAction action, float time, float age, bool walking, float breath)
         {
             float ease = Mathf.SmoothStep(0, 1, age * 3.6f);
             float talk = action == NpcAction.Talk ? ease : 0;
-            float work = action == NpcAction.Work ? ease : 0;
+            float work = action == NpcAction.Work ? ease : IdleGesture(action, time, age, walking);
             float warn = action == NpcAction.Warn ? ease : 0;
             float watch = action is NpcAction.Guard or NpcAction.Guide ? ease : 0;
             float rest = action == NpcAction.Rest ? ease : 0;
@@ -84,7 +93,11 @@ namespace Blockiverse.Gameplay
                     }
                     break;
                 case NpcKind.Kate:
-                    // Keep the left glove planted on the hip through a stride.
+                    // The glove returns to its authored hip pose at rest.
+                    Rotate(Joint.LeftArm);
+                    Rotate(Joint.LeftHand);
+                    Rotate(Joint.LeftWrist);
+                    if (weight > 0) RelaxArm(true, 19 * step, weight);
                     turn += 24 * watch * Mathf.Sin(time * 1.69f);
                     // Tip her head toward the smile, then meet the player's
                     // gaze. Ease out of the pose when scanning or warning.
@@ -129,10 +142,27 @@ namespace Blockiverse.Gameplay
                         Rotate(Joint.RightWrist, 17 * task, -26 * work * gaze, 18 * task);
                     break;
                 case NpcKind.Lamptender:
+                    if (view.Refueling)
+                    {
+                        // Start with the oil can at the hip. The final reach is
+                        // solved against the fixture after the walk pose.
+                        Carry(false, -6 * step, -19, 0);
+                        Free(true, 0, 0, step);
+                        break;
+                    }
+                    // The lamp is mounted two cells above the wall base.
+                    // Look up, raise the pole and trim the wick with a short
+                    // stroke. Idle and blocked actors keep the tool lowered.
+                    pitch -= 8 * work;
+                    nod -= 31 * work;
+                    turn -= 3 * work;
+                    Carry(true, -4 * step - 51 * work - 10 * task, -12 * work, 3 * gaze);
+                    Free(false, .72f * task, signal, step);
+                    break;
                 case NpcKind.Mason:
-                    nod += (kind == NpcKind.Lamptender ? -17 : 19) * work;
+                    nod += 19 * work;
                     turn -= 12 * work;
-                    Carry(true, -4 * step - 14 * task, -18 * work, 4 * gaze);
+                    Carry(true, -4 * step - 27 * task, -18 * work, 4 * gaze);
                     Free(false, .55f * task, signal, step);
                     break;
                 case NpcKind.Ben:

@@ -38,6 +38,11 @@ namespace Blockiverse.UI
             UseVerb.OpenStation => UiText.Get("ui.trigger.open_station"),
             UseVerb.DrinkWater => UiText.Get("ui.trigger.drink_water"),
             UseVerb.Strip => UiText.Get("ui.trigger.strip"),
+            UseVerb.Refuel => UiText.Get("ui.lantern.refuel"),
+            UseVerb.DirtPath => UiText.Get("ui.path.dirt"),
+            UseVerb.GravelPath => UiText.Get("ui.path.gravel"),
+            UseVerb.StonePath => UiText.Get("ui.path.stone"),
+            UseVerb.RemovePath => UiText.Get("ui.path.remove"),
             UseVerb.Till => UiText.Get("ui.trigger.till"),
             UseVerb.Plant => UiText.Get("ui.trigger.plant"),
             UseVerb.Fill => UiText.Get("ui.trigger.fill"),
@@ -63,9 +68,26 @@ namespace Blockiverse.UI
             UseHint.PanelOpen => UiText.Get("ui.hint.panel_open"),
             UseHint.MoveCloser => UiText.Get("ui.hint.move_closer"),
             UseHint.Retreating => UiText.Get("ui.hint.retreating"),
+            UseHint.NeedsFuel => UiText.Get("ui.hint.needs_fuel"),
             UseHint.NeedsStriker => UiText.Get("ui.hint.needs_striker"),
             UseHint.Recovering => UiText.Get("ui.hint.recovering"),
             UseHint.Working => UiText.Get("ui.hint.working"),
+            UseHint.Sleeping => UiText.Get("ui.hint.sleeping"),
+            UseHint.Sitting => UiText.Get("ui.hint.sitting"),
+            UseHint.Resting => UiText.Get("ui.aim.rest"),
+            UseHint.Walking => UiText.Get("ui.hint.walking"),
+            UseHint.Carrying => UiText.Get("ui.hint.carrying"),
+            UseHint.Watching => UiText.Get("ui.hint.watching"),
+            UseHint.Speaking => UiText.Get("ui.hint.speaking"),
+            UseHint.Eating => UiText.Get("ui.hint.eating"),
+            UseHint.Reading => UiText.Get("ui.hint.reading"),
+            UseHint.Fishing => UiText.Get("ui.hint.fishing"),
+            UseHint.Sweeping => UiText.Get("ui.hint.sweeping"),
+            UseHint.Waving => UiText.Get("ui.hint.waving"),
+            UseHint.Pointing => UiText.Get("ui.hint.pointing"),
+            UseHint.Playing => UiText.Get("ui.hint.playing"),
+            UseHint.Celebrating => UiText.Get("ui.hint.celebrating"),
+            UseHint.Idle => UiText.Get("ui.hint.idle"),
             UseHint.HostileNear => UiText.Get("ui.hint.hostile_near"),
             UseHint.EmptyHandDrinks => UiText.Get("ui.hint.empty_hand_drinks"),
             UseHint.NoBenefit => UiText.Get("ui.hint.no_benefit"),
@@ -115,6 +137,22 @@ namespace Blockiverse.UI
             _ => UiText.Get("ui.aim.failure")
         };
 
+        public static string Rest(RestNotice notice) => notice.Outcome switch
+        {
+            RestOutcome.TooFar => UiText.Get("ui.hint.move_closer"),
+            RestOutcome.Occupied => UiText.Get("ui.hint.occupied"),
+            RestOutcome.Obstructed => UiText.Get("ui.rest.obstructed"),
+            RestOutcome.Daytime => UiText.Get("ui.rest.day"),
+            RestOutcome.Unsafe => UiText.Get("ui.rest.danger"),
+            RestOutcome.StandFirst => UiText.Get("ui.hint.stand_first"),
+            RestOutcome.Seated => UiText.Get("ui.rest.seated"),
+            RestOutcome.Waiting => UiText.Get("ui.rest.waiting", ("count", notice.Sleepers), ("active", notice.Active)),
+            RestOutcome.Sleeping => UiText.Get("ui.rest.sleeping", ("count", notice.Sleepers), ("active", notice.Active)),
+            RestOutcome.Awake => UiText.Get("ui.rest.awake"),
+            RestOutcome.StandBlocked => UiText.Get("ui.rest.blocked"),
+            _ => UiText.Get("ui.rest.not_ready")
+        };
+
         public static string Target(in InteractionAim aim, string panel = null, bool visiting = false)
         {
             ref readonly var c = ref aim.Context;
@@ -137,6 +175,14 @@ namespace Blockiverse.UI
             if (c.Actor is { } actor)
             {
                 var spec = NpcCatalog.Get(actor.Kind);
+                if (actor.Kind.Named() || actor.Kind.Worker())
+                {
+                    // A food action or an out-of-reach hint can occupy the action line.
+                    var status = UseVerbResolver.Activity(actor);
+                    if (actor.Refueling || aim.Decision.Hint != status || aim.Decision.Trigger == UseVerb.Visit)
+                        return UiText.Get("ui.aim.pair", ("name", spec.Name),
+                            ("detail", actor.Refueling ? UiText.Get("ui.hint.refueling") : Hint(status)));
+                }
                 return actor.Kind.Hostile()
                     ? UiText.Get("ui.aim.health", ("name", spec.Name), ("current", actor.Hp),
                         ("maximum", spec.Health)) : spec.Name;
@@ -156,6 +202,20 @@ namespace Blockiverse.UI
             if (c.Block.HasValue || c.Solid.HasValue)
             {
                 string name = Block(c.Block ?? c.Solid);
+                if (!c.Creative && c.Block == BlockRegistry.Fireplace)
+                {
+                    string fuel = !FireplaceFuel.Lit(c.GroundState) ? Hint(UseHint.NeedsFuel) :
+                        UiText.Get("ui.lantern.charge", ("percent", FireplaceFuel.Percent(c.GroundState)));
+                    return UiText.Get("ui.aim.pair", ("name", name), ("detail", fuel));
+                }
+                if (!c.Creative && c.Block == BlockRegistry.Lantern)
+                {
+                    string detail = !c.MirroredFuel
+                        ? UiText.Get("ui.lantern.charge", ("percent", LanternFuel.Percent(c.GroundState)))
+                        : UiText.Get(LanternFuel.IsEmpty(c.GroundState) ? "ui.lantern.empty" :
+                            LanternFuel.IsLow(c.GroundState) ? "ui.lantern.low_fuel" : "ui.lantern.lit");
+                    return UiText.Get("ui.aim.pair", ("name", name), ("detail", detail));
+                }
                 if (aim.Decision.Hint != UseHint.None &&
                     (aim.Decision.Trigger != UseVerb.None || aim.Decision.Grip != TakeVerb.None))
                     return UiText.Get("ui.aim.pair", ("name", name), ("detail", Reason(aim)));
@@ -180,6 +240,10 @@ namespace Blockiverse.UI
                 {
                     CreativeTool.FirstCorner => "ui.tools.first",
                     CreativeTool.SecondCorner => "ui.tools.second",
+                    CreativeTool.DirtPath => "ui.path.dirt",
+                    CreativeTool.GravelPath => "ui.path.gravel",
+                    CreativeTool.StonePath => "ui.path.stone",
+                    CreativeTool.RemovePath => "ui.path.remove",
                     CreativeTool.Pick => "ui.tools.pick",
                     CreativeTool.Paste => "ui.tools.paste",
                     CreativeTool.SpawnTree => "ui.tools.tree",
@@ -189,7 +253,9 @@ namespace Blockiverse.UI
             string text = Trigger(verb);
             if (verb == UseVerb.Place) return UiText.Get("ui.aim.place",
                 ("name", Block(aim.Context.SelectedBlock)));
-            if (verb is UseVerb.Eat or UseVerb.Drink && (aim.Context.Block.HasValue || aim.Context.Actor.HasValue))
+            // Food always acts on the held stack, never on the distant target.
+            if (verb == UseVerb.Eat) return string.Empty;
+            if (verb == UseVerb.Drink && (aim.Context.Block.HasValue || aim.Context.Actor.HasValue))
                 return UiText.Get("ui.aim.use", ("action", text), ("name", Item(aim.Context.Held.ItemId)));
             return text;
         }
@@ -244,6 +310,15 @@ namespace Blockiverse.UI
                     _ => UiText.Get("ui.aim.mallet")
                 };
             }
+            if (hint == UseHint.Working && aim.Context.Actor is { Action: NpcAction.Work } worker)
+                return worker.Kind switch
+                {
+                    NpcKind.Lamptender => UiText.Get("ui.hint.check_lamp"),
+                    NpcKind.Mason => UiText.Get("ui.hint.cut_stone"),
+                    NpcKind.Archivist => UiText.Get("ui.hint.draw_routes"),
+                    NpcKind.Salvager => UiText.Get("ui.hint.sort_rubble"),
+                    _ => Hint(hint)
+                };
             if (hint != UseHint.None) return Hint(hint);
             if (aim.Context.CannotMine) return MiningRequirement(aim);
             return UiText.Get(aim.Context.Resting ? "ui.aim.stand" : "ui.aim.unknown");

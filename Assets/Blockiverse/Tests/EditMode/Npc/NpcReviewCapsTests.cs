@@ -12,7 +12,7 @@ using static Blockiverse.Npc.NpcNavigation;
 namespace Blockiverse.Tests.EditMode
 {
     // NPC review items 61 (hostile profile table), 40 (wildlife cap) and 17
-    // (profile eviction). See docs/proposals/npc-review/report.md.
+    // (profile eviction). See docs/planning/proposals/settlements.md.
     public sealed class NpcReviewCapsTests
     {
         sealed class Dark : INpcEnvironment
@@ -76,10 +76,10 @@ namespace Blockiverse.Tests.EditMode
 
         // ---- #40: wildlife cap ---------------------------------------------------
 
-        [TestCase(0, 12)]
-        [TestCase(1, 12)]
-        [TestCase(2, 18)]
-        [TestCase(3, 24)]
+        [TestCase(0, 24)]
+        [TestCase(1, 24)]
+        [TestCase(2, 30)]
+        [TestCase(3, 30)]
         [TestCase(4, 30)]
         [TestCase(5, 30)]
         [TestCase(16, 30)]
@@ -87,6 +87,17 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(NpcSimulation.WildlifeCap(players), Is.EqualTo(cap));
             Assert.That(NpcSimulation.WildlifeCap(players), Is.LessThan(NpcCatalog.MaxActors));
+        }
+
+        [Test]
+        public void MixedHabitatsTargetEighteenAndBorrowOnlyBetweenLandAndSky()
+        {
+            Assert.That(NpcSimulation.HabitatRoom(0, 0, 0, NpcMotion.Walk, false), Is.EqualTo(8));
+            Assert.That(NpcSimulation.HabitatRoom(8, 0, 0, NpcMotion.Fly, false), Is.EqualTo(4));
+            Assert.That(NpcSimulation.HabitatRoom(8, 1, 6, NpcMotion.Walk, true), Is.EqualTo(2));
+            Assert.That(NpcSimulation.HabitatRoom(8, 4, 0, NpcMotion.Walk, true), Is.Zero);
+            Assert.That(NpcSimulation.HabitatRoom(8, 4, 6, NpcMotion.Fly, true), Is.Zero);
+            Assert.That(NpcSimulation.HabitatRoom(6, 4, 6, NpcMotion.Fly, true), Is.EqualTo(2));
         }
 
         [Test]
@@ -203,6 +214,30 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(restored.ExistingProfile(PetOwner), Is.Not.Null);
             Assert.That(restored.Actors.Single().owner, Is.EqualTo(PetOwner));
             Assert.That(restored.Gardens.Single().plantedBy, Is.EqualTo(PetOwner));
+        }
+
+        [Test]
+        public void ATableOfFinishersStillAdmitsNewcomers()
+        {
+            var save = FullSave();
+            foreach (var p in save.players)
+            {
+                p.accepted = p.objectives = p.completed = NpcProfile.StoryMask;
+                p.everlightClaimed = p.key != Key(1);
+            }
+            Assert.That(save.TryValidate(world.Bounds, out var why), Is.True, why);
+            var sim = new NpcSimulation(world, BlockRegistry.Default, sites, new BlockPosition(2, 1, 2), new Dark(), save)
+            {
+                IsConnected = key => key == "newcomer"
+            };
+
+            Assert.That(sim.Profile("newcomer"), Is.Not.Null, "Finishing the story must not lock the table for good.");
+            Assert.That(sim.ExistingProfile(PetOwner), Is.Null, "A claimed Everlight needs no record.");
+            Assert.That(sim.Profile("another"), Is.Not.Null);
+            Assert.That(sim.ExistingProfile(Key(1)), Is.Null, "An uncollected Everlight cannot pin the table.");
+            Assert.That(sim.Forget(Key(2)), Is.True);
+            Assert.That(sim.Profile(Key(2)).FinishedStory, Is.False, "A forgotten finisher starts the stories again.");
+            Assert.That(sim.Save().TryValidate(world.Bounds, out why), Is.True, why);
         }
 
         [Test]

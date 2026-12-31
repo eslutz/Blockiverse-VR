@@ -15,6 +15,201 @@ namespace Blockiverse.Tests.EditMode
     {
         const string VoxelShaderPath = "Assets/Blockiverse/Shaders/BlockiverseVoxelLit.shader";
 
+        [TestCase("Blockiverse/Voxel Lit")]
+        [TestCase("Blockiverse/Field Surface")]
+        [TestCase("Blockiverse/Living Palette")]
+        public void WaterAndAirShareFogPrograms(string name)
+        {
+            var shader = Shader.Find(name);
+            Assert.That(shader, Is.Not.Null);
+            foreach (string mode in new[] { "FOG_EXP", "FOG_EXP2" })
+            {
+                var keyword = shader.keywordSpace.FindKeyword(mode);
+                Assert.That(keyword.isValid, Is.True, mode);
+                Assert.That(keyword.isDynamic, Is.True, mode);
+            }
+        }
+
+        [TestCase(FluidFamily.Freshwater, .25f)]
+        [TestCase(FluidFamily.Freshwater, .5f)]
+        [TestCase(FluidFamily.Freshwater, .75f)]
+        [TestCase(FluidFamily.Brine, .25f)]
+        [TestCase(FluidFamily.Brine, .5f)]
+        [TestCase(FluidFamily.Brine, .75f)]
+        public void SeabedCarriesOneWaterlineAndClearsOnApproach(FluidFamily family, float time)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 32, 16), 16, 6401);
+            world.SetBlock(new BlockPosition(4, 8, 4), BlockRegistry.Graystone);
+            for (int y = 9; y < 19; y++)
+                world.SetBlock(new BlockPosition(4, y, 4), FluidBlocks.SourceOf(family));
+            var mesh = ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(0, 0, 0), out _);
+            Assert.That(mesh.WaterContact, Has.Count.EqualTo(mesh.Vertices.Count));
+            Assert.That(mesh.WaterContact.Count(c => c.y > 0f), Is.EqualTo(4));
+            var wet = mesh.WaterContact.FindIndex(c => c.y > 0f);
+            Assert.That(mesh.WaterContact[wet], Is.EqualTo(new Vector2(19f, family == FluidFamily.Brine ? 2f : 1f)));
+            var state = new WorldMediumSample(LightingCycleEvaluator.Evaluate(time), 1f);
+            var water = state.WaterParameters(family);
+            float sky = VoxelLightSampler.UnderwaterSkyTransmission(10f, family);
+            Assert.That(mesh.Colors[wet].r, Is.EqualTo(sky).Within(.001f));
+            Assert.That(sky, Is.InRange(.45f, .75f));
+            Assert.That(water.z, Is.GreaterThan(0f));
+            // The per-eye vertex solve uses the distance below this face's waterline.
+            float Visibility(float eyeHeight)
+            {
+                float length = Mathf.Min(eyeHeight, mesh.WaterContact[wet].x) - mesh.Vertices[wet].y;
+                return Mathf.Exp(-water.w * water.w * length * length);
+            }
+            Assert.That(Visibility(22f), Is.EqualTo(Visibility(19f)));
+            Assert.That(Visibility(19f), Is.LessThan(Visibility(15f)));
+            Assert.That(Visibility(15f), Is.LessThan(Visibility(10f)));
+            Assert.That(Visibility(10f), Is.GreaterThan(.98f));
+        }
+
+        // Water optics on every terrain triangle cost 4 to 7 ms a frame on Quest 3.
+        [Test]
+        public void OnlyFacesTouchingWaterPayForWaterOptics()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                    world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.Graystone);
+            var pond = new BlockPosition(4, 1, 4);
+            var leaves = new BlockPosition(4, 1, 5);
+            var window = new BlockPosition(4, 1, 3);
+            world.SetBlock(leaves, BlockRegistry.Leafmoss);
+            world.SetBlock(window, BlockRegistry.ClearpaneGlass);
+            var root = new GameObject("Shore");
+            var source = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.Configure(world, BlockRegistry.Default, source, -1);
+                bool Wet(Material m) => m.IsKeywordEnabled(BlockVisualAtlas.SubmergedShaderKeyword);
+                (Mesh mesh, Material[] materials) Terrain()
+                {
+                    var target = root.GetComponentInChildren<VoxelChunkTarget>();
+                    var mesh = target.GetComponent<MeshFilter>().sharedMesh;
+                    var drawn = root.GetComponentsInChildren<MeshRenderer>()
+                        .Single(r => r.enabled && r.GetComponent<MeshFilter>().sharedMesh == mesh);
+                    return (mesh, drawn.sharedMaterials);
+                }
+                var dry = Terrain();
+                Assert.That(dry.materials.Length, Is.EqualTo(3));
+                Assert.That(dry.materials.Any(Wet), Is.False, "Dry land must keep the inexpensive shader.");
+                int indices = Enumerable.Range(0, 3).Sum(i => (int)dry.mesh.GetIndexCount(i));
+
+                world.SetBlock(pond, BlockRegistry.Freshwater);
+                renderer.RebuildDirty();
+                var shore = Terrain();
+                Assert.That(shore.materials.Length, Is.EqualTo(shore.mesh.subMeshCount));
+                Assert.That(shore.materials.Select(Wet), Is.EqualTo(new[] { false, true, true, true }));
+
+                // Opaque wet faces draw together after the dry ones, before the sky. Glass stays sorted.
+                int[] dryQueues = dry.materials.Select(m => m.renderQueue).ToArray();
+                Assert.That(dryQueues, Is.EqualTo(new[] { (int)RenderQueue.Geometry, BlockVisualAtlas.CutoutRenderQueue, (int)RenderQueue.Transparent + 1 }));
+                Assert.That(shore.materials.Select(m => m.renderQueue), Is.EqualTo(new[] { dryQueues[0], dryQueues[1] + 1, dryQueues[2], dryQueues[0] + 1 }));
+                Assert.That(shore.materials[3].renderQueue, Is.LessThan(BlockVisualAtlas.SkyRenderQueue));
+
+                // Apart from water optics and draw order, a wet surface is its dry surface.
+                foreach (var (wet, land) in new[] { (shore.materials[1], dry.materials[1]), (shore.materials[2], dry.materials[2]), (shore.materials[3], dry.materials[0]) })
+                {
+                    Assert.That(wet.shader, Is.SameAs(land.shader));
+                    Assert.That(wet.shaderKeywords, Is.EquivalentTo(land.shaderKeywords.Append(BlockVisualAtlas.SubmergedShaderKeyword)));
+                    foreach (string state in new[] { "_SrcBlend", "_DstBlend", "_ZWrite", "_Cull", "_Cutoff" })
+                        if (land.HasProperty(state)) Assert.That(wet.GetFloat(state), Is.EqualTo(land.GetFloat(state)), state);
+                    foreach (string pass in new[] { "ShadowCaster", "DepthOnly" })
+                        Assert.That(wet.GetShaderPassEnabled(pass), Is.EqualTo(land.GetShaderPassEnabled(pass)), pass);
+                }
+
+                var replacement = new Texture2D(BlockVisualAtlas.AtlasWidthPixels, BlockVisualAtlas.AtlasHeightPixels) { name = BlockVisualAtlas.AuthoredAtlasName };
+                try
+                {
+                    Assert.That(renderer.RebindAtlas(replacement), Is.True);
+                    Assert.That(shore.materials.Select(m => m.GetTexture("_BaseMap")), Is.All.SameAs(replacement), "A texture change must reach wet faces too.");
+                }
+                finally { Object.DestroyImmediate(replacement); }
+                Assert.That(shore.mesh.GetIndexCount(3), Is.EqualTo(6), "Only the pond floor is submerged stone.");
+                Assert.That(Enumerable.Range(0, 4).Sum(i => (int)shore.mesh.GetIndexCount(i)), Is.EqualTo(indices));
+                var contact = shore.mesh.uv2;
+                Assert.That(shore.mesh.GetTriangles(3).All(i => contact[i].y > 0f), Is.True);
+                Assert.That(shore.mesh.GetTriangles(0).Any(i => contact[i].y > 0f), Is.False);
+
+                world.SetBlock(pond, BlockRegistry.Air);
+                renderer.RebuildDirty();
+                Assert.That(Terrain().materials.Any(Wet), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(source);
+                Object.DestroyImmediate(atlas);
+            }
+
+            // The attribute and interpolator must compile out, not just branch away.
+            string shader = File.ReadAllText(VoxelShaderPath);
+            Assert.That(shader, Does.Contain("#pragma multi_compile_local _ _BLOCKIVERSE_SUBMERGED"));
+            foreach (string cost in new[] { "float2 waterContact : TEXCOORD1;", "half4 mediumFog : TEXCOORD5;", "output.mediumFog.a = -1.0h;", "if (input.mediumFog.a >= 0.0h)" })
+            {
+                int at = shader.IndexOf(cost, System.StringComparison.Ordinal);
+                Assert.That(at, Is.GreaterThan(0), cost);
+                int guard = shader.LastIndexOf("#", at, System.StringComparison.Ordinal);
+                Assert.That(shader.Substring(guard, at - guard), Does.Contain("defined(_BLOCKIVERSE_SUBMERGED)"), cost);
+            }
+        }
+
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        public void RainInheritsWaterTintAndDiminishesWithLightAndShelter(FluidFamily family)
+        {
+            var day = WorldMediumSample.Daylight;
+            var night = new WorldMediumSample(LightingCycleEvaluator.Evaluate(.75f), .7f);
+            Color sun = day.SurfaceTint(family, 1f, true);
+            Color shade = day.SurfaceTint(family, .25f, true);
+            Color moon = night.SurfaceTint(family, 1f, true);
+            Color wake = day.SurfaceTint(family, 1f, false);
+            Assert.That(sun.a, Is.InRange(.5f, .52f));
+            Assert.That(wake.a, Is.GreaterThan(sun.a));
+            Assert.That(shade.grayscale, Is.LessThan(.5f * sun.grayscale));
+            Assert.That(moon.grayscale, Is.InRange(.05f, .5f * sun.grayscale));
+            Assert.That(moon.a, Is.EqualTo(sun.a));
+            if (family == FluidFamily.Brine)
+                Assert.That(sun.g, Is.EqualTo(sun.b).Within(.01f));
+            else
+                Assert.That(sun.g, Is.LessThan(sun.b));
+        }
+
+        [Test]
+        public void NighttimeDiffuseFloorIsLimitedToExposedTerrain()
+        {
+            var night = new WorldMediumSample(LightingCycleEvaluator.Evaluate(.75f, 0), .6f);
+            var dusk = new WorldMediumSample(LightingCycleEvaluator.Evaluate(.5f, 0), .6f);
+            Assert.That(WorldMediumSample.Daylight.DiffuseFloor, Is.EqualTo(Vector3.zero));
+            Assert.That(night.DiffuseFloor.y, Is.InRange(.03f, .04f));
+            Assert.That(dusk.DiffuseFloor.y, Is.EqualTo(night.DiffuseFloor.y).Within(.001f));
+            Assert.That(night.WaterColor(FluidFamily.Brine).b,
+                Is.LessThan(WorldMediumSample.Daylight.WaterColor(FluidFamily.Brine).b));
+            Assert.That(night.WaterColor(FluidFamily.Emberflow),
+                Is.EqualTo(WorldMediumSample.Daylight.WaterColor(FluidFamily.Emberflow)));
+            var shader = File.ReadAllText(VoxelShaderPath);
+            var surface = File.ReadAllText("Assets/Blockiverse/Shaders/BlockiverseSurfaceLighting.hlsl");
+            StringAssert.Contains("max(SampleSH(normalWS), floorLight)", surface);
+            StringAssert.Contains("SurfaceAmbient(normalWS) * bakedSky", shader);
+            StringAssert.Contains("GetCameraPositionWS() - positionInputs.positionWS", shader);
+            StringAssert.Contains("waterT * airT", shader);
+        }
+
+        [Test]
+        public void RemovingTheSurfaceInvalidatesSubmergedFacesAcrossChunks()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 32, 16), 16, 6401);
+            for (int y = 9; y <= 19; ++y)
+                world.SetBlock(new BlockPosition(5, y, 5), BlockRegistry.Brine);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, BlockRegistry.Default));
+            world.SetBlock(new BlockPosition(5, 19, 5), BlockRegistry.Air);
+            Assert.That(queue.DrainDirtyChunks(), Has.Member(new ChunkCoordinate(0, 0, 0)));
+            queue.Detach();
+        }
+
         [Test]
         public void OnlyTopFaceQuadsCarryTheSurfaceMask()
         {
@@ -129,10 +324,8 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void PlacingASolidBlockOnALakeLeavesEveryFluidVertexOnTheVoxelGrid()
         {
-            // Two same-family water cells, one capped by a placed block. The capped cell keeps its
-            // full height and emits no top face; the open one is masked. Nothing moves on the CPU
-            // at all -- the dip is purely a shader displacement -- so no slit can open around a
-            // block placed on the water surface.
+            // Two same-family water cells. The common rim stays against the
+            // underside of the solid while the exposed edge can still dip.
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 15);
             world.SetBlock(new BlockPosition(4, 2, 4), BlockRegistry.Freshwater, trackChange: false);
@@ -150,8 +343,112 @@ namespace Blockiverse.Tests.EditMode
 
             List<Vector2> masked = MaskedQuadData(fluid, topPlaneY: 3.0f).ToList();
 
-            Assert.That(masked.Count, Is.EqualTo(4),
-                "Exactly one of the two cells has open sky, so exactly one masked top quad exists.");
+            Assert.That(masked.Count, Is.EqualTo(2));
+            for (int i = 0; i < fluid.Vertices.Count; i++)
+                if (fluid.FluidVertexData[i].x > 0)
+                    Assert.That(fluid.Vertices[i].x, Is.EqualTo(4f), "Only the open edge can dip.");
+        }
+
+        [TestCase(false, 0)]
+        [TestCase(true, 0)]
+        [TestCase(false, 1)]
+        [TestCase(true, 2)]
+        public void BothSidesOfMixedWaterContactEmitOnlyTheExposedStep(bool reverse, int step)
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
+            var left = reverse ? FluidFamily.Brine : FluidFamily.Freshwater;
+            var right = reverse ? FluidFamily.Freshwater : FluidFamily.Brine;
+            for (int y = 1; y <= 3 + step; y++)
+            {
+                if (y <= 3) world.SetBlock(new BlockPosition(15, y, 4), FluidBlocks.SourceOf(left));
+                world.SetBlock(new BlockPosition(16, y, 4), FluidBlocks.SourceOf(right));
+            }
+            float exposed = 0;
+            int moving = 0;
+            foreach (int cx in reverse ? new[] { 1, 0 } : new[] { 0, 1 })
+            {
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(cx, 0, 0), out var mesh);
+                var family = cx == 0 ? left : right;
+                for (int i = 0; i < mesh.Vertices.Count; ++i)
+                {
+                    var point = mesh.Vertices[i];
+                    Assert.That(mesh.FluidVertexData[i].y, Is.EqualTo((float)family));
+                    if (point.x == 16 && point.y == 4 && mesh.FluidVertexData[i].x > 0) moving++;
+                }
+                for (int i = 0; i < mesh.Triangles.Count; i += 3)
+                {
+                    var a = mesh.Vertices[mesh.Triangles[i]];
+                    var b = mesh.Vertices[mesh.Triangles[i + 1]];
+                    var c = mesh.Vertices[mesh.Triangles[i + 2]];
+                    if (a.x != 16 || b.x != 16 || c.x != 16) continue;
+                    Assert.That(Mathf.Min(a.y, b.y, c.y), Is.GreaterThanOrEqualTo(4f));
+                    exposed += Vector3.Cross(b - a, c - a).magnitude * .5f;
+                }
+            }
+            Assert.That(exposed, Is.EqualTo((float)step));
+            Assert.That(moving, Is.EqualTo(4), "Two paired corners share wave displacement across the join.");
+        }
+
+        [Test]
+        public void MixedShallowFlowsMeetAtTheirTallerNormalizedHeightWithoutCreatingASource()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
+            var left = new BlockPosition(15, 2, 4);
+            var right = new BlockPosition(16, 2, 4);
+            world.SetBlock(left, BlockRegistry.FreshwaterFlow);
+            world.SetBlock(right, BlockRegistry.BrineFlow);
+            world.BindFlowLevels(new Dictionary<BlockPosition, int> { [left] = 2, [right] = 2 });
+            float seam = 2f + 2.5f / (FluidBlocks.FlowDistance(FluidFamily.Brine) + .5f);
+            Assert.That(FluidSurface.WorldY(world, left, 16f, 4.5f), Is.EqualTo(seam).Within(.00001f));
+            Assert.That(FluidSurface.WorldY(world, right, 16f, 4.5f), Is.EqualTo(seam).Within(.00001f));
+            foreach (int x in new[] { 0, 1 })
+            {
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(x, 0, 0), out var mesh);
+                Assert.That(mesh.FaceCount, Is.EqualTo(5));
+                Assert.That(mesh.Vertices.Where(p => p.x == 16 && p.y > 2)
+                    .All(p => Mathf.Abs(p.y - seam) < .00001f), Is.True);
+            }
+        }
+
+        [Test]
+        public void DeckEditRebuildsTheCrossChunkContactAndReleasesItsWaveMask()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 32, 16), 16, 6401);
+            var deck = new BlockPosition(16, 16, 4);
+            world.SetBlock(new BlockPosition(15, 15, 4), BlockRegistry.Freshwater);
+            world.SetBlock(new BlockPosition(16, 15, 4), BlockRegistry.Brine);
+            var registry = BlockRegistry.Default;
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, registry));
+            foreach (var block in new[] { BlockRegistry.WorkPlank, BlockRegistry.Air })
+            {
+                world.SetBlock(deck, block);
+                var updates = queue.DrainDirtyChunks();
+                var open = new ChunkCoordinate(0, 0, 0);
+                Assert.That(updates, Does.Contain(open));
+                Assert.That(updates, Does.Contain(new ChunkCoordinate(1, 0, 0)));
+                ChunkMeshBuilder.Build(world, registry, open, out var mesh);
+                Assert.That(MaskedQuadData(mesh, 16f).Count(), Is.EqualTo(block == BlockRegistry.Air ? 4 : 2));
+                Assert.That(world.GetBlock(new BlockPosition(16, 15, 4)), Is.EqualTo(BlockRegistry.Brine));
+            }
+            queue.Detach();
+        }
+
+        [Test]
+        public void UnloadedWaterNeighborRestoresItsOuterWallUntilTheColumnReturns()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            world.SetBlock(new BlockPosition(0, 4, 7), BlockRegistry.Freshwater);
+            foreach (bool loaded in new[] { false, true, false, true })
+            {
+                if (loaded)
+                {
+                    world.LoadFrontierColumn(-1, 0);
+                    world.SetBlock(new BlockPosition(-1, 4, 7), BlockRegistry.Brine, false);
+                }
+                else if (world.HasFrontier) world.UnloadFrontierColumn(-1, 0);
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, new ChunkCoordinate(0, 0, 0), out var mesh);
+                Assert.That(mesh.FaceCount, Is.EqualTo(loaded ? 5 : 6));
+            }
         }
 
         [Test]
@@ -267,6 +564,7 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(solid.FluidVertexData, Is.Null,
                 "Terrain carries no second UV channel: the water attributes exist only where water does.");
+            Assert.That(solid.WaterContact, Is.Null);
         }
 
         [Test]
@@ -483,8 +781,14 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(fluidRenderer.sharedMaterials[0].renderQueue,
                     Is.LessThan(fluidRenderer.sharedMaterials[1].renderQueue),
                     "Queue order, not array order, is what actually sequences the two draws.");
-                Assert.That(chunkRenderer.sharedMaterials.Length, Is.EqualTo(1),
+                // The bank face beside the water has its own slot. Splitting it out must not draw
+                // any terrain twice, and neither slot may blend like water.
+                Mesh terrain = chunkRenderer.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(chunkRenderer.sharedMaterials.Length, Is.EqualTo(2));
+                Assert.That(terrain.subMeshCount, Is.EqualTo(2));
+                Assert.That(terrain.GetTriangles(0).Intersect(terrain.GetTriangles(1)), Is.Empty,
                     "Terrain is drawn once; only water pays for a second pass.");
+                Assert.That(chunkRenderer.sharedMaterials.Select(m => m.renderQueue), Is.All.LessThan((int)RenderQueue.Transparent));
                 Assert.That(chunkRenderer.sharedMaterial.name, Is.EqualTo(BlockVisualAtlas.BlockMaterialName),
                     "Solid chunks keep the opaque material.");
                 Assert.That(fluidRenderer.sharedMaterial, Is.Not.SameAs(chunkRenderer.sharedMaterial),
@@ -501,8 +805,18 @@ namespace Blockiverse.Tests.EditMode
                     "The fluid mesh must carry the packed water channel in UV1, or the shader reads zeros and water never moves.");
                 Assert.That(fluidMesh.uv2.Any(packed => packed.x > 0.0f), Is.True,
                     "At least one surface vertex must be masked in the uploaded mesh.");
-                Assert.That(chunkMesh.uv2.Length, Is.EqualTo(0),
-                    "Terrain meshes carry no second UV channel; the water attributes exist only where water does.");
+                // Only the turf's +X face touches the adjacent source. Its UV1 encodes the
+                // surface at Y=1 and freshwater, independently of the fluid wave mask.
+                var contact = chunkMesh.uv2;
+                var normals = chunkMesh.normals;
+                Assert.That(contact, Has.Length.EqualTo(chunkMesh.vertexCount));
+                Assert.That(contact.Count(uv => uv.y != 0f), Is.EqualTo(4));
+                for (int i = 0; i < contact.Length; ++i)
+                    Assert.That(contact[i], Is.EqualTo(normals[i].x > .99f ? Vector2.one : Vector2.zero));
+
+                world.SetBlock(new BlockPosition(2, 0, 1), BlockRegistry.Air);
+                renderer.RebuildDirty();
+                Assert.That(chunkMesh.uv2, Is.Empty, "Dry terrain should omit the water channel.");
             }
             finally
             {

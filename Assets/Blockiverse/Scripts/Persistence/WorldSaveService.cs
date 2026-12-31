@@ -45,6 +45,9 @@ namespace Blockiverse.Persistence
         public int SlotCount;
         public int HotbarSlotCount;
         public int SelectedHotbarSlotIndex;
+        public bool HasHandSelection;
+        public int LeftSlot;
+        public int RightSlot;
         public SavedInventorySlot[] Slots;
         public SavedInventorySlot[] SurvivalInventorySnapshot;
     }
@@ -154,12 +157,15 @@ namespace Blockiverse.Persistence
         public int Hunger;
         public int Thirst;
         public int Stamina;
+        public SurvivalVitalsProgress Progress;
     }
 
     // Optional world-sim state saved alongside the core world: full weather-machine position,
-    // player presence/vitals, vegetation/farming simulation queues, and timed-station contents.
+    // player presence/vitals, vegetation queues, and timed-station contents.
     public sealed class WorldSaveExtras
     {
+        public CalendarState Calendar = CalendarState.NewWorld;
+        public string ProfileScope;
         public Npc.NpcSave Population;
         public int WeatherTicksInState;
         public uint WeatherRngState = 1u;
@@ -168,7 +174,6 @@ namespace Blockiverse.Persistence
         public SavedPlayerState PlayerState;            // null = no player presence saved
         public VxlwSaplingProgress[] Saplings;
         public VxlwWildRegrowthMarker[] WildRegrowth;
-        public VxlwBerrybushRegrowth[] BerrybushRegrowth;
         public VxlwStation[] Stations;
         public VxlwGroundItem[] GroundItems;
         public Inventory SharedCrateInventory;
@@ -177,6 +182,11 @@ namespace Blockiverse.Persistence
     [Serializable]
     public sealed class WorldSaveData
     {
+        // The versioned world header encodes these readonly options explicitly.
+        [NonSerialized] public WorldCreationOptions CreationOptions;
+        public string[] StarterRecipients;
+        public CalendarState Calendar;
+        public string ProfileScope;
         public Npc.NpcSave Population;
         public int SchemaVersion;
         public string WorldName;
@@ -206,7 +216,6 @@ namespace Blockiverse.Persistence
         public SavedPlayerState PlayerState;            // null when the save carries none
         public VxlwSaplingProgress[] Saplings;
         public VxlwWildRegrowthMarker[] WildRegrowth;
-        public VxlwBerrybushRegrowth[] BerrybushRegrowth;
         public VxlwStation[] Stations;
         public VxlwGroundItem[] GroundItems;
     }
@@ -244,6 +253,8 @@ namespace Blockiverse.Persistence
             if (world.TerrainRevision != Data.TerrainRevision)
                 throw new InvalidOperationException("World terrain revision differs from the saved edits.");
 
+            world.CreationOptions = Data.CreationOptions;
+            world.RestoreStarterRecipients(Data.StarterRecipients);
             blockRegistry ??= BlockRegistry.Default;
             List<(BlockPosition, BlockId, int)> pendingFrontier = null;
 
@@ -264,6 +275,13 @@ namespace Blockiverse.Persistence
                     // log; the column applies it (and corrects the previous block) when it loads.
                     pendingFrontier ??= new List<(BlockPosition, BlockId, int)>();
                     pendingFrontier.Add((position, def.Id, delta.State));
+                    continue;
+                }
+                if (def.Id == BlockRegistry.Fireplace)
+                {
+                    // Publish the complete state in one event, including a spent
+                    // hearth over an already lit, generated copy.
+                    world.SetBlock(position, def.Id, preserveLoadedBlockChanges, delta.State);
                     continue;
                 }
                 world.SetBlock(position, def.Id, trackChange: preserveLoadedBlockChanges);
@@ -302,7 +320,8 @@ namespace Blockiverse.Persistence
         readonly ItemRegistry itemRegistry;
         readonly Action<string, string> moveRegionDirectory = Directory.Move;
 
-        // FROZEN AT 1 FOR THE WHOLE OF ALPHA. Do not bump this when the save format changes.
+        // FROZEN AT 2 FOR THE REST OF ALPHA. Do not bump this when the save format changes.
+        // The approved Alpha 56 fresh-world reset moved it from 1 to 2, once.
         //
         // The reflex on a format change is to bump, and pre-beta that reflex is wrong: there is
         // nobody whose worlds need preserving, no migration path exists, and Load refuses any
@@ -310,7 +329,7 @@ namespace Blockiverse.Persistence
         // number a record of churn â€” this constant reached 5 that way, across a project that has
         // never shipped and has never migrated a save.
         //
-        // So during alpha, format changes land INSIDE v1: dev saves that no longer parse are
+        // So during alpha, format changes land INSIDE v2: dev saves that no longer parse are
         // recreated, not migrated. Versioning starts moving at beta, when real players have worlds
         // worth keeping and the first migration becomes a requirement rather than a hypothetical.
         //
@@ -318,14 +337,15 @@ namespace Blockiverse.Persistence
         // (BlockiverseNetworkSession.BuildApprovalPayloadFields), so changing it refuses joins
         // across the change. That is the field working as intended, not a side effect to route
         // around.
-        public const int CurrentSchemaVersion = 1;
-        public const string SaveFormatVersion = "1.0.0";
+        public const int CurrentSchemaVersion = 2;
+        const int CurrentPathLayout = 2;
+        public const string SaveFormatVersion = "2.0.0";
         public const float DefaultAutoSaveIntervalSeconds = 300f;
         public const string IncompatibleMap = "This save uses an earlier world layout. Create a new world. Your original save is unchanged.";
 
         static bool SupportedTerrain(VxlwManifest manifest) =>
             manifest.TerrainRevision == TerrainRevision.Original ||
-            (manifest.TerrainRevision == TerrainRevision.SpacedVegetation &&
+            (manifest.TerrainRevision is TerrainRevision.SpacedVegetation or TerrainRevision.GradedSettlements &&
              WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder);
 
         // Settable so a dedicated server can save more often than an in-headset host: an
@@ -355,8 +375,29 @@ namespace Blockiverse.Persistence
         }
 #endif
 
+        // Only values cross the save queue. A busy world can have >10,000 edits
+        // and state-only cells. Keep the capture contiguous and let the writer
+        // translate IDs when it builds the region palettes.
+        internal readonly struct FrozenBlock
+        {
+            public readonly BlockPosition Position;
+            public readonly BlockId Block;
+            public readonly int State;
+
+            public FrozenBlock(BlockPosition position, BlockId block, int state)
+            {
+                if (block == BlockRegistry.Fireplace && !FireplaceFuel.IsValid(state))
+                    throw new InvalidOperationException($"Invalid fireplace fuel at {position}.");
+                Position = position;
+                Block = block;
+                State = state;
+            }
+        }
+
         public sealed class WorldSaveSnapshot
         {
+            readonly string[] canonicalIds;
+
             internal WorldSaveSnapshot(
                 string path,
                 string worldName,
@@ -374,14 +415,16 @@ namespace Blockiverse.Persistence
                 string textureSet,
                 bool hasSpawnPosition,
                 BlockPosition spawnPosition,
-                SavedBlockDelta[] changedBlocks,
+                ReadOnlyMemory<FrozenBlock> changedBlocks,
                 SavedContainer[] containers,
                 WorldSaveExtras extras,
                 VxlwPlayerSave playerSave,
                 VxlwPlayerSave sharedCrateSave,
                 VxlwPlayerSave[] additionalPlayerSaves,
-                int occupiedInventorySlots)
+                int occupiedInventorySlots, WorldCreationOptions options, string[] recipients)
             {
+                Options = options;
+                StarterRecipients = recipients;
                 Path = path;
                 WorldName = worldName;
                 Seed = seed;
@@ -398,7 +441,20 @@ namespace Blockiverse.Persistence
                 TextureSet = textureSet;
                 HasSpawnPosition = hasSpawnPosition;
                 SpawnPosition = spawnPosition;
-                ChangedBlocks = changedBlocks ?? Array.Empty<SavedBlockDelta>();
+                Blocks = changedBlocks;
+                // Snapshot the small registry once. A later registration cannot
+                // change an unknown block's fallback while a save is queued.
+                if (!changedBlocks.IsEmpty)
+                {
+                    var definitions = BlockRegistry.Default.All;
+                    int maxId = 0;
+                    foreach (var definition in definitions)
+                        maxId = Math.Max(maxId, definition.Id.Value);
+                    canonicalIds = new string[maxId + 1];
+                    foreach (var definition in definitions)
+                        canonicalIds[definition.Id.Value] = definition.CanonicalId;
+                }
+                else canonicalIds = Array.Empty<string>();
                 Containers = containers;
                 Extras = extras;
                 PlayerSave = playerSave;
@@ -417,13 +473,37 @@ namespace Blockiverse.Persistence
             public string WeatherState { get; }
             public string GameMode { get; }
             public long WorldTimeTicks { get; }
+            public WorldCreationOptions Options { get; }
+            public string[] StarterRecipients { get; }
             public string Difficulty { get; }
             public string WorldPreset { get; }
             public TerrainRevision TerrainRevision { get; }
             public string TextureSet { get; }
             public bool HasSpawnPosition { get; }
             public BlockPosition SpawnPosition { get; }
-            public SavedBlockDelta[] ChangedBlocks { get; }
+            internal ReadOnlyMemory<FrozenBlock> Blocks { get; }
+            internal string ResolveCanonicalId(BlockId id) =>
+                id.Value < canonicalIds.Length ? canonicalIds[id.Value] ?? "air" : "air";
+
+            // A detached inspection copy. The asynchronous writer never shares
+            // mutable DTOs with a caller inspecting a queued snapshot.
+            public SavedBlockDelta[] ChangedBlocks
+            {
+                get
+                {
+                    var copy = new SavedBlockDelta[Blocks.Length];
+                    int i = 0;
+                    foreach (var block in Blocks.Span)
+                    {
+                        copy[i++] = new SavedBlockDelta
+                        {
+                            X = block.Position.X, Y = block.Position.Y, Z = block.Position.Z,
+                            CanonicalId = ResolveCanonicalId(block.Block), State = block.State
+                        };
+                    }
+                    return copy;
+                }
+            }
             internal SavedContainer[] Containers { get; }
             internal WorldSaveExtras Extras { get; }
             internal VxlwPlayerSave PlayerSave { get; }
@@ -534,6 +614,8 @@ namespace Blockiverse.Persistence
                 throw new ArgumentException("Unsupported world mode and terrain preset.", nameof(request));
             string textureSet = request.TextureSet;
             WorldSaveExtras extras = request.Extras;
+            if (extras != null && !extras.Calendar.IsValid)
+                throw new ArgumentException("Unsupported world calendar.", nameof(request));
             IReadOnlyList<WorldSavePlayerInventory> additionalPlayerInventories = request.AdditionalPlayerInventories;
 
             if (world == null)
@@ -549,7 +631,6 @@ namespace Blockiverse.Persistence
             if (world.ChunkSize > SectionSize)
                 throw new ArgumentException($"World chunk size {world.ChunkSize} exceeds the region section size {SectionSize}.", nameof(world));
 
-            BlockRegistry blockRegistry = BlockRegistry.Default;
             worldName = string.IsNullOrWhiteSpace(worldName) ? "Creative World" : worldName;
             bool hasSpawnPosition = extras != null && extras.HasSpawnPosition;
             BlockPosition spawnPosition = hasSpawnPosition ? extras.SpawnPosition : default;
@@ -576,13 +657,13 @@ namespace Blockiverse.Persistence
                 BlockiverseTextureSelection.NormalizeToken(textureSet),
                 hasSpawnPosition,
                 spawnPosition,
-                BuildChangedBlockDeltas(world, blockRegistry),
+                BuildChangedBlockDeltas(world),
                 CloneContainers(containers),
                 CloneExtras(extras),
                 CreatePlayerSave("local_player", gameMode, inventory, selectedHotbarSlotIndex, survivalSnapshot, extras?.PlayerState),
                 CreateSharedCrateSave(gameMode, extras?.SharedCrateInventory),
                 CreateAdditionalPlayerSaves(gameMode, additionalPlayerInventories),
-                CountOccupiedSlots(inventory));
+                CountOccupiedSlots(inventory), world.CreationOptions, new List<string>(world.StarterRecipients).ToArray());
         }
 
         public void Save(WorldSaveSnapshot snapshot)
@@ -594,14 +675,24 @@ namespace Blockiverse.Persistence
             if (string.IsNullOrWhiteSpace(snapshot.Path))
                 throw new ArgumentException("Save path must be non-empty.", nameof(snapshot));
 
-            lock (SlotGate) PublishGeneration(snapshot);
+            string stage = "recover";
+            try
+            {
+                lock (SlotGate) PublishGeneration(snapshot, ref stage);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Retain the original exception type, error code and stack for the caller.
+                error.Data[FailureStageKey] = stage;
+                throw;
+            }
             string sanitizedPath = SanitizeSavePath(snapshot.Path);
             BlockiverseLog.Info(
                 BlockiverseLogCategory.Persistence,
-                $"Saved world save file={sanitizedPath} world={snapshot.WorldName} schema={CurrentSchemaVersion} dimensions={snapshot.Width}x{snapshot.Height}x{snapshot.Depth} changedBlocks={snapshot.ChangedBlocks.Length} inventorySlots={snapshot.PlayerSave.SlotCount} occupiedInventorySlots={snapshot.OccupiedInventorySlots}");
+                $"Saved world save file={sanitizedPath} world={snapshot.WorldName} schema={CurrentSchemaVersion} dimensions={snapshot.Width}x{snapshot.Height}x{snapshot.Depth} changedBlocks={snapshot.Blocks.Length} inventorySlots={snapshot.PlayerSave.SlotCount} occupiedInventorySlots={snapshot.OccupiedInventorySlots}");
         }
 
-        void WriteGeneration(WorldSaveSnapshot snapshot, string stage, string createdAt)
+        void WriteGeneration(WorldSaveSnapshot snapshot, string stage, string createdAt, string oldScope)
         {
             BlockRegistry blockRegistry = BlockRegistry.Default;
             string blockHash = ComputeBlockRegistryHash(blockRegistry);
@@ -612,10 +703,15 @@ namespace Blockiverse.Persistence
             var manifest = new VxlwManifest
             {
                 SchemaVersion = CurrentSchemaVersion,
+                CreationRules = snapshot.Options.Packed,
+                StarterRecipients = snapshot.StarterRecipients,
                 SaveFormatVersion = SaveFormatVersion,
                 WorldName = snapshot.WorldName,
+                ProfileScope = Guid.TryParseExact(snapshot.Extras?.ProfileScope, "N", out Guid scope) && scope != Guid.Empty
+                    ? scope.ToString("N") : oldScope ?? Guid.NewGuid().ToString("N"),
                 Seed = snapshot.Seed,
                 FrontierLimit = WorldBounds.FrontierLimit,
+                PathLayoutVersion = CurrentPathLayout,
                 Width = snapshot.Width,
                 Height = snapshot.Height,
                 Depth = snapshot.Depth,
@@ -649,6 +745,7 @@ namespace Blockiverse.Persistence
             var environment = new VxlwEnvironment
             {
                 WorldTimeTicks = snapshot.WorldTimeTicks,
+                Calendar = snapshot.Extras?.Calendar ?? CalendarState.NewWorld,
                 WeatherState = snapshot.WeatherState,
                 WeatherTicksInState = snapshot.Extras?.WeatherTicksInState ?? 0,
                 WeatherRngState = snapshot.Extras?.WeatherRngState ?? 1u
@@ -749,6 +846,8 @@ namespace Blockiverse.Persistence
             if (manifest.SchemaVersion != CurrentSchemaVersion)
                 return FailedLoad(path, $"World save schema {manifest.SchemaVersion} is unsupported (expected {CurrentSchemaVersion}).");
 
+            if (!WorldCreationOptions.TryDecode(manifest.CreationRules, out var options))
+                return FailedLoad(path, "Unsupported world creation options.");
             if (!SupportedTerrain(manifest))
                 return FailedLoad(path, $"World terrain revision {(int)manifest.TerrainRevision} is unsupported for this preset.");
 
@@ -791,6 +890,8 @@ namespace Blockiverse.Persistence
                 EnsurePlayerInventoryDefaults(ref sharedCrateInventory);
 
             VxlwEnvironment environment = LoadEnvironmentState(path);
+            if (environment != null && !environment.Calendar.IsValid)
+                return FailedLoad(path, "Unsupported world calendar. Create a new world.");
             SavedContainer[] containers = LoadContainerFile(path);
             VxlwSimulationFile simulation = LoadSimulationFile(path);
             if (manifest.Population == "active" && simulation?.Population == null)
@@ -804,15 +905,19 @@ namespace Blockiverse.Persistence
             {
                 SchemaVersion = CurrentSchemaVersion,
                 WorldName = manifest.WorldName,
+                ProfileScope = ProfileScope(manifest, path),
                 Width = manifest.Width,
                 Height = manifest.Height,
                 Depth = manifest.Depth,
                 ChunkSize = manifest.ChunkSize,
                 Seed = manifest.Seed,
+                CreationOptions = options,
+                StarterRecipients = manifest.StarterRecipients,
                 ChangedBlocks = changedBlocks.ToArray(),
                 PlayerInventory = playerInventory,
                 WeatherState = environment?.WeatherState,
                 WorldTimeTicks = environment?.WorldTimeTicks ?? 0L,
+                Calendar = environment?.Calendar ?? default,
                 WeatherTicksInState = environment?.WeatherTicksInState ?? 0,
                 WeatherRngState = environment?.WeatherRngState ?? 1u,
                 GameMode = !string.IsNullOrEmpty(manifest.GameMode) ? manifest.GameMode : "survival",
@@ -834,7 +939,6 @@ namespace Blockiverse.Persistence
                 PlayerState = playerState,
                 Saplings = simulation?.Saplings,
                 WildRegrowth = simulation?.WildRegrowth,
-                BerrybushRegrowth = simulation?.BerrybushRegrowth,
                 Stations = stations,
                 Population = manifest.Population == "active" ? simulation.Population : null,
                 GroundItems = simulation?.GroundItems
@@ -871,8 +975,9 @@ namespace Blockiverse.Persistence
         {
             var regionMap = new Dictionary<(int rx, int rz), Dictionary<(int cx, int cz), Dictionary<int, List<(int pos, string canonicalId, int state)>>>>();
 
-            foreach (SavedBlockDelta delta in snapshot.ChangedBlocks)
+            foreach (FrozenBlock block in snapshot.Blocks.Span)
             {
+                BlockPosition delta = block.Position;
                 // Floor division: frontier edits (ADR 0013) can sit at negative coordinates.
                 int chunkX = FloorDiv(delta.X, snapshot.ChunkSize);
                 int chunkZ = FloorDiv(delta.Z, snapshot.ChunkSize);
@@ -896,7 +1001,7 @@ namespace Blockiverse.Persistence
                 if (!sectionMap.TryGetValue(sectionY, out var changes))
                     sectionMap[sectionY] = changes = new List<(int, string, int)>();
 
-                changes.Add((pos, delta.CanonicalId, delta.State));
+                changes.Add((pos, snapshot.ResolveCanonicalId(block.Block), block.State));
             }
 
             string regionsDir = Path.Combine(savePath, "dimensions", "main", "regions");
@@ -999,25 +1104,31 @@ namespace Blockiverse.Persistence
                 Directory.Delete(regionsDirBak, recursive: true);
         }
 
-        void MoveRegions(string source, string destination)
+        void MoveRegions(string source, string destination) =>
+            RenameWithRetry(source, destination, true, moveRegionDirectory);
+
+        static void RenameWithRetry(string source, string destination, bool directory, Action<string, string> rename)
         {
-            // Windows can briefly deny a directory rename just after its last file was closed.
-            // Retry only that rename, for up to 31 ms of backoff. A collision or lost source is final.
+            // A Windows handle may linger just after close. Retry only this rename
+            // for up to 31 ms. Never replay a completed move or a whole transaction.
             const int accessDenied = unchecked((int)0x80070005);
             const int sharingViolation = unchecked((int)0x80070020);
             const int lockViolation = unchecked((int)0x80070021);
+            bool CanRetry() => (directory ? Directory.Exists(source) : File.Exists(source)) &&
+                               !Present(destination) && !IsLink(source);
             for (int delay = 1; ; delay *= 2)
             {
                 try
                 {
-                    moveRegionDirectory(source, destination);
+                    rename(source, destination);
                     return;
                 }
                 catch (IOException error) when (delay <= 16 &&
                     error.HResult is accessDenied or sharingViolation or lockViolation &&
-                    Directory.Exists(source) && !Directory.Exists(destination) && !File.Exists(destination))
+                    CanRetry())
                 {
                     System.Threading.Thread.Sleep(delay);
+                    if (!CanRetry()) throw;
                 }
             }
         }
@@ -1121,6 +1232,13 @@ namespace Blockiverse.Persistence
                                 ? section.BlockStates[i]
                                 : BlockState.Default;
 
+                            if (string.Equals(canonicalId, "fireplace", StringComparison.OrdinalIgnoreCase) &&
+                                !FireplaceFuel.IsValid(state))
+                            {
+                                error = $"invalid fireplace fuel at ({worldX}, {worldY}, {worldZ})";
+                                return deltas;
+                            }
+
                             deltas.Add(new SavedBlockDelta
                             {
                                 X = worldX,
@@ -1169,7 +1287,8 @@ namespace Blockiverse.Persistence
                     Health = playerSave.Health,
                     Hunger = playerSave.Hunger,
                     Thirst = playerSave.Thirst,
-                    Stamina = playerSave.Stamina
+                    Stamina = playerSave.Stamina,
+                    Progress = playerSave.Progress
                 };
             }
 
@@ -1178,6 +1297,9 @@ namespace Blockiverse.Persistence
                 SlotCount = playerSave.SlotCount,
                 HotbarSlotCount = playerSave.HotbarSlotCount,
                 SelectedHotbarSlotIndex = playerSave.SelectedHotbarSlotIndex,
+                HasHandSelection = playerSave.HasHandSelection,
+                LeftSlot = playerSave.LeftSlot,
+                RightSlot = playerSave.RightSlot,
                 Slots = playerSave.Slots ?? Array.Empty<SavedInventorySlot>(),
                 SurvivalInventorySnapshot = playerSave.SurvivalInventorySnapshot
             };
@@ -1215,6 +1337,9 @@ namespace Blockiverse.Persistence
                         SlotCount = playerSave.SlotCount,
                         HotbarSlotCount = playerSave.HotbarSlotCount,
                         SelectedHotbarSlotIndex = playerSave.SelectedHotbarSlotIndex,
+                        HasHandSelection = playerSave.HasHandSelection,
+                        LeftSlot = playerSave.LeftSlot,
+                        RightSlot = playerSave.RightSlot,
                         Slots = playerSave.Slots ?? Array.Empty<SavedInventorySlot>(),
                         SurvivalInventorySnapshot = playerSave.SurvivalInventorySnapshot
                     }
@@ -1261,7 +1386,7 @@ namespace Blockiverse.Persistence
             return JsonUtility.FromJson<VxlwEnvironment>(json);
         }
 
-        // Writes the vegetation/farming simulation queues, or deletes the file when there is
+        // Writes the vegetation queues, or deletes the file when there is
         // nothing pending â€” a stale file from a previous save must not resurrect dead queues.
         static void WriteSimulationFile(string dimDir, WorldSaveExtras extras)
         {
@@ -1269,7 +1394,6 @@ namespace Blockiverse.Persistence
             bool hasContent =
                 (extras?.Saplings?.Length ?? 0) > 0 ||
                 (extras?.WildRegrowth?.Length ?? 0) > 0 ||
-                (extras?.BerrybushRegrowth?.Length ?? 0) > 0 ||
                 (extras?.GroundItems?.Length ?? 0) > 0 || extras?.Population != null;
 
             if (!hasContent)
@@ -1284,7 +1408,6 @@ namespace Blockiverse.Persistence
                 SaveFormatVersion = SaveFormatVersion,
                 Saplings = extras.Saplings ?? Array.Empty<VxlwSaplingProgress>(),
                 WildRegrowth = extras.WildRegrowth ?? Array.Empty<VxlwWildRegrowthMarker>(),
-                BerrybushRegrowth = extras.BerrybushRegrowth ?? Array.Empty<VxlwBerrybushRegrowth>(),
                 Population = extras.Population,
                 GroundItems = extras.GroundItems ?? Array.Empty<VxlwGroundItem>()
             });
@@ -1404,6 +1527,9 @@ namespace Blockiverse.Persistence
                 SlotCount = inventory.SlotCount,
                 HotbarSlotCount = inventory.HotbarSlotCount,
                 SelectedHotbarSlotIndex = selectedHotbarSlotIndex,
+                HasHandSelection = inventory.HasHandSelection,
+                LeftSlot = inventory.LeftSlot,
+                RightSlot = inventory.RightSlot,
                 Slots = BuildInventorySlots(inventory, selectedHotbarSlotIndex, capacity),
                 SurvivalInventorySnapshot = survivalSnapshot != null
                     ? BuildInventorySlots(survivalSnapshot, 0, Math.Min(capacity, inventory.SlotCount))
@@ -1417,7 +1543,8 @@ namespace Blockiverse.Persistence
                 Health = playerState?.Health ?? 0,
                 Hunger = playerState?.Hunger ?? 0,
                 Thirst = playerState?.Thirst ?? 0,
-                Stamina = playerState?.Stamina ?? 0
+                Stamina = playerState?.Stamina ?? 0,
+                Progress = playerState?.Progress ?? default
             };
         }
 
@@ -1483,26 +1610,32 @@ namespace Blockiverse.Persistence
 
         // â”€â”€ Shared helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-        static SavedBlockDelta[] BuildChangedBlockDeltas(VoxelWorld world, BlockRegistry blockRegistry)
+        // Installed charge belongs exclusively to block state. Inventory and
+        // ground drops may only represent empty masonry.
+        static bool ValidMasonry(ItemId item, int durability, string content) =>
+            item != ItemId.Fireplace && item != ItemId.Chimney ||
+            durability == 0 && string.IsNullOrEmpty(content);
+
+        static ReadOnlyMemory<FrozenBlock> BuildChangedBlockDeltas(VoxelWorld world)
         {
-            var deltas = new List<SavedBlockDelta>(world.GetChangedBlocks().Count);
-            foreach (BlockChange change in world.SnapshotChanges())
+            // SnapshotChanges also includes state-only cells (e.g. restored
+            // leaves). The sum bounds the union, so no growth or trimming copy
+            // is needed. Never pool a buffer still owned by a pending write.
+            int stateCount = world.BlockStates.Count;
+            int capacity = checked(world.GetChangedBlocks().Count + stateCount);
+            if (capacity == 0)
+                return ReadOnlyMemory<FrozenBlock>.Empty;
+            var deltas = new FrozenBlock[capacity];
+            int count = 0;
+            foreach (BlockChange change in world.GetChangedBlocks())
             {
-                string canonicalId = blockRegistry.TryGet(change.NewBlock, out BlockDefinition def)
-                    ? def.CanonicalId
-                    : "air";
-
-                deltas.Add(new SavedBlockDelta
-                {
-                    X = change.Position.X,
-                    Y = change.Position.Y,
-                    Z = change.Position.Z,
-                    CanonicalId = canonicalId,
-                    State = world.GetBlockState(change.Position)
-                });
+                int state = stateCount == 0 ? BlockState.Default : world.GetBlockState(change.Position);
+                deltas[count++] = new FrozenBlock(change.Position, change.NewBlock, state);
             }
-
-            return deltas.ToArray();
+            if (stateCount > 0)
+                foreach (var cell in world.SnapshotStateOnlyCells())
+                    deltas[count++] = new FrozenBlock(cell.Position, cell.Block, cell.State);
+            return new ReadOnlyMemory<FrozenBlock>(deltas, 0, count);
         }
 
         static SavedContainer[] CloneContainers(IReadOnlyList<SavedContainer> containers)
@@ -1536,6 +1669,8 @@ namespace Blockiverse.Persistence
 
             return new WorldSaveExtras
             {
+                Calendar = extras.Calendar,
+                ProfileScope = extras.ProfileScope,
                 WeatherTicksInState = extras.WeatherTicksInState,
                 WeatherRngState = extras.WeatherRngState,
                 HasSpawnPosition = extras.HasSpawnPosition,
@@ -1543,7 +1678,6 @@ namespace Blockiverse.Persistence
                 PlayerState = ClonePlayerState(extras.PlayerState),
                 Saplings = CloneSaplings(extras.Saplings),
                 WildRegrowth = CloneWildRegrowth(extras.WildRegrowth),
-                BerrybushRegrowth = CloneBerrybushRegrowth(extras.BerrybushRegrowth),
                 Stations = CloneStations(extras.Stations),
                 Population = extras.Population?.Copy(),
                 GroundItems = CloneGroundItems(extras.GroundItems),
@@ -1618,30 +1752,6 @@ namespace Blockiverse.Persistence
             return clone;
         }
 
-        static VxlwBerrybushRegrowth[] CloneBerrybushRegrowth(VxlwBerrybushRegrowth[] regrowth)
-        {
-            if (regrowth == null)
-                return null;
-
-            var clone = new VxlwBerrybushRegrowth[regrowth.Length];
-            for (int i = 0; i < regrowth.Length; i++)
-            {
-                VxlwBerrybushRegrowth marker = regrowth[i];
-                if (marker == null)
-                    continue;
-
-                clone[i] = new VxlwBerrybushRegrowth
-                {
-                    X = marker.X,
-                    Y = marker.Y,
-                    Z = marker.Z,
-                    AccumulatedTicks = marker.AccumulatedTicks
-                };
-            }
-
-            return clone;
-        }
-
         void ValidateGroundItems(VxlwGroundItem[] items, int width, int height, int depth, long worldTick)
         {
             if (worldTick < 0 || worldTick > long.MaxValue - GroundItemStore.DespawnTicks)
@@ -1652,7 +1762,8 @@ namespace Blockiverse.Persistence
                 throw new IOException("Too many dropped items.");
             foreach (VxlwGroundItem item in items)
             {
-                if (item == null || !(item.Y >= 0 && item.Y < height &&
+                // Converting NaN to int gives 0 on ARM, which would pass the bounds check.
+                if (item == null || !float.IsFinite(item.X) || !float.IsFinite(item.Z) || !(item.Y >= 0 && item.Y < height &&
                     new WorldBounds(width, height, depth).WithinLimit((int)Math.Floor(item.X), (int)Math.Floor(item.Z))) ||
                     item.RemainingTicks <= 0 ||
                     item.RemainingTicks > GroundItemStore.DespawnTicks || item.ProtectionTicks < 0 ||
@@ -1663,7 +1774,8 @@ namespace Blockiverse.Persistence
                 if (stack == null || string.IsNullOrWhiteSpace(stack.CanonicalId) ||
                     !itemRegistry.TryGet(new ItemId(stack.CanonicalId), out ItemDefinition definition) ||
                     stack.Count <= 0 || stack.Count > definition.MaxStackSize || stack.Durability < 0 ||
-                    !ItemId.IsValidContentId(stack.ContentId))
+                    !ItemId.IsValidContentId(stack.ContentId) ||
+                    !ValidMasonry(definition.Id, stack.Durability, stack.ContentId))
                     throw new IOException("Invalid dropped item stack.");
             }
         }
@@ -1745,7 +1857,8 @@ namespace Blockiverse.Persistence
                 Health = playerState.Health,
                 Hunger = playerState.Hunger,
                 Thirst = playerState.Thirst,
-                Stamina = playerState.Stamina
+                Stamina = playerState.Stamina,
+                Progress = playerState.Progress
             };
         }
 
@@ -1816,7 +1929,8 @@ namespace Blockiverse.Persistence
                 if (!itemRegistry.TryGet(stack.ItemId, out ItemDefinition definition))
                     throw new InvalidOperationException($"Inventory item is not registered: {stack.ItemId}.");
 
-                if (!ItemId.IsValidContentId(stack.ContentId.Value) || stack.Durability < 0)
+                if (!ItemId.IsValidContentId(stack.ContentId.Value) || stack.Durability < 0 ||
+                    !ValidMasonry(stack.ItemId, stack.Durability, stack.ContentId.Value))
                     throw new InvalidOperationException("Inventory item metadata is invalid.");
                 if (stack.Count > definition.MaxStackSize)
                     throw new InvalidOperationException($"Inventory stack count {stack.Count} exceeds max stack size {definition.MaxStackSize} for {stack.ItemId}.");
@@ -1949,6 +2063,8 @@ namespace Blockiverse.Persistence
                 inventory.SetSlot(slot.SlotIndex, stack);
             }
 
+            if (savedInventory.HasHandSelection)
+                inventory.RestoreHands(savedInventory.LeftSlot, savedInventory.RightSlot);
             return inventory;
         }
 
@@ -1981,6 +2097,7 @@ namespace Blockiverse.Persistence
 
                 var itemId = new ItemId(slot.CanonicalId);
                 if (!itemRegistry.TryGet(itemId, out ItemDefinition definition)) { error = $"player inventory item id is not registered: {slot.CanonicalId}"; return false; }
+                if (!ValidMasonry(itemId, slot.Durability, slot.ContentId)) { error = "player inventory masonry must be empty"; return false; }
                 if (slot.Count > definition.MaxStackSize) { error = "player inventory stack count exceeds item max stack size"; return false; }
             }
 
@@ -2001,6 +2118,7 @@ namespace Blockiverse.Persistence
 
                     var snapshotItemId = new ItemId(slot.CanonicalId);
                     if (!itemRegistry.TryGet(snapshotItemId, out ItemDefinition snapshotDefinition)) { error = $"survival snapshot item id is not registered: {slot.CanonicalId}"; return false; }
+                    if (!ValidMasonry(snapshotItemId, slot.Durability, slot.ContentId)) { error = "survival snapshot masonry must be empty"; return false; }
                     if (slot.Count > snapshotDefinition.MaxStackSize) { error = "survival snapshot stack count exceeds item max stack size"; return false; }
                 }
             }
@@ -2044,22 +2162,42 @@ namespace Blockiverse.Persistence
         }
 
         static bool RequiresFreshWorld(VxlwManifest manifest) =>
+            !WorldCreationOptions.TryDecode(manifest.CreationRules, out _) ||
             (manifest.Population != "active" && manifest.Population != "empty") ||
             !WorldPresetIds.Supports(manifest.WorldPreset, string.IsNullOrEmpty(manifest.GameMode) ? "survival" : manifest.GameMode) ||
+            // Regions hold only edits, and the current generation rules no longer
+            // reproduce the terrain that revisions 0 and 1 were edited against.
             (WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder &&
-             manifest.FrontierLimit != WorldBounds.FrontierLimit) ||
+             (manifest.TerrainRevision != TerrainRevision.GradedSettlements ||
+              manifest.FrontierLimit != WorldBounds.FrontierLimit || manifest.PathLayoutVersion != CurrentPathLayout)) ||
             (manifest.Population == "active" && manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint);
 
-        static string GetExistingCreatedAtUtc(string dirPath)
+        // Existing worlds have no random scope. Use the stable creation instant
+        // and world attributes until the next normal save records this value.
+        // Never repair files while listing or loading.
+        static string ProfileScope(VxlwManifest manifest, string path)
         {
+            if (Guid.TryParseExact(manifest.ProfileScope, "N", out var scope) && scope != Guid.Empty)
+                return scope.ToString("N");
+            if (!DateTime.TryParse(manifest.CreatedAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind,
+                    out var created))
+                created = Directory.GetCreationTimeUtc(path);
+            return new Guid(manifest.Seed, (short)manifest.Width, (short)manifest.Depth,
+                BitConverter.GetBytes(created.ToUniversalTime().Ticks)).ToString("N");
+        }
+
+        static string GetExistingCreatedAtUtc(string dirPath, TerrainRevision revision, out string oldScope)
+        {
+            oldScope = null;
             string manifestPath = Path.Combine(dirPath, "manifest.json");
             if (!File.Exists(manifestPath))
                 return null;
             RejectLink(manifestPath);
             VxlwManifest existing = JsonUtility.FromJson<VxlwManifest>(ReadSmallJson(manifestPath));
             if (existing == null || existing.SchemaVersion != CurrentSchemaVersion ||
-                !SupportedTerrain(existing) || RequiresFreshWorld(existing))
+                existing.TerrainRevision != revision || !SupportedTerrain(existing) || RequiresFreshWorld(existing))
                 throw new IOException(IncompatibleMap);
+            oldScope = ProfileScope(existing, dirPath);
             return string.IsNullOrWhiteSpace(existing.CreatedAtUtc) ? null : existing.CreatedAtUtc;
         }
 

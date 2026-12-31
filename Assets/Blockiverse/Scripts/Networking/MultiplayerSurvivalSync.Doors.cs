@@ -49,6 +49,8 @@ namespace Blockiverse.Networking
                 SendCommandFailure(clientId, denied, sendResponse);
                 return denied;
             }
+            // A successful manual toggle supersedes a resident's delayed close.
+            population?.PlayerToggledDoor(Furniture.Anchor(position, block));
             var result = SurvivalCommandResult.Accept(kind, requestId);
             SendCommandResult(clientId, result, sendResponse);
             return LastCommandResult = result;

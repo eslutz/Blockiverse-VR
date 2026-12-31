@@ -49,17 +49,69 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         [TestCase(0.85f)]
         [TestCase(1f)]
         [TestCase(1.35f)]
-        public void WristHasOnePassiveBandAndThirteenTargetsAtEveryScale(float scale)
+        public void WristKeepsStatusPassiveAndPinActionsSeparateFromLaunchersAtEveryScale(float scale)
         {
             var sheet = Screen<HotbarStripController>();
             var layout = Layout<HotbarStripController>();
             Assert.That(layout.PlacementProfile, Is.EqualTo(UiToolkitPlacementProfile.Wrist));
             Assert.That(layout.WidthPixels * scale / 1000f, Is.EqualTo(WristLauncher.Width * scale).Within(.001f));
             Assert.That(layout.HeightPixels * scale / 1000f, Is.EqualTo(WristLauncher.Height * scale).Within(.001f));
-            Assert.That(sheet.Root.Q("bv-vitals").Query<Button>().ToList(), Is.Empty);
-            Assert.That(sheet.Root.Q("bv-wrist").Query<Button>().ToList().Count, Is.EqualTo(3));
-            Assert.That(sheet.Root.Query(className: "hb-slot").ToList().Count, Is.EqualTo(10));
+            var wrist = sheet.Root.Q("bv-wrist");
+            var status = wrist.Q("bv-status-band");
+            Assert.That(status.pickingMode, Is.EqualTo(PickingMode.Ignore));
+            Assert.That(status.Query<Button>().ToList(), Is.EqualTo(new[] { status.Q<Button>("bv-temperature") }),
+                "The unit selector is the only interactive control in the status band.");
+            Assert.That(status.Q("bv-vitals").pickingMode, Is.EqualTo(PickingMode.Ignore));
+            Assert.That(status.Q("bv-pin").pickingMode, Is.EqualTo(PickingMode.Ignore));
+            var tiles = wrist.Q("bv-tiles");
+            Assert.That(tiles.Query<Button>(className: "hb-tile").ToList().ConvertAll(b => b.name),
+                Is.EquivalentTo(new[] { "bv-tile-0", "bv-tile-1", "bv-tile-2", "bv-pins-show" }));
+            var details = tiles.Q("bv-pins-panel");
+            Assert.That(details.Q<Button>("bv-pins-back"), Is.Not.Null);
+            Assert.That(details.Q<ListView>("bv-pins-list").selectionType, Is.EqualTo(SelectionType.None));
+            Assert.That(wrist.ClassListContains("hb-has-pins"), Is.False);
+            Assert.That(wrist.ClassListContains("hb-pins-open"), Is.False);
+            var slots = wrist.Q("bv-hotbar-strip").Query(className: "hb-slot").ToList();
+            Assert.That(slots.Count, Is.EqualTo(10));
+            for (int index = 0; index < slots.Count; index++)
+            {
+                Assert.That(slots[index].name, Is.EqualTo("bv-hotbar-slot-" + index));
+                Assert.That(slots[index].pickingMode, Is.EqualTo(PickingMode.Position));
+            }
             Assert.That(sheet.IsWristMenuOpen, Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WristSeparatesDaylightFromLocalPrecipitationAndFog(bool dark)
+        {
+            var menu = Screen<HotbarStripController>();
+            menu.Root.EnableInClassList("journal-dark", dark);
+            var phase = menu.Root.Q<Label>("bv-day-phase");
+            var weather = menu.Root.Q<Label>("bv-local-weather");
+            var local = new EnvironmentState { Weather = WeatherState.LightRain, Precipitation = PrecipitationKind.Snow };
+            menu.SetReading(9600, .25f, "meadow", local);
+            Assert.That(phase.text, Is.EqualTo("Daytime"));
+            Assert.That(weather.text, Is.EqualTo("Light Snow"));
+            var temperature = menu.Root.Q<Button>("bv-temperature");
+            local.Temperature = 30f;
+            menu.SetReading(9600, .25f, "meadow", local);
+            Assert.That(temperature.text, Does.EndWith("Hot"));
+            local.Temperature = -10f;
+            menu.SetReading(9600, .25f, "meadow", local);
+            Assert.That(temperature.text, Does.EndWith("Cold"));
+            local.Temperature = 20f;
+            local.Precipitation = PrecipitationKind.Rain;
+            menu.SetReading(9600, .25f, "meadow", local);
+            Assert.That(phase.text, Is.EqualTo("Daytime"));
+            Assert.That(weather.text, Is.EqualTo("Light Rain"));
+            menu.SetReading(24000, .55f, "meadow", local);
+            Assert.That(phase.text, Is.EqualTo("Night"));
+            Assert.That(weather.text, Is.EqualTo("Light Rain"));
+            menu.SetReading(24000, .55f, "meadow", new EnvironmentState { Weather = WeatherState.Fog });
+            Assert.That(phase.text, Is.EqualTo("Night"));
+            Assert.That(weather.text, Is.EqualTo("Fog"));
+            Assert.That(menu.Root.ClassListContains("journal-dark"), Is.EqualTo(dark));
         }
 
         [Test]
@@ -82,7 +134,7 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         }
 
         [Test]
-        public void OnePassivePinTracksTheLocalStackAndOnlyClearsOnAcceptedCraft()
+        public void IndependentPinsTrackLocalStacksAcrossFailedAndSuccessfulCrafts()
         {
             MultiplayerSurvivalSync sync = Create<MultiplayerSurvivalSync>();
             sync.Configure(null, null, null);
@@ -91,7 +143,7 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             crafting.Bind(CraftingRecipeBook.Default, sync.LocalInventory);
             string Summary()
             {
-                Assert.That(CraftingRecipeBook.Default.TryGetByOutput(sync.RecipePin.PinnedOutputId, out var recipe), Is.True);
+                Assert.That(CraftingRecipeBook.Default.TryGetByOutput(sync.RecipePin.Outputs[0], out var recipe), Is.True);
                 return HotbarStripController.PinSummary(sync.LocalInventory, recipe, ItemRegistry.Default);
             }
 
@@ -103,16 +155,45 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Assert.That(sync.RecipePin.HasPin, Is.True);
 
             crafting.TogglePin(ItemId.Glowwick);
-            Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.Glowwick));
+            Assert.That(sync.RecipePin.Contains(ItemId.Glowwick), Is.True);
             Assert.That(Summary(), Is.Not.Empty);
-            crafting.TogglePin(ItemId.WorkPlank);
+            Assert.That(sync.RecipePin.Outputs.Count, Is.EqualTo(2));
             sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
             crafting.Refresh();
             Assert.That(Summary(), Is.EqualTo(UiText.Get("ui.wrist.ready")));
             Assert.That(crafting.CanCraft(ItemId.WorkPlank), Is.True);
             Assert.That(crafting.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.True);
             Assert.That(sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(6));
-            Assert.That(sync.RecipePin.HasPin, Is.False);
+            Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.WorkPlank, ItemId.Glowwick }));
+            crafting.TogglePin(ItemId.WorkPlank);
+            Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.Glowwick }));
+        }
+
+        [Test]
+        public void CraftAndPinsExplainFuelBusyOutputAndStationWithoutProcessing()
+        {
+            var items = ItemRegistry.Default;
+            var pack = new Inventory(items, 1, 1);
+            var book = CraftingRecipeBook.Default;
+            var kiln = new SmeltingStationModel(CraftingStation.ClayKiln, 2);
+            string Summary(ItemId output)
+                => HotbarStripController.PinSummary(pack, book.GetByOutput(output), items, CraftingStation.ClayKiln, kiln);
+            pack.SetSlot(0, new ItemStack(ItemId.ClayLump, 2));
+            Assert.That(HotbarStripController.PinSummary(pack, book.GetByOutput(ItemId.FiredBrick), items),
+                Is.EqualTo(BlockiverseLocalization.DisplayName(CraftingStation.ClayKiln)));
+            pack.SetSlot(0, ItemStack.Empty);
+            kiln.SetInput(0, new ItemStack(ItemId.ClayLump, 2));
+            Assert.That(Summary(ItemId.FiredBrick), Does.Contain(items.Get(ItemId.Embercoal).Name));
+            kiln.SetFuel(new ItemStack(ItemId.Embercoal, 2));
+            Assert.That(Summary(ItemId.FiredBrick), Is.EqualTo(UiText.Get("ui.craft.start")));
+            Assert.That(kiln.IsActive, Is.False);
+            Assert.That(kiln.TryChoose(ItemId.FiredBrick), Is.True);
+            Assert.That(Summary(ItemId.FiredBrick), Is.EqualTo(UiText.Get("ui.common.active")));
+            Assert.That(Summary(ItemId.GlassShard), Is.EqualTo(UiText.Get("ui.craft.processing")));
+            kiln.Tick(book.GetByOutput(ItemId.FiredBrick).TimeTicks);
+            Assert.That(Summary(ItemId.FiredBrick), Is.EqualTo(UiText.Get("ui.journal.output_ready")));
+            Assert.That(Summary(ItemId.GlassShard), Is.EqualTo(UiText.Get("ui.craft.output")));
+            Assert.That(kiln.Output.Count, Is.EqualTo(1));
         }
 
         [Test]
@@ -128,6 +209,8 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Assert.That(CraftingService.Preview(inventory, recipe, CraftingStation.None).FailureReason,
                 Is.EqualTo(CraftingFailureReason.OutputBlocked));
             Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(3));
+            Assert.That(HotbarStripController.PinSummary(inventory, recipe, ItemRegistry.Default),
+                Is.EqualTo(UiText.Get("ui.craft.output")));
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 2));
             Assert.That(CraftingService.Preview(inventory, recipe, CraftingStation.None).Succeeded, Is.True);
             Assert.That(inventory.GetSlot(0).ItemId, Is.EqualTo(ItemId.BranchwoodLog));

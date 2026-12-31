@@ -34,6 +34,7 @@ namespace Blockiverse.Networking
         readonly Dictionary<ulong, StorageVisit<Inventory>> containerObservers = new();
         readonly List<ulong> staleObservers = new();
         StorageVisit<Inventory> localContainer;
+        ulong hostContainerRevision, hostSharedRevision;
 
         public BlockId? OpenContainerBlock => localContainer.Model != null && HasContainerBlock(localContainer.Position)
             ? worldManager.World.GetBlock(localContainer.Position) : null;
@@ -68,13 +69,17 @@ namespace Blockiverse.Networking
             if (chunkAuthoritySync != null && !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
                 return LastCommandResult = SurvivalCommandResult.Reject(kind, SurvivalCommandFailureReason.AwaitingHostWorldSnapshot);
 
+            ulong revision = hostContainerRevision;
             uint requestId = AllocateCommandRequestId();
             sent = SendCommandRequest(kind, requestId, (ref FastBufferWriter writer) =>
             {
                 SurvivalSyncWireCodec.WriteBlockPosition(ref writer, position);
                 writer.WriteValueSafe(visit);
                 if (kind is SurvivalCommandKind.ContainerDeposit or SurvivalCommandKind.ContainerWithdraw)
+                {
+                    writer.WriteValueSafe(revision);
                     SurvivalSyncWireCodec.WriteExpectedSlot(ref writer, slot, expected);
+                }
             }, position);
             return sent ? LastCommandResult = SurvivalCommandResult.RequestSent(kind, requestId)
                 : RejectPendingCommandLimit(kind, requestId);
@@ -82,7 +87,7 @@ namespace Blockiverse.Networking
 
         SurvivalCommandResult ProcessContainerCommand(
             ulong client, uint request, SurvivalCommandKind kind, BlockPosition position, uint visit,
-            int slot, ItemStack expected, bool remote)
+            int slot, ItemStack expected, bool remote, ulong revision = 0, HandSelection selection = default)
         {
             if (TryRejectCommand(client, request, kind, remote, out var denied, position))
                 return denied;
@@ -130,8 +135,7 @@ namespace Blockiverse.Networking
             if (deposit && block == BlockRegistry.ToolRack &&
                 (!ResolveItemRegistry().TryGet(expected.ItemId, out ItemDefinition item) || item.Kind != ItemKind.Tool))
                 return Fail(SurvivalCommandFailureReason.InvalidTransfer);
-            SurvivalCommandFailureReason failure = InventoryTransfer.Move(ResolveItemRegistry(),
-                GetInventory(client), current.Model, deposit, slot, expected);
+            var failure = TransferStack(client, current.Model, deposit, slot, expected, remote, revision, selection);
             if (failure != SurvivalCommandFailureReason.None)
             {
                 if (remote)
@@ -141,7 +145,6 @@ namespace Blockiverse.Networking
                 }
                 return Fail(failure);
             }
-            if (deposit) population?.MoveWornGuard(PopulationKey(client), slot);
             SendInventorySnapshot(client);
             RefreshContainerObservers(current.Model);
             if (ReferenceEquals(localContainer.Model, current.Model))
@@ -151,6 +154,31 @@ namespace Blockiverse.Networking
             SendCommandResult(client, result, remote);
             RefreshLocalInventoryReference();
             return result;
+        }
+
+        // Placed containers and Shared have different access rules but exactly the same
+        // revision check, whole-stack mutation and paired equipment commit.
+        SurvivalCommandFailureReason TransferStack(ulong client, Inventory storage, bool deposit, int slot,
+            ItemStack expected, bool remote, ulong revision, in HandSelection selection)
+        {
+            var bag = GetInventory(client);
+            if (remote && (storage.Revision != revision ||
+                CheckEquipment(client, bag, selection) != SelectionState.Current))
+                return SurvivalCommandFailureReason.InvalidTransfer;
+
+            var result = InventoryTransfer.Move(ResolveItemRegistry(), bag, storage, deposit, slot, expected,
+                allowHeldBurn: remote && (slot == selection.Left || slot == selection.Right));
+            if (result != SurvivalCommandFailureReason.None) return result;
+
+            if (remote) CommitEquipment(client, bag, selection);
+            if (deposit)
+            {
+                if (!remote && !bag.HasHandSelection) bag.Equip(focusLeft, selectedHotbarSlotIndex);
+                bag.ReleaseEmptyHand(slot);
+                population?.MoveWornGuard(PopulationKey(client), slot);
+                if (!remote) RefreshHandSelection();
+            }
+            return SurvivalCommandFailureReason.None;
         }
 
         bool HasContainerBlock(BlockPosition position)
@@ -212,7 +240,7 @@ namespace Blockiverse.Networking
             if (!CanShareInventoryWith(client) || !CanProcessHostRequests())
                 return;
             NetworkManager manager = ResolveNetworkManagerOrNull();
-            int capacity = removed ? 32 : 32 + view.Model.SlotCount * SurvivalSyncWireCodec.MaxSlotBytes;
+            int capacity = removed ? 32 : 32 + sizeof(ulong) + view.Model.SlotCount * SurvivalSyncWireCodec.MaxSlotBytes;
             var writer = new FastBufferWriter(capacity, Allocator.Temp);
             try
             {
@@ -221,7 +249,10 @@ namespace Blockiverse.Networking
                 writer.WriteValueSafe(opening);
                 writer.WriteValueSafe(removed);
                 if (!removed)
+                {
+                    writer.WriteValueSafe(view.Model.Revision);
                     SurvivalSyncWireCodec.WriteInventorySnapshot(ref writer, view.Model);
+                }
                 manager.CustomMessagingManager.SendNamedMessage(ContainerSnapshotMessage, client, writer, InventorySnapshotDelivery);
             }
             finally
@@ -246,16 +277,23 @@ namespace Blockiverse.Networking
                     InvalidateLocalContainer();
                 return;
             }
+            if (!reader.TryBeginRead(sizeof(ulong))) return;
+            reader.ReadValueSafe(out ulong revision);
             if (opening)
             {
                 if (!IsPendingOpen(visit, position, SurvivalCommandKind.ContainerOpen) ||
                     !SurvivalSyncWireCodec.TryReadContainer(ref reader, ResolveItemRegistry(), out Inventory items))
                     return;
+                hostContainerRevision = revision;
                 localContainer = new StorageVisit<Inventory>(position, items, visit);
                 CompletePendingOpen(visit, position, SurvivalCommandKind.ContainerOpen);
             }
-            else if (SurvivalSyncWireCodec.ApplyInventorySnapshot(localContainer.Model, ref reader))
+            else if (revision >= hostContainerRevision &&
+                SurvivalSyncWireCodec.ApplyInventorySnapshot(localContainer.Model, ref reader))
+            {
+                hostContainerRevision = revision;
                 ContainerChanged?.Invoke();
+            }
         }
 
         bool IsPendingOpen(uint request, BlockPosition position, SurvivalCommandKind kind) =>

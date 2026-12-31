@@ -11,7 +11,8 @@ namespace Blockiverse.Networking
             BlockPosition position,
             int equippedSlotIndex,
             bool sendResponse,
-            bool requesterCrouching)
+            bool requesterCrouching,
+            int placementState)
         {
             ReceivedPlaceRequestCount++;
             // The crouch flag on a REMOTE placement request is client-asserted. Taking it verbatim
@@ -48,7 +49,8 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            if (TryRejectPlacementOverlappingPlayer(clientId, requestId, position, requesterCrouching, sendResponse, out SurvivalCommandResult overlapFailure))
+            if (TryRejectPlacementOverlappingPlayer(clientId, requestId, position, requesterCrouching, sendResponse,
+                out SurvivalCommandResult overlapFailure, def.BlockId.Value, placementState))
                 return overlapFailure;
 
             // Read the live cell rather than assuming Air, so a block can be placed into water --
@@ -75,11 +77,27 @@ namespace Blockiverse.Networking
             }
 
             BlockId block = def.BlockId.Value;
+            if (placementState != 0 && (!BlockState.Directional(block) || (placementState & ~BlockState.StairMask) != 0))
+            {
+                var invalid = SurvivalCommandResult.Reject(SurvivalCommandKind.PlaceBlock,
+                    SurvivalCommandFailureReason.PlacementRejected, requestId);
+                SendCommandFailure(clientId, invalid, sendResponse);
+                return invalid;
+            }
+            // The client sends no fuel. Transfer only the host's authoritative charge.
+            if (block == BlockRegistry.Lantern)
+                placementState = LanternFuel.OperatingState(held.Durability, worldManager.LanternDaylight(position));
+            else if (block == BlockRegistry.Fireplace)
+                placementState = FireplaceFuel.EmptyState;
             if (Furniture.TryPartner(position, block, out var second, out _) &&
                 TryRejectPlacementOverlappingPlayer(clientId, requestId, second, requesterCrouching, sendResponse, out overlapFailure))
                 return overlapFailure;
             BlockMutationResult mutation = ResolveChunkAuthoritySync().TrySubmitMutation(
-                new BlockMutationRequest(clientId, position, block, existing),
+                (BlockState.Directional(block) || block == BlockRegistry.Lantern || block == BlockRegistry.Fireplace) &&
+                placementWorld != null && placementWorld.Contains(position)
+                    ? new BlockMutationRequest(clientId, new BlockChange(position, existing, block,
+                        placementWorld.GetBlockState(position), placementState))
+                    : new BlockMutationRequest(clientId, position, block, existing),
                 out _,
                 out _,
                 BlockMutationSubmissionKind.SurvivalCommand);
@@ -155,6 +173,50 @@ namespace Blockiverse.Networking
             AcceptedStripLogCount++;
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(SurvivalCommandKind.StripLog, requestId);
             return PublishInventoryChange(clientId, accepted, sendResponse);
+        }
+
+        SurvivalCommandResult ProcessPath(ulong client, uint request, BlockPosition cell, int slot,
+            ItemStack expected, int expectedBlock, int expectedState, bool remote)
+        {
+            const SurvivalCommandKind kind = SurvivalCommandKind.SurfacePath;
+            if (TryRejectCommand(client, request, kind, remote, out var denied, cell)) return denied;
+            SurvivalCommandResult Refuse(SurvivalCommandFailureReason reason)
+            {
+                var result = SurvivalCommandResult.Reject(kind, reason, request);
+                SendCommandFailure(client, result, remote);
+                return result;
+            }
+
+            var world = ResolveWorld();
+            var inventory = GetInventory(client);
+            var held = GetHotbarSlotOrEmpty(inventory, slot);
+            // A stale slot can now be empty. Correct the guest's inventory even in that case.
+            if (remote && !MatchesSnapshot(client, held, expected) ||
+                held.IsEmpty || !itemRegistry.TryGet(held.ItemId, out var item) ||
+                !BlockState.ExposedGround(world, cell) || world.GetBlock(cell).Value != expectedBlock ||
+                world.GetBlockState(cell) != expectedState || TryGetBed(cell, out _))
+                return Refuse(SurvivalCommandFailureReason.PlacementRejected);
+
+            bool spade = item.ToolClass == HarvestToolKind.Spade;
+            if (!spade && held.ItemId != ItemId.GravelPath && held.ItemId != ItemId.StonePath)
+                return Refuse(SurvivalCommandFailureReason.NotPlaceable);
+            var old = BlockState.Surface(expectedState);
+            var next = UseVerbResolver.PathAction(held.ItemId, old);
+            if (old == next) return Refuse(SurvivalCommandFailureReason.PlacementRejected);
+            var refund = old == PathSurface.Gravel ? ItemId.GravelPath :
+                old == PathSurface.Stone ? ItemId.StonePath : ItemId.None;
+            if (!refund.IsNone && (spade || held.Count > 1) && inventory.GetAvailableCapacity(refund) < 1)
+                return Refuse(SurvivalCommandFailureReason.InventoryFull);
+            var block = world.GetBlock(cell);
+            var change = new BlockChange(cell, block, block, expectedState, BlockState.PathState(next));
+            var mutation = ResolveChunkAuthoritySync().TrySubmitMutation(new BlockMutationRequest(client, change),
+                out _, out _, BlockMutationSubmissionKind.SurvivalCommand);
+            if (!mutation.Accepted) return Refuse(SurvivalCommandFailureReason.PlacementRejected);
+
+            if (spade) ApplyToolDurability(inventory, slot, cost: 1);
+            else inventory.SetSlot(slot, held.Count > 1 ? held.WithCount(held.Count - 1) : ItemStack.Empty);
+            if (!refund.IsNone) inventory.Add(new ItemStack(refund, 1));
+            return PublishInventoryChange(client, SurvivalCommandResult.Accept(kind, request), remote);
         }
 
         SurvivalCommandResult ProcessHostTill(
@@ -288,7 +350,7 @@ namespace Blockiverse.Networking
             uint requestId,
             BlockPosition position,
             int equippedSlotIndex,
-            bool sendResponse)
+            bool sendResponse, HandSelection selection = default)
         {
             ReceivedBucketRequestCount++;
 
@@ -301,7 +363,8 @@ namespace Blockiverse.Networking
 
             VoxelWorld world = ResolveWorld();
             BlockId target = world.Contains(position) ? world.GetBlock(position) : BlockRegistry.Air;
-            if (held.IsEmpty || !BlockUseRules.CanFill(held.ItemId, target, out var filledBucket))
+            if (held.IsEmpty || !BlockUseRules.CanFill(held.ItemId, target, out var filledBucket) ||
+                sendResponse && !BucketInHand(clientId, inventory, equippedSlotIndex, selection))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.FillBucket,
@@ -327,6 +390,7 @@ namespace Blockiverse.Networking
                 return result;
             }
 
+            if (sendResponse) CommitEquipment(clientId, inventory, selection);
             inventory.SetSlot(equippedSlotIndex, new ItemStack(filledBucket, 1));
 
             AcceptedBucketCount++;
@@ -337,12 +401,16 @@ namespace Blockiverse.Networking
             return PublishInventoryChange(clientId, accepted, sendResponse);
         }
 
+        bool BucketInHand(ulong client, Inventory inventory, int slot, in HandSelection selection) =>
+            (selection.Left == slot || selection.Right == slot) &&
+            CheckEquipment(client, inventory, selection) == SelectionState.Current;
+
         SurvivalCommandResult ProcessHostPourBucket(
             ulong clientId,
             uint requestId,
             BlockPosition position,
             int equippedSlotIndex,
-            bool sendResponse)
+            bool sendResponse, HandSelection selection = default)
         {
             ReceivedBucketRequestCount++;
 
@@ -355,7 +423,8 @@ namespace Blockiverse.Networking
 
             VoxelWorld world = ResolveWorld();
             if (held.IsEmpty || !BlockUseRules.CanPour(held.ItemId,
-                world.Contains(position) && world.GetBlock(position) == BlockRegistry.Air, out var fluid))
+                world.Contains(position) && world.GetBlock(position) == BlockRegistry.Air, out var fluid) ||
+                sendResponse && !BucketInHand(clientId, inventory, equippedSlotIndex, selection))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.PourBucket,
@@ -381,6 +450,7 @@ namespace Blockiverse.Networking
                 return result;
             }
 
+            if (sendResponse) CommitEquipment(clientId, inventory, selection);
             inventory.SetSlot(equippedSlotIndex, new ItemStack(ItemId.EmptyBucket, 1));
 
             AcceptedBucketCount++;

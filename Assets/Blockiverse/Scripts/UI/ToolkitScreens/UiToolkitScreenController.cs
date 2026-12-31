@@ -40,6 +40,7 @@ namespace Blockiverse.UI
         [SerializeField] UiToolkitMenuHost host;
         bool visible;
         bool acceptsInput;
+        uint revokedClicks;
         bool darkJournal;
         JournalSlotNames slotNames;
 
@@ -99,6 +100,12 @@ namespace Blockiverse.UI
 
         protected void PlayUiFeedback(BlockiverseAudioCue cue)
         {
+            var owner = FeedbackOwner();
+            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue, owner: owner);
+        }
+
+        Component FeedbackOwner()
+        {
             var menu = MenuController;
             if (!ReferenceEquals(feedbackOwner, menu))
             {
@@ -109,8 +116,7 @@ namespace Blockiverse.UI
                     interactionHaptics = null;
                 }
             }
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue,
-                owner: menu != null ? menu : this);
+            return menu != null ? menu : this;
         }
 
         // Child Awake can precede host Awake, and HUD panels move under the camera or wrist.
@@ -167,36 +173,22 @@ namespace Blockiverse.UI
         readonly List<VisualElement> inputSurfaces = new();
         Vector3 defaultPanelSize, defaultPanelCenter;
         bool surfaceReady = true;
-        bool leftReady, rightReady;
         IWorldPanelInput worldPanelInput;
 
-        protected void UpdateWorldPanelAccess(IWorldPanelInput input,
-            bool left, in Ray leftRay, bool right, in Ray rightRay)
+        // A held world action remains ineligible until release. A free hand
+        // can already be pointing at the document when it appears. Masking
+        // that hit until the ray leaves would draw a world dot over the panel.
+        // Let XRI resolve the same collider for hover, reticle and selection.
+        protected void UpdateWorldPanelAccess(IWorldPanelInput input, bool left, bool right)
         {
             if (worldPanelInput != input) ResetPointerEntry();
             worldPanelInput = input;
-            input.SetWorldPanelAccess(
-                EnterWhenClear(BlockiverseControllerRole.Left, left, leftRay),
-                EnterWhenClear(BlockiverseControllerRole.Right, right, rightRay));
-        }
-
-        // A surface that appears during play must not take an existing press.
-        // Wait for the free ray to clear the actual input box. This only arms
-        // the interactor. XRI still owns every hover, hit and press.
-        bool EnterWhenClear(BlockiverseControllerRole hand, bool eligible, in Ray ray)
-        {
-            ref bool ready = ref (hand == BlockiverseControllerRole.Left ? ref leftReady : ref rightReady);
-            if (!eligible || panelCollider is not BoxCollider { enabled: true } box)
-                return ready = false;
-            if (ready) return true;
-            var toLocal = box.transform.worldToLocalMatrix;
-            var local = new Ray(toLocal.MultiplyPoint3x4(ray.origin), toLocal.MultiplyVector(ray.direction));
-            return ready = !new Bounds(box.center, box.size).IntersectRay(local);
+            bool available = panelCollider != null && panelCollider.enabled;
+            input.SetWorldPanelAccess(available && left, available && right, available ? panelCollider : null);
         }
 
         protected void ResetPointerEntry()
         {
-            leftReady = rightReady = false;
             worldPanelInput?.SetWorldPanelAccess(false, false);
             worldPanelInput = null;
         }
@@ -265,11 +257,35 @@ namespace Blockiverse.UI
             if (panelCollider != null) panelCollider.enabled = enabledNow;
         }
 
+        protected virtual void OnInputRevoked() { }
+
+        void ReleaseCapturedPointers()
+        {
+            OnInputRevoked();
+            if (documentRoot?.panel is not { } panel) return;
+            // A panel can contain several UIDocuments. Only release pointers
+            // which belong to this document, including ScrollView internals.
+            for (int id = 0; id < PointerId.maxPointers; ++id)
+            {
+                if (panel.GetCapturingElement(id) is not VisualElement owner ||
+                    owner != documentRoot && !documentRoot.Contains(owner)) continue;
+#if UNITY_EDITOR || DEBUG
+                PointerDiagnostics.Surface("revoke", ScreenId, id, owner);
+#endif
+                // Click can arrive later than CaptureOut, even on a reused
+                // document. Only a new down on this pointer can rearm it.
+                revokedClicks |= 1u << id;
+                owner.ReleasePointer(id);
+            }
+        }
+
         public void SetVisible(bool value, bool acceptsInputNow)
         {
             bool wasVisible = visible;
+            bool revoke = acceptsInput && !(acceptsInputNow && value);
             visible = value;
             acceptsInput = acceptsInputNow && value;
+            if (revoke) ReleaseCapturedPointers();
             if (!acceptsInput)
             {
                 if (MenuController != null) MenuController.Scroll.Clear(this);
@@ -471,6 +487,55 @@ namespace Blockiverse.UI
             if (MenuController != null) MenuController.Scroll.Out(this, evt.pointerId);
         }
 
+        // Toolkit sends Enter/Leave to each crossed ancestor. Observe the
+        // actual enabled control only, ignoring labels and decorative children.
+        static bool IsControl(VisualElement target) => target is Button or Toggle or Slider or SliderInt or
+            TextField or DropdownField or RepeatButton;
+
+        void OnControlEnter(PointerEnterEvent evt) => Contact(evt.target as VisualElement, false, evt.localPosition);
+        void OnControlLeave(PointerLeaveEvent evt) => Contact(evt.target as VisualElement, false, evt.localPosition);
+        void RearmClick(PointerDownEvent evt)
+        {
+            if (acceptsInput && evt.pointerId >= 0) revokedClicks &= ~(1u << evt.pointerId);
+        }
+
+        void OnControlClick(ClickEvent evt)
+        {
+            if (evt.pointerId < 0) return;
+            if ((revokedClicks & 1u << evt.pointerId) != 0)
+            {
+                evt.StopImmediatePropagation();
+                return;
+            }
+            var target = evt.target as VisualElement;
+            while (target != null && !IsControl(target)) target = target.parent;
+            Contact(target, true, evt.localPosition);
+        }
+
+        void Contact(VisualElement control, bool activated, Vector3 local)
+        {
+            if (!acceptsInput || !AcceptsInputNow || !IsControl(control) || !control.enabledInHierarchy) return;
+            QueueControlContact(control, activated, documentRoot.worldTransform.MultiplyPoint3x4(local));
+        }
+
+        protected virtual void QueueControlContact(VisualElement control, bool activated, Vector3 documentPosition)
+            => QueueContact(activated);
+
+        protected void QueueContact(bool activated, BlockiverseControllerRole? hand = null)
+        {
+            var owner = FeedbackOwner();
+            BlockiverseUiFeedback.Resolve(ref audioCuePlayer, ref interactionHaptics, owner);
+            interactionHaptics?.QueueUiContact(activated, hand);
+        }
+
+        protected bool TryReadPanelPoint(IEquipPointers pointers, BlockiverseControllerRole hand, out Vector3 point)
+        {
+            point = default;
+            if (pointers == null || !pointers.TryReadPanelHit(hand, panelCollider, out Vector3 hit)) return false;
+            point = transform.InverseTransformPoint(hit);
+            return true;
+        }
+
 #if UNITY_EDITOR || DEBUG
         void TraceDown(PointerDownEvent evt) =>
             PointerDiagnostics.Surface("down", ScreenId, evt.pointerId, evt.target as VisualElement);
@@ -490,6 +555,10 @@ namespace Blockiverse.UI
             documentRoot.RegisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
             documentRoot.RegisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<PointerEnterEvent>(OnControlEnter, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<PointerLeaveEvent>(OnControlLeave, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<PointerDownEvent>(RearmClick, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<ClickEvent>(OnControlClick, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<FocusInEvent>(OnFieldFocusIn);
             documentRoot.RegisterCallback<FocusOutEvent>(OnFieldFocusOut);
             foreach (TextField field in documentRoot.Query<TextField>().Build())
@@ -536,6 +605,7 @@ namespace Blockiverse.UI
             UnbindInputSurfaces();
             if (documentRoot != null)
             {
+                ReleaseCapturedPointers();
                 if (MenuController != null) MenuController.Scroll.Clear(this);
 #if UNITY_EDITOR || DEBUG
                 documentRoot.UnregisterCallback<PointerDownEvent>(TraceDown, TrickleDown.TrickleDown);
@@ -543,6 +613,10 @@ namespace Blockiverse.UI
 #endif
                 documentRoot.UnregisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<PointerEnterEvent>(OnControlEnter, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<PointerLeaveEvent>(OnControlLeave, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<PointerDownEvent>(RearmClick, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<ClickEvent>(OnControlClick, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
                 documentRoot.UnregisterCallback<FocusInEvent>(OnFieldFocusIn);
                 documentRoot.UnregisterCallback<FocusOutEvent>(OnFieldFocusOut);

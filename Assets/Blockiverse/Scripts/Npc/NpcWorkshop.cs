@@ -1,5 +1,6 @@
 using System;
 using Blockiverse.Survival;
+using Blockiverse.Voxel;
 using I = Blockiverse.Survival.ItemId;
 using K = Blockiverse.Npc.NpcKind;
 
@@ -76,6 +77,13 @@ namespace Blockiverse.Npc
         // Nell is on her lantern round, and a blocked entrance forced a detour.
         public bool CheckingLights, Detouring;
         public long LastWork = -1;
+        // Transient maintenance route. Re-acquire on load from the lamp's
+        // saved fuel and the same tender's saved workshop supplies.
+        public WorldGen.WorldSites.Site District;
+        public BlockPosition? Lamp, FailedLamp;
+        public BlockPosition ServiceStand;
+        public long NextInspection, SkipUntil, FinishRefill, WalkUntil;
+        public byte RefuelElapsed;
         public bool Firing => kiln?.IsActive == true;
 
         public NpcWorkshop(K kind, int day, NpcWorkshopState saved)
@@ -202,7 +210,11 @@ namespace Blockiverse.Npc
             if (kind == K.Caretaker) Fill(I.GrainBundle, 2);
             if (kind == K.Porter) Fill(I.WorkPlank, 8);
             if (kind == K.Salvager) Fill(I.InkrootStem, 1);
-            if (kind == K.Lamptender) Fill(I.Glowwick, 2);
+            if (kind == K.Lamptender)
+            {
+                Fill(I.Glowwick, 2);
+                Fill(I.LanternOil, 32);
+            }
         }
 
         static int Fuel(CraftingRecipe recipe) =>

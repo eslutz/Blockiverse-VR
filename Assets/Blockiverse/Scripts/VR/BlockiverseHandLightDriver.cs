@@ -6,23 +6,9 @@ using UnityEngine;
 
 namespace Blockiverse.VR
 {
-    // Lights the first-person hands from the world they are actually standing in.
-    //
-    // "Sealed rooms are black" is a property of ONE shader plus baked vertex colour, not of the
-    // scene lighting: BlockiverseLightingCycleController never dims the directional light or ambient
-    // for enclosure, it just gates them per face in the voxel shader. So any lit renderer that is
-    // NOT on the voxel shader ignores caves entirely -- which is why the hands stayed brightly lit,
-    // with visible directional shading on their top faces, inside a pitch-black room.
-    //
-    // The fix is to scale the hands' ALBEDO by the same light the voxel world uses. Multiplying
-    // the albedo rather than replacing the shading keeps the lit material's directional gradient --
-    // which is what makes the hands read as objects rather than flat cut-outs -- while still
-    // driving them dark in a sealed room, because a near-black albedo stays near black however
-    // bright the scene's directional light is.
-    //
-    // This lives in VR rather than beside the hands because BlockiverseNetworkAvatarRig is in the
-    // Networking assembly, which does not reference Gameplay where VoxelLightSampler lives. It
-    // reaches the hands through the rig's already-public anchors.
+    // One receiver per grip, including the visible fallback and the carried model.
+    // Probe the sky and local lamp independently. Multiplying the albedo alone
+    // cannot restore indoor lighting where the shared night ambient is low.
     [DisallowMultipleComponent]
     public sealed class BlockiverseHandLightDriver : MonoBehaviour
     {
@@ -30,7 +16,7 @@ namespace Blockiverse.VR
         // disorienting in a way the world going dark is not -- they are the player's only body.
         public const float MinimumHandLight = 0.08f;
 
-        // SampleAirLight walks up to six directions for several steps, so it is not a per-frame,
+        // The emitter index and visibility rays are sampled at a bounded rate instead of per-frame,
         // per-hand cost worth paying. A tenth of a second is far finer than a hand can cross a
         // lighting boundary.
         public const float SampleIntervalSeconds = 0.1f;
@@ -44,18 +30,32 @@ namespace Blockiverse.VR
             public Transform Anchor;
             public Renderer Renderer;
             public Color BaseColor;
-            public MaterialPropertyBlock Original;
+            public float Pool, TargetPool;
+            public Renderer Held;
+            public bool HeldDirty;
+            public MaterialPropertyBlock Original, HeldOriginal;
             public float Target = 1f;
             public float Light = 1f;
 
+            public void RestoreHeld()
+            {
+                if (Held != null && HeldOriginal != null)
+                    Held.SetPropertyBlock(HeldOriginal.isEmpty ? null : HeldOriginal);
+                HeldOriginal = null;
+                HeldDirty = true;
+            }
+
             public void Release()
             {
+                RestoreHeld();
                 if (Renderer != null && Original != null)
                     Renderer.SetPropertyBlock(Original.isEmpty ? null : Original);
                 Anchor = null;
                 Renderer = null;
                 Original = null;
                 Target = Light = 1f;
+                Pool = TargetPool = 0f;
+                HeldDirty = true;
             }
         }
 
@@ -81,8 +81,18 @@ namespace Blockiverse.VR
             nextSampleTime = 0f;
         }
 
+        public void BindHeld(bool isLeft, Renderer model)
+        {
+            Hand hand = isLeft ? left : right;
+            if (hand.Held == model) return;
+            hand.RestoreHeld();
+            hand.Held = model;
+            nextSampleTime = 0;
+        }
+
         void OnDisable()
         {
+            if (avatarRig != null) avatarRig.SetGripExposure(1f, 0f);
             left.Release();
             right.Release();
             sampledWorld = null;
@@ -108,6 +118,9 @@ namespace Blockiverse.VR
             }
             Advance(left, avatarRig != null ? avatarRig.LeftHandAnchor : null, sample, Time.unscaledDeltaTime);
             Advance(right, avatarRig != null ? avatarRig.RightHandAnchor : null, sample, Time.unscaledDeltaTime);
+            if (avatarRig != null)
+                avatarRig.SetGripExposure((left.Light + right.Light) * .5f, Mathf.Max(Mathf.Abs(left.Pool), Mathf.Abs(right.Pool)),
+                    (LocalRadiance(left.Pool) + LocalRadiance(right.Pool)) * .5f);
         }
 
         // Approach 90% of the sampled change in BlendSeconds at any refresh rate.
@@ -135,37 +148,48 @@ namespace Blockiverse.VR
                 hand.Anchor = anchor;
                 if (hand.Renderer == null)
                     hand.Renderer = anchor.GetComponentInChildren<Renderer>(includeInactive: true);
-                if (hand.Renderer != null)
-                    hand.Target = SampleLightAt(anchor.position);
+                Vector2 terms = worldManager != null
+                    ? worldManager.PresentationLight(CreativeInteractionController.ToBlockPosition(anchor.position))
+                    : Vector2.right;
+                hand.Target = Mathf.Max(terms.x, MinimumHandLight);
+                hand.TargetPool = terms.y;
             }
 
-            if (hand.Renderer == null || hand.Light == hand.Target)
+            if (hand.Light == hand.Target && hand.Pool == hand.TargetPool && !hand.HeldDirty)
                 return;
 
             hand.Light = BlendLight(hand.Light, hand.Target, deltaSeconds);
-            ApplyTint(hand);
+            hand.Pool = BlendLight(hand.Pool, hand.TargetPool, deltaSeconds);
+            hand.HeldDirty = false;
+            if (hand.Renderer != null) ApplyTint(hand);
+            if (hand.Held != null)
+            {
+                tint ??= new MaterialPropertyBlock();
+                if (hand.HeldOriginal == null)
+                {
+                    hand.HeldOriginal = new MaterialPropertyBlock();
+                    hand.Held.GetPropertyBlock(hand.HeldOriginal);
+                }
+                hand.Held.GetPropertyBlock(tint);
+                tint.SetVector(MovingLight, new Vector4(1f - hand.Light, hand.Pool, 0f, 0f));
+                var material = hand.Held.sharedMaterial;
+                if (material != null && material.HasProperty(Emission))
+                {
+                    tint.SetColor(Emission, material.GetColor(Emission) + LocalRadiance(hand.Pool));
+                    if (material.HasProperty(BaseColorId))
+                    {
+                        Color albedo = material.GetColor(BaseColorId);
+                        Color lit = albedo * hand.Light;
+                        lit.a = albedo.a;
+                        tint.SetColor(BaseColorId, lit);
+                    }
+                }
+                hand.Held.SetPropertyBlock(tint);
+            }
         }
 
-        float SampleLightAt(Vector3 worldPosition)
-        {
-            VoxelWorld world = worldManager != null ? worldManager.World : null;
-
-            // No world means the title screen or a scene without one; full brightness is the
-            // honest answer there rather than black hands.
-            if (world == null || worldManager.Registry == null)
-                return 1.0f;
-
-            BlockPosition cell = CreativeInteractionController.ToBlockPosition(worldPosition);
-
-            if (!world.Contains(cell))
-                return 1.0f;
-
-            // Sky occlusion is owned by the simulation, not the renderer, so this no longer
-            // reaches through a component that does not exist on a headless build.
-            float light = VoxelLightSampler.SampleAirLight(world, worldManager.Registry, cell, skyLight: worldManager.SkyLight);
-
-            return Mathf.Max(light, MinimumHandLight);
-        }
+        static Color LocalRadiance(float pool) => Mathf.Abs(pool) *
+            (pool < 0f ? new Color(.53f, .83f, 1f, 0f) : new Color(1f, .47f, .13f, 0f));
 
         void ApplyTint(Hand hand)
         {
@@ -184,9 +208,12 @@ namespace Blockiverse.VR
             color.a = hand.BaseColor.a;
             tint.SetColor(BaseColorId, color);
             tint.SetColor(ColorId, color);
+            tint.SetColor(Emission, hand.BaseColor * LocalRadiance(hand.Pool));
             hand.Renderer.SetPropertyBlock(tint);
         }
 
+        static readonly int MovingLight = Shader.PropertyToID("_MovingLight");
+        static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
     }

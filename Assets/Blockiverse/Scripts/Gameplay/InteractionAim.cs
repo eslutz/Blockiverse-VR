@@ -23,12 +23,15 @@ namespace Blockiverse.Gameplay
         // The same resolved contact drives the reticle on every surface. Point
         // can also be a floating prompt when no pointer contact exists.
         public Vector3? HitPoint;
+        // Optional model socket for a passive label. Never a ray contact.
+        public Vector3? FoodContact;
         public Vector3 Point, Normal;
         public bool Visible;
         public string Response;
         public bool Refused;
         public BlockHarvestResult Harvest;
         public BlockId? Ghost;
+        public int PlacementState;
         public ItemId Pickup;
         // The stack can be beside the palm or off the centre of the ray.
         public Vector3 PickupOrigin;

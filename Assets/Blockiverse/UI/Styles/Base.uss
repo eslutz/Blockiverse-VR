@@ -52,10 +52,10 @@
     font-size: var(--hs-type-control);
     color: var(--hs-ink);
     background-color: var(--hs-control);
-    border-top-width: var(--hs-edge-width);
-    border-left-width: var(--hs-edge-width);
-    border-right-width: var(--hs-edge-width);
-    border-bottom-width: var(--hs-edge-width);
+    border-top-width: var(--hs-control-edge);
+    border-left-width: var(--hs-control-edge);
+    border-right-width: var(--hs-control-edge);
+    border-bottom-width: var(--hs-control-edge);
     border-color: var(--hs-line);
     border-radius: var(--hs-control-radius);
     -unity-text-align: middle-center;
@@ -74,7 +74,6 @@
 .hs-button:hover,
 .hs-button:focus {
     border-color: var(--hs-focus);
-    border-width: 4px;
 }
 
 .hs-button:active {
@@ -137,10 +136,10 @@
     margin-bottom: var(--hs-space-2);
     font-size: var(--hs-type-control);
     background-color: var(--hs-control);
-    border-top-width: var(--hs-edge-width);
-    border-left-width: var(--hs-edge-width);
-    border-right-width: var(--hs-edge-width);
-    border-bottom-width: var(--hs-edge-width);
+    border-top-width: var(--hs-control-edge);
+    border-left-width: var(--hs-control-edge);
+    border-right-width: var(--hs-control-edge);
+    border-bottom-width: var(--hs-control-edge);
     border-color: var(--hs-line);
 }
 
@@ -197,7 +196,6 @@
 
 .hs-field:focus,
 .hs-field.hs-field--focused {
-    border-width: 4px;
     border-top-color: var(--hs-focus);
     border-left-color: var(--hs-focus);
     border-right-color: var(--hs-focus);
@@ -462,9 +460,8 @@
     height: 76px;
     padding: 0;
     margin: 0;
-    border-width: 2px;
+    border-width: var(--hs-control-edge);
     border-color: var(--hs-line);
-    border-bottom-width: 4px;
     border-bottom-color: var(--hs-shadow);
     border-radius: 48px;
     background-color: var(--hs-control);
@@ -480,7 +477,6 @@
 .hs-slot.hs-slot--active {
     background-color: var(--hs-hover);
     border-color: var(--hs-focus);
-    border-width: 4px;
 }
 
 .hs-slot__icon {
@@ -516,7 +512,6 @@
 }
 
 .hs-slot.hs-button--selected, .hs-slot.hb-slot--selected {
-    border-width: 4px;
     background-color: var(--hs-control);
     border-color: var(--hs-accent);
     translate: 0 -4px;
@@ -606,15 +601,19 @@
     border-radius: 18px;
 }
 .unity-scroll-view__vertical-scroller {
-    width: 36px;
-    min-width: 36px;
-    margin-left: 8px;
+    width: var(--hs-scroll-gutter);
+    min-width: var(--hs-scroll-gutter);
+    max-width: var(--hs-scroll-gutter);
+    flex-shrink: 0;
+    margin: 0 0 0 var(--hs-space-2);
     padding: 5px 0;
 }
 .unity-scroll-view__horizontal-scroller {
-    height: 36px;
-    min-height: 36px;
-    margin-top: 8px;
+    height: var(--hs-scroll-gutter);
+    min-height: var(--hs-scroll-gutter);
+    max-height: var(--hs-scroll-gutter);
+    flex-shrink: 0;
+    margin: var(--hs-space-2) 0 0 0;
     padding: 0 5px;
 }
 .unity-scroller .unity-scroller__low-button,
@@ -623,6 +622,7 @@
 }
 .unity-scroller .unity-base-slider,
 .unity-scroller .unity-base-slider__input,
+.unity-scroller .unity-base-slider__drag-container,
 .unity-scroller .unity-base-slider__tracker,
 .unity-scroller .unity-base-slider__dragger-border {
     background-image: none;
@@ -631,21 +631,43 @@
     margin: 0;
     padding: 0;
 }
+/* Reset the theme's fixed cross-axis size on every link in the slider.
+   Keep the scroll viewport clipped so offscreen rows cannot receive rays. */
+.unity-scroll-view__vertical-scroller .unity-base-slider,
+.unity-scroll-view__vertical-scroller .unity-base-slider__input,
+.unity-scroll-view__vertical-scroller .unity-base-slider__drag-container {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    align-self: stretch;
+}
+.unity-scroll-view__horizontal-scroller .unity-base-slider,
+.unity-scroll-view__horizontal-scroller .unity-base-slider__input,
+.unity-scroll-view__horizontal-scroller .unity-base-slider__drag-container {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    align-self: stretch;
+}
 .unity-scroller .unity-base-slider__dragger {
     background-image: none;
+    margin: 0;
+    padding: 0;
     border-width: 0;
     border-radius: 14px;
     background-color: var(--hs-accent);
 }
 .unity-scroll-view__vertical-scroller .unity-base-slider__dragger {
-    width: 26px;
+    width: var(--hs-scroll-thumb);
     min-height: 56px;
     left: 5px;
+    right: auto;
 }
 .unity-scroll-view__horizontal-scroller .unity-base-slider__dragger {
-    height: 26px;
+    height: var(--hs-scroll-thumb);
     min-width: 56px;
     top: 5px;
+    bottom: auto;
 }
 .unity-scroller .unity-base-slider__dragger:hover,
 .unity-scroller .unity-base-slider__dragger:active {
@@ -677,18 +699,54 @@
     color: var(--hs-on-accent);
 }
 
-/* The three Pack tabs stay in the same order and do not move the book. */
-.hs-pack-tabs {
+/* Unity's exclusive ToggleButtonGroup keeps each existing, release-driven
+   Button as the XR target. Navigation actions and Close stay outside it. */
+.hs-tabs {
     flex-direction: row;
+    flex-grow: 1;
+    flex-shrink: 1;
     align-items: center;
-    flex-shrink: 0;
+    justify-content: flex-start;
+    margin: 0 var(--hs-space-3);
+    padding: 0;
+    min-width: 0;
 }
-.hs-pack-tabs .hs-pack-tab {
-    margin: 0 6px;
-    min-width: 120px;
+.hs-tabs .unity-base-field__input {
+    flex-grow: 0;
+    margin: 0;
+    padding: 0;
+    background-color: transparent;
+    border-width: 0;
+    justify-content: flex-start;
+}
+.hs-tabs .hs-button {
+    flex-grow: 0;
+    margin: 0 var(--hs-space-1);
+    padding: var(--hs-space-1) var(--hs-space-3);
+    min-width: 114px;
     min-height: 68px;
-    padding: 4px 12px;
+    font-size: var(--hs-type-body);
+    background-image: none;
+    background-color: transparent;
+    color: var(--hs-ink);
+    border-width: var(--hs-control-edge);
+    border-color: transparent;
+    border-radius: 12px;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
 }
+.hs-tabs .hs-button--selected {
+    background-color: var(--hs-chip);
+    color: var(--hs-accent);
+    border-bottom-color: var(--hs-accent);
+}
+.hs-tabs .hs-button:hover, .hs-tabs .hs-button:focus {
+    background-color: var(--hs-hover);
+    border-color: var(--hs-focus);
+    color: var(--hs-ink);
+}
+.hs-tabs .hs-button:active { background-color: var(--hs-pressed); }
+.pack-heading .craft-filter { margin-right: var(--hs-space-3); }
 
 /* Inventory slots have one pitch across the three Pack surfaces. Each row is
    10 x (84 + 12), including a 6 px inset at either edge. */
@@ -707,6 +765,17 @@
     height: 80px;
     border-bottom-width: 2px;
     border-color: var(--hs-line);
+}
+.pack-heading .hs-tabs {
+    flex-grow: 1;
+    flex-shrink: 0;
+    margin-left: var(--hs-space-3);
+}
+.pack-heading .pack-title {
+    flex-grow: 0;
+    min-width: 0;
+    color: var(--hs-ink);
+    white-space: normal;
 }
 .pack-title {
     font-size: var(--hs-type-heading);
@@ -744,11 +813,10 @@
 }
 .pack-slot.pack-slot--worn {
     border-bottom-color: var(--hs-moss);
-    border-bottom-width: 7px;
+    border-top-color: var(--hs-moss);
 }
 .pack-slot.pack-slot--destination {
     border-color: var(--hs-accent);
-    border-width: 4px;
     background-color: var(--hs-hover);
 }
 .hs-slot-name.pack-tip {
@@ -758,7 +826,4 @@
 .hs-screen.transfer-screen {
     border-color: var(--hs-accent);
     border-bottom-color: var(--hs-shadow);
-}
-.transfer-screen .pack-title {
-    color: var(--hs-accent);
 }

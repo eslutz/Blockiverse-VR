@@ -48,7 +48,7 @@ namespace Blockiverse.WorldGen
             this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
             this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
             this.resourceTuning = resourceTuning ?? CreateResourceTuning(settings.Seed);
-            this.biomeResolver = new SurvivalBiomeResolver(settings.Seed, settings.Bounds.Height);
+            this.biomeResolver = new SurvivalBiomeResolver(settings.Seed, settings.Bounds.Height, settings.SpawnPosition, settings.Options.Biome);
         }
 
         // Container loot rolled during the most recent Generate() call (structure crates → contents).
@@ -61,14 +61,14 @@ namespace Blockiverse.WorldGen
         // Only a genuinely new world gets a supply pass, recorded as ordinary block edits.
         public VoxelWorld Generate() => Generate(TerrainRevision.Original);
         public VoxelWorld Generate(TerrainRevision revision) => GenerateCore(revision, newWorld: false);
-        public VoxelWorld GenerateNewWorld() => GenerateCore(TerrainRevision.SpacedVegetation, newWorld: true);
+        public VoxelWorld GenerateNewWorld() => GenerateCore(TerrainRevision.GradedSettlements, newWorld: true);
 
         VoxelWorld GenerateCore(TerrainRevision revision, bool newWorld)
         {
             ValidateSettings();
             ValidateRegistry();
 
-            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed, revision);
+            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed, revision) { CreationOptions = settings.Options };
             
             TerrainBiome[] biomeMap;
             using (s_BuildBiomeMapMarker.Auto())
@@ -143,6 +143,15 @@ namespace Blockiverse.WorldGen
                 SettlementLayout.Place(world, settings, Sites, biomeMap);
                 PondLayout.Place(world, settings, Sites, biomeMap, bankVeins);
                 ApplySpawnSafety(world, biomeMap);
+                // Grade construction and finish ponds first. Shoreline crops require actual water.
+                for (int z = 0; z < settings.Bounds.Depth; z++)
+                for (int x = 0; x < settings.Bounds.Width; x++)
+                {
+                    int i = SurfaceIndex(x, z);
+                    if (biomeMap[i] is not (TerrainBiome.Wetland or TerrainBiome.Dunes) ||
+                        IsInsideSpawnProtectedColumn(x, z) || Sites.OnTrail(x, z)) continue;
+                    ShorelineHabitat.Populate(world, biomeMap[i], new BlockPosition(x, surfaceHeights[i], z), streamed: false);
+                }
             }
 
             using (s_PlaceEasterEggWatchpostMarker.Auto())
@@ -154,9 +163,38 @@ namespace Blockiverse.WorldGen
             {
                 SpawnVegetation.Populate(world, settings.SpawnPosition, surfaceHeights, biomeMap, SpawnSurface, Sites);
                 SettlementFurnishings.Place(world, Sites);
+                Sites.PlaceLighting(world);
+                RefreshEditedBanks(world, surfaceHeights, biomeMap);
             }
 
             return world;
+        }
+
+        // Supply islands can move the shoreline, and a bridge lamp can replace water
+        // with a supporting plank. Revisit only banks whose two-step probe could have
+        // changed. Keep corrections in the same save and late-join delta as the edits.
+        void RefreshEditedBanks(VoxelWorld world, int[] heights, TerrainBiome[] biomes)
+        {
+            var banks = new HashSet<int>();
+            foreach (var change in world.GetChangedBlocks())
+            {
+                var p = change.Position;
+                for (int dx = -2; dx <= 2; dx++)
+                for (int dz = -2; dz <= 2; dz++)
+                {
+                    int x = p.X + dx, z = p.Z + dz;
+                    if (Math.Abs(dx) + Math.Abs(dz) > 2 || !IsColumnInBounds(x, z)) continue;
+                    int i = SurfaceIndex(x, z);
+                    if (biomes[i] is not (TerrainBiome.Wetland or TerrainBiome.Dunes) ||
+                        Math.Abs(heights[i] - p.Y) > 1 || IsInsideSpawnProtectedColumn(x, z) ||
+                        Sites.OnTrail(x, z)) continue;
+                    banks.Add(i);
+                }
+            }
+            int width = settings.Bounds.Width;
+            foreach (int i in banks)
+                ShorelineHabitat.Populate(world, biomes[i], new BlockPosition(i % width, heights[i], i / width),
+                    streamed: false, afterSpawnChanges: true);
         }
 
         internal static SurvivalResourceTuning CreateResourceTuning(int seed)
@@ -362,9 +400,9 @@ namespace Blockiverse.WorldGen
                     return BlockRegistry.Rootsoil;
                 case TerrainBiome.Wetland:
                 {
-                    // Silt flats threaded through the wet ground.
+                    // Only the later shoreline pass can turn rootsoil into river silt.
                     uint roll = Hash(seed, x, 0, z, salt: 2903) % 100u;
-                    return roll < 40 ? BlockRegistry.RiverSilt : BlockRegistry.Claybed;
+                    return roll < 40 ? BlockRegistry.Rootsoil : BlockRegistry.Claybed;
                 }
                 default:
                     return BlockRegistry.MeadowTurf;

@@ -101,8 +101,8 @@ namespace Blockiverse.Tests.Networking.EditMode
 
             Assert.That(avatarRig.ShadowBodyRoot, Is.Not.Null, "The shadow body must exist alongside the proxy.");
             Renderer[] shadowRenderers = avatarRig.ShadowBodyRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
-            Assert.That(shadowRenderers, Has.Length.EqualTo(8),
-                "Head, torso, two arms, two hands, two legs.");
+            Assert.That(shadowRenderers, Has.Length.EqualTo(10),
+                "Head, torso, four arm segments, two hands, two legs.");
             Assert.That(
                 shadowRenderers,
                 Has.All.Matches<Renderer>(renderer =>
@@ -133,6 +133,14 @@ namespace Blockiverse.Tests.Networking.EditMode
 
             Color rendered = handRenderer.sharedMaterial.color;
             Assert.That(rendered.r, Is.GreaterThan(rendered.b), "Hands should read warm.");
+            var material = handRenderer.sharedMaterial;
+            Assert.That(material.shader.name, Is.EqualTo("Blockiverse/Tracked Lit"));
+            Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True);
+            Assert.That(material.FindPass("ForwardLit"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(material.FindPass("ShadowCaster"), Is.GreaterThanOrEqualTo(0));
+            Assert.That(material.FindPass("DepthOnly"), Is.GreaterThanOrEqualTo(0));
+            foreach (var part in avatarRig.ShadowBodyRoot.GetComponentsInChildren<Renderer>(true))
+                Assert.That(part.sharedMaterial, Is.SameAs(material));
         }
 
         [Test]

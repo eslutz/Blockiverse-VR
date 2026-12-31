@@ -3,6 +3,8 @@ using System.Collections.Generic;
 
 namespace Blockiverse.Voxel
 {
+    public enum WorldDifficulty { Normal = 0, Easy = 1, Hard = 2 }
+
     public readonly struct BlockChange
     {
         public BlockChange(BlockPosition position, BlockId previousBlock, BlockId newBlock,
@@ -27,10 +29,11 @@ namespace Blockiverse.Voxel
     public enum TerrainRevision
     {
         Original = 0,
-        SpacedVegetation = 1
+        SpacedVegetation = 1,
+        GradedSettlements = 2
     }
 
-    public sealed class VoxelWorld
+    public sealed partial class VoxelWorld
     {
         // ADR 0013 step 1: 16³ storage chunks, each a ushort palette index per
         // cell. A missing chunk is air and a chunk holding one block keeps no
@@ -43,11 +46,20 @@ namespace Blockiverse.Voxel
             public ushort[] Cells; // null while every cell is Palette[0]
             int lastValue = -1;
             ushort lastIndex;
+            // Snapshots that share this piece. While there are any, a write goes to a copy.
+            public int Readers;
 
             public Chunk(BlockId fill)
             {
                 Palette[0] = fill;
                 Count = 1;
+            }
+
+            public Chunk Copy()
+            {
+                var copy = new Chunk(Palette[0]) { Palette = (BlockId[])Palette.Clone(), Count = Count };
+                if (Cells != null) copy.Cells = (ushort[])Cells.Clone();
+                return copy;
             }
 
             public BlockId Get(int local) => Cells == null ? Palette[0] : Palette[Cells[local]];
@@ -85,7 +97,65 @@ namespace Blockiverse.Voxel
         Chunk[] lastColumn;
 
         static long ColumnKey(int cx, int cz) => (long)cx << 32 | (uint)cz;
+        // Immutable once terrain generation completes. Rebuilt from the same plan
+        // during save replay and late join, independent of current door state.
+        Dictionary<BlockPosition, BlockPosition> doorFrames;
+        public void RegisterDoorFrame(BlockPosition lower, bool right, bool positiveZ)
+        {
+            doorFrames ??= new Dictionary<BlockPosition, BlockPosition>();
+            doorFrames[lower] = new BlockPosition(right ? 1 : -1, positiveZ ? 1 : 0, 0);
+        }
+        public BlockPosition DoorFrame(BlockPosition lower) =>
+            doorFrames != null && doorFrames.TryGetValue(lower, out var mount) ? mount : default;
+
         // Sparse and derived. No scan of the world when a resident changes shifts.
+        readonly HashSet<BlockPosition> lanterns = new();
+        public HashSet<BlockPosition>.Enumerator Lanterns() => lanterns.GetEnumerator();
+        // Keep cooking hearths out of Wickkeeper routes and settlement lighting checks.
+        readonly HashSet<BlockPosition> fireplaces = new();
+        public HashSet<BlockPosition>.Enumerator Fireplaces() => fireplaces.GetEnumerator();
+
+        // Immutable once published. Workers share the exact result even when
+        // an emitter ray touches a hood that extends beyond the snapshot.
+        public sealed class HearthOpenings
+        {
+            static readonly HashSet<BlockPosition> Empty = new();
+            readonly HashSet<BlockPosition> cells;
+            public bool Contains(BlockPosition p) => cells.Contains(p);
+            public HashSet<BlockPosition>.Enumerator GetEnumerator() => cells.GetEnumerator();
+
+            internal HearthOpenings(VoxelWorld world)
+            {
+                HashSet<BlockPosition> openings = null;
+                foreach (var p in world.fireplaces)
+                {
+                    // Only the southwest corner of a rectangle needs to resolve
+                    // the complete layout. Short and unshaped flues stay opaque.
+                    if (!world.TryGetLoadedBlock(new BlockPosition(p.X, p.Y + 2, p.Z), out var id) ||
+                        id != BlockRegistry.Chimney ||
+                        world.fireplaces.Contains(new BlockPosition(p.X - 1, p.Y, p.Z)) ||
+                        world.fireplaces.Contains(new BlockPosition(p.X, p.Y, p.Z - 1))) continue;
+                    var shape = HearthLayout.Describe(world, p);
+                    if (shape.Rise <= 1) continue;
+                    openings ??= new HashSet<BlockPosition>();
+                    for (int x = p.X; x <= shape.Stack.X + shape.EastSpan; ++x)
+                    for (int z = p.Z; z <= shape.Stack.Z + shape.NorthSpan; ++z)
+                    for (int y = p.Y + 1; y < shape.Stack.Y; ++y)
+                        openings.Add(new BlockPosition(x, y, z));
+                }
+                cells = openings ?? Empty;
+            }
+        }
+
+        HearthOpenings hearthOpenings;
+        public HearthOpenings Openings => hearthOpenings ??= new HearthOpenings(this);
+
+        void InvalidateHearth(BlockId before, BlockId after)
+        {
+            if (hearthOpenings != null && (before == BlockRegistry.Chimney || after == BlockRegistry.Chimney ||
+                before == BlockRegistry.Fireplace || after == BlockRegistry.Fireplace)) hearthOpenings = null;
+        }
+
         readonly HashSet<BlockPosition> restPlaces = new();
         public HashSet<BlockPosition>.Enumerator RestPlaces() => restPlaces.GetEnumerator();
         static bool RestPlace(BlockId id) => Furniture.IsSeat(id) || id == BlockRegistry.Bedroll || id == BlockRegistry.WoodenBed;
@@ -95,7 +165,8 @@ namespace Blockiverse.Voxel
 
         void Index(Dictionary<long, HashSet<BlockPosition>> index, BlockPosition cell, bool add)
         {
-            if (InCoreColumn(cell.X, cell.Z)) return;
+            // The worker snapshot also needs core columns of sparse state (stairs and paths).
+            if (ReferenceEquals(index, editsByColumn) && InCoreColumn(cell.X, cell.Z)) return;
             long key = ColumnKey(cell.X >> Shift, cell.Z >> Shift);
             if (!index.TryGetValue(key, out var cells))
             {
@@ -127,8 +198,20 @@ namespace Blockiverse.Voxel
         // derived from the cells on load, never serialized or replicated.
         IReadOnlyDictionary<BlockPosition, int> levels;
         public event Action<BlockPosition> FlowLevelChanged;
-        public void BindFlowLevels(IReadOnlyDictionary<BlockPosition, int> field) => levels = field;
-        public void NotifyFlowLevelChanged(BlockPosition position) => FlowLevelChanged?.Invoke(position);
+        // Changes whenever loaded blocks or flow heights can differ from the last
+        // read. Column streaming fires no BlockChanged, so a consumer that caches
+        // a terrain query compares this instead of rescanning every frame.
+        public uint ContentStamp { get; private set; }
+        public void BindFlowLevels(IReadOnlyDictionary<BlockPosition, int> field)
+        {
+            levels = field;
+            ContentStamp++;
+        }
+        public void NotifyFlowLevelChanged(BlockPosition position)
+        {
+            ContentStamp++;
+            FlowLevelChanged?.Invoke(position);
+        }
         public bool HasFlowField => levels != null;
         public bool HasSupportedFlows => levels != null && levels.Count > 0;
         public int FlowLevel(BlockPosition cell) =>
@@ -140,7 +223,7 @@ namespace Blockiverse.Voxel
             if (chunkSize <= 0)
                 throw new ArgumentOutOfRangeException(nameof(chunkSize));
 
-            if (terrainRevision != TerrainRevision.Original && terrainRevision != TerrainRevision.SpacedVegetation)
+            if (terrainRevision is not (TerrainRevision.Original or TerrainRevision.SpacedVegetation or TerrainRevision.GradedSettlements))
                 throw new ArgumentOutOfRangeException(nameof(terrainRevision));
 
             TerrainRevision = terrainRevision;
@@ -155,6 +238,38 @@ namespace Blockiverse.Voxel
 
         public WorldBounds Bounds { get; }
         public int ChunkSize { get; }
+        public WorldCalendar Calendar { get; set; } = WorldCalendar.Dawn;
+        public WorldCreationOptions CreationOptions { get; set; }
+        // The server owns the grant ledger. It survives empty inventories and stash eviction.
+        // Clients choose their identities and the manifest that stores these is capped at 1 MiB,
+        // so the oldest entry leaves first. That player can only ever receive a second kit.
+        public const int MaxStarterRecipients = 4096;
+        readonly List<string> starterRecipients = new();
+        public IReadOnlyList<string> StarterRecipients => starterRecipients;
+        public bool HasStarterRecipient(string identity) => starterRecipients.Contains(identity);
+
+        public void AddStarterRecipient(string identity)
+        {
+            if (string.IsNullOrEmpty(identity) || starterRecipients.Contains(identity)) return;
+            if (starterRecipients.Count >= MaxStarterRecipients) starterRecipients.RemoveAt(0);
+            starterRecipients.Add(identity);
+        }
+
+        public void ForgetStarterRecipient(string identity) => starterRecipients.Remove(identity);
+
+        public void RestoreStarterRecipients(IEnumerable<string> saved)
+        {
+            starterRecipients.Clear();
+            if (saved == null) return;
+            var seen = new HashSet<string>();
+            foreach (string identity in saved)
+                if (!string.IsNullOrEmpty(identity) && seen.Add(identity)) starterRecipients.Add(identity);
+            int excess = starterRecipients.Count - MaxStarterRecipients;
+            if (excess > 0) starterRecipients.RemoveRange(0, excess);
+        }
+        public WorldDifficulty Difficulty { get; set; }
+        public int DayTicks => SimulationTime.DayTicks(Calendar);
+        public int GrowthIntervalTicks => DayTicks / SimulationTime.GrowthPeriodsPerDay;
         public int Seed { get; }
         public TerrainRevision TerrainRevision { get; }
 
@@ -165,6 +280,92 @@ namespace Blockiverse.Voxel
             var store = Store(position, out int index);
             var chunk = store[index];
             return chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
+        }
+
+        // A loaded empty section is air. An absent column ends a ray, even
+        // when a saved change for that column exists in the world journal.
+        public bool TryGetLoadedBlock(BlockPosition position, out BlockId block)
+        {
+            var store = FindStore(position, out int index);
+            var chunk = store?[index];
+            block = chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
+            return store != null;
+        }
+
+        // Read a contiguous X row, resolving storage only once per section. A
+        // missing frontier section is outside the map, distinct from loaded air.
+        public void ReadRow(BlockPosition start, BlockRegistry registry, Span<BlockDefinition> result)
+        {
+            int x = start.X;
+            while (!result.IsEmpty)
+            {
+                int count = Math.Min(Edge - (x & Mask), result.Length);
+                if (x >= 0 && x < Bounds.Width) count = Math.Min(count, Bounds.Width - x);
+                var storage = FindStore(new BlockPosition(x, start.Y, start.Z), out int index);
+                var section = storage?[index];
+                if (section?.Cells == null)
+                {
+                    var fill = storage == null ? null : registry.Get(section == null ? BlockRegistry.Air : section.Palette[0]);
+                    result.Slice(0, count).Fill(fill);
+                }
+                else
+                {
+                    int local = Local(x, start.Y, start.Z);
+                    for (int i = 0; i < count; i++) result[i] = registry.Get(section.Get(local + i));
+                }
+                x += count;
+                result = result.Slice(count);
+            }
+        }
+
+        public const int StorageSectionHeight = Edge;
+
+        // Read one vertical run, resolving the core or frontier store once. Only
+        // the returned prefix is valid. Missing and uniform air sections have
+        // no work for sky or fluid scans and leave the scratch buffer untouched.
+        public int ReadVerticalSection(int x, int sectionY, int z, Span<BlockId> result)
+        {
+            if ((uint)sectionY >= (uint)chunksY) return 0;
+            int y = sectionY << Shift;
+            var store = FindStore(new BlockPosition(x, y, z), out int index);
+            var section = store?[index];
+            if (section == null) return 0;
+            int count = Math.Min(Edge, Bounds.Height - y);
+            if (section.Cells == null)
+            {
+                if (section.Palette[0] == BlockRegistry.Air) return 0;
+                result.Slice(0, count).Fill(section.Palette[0]);
+            }
+            else
+            {
+                int local = Local(x, 0, z);
+                for (int i = 0; i < count; i++, local += Edge * Edge)
+                    result[i] = section.Palette[section.Cells[local]];
+            }
+            return count;
+        }
+
+        // Read one column on demand. The common case resolves the live storage
+        // chunk once, while the top and bottom cells may span a chunk seam.
+        public bool TryGetVerticalSpan(BlockPosition at, out BlockId below, out BlockId center, out BlockId above)
+        {
+            below = center = above = BlockRegistry.Air;
+            if (at.Y < 1 || at.Y >= Bounds.Height - 1) return false;
+            var store = FindStore(at, out int index);
+            if (store == null) return false;
+            var chunk = store[index];
+            int y = at.Y & Mask;
+            int local = Local(at.X, at.Y, at.Z);
+            const int row = 1 << (Shift * 2);
+            if (chunk != null)
+            {
+                center = chunk.Get(local);
+                if (y > 0) below = chunk.Get(local - row);
+                if (y < Mask) above = chunk.Get(local + row);
+            }
+            if (y == 0) below = GetBlock(new BlockPosition(at.X, at.Y - 1, at.Z));
+            if (y == Mask) above = GetBlock(new BlockPosition(at.X, at.Y + 1, at.Z));
+            return true;
         }
 
         /// <summary>Whether a position is part of the live world: inside the generated core, or in
@@ -211,6 +412,7 @@ namespace Blockiverse.Voxel
             long key = ColumnKey(chunkX, chunkZ);
             if (!frontier.ContainsKey(key)) frontier[key] = new Chunk[chunksY];
             lastKey = long.MinValue;
+            ContentStamp++;
         }
 
         /// <summary>Moves a generated column out of <paramref name="source"/> (usually a scratch world
@@ -226,21 +428,36 @@ namespace Blockiverse.Voxel
             if (!source.frontier.Remove(key, out var column))
                 throw new ArgumentException("The source has no such column.", nameof(source));
             source.lastKey = long.MinValue;
+            source.ContentStamp++;
             UnloadFrontierColumn(chunkX, chunkZ);
             frontier[key] = column;
             lastKey = long.MinValue;
+            ContentStamp++;
             int x0 = chunkX << Shift, z0 = chunkZ << Shift;
             for (int cy = 0; cy < column.Length; cy++)
             {
                 var chunk = column[cy];
                 if (chunk == null) continue;
                 bool any = false;
-                for (int i = 0; i < chunk.Count; i++) any |= RestPlace(chunk.Palette[i]);
+                for (int i = 0; i < chunk.Count; i++) any |= RestPlace(chunk.Palette[i]) ||
+                    chunk.Palette[i] == BlockRegistry.Lantern || chunk.Palette[i] == BlockRegistry.Fireplace;
                 if (!any) continue;
                 for (int local = 0; local < CellsPerChunk; local++)
                 {
-                    if (!RestPlace(chunk.Get(local))) continue;
-                    restPlaces.Add(new BlockPosition(x0 + (local & Mask), (cy << Shift) + (local >> (2 * Shift)), z0 + (local >> Shift & Mask)));
+                    var block = chunk.Get(local);
+                    if (!RestPlace(block) && block != BlockRegistry.Lantern && block != BlockRegistry.Fireplace) continue;
+                    var at = new BlockPosition(x0 + (local & Mask), (cy << Shift) + (local >> (2 * Shift)), z0 + (local >> Shift & Mask));
+                    if (block == BlockRegistry.Lantern) lanterns.Add(at);
+                    else if (block == BlockRegistry.Fireplace)
+                    {
+                        fireplaces.Add(at);
+                        hearthOpenings = null;
+                        // A fresh generated column may already contain fuel. Preserve a
+                        // previously simulated or replicated state when this is a reload.
+                        if (!blockStates.ContainsKey(at) && !changedBlocks.ContainsKey(at))
+                            SetBlockState(at, source.GetBlockState(at));
+                    }
+                    else restPlaces.Add(at);
                 }
             }
         }
@@ -266,6 +483,10 @@ namespace Blockiverse.Voxel
                 }
             frontier.Remove(key);
             lastKey = long.MinValue;
+            ContentStamp++;
+            lanterns.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
+            if (fireplaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge) != 0)
+                hearthOpenings = null;
             restPlaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
             return true;
         }
@@ -291,10 +512,15 @@ namespace Blockiverse.Voxel
                     (corrected ??= new List<BlockChange>()).Add(new BlockChange(p, generated, change.NewBlock));
                 if (generated == change.NewBlock) continue;
                 chunk ??= new Chunk(BlockRegistry.Air);
+                if (chunk.Readers > 0) chunk = chunk.Copy();
                 chunk.Set(local, change.NewBlock);
+                InvalidateHearth(generated, change.NewBlock);
+                if (change.NewBlock == BlockRegistry.Lantern) lanterns.Add(p); else lanterns.Remove(p);
+                if (change.NewBlock == BlockRegistry.Fireplace) fireplaces.Add(p); else fireplaces.Remove(p);
                 if (RestPlace(change.NewBlock)) restPlaces.Add(p); else restPlaces.Remove(p);
                 applied++;
             }
+            if (applied > 0) ContentStamp++;
             if (corrected != null)
                 foreach (var change in corrected)
                 {
@@ -362,8 +588,11 @@ namespace Blockiverse.Voxel
             return column;
         }
 
-        // The array and slot that hold the chunk for a position. Throws outside the world.
-        Chunk[] Store(BlockPosition position, out int index)
+        // Resolve a frontier column only once even for a probe that can fail.
+        Chunk[] Store(BlockPosition position, out int index) => FindStore(position, out index) ??
+            throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside the world: {position}");
+
+        Chunk[] FindStore(BlockPosition position, out int index)
         {
             if (Bounds.Contains(position))
             {
@@ -379,7 +608,8 @@ namespace Blockiverse.Voxel
                     return column;
                 }
             }
-            throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside the world: {position}");
+            index = -1;
+            return null;
         }
 
         /// <summary>Per-block state bits (save schema v1), or BlockState.Default.</summary>
@@ -398,8 +628,9 @@ namespace Blockiverse.Voxel
             }
             else
             {
-                blockStates[position] = state;
-                Index(statesByColumn, position, true);
+                // Ongoing burn updates do not change column membership.
+                if (blockStates.TryAdd(position, state)) Index(statesByColumn, position, true);
+                else blockStates[position] = state;
             }
         }
 
@@ -414,6 +645,12 @@ namespace Blockiverse.Voxel
         public void SetBlock(BlockPosition position, BlockId block, bool trackChange)
         {
             if (WriteCell(position, block, trackChange, out var change))
+                BlockChanged?.Invoke(change);
+        }
+
+        public void SetBlock(BlockPosition position, BlockId block, bool trackChange, int state)
+        {
+            if (WriteCell(position, block, trackChange, out var change, state))
                 BlockChanged?.Invoke(change);
         }
 
@@ -470,11 +707,19 @@ namespace Blockiverse.Voxel
             {
                 if (previousState == state) return false;
                 SetBlockState(position, state);
+                if (BlockState.IsStair(block) || BlockState.CanSurface(block)) ContentStamp++;
                 return true;
             }
 
             if (chunk == null) store[index] = chunk = new Chunk(BlockRegistry.Air);
+            else if (chunk.Readers > 0) store[index] = chunk = chunk.Copy();
             chunk.Set(local, block);
+            InvalidateHearth(previous, block);
+            ContentStamp++;
+            if (previous == BlockRegistry.Lantern) lanterns.Remove(position);
+            if (block == BlockRegistry.Lantern) lanterns.Add(position);
+            if (previous == BlockRegistry.Fireplace) fireplaces.Remove(position);
+            if (block == BlockRegistry.Fireplace) fireplaces.Add(position);
             if (RestPlace(previous)) restPlaces.Remove(position);
             if (RestPlace(block)) restPlaces.Add(position);
 
@@ -559,22 +804,123 @@ namespace Blockiverse.Voxel
             if (targets == null) throw new ArgumentNullException(nameof(targets));
             if (results == null) throw new ArgumentNullException(nameof(results));
             if (!frontier.TryGetValue(ColumnKey(chunkX, chunkZ), out var column)) return;
-            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
             for (int cy = 0; cy < column.Length; cy++)
+                CollectStored(column[cy], chunkX, cy, chunkZ, targets, results);
+        }
+
+        /// <summary>
+        /// Positions in one 16-block section of the live world holding any of
+        /// <paramref name="targets"/> (air excluded), in the core or a loaded frontier column.
+        /// A section that is not loaded has none. Its cost does not grow with the world.
+        /// </summary>
+        public void CollectSectionBlockPositions(int sectionX, int sectionY, int sectionZ, ISet<BlockId> targets,
+            ICollection<BlockPosition> results)
+        {
+            if (targets == null) throw new ArgumentNullException(nameof(targets));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            if (sectionY < 0 || sectionY >= chunksY) return;
+            bool core = sectionX >= 0 && sectionX < chunksX && sectionZ >= 0 && sectionZ < chunksZ;
+            var stored = core ? chunks[ChunkIndex(sectionX, sectionY, sectionZ)] : Column(sectionX, sectionZ)?[sectionY];
+            CollectStored(stored, sectionX, sectionY, sectionZ, targets, results);
+        }
+
+        /// <summary>
+        /// Check freshwater in a box with the same visibility as SimSees. Frontier columns
+        /// cannot overlap the core, so each storage section needs just one visibility check.
+        /// </summary>
+        public bool SimulationHasFreshwater(BlockPosition center, int horizontalReach, int verticalReach)
+        {
+            bool core = InCoreColumn(center.X, center.Z);
+            int x0 = center.X - horizontalReach, x1 = center.X + horizontalReach;
+            int z0 = center.Z - horizontalReach, z1 = center.Z + horizontalReach;
+            int y0 = Math.Max(0, center.Y - verticalReach), y1 = Math.Min(Bounds.Height - 1, center.Y + verticalReach);
+            if (core)
             {
-                var chunk = column[cy];
-                if (chunk == null) continue;
-                bool any = false;
-                for (int i = 0; i < chunk.Count && !any; i++) any = targets.Contains(chunk.Palette[i]);
-                if (!any) continue;
-                int y0 = cy << Shift, yEnd = Math.Min(y0 + Edge, Bounds.Height);
-                for (int y = y0; y < yEnd; y++)
-                for (int z = z0; z < z0 + Edge; z++)
-                for (int x = x0; x < x0 + Edge; x++)
-                    if (targets.Contains(chunk.Get(Local(x, y, z))))
-                        results.Add(new BlockPosition(x, y, z));
+                x0 = Math.Max(0, x0);
+                x1 = Math.Min(Bounds.Width - 1, x1);
+                z0 = Math.Max(0, z0);
+                z1 = Math.Min(Bounds.Depth - 1, z1);
+            }
+
+            for (int cz = z0 >> Shift; cz <= z1 >> Shift; cz++)
+            for (int cx = x0 >> Shift; cx <= x1 >> Shift; cx++)
+            {
+                var column = core ? null : Column(cx, cz);
+                if (!core && column == null) continue;
+                for (int cy = y0 >> Shift; cy <= y1 >> Shift; cy++)
+                {
+                    var stored = core ? chunks[ChunkIndex(cx, cy, cz)] : column[cy];
+                    if (stored == null) continue;
+                    // A palette can retain kinds removed from the live cells. Its absence is
+                    // conclusive, but a hit must still be checked within the clipped rows.
+                    int i = 0;
+                    while (i < stored.Count && !FluidBlocks.IsFreshwater(stored.Palette[i])) i++;
+                    if (i == stored.Count) continue;
+                    int startX = Math.Max(x0, cx << Shift);
+                    int width = Math.Min(x1, (cx << Shift) + Mask) - startX + 1;
+                    int endY = Math.Min(y1, (cy << Shift) + Mask);
+                    int endZ = Math.Min(z1, (cz << Shift) + Mask);
+                    for (int y = Math.Max(y0, cy << Shift); y <= endY; y++)
+                    for (int z = Math.Max(z0, cz << Shift); z <= endZ; z++)
+                    {
+                        int first = Local(startX, y, z);
+                        for (int cell = first; cell < first + width; cell++)
+                            if (FluidBlocks.IsFreshwater(stored.Get(cell))) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // One read of a loaded section for the common interior case. If a face
+        // crosses a section boundary, let the caller use ordinary world queries.
+        // The order is up, down, +X, -X, +Z, -Z.
+        public bool TryGetSectionNeighbors(BlockPosition p, Span<BlockId> neighbors)
+        {
+            if (neighbors.Length < 6) throw new ArgumentException("Six neighbor slots required.", nameof(neighbors));
+            int x = p.X & Mask, y = p.Y & Mask, z = p.Z & Mask;
+            if (x == 0 || x == Mask || y == 0 || y == Mask || z == 0 || z == Mask ||
+                p.Y < 1 || p.Y >= Bounds.Height - 1) return false;
+            var store = FindStore(p, out int index);
+            var section = store?[index];
+            if (section == null) return false;
+            int cell = Local(x, y, z);
+            neighbors[0] = section.Get(cell + Edge * Edge);
+            neighbors[1] = section.Get(cell - Edge * Edge);
+            neighbors[2] = section.Get(cell + 1);
+            neighbors[3] = section.Get(cell - 1);
+            neighbors[4] = section.Get(cell + Edge);
+            neighbors[5] = section.Get(cell - Edge);
+            return true;
+        }
+
+        void CollectStored(Chunk chunk, int cx, int cy, int cz, ISet<BlockId> targets, ICollection<BlockPosition> results)
+        {
+            if (chunk == null) return;
+            // Test the palette once instead of hashing every block in a matching section.
+            // Very diverse edited palettes keep the unbounded set lookup.
+            const int limit = 64;
+            ulong selected = 0;
+            if (chunk.Count <= limit)
+            {
+                for (int i = 0; i < chunk.Count; i++)
+                    if (targets.Contains(chunk.Palette[i])) selected |= 1UL << i;
+                if (selected == 0) return;
+            }
+            int x0 = cx << Shift, y0 = cy << Shift, z0 = cz << Shift, yEnd = Math.Min(y0 + Edge, Bounds.Height);
+            for (int y = y0; y < yEnd; y++)
+            for (int z = z0; z < z0 + Edge; z++)
+            for (int x = x0; x < x0 + Edge; x++)
+            {
+                int index = chunk.Cells == null ? 0 : chunk.Cells[Local(x, y, z)];
+                if (chunk.Count <= limit ? (selected & (1UL << index)) != 0 : targets.Contains(chunk.Palette[index]))
+                    results.Add(new BlockPosition(x, y, z));
             }
         }
+
+        // Reserve outside the play loop. The same dictionary owns every edit,
+        // including changes already restored from disk.
+        public void ReserveChanges(int capacity) => changedBlocks.EnsureCapacity(capacity);
 
         public IReadOnlyCollection<BlockChange> GetChangedBlocks()
         {
@@ -589,12 +935,19 @@ namespace Blockiverse.Voxel
         public IEnumerable<BlockChange> SnapshotChanges()
         {
             foreach (var change in changedBlocks.Values) yield return change;
-            foreach (var position in blockStates.Keys)
+            foreach (var cell in SnapshotStateOnlyCells())
+                yield return new BlockChange(cell.Position, cell.Block, cell.Block);
+        }
+
+        // The tail shared by persistence and late join. Reading the value
+        // alongside its key saves a second lookup per generated stateful cell.
+        public IEnumerable<(BlockPosition Position, BlockId Block, int State)> SnapshotStateOnlyCells()
+        {
+            foreach (var pair in blockStates)
             {
-                if (changedBlocks.ContainsKey(position)) continue;
+                if (changedBlocks.ContainsKey(pair.Key)) continue;
                 // UnloadFrontierColumn retains an explicit delta for unloaded cells.
-                var block = GetBlock(position);
-                yield return new BlockChange(position, block, block);
+                yield return (pair.Key, GetBlock(pair.Key), pair.Value);
             }
         }
 
@@ -644,6 +997,26 @@ namespace Blockiverse.Voxel
             }
 
             StoreChange(change);
+        }
+
+        // Conservative hints for scheduling. A removed block may still have a
+        // palette entry. Never use this in place of an authoritative cell read.
+        // Meshing and storage edges need not match (including small test worlds).
+        public bool ChunkPaletteMatches(ChunkCoordinate chunk, Predicate<BlockId> match)
+        {
+            int x0 = chunk.X * ChunkSize, y0 = chunk.Y * ChunkSize, z0 = chunk.Z * ChunkSize;
+            for (int y = Math.Max(0, y0 >> Shift); y <= (y0 + ChunkSize - 1) >> Shift && y < chunksY; y++)
+            for (int z = z0 >> Shift; z <= (z0 + ChunkSize - 1) >> Shift; z++)
+            for (int x = x0 >> Shift; x <= (x0 + ChunkSize - 1) >> Shift; x++)
+            {
+                var stored = x >= 0 && x < chunksX && z >= 0 && z < chunksZ
+                    ? chunks[ChunkIndex(x, y, z)]
+                    : Column(x, z)?[y];
+                if (stored == null) continue;
+                for (int i = 0; i < stored.Count; i++)
+                    if (match(stored.Palette[i])) return true;
+            }
+            return false;
         }
 
         public bool IsChunkEmpty(ChunkCoordinate chunk)

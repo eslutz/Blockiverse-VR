@@ -146,12 +146,17 @@ namespace Blockiverse.Gameplay
 
                 // Crafted
                 new(BlockRegistry.CutstoneBlock,    CreativeCatalogCategory.Crafted),
+                new(BlockRegistry.WoodenStairs,     CreativeCatalogCategory.Crafted),
+                new(BlockRegistry.CutstoneStairs,   CreativeCatalogCategory.Crafted),
                 new(BlockRegistry.FiredBrickBlock,  CreativeCatalogCategory.Crafted),
                 new(BlockRegistry.ClearpaneGlass,   CreativeCatalogCategory.Crafted),
                 new(BlockRegistry.MirrorPane,       CreativeCatalogCategory.Crafted),
 
                 // Lighting
                 new(BlockRegistry.Glowwick,         CreativeCatalogCategory.Lighting),
+                new(BlockRegistry.LanternPost, CreativeCatalogCategory.Lighting),
+                new(BlockRegistry.Lantern, CreativeCatalogCategory.Lighting),
+                new(BlockRegistry.EverlightLantern, CreativeCatalogCategory.Lighting),
                 new(BlockRegistry.LumenLamp,        CreativeCatalogCategory.Lighting),
                 new(BlockRegistry.SparkFlare,       CreativeCatalogCategory.Lighting),
 
@@ -174,6 +179,8 @@ namespace Blockiverse.Gameplay
                 // Stations
                 new(BlockRegistry.BuildTable,       CreativeCatalogCategory.Stations),
                 new(BlockRegistry.Campfire,         CreativeCatalogCategory.Stations),
+                new(BlockRegistry.Fireplace,        CreativeCatalogCategory.Stations),
+                new(BlockRegistry.Chimney,          CreativeCatalogCategory.Stations),
                 new(BlockRegistry.ClayKiln,         CreativeCatalogCategory.Stations),
                 new(BlockRegistry.BellowsForge,     CreativeCatalogCategory.Stations),
                 new(BlockRegistry.PrepBoard,        CreativeCatalogCategory.Stations),

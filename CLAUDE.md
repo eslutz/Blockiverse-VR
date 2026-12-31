@@ -3,13 +3,13 @@
 This file is the single source of truth for agent instructions in this repository.
 `AGENTS.md` intentionally points here.
 
-Canonical game design lives in [docs/rulesets/](docs/rulesets/) and the roadmap in
-[docs/roadmap/blockiverse_vr_execution_plan.md](docs/roadmap/blockiverse_vr_execution_plan.md).
-Architecture decisions go in [docs/adr/](docs/adr/) â€” reserved for cross-cutting
+Canonical game design lives in [docs/game-design/rulesets/](docs/game-design/rulesets) and the roadmap in
+[docs/planning/roadmap.md](docs/planning/roadmap.md).
+Architecture decisions go in [docs/architecture/decisions/](docs/architecture/decisions) â€” reserved for cross-cutting
 architecture; feature-level design decisions belong in the ruleset that owns the system,
 which is also why ADR numbers are permanent (gaps from retired ADRs are never reused) â€”
 and the testing contract is
-[docs/testing/README.md](docs/testing/README.md).
+[docs/validation/README.md](docs/validation/README.md).
 
 Current project handoff state lives in [MEMORIES.md](MEMORIES.md).
 
@@ -36,12 +36,12 @@ Current project handoff state lives in [MEMORIES.md](MEMORIES.md).
 - Read [MEMORIES.md](MEMORIES.md) before substantial work. Treat it as the current handoff for decisions, validation status, local tooling state, dirty-worktree constraints, and deferred external gates.
 - Keep [MEMORIES.md](MEMORIES.md) concise. Update it when project state, architecture decisions, validation status, package/tooling setup, release gates, or source/generated artifact rules materially change.
 - Do not turn [MEMORIES.md](MEMORIES.md) into a changelog. Remove stale paths, obsolete blockers, and superseded decisions when refreshing it.
-- Keep long-form testing instructions in [docs/testing/README.md](docs/testing/README.md), not in the memory file.
+- Keep long-form testing instructions in [docs/validation/README.md](docs/validation/README.md), not in the memory file.
 
 ### Release Policy
 
 - Production releases are cut from `main`.
-- Release versioning follows [ADR 0005](docs/adr/0005-release-versioning.md), with `ProjectSettings/BlockiverseVersion.txt` as the SemVer base version source.
+- Release versioning follows [ADR 0005](docs/architecture/decisions/0005-release-versioning.md), with `ProjectSettings/BlockiverseVersion.txt` as the SemVer base version source.
 - Pull requests use `.github/workflows/quest-ci.yml` for validation only. PR workflows must not receive Meta credentials or publish to Meta release channels.
 - Meta channel CD is split across:
   - `.github/workflows/quest-alpha.yml`, which builds a release-signed Quest APK from `main` pushes or manual trusted refs and uploads it to Meta `alpha`;
@@ -90,7 +90,7 @@ What this does and does not mean for Blockiverse, because it is easy to over-rea
 The earlier `1.0.0-beta.5` CLI baseline on macOS is historical.
 
 - Updated 2026-12-12. Use Unity CLI tools for editor control, builds, tests, and diagnostics. Do not use or configure the local Unity MCP bridge (Coplay). Windows uses Unity CLI `1.3.0` at `%LOCALAPPDATA%/Unity/bin/unity.exe` and the authorized local-only `com.unity.pipeline@1.1.0` for live commands. Use `unity pipeline editors` for discovery, then target this checkout explicitly with `--project-path`. Meta XR Operator remains the runtime XR inspection channel.
-- Use Meta XR Operator (experimental, Meta XR Core SDK 205+) for runtime in-VR validation: session/frame/composition-layer inspection, composited eye captures, and pose control of the app running in Play mode with the Meta XR Simulator. Activate once via `Meta > Meta XR Operator > Activate`, activate the simulator per editor session, and connect only through the registered `meta-xr-operator` MCP proxy â€” never probe `localhost:8720/sse` directly during startup (it has crashed the editor). Full runbook: `docs/testing/meta-xr-simulator-and-mcp.md`.
+- Use Meta XR Operator (experimental, Meta XR Core SDK 205+) for runtime in-VR validation: session/frame/composition-layer inspection, composited eye captures, and pose control of the app running in Play mode with the Meta XR Simulator. Activate once via `Meta > Meta XR Operator > Activate`, activate the simulator per editor session, and connect only through the registered `meta-xr-operator` MCP proxy â€” never probe `localhost:8720/sse` directly during startup (it has crashed the editor). Full runbook: `docs/validation/automated-testing.md`.
 - Use the Unity Agent Skills above for Unity-specific guidance (URP renderer-feature validation, UI Toolkit/uGUI, package management, audio and TMP optimisation, Shader Graph custom nodes). They are instructions an agent reads, not a server â€” nothing to start, no port, nothing committed.
 - Skills run with full agent permissions and are third-party content, so read a skill's `SKILL.md` before acting on it. They advise; they never override this file, the rulesets, or the guardrails above. Where a skill conflicts with a project guardrail, the guardrail wins â€” `setup-vivox-voice-chat` is the standing example.
 - Before using MCP for Unity, inspect the active instance and project root through MCP resources. If multiple Unity Editors are open, route to this project before mutating scenes, assets, scripts, packages, or tests.
@@ -375,7 +375,7 @@ scripts/unity/run-tests.sh --platform EditMode \
 # on every write/test/verify/revert cycle; run the full gate once, at the end, before commit or PR.
 # Full workflow, including the batched mutation-testing pattern that replaces "one full gate per
 # mutation" with "one filtered run for all mutations + one final full gate":
-# docs/testing/README.md, "Iterating: Filtered Runs, Not Full Gates" and "Mutation-Verify Loop".
+# docs/validation/README.md, "Iterating: Filtered Runs, Not Full Gates" and "Mutation-Verify Loop".
 
 # Builds (entry points in Assets/Blockiverse/Scripts/Editor/BlockiverseBuildSmoke.cs)
 scripts/unity/build-development-apk.sh            # dev APK; runs the bootstrapper first
@@ -395,6 +395,9 @@ python3 scripts/art/generate-art-assets.py        # block/item/UI/VFX textures +
 # Recompose all four texture-set atlases from their committed per-set Source/ PNGs. Needed
 # after any atlas geometry change (ATLAS_ROWS / tile size / padding); no LFS baseline, no ffmpeg.
 python3 scripts/art/prepare-block-texture-sets.py --atlas-only
+# Wild and garden plant models. Needs only the standard library. --pack keeps hand-edited OBJ files.
+python3 scripts/art/flora/build.py
+python3 scripts/art/flora/build.py --check       # packed file matches the OBJ files
 python3 scripts/audio/generate-audio.py          # music, Classic, bandage, snow and quench (NumPy)
 python3 scripts/audio/generate-journal.py        # original interaction cues, requires NumPy
 python3 scripts/audio/generate-journal.py --check # compare a fresh render with shipped WAVs
@@ -408,7 +411,7 @@ python3 scripts/audio/validate-generated-audio.py
 python3 scripts/audio/make-audio-docs.py
 ```
 
-The [audio manifest](docs/audio/audio-asset-manifest.md) names the owner of
+The [audio manifest](docs/content/audio/audio-asset-manifest.md) names the owner of
 each clip. Use `scripts/audio/journal_mix.py` to change individual interaction
 variants, including original contact and block sounds. Keep existing Unity
 GUIDs and the approved levels. The ruleset covers cue timing. To compare the
@@ -419,12 +422,12 @@ earlier synthesized set, use `generate-audio.py --dump-legacy <dir>` outside
 
 ## Architecture
 
-VR voxel sandbox for Meta Quest 3/3S. Unity 6.7 LTS, URP 17.7, OpenXR 1.19 + Meta XR SDK 210 (Core embedded for Netcode 3 compatibility, see docs/testing/meta-xr-simulator-and-mcp.md), XRI 3.7, Netcode for GameObjects 3.3.0. LAN host-authoritative co-op. No scene switching: `Assets/Blockiverse/Scenes/Boot.unity` is the whole game.
+VR voxel sandbox for Meta Quest 3/3S. Unity 6.7 LTS, URP 17.7, OpenXR 1.19 + Meta XR SDK 210 (Core embedded for Netcode 3 compatibility, see docs/validation/automated-testing.md), XRI 3.7, Netcode for GameObjects 3.3.0. LAN host-authoritative co-op. No scene switching: `Assets/Blockiverse/Scenes/Boot.unity` is the whole game.
 
 ### Dedicated server
 
 A headless Linux server build ships alongside the Quest client; see
-[ADR 0007](docs/adr/0007-self-hosted-dedicated-server.md) and [docs/server/](docs/server/).
+[ADR 0007](docs/architecture/decisions/0007-self-hosted-dedicated-server.md) and [docs/engineering/server/](docs/engineering/server).
 `NetworkSessionMode.Server` is authoritative with no local player. Two rules that are easy to
 break and expensive to debug:
 
@@ -462,8 +465,8 @@ Players can supply their own block textures. `Blockiverse.Core` owns the vocabul
 (`BlockiverseTextureSelection`: a token is a built-in set id or `pack:<id>`), the library that
 scans `persistentDataPath/TexturePacks`, and the per-device preference; `Blockiverse.Gameplay`
 owns the compositor that builds an atlas over a shipped one. Format spec:
-[docs/rulesets/voxel_texture_pack_format.md](docs/rulesets/voxel_texture_pack_format.md); rationale:
-[ADR 0012](docs/adr/0012-user-supplied-texture-packs.md).
+[docs/game-design/rulesets/voxel_texture_pack_format.md](docs/game-design/rulesets/voxel_texture_pack_format.md); rationale:
+[ADR 0012](docs/architecture/decisions/0012-user-supplied-texture-packs.md).
 
 Two rules are load-bearing and easy to undo by accident:
 
@@ -483,7 +486,7 @@ Two rules are load-bearing and easy to undo by accident:
 - **Host authority.** The host owns chunk generation, mutation validation/commit (`ChunkAuthorityBoundary` flags), delta broadcast, late-join sync, all survival economy resolution (inventories, crafting, stations, drop rolls, shared crate), and multiplayer saves. Clients only send requests and mirror snapshots. Exception: each peer simulates its own vitals locally.
 - **The world simulation is the other exception, and it is easy to get wrong.** `CreativeWorldManager.OnWorldTick` runs leaf decay, sapling growth, wild regrowth, crop growth and fluid flow on **every peer**, ungated â€” environment mutations are deliberately never broadcast (nothing in `Networking/` subscribes to `BlockChanged`; `BroadcastDelta` fires only from the two player-mutation paths). It works because those sims are pure functions of `(seed, clock, world)`, so each peer independently computes the same answer. The container-loot path a hundred lines up in the same file *does* gate on `CanCommitMutations`, which makes the ungated tick look deliberate in the wrong direction.
 
-  **Frontier columns are the exception to the exception** ([ADR 0013](docs/adr/0013-streamed-worlds.md)). Beyond the generated core, peers load different columns at different times, so lockstep cannot hold there. The host alone simulates frontier columns and broadcasts every change in them (`MultiplayerChunkAuthoritySync.BroadcastFrontierChange`), and clients set `VoxelWorld.SimulatesFrontier` off. Sims must ask `world.Simulates(position)`, not `world.Contains(position)`, before acting on a tracked position, and `world.SimSees(from, to)` before reading or writing a neighbour: the seam between the core and the frontier is a wall for every simulation, because peers load different frontier columns and the host broadcasts only frontier changes. Use `world.Contains` to read blocks, and `world.Bounds.WithinLimit` to validate a coordinate from a save or the wire. `world.Bounds.Contains` means "inside the core" and is almost never the right check now.
+  **Frontier columns are the exception to the exception** ([ADR 0013](docs/architecture/decisions/0013-streamed-worlds.md)). Beyond the generated core, peers load different columns at different times, so lockstep cannot hold there. The host alone simulates frontier columns and broadcasts every change in them (`MultiplayerChunkAuthoritySync.BroadcastFrontierChange`), and clients set `VoxelWorld.SimulatesFrontier` off. Sims must ask `world.Simulates(position)`, not `world.Contains(position)`, before acting on a tracked position, and `world.SimSees(from, to)` before reading or writing a neighbour: the seam between the core and the frontier is a wall for every simulation, because peers load different frontier columns and the host broadcasts only frontier changes. Use `world.Contains` to read blocks, and `world.Bounds.WithinLimit` to validate a coordinate from a save or the wire. `world.Bounds.Contains` means "inside the core" and is almost never the right check now.
 
   **Adding a sim input that is not derivable from `(seed, clock, world)` â€” anything from player history â€” breaks lockstep silently.** It must be replicated, and there are **three** client apply paths that all need it: `TryApplyChunkDelta`, the late-join snapshot loop, and `HandleMutationResultMessage`. All three route through `VoxelWorld.SetBlock`, which **clears** per-block state at the position it writes, so state must be restored *after* it. Gating the sim to the host instead does not work: the host's own sim removals are not broadcast either, so clients would keep blocks the host destroyed. This is not hypothetical â€” a host-only `BlockState.Persistent` bit shipped exactly this desync and was caught by adversarial review, not by the suite, which has no host/client divergence test.
 - **Determinism.** Everything seed-derived goes through `DeterministicHash.Hash/UnitRoll` (distinct salts per system) or the seed-pure biome resolver; simulation advances only on `WorldTimeClock` ticks; weather RNG state and tick counts travel in sync snapshots so late-joiners stay in lockstep. Wall-clock randomness is allowed only where host-authoritative (harvest drop rolls). Never put live sim state on background threads â€” only pure generation.
@@ -492,11 +495,11 @@ Two rules are load-bearing and easy to undo by accident:
 
 ### Runtime flow
 
-Boot scene carries the XR rig (with all world-space menus and both controllers' input), a world root (`CreativeWorldManager` + renderer + interaction), and the full network/survival stack â€” so single-player survival and LAN host/join work without scene loads. `BlockiverseMenuController` only routes screens and emits `ActionRequested(actionId)` (constants in `MenuActions`); `BlockiverseWorldSessionController` implements the session verbs (new world from seed text, save/load/continue). Menu flows are specified in `docs/rulesets/voxel_survival_menus.md`.
+Boot scene carries the XR rig (with all world-space menus and both controllers' input), a world root (`CreativeWorldManager` + renderer + interaction), and the full network/survival stack â€” so single-player survival and LAN host/join work without scene loads. `BlockiverseMenuController` only routes screens and emits `ActionRequested(actionId)` (constants in `MenuActions`); `BlockiverseWorldSessionController` implements the session verbs (new world from seed text, save/load/continue). Menu flows are specified in `docs/game-design/rulesets/voxel_survival_menus.md`.
 
 ### Save format
 
-`<name>.vxlworld/` directory (schema v1): `manifest.json` (pretty-printed, registry hashes), `dimensions/main/` (dimension, environment, containers, `regions/r.<rx>.<rz>.vxlr`), `players/local_player.json`. Regions store **only changed blocks** (delta vs. terrain regenerated from seed) as 16-block sections with string palettes. All writes are atomic (`.tmp` â†’ move/replace; regions dir swap keeps a `.bak` recovery window). Regions also carry an optional per-block `BlockStates` array. Any save whose `schemaVersion` is not the current one fails fast â€” no migrations pre-release. **`CurrentSchemaVersion` is frozen at 1 for all of alpha: format changes land inside v1 and stale dev saves are recreated, never migrated.** See [docs/rulesets/voxel_save_versioning_schema.md](docs/rulesets/voxel_save_versioning_schema.md) Â§2.0. Single-player saves live under `Application.persistentDataPath/Saves`; the multiplayer host world is `multiplayer-world.vxlworld`.
+`<name>.vxlworld/` directory (schema v2): `manifest.json` (pretty-printed, registry hashes), `dimensions/main/` (dimension, environment, containers, `regions/r.<rx>.<rz>.vxlr`), `players/local_player.json`. Regions store **only changed blocks** (delta vs. terrain regenerated from seed) as 16-block sections with string palettes. All writes are atomic (`.tmp` â†’ move/replace; regions dir swap keeps a `.bak` recovery window). Regions also carry an optional per-block `BlockStates` array. Any save whose `schemaVersion` is not the current one fails fast â€” no migrations pre-release. **The approved Alpha 56 fresh-world reset raised `CurrentSchemaVersion` from 1 to 2. Keep it at 2 for subsequent alpha changes. Recreate stale development worlds without migrating them.** See [docs/game-design/rulesets/voxel_save_versioning_schema.md](docs/game-design/rulesets/voxel_save_versioning_schema.md) Â§2.0. Single-player saves live under `Application.persistentDataPath/Saves`; the multiplayer host world is `multiplayer-world.vxlworld`.
 
 ## Documentation currency
 

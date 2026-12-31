@@ -220,6 +220,9 @@ namespace Blockiverse.Tests.EditMode
                 .Where(f => f.isActive && (f.settings.filterSettings.LayerMask.value & layer) != 0).ToArray();
             Assert.That(features.Length, Is.EqualTo(1));
             var feature = features.Single();
+            Assert.That(feature, Is.TypeOf<Blockiverse.UI.WorldUiRenderObjects>());
+            Assert.That(Blockiverse.UI.WorldUiRenderObjects.DepthFor(true), Is.EqualTo(CompareFunction.LessEqual));
+            Assert.That(Blockiverse.UI.WorldUiRenderObjects.DepthFor(false), Is.EqualTo(CompareFunction.Always));
             Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long localId), Is.True);
             var map = new SerializedObject(data).FindProperty("m_RendererFeatureMap");
             Assert.That(map.arraySize, Is.EqualTo(data.rendererFeatures.Count));

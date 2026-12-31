@@ -60,8 +60,21 @@ namespace Blockiverse.Editor
             ("ui.craft.ready", "Can make now", "Quest craft · ready"),
             ("ui.craft.every", "All recipes", "Quest craft · every"),
             ("ui.craft.at", "At {station}", "Quest craft · at"),
-            ("ui.craft.counts", "Materials  ·  Have / Need", "Quest craft · counts"),
-            ("ui.craft.none", "Nothing to make here yet. Turn off Can make now to see the materials you need.", "Quest craft · none"),
+            ("ui.craft.filtered", "No recipes match this filter.", "Craft · empty category"),
+            ("ui.craft.materials", "You need more materials for these recipes.", "Craft · empty pack"),
+            ("ui.craft.station", "Move closer to the required station.", "Craft · out of reach"),
+            ("ui.craft.timed", "Use the station to start a batch.", "Craft · station-only recipe"),
+            ("ui.craft.output", "Make space for the finished items.", "Craft · full output"),
+            ("ui.craft.processing", "A batch is in progress.", "Craft · busy station"),
+            ("ui.craft.show_all", "Show all recipes", "Craft · reset availability and category"),
+            ("ui.craft.fuel", "Add {count} × {name} as fuel", "Craft · remaining fuel"),
+            ("ui.craft.short", "Need {items}", "Craft · material deficit"),
+            ("ui.craft.load", "Load the ingredients at the station", "Craft · supplies available in pack"),
+            ("ui.craft.start", "Choose this recipe at the station", "Craft · loaded and ready"),
+            ("ui.storage.move", "Move Items", "Storage · panel title"),
+            ("ui.storage.selected", "Slot {slot} selected", "Storage · selected belt index"),
+            ("ui.storage.store", "Store {count} × {name}", "Storage · move a stack to storage"),
+            ("ui.storage.take", "Take {count} × {name}", "Storage · retrieve a stored stack"),
             ("ui.craft.mend", "{tool} · {material} {count}/1", "Quest craft · mend"),
             ("ui.pack.all", "All", "Quest pack · all"),
             ("ui.pack.amount", "Amount", "Quest pack · amount"),
@@ -78,31 +91,59 @@ namespace Blockiverse.Editor
             ("ui.pack.unusable", "Cannot use here", "Quest pack · unusable"),
             ("ui.pack.cancel_choice", "Cancel selection", "Quest pack · cancel choice"),
             ("ui.value.survival_command_failure.drop_protected", "Reserved for its owner", "Quest value · survival command failure drop protected"),
-            ("ui.pack.store", "Store stack", "Quest pack · store"),
-            ("ui.pack.store_here", "Trigger to store in {name}", "Quest pack · store here"),
-            ("ui.pack.take_here", "Trigger to take a stack", "Quest pack · take here"),
             ("ui.pack.take", "Take stack", "Quest pack · take"),
             ("ui.pack.belt", "Belt {slot} / {maximum}", "Quest pack · belt"),
             ("ui.pack.intent", "{name} · {action}", "Quest pack · intent"),
             ("ui.pack.equip", "Equip", "Quest pack · equip"),
-            ("ui.pack.to_belt", "Move to Belt", "Quest pack · to belt"),
             ("ui.pack.select", "Select", "Quest pack · select"),
             ("ui.pack.empty", "Empty slot", "Quest pack · empty"),
-            ("ui.pack.again", "Press again to move to your Belt", "Quest pack · again"),
             ("ui.pack.inspect", "Select a stack to see its actions", "Quest pack · inspect"),
             ("ui.pack.protect", "Guard · {amount}% less damage", "Quest pack · protect"),
             ("ui.pack.remove", "Remove", "Quest pack · remove"),
             ("ui.pack.wear", "Wear", "Quest pack · wear"),
             ("ui.pack.eat", "Eat", "Quest pack · eat"),
-            ("ui.pack.drop", "Drop 1", "Quest pack · drop"),
+            ("ui.pack.move", "Move", "Pack · relocate a stack"),
+            ("ui.pack.split", "Split", "Pack · relocate part of a stack"),
+            ("ui.pack.merge", "Merge", "Pack · add to matching stack"),
+            ("ui.pack.swap", "Swap", "Pack · exchange stacks"),
+            ("ui.pack.choose", "Choose a destination in your Backpack or Belt", "Pack · preview a move"),
+            ("ui.pack.destination", "Destination", "Pack · hovered slot while moving"),
+            ("ui.pack.refused", "This stack does not fit. Choose another slot.", "Pack · refusal"),
+            ("ui.pack.preview", "{action} {count} into {area} slot {slot}", "Pack · transfer preview"),
+            ("ui.pack.backpack", "Backpack", "Pack · slot location"),
+            ("ui.pack.belt_name", "Belt", "Pack · slot location"),
+            ("ui.pack.done", "Done", "Pack button confirming the equipment chosen for either or both hands"),
+            ("ui.pack.choose_hands", "Select an item with the hand that will hold it", "Pack instruction to aim each controller at the Belt item for that hand"),
+            ("ui.pack.left", "Equip Left", "Pack · held by left controller"),
+            ("ui.pack.right", "Equip Right", "Pack · held by right controller"),
+            ("ui.pack.drop_start", "Drop", "Pack · open quantity selector"),
+            ("ui.pack.drop_count", "Drop {count}", "Pack · confirm exact quantity"),
+            ("ui.pack.drop_all", "Drop All", "Pack · confirm entire stack"),
+            ("ui.pack.cancel", "Cancel", "Pack · discard quantity or move"),
+            ("ui.pack.quantity", "{count} / {total}", "Pack · chosen quantity out of total"),
+            ("ui.pack.choose_count", "Choose a quantity, then confirm", "Pack · quantity hint"),
+            ("ui.pack.increase", "Increase quantity", "Pack · increment"),
+            ("ui.pack.decrease", "Decrease quantity", "Pack · decrement"),
             ("ui.world.number", "World {count}", "A new world's number. {count} is the first unused positive number."),
-            ("ui.world.more", "More options", "Quest world · more"),
-            ("ui.world.fewer", "Fewer options", "Quest world · fewer"),
+            ("ui.generated.new_world.biome", "Starting biome", "World creation"),
+            ("ui.generated.new_world.time", "Starting time", "World creation"),
+            ("ui.generated.new_world.needs", "Hunger & Thirst", "World creation"),
+            ("ui.generated.new_world.story", "Named Characters & Quests", "World creation"),
+            ("ui.value.canonical.automatic", "Automatic", "World creation"),
+            ("ui.value.canonical.morning", "Morning", "World creation"),
+            ("ui.value.canonical.sunrise", "Sunrise", "World creation"),
+            ("ui.value.canonical.midday", "Midday", "World creation"),
+            ("ui.value.canonical.sunset", "Sunset", "World creation"),
+            ("ui.value.canonical.night", "Night", "World creation"),
+            ("ui.value.canonical.on", "On", "World creation"),
+            ("ui.value.canonical.off", "Off", "World creation"),
+            ("ui.world.more", "Advanced Options", "Quest world · more"),
+            ("ui.world.fewer", "Hide Advanced", "Quest world · fewer"),
             ("ui.world.size", "World size · Large with streamed terrain", "Quest world · size"),
             ("ui.coach.walk", "Push the {side} stick to walk.", "Quest coach · walk"),
             ("ui.coach.teleport", "Push the {side} stick forward. Release to land.", "Quest coach · teleport"),
             ("ui.coach.turn", "Move the {side} stick sideways to turn.", "Quest coach · turn"),
-            ("ui.coach.wrist", "Turn a wrist toward you and look at it.", "Quest coach · wrist"),
+            ("ui.coach.wrist", "Turn a wrist and select its menu button with your other hand.", "Quest coach · wrist"),
             ("ui.coach.wrist_one", "Click the stick to open your wrist menu.", "Quest coach · wrist one"),
             ("ui.coach.take", "{button} takes · either hand", "Quest coach · take"),
             ("ui.coach.take_one", "{button} takes", "Quest coach · take one"),
@@ -125,7 +166,7 @@ namespace Blockiverse.Editor
             ("ui.guide.reset_done", "Tips restored", "Quest guide · reset done"),
             ("ui.guide.use", "Use or select", "Quest guide · use"),
             ("ui.guide.take", "Take or mine", "Quest guide · take"),
-            ("ui.guide.both", "Either hand can use what you hold. Grip starts mining. Press again to stop.", "Quest guide · both"),
+            ("ui.guide.both", "Grip switches the pointer. Trigger eats food in either hand during play.", "Quest guide · both"),
             ("ui.guide.single", "Aim and press Trigger to use what you hold. Grip starts mining. Press again to stop.", "Quest guide · single"),
             ("ui.guide.belt", "{previous} / {next}   Previous / next Belt slot", "Quest guide · belt"),
             ("ui.guide.stick", "Stick", "Quest guide · stick"),
@@ -142,7 +183,7 @@ namespace Blockiverse.Editor
             ("ui.guide.down", "Crouch or sink", "Quest guide · down"),
             ("ui.guide.open", "Open or close a panel", "Quest guide · open"),
             ("ui.guide.right_menu", "Menu is on your wrist", "Quest guide · right menu"),
-            ("ui.guide.aim", "Turn a wrist toward you and look at it for your Belt, Pack and Menu.", "Quest guide · aim"),
+            ("ui.guide.aim", "Select the menu button on your wrist for Pack. Select Equip and choose items with each hand.", "Quest guide · aim"),
             ("ui.guide.fly", "Creative flight starts with {up} while airborne. Hold {down} to land.", "Quest guide · fly"),
             ("ui.guide.action", "{button}   {action}", "Quest guide · action"),
             ("ui.guide.turn_short", "Turn or scroll a list", "Quest guide · turn short"),
@@ -163,7 +204,10 @@ namespace Blockiverse.Editor
             ("ui.preferences.swap", "Swap sticks", "Quest preferences · swap"),
             ("ui.preferences.controllers", "Controllers", "Quest preferences · controllers"),
             ("ui.preferences.height", "Height", "Quest preferences · height"),
-            ("ui.preferences.reset", "Reset height", "Quest preferences · reset"),
+            ("ui.preferences.reset", "Recalibrate Height", "Quest preferences · standard posture"),
+            ("ui.preferences.restore_offset", "Restore eye offset", "Quest preferences · device tracking"),
+            ("ui.preferences.height_help", "Recalibrate Height sets your current posture to standard eye level. Comfort shading dims the edges while you move.", "Quest preferences · standard height"),
+            ("ui.preferences.offset_help", "Restore eye offset reapplies the standard height above your device origin. Comfort shading dims the edges while you move.", "Quest preferences · device offset"),
             ("ui.preferences.swing", "Swing to mine and strike", "Quest preferences · swing"),
             ("ui.preferences.size", "Text size", "Quest preferences · size"),
             ("ui.preferences.dark", "Dark panels", "Quest preferences · dark"),
@@ -201,7 +245,7 @@ namespace Blockiverse.Editor
             ("ui.preferences.real", "My height", "Quest preferences · real"),
             ("ui.preferences.sound_help", "Set Master to zero to mute the game. Set Vibration to zero to turn it off.", "Quest preferences · sound help"),
             ("ui.preferences.format", "{amount}%", "Quest preferences · format"),
-            ("ui.preferences.swap_help", "Swap sticks also switches the face buttons. Either hand can use Trigger and Grip.", "Quest preferences · swap help"),
+            ("ui.preferences.swap_help", "Swapping sticks also swaps face buttons. Grip switches the pointer.", "Quest preferences · swap help"),
             ("ui.preferences.snap_degrees", "{name} · {amount}°", "Quest preferences · snap degrees"),
             ("ui.preferences.smooth_degrees", "{name} · {amount}°/s", "Quest preferences · smooth degrees"),
             ("ui.aim.recorded", "{name} · in your Journal", "Quest aim · recorded"),
@@ -263,6 +307,22 @@ namespace Blockiverse.Editor
             ("ui.trigger.open_station", "Open", "Quest trigger · open station"),
             ("ui.trigger.drink_water", "Drink", "Quest trigger · drink water"),
             ("ui.trigger.strip", "Strip", "Quest trigger · strip"),
+            ("ui.lantern.lit", "Lit", "Guest view of a fueled lantern"),
+            ("ui.lantern.low_fuel", "Low fuel", "Guest view of a lantern running low"),
+            ("ui.lantern.refuel", "Refuel", "World and Pack action for a sealed lantern"),
+            ("ui.lantern.charge", "{percent}% fuel", "Installed lantern fuel"),
+            ("ui.lantern.status", "{percent}% · {days} d left", "Remaining fuel and in-game burn days"),
+            ("ui.lantern.empty", "Out of fuel", "An empty lantern stays mounted"),
+            ("ui.lantern.low", "Low · {percent}% · {days} d left", "Low fuel and remaining in-game burn days"),
+            ("ui.lantern.previous", "Previous fuel", "Choose the previous fuel"),
+            ("ui.lantern.next", "Next fuel", "Choose the next fuel"),
+            ("ui.lantern.no_room", "Not enough room for a full {name} charge", "Lantern cannot take all of this unit yet"),
+            ("ui.lantern.missing", "Need one {name}", "Pack has no matching lantern fuel"),
+            ("ui.lantern.preview", "{name} ({count}) → {status}", "Fuel selection, owned units and resulting burn time"),
+            ("ui.path.dirt", "Dirt Path", "Ground path action"),
+            ("ui.path.gravel", "Gravel Path", "Ground path action"),
+            ("ui.path.stone", "Stone Path", "Ground path action"),
+            ("ui.path.remove", "Remove Path", "Ground path action"),
             ("ui.trigger.till", "Till", "Quest trigger · till"),
             ("ui.trigger.plant", "Plant", "Quest trigger · plant"),
             ("ui.trigger.fill", "Fill", "Quest trigger · fill"),
@@ -278,14 +338,45 @@ namespace Blockiverse.Editor
             ("ui.hint.panel_open", "Menu closes this panel", "Quest hint · panel open"),
             ("ui.hint.move_closer", "Move closer", "Quest hint · move closer"),
             ("ui.hint.retreating", "Retreating", "Quest hint · retreating"),
+            ("ui.hint.needs_fuel", "Add a Work Plank or Embercoal", "Unlit fireplace fuel hint"),
             ("ui.hint.needs_striker", "Needs a striker · raise a light", "Quest hint · needs striker"),
             ("ui.hint.recovering", "Wait for the next strike", "Quest hint · recovering"),
+            ("ui.hint.eating", "Eating", "Resident activity"),
+            ("ui.hint.reading", "Reading", "Resident activity"),
+            ("ui.hint.fishing", "Fishing", "Resident activity"),
+            ("ui.hint.sweeping", "Sweeping", "Resident activity"),
+            ("ui.hint.waving", "Waving", "Resident activity"),
+            ("ui.hint.pointing", "Pointing", "Resident activity"),
+            ("ui.hint.playing", "Playing", "Resident activity"),
+            ("ui.hint.celebrating", "Celebrating", "Resident activity"),
+            ("ui.hint.refueling", "Refueling", "Lamptender activity while refilling a lantern"),
             ("ui.hint.working", "Working", "Quest hint · working"),
+            ("ui.hint.check_lamp", "Checking the lamp", "Lamptender activity label while inspecting a lamp"),
+            ("ui.hint.cut_stone", "Cutting stone", "Mason activity label while shaping stone blocks"),
+            ("ui.hint.draw_routes", "Drawing routes", "Archivist activity label while mapping travel routes"),
+            ("ui.hint.sort_rubble", "Sorting rubble", "Salvager activity label while sorting debris"),
+            ("ui.hint.sleeping", "Sleeping", "Current worker activity"),
+            ("ui.hint.sitting", "Sitting", "Current worker activity"),
+            ("ui.hint.walking", "Walking", "Current worker activity"),
+            ("ui.hint.carrying", "Carrying supplies", "Current worker activity"),
+            ("ui.hint.watching", "Watching", "Current worker activity"),
+            ("ui.hint.speaking", "Talking", "Current worker activity"),
+            ("ui.hint.idle", "Waiting", "Current worker activity"),
             ("ui.hint.hostile_near", "Hostile near", "Quest hint · hostile near"),
             ("ui.hint.empty_hand_drinks", "Empty hand drinks", "Quest hint · empty hand drinks"),
             ("ui.hint.no_benefit", "No benefit right now", "Quest hint · no benefit"),
             ("ui.hint.needs_water", "Needs water nearby", "Quest hint · needs water"),
             ("ui.hint.cannot_place", "No room here", "Quest hint · cannot place"),
+            ("ui.rest.day", "Sleep after nightfall", "Rest · daylight"),
+            ("ui.rest.obstructed", "Clear the space around it", "Rest · blocked furniture"),
+            ("ui.rest.danger", "Danger nearby. Stay awake.", "Rest · interrupted or refused"),
+            ("ui.rest.not_ready", "Cannot rest right now", "Rest · unavailable"),
+            ("ui.rest.seated", "Seated · Move to stand", "Rest · seated"),
+            ("ui.rest.waiting", "{count} of {active} sleeping · Waiting for others", "Rest · waiting for players"),
+            ("ui.rest.sleeping", "{count} of {active} sleeping · Resting until dawn", "Rest · advancing time"),
+            ("ui.rest.awake", "Awake", "Rest · awake"),
+            ("ui.rest.blocked", "Clear space to stand", "Rest · exit blocked"),
+            ("ui.held.food", "{action} or bring to mouth", "Held item · eating gesture"),
             ("ui.hint.stand_first", "Stand with the lower button", "Quest hint · stand first"),
             ("ui.hint.growing", "Still growing", "Quest hint · growing"),
             ("ui.hint.needs_tool", "Needs a tool", "Quest hint · needs tool"),
@@ -331,6 +422,8 @@ namespace Blockiverse.Editor
             ("ui.warning.food", "Food", "Quest warning · food"),
             ("ui.warning.water", "Water", "Quest warning · water"),
             ("ui.warning.stamina", "Stamina", "Quest warning · stamina"),
+            ("ui.warning.airLow", "Air down to 25% · Swim up for air", "Quest warning · low air"),
+            ("ui.warning.airCritical", "Air down to 10% · Surface now", "Quest warning · critical air"),
             ("ui.warning.quarter", "{names} down to 25%", "Quest warning · quarter"),
             ("ui.warning.half", "{names} down to 50%", "Quest warning · half"),
             ("ui.wrist.pack", "Pack", "Quest wrist · pack"),
@@ -338,10 +431,28 @@ namespace Blockiverse.Editor
             ("ui.wrist.menu", "Menu", "Quest wrist · menu"),
             ("ui.wrist.blocks", "Blocks", "Quest wrist · blocks"),
             ("ui.wrist.tools", "Tools", "Quest wrist · tools"),
+            ("ui.pins.count", "Pins ({count})", "Wrist · list of pinned recipes"),
+            ("ui.pins.total", "Still needed", "Wrist · shared ingredient shortage"),
+            ("ui.pins.back", "Back", "Wrist · return from pinned recipes"),
             ("ui.wrist.needs", "Needs {items}", "Quest wrist · needs"),
             ("ui.wrist.ready", "Ready to craft", "Quest wrist · ready"),
             ("ui.wrist.flying", "Creative  ·  Flying", "Quest wrist · flying"),
             ("ui.wrist.grounded", "Creative  ·  On the ground", "Quest wrist · grounded"),
+            ("ui.wrist.breath", "Air  {percent}%", "Quest wrist · remaining air"),
+            ("ui.wrist.daytime", "Daytime", "Quest wrist · time of day"),
+            ("ui.wrist.night", "Night", "Quest wrist · time of day"),
+            ("ui.wrist.cold", "Cold", "Wrist warning for cold exposure"),
+            ("ui.wrist.hot", "Hot", "Wrist warning for heat exposure"),
+            ("ui.value.weather_state.clear", "Clear", "Weather · clear"),
+            ("ui.value.weather_state.partly_cloudy", "Partly Cloudy", "Weather · partly cloudy"),
+            ("ui.value.weather_state.overcast", "Overcast", "Weather · overcast"),
+            ("ui.value.weather_state.light_rain", "Light Rain", "Weather · light rain"),
+            ("ui.value.weather_state.heavy_rain", "Heavy Rain", "Weather · heavy rain"),
+            ("ui.value.weather_state.thunderstorm", "Thunderstorm", "Weather · thunderstorm"),
+            ("ui.value.weather_state.light_snow", "Light Snow", "Weather · light snow"),
+            ("ui.value.weather_state.heavy_snow", "Heavy Snow", "Weather · heavy snow"),
+            ("ui.value.weather_state.blizzard", "Blizzard", "Weather · blizzard"),
+            ("ui.value.weather_state.fog", "Fog", "Weather · fog"),
             ("ui.menu.help", "How to play", "Quest menu · help"),
             ("ui.menu.live", "World is live", "Quest menu · live"),
             ("ui.menu.saving", "Saving…", "Quest menu · saving"),
@@ -714,6 +825,14 @@ namespace Blockiverse.Editor
         // during an explicit rebuild only. Opening a project must not mutate translations.
         static readonly string[] Retired =
         {
+            "ui.pack.store",
+            "ui.pack.store_here",
+            "ui.pack.take_here",
+            "ui.craft.counts",
+            "ui.craft.none",
+            "ui.pack.to_belt",
+            "ui.pack.again",
+            "ui.pack.drop",
             "ui.guide.flight_short",
             "ui.guide.buttons",
             "ui.aim.equip",
@@ -754,6 +873,7 @@ namespace Blockiverse.Editor
                         collection.RemoveEntry(key);
 
             int added = 0;
+            bool repairedComments = false;
 
             foreach ((string key, string value, string commentText) in Entries.OrderBy(e => e.key, StringComparer.Ordinal))
             {
@@ -765,7 +885,12 @@ namespace Blockiverse.Editor
                     added++;
                 }
                 else if (addMissingOnly)
+                {
+                    // A key may already exist after a manual import. Repair missing
+                    // translator context without rewriting localized copy or smart flags.
+                    repairedComments |= EnsureComment(entry.SharedEntry, commentText);
                     continue;
+                }
 
                 entry.Value = value;
                 // New formatted Journal strings use named arguments, e.g. {slot}.
@@ -774,7 +899,10 @@ namespace Blockiverse.Editor
             }
 
             if (addMissingOnly && added == 0)
+            {
+                if (repairedComments) EditorUtility.SetDirty(table.SharedData);
                 return;
+            }
 
             EditorUtility.SetDirty(table);
             EditorUtility.SetDirty(table.SharedData);
@@ -785,7 +913,7 @@ namespace Blockiverse.Editor
                 $"UI Toolkit table backfill: {added} entries added, {Entries.Length - added} already present.");
         }
 
-        static void EnsureComment(SharedTableData.SharedTableEntry shared, string text)
+        static bool EnsureComment(SharedTableData.SharedTableEntry shared, string text)
         {
             Comment comment = shared.Metadata.GetMetadata<Comment>();
 
@@ -797,8 +925,10 @@ namespace Blockiverse.Editor
 
             // The enforcement suite rejects empty and constructor-default comments; a
             // hand-written comment that already exists is left alone.
-            if (string.IsNullOrWhiteSpace(comment.CommentText) || comment.CommentText == "Comment Text")
-                comment.CommentText = text;
+            if (!string.IsNullOrWhiteSpace(comment.CommentText) && comment.CommentText != "Comment Text")
+                return false;
+            comment.CommentText = text;
+            return true;
         }
     }
 }

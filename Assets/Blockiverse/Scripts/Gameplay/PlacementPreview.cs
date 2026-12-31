@@ -18,6 +18,7 @@ namespace Blockiverse.Gameplay
         Mesh originalMesh, frameMesh, crossedMesh;
         static readonly Color FrameColor = new(.98f, .85f, .50f, .86f);
         ChunkMeshBuilder.FixturePreview fixture;
+        VoxelWorldRenderer worldRenderer;
 
         public bool IsVisible => gameObject.activeSelf;
         public BlockPosition CurrentPosition { get; private set; }
@@ -85,7 +86,7 @@ namespace Blockiverse.Gameplay
         internal void ShowAt(BlockPosition position, bool canPlace, BlockId id, BlockPosition support,
             bool highlightTarget = false)
         {
-            bool shaped = meshFilter != null && ChunkMeshBuilder.HasFixtureMesh(id);
+            bool shaped = meshFilter != null && ChunkMeshBuilder.HasShapedPreview(id);
             if (meshFilter != null && originalMesh != null && (highlightTarget || !canPlace))
             {
                 var mesh = canPlace ? (frameMesh ??= BuildFrame(false)) : (crossedMesh ??= BuildFrame(true));
@@ -94,7 +95,9 @@ namespace Blockiverse.Gameplay
             else if (shaped)
             {
                 fixture ??= new ChunkMeshBuilder.FixturePreview();
-                fixture.Update(id, support);
+                if (ChunkMeshBuilder.PortableLight(id) && worldRenderer == null)
+                    worldRenderer = FindAnyObjectByType<VoxelWorldRenderer>();
+                fixture.Update(id, support, worldRenderer == null || worldRenderer.GroveModels);
                 if (meshFilter.sharedMesh != fixture.Mesh) meshFilter.sharedMesh = fixture.Mesh;
             }
             else if (meshFilter != null && meshFilter.sharedMesh != originalMesh)

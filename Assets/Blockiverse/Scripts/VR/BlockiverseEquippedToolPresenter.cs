@@ -8,6 +8,37 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace Blockiverse.VR
 {
+    // Hands, grounded stacks and pickup flights share the same Addressables
+    // key and lifetime. A recycled view cannot receive an earlier request.
+    sealed class EquippedToolAsset
+    {
+        AsyncOperationHandle<GameObject> handle;
+        System.Action<GameObject> ready;
+
+        public void Request(string id, System.Action<GameObject> callback)
+        {
+            Release();
+            ready = callback;
+            handle = Addressables.LoadAssetAsync<GameObject>("equipped/" + id);
+            handle.Completed += OnLoaded;
+        }
+
+        void OnLoaded(AsyncOperationHandle<GameObject> completed)
+        {
+            if (!completed.Equals(handle)) return;
+            ready?.Invoke(completed.Status == AsyncOperationStatus.Succeeded ? completed.Result : null);
+        }
+
+        public void Release()
+        {
+            ready = null;
+            if (!handle.IsValid()) return;
+            handle.Completed -= OnLoaded;
+            Addressables.Release(handle);
+            handle = default;
+        }
+    }
+
     // Run after the remote rig has interpolated this frame's hand anchors. The local grip is
     // parented directly to the controller so before-render tracking updates still reach it.
     [DefaultExecutionOrder(100)]
@@ -21,25 +52,13 @@ namespace Blockiverse.VR
         CreativeHotbar creative;
         SceneBinding<GlowwickLightManager> lightBinding;
         GlowwickLightManager lights;
-        BlockId portable;
         BlockiverseItemIconLibrary icons;
         BlockiverseNetworkAvatarRig remoteRig;
-        Transform remoteGrip;
-
-        string selectedId;
-        Transform grip;
-        AsyncOperationHandle<GameObject> load;
-        GameObject instance;
-        bool attached;
-        bool visible;
-        bool attachedLeft;
-        bool loadedToolPrefab;
-        bool waitingForArtwork;
-        float nextArtworkAttempt;
+        HandView left, right;
+        BlockiverseHandLightDriver receiver;
+        Blockiverse.MetaAvatars.BlockiverseMetaAvatarPresenter avatarInput;
 
         public BlockiverseControllerAnchor ToolHand => inputRig != null ? inputRig.ToolHandAnchor : null;
-        bool LeftGrip => remoteRig != null ? remoteRig.EquippedToolIsLeft
-            : inputRig != null && inputRig.ActingHand == BlockiverseControllerRole.Left;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void ListenForRemotePlayers()
@@ -55,6 +74,9 @@ namespace Blockiverse.VR
                 presenter = rig.gameObject.AddComponent<BlockiverseEquippedToolPresenter>();
 
             presenter.remoteRig = rig;
+            if (!rig.TryGetComponent(out presenter.receiver))
+                presenter.receiver = rig.gameObject.AddComponent<BlockiverseHandLightDriver>();
+            presenter.receiver.Configure(rig, null);
             presenter.enabled = true;
             rig.RigDespawned -= presenter.HideDespawnedPlayer;
             rig.RigDespawned += presenter.HideDespawnedPlayer;
@@ -68,7 +90,11 @@ namespace Blockiverse.VR
 
         void Awake()
         {
+            receiver = GetComponentInParent<BlockiverseHandLightDriver>();
+            left = new HandView(this, true);
+            right = new HandView(this, false);
             inputRig = GetComponent<BlockiverseInputRig>();
+            avatarInput = GetComponent<Blockiverse.MetaAvatars.BlockiverseMetaAvatarPresenter>();
             icons = GetComponent<BlockiverseItemIconLibrary>();
         }
 
@@ -76,221 +102,275 @@ namespace Blockiverse.VR
         {
             if (remoteRig != null)
             {
-                RefreshRemoteTool();
-                UpdateLightGrip();
+                left.RefreshRemote(remoteRig);
+                right.RefreshRemote(remoteRig);
                 return;
             }
-
-            if (inputRig == null)
-                return;
-
+            if (inputRig == null) return;
             survivalBinding.Resolve(this, ref survival);
-
-            bool left = inputRig.ActingHand == BlockiverseControllerRole.Left;
-            BlockiverseControllerAnchor hand = ToolHand;
-            bool tracked = BlockiverseRuntimeState.AllowWorldInput && inputRig.isActiveAndEnabled &&
-                           hand != null && inputRig.CanUseHand(inputRig.ActingHand) &&
-                           !BlockiverseKeyboardHandVisibilityController.KeyboardVisible;
-            string equipped = null;
-            if (survival != null)
+            if (survival == null) return;
+            bool primaryLeft = inputRig.ActingHand == BlockiverseControllerRole.Left;
+            bool leftTracked = Tracked(BlockiverseControllerRole.Left);
+            bool rightTracked = Tracked(BlockiverseControllerRole.Right);
+            bool catalog = survival.CurrentMode == PlayerModeState.Creative;
+            BlockId selected = BlockRegistry.Air;
+            if (catalog)
             {
-                BlockId selected = BlockRegistry.Air;
-                if (survival.CurrentMode == PlayerModeState.Creative)
-                {
-                    creativeBinding.Resolve(this, ref creative, FindObjectsInactive.Include);
-                    if (creative != null) selected = creative.SelectedBlockId;
-                }
-                survival.SetLocalToolHand(left, tracked, selected);
-                // A playable world can exist before its first save target is bound.
-                // Only a return to the title route ends ownership of the equipment.
+                creativeBinding.Resolve(this, ref creative, FindObjectsInactive.Include);
+                if (creative != null) selected = creative.SelectedBlockId;
+            }
+            survival.SetLocalToolHand(primaryLeft, primaryLeft ? leftTracked : rightTracked, selected,
+                primaryLeft ? rightTracked : leftTracked);
+            Refresh(left, BlockiverseControllerRole.Left, leftTracked);
+            Refresh(right, BlockiverseControllerRole.Right, rightTracked);
+
+            bool Tracked(BlockiverseControllerRole hand) =>
+                (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.PackOpen) &&
+                inputRig.isActiveAndEnabled &&
+                inputRig.CanUseHand(hand) && !BlockiverseKeyboardHandVisibilityController.KeyboardVisible;
+
+            void Refresh(HandView view, BlockiverseControllerRole role, bool tracked)
+            {
+                var anchor = inputRig.AnchorFor(role);
+                string id = null;
+                // EnterGameplay can hand control to the player before a session is
+                // registered. In an established world retain the selected model and
+                // its Addressables request even while a panel hides the hand.
                 if (BlockiverseRuntimeState.AllowWorldInput || !BlockiverseRuntimeState.InTitleWorld)
-                    equipped = survival.LocalEquippedItemId;
-            }
-            Show(equipped, hand != null ? hand.transform : null, tracked);
-            UpdateLightGrip();
-        }
-
-        void RefreshRemoteTool()
-        {
-            string id = remoteRig.EquippedToolId;
-            if (id == null)
-            {
-                Show(null, null);
-                return;
-            }
-
-            // The fallback hand anchors keep receiving poses under the INACTIVE proxy root
-            // when the Meta avatar is visible. Mirror the grip outside that hierarchy.
-            if (remoteGrip == null)
-            {
-                remoteGrip = new GameObject("Equipped Tool Grip").transform;
-                remoteGrip.SetParent(transform, false);
-            }
-            Transform hand = remoteRig.EquippedToolIsLeft ? remoteRig.LeftHandAnchor : remoteRig.RightHandAnchor;
-            remoteGrip.SetPositionAndRotation(hand.position, hand.rotation);
-            Show(id, remoteGrip, remoteRig.HasFreshRemotePose && !remoteRig.EquippedToolHidden);
-        }
-
-        void Show(string id, Transform target, bool show = false)
-        {
-            visible = show && target != null;
-            if (target == null)
-                id = null;
-
-            bool moved = grip != target;
-            grip = target;
-            if (id == selectedId && (!attached || instance != null))
-            {
-                // The same remote grip follows either hand. A role swap still needs a
-                // fresh local pose even when the slot and item remain unchanged.
-                if (instance != null && instance.activeSelf != visible)
+                    id = catalog ? (role == inputRig.ActingHand ? survival.LocalEquippedItemId : null)
+                        : survival.HandItem(role == BlockiverseControllerRole.Left);
+                if (avatarInput != null)
                 {
-                    if (!visible && portable != BlockRegistry.Air && lights != null)
-                        lights.PutAway(instance.transform);
-                    instance.SetActive(visible);
+                    var curl = HeldItemGeometry.FingerCurl(tracked && anchor != null ? id : null, out var block);
+                    avatarInput.SetHeldGrip(role == BlockiverseControllerRole.Left, curl, block,
+                        relax: tracked && anchor != null && string.IsNullOrEmpty(id));
                 }
-                if (instance != null && (moved || attachedLeft != LeftGrip))
-                    AttachAtGrip();
-                else if (waitingForArtwork && Time.unscaledTime >= nextArtworkAttempt)
-                    ShowCatalogItem();
-                return;
-            }
-
-            ReleaseTool();
-            selectedId = id;
-            if (id == null)
-                return;
-
-            if (!BlockiverseItemIconLibrary.IsTool(id))
-            {
-                ShowCatalogItem();
-                return;
-            }
-            load = Addressables.LoadAssetAsync<GameObject>("equipped/" + id);
-            load.Completed += OnLoaded;
-        }
-
-        void ShowCatalogItem()
-        {
-            if (icons == null)
-                icons = FindAnyObjectByType<BlockiverseItemIconLibrary>();
-            if (icons != null && icons.TryCreateHeldItem(selectedId, grip, out instance))
-            {
-                AttachAtGrip();
-                return;
-            }
-
-            // A remote inventory update can arrive before the local rig has loaded.
-            waitingForArtwork = true;
-            nextArtworkAttempt = Time.unscaledTime + 0.5f;
-        }
-
-        void OnLoaded(AsyncOperationHandle<GameObject> completed)
-        {
-            if (!completed.Equals(load) || grip == null || !isActiveAndEnabled)
-                return;
-            if (completed.Status != AsyncOperationStatus.Succeeded)
-            {
-                Debug.LogWarning($"Could not load equipped tool '{selectedId}'.", this);
-                ShowCatalogItem();
-                return;
-            }
-            instance = Instantiate(completed.Result, grip, false);
-            loadedToolPrefab = true;
-            instance.name = selectedId;
-            AttachAtGrip();
-        }
-
-        void AttachAtGrip()
-        {
-            instance.SetActive(visible);
-            attached = true;
-            attachedLeft = LeftGrip;
-            waitingForArtwork = false;
-            instance.transform.SetParent(grip, false);
-            if (selectedId == "glowwick" || selectedId == "lumen_lamp")
-            {
-                portable = selectedId == "glowwick" ? BlockRegistry.Glowwick : BlockRegistry.LumenLamp;
-                instance.transform.localScale = Vector3.one * HeldItemGeometry.GripScale(portable);
-                if (portable == BlockRegistry.Glowwick)
-                {
-                    instance.transform.SetLocalPositionAndRotation(
-                        Vector3.forward * (HeldItemGeometry.TorchLength * .22f),
-                        HeldItemGeometry.ToolGripRotation(selectedId));
-                }
-                UpdateLightGrip();
-                return;
-            }
-            if (!loadedToolPrefab)
-            {
-                // The fallback palm extends 80 mm above the grip. Rest the base of
-                // the art there and turn its readable face toward the player.
-                bool block = BlockiverseItemIconLibrary.IsHeldBlock(selectedId);
-                float sign = attachedLeft ? -1f : 1f;
-                instance.transform.SetLocalPositionAndRotation(
-                    block ? new Vector3(0f, 0.141f, 0.028f) : new Vector3(0f, 0.122f, 0.038f),
-                    block ? Quaternion.Euler(2f, sign * 19f, 0f) : Quaternion.Euler(18f, sign * 30f, 0f));
-                return;
-            }
-            instance.transform.SetLocalPositionAndRotation(Vector3.zero, HeldItemGeometry.ToolGripRotation(selectedId));
-            instance.transform.localScale = Vector3.one;
-        }
-
-        void UpdateLightGrip()
-        {
-            if (!visible || portable == BlockRegistry.Air || instance == null || grip == null) return;
-            Transform model = instance.transform;
-            if (portable == BlockRegistry.LumenLamp)
-            {
-                // The bail turns with the palm. Keep the body plumb when pointing
-                // at a floor or wall, without a physics joint pulling on the hand.
-                Vector3 across = Vector3.ProjectOnPlane(grip.right, Vector3.up);
-                if (across.sqrMagnitude < .001f)
-                    across = Vector3.ProjectOnPlane(grip.forward, Vector3.up);
-                model.SetPositionAndRotation(grip.position - Vector3.up * HeldItemGeometry.LanternHandleHeight,
-                    Quaternion.LookRotation(Vector3.Cross(across, Vector3.up), Vector3.up));
-            }
-            lightBinding.Resolve(this, ref lights);
-            if (lights != null) lights.Carry(model, portable, remoteRig == null);
-        }
-
-        void ReleaseTool()
-        {
-            if (portable != BlockRegistry.Air && lights != null && instance != null)
-                lights.PutAway(instance.transform);
-            portable = BlockRegistry.Air;
-            attached = false;
-            loadedToolPrefab = false;
-            waitingForArtwork = false;
-            if (instance != null)
-            {
-                instance.SetActive(false);
-                Destroy(instance);
-                instance = null;
-            }
-            if (load.IsValid())
-            {
-                load.Completed -= OnLoaded;
-                Addressables.Release(load);
-                load = default;
+                view.Show(id, anchor != null ? anchor.transform : null, tracked,
+                    id == "lantern" && survival.HandLanternEmpty(role == BlockiverseControllerRole.Left));
+                view.UpdateLightGrip();
             }
         }
+
+        internal bool TryFoodContact(bool isLeft, string equipped, out Vector3 contact) =>
+            (isLeft ? left : right).TryFoodContact(equipped, out contact);
 
         void OnDestroy()
         {
-            if (remoteRig != null)
-                remoteRig.RigDespawned -= HideDespawnedPlayer;
-            if (remoteGrip != null)
-                Destroy(remoteGrip.gameObject);
+            if (remoteRig != null) remoteRig.RigDespawned -= HideDespawnedPlayer;
+            left?.Dispose();
+            right?.Dispose();
         }
 
         void OnDisable()
         {
-            if (inputRig != null && survival != null)
-                survival.SetLocalToolHand(false, false);
-            selectedId = null;
-            grip = null;
-            ReleaseTool();
+            if (inputRig != null && survival != null) survival.SetLocalToolHand(false, false);
+            if (avatarInput != null)
+            {
+                avatarInput.SetHeldGrip(true, 0);
+                avatarInput.SetHeldGrip(false, 0);
+            }
+            left?.Show(null, null);
+            right?.Show(null, null);
+        }
+
+        sealed class HandView
+        {
+            readonly BlockiverseEquippedToolPresenter owner;
+            readonly bool LeftGrip;
+            BlockId portable;
+            Transform remoteGrip;
+
+            string selectedId;
+            Transform grip;
+            readonly EquippedToolAsset tool = new();
+            GameObject instance;
+            bool attached;
+            bool visible;
+            bool loadedToolPrefab;
+            bool waitingForArtwork;
+            float nextArtworkAttempt;
+
+            public HandView(BlockiverseEquippedToolPresenter owner, bool left)
+            {
+                this.owner = owner;
+                LeftGrip = left;
+            }
+
+            public void Dispose()
+            {
+                if (remoteGrip != null) Destroy(remoteGrip.gameObject);
+            }
+
+            public void RefreshRemote(BlockiverseNetworkAvatarRig remoteRig)
+            {
+                bool primary = LeftGrip == remoteRig.EquippedToolIsLeft;
+                string id = primary ? remoteRig.EquippedToolId : remoteRig.OtherToolId;
+                if (id == null)
+                {
+                    Show(null, null);
+                    return;
+                }
+
+                // The fallback hand anchors keep receiving poses under the INACTIVE proxy root
+                // when the Meta avatar is visible. Mirror the grip outside that hierarchy.
+                if (remoteGrip == null)
+                {
+                    remoteGrip = new GameObject(LeftGrip ? "Equipped Tool Grip Left" : "Equipped Tool Grip Right").transform;
+                    remoteGrip.SetParent(owner.transform, false);
+                }
+                Transform hand = LeftGrip ? remoteRig.LeftHandAnchor : remoteRig.RightHandAnchor;
+                remoteGrip.SetPositionAndRotation(hand.position, hand.rotation);
+                Show(id, remoteGrip, remoteRig.HasFreshRemotePose && !(primary ? remoteRig.EquippedToolHidden : remoteRig.OtherToolHidden),
+                    id == "lantern" && (primary ? remoteRig.EquippedLanternEmpty : remoteRig.OtherLanternEmpty));
+                UpdateLightGrip();
+            }
+
+            bool packDependent, groveModel, lanternEmpty;
+
+            public void Show(string id, Transform target, bool show = false, bool empty = false)
+            {
+                visible = show && target != null;
+                if (target == null)
+                    id = null;
+
+                bool moved = grip != target;
+                grip = target;
+                bool profileChanged = lanternEmpty != empty || attached && packDependent &&
+                    owner.icons != null && groveModel != owner.icons.GroveModels;
+                if (!profileChanged && id == selectedId && (!attached || instance != null))
+                {
+                    if (instance != null && instance.activeSelf != visible)
+                    {
+                        if (!visible && portable != BlockRegistry.Air && owner.lights != null)
+                            owner.lights.PutAway(instance.transform);
+                        instance.SetActive(visible);
+                    }
+                    if (instance != null && moved)
+                        AttachAtGrip();
+                    else if (waitingForArtwork && Time.unscaledTime >= nextArtworkAttempt)
+                        ShowCatalogItem();
+                    return;
+                }
+
+                ReleaseTool();
+                lanternEmpty = empty;
+                selectedId = id;
+                if (id == null)
+                    return;
+
+                if (!BlockiverseItemIconLibrary.IsTool(id))
+                {
+                    ShowCatalogItem();
+                    return;
+                }
+                tool.Request(id, OnLoaded);
+            }
+
+            void ShowCatalogItem()
+            {
+                if (owner.icons == null)
+                    owner.icons = FindAnyObjectByType<BlockiverseItemIconLibrary>();
+                if (owner.icons != null && owner.icons.TryCreateHeldItem(selectedId, grip, out instance, lanternEmpty))
+                {
+                    AttachAtGrip();
+                    return;
+                }
+
+                // A remote inventory update can arrive before the local rig has loaded.
+                waitingForArtwork = true;
+                nextArtworkAttempt = Time.unscaledTime + 0.5f;
+            }
+
+            void OnLoaded(GameObject prefab)
+            {
+                if (grip == null || !owner.isActiveAndEnabled)
+                    return;
+                if (prefab == null)
+                {
+                    Debug.LogWarning($"Could not load equipped tool '{selectedId}'.", owner);
+                    ShowCatalogItem();
+                    return;
+                }
+                instance = Instantiate(prefab, grip, false);
+                loadedToolPrefab = true;
+                instance.name = selectedId;
+                AttachAtGrip();
+            }
+
+            Vector3? bite;
+
+            public bool TryFoodContact(string equipped, out Vector3 contact)
+            {
+                contact = default;
+                if (!visible || instance == null || !instance.activeInHierarchy || selectedId != equipped ||
+                    bite is not { } point) return false;
+                contact = instance.transform.TransformPoint(point);
+                return true;
+            }
+
+            void AttachAtGrip()
+            {
+                if (owner.receiver == null) owner.receiver = owner.GetComponentInParent<BlockiverseHandLightDriver>();
+                if (owner.receiver != null)
+                    owner.receiver.BindHeld(LeftGrip, instance.GetComponentInChildren<Renderer>(true));
+                instance.SetActive(visible);
+                attached = true;
+                waitingForArtwork = false;
+                instance.transform.SetParent(grip, false);
+                Bounds bounds = default;
+                float artworkScale = 1f;
+                if (!loadedToolPrefab)
+                {
+                    if (instance.TryGetComponent<MeshFilter>(out var filter)) bounds = filter.sharedMesh.bounds;
+                    else if (instance.TryGetComponent<SpriteRenderer>(out var sprite))
+                    {
+                        bounds = sprite.sprite.bounds;
+                        artworkScale = instance.transform.localScale.x;
+                    }
+                }
+                packDependent = owner.icons != null && BlockiverseItemIconLibrary.HasModelVariants(selectedId);
+                groveModel = packDependent && owner.icons.GroveModels;
+                var profile = HeldItemGeometry.GripFor(selectedId, LeftGrip, bounds, loadedToolPrefab, artworkScale, groveModel);
+                bite = profile.Bite;
+                instance.transform.localScale = Vector3.one * profile.Scale;
+                instance.transform.SetLocalPositionAndRotation(profile.Local.position, profile.Local.rotation);
+                portable = selectedId == "glowwick" ? BlockRegistry.Glowwick :
+                    selectedId == "lantern" ? BlockRegistry.Lantern :
+                    selectedId == "everlight_lantern" ? BlockRegistry.EverlightLantern : BlockRegistry.Air;
+                UpdateLightGrip();
+            }
+
+            public void UpdateLightGrip()
+            {
+                if (!visible || portable == BlockRegistry.Air || instance == null || grip == null) return;
+                Transform model = instance.transform;
+                owner.lightBinding.Resolve(owner, ref owner.lights);
+                if (lanternEmpty || owner.lights == null) return;
+                bool local = owner.remoteRig == null;
+                bool primary = local
+                    ? owner.inputRig == null || LeftGrip == (owner.inputRig.ActingHand == BlockiverseControllerRole.Left)
+                    : LeftGrip == owner.remoteRig.EquippedToolIsLeft;
+                owner.lights.Carry(model, portable, local, primary);
+            }
+
+            void ReleaseTool()
+            {
+                if (portable != BlockRegistry.Air && owner.lights != null && instance != null)
+                    owner.lights.PutAway(instance.transform);
+                if (owner.receiver != null) owner.receiver.BindHeld(LeftGrip, null);
+                portable = BlockRegistry.Air;
+                attached = false;
+                loadedToolPrefab = false;
+                waitingForArtwork = false;
+                if (instance != null)
+                {
+                    instance.SetActive(false);
+                    Destroy(instance);
+                    instance = null;
+                }
+                tool.Release();
+            }
+
         }
     }
 }

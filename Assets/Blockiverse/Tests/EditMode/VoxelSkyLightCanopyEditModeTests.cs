@@ -159,14 +159,14 @@ namespace Blockiverse.Tests.EditMode
                 var map = new VoxelSkyLightMap(world, registry);
                 return VoxelLightSampler.SampleAirLight(
                     world, registry, new BlockPosition(4, 10, 4), skyLight: map)
-                    * VoxelLightSampler.MaxEmissiveLevel;
+                    * LightSources.GameplayMax;
             }
 
             // THE BOUND. The floor's asymptote sits below the least demanding crop, so however
             // thick the canopy gets, farming under it still stops. Raising the floor for visual
             // reasons past this line opens farming under a closed forest, and this is where that
             // has to be a decision rather than a surprise.
-            float asymptote = VoxelSkyLightMap.DiffuseCanopyFloor * VoxelLightSampler.MaxEmissiveLevel;
+            float asymptote = VoxelSkyLightMap.DiffuseCanopyFloor * LightSources.GameplayMax;
             int leastDemanding = Mathf.Min(grain, Mathf.Min(berry, reed));
 
             Assert.That(asymptote, Is.LessThan(leastDemanding),

@@ -79,6 +79,37 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void UprightTouchGripKeepsValidNativeAimLevelAndFollowsDeliberatePitch()
+        {
+            var position = new Vector3(.25f, 1.1f, .34f);
+            foreach (float pitch in new[] { 0f, -27f, 36f })
+            {
+                var expected = Quaternion.Euler(pitch, 57, 0);
+                var grip = expected * Quaternion.Euler(-60, 0, 0);
+                Assert.That(BlockiverseAimPoseRayOrigin.TryResolveLocalOffset(
+                    position, grip, FullyTracked, position + expected * Vector3.forward * .05f,
+                    expected, FullyTracked, out _, out var offset), Is.True);
+                var forward = grip * offset * Vector3.forward;
+                Assert.That(Vector3.Distance(forward, expected * Vector3.forward), Is.LessThan(.0001f));
+                if (pitch == 0f) Assert.That(forward.y, Is.EqualTo(0f).Within(.0001f));
+            }
+        }
+
+        [Test]
+        public void MissingOrMixedAimCannotOverrideTheLastUsableTouchOffset()
+        {
+            var grip = new Vector3(.3f, 1.1f, .25f);
+            var rotation = Quaternion.Euler(-60, 20, 5);
+            Assert.That(BlockiverseAimPoseRayOrigin.TryResolveLocalOffset(
+                grip, rotation, FullyTracked, grip, rotation, FullyTracked, out _, out _), Is.False);
+            Assert.That(BlockiverseAimPoseRayOrigin.TryResolveLocalOffset(
+                grip, rotation, FullyTracked, Vector3.zero, Quaternion.identity, FullyTracked, out _, out _), Is.False);
+            Assert.That(BlockiverseAimPoseRayOrigin.TryResolveLocalOffset(
+                grip, rotation, FullyTracked, Vector3.positiveInfinity, Quaternion.identity, FullyTracked,
+                out _, out _), Is.False);
+        }
+
+        [Test]
         public void DegenerateRotationsFallBackInsteadOfProducingNaN()
         {
             bool resolved = BlockiverseAimPoseRayOrigin.TryResolveLocalOffset(

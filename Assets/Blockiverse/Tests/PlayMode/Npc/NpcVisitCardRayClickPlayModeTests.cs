@@ -28,7 +28,7 @@ namespace Blockiverse.Tests.PlayMode
 {
     // Real presses travel through Input System, XRI and UI Toolkit. All panels share the
     // same layer. Exercise both exclusive panels and the wrist with world input still live.
-    public sealed partial class NpcVisitCardRayClickPlayModeTests : InputTestFixture
+    public sealed partial class NpcVisitCardRayClickPlayModeTests : BlockiverseInputPlayModeFixture
     {
         const string ControllerLayout = "BlockiverseVisitCardController";
         const string TargetLabel = "Leave";
@@ -46,6 +46,7 @@ namespace Blockiverse.Tests.PlayMode
             public XRRayInteractor Ray;
             public Transform Hand;
             public Transform Head;
+            public Vector3 PanelRayOffset = new(.09f, -.12f, .11f);
             public XRController Device;
             public ButtonControl Trigger;
             public GameObject Cursor;
@@ -68,6 +69,7 @@ namespace Blockiverse.Tests.PlayMode
         // throws, so the finally block in ClickLeave does not run on those paths. TearDown runs
         // on every path and must put back the process-wide focus gate for the tests that follow.
         Action restore;
+        LanMultiplayerScreenController ownedLan;
 
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
@@ -119,6 +121,7 @@ namespace Blockiverse.Tests.PlayMode
                 ""name"": """ + ControllerLayout + @""", ""extend"": ""XRController"",
                 ""controls"": [
                     {""name"":""triggerPressed"", ""layout"":""Button""},
+                    {""name"":""menuButton"", ""layout"":""Button""},
                     {""name"":""thumbstickClicked"", ""layout"":""Button""},
                     {""name"":""thumbstick"", ""layout"":""Stick""},
                     {""name"":""gripPressed"", ""layout"":""Button""}
@@ -143,7 +146,8 @@ namespace Blockiverse.Tests.PlayMode
 
             var menu = Find<BlockiverseMenuController>();
             var world = Find<CreativeWorldManager>();
-            var sync = Find<MultiplayerSurvivalSync>();
+            var sync = world.SurvivalSession;
+            Assert.That(sync, Is.Not.Null, "Boot must bind its own inventory and population to the loaded terrain.");
             var rig = Find<BlockiverseInputRig>();
             var journal = Find<NpcJournalController>();
             var panelInput = Find<PanelInputConfiguration>();
@@ -349,11 +353,12 @@ namespace Blockiverse.Tests.PlayMode
                     Press(other.isTracked);
                     InputState.Change(other.trackingState, 3);
                 }
-                yield return Until(() => anchor.IsTracked && visit.Ray.isActiveAndEnabled &&
-                    (!dual || rig.LeftInteractionRay.isActiveAndEnabled && rig.RightInteractionRay.isActiveAndEnabled),
+                yield return Until(() => anchor.IsTracked && rig.CanUseHand(pressing) &&
+                    (!dual || alternate.IsTracked && rig.CanUseHand(alternate.Role)),
                     () => $"a tracked {pressing} ray (tracked={anchor.IsTracked}, dual={dual}, " +
                         $"other tracked={alternate.IsTracked}, left={rig.LeftInteractionRay.isActiveAndEnabled}, " +
                         $"right={rig.RightInteractionRay.isActiveAndEnabled}, single={rig.SingleControllerEnabled})");
+                yield return AcquirePointer(visit);
                 InputActionReference press = visit.Ray.uiPressInput.inputActionReferencePerformed;
                 Assert.That(press != null && press.action != null && press.action.actionMap.asset == actions, Is.True,
                     "Setup: the controller ray's UI Press reader is not bound to this fixture's actions.");
@@ -368,7 +373,10 @@ namespace Blockiverse.Tests.PlayMode
                 while ((!sync.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell) || Find<NpcWorldPresenter>().VisibleCount == 0) &&
                        Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 visit.Resident = sync.VisibleNpcs.FirstOrDefault(n => n.Kind == NpcKind.Nell);
-                Assert.That(visit.Resident.Id, Is.Positive, "Setup: the host should publish a nearby wickkeeper.");
+                Assert.That(visit.Resident.Id, Is.Positive,
+                    $"Setup: the host should publish a nearby wickkeeper. Visible={sync.VisibleNpcs.Count}, " +
+                    $"head={visit.Head.position}, seed={world.World.Seed}, mode={sync.CurrentMode}, " +
+                    $"screen={menu.Router.ActiveScreen.ScreenId}, running={BlockiverseRuntimeState.WorldRunning}.");
 
                 yield return OpenVisit(visit);
                 Assert.That(visit.OpenFailure, Is.Null, "Visit precondition failed: " + visit.OpenFailure + ".");
@@ -420,11 +428,13 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
-        static IEnumerator OpenVisit(CardVisit visit)
+        IEnumerator OpenVisit(CardVisit visit)
         {
             visit.Sync.InspectNpc(visit.Resident.Id);
             yield return null;
             yield return null;
+            if (visit.Journal.AcceptsInput)
+                yield return AcquirePointer(visit);
             VisualElement root = visit.Journal.Root;
             visit.OpenFailure =
                 !visit.Menu.IsActiveScreen(MenuActions.PeopleScreen)
@@ -497,9 +507,6 @@ namespace Blockiverse.Tests.PlayMode
                     continue;
                 }
 
-                // The card has no rigidbody, so its collider only follows the placed panel at the
-                // next physics step. A fast editor can render several frames before one runs.
-                Physics.SyncTransforms();
                 Vector3 point = CentreInWorld(visit.Journal, target);
                 Assert.That(Vector3.Distance(visit.Card.ClosestPoint(point), point), Is.LessThan(.01f),
                     $"Setup: the {TargetLabel} button's computed world position {point} is not on the visit card collider " +
@@ -581,7 +588,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(Vector3.Distance(seen.point, point), Is.LessThan(.01f),
                     $"The XRI controller ray hit the card at {seen.point}, not on the {TargetLabel} button at {point}.");
             var dot = GameObject.Find(visit.PressingHand + " pointer hit");
-                PointerRendering.AssertVisible(visit.Head, dot, seen.point, "Visit-" + TargetLabel);
+                PointerRendering.AssertVisible(visit.Head, dot, seen.point, "Visit-" + TargetLabel, visit.Journal.transform);
                 if (capsule != null)
                 {
                     Assert.That(capsule.Raycast(new Ray(aimFrom, -normal), out RaycastHit body, standoff), Is.True,
@@ -653,12 +660,41 @@ namespace Blockiverse.Tests.PlayMode
 
         static bool IsResidentBody(Collider collider) => collider.GetComponentInParent<NpcContactBody>() != null;
 
+        // Use the production input route, including the press that transfers
+        // focus. The next press is the first one allowed to interact.
+        IEnumerator AcquirePointer(CardVisit visit)
+        {
+            var rig = visit.Rig;
+            var other = visit.PressingHand == Role.Left ? rig.RightInteractionRay : rig.LeftInteractionRay;
+            if (rig.PointerHand != visit.PressingHand)
+            {
+                Assert.That(rig.SingleControllerEnabled, Is.False);
+                Press(visit.Trigger);
+                yield return null;
+                yield return null;
+                Assert.That(rig.PointerHand, Is.EqualTo(visit.PressingHand));
+                Assert.That(visit.Ray.isActiveAndEnabled || other.isActiveAndEnabled, Is.False,
+                    "Neither interactor may deliver a held handoff press.");
+                Assert.That(rig.TryReadUiPress(visit.PressingHand, out _), Is.False);
+                Release(visit.Trigger);
+                yield return null;
+            }
+            yield return Until(() => visit.Ray.isActiveAndEnabled && !other.isActiveAndEnabled,
+                () => $"only the {visit.PressingHand} ray to be enabled (focus {rig.PointerHand})");
+        }
+
         // Places the grip so that the ray origin, not the controller, sits at the requested pose.
         // The first pass measures the rigid grip-to-ray offset the rig applies.
-        static IEnumerator Aim(CardVisit visit, Vector3 origin, Vector3 direction)
+        IEnumerator Aim(CardVisit visit, Vector3 origin, Vector3 direction, bool dualEquip = false)
         {
             Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
             SetGripPose(visit, origin, look);
+            if (dualEquip)
+            {
+                Assert.That(visit.Rig.LeftInteractionRay.isActiveAndEnabled, Is.True);
+                Assert.That(visit.Rig.RightInteractionRay.isActiveAndEnabled, Is.True);
+            }
+            else yield return AcquirePointer(visit);
             yield return null;
             yield return null;
             Transform pivot = visit.Ray.rayOriginTransform != null ? visit.Ray.rayOriginTransform : visit.Ray.transform;
@@ -721,6 +757,20 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTearDown]
-        public IEnumerator CleanUpPoseDrivers() => BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+        public IEnumerator CleanUpPoseDrivers()
+        {
+            // A nested coroutine assertion can abandon FrontEndMenus without
+            // entering its finally. A live NGO host survives a single-scene load.
+            var lan = ownedLan;
+            ownedLan = null;
+            if (lan != null && lan.Session != null)
+            {
+                var manager = lan.Session.NetworkManager;
+                if (manager != null && !manager.ShutdownInProgress) lan.StopSession();
+                yield return Until(() => manager == null || !manager.IsListening && !manager.ShutdownInProgress,
+                    () => "the visit fixture's LAN host to drain before the next Boot");
+            }
+            yield return BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+        }
     }
 }

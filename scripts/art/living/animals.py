@@ -148,15 +148,16 @@ def leg(m, s, front, cat):
             ]
             elbow = (x, 26.67, z - 7)
     else:
-        dz = -4.45 if front else 3.16
+        # The carpus folds forward and the hock folds back. Rounded, overlapping
+        # ends keep their volume through a full fold. Blending across this much
+        # rotation would collapse the outside of the joint to a narrow crease.
+        dz = 3.2 if front else -3.2
         line = [
-            (x, 5.17, z, 0.1, 0.24),
-            (x, 6.67, z, 4.56, 4.4),
-            (x, 11, z - 0.81, 4.15, 4.66),
-            (x, 18, z - 1.07, 4.68, 4.41),
-            (x, 23, z + dz * 0.78, 5.68, 5.7),
-            (x, 28.22, z + dz, 6.29, 6.63),
-            (x, 33, z + dz, 7.41, 8.47),
+            (x, 18.45, z + dz, 0.31, 0.28),
+            (x, 20.07, z + dz, 4.24, 4.18),
+            (x, 24, z + dz, 5.78, 5.82),
+            (x, 29, z + dz * 0.87, 6.29, 6.63),
+            (x, 33, z + dz * 0.66, 7.41, 8.47),
             (x, 39, z + dz * 0.4, 8.35, 9.4),
             (x * 0.94, 48, z, 8.32, 9.34),
             (x * 0.91, 56, z, 0.31, 0.28),
@@ -173,14 +174,43 @@ def leg(m, s, front, cat):
         target = np.where(y < 16, BONES.index(ankle), BONES.index(arm))
         return shin, target, upper + lower
 
-    m.sweep(
-        line,
-        m.select(13, 9, 6),
-        m.select(18, 12, 8),
-        swatch="leg",
-        weights=weights,
-        horizontal=True,
-    )
+    if cat:
+        m.sweep(
+            line,
+            m.select(13, 9, 6),
+            m.select(18, 12, 8),
+            swatch="leg",
+            weights=weights,
+            horizontal=True,
+        )
+    else:
+        def segment(points, rings, **options):
+            lo, hi = points[0][1], points[-1][1]
+            m.sweep(
+                points,
+                m.select(13, 9, 6),
+                rings,
+                horizontal=True,
+                caps=True,
+                swatch="leg",
+                uvmap=lambda u, v: (u, (lo + v * (hi - lo) - 5) / 51),
+                **options,
+            )
+
+        segment(line, m.select(11, 8, 5), bones=arm)
+        segment(
+            [
+                (x, 5.17, z, 0.1, 0.24),
+                (x, 6.67, z, 4.56, 4.4),
+                (x, 11, z + dz * 0.15, 4.15, 4.66),
+                (x, 18, z + dz * 0.66, 4.68, 4.41),
+                (x, 24, z + dz, 5.35, 5.47),
+                (x, 27.6, z + dz, 3.67, 3.78),
+                (x, 29, z + dz, 0.1, 0.24),
+            ],
+            m.select(9, 6, 5),
+            weights=lambda p, u, v: (shin, ankle, fade(p[..., 1], 12, 5)),
+        )
     m.bone = ankle
     if cat:
         m.sweep(
@@ -443,6 +473,27 @@ def jaw(y, cat):
     return ("Head", "Jaw", fade(y, 55.16 if cat else 65.42, 51.12 if cat else 60.18))
 
 
+def snarl(m):
+    # A narrow seam at rest opens behind the fixed canines. The upper rim
+    # follows the muzzle line and the lower rim swings with the chin. Keep
+    # the corners joined to the cheeks as the mandible opens.
+    m.group("mouth")
+    u, v = angles(m.select(20, 14, 10), 4)
+    t = abs(2 * u - 1)
+    x = (2 * u - 1) * 6.97
+    rim = 55.82 + 1.41 * t**2 + 0.77 * np.exp(-t * 6)
+    width = 1 - fade(t, 0.52, 1)
+    y = rim - v * (0.06 + 0.19 * width)
+    z = face_z(x, rim, True) + 0.24 + 0.16 * np.sin(pi * v)
+    lining = mix(rgb("1a0e20"), rgb("763042"), (v**3 * width)[..., None])
+    m.surface(
+        vec(x, y, z),
+        color=lining,
+        bones=("Head", "Jaw", v * width),
+        outward=(0, 0, 1),
+    )
+
+
 def muzzle(m, cat):
     m.group("muzzle")
     m.bone = "Head"
@@ -620,7 +671,10 @@ def leaf(m, root, point, width, sway=0, depth=2.11):
         uv=(0.5 + 0.49 * np.sin(a), v),
         mat=HAIR,
         closed=True,
-        bones=("Back", "Head", 0.46) if m.bone == "Back" else m.bone,
+        # Anchor the upper collar to the skull, tapering to the shoulder.
+        # Uniform weights made its lower edge slice through the neck mid-bow.
+        bones=("Back", "Head", 0.18 + 0.71 * fade(geo[..., 1], 48, 81))
+        if m.bone == "Back" else m.bone,
     )
 
 
@@ -632,9 +686,9 @@ def mane(m):
         [
             (0, 49, 30, 10, 12),
             (0, 63, 35, 15, 16.7),
-            (0, 77, 32, 15.42, 15.72),
-            (0, 80, 29, 11.92, 12.63),
-            (0, 77, 26, 5.18, 5.11),
+            (0, 75, 33, 14.12, 14.4),
+            (0, 78, 31, 10.28, 10.43),
+            (0, 76, 30, 4.73, 4.8),
         ],
         m.select(20, 12, 8),
         m.select(10, 7, 4),
@@ -828,6 +882,7 @@ def build(m):
         gaze(m, s, cat)
     muzzle(m, cat)
     if cat:
+        snarl(m)
         ruff(m)
     else:
         mane(m)

@@ -306,7 +306,10 @@ def cape(fit):
     if hero:
         x += t * (1.48 * flow + 3.26 * np.cos(a * 2.4))
         y += 4.13 * a + 0.5 * flow - 1.97 * np.cos(a * 3)
-        z += 4 * (1 - t) - 7 * t * t + 1.13 * flow
+        # Gravity draws the free hem down behind the legs. Keep enough room
+        # behind the belt for stride swing and preserve the pinned seam.
+        z = -17.9 + 3.6 * a * a + 1.13 * flow - 2.2 * t - 1.9 * np.sin(pi * t)
+        z += 5.6 * fade(t, 0.56, 0.93)
     k = fade(t, 0, 0.8)
     sheet = vec(
         mix(anchors[:, 0], x, k),

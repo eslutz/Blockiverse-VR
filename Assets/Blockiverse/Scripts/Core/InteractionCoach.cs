@@ -79,16 +79,15 @@ namespace Blockiverse.Core
             // immersion temporarily takes precedence over ordinary play.
             Showing = null;
             Target = null;
-            if (c.Panel) Offer(Lesson.Menu);
-            else
+            // Panels already have Close, and the target label shows the actual
+            // trigger and grip actions. Never put another line over either.
+            if (!c.Panel)
             {
                 if (c.Swimming) Offer(Lesson.Swim);
                 if (jumped && c.Creative && !c.Swimming) Offer(Lesson.Fly);
                 Offer(Lesson.Move);
                 Offer(Lesson.Turn);
                 if (elapsed >= 20f) Offer(Lesson.Wrist);
-                if (c.Take.HasValue) Offer(Lesson.Take, c.Take);
-                if (c.Use.HasValue) Offer(Lesson.Use, c.Use);
                 if (Collected && !c.Creative) Offer(Lesson.Pack);
                 if (c.BeltChoice) Offer(Lesson.Belt);
             }

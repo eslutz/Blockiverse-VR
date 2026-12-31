@@ -60,6 +60,9 @@ namespace Blockiverse.Networking
                     ((int)definition.RenderShape).ToString(CultureInfo.InvariantCulture),
                     definition.IsPassable ? "1" : "0",
                     definition.EmissiveLight.ToString(CultureInfo.InvariantCulture),
+                    LightSources.Get(definition.Id).Radius.ToString(CultureInfo.InvariantCulture),
+                    LightSources.Get(definition.Id).Percent.ToString(CultureInfo.InvariantCulture),
+                    LightSources.Get(definition.Id).Portable ? "1" : "0",
                     ((int)definition.HardnessClass).ToString(CultureInfo.InvariantCulture),
                     definition.HarvestTierMin.ToString(CultureInfo.InvariantCulture),
                     definition.Hardness.ToString("R", CultureInfo.InvariantCulture)))

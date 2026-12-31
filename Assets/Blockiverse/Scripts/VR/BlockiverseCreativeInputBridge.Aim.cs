@@ -21,7 +21,12 @@ namespace Blockiverse.VR
             public readonly Role Role;
             public XRRayInteractor Ray;
             public InteractionAim Aim;
+            public BlockiverseRayDefaults.PointerHit PanelHit;
             public bool Ready;
+            public FoodApproach Approach;
+            public int HeldSlot;
+            public int StairFacing;
+            public ulong InventoryRevision;
             public readonly PointerReticle Reticle = new();
             BlockId cachedBlock;
             ItemId cachedItem;
@@ -35,6 +40,8 @@ namespace Blockiverse.VR
             public void Reset()
             {
                 Aim = default;
+                PanelHit = default;
+                Approach = default;
                 Ready = false;
                 cachedHarvest = default;
                 Reticle.Hide();
@@ -91,9 +98,10 @@ namespace Blockiverse.VR
             hand.Attach(RayFor(role));
             var ray = hand.Ray;
             hand.Aim = default;
+            hand.PanelHit = default;
             hand.Ready = false;
             if (ray == null || !ray.isActiveAndEnabled || inputRig == null ||
-                !inputRig.CanUseHand(role) || inputRig.Teleporting(role)) return;
+                !inputRig.CanPoint(role)) return;
             var path = new Ray(hand.Origin.position, hand.Origin.forward);
             ref var aim = ref hand.Aim;
             ref var c = ref aim.Context;
@@ -113,13 +121,24 @@ namespace Blockiverse.VR
             }
 
             aim.HitPoint = trace.Point;
-            aim.Point = trace.Point ?? path.GetPoint(1f);
+            if (c.OverUi)
+            {
+                hand.PanelHit = sample;
+                aim.HitPoint = sample.TryPanelPoint(ray, out var current) ? current : null;
+            }
+            aim.Point = aim.HitPoint ?? path.GetPoint(1f);
             aim.Decision = UseVerbResolver.Resolve(c);
             if (!hand.Ready) return;
-            if (!aim.Decision.HasGhost && aim.Decision.Hint != UseHint.CannotPlace)
+            if (c.PathPreview && (aim.Decision.HasGhost || aim.Decision.Trigger == UseVerb.ApplyTool ||
+                aim.Decision.Hint == UseHint.CannotPlace))
+            {
+                c.Placement = c.Target;
+                aim.Ghost = c.Block;
+            }
+            else if (!aim.Decision.HasGhost && aim.Decision.Hint != UseHint.CannotPlace)
                 aim.Ghost = null;
             aim.Visible |= aim.Decision.Trigger != UseVerb.None || aim.Decision.Hint != UseHint.None;
-            inputRig.ReadWorldButtons(role, out bool use, out bool take);
+            inputRig.ReadWorldButtons(role, sample, out bool use, out bool take);
             if (!use && !take) return;
             inputRig.PressingHand = role;
             try
@@ -185,10 +204,20 @@ namespace Blockiverse.VR
             if (actor.HasValue || site != UseVerb.None) hasUse = false;
             aim.Normal = useHit.normal;
             if (hasUse && fluid && !useSurface) trace.FollowSurface(useHit);
-            var placement = hasUse ? interactionController.ResolvePlacementPosition(target, aim.Normal) : default;
+            // The same resolved cell and facing drive the preview and transaction.
+            var selected = survival ? survivalSync.EquippedPlacementBlock : interactionController.SelectedBlock;
+            bool stair = selected.HasValue && BlockState.Directional(selected.Value);
+            if (stair)
+                hand.StairFacing = BlockState.StairFacing(path.direction.x, path.direction.z, hand.StairFacing);
+            int placementState = stair ? hand.StairFacing : 0;
+            var placement = hasUse ? interactionController.ResolveStairPlacement(target, aim.Normal,
+                selected ?? BlockRegistry.Air, ref placementState) : default;
+            aim.PlacementState = placementState;
             if (survival)
             {
-                c = survivalSync.DescribeUse(hasUse ? target : null, placement, actor);
+                hand.HeldSlot = survivalSync.HandSlot(role == Role.Left);
+                hand.InventoryRevision = survivalSync.LocalInventory.Revision;
+                c = survivalSync.DescribeUse(hasUse ? target : null, placement, actor, role == Role.Left);
                 if (actor.HasValue) c.OutsideReach |= trace.Range > NpcCatalog.Reach;
                 if (site != UseVerb.None)
                 {
@@ -201,7 +230,7 @@ namespace Blockiverse.VR
                     inputRig.AnchorFor(role) is { IsTracked: true } anchor)
                 {
                     var drop = BlockiverseGroundItemPresenter.FindTarget(items, head.position, anchor.transform.position,
-                        path, trace.Range, directOnly: false);
+                        path, trace.Range, directOnly: false, presenter: groundPresenter);
                     if (drop.Id != 0)
                     {
                         c.Drop = drop.Id;
@@ -219,6 +248,10 @@ namespace Blockiverse.VR
                 c.Creative = true;
                 aim.Tool = interactionController.ArmedTool;
                 c.Armed = aim.Tool != CreativeTool.None;
+                c.PathPreview = hasUse && (int)aim.Tool >= (int)CreativeTool.DirtPath;
+                if (c.PathPreview)
+                    c.CanSurface = interactionController.CanSurface(target, aim.Tool) &&
+                        CreativeInteractionController.IsBlockWithinInteractionReach(path.origin, target);
                 c.SelectedBlock = interactionController.SelectedBlock;
                 c.Target = target;
                 c.Placement = placement;
@@ -242,7 +275,7 @@ namespace Blockiverse.VR
             {
                 c.CanPlace = (c.Creative || c.CanPlace) && ghost.Value != BlockRegistry.Air &&
                     CreativeInteractionController.IsBlockWithinInteractionReach(path.origin, placement) &&
-                    interactionController.CanPlaceBlock(placement, ghost.Value);
+                    interactionController.CanPlaceBlock(placement, ghost.Value, aim.PlacementState);
             }
             aim.Ghost = ghost;
             aim.Visible = hasUse || actor.HasValue || site != UseVerb.None || c.Drop != 0 ||

@@ -10,6 +10,58 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class CommuteTests
     {
+        internal static void EnableDoorPassage(NpcSimulation sim, VoxelWorld world)
+        {
+            var host = BlockMutationAuthority.CreateHost(world, BlockRegistry.Default);
+            sim.OpenEntrance = p => host.TryCommit(new BlockMutationRequest(0, p,
+                BlockRegistry.DoorleafOpen, BlockRegistry.Doorleaf)).Accepted;
+            sim.CloseEntrance = p => host.TryCommit(new BlockMutationRequest(0, p,
+                BlockRegistry.Doorleaf, BlockRegistry.DoorleafOpen)).Accepted;
+        }
+
+        [TestCase(2)]
+        [TestCase(15)]
+        [TestCase(16)]
+        public void VerticalClearanceReadsLiveSupportAcrossChunkSeams(int y)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 32, 16), 16, 6401);
+            var nav = new NpcNavigation(world, BlockRegistry.Default);
+            var core = new BlockPosition(1, y, 5);
+            Assert.That(nav.Walkable(new BlockPosition(1, 0, 5)), Is.False);
+            Assert.That(nav.Walkable(new BlockPosition(1, 31, 5)), Is.False);
+            world.SetBlock(Offset(core, 0, -1, 0), BlockRegistry.WorkPlank, false);
+            Assert.That(nav.Walkable(core), Is.True);
+            world.SetBlock(Offset(core, 0, 1, 0), BlockRegistry.Graystone, false);
+            Assert.That(nav.Walkable(core), Is.False);
+
+            var cell = new BlockPosition(17, y, 5);
+            var floor = Offset(cell, 0, -1, 0);
+            var head = Offset(cell, 0, 1, 0);
+            Assert.That(nav.Walkable(cell), Is.False);
+            world.LoadFrontierColumn(1, 0);
+            world.SetBlock(floor, BlockRegistry.MeadowTurf, false);
+            Assert.That(nav.Walkable(cell), Is.True);
+            world.SetBlock(floor, BlockRegistry.StorageCrate);
+            Assert.That(nav.Walkable(cell), Is.False);
+            world.SetBlock(floor, BlockRegistry.WorkPlank);
+            Assert.That(nav.Walkable(cell), Is.True);
+            world.SetBlock(head, BlockRegistry.Graystone, false);
+            Assert.That(nav.Walkable(cell), Is.False);
+            world.SetBlock(head, BlockRegistry.Air, false);
+            world.SetBlock(cell, BlockRegistry.Doorleaf, false);
+            Assert.That(nav.Walkable(cell), Is.False);
+            world.SetBlock(cell, BlockRegistry.DoorleafOpen, false);
+            Assert.That(nav.Walkable(cell), Is.True);
+            var replacement = new VoxelWorld(world.Bounds, 16, 6401);
+            replacement.LoadFrontierColumn(1, 0);
+            world.AdoptFrontierColumn(replacement, 1, 0);
+            Assert.That(nav.Walkable(cell), Is.False);
+            world.ReapplyChanges(1, 0);
+            Assert.That(nav.Walkable(cell), Is.True);
+            world.UnloadFrontierColumn(1, 0);
+            Assert.That(nav.Walkable(cell), Is.False);
+        }
+
         sealed class Daylight : INpcEnvironment
         {
             public int LightAt(BlockPosition feet) => 15;
@@ -18,18 +70,15 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(123)]
         [TestCase(42)]
         [TestCase(6401)]
+        [TestCase(56502658)]
+        [TestCase(-1926648)]
         public void FourDaysOfWorkAcrossSettlements(int seed)
         {
             var settings = WorldGenerationSettings.CreateSurvivalTerrain(384, 128, 384, 16, seed);
             var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
             var world = preset.GenerateNewWorld();
             var sim = new NpcSimulation(world, BlockRegistry.Default, preset.Sites, settings.SpawnPosition, new Daylight());
-            sim.OpenEntrance = at =>
-            {
-                world.SetBlock(at, BlockRegistry.DoorleafOpen);
-                world.SetBlock(Offset(at, 0, 1, 0), BlockRegistry.DoorleafUpperOpen);
-                return true;
-            };
+            EnableDoorPassage(sim, world);
             sim.Advance(0, .05f, System.Array.Empty<NpcPlayer>());
             var staff = sim.Actors.Where(a => a.kind.Worker() || a.kind.Named()).ToArray();
             var observers = Observer(settings.SpawnPosition);
@@ -39,7 +88,7 @@ namespace Blockiverse.Tests.EditMode
                 int batches = 0, handoffs = 0;
                 for (int tick = 0; tick < length; tick += NpcSimulation.Period)
                 {
-                    if (!sim.Advance(day * length + tick, (.05f + Time(tick)) % 1, observers)) continue;
+                    if (!sim.Advance(day * length + tick, SimulationTime.SolarPhase(tick), observers)) continue;
                     batches += sim.LastDecision.Batches;
                     handoffs += sim.LastDecision.Handoffs;
                 }
@@ -72,6 +121,7 @@ namespace Blockiverse.Tests.EditMode
             var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
             var world = preset.GenerateNewWorld();
             var sim = new NpcSimulation(world, BlockRegistry.Default, preset.Sites, settings.SpawnPosition, new Daylight());
+            EnableDoorPassage(sim, world);
             Assert.That(preset.Sites.TryFind(WorldSites.Village, out var village), Is.True);
             var group = Observer(Offset(village, 0, 0, 8));
             var morning = start == 9000 ? Observer(settings.SpawnPosition) : group;
@@ -111,6 +161,7 @@ namespace Blockiverse.Tests.EditMode
                 kind == NpcKind.Clara ? -9 : -10);
             var group = Observer(Offset(goal, 0, 0, 3));
             var sim = new NpcSimulation(world, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight());
+            EnableDoorPassage(sim, world);
             sim.Advance(0, .25f, group);
             var actor = sim.Actors.Single(a => a.kind == kind);
             if (kind == NpcKind.Clara) actor.Feet = Offset(village, 1, 0, 3);

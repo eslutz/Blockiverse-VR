@@ -19,6 +19,41 @@ namespace Blockiverse.Tests.EditMode
             public int LightAt(BlockPosition feet) => 15;
         }
 
+        [Test]
+        public void GeneratedStairsMatchTheFinishOfEachTrail()
+        {
+            // A small map can have a level main road. Cover both kinds of rise across maps.
+            int dirt = 0, gravel = 0;
+            foreach (int seed in new[] { 6401, 2718, 671, -844396252 })
+            {
+                var settings = WorldGenerationSettings.CreateSurvivalTerrain(192, 128, 192, 16, seed);
+                var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+                var world = preset.GenerateNewWorld();
+                var trails = preset.Sites.Trails;
+                var shared = trails.SelectMany(t => t).GroupBy(p => p).Where(g => g.Count() > 1)
+                    .Select(g => g.Key).ToHashSet();
+                foreach (var trail in trails)
+                {
+                    var floors = trail.Where(p => !shared.Contains(p))
+                        .Select(p => p + new BlockPosition(0, -1, 0)).ToArray();
+                    var finish = floors.Where(p => BlockState.CanSurface(world.GetBlock(p)))
+                        .Select(p => BlockState.Surface(world.GetBlockState(p)))
+                        .FirstOrDefault(f => f == PathSurface.Dirt || f == PathSurface.Gravel);
+                    if (finish == PathSurface.None) continue;
+                    foreach (var floor in floors.Where(p => BlockState.IsStair(world.GetBlock(p))))
+                    {
+                        bool wood = finish == PathSurface.Dirt;
+                        Assert.That(world.GetBlock(floor),
+                            Is.EqualTo(wood ? BlockRegistry.WoodenStairs : BlockRegistry.CutstoneStairs),
+                            $"{finish} at {floor} in {seed}");
+                        if (wood) dirt++; else gravel++;
+                    }
+                }
+            }
+            Assert.That(dirt, Is.Positive);
+            Assert.That(gravel, Is.Positive);
+        }
+
         [TestCase(128, 6401)]
         [TestCase(128, 8675309)]
         [TestCase(128, 54782)]
@@ -32,6 +67,7 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(128, -209527254)] // A workshop rain hood projected into the uphill path.
         [TestCase(192, -844396252)]
         [TestCase(192, 6401)]
+        [TestCase(192, 2718)]
         [TestCase(192, 671)]
         [TestCase(256, 12)]
         public void AllStreetsAreWalkableAndTheEveningMeetingHappensOnTime(int size, int seed)
@@ -51,6 +87,21 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sites.TryFind(WorldSites.SurveyCellar, out var cellar), Is.True);
             Assert.That(world.GetBlock(Offset(kiln, 0, 0, -2)), Is.EqualTo(BlockRegistry.Air));
             Assert.That(sites.Trails.Count, Is.EqualTo(sites.HasTown(WorldSites.Reedwater) ? 4 : 3));
+            var linked = sites.Trails.SelectMany(route => new[] { route[0], route[^1] }).Distinct().ToArray();
+            foreach (var site in sites.Landmarks.Where(s => s.IsTown))
+                Assert.That(linked, Does.Contain(site.Feet), "Road network missed " + site.Id);
+            Assert.That(sites.Trails.Any(route => route.Any(p => p.X / 16 != route[0].X / 16 || p.Z / 16 != route[0].Z / 16)), Is.True);
+            // A generated trail can end inside a building. Test the actual
+            // opened collision shapes, then start the live meeting with shut doors.
+            var doors = sites.Trails.SelectMany(route => route).Distinct()
+                .Where(p => world.GetBlock(p) == BlockRegistry.Doorleaf).ToArray();
+            var host = BlockMutationAuthority.CreateHost(world, BlockRegistry.Default);
+            foreach (var p in doors)
+            {
+                Assert.That(sites.IsPublicEntrance(p), Is.True, p.ToString());
+                Assert.That(host.TryCommit(new BlockMutationRequest(0, p,
+                    BlockRegistry.DoorleafOpen, BlockRegistry.Doorleaf)).Accepted, Is.True);
+            }
             foreach (var route in sites.Trails)
             for (int i = 1; i < route.Length; i++)
             {
@@ -59,7 +110,26 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(nav.Step(one, two.X - one.X, two.Z - one.Z, out var step) && step == two, Is.True,
                     $"Blocked path from {one} to {two}");
                 Assert.That(nav.Step(two, one.X - two.X, one.Z - two.Z, out var back) && back == one, Is.True);
+                // An NPC can climb a whole block. A player needs a bottom
+                // tread at the low end and a full-height exit on the high end.
+                CheckStair(one, two);
+                CheckStair(two, one);
             }
+            void CheckStair(BlockPosition from, BlockPosition to)
+            {
+                var floor = from + new BlockPosition(0, -1, 0);
+                bool stair = BlockState.IsStair(world.GetBlock(floor));
+                if (from.Y > to.Y)
+                    Assert.That(stair, Is.True, $"Missing step {from} to {to} on {size}/{seed}");
+                if (!stair) return;
+                var face = BlockState.StairDirection(world.GetBlockState(floor));
+                int run = (to.X - from.X) * face.X + (to.Z - from.Z) * face.Z;
+                Assert.That(run, Is.EqualTo(to.Y < from.Y ? -1 : 1),
+                    $"Stair side entry {from} to {to} on {size}/{seed}");
+            }
+            foreach (var p in doors)
+                Assert.That(host.TryCommit(new BlockMutationRequest(0, p,
+                    BlockRegistry.Doorleaf, BlockRegistry.DoorleafOpen)).Accepted, Is.True);
             var stair = Offset(kiln, 4, 0, 6);
             for (int i = 1; i <= 8; i++)
             {
@@ -70,16 +140,19 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(nav.Walkable(cellar), Is.True);
 
             var sim = new NpcSimulation(world, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight());
+            CommuteTests.EnableDoorPassage(sim, world);
             var group = new[] { new NpcPlayer("visitor", Offset(village, 0, 0, 4), new Inventory()) };
             sim.Advance(0, .39f, group);
             Assert.That(sim.Actors.Count(a => a.kind.Named()), Is.EqualTo(NpcCatalog.PeopleCount));
             var workers = sim.Actors.Where(a => a.kind.Worker()).ToArray();
             Assert.That(workers.Select(a => a.kind).Distinct().Count(), Is.EqualTo(10));
-            Assert.That(workers.Length, Is.EqualTo(10));
+            Assert.That(workers.Length, Is.EqualTo(9 + sites.Towns.Count()));
+            Assert.That(workers.Where(a => a.kind == NpcKind.Lamptender).Select(a => sites.NearestTown(a.Home)),
+                Is.EquivalentTo(sites.Towns.Select(t => t.Id)));
             foreach (var site in new[] { village, market, kiln })
             {
                 var local = workers.Where(a => Distance2(a.Home, site) <= 14 * 14).ToArray();
-                Assert.That(local.Length, Is.InRange(2, 3), site.ToString());
+                Assert.That(local.Length, Is.InRange(3, 4), site.ToString());
                 Assert.That(local.Select(a => a.variant).Distinct().Count(), Is.EqualTo(local.Length));
             }
             Assert.That(sim.Cellar, Is.EqualTo(cellar));
@@ -88,7 +161,11 @@ namespace Blockiverse.Tests.EditMode
             bool met = false;
             for (int t = 4; t < 3600; t += NpcSimulation.Period)
             {
+                var before = (clara.action, clara.facing);
                 sim.Advance(t, .44f + (float)t / WorldConstants.TicksPerDay, group);
+                // Speaking plants the feet, so she has to turn to Della first.
+                if (clara.action == NpcAction.Talk && before.action != NpcAction.Talk)
+                    Assert.That(before.facing, Is.EqualTo(clara.facing), $"Clara spoke before turning on tick {t}.");
                 if (Distance2(clara.Feet, della.Feet) > 9 || Distance2(village, clara.Feet) > 36 ||
                     clara.action != NpcAction.Talk || della.action != NpcAction.Talk) continue;
                 met = true;
@@ -107,6 +184,7 @@ namespace Blockiverse.Tests.EditMode
             var sites = terrain.Sites;
             sites.TryFind(WorldSites.Village, out var village);
             var sim = new NpcSimulation(world, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight());
+            CommuteTests.EnableDoorPassage(sim, world);
             var group = new[] { new NpcPlayer("visitor", Offset(village, 0, 0, 3), new Inventory()) };
             sim.Advance(0, .10f, group);
             var baker = sim.Actors.Single(a => a.kind == NpcKind.Baker);
@@ -242,7 +320,10 @@ namespace Blockiverse.Tests.EditMode
                 world.SetBlock(window, BlockRegistry.LumenLamp);
             }
             Assert.That(nav.Walkable(inn), Is.True);
-            Assert.That(nav.Walkable(Offset(inn, 0, 0, 1)), Is.True);
+            var entrance = Offset(inn, 0, 0, 1);
+            Assert.That(world.GetBlock(entrance), Is.EqualTo(BlockRegistry.Doorleaf));
+            world.ApplyPlayerEdit(new BlockChange(entrance, BlockRegistry.Doorleaf, BlockRegistry.DoorleafOpen), true);
+            Assert.That(nav.Walkable(entrance), Is.True);
             Visit(inn, .37f);
             Assert.That(sim.Profile(key).Achieved(NpcQuest.Windows), Is.False);
             Visit(inn, .83f);
@@ -280,21 +361,18 @@ namespace Blockiverse.Tests.EditMode
             bag.Add(new ItemStack(ItemId.StoutPole, 1));
             Assert.That(sim.Request(At(dock), 0, NpcRequest.MarkExit).Accepted, Is.True);
             Assert.That(sim.Request(At(dock), 0, NpcRequest.MarkExit).Accepted, Is.False);
-            // Include a fixture on top of a solid bank instead of three ordinary voxels.
-            var stake = NpcQuestMarkers.Marker(dock, NpcQuest.Passage, 1);
-            if (!bag.GetSlot(0).IsEmpty) bag.SetSlot(14, bag.GetSlot(0));
-            bag.SetSlot(0, new ItemStack(ItemId.WaterproofStakeLamp, 1));
-            var place = sim.Tend(At(stake), Offset(stake, 0, -1, 0));
-            Assert.That(place.Accepted, Is.True, place.Text);
-            var views = new System.Collections.Generic.List<GardenView>();
-            sim.NearbyBeds(dock, views);
-            Assert.That(NpcQuestMarkers.MarkerLit(world, stake, 1, views), Is.True);
+            var marker = NpcQuestMarkers.Marker(dock, NpcQuest.Passage, 1);
+            world.SetBlock(marker, BlockRegistry.Lantern, true, LightSources.Generated);
+            Assert.That(NpcQuestMarkers.MarkerLit(world, marker, 1), Is.False);
+            world.SetBlock(marker, BlockRegistry.Air);
+            world.SetBlock(marker, BlockRegistry.Lantern);
+            Assert.That(NpcQuestMarkers.MarkerLit(world, marker, 1), Is.True);
             world.SetBlock(NpcQuestMarkers.Marker(dock, NpcQuest.Passage, 0), BlockRegistry.Glowwick);
             Visit(dock, .21f);
             Assert.That(sim.Profile(key).Achieved(NpcQuest.Passage), Is.False);
             world.SetBlock(NpcQuestMarkers.Marker(dock, NpcQuest.Passage, 2), BlockRegistry.LumenLamp);
             Visit(dock, .22f);
-            Complete(NpcKind.Ben, ItemId.WaterproofStakeLamp, 3);
+            Complete(NpcKind.Ben, ItemId.Lantern, 3);
 
             Visit(landing, .24f);
             var wild = sim.Gardens.Single(plot => plot.kind == GardenKind.BrookRibbon &&
@@ -328,6 +406,97 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void EveryFinisherCollectsOneOrdinaryEverlight()
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(192, 128, 192, 16, 6401);
+            var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            var world = preset.GenerateNewWorld();
+            NpcSimulation Restore(NpcSave data) => new NpcSimulation(world, BlockRegistry.Default,
+                preset.Sites, settings.SpawnPosition, new Daylight(), data);
+            var sim = Restore(new NpcSave());
+            sim.Advance(0, .30f, new[] { new NpcPlayer("first", settings.SpawnPosition, new Inventory()) });
+            NpcActor Nell() => sim.Actors.Single(a => a.kind == NpcKind.Nell);
+            NpcResult Ask(string key, Inventory pack, NpcRequest action = NpcRequest.Everlight) =>
+                sim.Request(new NpcPlayer(key, Nell().Feet, pack), Nell().id, action);
+            int Offers(string key)
+            {
+                var rows = new System.Collections.Generic.List<NpcMenuItem>();
+                NpcMenu.Resident(NpcKind.Nell, sim.Profile(key), false, false, default, rows);
+                return rows.Count(row => row.Request == NpcRequest.Everlight);
+            }
+            // Finishing first, finishing later and playing as a guest all earn the same reward.
+            var bags = new[] { "first", "second", "guest-7" }.ToDictionary(key => key, _ => new Inventory());
+            foreach (var (key, bag) in bags)
+            {
+                var p = sim.Profile(key);
+                p.accepted = p.objectives = NpcProfile.StoryMask;
+                p.completed = p.accepted & ~(1 << (int)NpcQuest.Sundown);
+                Assert.That(Ask(key, bag).Accepted, Is.False, "The last story is still open.");
+                Assert.That(Offers(key), Is.Zero);
+                Assert.That(Ask(key, bag, NpcRequest.Quest).Accepted, Is.True);
+                Assert.That(Offers(key), Is.EqualTo(1));
+            }
+            var full = new Inventory(slotCount: 1, hotbarSlotCount: 1);
+            full.SetSlot(0, new ItemStack(ItemId.GrainBundle, 1));
+            Assert.That(Ask("first", full).Accepted, Is.False);
+
+            NpcSave Reload()
+            {
+                var data = UnityEngine.JsonUtility.FromJson<NpcSave>(UnityEngine.JsonUtility.ToJson(sim.Save()));
+                Assert.That(data.TryValidate(world.Bounds, out var why), Is.True, why);
+                return data;
+            }
+            sim = Restore(Reload());
+            foreach (var (key, bag) in bags)
+            {
+                int lamps = bag.CountOf(ItemId.LumenLamp);
+                Assert.That(Ask(key, bag).InventoryChanged, Is.True, key);
+                Assert.That(bag.CountOf(ItemId.EverlightLantern), Is.EqualTo(1), key);
+                Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(lamps), key);
+            }
+            sim = Restore(Reload());
+            foreach (var (key, bag) in bags)
+            {
+                // It can leave the pack for good. Nell neither tracks nor replaces it.
+                Assert.That(bag.Remove(ItemId.EverlightLantern, 1), Is.True);
+                Assert.That(Ask(key, bag, NpcRequest.Talk).Accepted, Is.True);
+                Assert.That(Offers(key), Is.Zero, key);
+                Assert.That(Ask(key, bag).Accepted, Is.False, key);
+                Assert.That(bag.CountOf(ItemId.EverlightLantern), Is.Zero, key);
+            }
+            var forged = sim.Save();
+            forged.players[0].completed = 0;
+            Assert.That(forged.TryValidate(world.Bounds, out _), Is.False);
+        }
+
+        [Test]
+        public void AnAlphaSaveWithRetiredEverlightOwnershipStillLoads()
+        {
+            var bounds = new WorldBounds(192, 128, 192);
+            var done = new NpcProfile
+            {
+                key = "keeper", accepted = NpcProfile.StoryMask, objectives = NpcProfile.StoryMask, completed = NpcProfile.StoryMask
+            };
+            string json = UnityEngine.JsonUtility.ToJson(new NpcSave { players = new[] { done } });
+            Assert.That(json, Does.Contain("\"everlightClaimed\":false").And.Contain("\"populated\":false"));
+            json = json.Replace("\"everlightClaimed\":false", "\"award\":3,\"lightX\":4,\"lightY\":5,\"lightZ\":6")
+                .Replace("\"populated\":false", "\"populated\":false,\"everlightPerPlayer\":true");
+            var loaded = UnityEngine.JsonUtility.FromJson<NpcSave>(json);
+            Assert.That(loaded.TryValidate(bounds, out var why), Is.True, why);
+            Assert.That(loaded.players.Single().AwardPending, Is.True);
+        }
+
+        [Test]
+        public void DroppedEverlightCannotExpire()
+        {
+            var ground = new GroundItemStore();
+            Assert.That(ground.TrySpawn(new ItemStack(ItemId.EverlightLantern, 1), 1, 3, 4, 0, "owner", out _), Is.True);
+            Assert.That(ground.TrySpawn(new ItemStack(ItemId.LumenLamp, 1), 2, 3, 4, 0, "owner", out _), Is.True);
+            Assert.That(ground.RemoveExpired(GroundItemStore.DespawnTicks + 1), Is.EqualTo(1));
+            Assert.That(ground.Items.Single().Stack.ItemId, Is.EqualTo(ItemId.EverlightLantern));
+        }
+
+        [Test]
         public void SurveyRescueAndGardenStoriesWorkAcrossDawnAndReload()
         {
             var settings = WorldGenerationSettings.CreateSurvivalTerrain(192, 128, 192, 16, 6401);
@@ -348,7 +517,7 @@ namespace Blockiverse.Tests.EditMode
             void Ask(NpcActor actor, NpcRequest action = NpcRequest.Quest, bool accepted = true)
             {
                 var result = sim.Request(new NpcPlayer(key, actor.Feet, bag), actor.id, action);
-                Assert.That(result.Accepted, Is.EqualTo(accepted), $"{actor.kind} {action} – {result.Text}");
+                Assert.That(result.Accepted, Is.EqualTo(accepted), $"{actor.kind} {action} â€“ {result.Text}");
             }
             void LightTrail(BlockPosition origin, NpcQuest quest)
             {
@@ -378,7 +547,7 @@ namespace Blockiverse.Tests.EditMode
             bag.Add(new ItemStack(ItemId.LumenCrystal, 1));
             Ask(Resident(NpcKind.Clara));
             Assert.That(bag.CountOf(ItemId.GlassShard), Is.Zero);
-            Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(2));
+            Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(1));
 
             LightTrail(sim.Kiln, NpcQuest.Rescue);
             Visit(sim.Kiln, .4f);
@@ -412,7 +581,7 @@ namespace Blockiverse.Tests.EditMode
             Visit(village, .5f);
             Ask(della, NpcRequest.Together);
             Ask(della, NpcRequest.Together);
-            Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(6));
+            Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(2));
             Assert.That(sim.Profile(key).Feelings(NpcKind.Della).Standing, Is.EqualTo(Bond.CloseFriend));
             Assert.That(sim.Profile(key).Feelings(NpcKind.Clara).Standing, Is.EqualTo(Bond.CloseFriend));
             Assert.That(sim.Profile("neighbor").Done(NpcQuest.Lanterns), Is.False);
@@ -427,10 +596,13 @@ namespace Blockiverse.Tests.EditMode
             var a = preset.GenerateNewWorld();
             var sites = preset.Sites;
             Assert.That(sites.TryFind(WorldSites.Shelter, out var camp), Is.True);
-            var b = preset.Generate(TerrainRevision.SpacedVegetation);
+            var b = preset.Generate(a.TerrainRevision);
             Assert.That(preset.Sites.TryFind(WorldSites.Shelter, out var again), Is.True);
             Assert.That(again, Is.EqualTo(camp));
             Assert.That(preset.Sites.Trails.SelectMany(r => r), Is.EqualTo(sites.Trails.SelectMany(r => r)));
+            var arrival = sites.Trails.Single(road => road[^1] == camp);
+            Assert.That(arrival[^5], Is.EqualTo(Offset(camp, 0, 0, 4)));
+            Assert.That(arrival[^6], Is.EqualTo(Offset(camp, 0, 0, 5)));
             for (int i = 0; i < NpcSimulation.LightPathCount; i++)
             {
                 var marker = NpcQuestMarkers.Marker(camp, NpcQuest.Sundown, i);
@@ -462,11 +634,14 @@ namespace Blockiverse.Tests.EditMode
                 actors.players[0].accepted = 1 << (int)NpcQuest.Passage;
                 actors.actors[0].target = "do not serialize";
                 actors.actors[0].warningEnd = 500;
+                var pending = preset.Sites.Entrances.First();
+                actors.pendingDoors = new[] { new NpcDoorClose(pending, 240) };
                 var service = new WorldSaveService();
                 var snapshot = service.CaptureSnapshot(path, "Garden", world, worldTimeTicks: 220,
                     extras: new WorldSaveExtras { Population = actors });
                 actors.players[0].Feelings(NpcKind.Della).trust = 0;
                 actors.actors[0].id = -1;
+                actors.pendingDoors[0].due = 0;
                 service.Save(snapshot);
                 var loaded = service.Load(path);
                 Assert.That(loaded.Success, Is.True, loaded.Error);
@@ -476,6 +651,8 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(data.players[0].Knows(NpcKind.Saltclaw), Is.True);
                 Assert.That(data.players[0].Started(NpcQuest.Passage), Is.True);
                 Assert.That(data.actors[0].id, Is.Positive);
+                Assert.That(data.pendingDoors.Single().Position, Is.EqualTo(pending));
+                Assert.That(data.pendingDoors[0].due, Is.EqualTo(240));
                 Assert.That(data.actors[0].warningEnd, Is.Zero);
                 Assert.That(data.actors[0].target, Is.Null.Or.Empty);
                 Assert.That(data.actors.Length, Is.EqualTo(sim.Actors.Count));

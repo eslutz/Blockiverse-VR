@@ -35,6 +35,8 @@ namespace Blockiverse.Networking
         const string ShadowTorsoName = "Shadow Torso";
         const string ShadowLeftArmName = "Shadow Left Arm";
         const string ShadowRightArmName = "Shadow Right Arm";
+        const string ShadowLeftForearmName = "Shadow Left Forearm";
+        const string ShadowRightForearmName = "Shadow Right Forearm";
         const string ShadowLeftHandName = "Shadow Left Hand";
         const string ShadowRightHandName = "Shadow Right Hand";
         const string ShadowLeftLegName = "Shadow Left Leg";
@@ -79,6 +81,8 @@ namespace Blockiverse.Networking
         Transform shadowTorso;
         Transform shadowLeftArm;
         Transform shadowRightArm;
+        Transform shadowLeftForearm;
+        Transform shadowRightForearm;
         Transform shadowLeftHand;
         Transform shadowRightHand;
         Transform shadowLeftLeg;
@@ -97,13 +101,18 @@ namespace Blockiverse.Networking
 
         internal struct EquippedTool : INetworkSerializable
         {
-            public FixedString64Bytes Id;
+            public FixedString64Bytes Id, OtherId;
+            public bool OtherHidden, Empty, OtherEmpty;
             public bool Left;
             public bool Hidden;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Id);
+                serializer.SerializeValue(ref OtherId);
+                serializer.SerializeValue(ref OtherHidden);
+                serializer.SerializeValue(ref Empty);
+                serializer.SerializeValue(ref OtherEmpty);
                 serializer.SerializeValue(ref Left);
                 serializer.SerializeValue(ref Hidden);
             }
@@ -116,7 +125,10 @@ namespace Blockiverse.Networking
         byte remoteTrackedHands;
         float remoteBodyHeight;
         CharacterController localBody;
-        int requestedToolSlot = -1;
+        int requestedToolSlot = -1, requestedOtherSlot = -1;
+        int lastOtherSlot = int.MinValue;
+        ulong lastEquipmentRevision, lastSelectionGeneration;
+        bool requestedOtherHidden, lastOtherHidden;
         bool requestedToolLeft, requestedToolHidden;
         int lastSentToolSlot = int.MinValue;
         bool lastSentToolLeft, lastSentToolHidden;
@@ -127,6 +139,10 @@ namespace Blockiverse.Networking
         public string EquippedToolId { get; private set; }
         public bool EquippedToolIsLeft => equippedTool.Left;
         public bool EquippedToolHidden => equippedTool.Hidden;
+        public string OtherToolId { get; private set; }
+        public bool OtherToolHidden => equippedTool.OtherHidden;
+        public bool EquippedLanternEmpty => equippedTool.Empty;
+        public bool OtherLanternEmpty => equippedTool.OtherEmpty;
         bool RemotePoseExpired => (float)PoseTimeSeconds - LastRemotePoseTime > stalenessThreshold;
         public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale && !RemotePoseExpired;
 
@@ -140,6 +156,17 @@ namespace Blockiverse.Networking
         public Transform FallbackRoot => fallbackRoot;
         public Transform TrackingRoot => rootTrackingSource;
         public Transform HeadAnchor => headAnchor;
+        // A single skinned avatar can have both hands in the same draw. The
+        // provider consumes one exposure while separate held meshes retain both.
+        public float GripExposure { get; private set; } = 1f;
+
+        public Color GripRadiance { get; private set; }
+        public void SetGripExposure(float sky, float local, Color radiance = default)
+        {
+            GripRadiance = radiance;
+            GripExposure = Mathf.Clamp(sky + 2f * local, .1f, 2f);
+        }
+
         public Transform LeftHandAnchor => leftHandAnchor;
         public Transform RightHandAnchor => rightHandAnchor;
         public Transform ShadowBodyRoot => shadowBodyRoot;
@@ -195,7 +222,7 @@ namespace Blockiverse.Networking
             survivalSync = NetworkManager.GetComponent<MultiplayerSurvivalSync>();
             authGate = IsServer ? NetworkManager.GetComponent<BlockiverseServerAuthGate>() : null;
             poseRate.Clear();
-            requestedToolSlot = -1;
+            requestedToolSlot = requestedOtherSlot = -1;
             remoteTrackedHands = 0;
             remoteBodyHeight = 0f;
             lastSentToolSlot = int.MinValue;
@@ -241,6 +268,7 @@ namespace Blockiverse.Networking
         {
             equippedTool = current;
             EquippedToolId = current.Id.Length == 0 ? null : current.Id.ToString();
+            OtherToolId = current.OtherId.Length == 0 ? null : current.OtherId.ToString();
         }
 
         // NGO synchronizes the avatar as soon as the transport connects, before a dedicated
@@ -277,36 +305,76 @@ namespace Blockiverse.Networking
             if (survivalSync == null)
                 return;
 
-            if (IsOwner && IsClient)
+            if (IsOwner && IsClient && !survivalSync.AwaitingEquipment)
             {
-                int slot = survivalSync.SelectedHotbarSlotIndex;
+                ulong revision = survivalSync.EquipmentRevision;
+                ulong generation = survivalSync.SelectionGeneration;
+                bool left = survivalSync.LocalToolHandIsLeft;
+                // All of the host's portable catalog lights follow the acting
+                // hand, even if Survival belt focus was on the opposite hand.
+                bool catalog = IsServer && survivalSync.CurrentMode == PlayerModeState.Creative;
+                int slot = catalog ? survivalSync.SelectedHotbarSlotIndex : survivalSync.HandSlot(left);
+                int other = catalog ? -1 : survivalSync.HandSlot(!left);
                 bool hidden = !survivalSync.LocalToolHandTracked;
-                bool left = slot >= 0 && survivalSync.LocalToolHandIsLeft;
-                if (slot != lastSentToolSlot || left != lastSentToolLeft || hidden != lastSentToolHidden)
+                bool otherHidden = !survivalSync.OtherHandTracked;
+                if (slot != lastSentToolSlot || left != lastSentToolLeft || hidden != lastSentToolHidden ||
+                    other != lastOtherSlot || otherHidden != lastOtherHidden || revision != lastEquipmentRevision ||
+                    generation != lastSelectionGeneration)
                 {
                     lastSentToolSlot = slot;
                     lastSentToolLeft = left;
                     lastSentToolHidden = hidden;
-                    SubmitToolSlotRpc(slot, left, hidden);
+                    lastOtherSlot = other;
+                    lastOtherHidden = otherHidden;
+                    lastEquipmentRevision = revision;
+                    lastSelectionGeneration = generation;
+                    SubmitToolSlotRpc(slot, left, hidden, other, otherHidden, revision, generation);
                 }
             }
 
-            if (!IsServer)
-                return;
-
-            string id = requestedToolSlot >= 0 && (authGate == null || authGate.IsClientAuthorized(OwnerClientId))
+            if (!IsServer) return;
+            bool allowed = authGate == null || authGate.IsClientAuthorized(OwnerClientId);
+            if (allowed && !IsOwner)
+            {
+                InventorySlotsFromAuthority();
+            }
+            string id = allowed && requestedToolSlot >= 0
                 ? survivalSync.ResolveEquippedItemId(OwnerClientId, requestedToolSlot) : null;
-            bool showLeft = id != null && requestedToolLeft;
-            if (id == EquippedToolId && showLeft == EquippedToolIsLeft && requestedToolHidden == EquippedToolHidden)
-                return;
-            ApplyEquippedTool(new EquippedTool { Id = new FixedString64Bytes(id ?? string.Empty), Left = showLeft, Hidden = requestedToolHidden });
+            string secondary = allowed && requestedOtherSlot >= 0
+                ? survivalSync.ResolveEquippedItemId(OwnerClientId, requestedOtherSlot) : null;
+            bool empty = id != null && survivalSync.LanternEmpty(OwnerClientId, requestedToolSlot);
+            bool otherEmpty = secondary != null && survivalSync.LanternEmpty(OwnerClientId, requestedOtherSlot);
+            if (empty == EquippedLanternEmpty && otherEmpty == OtherLanternEmpty &&
+                id == EquippedToolId && requestedToolLeft == EquippedToolIsLeft &&
+                requestedToolHidden == EquippedToolHidden && secondary == OtherToolId &&
+                requestedOtherHidden == OtherToolHidden) return;
+            ApplyEquippedTool(new EquippedTool
+            {
+                Id = new FixedString64Bytes(id ?? string.Empty),
+                OtherId = new FixedString64Bytes(secondary ?? string.Empty),
+                Empty = empty, OtherEmpty = otherEmpty,
+                Left = requestedToolLeft, Hidden = requestedToolHidden, OtherHidden = requestedOtherHidden
+            });
             foreach (ulong recipient in NetworkManager.ConnectedClientsIds)
                 SendEquipmentTo(recipient);
         }
 
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void SubmitToolSlotRpc(int slot, bool left, bool hidden)
+        void InventorySlotsFromAuthority()
         {
+            var bag = survivalSync.GetInventory(OwnerClientId);
+            if (!bag.HasHandSelection) return;
+            requestedToolSlot = requestedToolLeft ? bag.LeftSlot : bag.RightSlot;
+            requestedOtherSlot = requestedToolLeft ? bag.RightSlot : bag.LeftSlot;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitToolSlotRpc(int slot, bool left, bool hidden, int other, bool otherHidden, ulong revision, ulong generation)
+        {
+            if (survivalSync == null || (authGate != null && !authGate.IsClientAuthorized(OwnerClientId))) return;
+            if (!survivalSync.TryAcceptEquipment(OwnerClientId, revision, generation,
+                left ? slot : other, left ? other : slot)) return;
+            requestedOtherSlot = other;
+            requestedOtherHidden = otherHidden;
             requestedToolSlot = slot;
             requestedToolLeft = left;
             requestedToolHidden = hidden;
@@ -539,25 +607,27 @@ namespace Blockiverse.Networking
         internal static Transform FindController(Transform parent, bool left) =>
             parent.Find(left ? LeftControllerName : RightControllerName);
 
-        internal bool TryEquippedPose(out int slot, out Pose grip)
+        internal bool TryEquippedPose(out int slot, out Pose grip, bool other = false)
         {
-            slot = requestedToolSlot;
+            bool left = requestedToolLeft != other;
+            slot = other ? requestedOtherSlot : requestedToolSlot;
             grip = default;
-            if (slot < 0 || !TryResolveRemoteSwing(requestedToolLeft, slot, true, out var head, out var hand) ||
+            if (slot < 0 || !TryResolveRemoteSwing(left, slot, out var head, out var hand) ||
                 (hand - head).sqrMagnitude > 2.25f) return false;
-            var rotation = requestedToolLeft ? targetRemotePose.LeftHandLocalRotation : targetRemotePose.RightHandLocalRotation;
+            var rotation = left ? targetRemotePose.LeftHandLocalRotation : targetRemotePose.RightHandLocalRotation;
             grip = new Pose(hand, targetRemotePose.RootRotation * rotation);
             return true;
         }
 
-        internal bool TryResolveRemoteSwing(bool left, int slot, bool tool, out Vector3 head, out Vector3 hand)
+        internal bool TryResolveRemoteSwing(bool left, int slot, out Vector3 head, out Vector3 hand)
         {
             head = hand = default;
             // Rendering may continue interpolating through a short network stall.
             // Interaction needs a recent authenticated sample, never the displayed fallback.
             if (!isActiveAndEnabled || !HasFreshRemotePose || (float)PoseTimeSeconds - LastRemotePoseTime > .25f ||
                 (remoteTrackedHands & (left ? LeftTracked : RightTracked)) == 0 ||
-                requestedToolHidden || requestedToolSlot != slot || (tool && requestedToolLeft != left))
+                (left == requestedToolLeft ? requestedToolHidden || requestedToolSlot != slot :
+                    requestedOtherHidden || requestedOtherSlot != slot))
                 return false;
             var pose = targetRemotePose;
             head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;
@@ -575,18 +645,21 @@ namespace Blockiverse.Networking
             return new PlayerCapsule(head.x, feet, head.z, Mathf.Max(height, head.y - feet));
         }
 
-        internal bool RemoteBodyOccupies(BlockPosition cell, bool crouching)
+        internal bool RemoteBodyOccupies(BlockPosition cell, bool crouching) =>
+            RemoteCapsule(crouching)?.Intersects(cell) == true;
+
+        internal PlayerCapsule? RemoteCapsule(bool crouching)
         {
             // Protect the last accepted pose even while packets are delayed. Rendering
             // interpolates, and a placement request must never shrink this body.
             if (!hasRemotePose)
-                return false;
+                return null;
             AvatarPose pose = targetRemotePose;
             Vector3 head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;
             float feet = pose.RootPosition.y;
             float height = remoteBodyHeight > 0f ? remoteBodyHeight :
                 crouching ? PlayerCapsule.CrouchHeight : PlayerCapsule.StandingHeight;
-            return new PlayerCapsule(head.x, feet, head.z, Mathf.Max(height, head.y - feet)).Intersects(cell);
+            return new PlayerCapsule(head.x, feet, head.z, Mathf.Max(height, head.y - feet));
         }
 
         public static bool TryResolvePlayerHeadWorldPosition(NetworkObject playerObject, out Vector3 position)
@@ -774,8 +847,8 @@ namespace Blockiverse.Networking
 
         // The shadow body's material is assigned in ApplyFallbackPalette, and that assignment is
         // LOAD-BEARING: a ShadowsOnly renderer needs a shader with a ShadowCaster pass, and the
-        // palette's URP/Lit (via Shader.Find) is proven to survive Quest shader stripping because
-        // the visible hands ship on it. CreatePrimitive's default material is NOT safe to rely on
+        // tracked shader includes URP's caster pass and is packed in Resources.
+        // CreatePrimitive's default material is NOT safe to rely on
         // â€” URP's pipeline defaultMaterial is editor-only, so a player build falls back to the
         // built-in Standard shader, which a URP Android build strips: the shadow would vanish on
         // device only, silently.
@@ -787,6 +860,8 @@ namespace Blockiverse.Networking
             shadowTorso = EnsureShadowPart(shadowTorso, ShadowTorsoName);
             shadowLeftArm = EnsureShadowPart(shadowLeftArm, ShadowLeftArmName);
             shadowRightArm = EnsureShadowPart(shadowRightArm, ShadowRightArmName);
+            shadowLeftForearm = EnsureShadowPart(shadowLeftForearm, ShadowLeftForearmName);
+            shadowRightForearm = EnsureShadowPart(shadowRightForearm, ShadowRightForearmName);
             shadowLeftHand = EnsureShadowPart(shadowLeftHand, ShadowLeftHandName);
             shadowRightHand = EnsureShadowPart(shadowRightHand, ShadowRightHandName);
             shadowLeftLeg = EnsureShadowPart(shadowLeftLeg, ShadowLeftLegName);
@@ -828,6 +903,8 @@ namespace Blockiverse.Networking
             ApplyShadowPart(shadowTorso, layout.Torso);
             ApplyShadowPart(shadowLeftArm, layout.LeftArm);
             ApplyShadowPart(shadowRightArm, layout.RightArm);
+            ApplyShadowPart(shadowLeftForearm, layout.LeftForearm);
+            ApplyShadowPart(shadowRightForearm, layout.RightForearm);
             ApplyShadowPart(shadowLeftHand, layout.LeftHand);
             ApplyShadowPart(shadowRightHand, layout.RightHand);
             ApplyShadowPart(shadowLeftLeg, layout.LeftLeg);
@@ -865,9 +942,7 @@ namespace Blockiverse.Networking
 
             // The shadow body gets the same material, and NOT because of its colour (a
             // ShadowsOnly renderer is never seen): the material's shader is what supplies the
-            // ShadowCaster pass, and this one â€” URP/Lit via Shader.Find in
-            // CreateFallbackMaterial â€” is proven to survive Quest shader stripping because the
-            // visible hands ship on it. CreatePrimitive's default material carries no such
+            // ShadowCaster pass. CreatePrimitive's default material carries no such
             // guarantee on a stripped Android build, and a shadow body whose shader lost its
             // caster pass would fail the way this codebase always fails: silently.
             foreach (Renderer shadowRenderer in shadowBodyRenderers)
@@ -1045,7 +1120,7 @@ namespace Blockiverse.Networking
             // light sampled at each hand, so in a sealed room the albedo is near black and the lit
             // result is dark however bright the scene's directional light happens to be. The
             // shading survives; the cave gate comes from the multiply.
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Shader shader = TrackedBlockBody.WorldShader;
 
             if (shader == null)
                 shader = Shader.Find("Standard");
@@ -1061,6 +1136,13 @@ namespace Blockiverse.Networking
             {
                 name = "Blockiverse Fallback Proxy Avatar",
             };
+            // URP needs the keyword on the shared material before the grip's
+            // property block can supply the local light reflected by the palm.
+            if (material.HasProperty("_EmissionColor"))
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", Color.black);
+            }
             ApplyFallbackMaterialColor(material, color);
             return material;
         }

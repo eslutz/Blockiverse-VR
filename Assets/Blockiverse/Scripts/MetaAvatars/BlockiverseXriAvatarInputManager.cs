@@ -29,6 +29,16 @@ namespace Blockiverse.MetaAvatars
         [SerializeField] Transform leftHandSource;
         [SerializeField] Transform rightHandSource;
 
+        internal float LeftGrip { get; private set; }
+        internal float RightGrip { get; private set; }
+
+        // Presentation only. Never inject synthetic presses into the action maps.
+        public void SetHeldGrip(bool left, float curl)
+        {
+            if (left) LeftGrip = Mathf.Clamp01(curl);
+            else RightGrip = Mathf.Clamp01(curl);
+        }
+
         internal BlockiverseMetaAvatarEntity LocalEntity { get; set; }
         OvrAvatarInputTrackingProviderBase trackingProvider;
         OvrAvatarInputControlProviderBase controlProvider;
@@ -94,7 +104,7 @@ namespace Blockiverse.MetaAvatars
                     new BlockiverseXriInputTrackingDelegate(trackingOrigin, headSource, leftHandSource, rightHandSource, this));
             }
 
-            controlProvider ??= new OvrAvatarInputControlDelegatedProvider(new BlockiverseXriInputControlDelegate());
+            controlProvider ??= new OvrAvatarInputControlDelegatedProvider(new BlockiverseXriInputControlDelegate(this));
         }
     }
 }

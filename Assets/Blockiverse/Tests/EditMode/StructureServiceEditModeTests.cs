@@ -30,6 +30,40 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void OnlyAnOpenSkyFrostShelterReceivesACampfire()
+        {
+            var world = FlatWorld(MakeSettings());
+            int y = WorldConstants.SeaLevel;
+            var station = new BlockPosition(9, y, 9);
+            Assert.That(StructureService.TryPlaceStructureAt(world, "frost_shelter", 8, y - 1, 8));
+            Assert.That(world.GetBlock(station), Is.EqualTo(BlockRegistry.Campfire));
+
+            world = FlatWorld(MakeSettings());
+            world.SetBlock(new BlockPosition(9, y + 3, 9), BlockRegistry.WorkPlank);
+            Assert.That(StructureService.TryPlaceStructureAt(world, "frost_shelter", 8, y - 1, 8));
+            Assert.That(world.GetBlock(station), Is.EqualTo(BlockRegistry.Lantern));
+            Assert.That(world.GetBlockState(station), Is.EqualTo(LightSources.Generated));
+            Assert.That(world.GetBlock(new BlockPosition(10, y + 1, 10)), Is.EqualTo(BlockRegistry.Air),
+                "A covered shelter does not need a second fixture beside the lantern.");
+            Assert.That(world.GetBlock(new BlockPosition(9, y + 3, 9)), Is.EqualTo(BlockRegistry.WorkPlank));
+        }
+
+        [Test]
+        public void UndergroundLaboratoryWithoutAnAuthoredStationGetsALanternOnly()
+        {
+            // This seed uses the laboratory template. The cellar's minimum
+            // depth and the surface clearance put the floor at exactly Y=45.
+            var world = new VoxelWorld(new WorldBounds(16, 80, 16), 16, 1);
+            Assert.That(StructureService.TryPlaceStructureAt(world, "stoneburrow_cellar", 8, 51, 8, seed: 1));
+            Assert.That(world.GetBlock(new BlockPosition(9, 45, 7)), Is.EqualTo(BlockRegistry.ToolRack));
+            Assert.That(world.GetBlock(new BlockPosition(7, 45, 9)), Is.EqualTo(BlockRegistry.Air));
+            var lamp = new BlockPosition(8, 47, 8);
+            Assert.That(world.GetBlock(lamp), Is.EqualTo(BlockRegistry.Lantern));
+            Assert.That(world.GetBlockState(lamp), Is.EqualTo(LightSources.Generated));
+            Assert.That(world.GetBlock(new BlockPosition(8, 48, 8)), Is.EqualTo(BlockRegistry.CutstoneBlock));
+        }
+
+        [Test]
         public void StructureCatalogMatchesCanonicalRulesetIds()
         {
             string[] expected =

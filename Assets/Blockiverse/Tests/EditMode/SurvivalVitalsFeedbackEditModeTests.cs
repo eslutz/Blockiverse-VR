@@ -193,7 +193,7 @@ namespace Blockiverse.Tests.EditMode
             var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
             var terrain = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
             manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
-                terrain.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                terrain.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalGradedSettlements,
                 terrain.ContainerLoot, terrain.Sites));
             manager.SetGameMode(WorldGameMode.Survival);
             var sync = CreateSurvivalSync(manager);
@@ -220,7 +220,7 @@ namespace Blockiverse.Tests.EditMode
             var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
             var terrain = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
             manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
-                terrain.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                terrain.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalGradedSettlements,
                 terrain.ContainerLoot, terrain.Sites));
             manager.SetGameMode(WorldGameMode.Survival);
             var sync = CreateSurvivalSync(manager);
@@ -259,6 +259,105 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(inn, BlockRegistry.Bedroll);
             sync.Journal.stayingAtInn = false;
             CheckRespawn(other);
+        }
+
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        public void AirDependsOnAValidHeadAndWorldTimeAndRecoversAtTheSurface(FluidFamily family)
+        {
+            var head = CreateRig();
+            var input = head.AddComponent<BlockiverseInputRig>();
+            SetPrivateField(input, "heightReset", head.AddComponent<BlockiverseHeightReset>());
+            var runtime = CreateVitalsRuntime();
+            var manager = CreateWorldManagerWithFlatWorld();
+            var sync = CreateSurvivalSync(manager);
+            runtime.Configure(sync, manager);
+            runtime.ConfigureDifficulty("hard");
+            head.transform.position = new Vector3(2.5f, 2.5f, 2.5f);
+            SetPrivateField(runtime, "cachedHeadTransform", head.transform);
+            manager.World.SetBlock(new BlockPosition(2, 2, 2), FluidBlocks.SourceOf(family), trackChange: false);
+            var warnings = new List<VitalWarning>();
+            runtime.VitalWarningRaised += warnings.Add;
+            void Advance(int ticks) => InvokePrivate(runtime, "OnWorldTick", ticks);
+            BlockiverseRuntimeState.SetRouterState(true, false);
+            Advance(100);
+            BlockiverseRuntimeState.SetRouterState(false, false);
+            SetPrivateField(input, "<InputSuspended>k__BackingField", true);
+            Advance(100);
+            Assert.That(runtime.SurvivalVitals.AirTicks, Is.EqualTo(600));
+            SetPrivateField(input, "<InputSuspended>k__BackingField", false);
+            Advance(450);
+            Assert.That(warnings.Count, Is.EqualTo(1));
+            Assert.That(warnings[0].Half, Is.EqualTo(Vital.Air));
+            Advance(90);
+            Assert.That(warnings.Count, Is.EqualTo(2));
+            Assert.That(warnings[1].Quarter, Is.EqualTo(Vital.Air));
+            Advance(60);
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
+            manager.SetGameMode(WorldGameMode.Creative);
+            sync.AcceptWorldMode();
+            Advance(SurvivalVitals.DrowningDamageIntervalTicks);
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
+            manager.SetGameMode(WorldGameMode.Survival);
+            sync.AcceptWorldMode();
+            head.transform.position = new Vector3(2.5f, 3.1f, 2.5f);
+            Advance(SurvivalVitals.DrowningDamageIntervalTicks);
+            Assert.That(runtime.SurvivalVitals.AirTicks, Is.InRange(1, 599));
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
+        }
+
+        [Test]
+        public void UninterruptedDrowningUsesTheOrdinaryDeathAndRespawnPath()
+        {
+            var head = CreateRig();
+            var input = head.AddComponent<BlockiverseInputRig>();
+            SetPrivateField(input, "heightReset", head.AddComponent<BlockiverseHeightReset>());
+            var runtime = CreateVitalsRuntime();
+            var manager = CreateWorldManagerWithFlatWorld();
+            runtime.Configure(CreateSurvivalSync(manager), manager);
+            head.transform.position = new Vector3(2.5f, 2.5f, 2.5f);
+            SetPrivateField(runtime, "cachedHeadTransform", head.transform);
+            manager.World.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.Freshwater, trackChange: false);
+            int deaths = 0;
+            runtime.LocalPlayerDied += () => deaths++;
+            runtime.Vitals.RestoreHealth(SurvivalVitals.DrowningDamagePerInterval);
+            InvokePrivate(runtime, "OnWorldTick", runtime.SurvivalVitals.AirCapacity);
+            Assert.That(deaths, Is.Zero);
+            InvokePrivate(runtime, "OnWorldTick", SurvivalVitals.DrowningDamageIntervalTicks);
+            Assert.That(deaths, Is.EqualTo(1));
+            runtime.Respawn();
+            Assert.That(runtime.SurvivalVitals.AirTicks, Is.EqualTo(runtime.SurvivalVitals.AirCapacity));
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
+        }
+
+        [Test]
+        public void GuestReconnectKeepsLocalFractionsAndLowAirWithoutReplayingTicks()
+        {
+            var runtime = CreateVitalsRuntime();
+            var manager = CreateWorldManagerWithFlatWorld(withClock: true);
+            var sync = CreateSurvivalSync(manager);
+            runtime.Configure(sync, manager);
+            var key = System.Guid.NewGuid().ToString("N");
+            try
+            {
+                InvokePrivate(runtime, "BindGuestVitals", key);
+                var clock = manager.WorldTimeClock;
+                clock.AdvanceRuntime(3.5f);
+                runtime.SurvivalVitals.TickAir(830, true, out _, out _);
+                var before = runtime.SurvivalVitals.CaptureProgress();
+                clock.RestoreElapsedTicks(0);
+                clock.AdvanceRuntime(3.5f);
+                Assert.That(runtime.SurvivalVitals.CaptureProgress(), Is.EqualTo(before));
+                InvokePrivate(runtime, "BindGuestVitals", (object)null);
+                runtime.ResetVitalsToFull();
+                InvokePrivate(runtime, "BindGuestVitals", key);
+                Assert.That(runtime.SurvivalVitals.CaptureProgress(), Is.EqualTo(before));
+            }
+            finally
+            {
+                InvokePrivate(runtime, "BindGuestVitals", (object)null);
+                BlockiversePlayerStorage.DeleteKey("Blockiverse.GuestVitals." + key);
+            }
         }
 
         [Test]
@@ -638,6 +737,8 @@ namespace Blockiverse.Tests.EditMode
             survivalSync.Configure(null, authority, worldManager, itemRegistry, CraftingRecipeBook.CreateDefault(itemRegistry));
             survivalSync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 3));
             survivalSync.LocalInventory.SetSlot(1, new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(12));
+            survivalSync.EquipHand(true, 1);
+            survivalSync.EquipHand(false, 0);
 
             var dropPosition = new BlockPosition(2, 2, 2);
             SurvivalCommandResult result = survivalSync.TrySubmitDeathDrop(dropPosition, out bool requestSentToHost);
@@ -647,7 +748,12 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(worldManager.World.GetBlock(dropPosition), Is.EqualTo(BlockRegistry.StorageCrate));
             Assert.That(survivalSync.LocalInventory.GetSlot(0).IsEmpty, Is.True);
             Assert.That(survivalSync.LocalInventory.GetSlot(1).IsEmpty, Is.True);
+            Assert.That(survivalSync.HandSlot(true), Is.EqualTo(1));
+            Assert.That(survivalSync.HandSlot(false), Is.Zero);
+            Assert.That(survivalSync.HandItem(true), Is.Null);
+            Assert.That(survivalSync.HandItem(false), Is.Null);
             Assert.That(worldManager.ContainerStore.TryGet(dropPosition, out Inventory deathCache), Is.True);
+            Assert.That(deathCache.HasHandSelection, Is.False);
             Assert.That(deathCache.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 3)));
             Assert.That(deathCache.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(12)));
         }

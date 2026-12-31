@@ -15,7 +15,7 @@ namespace Blockiverse.Voxel
         public const int FamilyCount = 3;
 
         // §5.4 fluid behavior table.
-        static readonly int[] FlowDistanceByFamily = { 8, 6, 4 };
+        static readonly int[] FlowDistanceByFamily = { 10, 8, 4 };
         static readonly int[] TickCadenceByFamily = { 5, 6, 12 };
 
         public static BlockId SourceOf(FluidFamily family) => family switch
@@ -35,6 +35,14 @@ namespace Blockiverse.Voxel
         public static int FlowDistance(FluidFamily family) => FlowDistanceByFamily[(int)family];
 
         public static int TickCadence(FluidFamily family) => TickCadenceByFamily[(int)family];
+
+        public static bool IsWater(FluidFamily family) =>
+            family == FluidFamily.Freshwater || family == FluidFamily.Brine;
+
+        // Geometric contact only. Drinking, flow paths, reactions and save
+        // identity continue to use the original family of each cell.
+        public static bool SharesSurface(FluidFamily a, FluidFamily b) =>
+            a == b || IsWater(a) && IsWater(b);
 
         public static bool IsSource(BlockId id) =>
             id == BlockRegistry.Freshwater || id == BlockRegistry.Brine || id == BlockRegistry.Emberflow;

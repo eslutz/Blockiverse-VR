@@ -6,7 +6,7 @@ namespace Blockiverse.WorldGen
 {
     // Seed-owned, produced alongside the voxel baseline. Never infer a natural cave
     // or a settlement from blocks a player has placed or removed.
-    public sealed class WorldSites
+    public sealed partial class WorldSites
     {
         public const string Village = "mossroot_village";
         public const string Market = "glassway_market";
@@ -143,8 +143,15 @@ namespace Blockiverse.WorldGen
         // The seed determines which entrances belong to public buildings.
         // Rebuilding this index never writes doors over a player's edits.
         readonly HashSet<BlockPosition> entrances = new();
+        public IEnumerable<BlockPosition> Entrances => entrances;
         internal void AddEntrance(BlockPosition threshold) => entrances.Add(threshold);
         public bool IsPublicEntrance(BlockPosition threshold) => entrances.Contains(threshold);
+
+        // Trails include public aisles inside timber buildings and only the centre
+        // lane of a wide road. Record actual bridge deck cells on both lanes.
+        readonly List<BlockPosition> crossingDecks = new();
+        public IReadOnlyList<BlockPosition> CrossingDecks => crossingDecks;
+        internal void RecordCrossing(BlockPosition deck) => crossingDecks.Add(deck);
 
         readonly List<BlockPosition> pools = new();
         public IReadOnlyList<BlockPosition> Pools => pools;
@@ -160,7 +167,8 @@ namespace Blockiverse.WorldGen
         public IReadOnlyList<BlockPosition[]> Trails => trails;
         readonly HashSet<int> trailCells = new();
 
-        internal bool OnTrail(int x, int z) => trailCells.Contains(x + z * width);
+        public bool OnTrail(int x, int z) => (uint)x < (uint)width && z >= 0 && trailCells.Contains(x + z * width);
+        internal void ReserveTrail(int x, int z) => trailCells.Add(x + z * width);
 
         internal void AddTrail(BlockPosition[] route)
         {
@@ -185,7 +193,7 @@ namespace Blockiverse.WorldGen
             var head = new BlockPosition(bed.X, bed.Y + 2, bed.Z);
             return world.Contains(bed) && world.Contains(head) &&
                 world.GetBlock(bed) == BlockRegistry.Bedroll && world.GetBlock(feet) == BlockRegistry.Air &&
-                world.GetBlock(head) == BlockRegistry.Air;
+                world.GetBlock(head) == BlockRegistry.Air && Furniture.BedrollLegsClear(world, bed);
         }
 
         public bool TryFind(string id, out BlockPosition feet)

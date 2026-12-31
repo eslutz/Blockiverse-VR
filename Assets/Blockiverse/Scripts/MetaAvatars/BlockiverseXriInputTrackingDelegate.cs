@@ -25,62 +25,59 @@ namespace Blockiverse.MetaAvatars
         readonly Transform leftHand;
         readonly Transform rightHand;
         readonly BlockiverseXriAvatarInputManager manager;
-        HandFit leftFit, rightFit;
+
+        // Meta's avatar sample consumes OVRInput controller anchors. The runtime controller
+        // model then applies (0, -.03, -.04) and -60° X to recover OpenXR grip space
+        // (Meta XR Core, OVRRuntimeController). Invert that rigid
+        // transform once at the SDK boundary. The IK solver can now locate the wrist
+        // behind the grip rather than folding it below an upright handle. Leave both
+        // XRI poses, held model, interaction reach and replicated grip untouched.
+        static readonly Quaternion AnchorRotation = Quaternion.AngleAxis(60f, Vector3.right);
+        static readonly Vector3 GripInAnchor = new(0, -.03f, -.04f);
+
+        protected override void FilterInput(ref OvrAvatarInputTrackingState tracking)
+        {
+            base.FilterInput(ref tracking);
+            if (tracking.leftControllerActive) ConvertGrip(ref tracking.leftController);
+            if (tracking.rightControllerActive) ConvertGrip(ref tracking.rightController);
+        }
+
+        static void ConvertGrip(ref CAPI.ovrAvatar2Transform grip)
+        {
+            Quaternion controller = (Quaternion)grip.orientation * AnchorRotation;
+            grip.position = (Vector3)grip.position - controller * GripInAnchor;
+            grip.orientation = controller;
+        }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         // Diagnostic flags for the paired headset check. Never log or save raw poses,
         // body dimensions, account identifiers, or microphone data.
         struct ArmCheck
         {
-            bool joints, flexed, assisted;
-            int frames;
+            bool joints, flexed, detached, compressed, wristKink, near, nearFlexed;
+            AvatarArmReach reference;
+            int frames, streak;
 
-            public void Sample(bool left, bool ready, bool bent, bool corrected)
+            public void Sample(bool left, in AvatarArmReach arm, Vector3 grip)
             {
-                joints |= ready;
-                flexed |= bent;
-                assisted |= corrected;
+                if (arm.Valid && !reference.Valid) reference = arm;
+                compressed |= arm.ChangesLength(reference);
+                wristKink |= arm.WristKink(grip);
+                bool close = arm.Valid && (grip - arm.Shoulder).sqrMagnitude < .35f * .35f;
+                near |= close;
+                nearFlexed |= close && arm.Flexion >= 50;
+                joints |= arm.Valid;
+                flexed |= arm.Valid && arm.Flexion >= 32;
+                streak = arm.Detached(grip) ? streak + 1 : 0;
+                detached |= streak >= 12;
                 if (++frames < 720) return;
-                Debug.Log($"[ArmCheck] {(left ? "left" : "right")} joints={joints} bent={flexed} assisted={assisted}");
+                Debug.Log($"[ArmCheck] {(left ? "left" : "right")} joints={joints} bent={flexed} detached={detached} near={near} bentNear={nearFlexed} changedLength={compressed} wristKink={wristKink}");
                 this = default;
             }
         }
 
         ArmCheck leftCheck, rightCheck;
-        void CheckArm(bool left, bool ready, bool bent, bool corrected)
-        {
-            if (left) leftCheck.Sample(true, ready, bent, corrected);
-            else rightCheck.Sample(false, ready, bent, corrected);
-        }
 #endif
-
-        struct HandFit
-        {
-            Vector3 wristOffset;
-            Pose previous;
-            bool valid;
-            int frame;
-
-            public Pose Fit(in AvatarArmReach arm, Pose grip, Vector3 outside)
-            {
-                if (valid && Time.frameCount - frame > 4) valid = false;
-                if (!valid) wristOffset = new Vector3(0, -.025f, -.075f);
-                // Learn the device-to-wrist offset from stable, bent poses.
-                // Never learn from a stretched arm or a stale pose.
-                if (valid && frame != Time.frameCount && arm.Flexion > 32 &&
-                    Vector3.Distance(grip.position, previous.position) < .018f &&
-                    Quaternion.Angle(grip.rotation, previous.rotation) < 6)
-                {
-                    Vector3 sample = Quaternion.Inverse(previous.rotation) * (arm.Wrist - previous.position);
-                    if (sample.magnitude is > .035f and < .15f && sample.z < -.015f)
-                        wristOffset = Vector3.Lerp(wristOffset, sample, .08f);
-                }
-                frame = Time.frameCount;
-                valid = true;
-                previous = arm.Constrain(grip, wristOffset, outside);
-                return previous;
-            }
-        }
 
         public BlockiverseXriInputTrackingDelegate(Transform trackingOrigin, Transform head, Transform leftHand, Transform rightHand,
             BlockiverseXriAvatarInputManager manager = null)
@@ -118,40 +115,36 @@ namespace Blockiverse.MetaAvatars
             {
                 inputTrackingState.leftControllerActive = true;
                 inputTrackingState.leftControllerVisible = true;
-                inputTrackingState.leftController = Hand(leftHand, true, ref leftFit);
+                inputTrackingState.leftController = Hand(leftHand, true);
             }
 
             if (HasPose(rightHand, XRController.rightHand))
             {
                 inputTrackingState.rightControllerActive = true;
                 inputTrackingState.rightControllerVisible = true;
-                inputTrackingState.rightController = Hand(rightHand, false, ref rightFit);
+                inputTrackingState.rightController = Hand(rightHand, false);
             }
 
             return true;
         }
 
-        CAPI.ovrAvatar2Transform Hand(Transform source, bool left, ref HandFit fit)
+        CAPI.ovrAvatar2Transform Hand(Transform source, bool left)
         {
-            var entity = manager == null ? null : manager.LocalEntity;
-            if (entity == null || !entity.TryArm(left, out var arm))
-            {
-                fit = default;
-#if UNITY_ANDROID && !UNITY_EDITOR
-                if (Debug.isDebugBuild) CheckArm(left, false, false, false);
-#endif
-                return ToTrackingSpace(trackingOrigin, source);
-            }
-            ComputeTrackingSpacePose(trackingOrigin.position, trackingOrigin.rotation, trackingOrigin.lossyScale,
-                source.position, source.rotation, out var position, out var rotation);
-            Vector3 side = Quaternion.Inverse(trackingOrigin.rotation) * head.right;
-            var result = fit.Fit(arm, new Pose(position, rotation), left ? -side : side);
+            // The SDK owns shoulder motion, arm lengths and elbow flexion.
+            // Feed the same raw XRI grip that owns the equipped model. Never
+            // shorten its reach based on last frame's shoulder or wrist.
+            var result = ToTrackingSpace(trackingOrigin, source);
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (Debug.isDebugBuild)
-                CheckArm(left, true, arm.Flexion >= 32,
-                    (result.position - position).sqrMagnitude > .000025f || Quaternion.Angle(rotation, result.rotation) > 2);
+            {
+                AvatarArmReach arm = default;
+                var entity = manager == null ? null : manager.LocalEntity;
+                if (entity != null) entity.TryArm(left, out arm);
+                if (left) leftCheck.Sample(true, arm, result.position);
+                else rightCheck.Sample(false, arm, result.position);
+            }
 #endif
-            return new CAPI.ovrAvatar2Transform(result.position, result.rotation);
+            return result;
         }
 
         static CAPI.ovrAvatar2Transform ToTrackingSpace(Transform origin, Transform source)

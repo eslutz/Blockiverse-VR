@@ -21,6 +21,16 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class NpcFieldSoundTests
     {
+        // A preceding Boot fixture can leave the title menu publishing a paused
+        // world every frame. These tests own their emitters and need a running
+        // scene even when executed immediately after that fixture.
+        [UnitySetUp]
+        public IEnumerator PrepareFieldScene()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            Assert.That(BlockiverseRuntimeState.WorldRunning, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator SolidActorsStopWalkingPointingAndLandingAndRecycleCleanly()
         {
@@ -126,6 +136,149 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator GrazingPlaysAMasteredCallAndKeepsTheWarningDistinct()
+        {
+            var owner = new GameObject("Activity calls");
+            try
+            {
+                var mix = owner.AddComponent<NpcSoundscape>();
+                NpcView View(NpcAction action) => new(1, NpcKind.Chimehorn, default, action, 0, 0, 10, 0);
+                mix.React(View(NpcAction.Graze), Vector3.forward);
+                var voice = owner.GetComponentInChildren<AudioSource>();
+                Assert.That(mix.AmbientCount, Is.EqualTo(1));
+                float until = Time.realtimeSinceStartup + 5f;
+                while (!voice.clip && Time.realtimeSinceStartup < until) yield return null;
+                Assert.That(voice.clip, Is.Not.Null);
+                Assert.That(voice.clip.name, Does.Match("^chimehorn_[0-4]$"));
+                var clip = voice.clip;
+                var take = new NpcAmbientCalls().Get(NpcKind.Chimehorn, 0, AmbientGesture.Call, clip.name[^1] - '0');
+                Assert.That(take.samples, Is.EqualTo(clip.samples));
+                var rig = new NpcRig(owner.transform);
+                var grazing = View(NpcAction.Graze);
+                foreach (int lod in new[] { 0, 1, 2, 0 })
+                {
+                    rig.SetModel(new NpcRigArt(grazing.Kind, 0, lod));
+                    rig.UpdateView(grazing, 0);
+                    rig.Animate(1, .04f);
+                    var jaw = rig.Skin.bones[(int)NpcRigArt.Joint.Jaw];
+                    var closed = jaw.localRotation;
+                    // Use the selected clip's own PCM clock even on batch
+                    // machines where the native output is disabled.
+                    rig.PerformCall(grazing.Kind, AmbientGesture.Call, take, take.envelope.IndexOf('Z') * 480);
+                    Assert.That(Quaternion.Angle(closed, jaw.localRotation), Is.GreaterThan(5f));
+                    rig.PoseBody(1, .04f);
+                    Assert.That(Quaternion.Angle(closed, jaw.localRotation), Is.LessThan(.1f));
+                    mix.React(grazing, Vector3.forward, changed: false);
+                    mix.AnimateCall(grazing, rig, 4);
+                    Assert.That(voice.clip, Is.SameAs(clip), "The detail switch must keep the current recording.");
+                    Assert.That(voice.transform.position, Is.EqualTo(rig.HeadPosition));
+                }
+                mix.React(View(NpcAction.Warn), Vector3.forward);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                Assert.That(voice.clip, Is.Null);
+                rig.UpdateView(View(NpcAction.Warn), 1);
+                rig.Animate(1.1f, .1f);
+                mix.AnimateCall(View(NpcAction.Warn), rig, 4);
+                Assert.That(mix.AmbientCount, Is.Zero, "An interrupted call cannot restart during a warning.");
+                var warning = owner.GetComponentsInChildren<AudioSource>().Single(v => v.priority == 16);
+                until = Time.realtimeSinceStartup + 5f;
+                while (!warning.clip && Time.realtimeSinceStartup < until) yield return null;
+                Assert.That(warning.clip, Is.Not.Null);
+                Assert.That(warning.clip.name, Is.EqualTo("chimehorn_warn"));
+            }
+            finally { Object.Destroy(owner); }
+        }
+
+        [UnityTest]
+        public IEnumerator MovementUsesOneSoftVoiceAndNeverCompetesWithWarnings()
+        {
+            var owner = new GameObject("Wing and water sound budget");
+            try
+            {
+                var mix = owner.AddComponent<NpcSoundscape>();
+                var rig = new NpcRig(owner.transform);
+                NpcView View(int id, NpcKind kind) => new(id, kind, default, NpcAction.Walk, 0, 0, 10, 0);
+                var insect = View(1, NpcKind.Reedwing);
+                var bird = View(2, NpcKind.Windcrest);
+                mix.React(insect, Vector3.right);
+                mix.React(View(3, NpcKind.Ribbonfin), Vector3.left);
+                Assert.That(mix.AmbientCount, Is.Zero, "Old action cues must not duplicate movement.");
+                rig.SetModel(new NpcRigArt(insect.Kind, 0, 0));
+                rig.Pose(insect.Kind, insect.Action, .01f, 1, true);
+                mix.AnimateCall(insect, rig, 144);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                mix.AnimateCall(insect, rig, 4);
+                Assert.That(mix.AmbientCount, Is.EqualTo(1));
+                var wing = owner.GetComponentInChildren<AudioSource>();
+                Assert.That(wing.maxDistance, Is.EqualTo(NpcSoundscape.FootfallRange));
+                Assert.That(wing.priority, Is.EqualTo(185));
+                Assert.That(wing.spatialBlend, Is.EqualTo(1));
+                // The recording can still be loading when the insect lands.
+                rig.Pose(insect.Kind, NpcAction.Rest, 1, 1, false);
+                mix.AnimateCall(insect, rig, 4);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                Assert.That(wing.clip, Is.Null);
+                yield return new WaitForSeconds(.35f);
+                Assert.That(wing.clip, Is.Null, "A late load must not play after landing.");
+
+                mix.React(bird, Vector3.forward);
+                rig.SetModel(new NpcRigArt(bird.Kind, 0, 0));
+                rig.Pose(bird.Kind, bird.Action, .01f, 1, true);
+                mix.AnimateCall(bird, rig, 4);
+                Assert.That(mix.AmbientCount, Is.EqualTo(NpcSoundscape.AmbientLimit), "Song plus flap.");
+                mix.React(new NpcView(4, NpcKind.SlateRattler, default, NpcAction.Telegraph, 0, 0, 10, 0, 0),
+                    Vector3.back);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                Assert.That(owner.GetComponentsInChildren<AudioSource>().Count(v => v.priority == 16), Is.EqualTo(1));
+            }
+            finally { Object.Destroy(owner); }
+        }
+
+        [UnityTest]
+        public IEnumerator SwimStrokeSurvivesADetailChangeAndStopsWhenTheAnimalLeavesWater()
+        {
+            var owner = new GameObject("Swimming audio");
+            try
+            {
+                const NpcKind kind = NpcKind.SiltbackTerrapin;
+                var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+                var start = new BlockPosition(3, 3, 3);
+                var end = new BlockPosition(4, 3, 3);
+                world.SetBlock(start, BlockRegistry.Freshwater, false);
+                world.SetBlock(end, BlockRegistry.Freshwater, false);
+                var mix = owner.AddComponent<NpcSoundscape>();
+                var rig = new NpcRig(owner.transform);
+                NpcView At(BlockPosition p) => new(1, kind, p, NpcAction.Walk, 0, 0, 1, 0);
+                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                rig.UpdateView(At(start), 0, world);
+                rig.Animate(.01f, .01f);
+                rig.UpdateView(At(end), .02f, world);
+                rig.Animate(.04f, .02f);
+                Assert.That(rig.StrokeStarted, Is.True);
+                mix.AnimateCall(At(end), rig, 4);
+                Assert.That(mix.AmbientCount, Is.EqualTo(1));
+                var stroke = owner.GetComponentInChildren<AudioSource>();
+                foreach (int lod in new[] { 1, 2, 0 })
+                {
+                    rig.SetModel(new NpcRigArt(kind, 0, lod));
+                    rig.PoseBody(.04f, 0);
+                    Assert.That(rig.StrokeStarted, Is.False, "No extra splash at the detail boundary.");
+                    mix.AnimateCall(At(end), rig, 4);
+                    Assert.That(mix.AmbientCount, Is.EqualTo(1));
+                }
+                // A dry target must also cancel a pending asynchronous load.
+                world.SetBlock(start, BlockRegistry.Air, false);
+                rig.UpdateView(At(start), .05f, world);
+                rig.Animate(.06f, .01f);
+                mix.AnimateCall(At(start), rig, 4);
+                Assert.That(mix.AmbientCount, Is.Zero);
+                yield return null;
+                Assert.That(stroke.clip, Is.Null);
+            }
+            finally { Object.Destroy(owner); }
+        }
+
+        [UnityTest]
         public IEnumerator WarningPressureRetainsDirectionsAndPreemptsOnlyLowerPriorityVoices()
         {
             var owner = new GameObject("Field mix under pressure");
@@ -167,6 +320,60 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(voices.All(s => s.clip == null), Is.True);
             }
             finally { Object.Destroy(owner); }
+        }
+
+        // Unloading in the frame a voice stops blocks the main thread on the mixer. The clip
+        // stays for half a second, a new user in that time keeps it, and it is unloaded in the end.
+        [UnityTest]
+        public IEnumerator AStoppedCueKeepsItsClipForAMomentAndThenReleasesIt()
+        {
+            var host = new GameObject("Field sound release");
+            try
+            {
+                double Now() => Time.realtimeSinceStartupAsDouble;
+                double limit = Now() + 10;
+                while (NpcWorldPresenter.ResidentResourceCount != 0 && Now() < limit) yield return null;
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.Zero, "Another test's clips have drained.");
+                var mix = host.AddComponent<NpcSoundscape>();
+                NpcView View(NpcAction action) => new(1, NpcKind.SlateRattler, default, action, 0, 0, 10, 0, 0);
+
+                mix.React(View(NpcAction.Telegraph), Vector3.forward);
+                var voice = host.GetComponentInChildren<AudioSource>();
+                limit = Now() + 8;
+                while (voice.clip == null && Now() < limit) yield return null;
+                var clip = voice.clip;
+                Assert.That(clip, Is.Not.Null);
+
+                mix.Silence(1);
+                double stopped = Now();
+                Assert.That(voice.clip, Is.Null, "The sound itself stops at once.");
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1), "Nothing is unloaded in this frame.");
+                while (Now() < stopped + .3) yield return null;
+                if (Now() < stopped + .45)
+                    Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1), "The clip is resting.");
+
+                // Heard again while it rests: the same clip, at once, for longer than the first rest.
+                mix.React(View(NpcAction.Telegraph), Vector3.forward);
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1));
+                Assert.That(voice.clip, Is.SameAs(clip), "A resting clip needs no second load.");
+                while (Now() < stopped + .7) yield return null;
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1), "A clip in use is never released.");
+
+                // Two stops in one rest: the second one counts.
+                mix.Silence(1);
+                double first = Now();
+                while (Now() < first + .35) yield return null;
+                mix.React(View(NpcAction.Telegraph), Vector3.forward);
+                mix.Silence(1);
+                double last = Now();
+                while (Now() < first + .6) yield return null;
+                if (Now() < last + .45)
+                    Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.EqualTo(1), "The rest starts again at the last stop.");
+                while (NpcWorldPresenter.ResidentResourceCount != 0 && Now() < last + 3) yield return null;
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.Zero, "An unused clip is released.");
+                Assert.That(Now() - last, Is.GreaterThanOrEqualTo(.5));
+            }
+            finally { Object.Destroy(host); }
         }
 
         [UnityTest]
@@ -401,6 +608,10 @@ namespace Blockiverse.Tests.PlayMode
                 yield return AwaitSpeech(presenter);
                 Assert.That(source.clip, Is.Not.Null, "Accepting the task has its own voice line.");
                 Assert.That(source.clip, Is.Not.EqualTo(greeting), "A quest has its own line.");
+                // The clip rests for half a second after its last user before it is unloaded.
+                deadline = Time.realtimeSinceStartupAsDouble + 2;
+                while (greeting.loadState != AudioDataLoadState.Unloaded && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
                 Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Unloaded),
                     "Release the decoded greeting when a new line starts.");
                 Assert.That(greeting.LoadAudioData(), Is.True);
@@ -460,8 +671,8 @@ namespace Blockiverse.Tests.PlayMode
                 FieldJournalPlayModeTests.CapturePanel("NPC-06-Guide-Light", journal);
                 Click(journal.Root, "Pin");
                 yield return null;
-                Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.SpringStew));
-                Assert.That(sync.RecipePin.Source, Is.EqualTo(RecipePinSource.Campfire));
+                Assert.That(sync.RecipePin.Contains(ItemId.SpringStew), Is.True);
+                Assert.That(CraftingRecipeBook.Default.GetByOutput(ItemId.SpringStew).RequiredStation, Is.EqualTo(CraftingStation.Campfire));
                 Click(journal.Root, "Related");
                 yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Anchor Cress Clipping"));
@@ -911,6 +1122,29 @@ namespace Blockiverse.Tests.PlayMode
             {
                 Object.Destroy(rig.Root.gameObject);
             }
+        }
+
+        [TestCase(NpcAction.Idle)]
+        [TestCase(NpcAction.Watch)]
+        public void ListeningSuppressesInspectionOnlyDuringTheConversation(NpcAction action)
+        {
+            var rig = new NpcRig(null);
+            try
+            {
+                const NpcKind kind = NpcKind.Nell;
+                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                rig.UpdateView(new NpcView(1, kind, default, action, 0, 0, 10, 0), 0);
+                var head = rig.Skin.bones[(int)NpcRigArt.Joint.Head];
+                var listener = rig.HeadPosition + Vector3.forward;
+                void Listen(float age) => rig.Attend(kind, listener, 1.4f, age, NpcMood.Grateful, false, false, .02f);
+                Listen(0);
+                var neutral = head.localRotation;
+                Listen(2);
+                Assert.That(Quaternion.Angle(head.localRotation, neutral), Is.LessThan(.2f));
+                rig.Pose(kind, action, 1.4f, 2, false);
+                Assert.That(Quaternion.Angle(head.localRotation, neutral), Is.GreaterThan(5));
+            }
+            finally { Object.Destroy(rig.Root.gameObject); }
         }
 
         [TestCase(NpcKind.Nell, true, false)]

@@ -155,18 +155,19 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
-        public void OlderProtocolPayloadIsRejectedAsProtocolMismatch()
+        public void AnotherProtocolIsReportedBeforeItsPayloadShape()
         {
             BlockiverseNetworkSession session = CreateSession();
             session.Configure(BlockiverseNetworkConfig.Default.WithJoinCode("quest-room"));
 
-            // A version-1 peer's payload has a different field count, so the protocol check has to
+            // Another version's payload can have a different field count, so the protocol check has to
             // run before the shape check to produce an actionable reason.
-            byte[] legacyPayload = Encoding.UTF8.GetBytes(
-                "blockiverse_lan|1|voxel-networking-1|7777|2|lan_host_authoritative|meta_quest_party_chat_external|sig");
+            int other = BlockiverseNetworkSession.ApprovalPayloadProtocolVersion + 1;
+            byte[] otherPayload = Encoding.UTF8.GetBytes(
+                $"blockiverse_lan|{other}|voxel-networking-1|7777|2|lan_host_authoritative|meta_quest_party_chat_external|sig");
 
             Assert.That(
-                session.ValidateConnectionRequest(legacyPayload, 0, out BlockiverseJoinRejectionReason reason),
+                session.ValidateConnectionRequest(otherPayload, 0, out BlockiverseJoinRejectionReason reason),
                 Is.False);
             Assert.That(reason, Is.EqualTo(BlockiverseJoinRejectionReason.ProtocolMismatch));
         }

@@ -17,7 +17,11 @@ namespace Blockiverse.Gameplay
             public NpcContactBody body;
             public NpcView state;
             public int lod;
+            public float refreshLightAt;
             public bool audible;
+            public NpcSoundscape.Incidental incidental;
+            public bool casting;
+            public float sky;
             public float nextPose, posedAt;
             public long sample;
             public int attentionFrame = -10;
@@ -48,14 +52,30 @@ namespace Blockiverse.Gameplay
         Camera viewer;
         Material markerMaterial;
         NpcSoundscape audioField;
+        public (NpcKind Kind, string Text, float Progress) Caption =>
+            speaker == 0 && audioField != null ? audioField.AmbientCaption : Speech;
         NpcWaymarks marks;
         GardenPresentation gardens;
         NpcContactShadows shadows;
+        // Rank only on replicated samples, never per eye or per rendered frame.
+        // Keep close ties stable when a crowd is moving around the viewer.
+        public const int MaxNearbyCasters = 4;
+        readonly Actor[] casters = new Actor[MaxNearbyCasters];
+        readonly float[] casterScores = new float[MaxNearbyCasters];
         long last = -1;
         long lastViewRevision, refreshPass;
         float clock;
 
         public int VisibleCount => actors.Count;
+        public int ShadowCasterCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var actor in actors.Values) if (actor.casting) count++;
+                return count;
+            }
+        }
 
         public bool TryAimAtSite(Ray ray, float limit, out UseVerb action, out BlockPosition cell, out Vector3 point)
         {
@@ -106,7 +126,7 @@ namespace Blockiverse.Gameplay
 
         public void Attend(int actor, bool speechDetected, bool waiting)
         {
-            if (!actors.TryGetValue(actor, out var person)) return;
+            if (!actors.TryGetValue(actor, out var person) || person.state.Action == NpcAction.Sleep) return;
             int frame = Time.frameCount;
             if (person.attentionFrame == frame && !speechDetected && !waiting) return;
             if (person.hearing != speechDetected || person.thinking != waiting || person.attentionFrame < frame - 1)
@@ -116,7 +136,9 @@ namespace Blockiverse.Gameplay
             person.thinking = waiting;
         }
 
-        static readonly Unity.Profiling.ProfilerMarker PoseMarker = new("Blockiverse.Npc.Present");
+        static readonly ProfilerMarker SyncMarker = new("Blockiverse.Npc.SyncViews");
+        static readonly ProfilerMarker SpeakerMarker = new("Blockiverse.Npc.Speaker");
+        static readonly ProfilerMarker PoseMarker = new("Blockiverse.Npc.Present");
 #if ENABLE_PROFILER
         static ProfilerCounterValue<int> contacts = new("Blockiverse.Npc.FootContacts");
         static ProfilerCounterValue<int> poseAge = new("Blockiverse.Npc.MaxPoseAgeMs");
@@ -129,13 +151,15 @@ namespace Blockiverse.Gameplay
         void LateUpdate()
         {
             using var marker = PoseMarker.Auto();
-            if (!SyncViews()) return;
+            using (SyncMarker.Auto())
+                if (!SyncViews()) return;
             if (!BlockiverseRuntimeState.IsGamePaused) clock += Time.deltaTime;
 #if ENABLE_PROFILER
             poseAge.Value = movement.Value = contacts.Value = speechDrift.Value = 0;
 #endif
-            AnimateSpeaker();
+            using (SpeakerMarker.Auto()) AnimateSpeaker();
             if (BlockiverseRuntimeState.IsGamePaused) return;
+            Vector3 eye = viewer.transform.position;
             foreach (var entry in actors)
             {
                 var actor = entry.Value;
@@ -152,22 +176,28 @@ namespace Blockiverse.Gameplay
                     if (actor.rig.StepContact) contacts.Value++;
 #endif
                     if (actor.audible && actor.rig.StepContact && audioField != null &&
-                        (actor.rig.Root.position - viewer.transform.position).sqrMagnitude <
+                        (actor.rig.Root.position - eye).sqrMagnitude <
                         NpcSoundscape.FootfallRange * NpcSoundscape.FootfallRange)
                         audioField.Footfall(actor.state, actor.rig.Root.position, world.World);
                 }
                 if (actor.nextPose <= clock && (entry.Key != speaker || waitingForLine))
                 {
                     float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
-                    actor.rig.PoseBody(clock, Mathf.Max(clock - actor.posedAt, Time.deltaTime));
+                    float poseDelta = Mathf.Max(clock - actor.posedAt, Time.deltaTime);
                     actor.posedAt = clock;
-                    if (actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null)
+                    if (actor.state.Kind.Animal() && actor.state.Action == NpcAction.Rest)
+                        actor.rig.ObserveWhileResting(eye, poseDelta);
+                    NpcMood? mood = actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null &&
+                        actor.state.Action != NpcAction.Sleep ? sync.Journal.Feelings(actor.state.Kind).mood : null;
+                    if (actor.attentionFrame == Time.frameCount && mood.HasValue)
+                        actor.rig.Attend(actor.state.Kind, eye, clock, clock - actor.attentionStart,
+                            mood.Value, actor.hearing, actor.thinking, poseDelta);
+                    else
                     {
-                        var mood = sync.Journal.Feelings(actor.state.Kind).mood;
-                        if (actor.attentionFrame == Time.frameCount)
-                            actor.rig.Attend(actor.state.Kind, viewer.transform.position, clock, clock - actor.attentionStart,
-                                mood, actor.hearing, actor.thinking, Time.deltaTime);
-                        else actor.rig.Express(mood);
+                        actor.rig.PoseBody(clock, poseDelta, mood);
+                        if (actor.audible && audioField != null && speaker == 0)
+                            audioField.AnimateCall(actor.state, actor.rig,
+                                (actor.rig.Root.position - eye).sqrMagnitude);
                     }
                     // Preserve fractional cadence through ordinary frame jitter.
                     actor.nextPose = actor.nextPose > 0 && actor.nextPose + interval > clock
@@ -175,7 +205,7 @@ namespace Blockiverse.Gameplay
                 }
                 if (actor.lod == 0 && gardens != null)
                     gardens.Pass(actor.rig.Root, actor.state.Kind, clock);
-                if (actor.lod < 2)
+                if (actor.lod < 2 && !actor.casting)
                 {
                     shadows ??= new NpcContactShadows(transform);
                     shadows.Add(world, actor.state, actor.rig.Root.position);
@@ -198,8 +228,61 @@ namespace Blockiverse.Gameplay
             return distanceSquared <= near * near ? 0 : distanceSquared <= far * far ? 1 : 2;
         }
 
+        // Feet remains in the aisle. A nearby lantern can reach the lower
+        // half of a bed while the pillow is occluded by the headboard.
+        public static Vector2 ActorLight(CreativeWorldManager world, NpcView actor)
+        {
+            if (actor.Action != NpcAction.Sleep || actor.Furniture == 0 ||
+                !RestPlace.Usable(world.World, actor.InteractionCell, true))
+                return world.PresentationLight(actor.Feet);
+            var head = actor.InteractionCell;
+            var foot = Furniture.SleepFoot(head, world.World.GetBlock(head));
+            var light = world.PresentationLight(head);
+            Include(head + new BlockPosition(0, 1, 0));
+            Include(foot);
+            Include(foot + new BlockPosition(0, 1, 0));
+            return light;
+
+            void Include(BlockPosition cell)
+            {
+                Vector2 sample = world.PresentationLight(cell);
+                light.x = Mathf.Max(light.x, sample.x);
+                if (Mathf.Abs(sample.y) > Mathf.Abs(light.y)) light.y = sample.y;
+            }
+        }
+
+        public static bool CanCastShadow(NpcKind kind, int lod, float sky) =>
+            lod == 0 && sky > VoxelLightSampler.CaveEntranceLight &&
+            (kind.Named() || kind.Worker() || kind.Motion() == NpcMotion.Walk &&
+            NpcCatalog.Get(kind).Height >= .5f);
+
+        void RankCaster(Actor actor, float distanceSquared)
+        {
+            if (!CanCastShadow(actor.state.Kind, actor.lod, actor.sky)) return;
+            float score = distanceSquared * (actor.casting ? .90f : 1f);
+            int slot = casters.Length;
+            while (slot > 0 && (casters[slot - 1] == null || score < casterScores[slot - 1]))
+            {
+                if (slot < casters.Length)
+                {
+                    casters[slot] = casters[slot - 1];
+                    casterScores[slot] = casterScores[slot - 1];
+                }
+                slot--;
+            }
+            if (slot == casters.Length) return;
+            casters[slot] = actor;
+            casterScores[slot] = score;
+        }
+
         void Refresh(long sample)
         {
+            System.Array.Clear(casters, 0, casters.Length);
+            // At twilight and on a dark moon the lighting cycle can turn the
+            // shared map off. Keep the contact mark while the map is absent.
+            var keyLight = RenderSettings.sun;
+            bool sharedShadow = keyLight != null && keyLight.isActiveAndEnabled &&
+                keyLight.shadows != LightShadows.None && keyLight.shadowStrength > 0;
             var views = sync.VisibleNpcs;
             var eye = viewer.transform.position;
             NpcKind? closest = null;
@@ -217,7 +300,7 @@ namespace Blockiverse.Gameplay
             if (markerMaterial != null && (gardens != null || sync.VisibleBeds.Count != 0))
             {
                 gardens ??= new GardenPresentation(transform, markerMaterial);
-                gardens.Refresh(sync.GardenRevision, sync.VisibleBeds, world.Sites);
+                gardens.Refresh(sync.GardenRevision, sync.VisibleBeds, world.Sites, world);
             }
             for (int i = 0; i < views.Count; i++)
             {
@@ -237,9 +320,10 @@ namespace Blockiverse.Gameplay
                 // mesh. A known actor that fails is left unsampled and recycled below.
                 var model = ResolveModel(state.Kind, state.Variant, lod, sample);
                 if (model == null) continue;
-                if (known && actor.state.Kind != state.Kind && actor.audible)
+                if (known && actor.state.Kind != state.Kind)
                 {
-                    if (audioField != null) audioField.Silence(state.Id);
+                    if (actor.audible && audioField != null) audioField.Silence(state.Id);
+                    actor.incidental = default;
                     actor.audible = false;
                 }
                 if (!known)
@@ -251,6 +335,7 @@ namespace Blockiverse.Gameplay
                     actor.posedAt = clock;
                     actor.audible = false;
                     actor.state = default;
+                    actor.incidental = default;
                     actors.Add(state.Id, actor);
                 }
                 if (!known || actor.state.Id != state.Id || actor.lod != lod || actor.state.Kind != state.Kind ||
@@ -261,7 +346,7 @@ namespace Blockiverse.Gameplay
                     // SetModel returns the joints to the bind pose. Pose on this frame.
                     actor.nextPose = 0;
                 }
-                if (!state.Kind.Named())
+                actor.rig.UpdateView(state, clock, world.World, sync.ActorSample);
                 {
                     float radius = NpcSoundscape.ReactionRange(state.Kind, state.Action);
                     bool audible = d < radius * radius;
@@ -272,23 +357,44 @@ namespace Blockiverse.Gameplay
                         source.y = state.Feet.Y + NpcCatalog.Get(state.Kind).Height *
                             (state.Kind.Worker() && state.Action == NpcAction.Warn ? .91f : .57f);
                         audioField.React(state, source, !actor.audible || actor.state.Action != state.Action);
+                        if (speaker == 0 && actor.attentionFrame < Time.frameCount - 1)
+                            audioField.Consider(state, source, d, ref actor.incidental, actor.rig.Ashore);
                     }
                     else if (actor.audible && audioField != null) audioField.Silence(state.Id);
                     actor.audible = audible;
                 }
-                actor.rig.UpdateView(state, clock, world.World);
 #if ENABLE_PROFILER
                 if (actor.rig.Corrected) corrections.Value++;
 #endif
                 actor.body.Bind(state);
-                if (actor.state.Id != state.Id || actor.state.Light != state.Light)
-                    actor.rig.SetLight(.16f + .84f * state.Light / 15f);
+                // Perception has its own discrete darkness threshold. Rendering
+                // must use current URP daylight and separately occluded local pools.
+                if (actor.state.Id != state.Id || actor.state.Light != state.Light || actor.state.Action != state.Action ||
+                    actor.state.Furniture != state.Furniture || !actor.state.Feet.Equals(state.Feet) || clock >= actor.refreshLightAt)
+                {
+                    Vector2 local = ActorLight(world, state);
+                    actor.sky = local.x;
+                    actor.rig.SetLight(local.x, local.y);
+                    actor.refreshLightAt = clock + .65f + (i % 5) * .08f;
+                }
                 actor.state = state;
                 actor.sample = sample;
+                if (sharedShadow) RankCaster(actor, d);
             }
             stale.Clear();
             foreach (var pair in actors)
-                if (pair.Value.sample != sample) stale.Add(pair.Key);
+            {
+                var actor = pair.Value;
+                if (actor.sample != sample) stale.Add(pair.Key);
+                else
+                {
+                    bool selected = System.Array.IndexOf(casters, actor) >= 0;
+                    if (selected == actor.casting) continue;
+                    actor.casting = selected;
+                    actor.rig.Skin.shadowCastingMode = selected
+                        ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
             foreach (var id in stale)
             {
                 Recycle(actors[id]);
@@ -360,6 +466,8 @@ namespace Blockiverse.Gameplay
 
         void Recycle(Actor actor)
         {
+            actor.casting = false;
+            actor.rig.Skin.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             if (actor.audible && audioField != null) audioField.Silence(actor.state.Id);
             actor.attentionFrame = -10;
             actor.rig.ReturnToPool();

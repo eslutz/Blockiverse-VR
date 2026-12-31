@@ -129,37 +129,17 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
-        public void BerrybushRegrowthExportRestoreRoundTripsAccumulatedTicks()
+        public void ReplacingABushDiscardsItsProgressAndNeverOverwritesTheReplacement()
         {
-            var harvested = new BlockPosition(3, 3, 3);
-            farming.OnBlockHarvested(BlockRegistry.Berrybush_S5, harvested);
-            farming.TickRegrowth(world, FarmingService.BerrybushRegrowTicks - 100); // almost due
-
-            var restored = new FarmingService();
-            restored.RestoreBerrybushRegrowth(farming.ExportBerrybushRegrowth());
-            Assert.That(restored.HasPendingRegrowth(harvested), Is.True);
-
-            // 100 remaining ticks after restore: just before stays pending, at the boundary the
-            // bush replants.
-            restored.TickRegrowth(world, 99);
-            Assert.That(world.GetBlock(harvested), Is.EqualTo(BlockRegistry.Air));
-            restored.TickRegrowth(world, 1);
-            Assert.That(world.GetBlock(harvested), Is.EqualTo(BlockRegistry.Berrybush));
-        }
-
-        [Test]
-        public void BerrybushRegrowthQueuesOnlyAfterMatureStageHarvest()
-        {
-            var immature = new BlockPosition(3, 3, 3);
-            var mature = new BlockPosition(4, 3, 3);
-
-            farming.OnBlockHarvested(BlockRegistry.Berrybush_S4, immature);
-            farming.OnBlockHarvested(BlockRegistry.Berrybush_S5, mature);
-
-            Assert.That(farming.HasPendingRegrowth(immature), Is.False);
-            Assert.That(farming.HasPendingRegrowth(mature), Is.True);
-            Assert.That(FarmingService.IsMatureBerrybushStage(BlockRegistry.Berrybush_S5), Is.True);
-            Assert.That(FarmingService.IsMatureBerrybushStage(BlockRegistry.Berrybush_S4), Is.False);
+            world.SetBlock(CropPos, BlockRegistry.Berrybush_S2);
+            farming.TrackCrop(CropPos);
+            farming.TickGrowth(world, 0L);
+            farming.TickGrowth(world, 8L * world.GrowthIntervalTicks);
+            Assert.That(world.GetBlockState(CropPos), Is.EqualTo(8));
+            world.SetBlock(CropPos, BlockRegistry.Graystone);
+            farming.TickGrowth(world, 3L * world.DayTicks);
+            Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.Graystone));
+            Assert.That(world.GetBlockState(CropPos), Is.Zero);
         }
 
         [Test]
@@ -267,13 +247,36 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.GrainStalk_S4));
         }
 
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        public void BerryGrowthAndPickingAreStageExact(int stage)
+        {
+            farming.Till(world, SoilPos);
+            farming.PlantCrop(world, SoilPos, BlockRegistry.Berrybush);
+            Grow(stage * world.DayTicks - 1);
+            Assert.That(BlockState.BerryCount(world.GetBlock(CropPos)), Is.EqualTo(stage - 1));
+            Grow(1);
+            Assert.That(BlockState.BerryCount(world.GetBlock(CropPos)), Is.EqualTo(stage));
+            var items = ItemRegistry.CreateDefault();
+            var bag = new Inventory(items, slotCount: 4, hotbarSlotCount: 1);
+            var service = new ResourceHarvestService(BlockRegistry.CreateDefault(), items,
+                BlockHarvestRuleSet.CreateDefault(items), rngSeed: 12);
+            Assert.That(service.TryHarvest(world, bag, CropPos, ItemStack.Empty).Succeeded, Is.True);
+            Assert.That(bag.CountOf(ItemId.BerryCluster), Is.EqualTo(stage));
+            Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.Berrybush));
+            Assert.That(world.GetBlockState(CropPos), Is.Zero);
+        }
+
         [Test]
         public void BerryReachesFullSixStages()
         {
             farming.Till(world, SoilPos);
             farming.PlantCrop(world, SoilPos, BlockRegistry.Berrybush);
 
-            Grow(FarmingService.GrowthIntervalTicks * 5);
+            Grow(FarmingService.TicksPerGameDay * 5);
             Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.Berrybush_S5));
         }
 
@@ -370,7 +373,7 @@ namespace Blockiverse.Tests.Survival.EditMode
         {
             farming.Till(world, SoilPos);
             farming.PlantCrop(world, SoilPos, BlockRegistry.Berrybush);
-            Grow(FarmingService.GrowthIntervalTicks);
+            Grow(FarmingService.TicksPerGameDay);
             Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.Berrybush_S1));
 
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
@@ -388,7 +391,7 @@ namespace Blockiverse.Tests.Survival.EditMode
         {
             farming.Till(world, SoilPos);
             farming.PlantCrop(world, SoilPos, BlockRegistry.Berrybush);
-            Grow(FarmingService.GrowthIntervalTicks * 5);
+            Grow(FarmingService.TicksPerGameDay * 5);
             Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.Berrybush_S5));
 
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
@@ -404,7 +407,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(result.Succeeded, Is.True, result.FailureReason.ToString());
             Assert.That(result.Drop.ItemId, Is.EqualTo(ItemId.BerryCluster));
             Assert.That(result.Drops, Does.Contain(new ItemStack(ItemId.BerrySeed, 1)));
-            Assert.That(inventory.CountOf(ItemId.BerryCluster), Is.InRange(2, 4));
+            Assert.That(inventory.CountOf(ItemId.BerryCluster), Is.EqualTo(5));
             Assert.That(inventory.CountOf(ItemId.BerrySeed), Is.EqualTo(1));
         }
 
@@ -431,42 +434,6 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(result.Drops, Does.Contain(new ItemStack(ItemId.ReedCutting, 1)));
             Assert.That(inventory.CountOf(ItemId.ReedFiber), Is.InRange(1, 3));
             Assert.That(inventory.CountOf(ItemId.ReedCutting), Is.EqualTo(1));
-        }
-
-        // ── Berrybush regrowth (§3) ──────────────────────────────────────────
-
-        [Test]
-        public void HarvestedBerrybushRegrowsAfterTwoGameDays()
-        {
-            world.SetBlock(CropPos, BlockRegistry.Air, trackChange: false);
-            farming.OnBlockHarvested(BlockRegistry.Berrybush_S5, CropPos);
-            Assert.That(farming.HasPendingRegrowth(CropPos), Is.True);
-
-            farming.TickRegrowth(world, FarmingService.BerrybushRegrowTicks - 1);
-            Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.Air), "Berrybush must not regrow before two game days.");
-
-            farming.TickRegrowth(world, 1);
-            Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.Berrybush), "Berrybush regrows to stage 0 after two game days.");
-            Assert.That(farming.HasPendingRegrowth(CropPos), Is.False);
-        }
-
-        [Test]
-        public void NonBerrybushHarvestDoesNotQueueRegrowth()
-        {
-            farming.OnBlockHarvested(BlockRegistry.GrainStalk_S4, CropPos);
-            Assert.That(farming.HasPendingRegrowth(CropPos), Is.False);
-        }
-
-        [Test]
-        public void RegrowthIsSkippedWhenPositionIsOccupied()
-        {
-            farming.OnBlockHarvested(BlockRegistry.Berrybush, CropPos);
-            world.SetBlock(CropPos, BlockRegistry.Graystone, trackChange: false);
-
-            farming.TickRegrowth(world, FarmingService.BerrybushRegrowTicks);
-
-            Assert.That(world.GetBlock(CropPos), Is.EqualTo(BlockRegistry.Graystone));
-            Assert.That(farming.HasPendingRegrowth(CropPos), Is.False);
         }
 
         // ── Deterministic interval-indexed growth (multiplayer lockstep) ─────

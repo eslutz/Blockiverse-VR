@@ -1,4 +1,5 @@
 using System;
+using Blockiverse.Voxel;
 
 namespace Blockiverse.Survival
 {
@@ -54,6 +55,11 @@ namespace Blockiverse.Survival
         }
 
         public string Id { get; }
+        public WorldDifficulty Kind => Id == EasyId ? WorldDifficulty.Easy :
+            Id == HardId ? WorldDifficulty.Hard : WorldDifficulty.Normal;
+        public int AirTicks => Kind == WorldDifficulty.Easy ? 1200 : Kind == WorldDifficulty.Hard ? 600 : 900;
+        public static SurvivalDifficultyProfile FromKind(WorldDifficulty kind) =>
+            kind == WorldDifficulty.Easy ? Easy : kind == WorldDifficulty.Hard ? Hard : Normal;
         public int HungerTicksPerPoint { get; }
         public int ThirstTicksPerPoint { get; }
         public int StaminaRegenTicksPerPoint { get; }
@@ -75,8 +81,8 @@ namespace Blockiverse.Survival
 
         public static SurvivalDifficultyProfile Easy => new(
             EasyId,
-            hungerTicksPerPoint: SurvivalVitals.HungerTicksPerPoint * 2,
-            thirstTicksPerPoint: SurvivalVitals.ThirstTicksPerPoint * 2,
+            hungerTicksPerPoint: 1080,
+            thirstTicksPerPoint: 720,
             staminaRegenTicksPerPoint: SurvivalVitals.StaminaRegenTicksPerPoint,
             starvationDamageIntervalTicks: SurvivalVitals.StarvationDamageIntervalTicks * 2,
             starvationDamagePerInterval: SurvivalVitals.StarvationDamagePerInterval,
@@ -99,8 +105,8 @@ namespace Blockiverse.Survival
 
         public static SurvivalDifficultyProfile Hard => new(
             HardId,
-            hungerTicksPerPoint: Math.Max(1, SurvivalVitals.HungerTicksPerPoint / 2),
-            thirstTicksPerPoint: Math.Max(1, SurvivalVitals.ThirstTicksPerPoint / 2),
+            hungerTicksPerPoint: 480,
+            thirstTicksPerPoint: 360,
             staminaRegenTicksPerPoint: SurvivalVitals.StaminaRegenTicksPerPoint,
             starvationDamageIntervalTicks: Math.Max(1, SurvivalVitals.StarvationDamageIntervalTicks / 2),
             starvationDamagePerInterval: SurvivalVitals.StarvationDamagePerInterval * 2,

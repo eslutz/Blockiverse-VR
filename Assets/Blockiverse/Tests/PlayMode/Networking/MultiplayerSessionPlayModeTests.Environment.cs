@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
@@ -13,6 +14,134 @@ namespace Blockiverse.Tests.Networking.PlayMode
 {
     public sealed partial class MultiplayerSessionPlayModeTests
     {
+        [UnityTest]
+        public IEnumerator FrontierFindFallsReachConnectedGuest()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var home = CreateCreativeWorldManager("Host finds");
+            var away = CreateCreativeWorldManager("Guest finds");
+            var authority = ConfigureChunkSync(host, home);
+            var receiver = ConfigureChunkSync(guest, away);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            yield return WaitFor(() => host.NetworkManager.IsHost, "Find host did not start.");
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => receiver.HasHostGenerationSnapshotForSession, "Find guest did not join.");
+
+            home.World.LoadFrontierColumn(0, 1);
+            away.World.LoadFrontierColumn(0, 1);
+            foreach (int gap in new[] { 0, 2 })
+            {
+                var floor = new BlockPosition(5 + gap, 1, 18);
+                var landing = new BlockPosition(floor.X, 2, 18);
+                var support = new BlockPosition(floor.X, 2 + gap, 18);
+                var top = new BlockPosition(floor.X, support.Y + 1, 18);
+                home.World.SetBlock(floor, BlockRegistry.Graystone);
+                home.World.SetBlock(support, BlockRegistry.Graystone);
+                home.World.SetBlock(top, BlockRegistry.SurfacePebbles);
+                yield return WaitFor(() => away.World.GetBlock(top) == BlockRegistry.SurfacePebbles,
+                    "Guest missed the supported find.");
+                int before = authority.Diagnostics.BroadcastDeltaCount;
+                var result = authority.TrySubmitMutation(support, BlockRegistry.Air, out _, out _,
+                    BlockMutationSubmissionKind.WorldSimulation);
+                Assert.That(result.Accepted, Is.True);
+                Assert.That(authority.Diagnostics.BroadcastDeltaCount - before, Is.EqualTo(3));
+                yield return WaitFor(() => away.World.GetBlock(landing) == BlockRegistry.SurfacePebbles &&
+                    away.World.GetBlock(top) == BlockRegistry.Air, "Guest missed a frontier fall endpoint.");
+                foreach (var pos in new[] { support, top, landing })
+                    Assert.That(away.World.GetBlock(pos), Is.EqualTo(home.World.GetBlock(pos)));
+            }
+            guest.StopSession();
+            host.StopSession();
+        }
+
+        [UnityTest]
+        public IEnumerator LateJoinKeepsCollectedFindsCollected()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var home = CreateCreativeWorldManager("Host collected finds");
+            var away = CreateCreativeWorldManager("Guest collected finds");
+            home.StreamFrontier = away.StreamFrontier = false;
+            // The guest must regenerate the finds itself, so this needs real terrain.
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(96, 128, 96, 16, 6401);
+            var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            home.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                preset.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalGradedSettlements,
+                preset.ContainerLoot, preset.Sites));
+            var authority = ConfigureChunkSync(host, home);
+            var receiver = ConfigureChunkSync(guest, away);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            yield return WaitFor(() => host.NetworkManager.IsHost, "Collected find host did not start.");
+
+            var down = new BlockPosition(0, -1, 0);
+            var finds = new List<BlockPosition>();
+            home.World.CollectBlockPositions(new HashSet<BlockId> { BlockRegistry.SurfacePebbles }, finds);
+            finds.RemoveAll(p => !BlockRegistry.Default.Get(home.World.GetBlock(p + down)).IsSolid ||
+                !BlockRegistry.Default.Get(home.World.GetBlock(p + down + down)).IsSolid);
+            Assert.That(finds.Count, Is.GreaterThanOrEqualTo(3), "Control: the terrain has too few generated finds.");
+            BlockPosition collected = finds[0], fallen = finds[1];
+            void Remove(BlockPosition cell) => Assert.That(authority.TrySubmitMutation(cell, BlockRegistry.Air,
+                out _, out _, BlockMutationSubmissionKind.WorldSimulation).Accepted, Is.True);
+            foreach (var top in new[] { collected, fallen })
+            {
+                Remove(top + down);
+                Assert.That(home.World.GetBlock(top + down), Is.EqualTo(BlockRegistry.SurfacePebbles));
+                Assert.That(home.World.GetBlock(top), Is.EqualTo(BlockRegistry.Air));
+            }
+            Remove(collected + down);
+
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => receiver.HasHostGenerationSnapshotForSession, "Collected find guest did not join.");
+            Assert.That(away.World.Seed, Is.EqualTo(settings.Seed));
+            Assert.That(away.World.GetBlock(finds[^1]), Is.EqualTo(BlockRegistry.SurfacePebbles),
+                "Control: the guest generates the same finds itself.");
+            foreach (var top in new[] { collected, fallen })
+            foreach (var cell in new[] { top, top + down })
+                Assert.That(away.World.GetBlock(cell), Is.EqualTo(home.World.GetBlock(cell)), cell.ToString());
+            Assert.That(away.ReplayingRecordedChanges, Is.False);
+            guest.StopSession();
+            host.StopSession();
+        }
+
+        [Test]
+        public void FindAboveAFilledCrateFallsWhenTheHostBreaksIt()
+        {
+            var root = new GameObject("Crate below a find");
+            var manager = CreateSurvivalWorldManager("Crate find world");
+            try
+            {
+                var crate = new BlockPosition(6, 4, 6);
+                var top = new BlockPosition(6, 5, 6);
+                manager.World.SetBlock(new BlockPosition(6, 3, 6), BlockRegistry.Graystone);
+                manager.World.SetBlock(crate, BlockRegistry.StorageCrate);
+                manager.World.SetBlock(top, BlockRegistry.SurfacePebbles);
+                manager.ContainerStore.GetOrCreate(crate, BlockRegistry.StorageCrate)
+                    .SetSlot(0, new ItemStack(ItemId.ReedFiber, 5));
+                var sync = ConfigureOfflineSurvivalSync(root, manager);
+                var mallet = new ItemStack(ItemId.ReedwoodMallet, 1).WithDurability(20);
+                sync.LocalInventory.SetSlot(0, mallet);
+                var result = sync.TrySubmitHarvest(crate, mallet, out _, equippedSlotIndex: 0);
+                Assert.That(result.Accepted, Is.True, result.FailureReason.ToString());
+                Assert.That(sync.LocalInventory.CountOf(ItemId.ReedFiber), Is.EqualTo(5));
+                Assert.That(manager.World.GetBlock(crate), Is.EqualTo(BlockRegistry.SurfacePebbles));
+                Assert.That(manager.World.GetBlock(top), Is.EqualTo(BlockRegistry.Air));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
         [UnityTest]
         public IEnumerator CrossBoundaryBedsSurviveLivePlacementReturnAndLateJoin()
         {

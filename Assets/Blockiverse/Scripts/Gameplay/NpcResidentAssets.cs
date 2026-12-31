@@ -13,6 +13,7 @@ namespace Blockiverse.Gameplay
     {
         internal static readonly ProfilerMarker Request = new("Blockiverse.Npc.RequestAsset");
         internal static readonly ProfilerMarker Ready = new("Blockiverse.Npc.AssetReady");
+        internal static readonly ProfilerMarker Release = new("Blockiverse.Npc.ReleaseAsset");
 #if ENABLE_PROFILER
         internal static ProfilerCounterValue<int> Pending = new("Blockiverse.Npc.PendingAssets");
         internal static ProfilerCounterValue<int> Retained = new("Blockiverse.Npc.RetainedAssets");
@@ -34,6 +35,11 @@ namespace Blockiverse.Gameplay
             public bool ready;
             public T value;
             bool retiring;
+            double idleSince;
+
+            // Unloading a clip whose voice stopped in the same frame makes the main thread wait
+            // for the mixer, tens of milliseconds at worst. By half a second later it has let go.
+            const double ClipRest = .5;
 
             public Entry(string name) => path = name;
 
@@ -60,13 +66,20 @@ namespace Blockiverse.Gameplay
 
             public void Release()
             {
+                // A clip that is already waiting starts its rest again from its last user.
+                idleSince = Time.realtimeSinceStartupAsDouble;
                 if (!ready || retiring) return;
-                if (value is AudioClip loading && loading.loadState == AudioDataLoadState.Loading)
+                if (value is AudioClip clip)
                 {
                     retiring = true;
-                    _ = ReleaseAfterDecode(loading, Application.exitCancellationToken);
-                    return;
+                    _ = ReleaseAfterRest(clip, Application.exitCancellationToken);
                 }
+                else Unload();
+            }
+
+            void Unload()
+            {
+                using var sample = NpcAssetMetrics.Release.Auto();
                 active.Remove(path);
 #if ENABLE_PROFILER
                 NpcAssetMetrics.Retained.Value--;
@@ -92,14 +105,16 @@ namespace Blockiverse.Gameplay
                 value = null;
             }
 
-            async Task ReleaseAfterDecode(AudioClip clip, CancellationToken token)
+            async Task ReleaseAfterRest(AudioClip clip, CancellationToken token)
             {
                 try
                 {
-                    while (users == 0 && clip != null && clip.loadState == AudioDataLoadState.Loading)
+                    // A new user meanwhile keeps the loaded clip. Its own release starts over.
+                    while (users == 0 && clip != null && (clip.loadState == AudioDataLoadState.Loading ||
+                        Time.realtimeSinceStartupAsDouble < idleSince + ClipRest))
                         await Awaitable.NextFrameAsync(token);
                     retiring = false;
-                    if (users == 0) Release();
+                    if (users == 0) Unload();
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { active.Remove(path); }
                 catch (Exception error)

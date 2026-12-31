@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
@@ -14,7 +16,7 @@ namespace Blockiverse.Tests.PlayMode
     // swapped away from the skybox, and both restored on surfacing. These run on real frame timing
     // because the 0.25 s cross-fade and the clear-flag restore are frame-ordering behaviour that a
     // pure function test cannot reach.
-    public sealed class WaterRenderingPlayModeTests
+    public sealed partial class WaterRenderingPlayModeTests
     {
         const int MaxBlendFrames = 60;
 
@@ -80,15 +82,16 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(RenderSettings.fog, Is.True,
                 "Fog must be forced on underwater even in clear weather -- clear weather is exactly when it would otherwise be off.");
             Assert.That(RenderSettings.fogMode, Is.EqualTo(FogMode.ExponentialSquared));
-            // Absolute arithmetic from the public constants — full density scaled to the
-            // fixture's known 2.5 m eye depth. This pins the whole chain: the probe finds the
-            // surface, the ramp scales the density, and the lighting controller applies it.
-            Assert.That(RenderSettings.fogDensity,
-                Is.EqualTo(ExpectedFreshwaterDensityAtFixtureDepth()).Within(0.001f),
-                "2.5 m under, the applied density must be the family constant scaled by the ramp.");
-            Assert.That(ExpectedFreshwaterDensityAtFixtureDepth(),
-                Is.LessThan(BlockiverseWaterView.FogDensityFor(FluidFamily.Freshwater)),
-                "Fixture guard: this depth must genuinely sit inside the ramp, not past its floor.");
+            Assert.That(waterView.EyeDepthMeters, Is.EqualTo(2.5f).Within(.001f));
+            Assert.That(RenderSettings.fogDensity, Is.EqualTo(.092f).Within(.001f));
+            var medium = Shader.GetGlobalVector("_BlockiverseFreshwater");
+            Assert.That(medium.w, Is.EqualTo(RenderSettings.fogDensity).Within(.001f));
+            Assert.That(medium.z, Is.EqualTo(RenderSettings.fogColor.linear.b).Within(.001f));
+            MoveEyeTo(new Vector3(1.5f, 1.5f, 1.5f));
+            yield return null;
+            Assert.That(waterView.EyeDepthMeters, Is.EqualTo(4.5f).Within(.001f));
+            Assert.That(RenderSettings.fogDensity, Is.EqualTo(.092f).Within(.001f),
+                "Approaching the bed cannot thicken the medium between viewer and bed.");
 
             MoveEyeTo(AirCellCentre());
             yield return BlendTo(waterView, 0.0f);
@@ -124,8 +127,8 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(RenderSettings.fog, Is.True,
                 "Underwater fog must survive the clock/sun guard in BlockiverseLightingCycleController.");
             Assert.That(RenderSettings.fogDensity,
-                Is.EqualTo(ExpectedFreshwaterDensityAtFixtureDepth()).Within(0.001f),
-                "The clockless path must apply the same depth-ramped density as the normal one.");
+                Is.EqualTo(.092f).Within(0.001f),
+                "The clockless path uses the same freshwater extinction.");
 
             MoveEyeTo(AirCellCentre());
             yield return BlendTo(waterView, 0f);
@@ -334,6 +337,91 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator AmbientBubblesStayInWaterAndClearOfBothEyesAcrossTurnsAndMovement()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: false);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            var samples = new ParticleSystem.Particle[96];
+            Vector3 start = new(8.5f, 5.5f, 8.5f);
+
+            foreach (var family in new[] { FluidFamily.Freshwater, FluidFamily.Brine })
+            {
+                for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                for (int y = 1; y < 8; y++)
+                    manager.World.SetBlock(new BlockPosition(x, y, z), FluidBlocks.SourceOf(family));
+                MoveEyeTo(start);
+                yield return BlendTo(view, 1f);
+                yield return new WaitForSeconds(1.3f);
+                var system = view.BubbleVolume.GetComponent<ParticleSystem>();
+                Assert.That(system.emission.enabled, Is.False);
+                Assert.That(system.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+                int count = system.GetParticles(samples);
+                Assert.That(count, Is.InRange(4, samples.Length));
+                bool middle = false, far = false;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 difference = Vector3.ProjectOnPlane(samples[i].position - start, Vector3.up);
+                    middle |= difference.magnitude < 4f;
+                    far |= difference.magnitude > 5f;
+                }
+                Assert.That(middle && far, Is.True, "Expect surrounding vents, including distant water.");
+                Assert.That(count, Is.LessThanOrEqualTo(8), "At most two small clusters in the first burst.");
+                for (int i = 0; i < count; i++)
+                {
+                    bool clustered = false;
+                    for (int j = 0; j < count; j++)
+                        if (i != j && Vector3.ProjectOnPlane(samples[i].position - samples[j].position,
+                            Vector3.up).magnitude < .6f) clustered = true;
+                    Assert.That(clustered, Is.True, "Ambient bubbles must rise in clusters from the bed.");
+                }
+                var original = samples[0];
+                cameraObject.transform.Rotate(0f, 120f, 0f);
+                yield return null;
+                count = system.GetParticles(samples);
+                int retained = System.Array.FindIndex(samples, 0, count, s => s.randomSeed == original.randomSeed);
+                Assert.That(retained, Is.GreaterThanOrEqualTo(0));
+                Assert.That(Vector3.Distance(samples[retained].position, original.position), Is.LessThan(.15f));
+                MoveEyeTo(samples[retained].position);
+                yield return null;
+                yield return null;
+                count = system.GetParticles(samples);
+                Assert.That(count, Is.Positive);
+                for (int i = 0; i < count; i++)
+                {
+                    var point = samples[i].position;
+                    Assert.That(manager.TryGetFluidFamilyAt(point, out var sampled) && sampled == family, Is.True);
+                    foreach (float offset in new[] { -.04f, .04f })
+                        Assert.That(Vector3.Distance(point, cameraObject.transform.TransformPoint(offset, 0f, 0f)),
+                            Is.GreaterThan(1.2f), "A bubble entered the stereo exclusion zone.");
+                }
+                MoveEyeTo(AirCellCentre());
+                yield return BlendTo(view, 0f);
+                Assert.That(view.BubbleVolume.LiveCount, Is.Zero);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SeabedVentsRestBetweenBurstsWhileTheHeadIsStillUnderwater()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: false);
+            var world = managerObject.GetComponent<CreativeWorldManager>().World;
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            for (int y = 1; y < 8; y++)
+                world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Freshwater);
+            MoveEyeTo(new Vector3(8.5f, 5.5f, 8.5f));
+            yield return BlendTo(view, 1f);
+            yield return new WaitForSeconds(1.3f);
+            Assert.That(view.BubbleVolume.LiveCount, Is.InRange(4, 8));
+            yield return new WaitForSeconds(4f);
+            Assert.That(view.EyeUnderwater);
+            Assert.That(view.BubbleVolume.LiveCount, Is.Zero, "Quiet water between bursts.");
+        }
+
+        [UnityTest]
         public IEnumerator EyeThresholdDoesNotChatterAndBubblesStopOnPauseDisableAndDryLand()
         {
             BlockiverseRuntimeState.SetRouterState(false, true);
@@ -500,7 +588,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(view.RippleCount, Is.EqualTo(2));
 
                 lights.PutAway(model);
-                var lamp = BlockRegistry.LumenLamp;
+                var lamp = BlockRegistry.Lantern;
                 Place(lamp, 5.85f);
                 yield return null;
                 Assert.That(view.RippleCount, Is.EqualTo(2), "Equipping underwater is not a crossing.");
@@ -546,6 +634,72 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BothRainStreamsShareNightLightingAndMeetTheActualFlowSurface()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: true);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            var world = manager.World;
+            var stream = new BlockPosition(7, 5, 7);
+            var levels = new System.Collections.Generic.Dictionary<BlockPosition, int> { [stream] = 1 };
+            world.SetBlock(stream, BlockRegistry.FreshwaterFlow);
+            world.BindFlowLevels(levels);
+            var cycle = lightingObject.GetComponent<BlockiverseLightingCycleController>();
+            cycle.Clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .75f, 0f);
+            var material = new Material(Shader.Find("Sprites/Default"));
+            try
+            {
+                cameraObject.AddComponent<BlockiverseVfxPool>().ConfigureParticleMaterial(material);
+                worldlessObject = new GameObject("Rain at night");
+                var volume = worldlessObject.AddComponent<BlockiverseWeatherVolume>();
+                volume.Configure(cameraObject.transform, material, null, null);
+                volume.BindColumns(manager.SkyLight, cycle);
+                volume.SetPrecipitation(PrecipitationKind.Rain, 1f);
+                var rain = worldlessObject.GetComponent<ParticleSystem>();
+                var sampler = worldlessObject.transform.Find("Weather Splash Sampler").GetComponent<ParticleSystem>();
+                var streams = new[] { rain, sampler };
+                foreach (var system in streams)
+                {
+                    var emission = system.emission;
+                    emission.enabled = false;
+                }
+                yield return null;
+                yield return null;
+                // In the upper, dry part of a flow cell, both visible drops
+                // survive and receive the same open-sky night illumination.
+                foreach (var system in streams)
+                    system.Emit(new ParticleSystem.EmitParams
+                    {
+                        position = new Vector3(7.5f, 5.5f, 7.5f), velocity = Vector3.zero, startLifetime = 2f
+                    }, 1);
+                yield return null;
+                yield return null;
+                var live = new ParticleSystem.Particle[2];
+                var expected = cycle.Medium.ParticleTint(rain.main.startColor.color, 1f, false);
+                Assert.That(expected.b, Is.LessThan(180));
+                foreach (var system in streams)
+                {
+                    Assert.That(system.GetParticles(live), Is.EqualTo(1));
+                    Assert.That(live[0].startColor, Is.EqualTo(expected));
+                }
+                Assert.That(view.RippleCount, Is.Zero);
+
+                // Raise the surface without replacing the block. Only the
+                // collision sample should emit a ring and both drops expire.
+                levels[stream] = FluidBlocks.FlowDistance(FluidFamily.Freshwater) - 1;
+                world.NotifyFlowLevelChanged(stream);
+                yield return null;
+                yield return null;
+                foreach (var system in streams) Assert.That(system.particleCount, Is.Zero);
+                Assert.That(view.RippleCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.Destroy(material);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SampledRainAndWadingRingsRespectWaterShelterComfortAndWorldTeardown()
         {
             BlockiverseRuntimeState.SetRouterState(false, true);
@@ -578,6 +732,8 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(view.RippleCount, Is.EqualTo(1), "A real sampled drop must land at the fluid surface.");
                 Assert.That(sampler.particleCount, Is.Zero, "The drop must not splash again on the bed.");
+                var spray = sampler.transform.GetChild(0).GetComponent<ParticleSystem>();
+                Assert.That(spray.particleCount, Is.GreaterThanOrEqualTo(2), "The exposed surface should throw spray.");
                 volume.StopImmediately();
                 Assert.That(view.EmitSurfaceContact(brine, rain: true), Is.True);
                 Assert.That(view.EmitSurfaceContact(EmberflowCellCentre(), rain: true), Is.True);
@@ -603,6 +759,11 @@ namespace Blockiverse.Tests.PlayMode
                 settings.ReduceEffects = false;
                 view.EmitSurfaceContact(brine);
                 Assert.That(view.RippleCount, Is.EqualTo(1));
+                for (int i = 0; i < 24; i++)
+                    Assert.That(view.EmitSurfaceContact(brine, rain: true), Is.True);
+                Assert.That(view.RippleCount, Is.EqualTo(2), "The same patch accumulated too many rings.");
+                Assert.That(rings.GetParticles(live), Is.EqualTo(2));
+                Assert.That(Mathf.Abs(live[1].startColor.a - live[0].startColor.a), Is.GreaterThan(20));
                 yield return new WaitForSeconds(.6f);
                 Assert.That(view.RippleCount, Is.Zero);
                 view.EmitSurfaceContact(brine);
@@ -623,6 +784,515 @@ namespace Blockiverse.Tests.PlayMode
                 Object.Destroy(material);
             }
         }
+
+        [UnityTest]
+        public IEnumerator FixedLightDescentUsesTheSameMediumOnBothSidesOfTheWaterline()
+        {
+            var view = CreateFixture(withLightingCycle: true);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            var world = manager.World;
+            // Two checkerboard beds at the same depth. The existing test columns are
+            // outside the view. No clock existed when this fixture bound its world.
+            for (int x = 1; x < 15; ++x)
+            for (int z = 5; z < 11; ++z)
+            {
+                world.SetBlock(new BlockPosition(x, 0, z),
+                    (x + z) % 2 == 0 ? BlockRegistry.Graystone : BlockRegistry.MeadowTurf);
+                for (int y = 1; y <= 5; ++y)
+                    world.SetBlock(new BlockPosition(x, y, z), x < 8 ? BlockRegistry.Freshwater : BlockRegistry.Brine);
+            }
+            var clock = lightingObject.GetComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .25f, 0f);
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+#if UNITY_EDITOR
+            bool capture = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") == "1" &&
+                SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            var measurements = new System.Text.StringBuilder("pose,eye,meanLuma,checkerContrast\n");
+            var regressions = new System.Text.StringBuilder();
+            if (capture)
+            {
+                var renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(managerObject);
+                renderer.Configure(world, BlockRegistry.Default, null, -1);
+            }
+#endif
+            foreach (var (phase, name) in new[] { (.25f, "Noon"), (.5f, "Dusk"), (.75f, "Midnight") })
+            {
+                clock.SetNormalizedTime(phase);
+                foreach (var (x, family) in new[] { (4f, FluidFamily.Freshwater), (12f, FluidFamily.Brine) })
+                {
+#if UNITY_EDITOR
+                    var distantContrast = Vector2.zero;
+#endif
+                    foreach (var (height, step) in new[] { (9f, "Above"), (5.9f, "Surface"), (3.5f, "Mid"), (2f, "Near") })
+                    {
+                        var head = new Vector3(x, height, 8f);
+                        MoveEyeTo(head);
+                        yield return null;
+                        yield return BlendTo(view, height > 6f ? 0f : 1f);
+                        var medium = Shader.GetGlobalVector(family == FluidFamily.Freshwater
+                            ? "_BlockiverseFreshwater" : "_BlockiverseBrine");
+                        Assert.That(medium.w, Is.EqualTo(BlockiverseWaterView.FogDensityFor(family)).Within(.001f));
+                        Assert.That(view.EyeDepthMeters, Is.EqualTo(Mathf.Max(0f, 6f - height)).Within(.001f));
+                        Vector4 eyeWater = Shader.GetGlobalVector("_BlockiverseEyeWater");
+                        Assert.That(eyeWater.x, Is.EqualTo(Mathf.Max(0f, 6f - height)).Within(.001f));
+                        Assert.That(eyeWater.y, Is.EqualTo(height < 6f ? medium.w : 0f).Within(.001f));
+                        if (height < 6f)
+                        {
+                            Assert.That(view.SubmergedFamily, Is.EqualTo(family));
+                            Assert.That(RenderSettings.fogDensity, Is.EqualTo(medium.w).Within(.001f));
+                            Assert.That(camera.backgroundColor.linear.b, Is.EqualTo(medium.z).Within(.001f));
+                        }
+#if UNITY_EDITOR
+                        if (capture)
+                        {
+                            var contrast = CaptureWaterPair(camera, head, $"{name}-{family}-{step}", measurements);
+                            AssertWetFacesLookTheSameInEitherDrawOrder(camera, head, $"{name}-{family}-{step}");
+                            if (step == "Above" || step == "Surface")
+                                distantContrast = Vector2.Max(distantContrast, contrast);
+                            if (step == "Near" && (contrast.x <= distantContrast.x || contrast.y <= distantContrast.y))
+                                regressions.AppendLine($"{name}-{family} near contrast {contrast} must exceed " +
+                                    $"above and surface contrast {distantContrast} in both eyes.");
+                        }
+#endif
+                    }
+                }
+            }
+#if UNITY_EDITOR
+            if (capture)
+            {
+                System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Optics.csv"),
+                    measurements.ToString());
+                Assert.That(regressions.Length, Is.Zero, regressions.ToString());
+            }
+#endif
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator BridgeSupportsRemainDistinctPastTheFirstBlockBelowTheSurface()
+        {
+            var view = CreateFixture(withLightingCycle: true);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            LoadWaterFreeWorld(manager);
+            var world = manager.World;
+            // Two matched light/dark supports in each medium. Project the
+            // same patches down the faces from above, just below and nearer.
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            for (int y = 1; y <= 5; y++)
+                world.SetBlock(new BlockPosition(x, y, z), x < 8 ? BlockRegistry.Freshwater : BlockRegistry.Brine);
+            foreach (int x in new[] { 4, 12 })
+            for (int y = 1; y <= 7; y++)
+            {
+                world.SetBlock(new BlockPosition(x - 1, y, 11), BlockRegistry.DarkSlate);
+                world.SetBlock(new BlockPosition(x, y, 11), BlockRegistry.SnowBlock);
+            }
+            var clock = lightingObject.GetComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .25f, 0f);
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.transform.rotation = Quaternion.Euler(12f, 0f, 0f);
+            camera.fieldOfView = 70;
+            camera.aspect = 1;
+            bool graphics = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            bool save = graphics && System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") == "1";
+            if (graphics)
+                BlockiversePlayModeSceneTestUtility.AddTestRenderer(managerObject).Configure(world, BlockRegistry.Default, null, -1);
+            var measurements = new System.Text.StringBuilder("pose,eye,depth,rgbSeparation\n");
+            var misses = new System.Text.StringBuilder();
+            foreach (var (phase, name) in new[] { (.25f, "Noon"), (.75f, "Midnight") })
+            foreach (var (x, family) in new[] { (4, FluidFamily.Freshwater), (12, FluidFamily.Brine) })
+            foreach (var (height, z, step) in new[] { (6.25f, 2f, "Above"), (5.8f, 2f, "JustBelow"), (5.8f, 7f, "Near") })
+            {
+                clock.SetNormalizedTime(phase);
+                var head = new Vector3(x, height, z);
+                MoveEyeTo(head);
+                yield return null;
+                yield return BlendTo(view, height > 6f ? 0f : 1f);
+                Assert.That(view.IsSubmerged, Is.EqualTo(height < 6f));
+                if (view.IsSubmerged) Assert.That(view.SubmergedFamily, Is.EqualTo(family));
+                if (!graphics) continue;
+                string pose = $"Pier-{name}-{family}-{step}";
+                ReadStereoPair(camera, head, save ? pose : null, (eye, rgb, size) =>
+                {
+                    foreach (float depth in new[] { .5f, 1.5f, 2.5f })
+                    {
+                        Vector3 Patch(float offset)
+                        {
+                            var center = camera.WorldToViewportPoint(new Vector3(x + offset, 6f - depth, 11f));
+                            int u = Mathf.FloorToInt(center.x * size), v = Mathf.FloorToInt(center.y * size);
+                            var sum = Vector3.zero;
+                            for (int j = -3; j <= 3; j++)
+                            for (int i = -3; i <= 3; i++)
+                            {
+                                var c = rgb[(v + j) * size + u + i];
+                                sum += new Vector3(c.r, c.g, c.b);
+                            }
+                            return sum / 49f;
+                        }
+                        float delta = Vector3.Distance(Patch(-.5f), Patch(.5f));
+                        measurements.AppendLine(System.FormattableString.Invariant($"{pose},{eye},{depth:F1},{delta:F2}"));
+                        // Reflection can conceal submerged objects when viewed from air.
+                        // Once underwater a uniform fog colour must not replace both faces.
+                        if (height < 6 && delta < 2f)
+                            misses.AppendLine($"{pose} {eye}, depth {depth}: contrast {delta}.");
+                    }
+                });
+            }
+            if (save)
+                System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Pier.csv"),
+                    measurements.ToString());
+            Assert.That(misses.Length, Is.Zero, misses.ToString());
+        }
+
+        [UnityTest]
+        public IEnumerator FixedLightShorelineKeepsTheGravelPathDistinctFromWaterAndTurf()
+        {
+            var view = CreateFixture(withLightingCycle: true);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            LoadWaterFreeWorld(manager);
+            var world = manager.World;
+            // Use the settlement's real gravel path, one unlit bank, and a level
+            // freshwater edge. No lanterns, player lights or distant motion.
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 1, z), x < 7 ? BlockRegistry.Freshwater :
+                    x < 9 ? BlockRegistry.ShingleGravel : BlockRegistry.MeadowTurf);
+            var clock = lightingObject.GetComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .25f, 0f);
+            var camera = cameraObject.GetComponent<Camera>();
+            var head = new Vector3(8, 3.65f, 4);
+            MoveEyeTo(head);
+            camera.transform.rotation = Quaternion.Euler(25f, 0f, 0f);
+            camera.fieldOfView = 70;
+            camera.aspect = 1;
+            bool graphics = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            bool save = graphics && System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") == "1";
+            var measurements = new System.Text.StringBuilder("phase,eye,pathLuma,pathWaterRgbDistance,pathBankRgbDistance\n");
+            var regressions = new System.Text.StringBuilder();
+            var day = Vector2.zero;
+            if (graphics)
+            {
+                var renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(managerObject);
+                renderer.Configure(world, BlockRegistry.Default, null, -1);
+            }
+            foreach (var (phase, name) in new[] { (.25f, "Noon"), (.5f, "Dusk"), (.75f, "Midnight") })
+            {
+                clock.SetNormalizedTime(phase);
+                yield return null;
+                Assert.That(view.IsSubmerged, Is.False);
+                var floor = Shader.GetGlobalVector("_BlockiverseDiffuseFloor");
+                if (phase == .25f) Assert.That(floor.y, Is.Zero.Within(.001f));
+                else Assert.That(floor.y, Is.GreaterThan(.025f), "The darkest phase still needs open sky fill.");
+                if (!graphics) continue;
+                ReadStereoPair(camera, head, save ? "Shore-" + name : null, (eye, rgb, size) =>
+                {
+                    // Project patches on the actual surfaces. Pixel locations differ in each eye.
+                    Vector3 Patch(float x)
+                    {
+                        Vector3 center = camera.WorldToViewportPoint(new Vector3(x, 2f, 7.5f));
+                        int u = Mathf.FloorToInt(center.x * size), v = Mathf.FloorToInt(center.y * size);
+                        var sum = Vector3.zero;
+                        for (int j = -4; j <= 4; j++)
+                        for (int i = -4; i <= 4; i++)
+                        {
+                            var pixel = rgb[(v + j) * size + u + i];
+                            sum += new Vector3(pixel.r, pixel.g, pixel.b);
+                        }
+                        return sum / 81f;
+                    }
+                    var path = Patch(7.5f);
+                    float luma = Vector3.Dot(path, new Vector3(.2126f, .7152f, .0722f));
+                    float water = Vector3.Distance(path, Patch(6.5f));
+                    float bank = Vector3.Distance(path, Patch(9.5f));
+                    measurements.AppendLine(System.FormattableString.Invariant(
+                        $"{name},{eye},{luma:F2},{water:F2},{bank:F2}"));
+                    int index = eye == "Left" ? 0 : 1;
+                    if (phase == .25f) day[index] = luma;
+                    // Regression guards against black pixels, lost boundaries and
+                    // a permanently bright day. These are image units, not nits.
+                    if (luma < 8 || water < 3 || bank < 3 || phase != .25f && luma >= day[index] * .8f)
+                        regressions.AppendLine($"{name} {eye}: path {luma:F2}, water {water:F2}, turf {bank:F2}.");
+                });
+            }
+            if (save)
+                System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Shore.csv"),
+                    measurements.ToString());
+            Assert.That(regressions.Length, Is.Zero, regressions.ToString());
+        }
+
+        // Synthetic, parallel desktop cameras at a fixed separation. Optical checks on an
+        // actual headset remain separate, including single-pass stereo and lens distortion.
+        [UnityTest]
+        public IEnumerator StereoSurfaceSequenceSeparatesLeafShadowsFromWoodGrainAndHeadMotion()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null ||
+                System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") != "1")
+                yield break;
+
+            CreateFixture(withLightingCycle: true);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            LoadWaterFreeWorld(manager);
+            var world = manager.World;
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 1, z), BlockRegistry.Graystone);
+            for (int x = 5; x < 11; x++)
+            {
+                world.SetBlock(new BlockPosition(x, 6, 7), x < 8 ? BlockRegistry.Leafmoss : BlockRegistry.BranchwoodLog);
+                world.SetBlock(new BlockPosition(x, 2, 10), BlockRegistry.WorkPlank);
+            }
+            world.SetBlock(new BlockPosition(7, 2, 9), BlockRegistry.Doorleaf);
+            world.SetBlock(new BlockPosition(7, 3, 9), BlockRegistry.DoorleafUpper);
+            var pillow = new BlockPosition(8, 2, 8);
+            Assert.That(Furniture.TryPartner(pillow, BlockRegistry.WoodenBed, out var foot, out var second), Is.True);
+            world.SetBlock(pillow, BlockRegistry.WoodenBed);
+            world.SetBlock(foot, second);
+            var clock = lightingObject.GetComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .25f, 0f);
+            var camera = cameraObject.GetComponent<Camera>();
+            var head = new Vector3(8, 3.65f, 4);
+            MoveEyeTo(head);
+            camera.transform.rotation = Quaternion.Euler(16f, 0f, 0f);
+            camera.fieldOfView = 70;
+            camera.aspect = 1;
+            var renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(managerObject);
+            renderer.Configure(world, BlockRegistry.Default, null, -1);
+            yield return null;
+            yield return null;
+            var report = new System.Text.StringBuilder("trial,frame,eye,patch,meanAbsChange8bit,maxChange8bit,range8bit\n");
+            foreach (var trial in new[] { "Still", "Sun", "View" })
+            {
+                var previous = new Color32[2][];
+                for (int frame = 0; frame < 12; frame++)
+                {
+                    clock.SetNormalizedTime(.25f + (trial == "Sun" ? frame * .00008f : 0f));
+                    camera.transform.rotation = Quaternion.Euler(16f, trial == "View" ? frame * .09f : 0f, 0);
+                    yield return null;
+                    ReadStereoPair(camera, head, $"Surface-{trial}-{frame:D2}", (eye, rgb, size) =>
+                    {
+                        int side = eye == "Left" ? 0 : 1;
+                        foreach (var (patch, x0, y0) in new[] { ("Leaf", 48, 48), ("Trunk", 142, 48), ("Wood", 96, 116) })
+                        {
+                            int total = 0, peak = 0, low = 255, high = 0;
+                            for (int y = y0; y < y0 + 48; y++)
+                            for (int x = x0; x < x0 + 64; x++)
+                            {
+                                int index = y * size + x;
+                                int value = rgb[index].g;
+                                low = Mathf.Min(low, value);
+                                high = Mathf.Max(high, value);
+                                int difference = previous[side] == null ? 0 : Mathf.Abs(previous[side][index].g - value);
+                                total += difference;
+                                peak = Mathf.Max(peak, difference);
+                            }
+                            report.AppendLine(System.FormattableString.Invariant(
+                                $"{trial},{frame},{eye},{patch},{total / 3072f:F4},{peak},{high - low}"));
+                            if (trial == "Still" && frame > 1)
+                                Assert.That(peak, Is.LessThanOrEqualTo(1), "Fixed exposure and eye pose must not oscillate.");
+                            if (patch == "Wood") Assert.That(high - low, Is.GreaterThan(5), "Missing test geometry.");
+                        }
+                        previous[side] = rgb;
+                    });
+                }
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Surface.csv"), report.ToString());
+        }
+
+        [UnityTest]
+        public IEnumerator StereoWaterEffectsAtRoofEdgeAndSubmergedAcrossBothFluids()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null ||
+                System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WATER_PREVIEWS") != "1")
+                yield break;
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: true);
+            var material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(BlockiverseProject.VfxParticleMaterialPath);
+            Assert.That(material, Is.Not.Null);
+            cameraObject.AddComponent<BlockiverseVfxPool>().ConfigureParticleMaterial(material);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            var world = manager.World;
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            {
+                for (int y = 1; y <= 5; y++)
+                    world.SetBlock(new BlockPosition(x, y, z), x < 8 ? BlockRegistry.Freshwater : BlockRegistry.Brine);
+                if (z == 8 && x % 8 == 2)
+                    world.SetBlock(new BlockPosition(x, 9, z), BlockRegistry.Graystone);
+            }
+            BlockiversePlayModeSceneTestUtility.AddTestRenderer(managerObject).Configure(world, BlockRegistry.Default, null, -1);
+            var clock = lightingObject.GetComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, .25f, 0f);
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.fieldOfView = 75f;
+            camera.aspect = 1f;
+            // A ring's crest is about two centimetres wide. At the default 3.4 pixels
+            // per degree it is thinner than a pixel, which hides both a missing ring
+            // and an overly bright one. The headset resolves roughly 25 per degree.
+            const int resolution = 1024;
+            var report = new System.Text.StringBuilder("pose,eye,count,intrusions,changedPixels,maxRgbDelta\n");
+            var regressions = new System.Text.StringBuilder();
+            var particles = new ParticleSystem.Particle[96];
+            foreach (var (time, phase) in new[] { (.25f, "Day"), (.75f, "Night") })
+            foreach (var (x, name) in new[] { (4.5f, "Freshwater"), (12.5f, "Brine") })
+            foreach (bool dive in new[] { false, true })
+            {
+                clock.SetNormalizedTime(time);
+                var head = new Vector3(x, dive ? 4f : 8.5f, 4.5f);
+                MoveEyeTo(head);
+                camera.transform.rotation = Quaternion.Euler(dive ? 0 : 35, 0, 0);
+                yield return null;
+                yield return BlendTo(view, dive ? 1f : 0f);
+                if (dive) yield return new WaitForSeconds(1.6f);
+                else
+                {
+                    for (int i = -2; i <= 2; i++)
+                        view.EmitSurfaceContact(new Vector3(x + i, 5.75f, 8.5f), rain: true);
+                    Assert.That(view.RippleCount, Is.EqualTo(4), "One impact should be sheltered.");
+                }
+                var system = dive ? view.BubbleVolume.GetComponent<ParticleSystem>() :
+                    camera.transform.Find("Surface Ripples").GetComponent<ParticleSystem>();
+                var renderer = system.GetComponent<ParticleSystemRenderer>();
+                var coverage = new int[2];
+                for (int sample = 0; sample < 3; sample++)
+                {
+                    if (sample == 1) camera.transform.Rotate(0f, 12f, 0f, Space.World);
+                    if (sample == 2) head.x += .35f;
+                    MoveEyeTo(head);
+                    for (int frame = 0; frame < 4; frame++) yield return null;
+                    string pose = $"{phase}-{name}-{(dive ? "Dive" : "Roof")}-{sample}";
+                    int count = system.GetParticles(particles);
+                    Assert.That(count, Is.InRange(1, system.main.maxParticles));
+                    var baseline = new Color32[2][];
+                    renderer.enabled = false;
+                    // Save the same-frame water control for the stationary rain
+                    // view. Waves, shelter, light and camera are unchanged.
+                    string controlName = !dive && sample == 0 ? pose + "-NoRings" : null;
+                    ReadStereoPair(camera, head, controlName, (eye, rgb, _) => baseline[eye == "Left" ? 0 : 1] = rgb, resolution);
+                    renderer.enabled = true;
+                    ReadStereoPair(camera, head, pose, (eye, rgb, _) =>
+                    {
+                        int intrusions = 0, changed = 0, peak = 0;
+                        var control = baseline[eye == "Left" ? 0 : 1];
+                        for (int i = 0; i < count; i++)
+                            if (Vector3.Distance(camera.transform.position, particles[i].position) < 1.2f) intrusions++;
+                        // Pixel coverage is a fill proxy, separate from GPU time on device.
+                        for (int i = 0; i < rgb.Length; i++)
+                        {
+                            int delta = Mathf.Max(Mathf.Abs(rgb[i].r - control[i].r),
+                                Mathf.Max(Mathf.Abs(rgb[i].g - control[i].g), Mathf.Abs(rgb[i].b - control[i].b)));
+                            if (delta >= 2) changed++;
+                            peak = Mathf.Max(peak, delta);
+                        }
+                        coverage[eye == "Left" ? 0 : 1] += changed;
+                        report.AppendLine($"{pose},{eye},{count},{intrusions},{changed},{peak}");
+                        Assert.That(intrusions, Is.Zero, pose + eye);
+                        // Every ring has to read against its own water, day and night,
+                        // without turning into a bright circle on a dark pool.
+                        if (!dive && (peak < 4 || changed < 24 || peak > 48))
+                            regressions.AppendLine($"{pose} {eye}: ripple contrast {peak} over {changed} pixels.");
+                    }, resolution);
+                }
+                if (Mathf.Min(coverage[0], coverage[1]) == 0)
+                    regressions.AppendLine($"{phase} {name} dive={dive} requires visible particles in both eyes.");
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine("TestResults", "Unity", "Water", "Effects.csv"), report.ToString());
+            Assert.That(regressions.Length, Is.Zero, regressions.ToString());
+        }
+
+        static void ReadStereoPair(Camera camera, Vector3 head, string saveName, System.Action<string, Color32[], int> read,
+            int size = 256, string folder = "Water")
+        {
+            var previous = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(size, size, 24);
+            var pixels = new Texture2D(size, size, TextureFormat.RGB24, false);
+            var originalTarget = camera.targetTexture;
+            var stereo = camera.stereoTargetEye;
+            try
+            {
+                var directory = System.IO.Path.Combine("TestResults", "Unity", folder);
+                if (saveName != null) System.IO.Directory.CreateDirectory(directory);
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                camera.targetTexture = target;
+                foreach (var (offset, eye) in new[] { (-.032f, "Left"), (.032f, "Right") })
+                {
+                    camera.transform.position = head + camera.transform.right * offset;
+                    camera.Render();
+                    RenderTexture.active = target;
+                    pixels.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+                    pixels.Apply();
+                    if (saveName != null)
+                        System.IO.File.WriteAllBytes(System.IO.Path.Combine(directory, $"{saveName}-{eye}.png"),
+                            pixels.EncodeToPNG());
+                    read(eye, pixels.GetPixels32(), size);
+                }
+            }
+            finally
+            {
+                camera.transform.position = head;
+                camera.targetTexture = originalTarget;
+                camera.stereoTargetEye = stereo;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(pixels);
+            }
+        }
+
+        // Wet terrain draws after dry terrain only to save GPU time. The picture must not depend on it.
+        // Both orders render within one frame, so the moving water is identical in each.
+        static void AssertWetFacesLookTheSameInEitherDrawOrder(Camera camera, Vector3 head, string name)
+        {
+            var wet = Object.FindObjectsByType<MeshRenderer>().SelectMany(r => r.sharedMaterials)
+                .Where(m => m != null && m.IsKeywordEnabled(BlockVisualAtlas.SubmergedShaderKeyword) &&
+                    m.renderQueue <= (int)UnityEngine.Rendering.RenderQueue.GeometryLast).Distinct().ToArray();
+            Assert.That(wet, Is.Not.Empty, "Setup: the scene needs submerged terrain.");
+            var shipped = new Dictionary<string, Color32[]>();
+            ReadStereoPair(camera, head, null, (eye, rgb, _) => shipped[eye] = rgb);
+            foreach (var material in wet) material.renderQueue--;
+            try
+            {
+                ReadStereoPair(camera, head, null, (eye, rgb, _) =>
+                    Assert.That(rgb.SequenceEqual(shipped[eye]), Is.True, $"{name} {eye} changed with the draw order."));
+            }
+            finally
+            {
+                foreach (var material in wet) material.renderQueue++;
+            }
+        }
+
+        static Vector2 CaptureWaterPair(Camera camera, Vector3 head, string name, System.Text.StringBuilder measurements)
+        {
+            var pair = Vector2.zero;
+            ReadStereoPair(camera, head, name, (eye, rgb, size) =>
+            {
+                // Sample the same central four checker tiles at each distance. Report
+                // image luma and the green-minus-blue separation between turf and stone,
+                // both in 8-bit image units. These are not headset luminance readings.
+                int half = size / 2;
+                int radius = Mathf.RoundToInt(.3f * half / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * .5f)
+                    / (head.y - 1f));
+                int start = Mathf.Max(1, Mathf.RoundToInt(radius * .4f));
+                double luma = 0, contrast = 0;
+                int pairs = 0;
+                for (int x = start; x <= radius; x++)
+                for (int y = start; y <= radius; y++)
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    int column = half + sign * x;
+                    var a = rgb[(half + sign * y) * size + column];
+                    var b = rgb[(half - sign * y) * size + column];
+                    luma += .2126 * (a.r + b.r) + .7152 * (a.g + b.g) + .0722 * (a.b + b.b);
+                    contrast += (a.g - a.b) - (b.g - b.b);
+                    pairs++;
+                }
+                float separation = (float)System.Math.Abs(contrast / pairs);
+                pair[eye == "Left" ? 0 : 1] = separation;
+                measurements.AppendLine(System.FormattableString.Invariant(
+                    $"{name},{eye},{luma / (2 * pairs):F2},{separation:F2}"));
+            });
+            return pair;
+        }
+#endif
 
         BlockiverseWaterView CreateFixture(bool withLightingCycle, bool withClockAndSun = true)
         {
@@ -681,21 +1351,6 @@ namespace Blockiverse.Tests.PlayMode
 
         // Cell centres, so a hysteresis nudge in either direction cannot land the probe in a
         // neighbouring cell and make the test depend on the hysteresis constant.
-
-        // The fixture's water column spans cells y = 1..5, so its surface (top face of cell 5)
-        // is at world y = 6.0 and the eye at WaterCellCentre (y = 3.5) sits exactly 2.5 m under.
-        // Computed from the PUBLIC ramp constants rather than read back from the view: an
-        // assertion that compares the view against itself cannot fail, and a review caught
-        // exactly that shape here once already.
-        static float ExpectedFreshwaterDensityAtFixtureDepth()
-        {
-            const float fixtureEyeDepth = 2.5f;
-            float rampScale = Mathf.Lerp(
-                BlockiverseWaterView.MinimumDepthDensityScale,
-                1.0f,
-                fixtureEyeDepth / BlockiverseWaterView.FogDepthRampMeters);
-            return BlockiverseWaterView.FogDensityFor(FluidFamily.Freshwater) * rampScale;
-        }
 
         static Vector3 WaterCellCentre() => new(1.5f, 3.5f, 1.5f);
 

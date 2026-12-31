@@ -2,6 +2,7 @@ using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.UI.Toolkit;
+using Blockiverse.Voxel;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Role = Blockiverse.Core.BlockiverseControllerRole;
@@ -59,7 +60,10 @@ namespace Blockiverse.UI
             if (ring != null) ring.generateVisualContent -= PaintRing;
         }
 
-        protected override void OnHidden() => Clear();
+        protected override void OnHidden()
+        {
+            Clear();
+        }
 
         protected override void OnDetach()
         {
@@ -79,7 +83,10 @@ namespace Blockiverse.UI
 
         protected void LateUpdate()
         {
-            if (!IsVisible || !IsBound || placement == null || Host?.PointerSource == null) return;
+            if (!IsVisible || !IsBound || placement == null || Host?.PointerSource == null)
+            {
+                return;
+            }
             var source = Host.PointerSource;
             var aim = source.ReadAim(Hand);
             var other = source.ReadAim(ControllerScheme.Opposite(Hand));
@@ -94,7 +101,9 @@ namespace Blockiverse.UI
             var coach = MenuController?.Controls?.Coach;
             Lesson? next = coach != null && coach.Target == Hand ? coach.Showing : null;
             bool mine = aim.Contact.HasValue;
-            if (!aim.Visible || shared && (mine == other.Contact.HasValue ? Hand == Role.Left : !mine) ||
+            bool foodOnly = aim.Decision.Trigger == UseVerb.Eat && !aim.HitPoint.HasValue &&
+                aim.Decision.Grip == TakeVerb.None;
+            if (!aim.Visible || foodOnly || shared && (mine == other.Contact.HasValue ? Hand == Role.Left : !mine) ||
                 !next.HasValue && AimText.Plain(aim) && InteractionLearning.Quiet)
             {
                 if (previous.Visible) Clear();
@@ -117,8 +126,10 @@ namespace Blockiverse.UI
                 previous.Tool != aim.Tool || previous.Decision.Trigger != aim.Decision.Trigger || previous.Decision.Grip != aim.Decision.Grip ||
                 previous.Decision.Hint != aim.Decision.Hint || c.SelectedBlock != old.SelectedBlock ||
                 c.Held.ItemId != old.Held.ItemId || c.Actor?.Hp != old.Actor?.Hp ||
+                c.Block == BlockRegistry.Fireplace && FireplaceFuel.Percent(c.GroundState) != FireplaceFuel.Percent(old.GroundState) ||
+                c.Block == BlockRegistry.Lantern && LanternFuel.Percent(c.GroundState) != LanternFuel.Percent(old.GroundState) ||
                 c.Garden?.Destination != old.Garden?.Destination || c.Garden?.Kind != old.Garden?.Kind ||
-                c.Solid != old.Solid || c.Resting != old.Resting || previous.Pickup != aim.Pickup;
+                c.Solid != old.Solid || c.Resting != old.Resting || c.Rest != old.Rest || previous.Pickup != aim.Pickup;
             previous = aim;
             panel = activePanel;
             visiting = inVisit;
@@ -165,18 +176,22 @@ namespace Blockiverse.UI
 
         void Describe(in InteractionAim aim)
         {
-            if (!string.IsNullOrEmpty(aim.Response))
+            var response = aim.Response;
+            if (string.IsNullOrEmpty(response) && aim.Decision.Trigger is UseVerb.Sit or UseVerb.Sleep &&
+                aim.Context.Rest != RestOutcome.Available)
+                response = AimText.Rest(new RestNotice(aim.Context.Rest, aim.Context.Target));
+            if (!string.IsNullOrEmpty(response))
             {
                 Show(trigger, false);
                 Show(grip, false);
                 Show(reason, true);
-                reason.text = aim.Response;
+                reason.text = response;
                 reason.EnableInClassList("mp-small", reason.text.Length > 22);
                 return;
             }
             string a = AimText.Use(aim);
             string b = AimText.Take(aim);
-            bool none = a.Length + b.Length == 0;
+            bool none = a.Length + b.Length == 0 && aim.Decision.Trigger != UseVerb.Eat;
             Show(trigger, a.Length > 0);
             Show(grip, b.Length > 0);
             Show(reason, none);

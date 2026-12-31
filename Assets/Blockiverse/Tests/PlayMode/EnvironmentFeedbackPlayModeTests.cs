@@ -133,6 +133,186 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator JoinedFlamesAndSmokeScaleAndSeparateAtAChunkBoundary()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 8, 6401);
+            var first = new BlockPosition(7, 1, 5);
+            var middle = new BlockPosition(8, 1, 5);
+            var last = new BlockPosition(9, 1, 5);
+            foreach (var cell in new[] { first, middle, last })
+                world.SetBlock(cell, BlockRegistry.Campfire);
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            var volume = new HearthSmokeVolume();
+            var fires = new System.Collections.Generic.List<BlockPosition> { first, middle, last };
+            viewer.transform.position = new Vector3(7.5f, 2.5f, 3.5f);
+            volume.Step(world, sky, fires);
+            Assert.That(volume.SameHearth(0, 2), Is.True);
+            Assert.That(volume.FireScale(1), Is.GreaterThan(volume.FireScale(0)));
+            var nearest = new Vector3(7.5f, 1.17f, 5.5f);
+            air.SetSources(viewer.transform, material, nearest, null, ThermalEffect.None, 0, false);
+            air.RenderSmoke(volume, material, false);
+            int wide = air.SmokeParticles;
+            for (int i = 0; i < 10; ++i) yield return null;
+            var flames = host.GetComponentsInChildren<ParticleSystem>().Single(p => p.name == "Campfire plume");
+            var particles = new ParticleSystem.Particle[flames.main.maxParticles];
+            var count = flames.GetParticles(particles);
+            foreach (var x in new[] { 7, 8, 9 })
+                Assert.That(particles.Take(count).Any(p => Mathf.FloorToInt(p.position.x) == x), Is.True,
+                    $"Missing animated flames in section {x}.");
+            world.SetBlock(middle, BlockRegistry.Air);
+            fires.Remove(middle);
+            volume.Step(world, sky, fires);
+            Assert.That(volume.SameHearth(0, 1), Is.False);
+            Assert.That(volume.FireScale(0), Is.EqualTo(1f));
+            air.StopImmediately();
+            fires.Remove(last);
+            world.SetBlock(last, BlockRegistry.Air);
+            for (int i = 0; i < 30; ++i) volume.Step(world, sky, fires);
+            air.SetSources(viewer.transform, material, nearest, null, ThermalEffect.None, 0, false);
+            air.RenderSmoke(volume, material, false);
+            Assert.That(air.SmokeParticles, Is.Positive.And.LessThan(wide));
+        }
+
+        [UnityTest]
+        public IEnumerator FixtureSpritesFollowFuelAndReuseOneBatch()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 8, 6401);
+            var lamp = new BlockPosition(4, 1, 4);
+            world.SetBlock(lamp, BlockRegistry.Lantern);
+            var manager = host.AddComponent<GlowwickLightManager>();
+            manager.Configure(world, BlockRegistry.Default);
+            var fx = host.AddComponent<FixtureFlames>();
+            var eye = viewer.transform.position = new Vector3(4.5f, 1, 3);
+            void Refresh(bool reduced)
+            {
+                fx.Configure(viewer.transform, material, reduced, manager);
+                manager.FindHeatSources(eye, out _, out _, out _, sprites: fx);
+                fx.Sample(.2f);
+            }
+            Refresh(false);
+            var batch = host.GetComponent<ParticleSystem>();
+            Assert.That(batch.particleCount, Is.EqualTo(3));
+            LanternFuel.Advance(world, lamp, 1, daylight: 15);
+            Refresh(false);
+            Assert.That(batch.particleCount, Is.Zero);
+            LanternFuel.Advance(world, lamp, 6 * world.DayTicks, daylight: 0);
+            Assert.That(LanternFuel.IsEmpty(world.GetBlockState(lamp)), Is.True);
+            Refresh(false);
+            Assert.That(batch.particleCount, Is.Zero);
+            Assert.That(LanternFuel.TopOff(world, lamp), Is.True);
+            Refresh(true);
+            Assert.That(batch.particleCount, Is.EqualTo(2));
+            batch.Clear();
+            Refresh(false);
+            fx.AddHearth(new BlockPosition(5, 1, 4), HearthLayout.East, 1);
+            fx.AddHearth(new BlockPosition(6, 1, 4), HearthLayout.West, 1);
+            for (int tick = 1; tick <= 7; tick++)
+            {
+                fx.Sample(.2f + tick * .06f);
+                batch.Simulate(.06f, false, false, false);
+            }
+            var particles = new ParticleSystem.Particle[128];
+            int count = batch.GetParticles(particles);
+            Assert.That(count, Is.GreaterThan(20));
+            Assert.That(particles.Take(count).Any(p => p.position.y > 1.5f && p.velocity.y > 0), Is.True);
+            Assert.That(batch.sizeOverLifetime.enabled && batch.colorOverLifetime.enabled, Is.True);
+            yield return null;
+            Assert.That(host.GetComponents<ParticleSystem>().Length, Is.EqualTo(1));
+            fx.ResetSources();
+            yield return null;
+            Assert.That(batch.particleCount, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator FireplaceSmokeTracksFuelAlongsideOutdoorCampfires()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 8, 6401);
+            var hearth = new BlockPosition(5, 1, 5);
+            var camp = new BlockPosition(9, 1, 5);
+            var stack = new BlockPosition(5, 2, 5);
+            world.SetBlock(hearth, BlockRegistry.Fireplace, false, FireplaceFuel.EmptyState);
+            world.SetBlock(stack, BlockRegistry.Chimney);
+            world.SetBlock(camp, BlockRegistry.Campfire);
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            var manager = host.AddComponent<GlowwickLightManager>();
+            manager.Configure(world, BlockRegistry.Default);
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            var volume = new HearthSmokeVolume();
+            var fires = new System.Collections.Generic.List<BlockPosition>();
+            var eye = viewer.transform.position = new Vector3(5.5f, 2.5f, 3.5f);
+            manager.FindHeatSources(eye, out _, out _, out _, fires);
+            Assert.That(fires, Is.EqualTo(new[] { camp }));
+            world.SetBlock(hearth, BlockRegistry.Fireplace, true, FireplaceFuel.FullState);
+            manager.FindHeatSources(eye, out var fire, out _, out _, fires);
+            Assert.That(fires, Is.EqualTo(new[] { hearth, camp }));
+            Assert.That(fire.Value.y, Is.EqualTo(1.29f).Within(.001f));
+            volume.Step(world, sky, fires);
+            Assert.That(volume.Outlet(0), Is.EqualTo(new BlockPosition(5, 3, 5)));
+            air.SetSources(viewer.transform, material, fire, null, ThermalEffect.None, 0, false);
+            air.RenderSmoke(volume, material, true);
+            yield return null;
+            Assert.That(air.SmokeParticles, Is.GreaterThan(0));
+            var smoke = host.GetComponentsInChildren<ParticleSystem>().Single(p => p.name == "Hearth smoke");
+            Assert.That(smoke.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+            var particles = new ParticleSystem.Particle[smoke.main.maxParticles];
+            var count = smoke.GetParticles(particles);
+            Assert.That(particles.Take(count).Any(p => p.position.y > 3 && p.position.x < 6), Is.True);
+            world.SetBlock(hearth, BlockRegistry.Fireplace, true, FireplaceFuel.EmptyState);
+            world.SetBlock(camp, BlockRegistry.Air);
+            manager.FindHeatSources(eye, out fire, out _, out _, fires);
+            Assert.That(fire, Is.Null);
+            Assert.That(fires, Is.Empty);
+            for (int i = 0; i < 32; ++i) volume.Step(world, sky, fires);
+            Assert.That(volume.Count, Is.Zero);
+            air.StopImmediately();
+            Assert.That(air.SmokeParticles, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator RainAndSnowStayOutsideThroughRoofEditsAndListenerMovement()
+        {
+            var settings = new WorldGenerationSettings(16, 16, 16, 4, 6401, 1, new BlockPosition(4, 2, 4));
+            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            world.BlockChanged += change => sky.ApplyChange(change, out _, out _);
+            var roof = new BlockPosition(4, 6, 4);
+            var volume = host.AddComponent<BlockiverseWeatherVolume>();
+            volume.Configure(viewer.transform, material, null, null);
+            volume.BindColumns(sky);
+            var ps = volume.GetComponent<ParticleSystem>();
+            var buffer = new ParticleSystem.Particle[BlockiverseWeatherVolume.MaxLiveParticles];
+            foreach (var kind in new[] { PrecipitationKind.Rain, PrecipitationKind.Snow })
+            {
+                volume.SetPrecipitation(kind, 1f);
+                yield return null;
+                foreach (var cover in new[] { BlockRegistry.ClearpaneGlass, BlockRegistry.Air, BlockRegistry.WorkPlank })
+                {
+                    world.SetBlock(roof, cover);
+                    foreach (int x in new[] { 4, 6 })
+                    {
+                        viewer.transform.position = new Vector3(x + .5f, 3f, 4.5f);
+                        ps.Clear();
+                        foreach (float at in new[] { 4.5f, 6.5f })
+                            ps.Emit(new ParticleSystem.EmitParams { position = new Vector3(at, 3, 4.5f),
+                                velocity = Vector3.zero, startLifetime = 2 }, 1);
+                        yield return null;
+                        int count = ps.GetParticles(buffer);
+                        bool inside = false, outside = false;
+                        for (int i = 0; i < count; i++)
+                        {
+                            if (buffer[i].position.y > 4 || buffer[i].remainingLifetime <= 0f) continue;
+                            inside |= Mathf.FloorToInt(buffer[i].position.x) == 4;
+                            outside |= Mathf.FloorToInt(buffer[i].position.x) == 6;
+                        }
+                        Assert.That(outside, Is.True, "The exterior stays visible even from under cover.");
+                        Assert.That(inside, Is.EqualTo(cover == BlockRegistry.Air));
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WindDrivesBothRainSystemsAndSnowNeverEmitsRainCollisions()
         {
             var volume = host.AddComponent<BlockiverseWeatherVolume>();
@@ -509,7 +689,7 @@ namespace Blockiverse.Tests.PlayMode
             var lamp = new GameObject("Carried lamp").transform;
             lamp.SetParent(host.transform);
             lamp.position = new Vector3(3.5f, 4.1f, 3.5f);
-            manager.Carry(lamp, BlockRegistry.LumenLamp, false);
+            manager.Carry(lamp, BlockRegistry.Lantern, false);
             manager.Carry(torch, BlockRegistry.Glowwick, true);
             yield return null;
             Transform pooled = manager.MovingWick;
@@ -528,7 +708,7 @@ namespace Blockiverse.Tests.PlayMode
             world.SetBlock(new BlockPosition(4, 4, 3), BlockRegistry.Freshwater);
             yield return null;
             Assert.That(manager.CarriedLight.transform, Is.SameAs(pooled));
-            Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.LumenLamp));
+            Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Lantern));
             Assert.That(air.FireParticles, Is.Zero);
             world.SetBlock(new BlockPosition(4, 4, 3), BlockRegistry.Air);
             yield return new WaitForSeconds(.07f);
@@ -681,8 +861,254 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(steam.clip, Is.Null, "Disabled players must not re-open a voice.");
         }
 
+#if UNITY_EDITOR
         [UnityTest]
-        public IEnumerator RainCrossfadesAlongsideAnchoredFireAndMenuCancelsBothSides()
+        public IEnumerator DigitalHearthMixStaysAudiblePastActorsAndFadesThroughAnOpening()
+        {
+            Time.captureDeltaTime = 0;
+            if (Camera.main == null)
+            {
+                viewer.tag = "MainCamera";
+                viewer.AddComponent<Camera>();
+            }
+            // Measure the frequency of our own signal in the digital listener mix.
+            // Other active sounds cannot satisfy this through their total volume.
+            var ear = Camera.main.transform;
+            int rate = AudioSettings.outputSampleRate;
+            const int size = 4096, cycles = 43;
+            var data = new float[size];
+            var cosine = new float[size];
+            var sine = new float[size];
+            for (int i = 0; i < size; i++)
+            {
+                float angle = 2 * Mathf.PI * cycles * i / size;
+                cosine[i] = Mathf.Cos(angle);
+                sine[i] = Mathf.Sin(angle);
+                data[i] = sine[i] * .08f;
+            }
+            clip = AudioClip.Create("Hearth mixer reference", size, 1, rate, false);
+            Assert.That(clip.SetData(data, 0), Is.True);
+            var audio = host.AddComponent<BlockiverseAudioCuePlayer>();
+            audio.ConfigureClip(BlockiverseAudioCue.CampfireLoop, clip);
+            var target = ear.position + ear.forward * 3f;
+            Assert.That(audio.StartLoopAt(BlockiverseAudioCue.CampfireLoop, target), Is.True);
+            var measured = new float[4];
+            var wall = host.AddComponent<BoxCollider>();
+            wall.enabled = false;
+            wall.gameObject.layer = BlockiverseProject.InteractionLayerIndex;
+            wall.center = ear.position + ear.forward * 1.5f;
+            wall.size = Vector3.one * 1.4f;
+            var actor = NpcContactBody.Attach(host.transform).GetComponent<CapsuleCollider>();
+            actor.radius = .45f;
+            actor.height = 1.8f;
+            actor.transform.position = ear.position + ear.forward * 2.5f;
+            for (int step = 0; step < measured.Length; step++)
+            {
+                actor.enabled = step != 0;
+                wall.enabled = step == 2;
+                Physics.SyncTransforms();
+                yield return new WaitForSecondsRealtime(.65f);
+                // Prime listener history on cold starts. The first nonzero read may
+                // contain only one DSP buffer of the 4096-sample analysis window.
+                AudioListener.GetOutputData(data, 0);
+                double fullWindow = AudioSettings.dspTime + (double)size / rate;
+                float deadline = Time.realtimeSinceStartup + 2;
+                while (AudioSettings.dspTime < fullWindow && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(AudioSettings.dspTime, Is.GreaterThanOrEqualTo(fullWindow),
+                    $"The audio mixer stalled at step {step}.");
+                do
+                {
+                    yield return null;
+                    AudioListener.GetOutputData(data, 0);
+                    float real = 0, imaginary = 0;
+                    for (int i = 0; i < size; i++)
+                    {
+                        real += data[i] * cosine[i];
+                        imaginary += data[i] * sine[i];
+                    }
+                    measured[step] = 2f * Mathf.Sqrt(real * real + imaginary * imaginary) / size;
+                } while (measured[step] < .0001f && Time.realtimeSinceStartup < deadline);
+                Assert.That(measured[step], Is.GreaterThan(.0001f), $"Silent listener at step {step}.");
+            }
+            TestContext.WriteLine("Hearth tone, clear / actor / wall / reopened: " + string.Join(", ", measured));
+            Assert.That(measured[1] / measured[0], Is.InRange(.9f, 1.1f));
+            Assert.That(measured[2] / measured[0], Is.InRange(.3f, .8f));
+            Assert.That(measured[3] / measured[0], Is.InRange(.9f, 1.1f));
+        }
+
+        [UnityTest]
+        public IEnumerator CampfireApproachAndReturnUseOneLinearRolloffAndNoSelfObstruction()
+        {
+            Time.captureDeltaTime = 0;
+            if (Camera.main == null)
+            {
+                viewer.tag = "MainCamera";
+                viewer.AddComponent<Camera>().enabled = true;
+            }
+            var ear = Camera.main.transform;
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 6401);
+            var cell = new BlockPosition(3, 1, 3);
+            world.SetBlock(cell, BlockRegistry.Campfire);
+            var lights = host.AddComponent<GlowwickLightManager>();
+            lights.Configure(world, BlockRegistry.Default);
+            lights.FindHeatSources(new Vector3(3, 2, 3), out var fire, out _, out _);
+            Assert.That(fire.HasValue);
+            var mesh = new Mesh();
+            var data = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default);
+            mesh.SetVertices(data.Vertices);
+            mesh.SetTriangles(data.Triangles, 0);
+            var stove = new GameObject("Campfire collision");
+            stove.transform.SetParent(host.transform);
+            stove.layer = BlockiverseProject.InteractionLayerIndex;
+            stove.AddComponent<MeshCollider>().sharedMesh = mesh;
+            try
+            {
+                // Use a steady signal so the output-level probe can distinguish
+                // changes in the mixer from the natural gaps in a fire recording.
+                clip = AudioClip.Create("Hearth reference", 8000, 1, 8000, false);
+                var samples = new float[8000];
+                for (int i = 0; i < samples.Length; i++) samples[i] = .02f * Mathf.Sin(i * Mathf.PI / 8);
+                Assert.That(clip.SetData(samples, 0));
+                var audio = host.AddComponent<BlockiverseAudioCuePlayer>();
+                audio.ConfigureClip(BlockiverseAudioCue.CampfireLoop, clip);
+                var buffer = new float[1024];
+                float previous = 0;
+                int starts = 0;
+                AudioSource source = null;
+                // Walk along the local X axis, across the upper logs. Keep the
+                // real XR camera still and translate the source and mesh together.
+                for (int i = 0; i <= 32; i++)
+                {
+                    float x = .6f + Mathf.Abs(16 - i) * .4f;
+                    var origin = ear.position + new Vector3(x, -1.18f, 0);
+                    stove.transform.position = origin - GlowwickLightManager.CampfireSoundPosition(fire.Value);
+                    Physics.SyncTransforms();
+                    Assert.That(Physics.Linecast(origin, ear.position, BlockiverseProject.VoxelGroundLayerMask,
+                        QueryTriggerInteraction.Ignore), Is.False, $"Own log blocked at {x} m.");
+                    if (audio.StartLoopAt(BlockiverseAudioCue.CampfireLoop, origin)) starts++;
+                    if (i == 0)
+                    {
+                        source = Object.FindObjectsByType<AudioSource>().Single(s => s.clip == clip);
+                        Assert.That(source.rolloffMode, Is.EqualTo(AudioRolloffMode.Linear));
+                        Assert.That(source.spatialBlend, Is.EqualTo(1));
+                        Assert.That(source.minDistance, Is.EqualTo(1f));
+                        Assert.That(source.maxDistance, Is.EqualTo(10f));
+                        yield return new WaitForSecondsRealtime(.15f);
+                    }
+                    yield return null;
+                    var channel = source.GetComponent<SpatialSoundObstruction>();
+                    float distance = Vector3.Distance(ear.position, source.transform.position);
+                    float rolloff = Mathf.InverseLerp(source.maxDistance, source.minDistance, distance);
+                    float level = source.volume * rolloff;
+                    Assert.That(channel.Obstruction, Is.Zero);
+                    Assert.That(channel.DryGain, Is.GreaterThan(0));
+                    Assert.That(source.volume, Is.EqualTo(channel.DryGain).Within(.0001f));
+                    if (i != 0)
+                    {
+                        Assert.That(Mathf.Abs(level - previous), Is.LessThanOrEqualTo(channel.DryGain * .045f));
+                        Assert.That((level - previous) * (i <= 16 ? 1 : -1), Is.GreaterThanOrEqualTo(-.0001f));
+                    }
+                    previous = level;
+                    if (i % 4 != 0) continue;
+                    source.GetOutputData(buffer, 0);
+                    float rms = Mathf.Sqrt(buffer.Sum(v => v * v) / buffer.Length);
+                    AudioListener.GetOutputData(buffer, 0);
+                    float mixRms = Mathf.Sqrt(buffer.Sum(v => v * v) / buffer.Length);
+                    string mixer = source.outputAudioMixerGroup ? source.outputAudioMixerGroup.name : "direct";
+                    TestContext.WriteLine($"fire distance={distance:F2} dry={channel.DryGain:F3} rolloff={rolloff:F3} " +
+                        $"obstruction={channel.Obstruction:F3} mixer={mixer} virtual={source.isVirtual} " +
+                        $"sourceRms={rms:F6} listenerRms={mixRms:F6} simulatedGain={level:F3}");
+                }
+                Assert.That(starts, Is.EqualTo(1), "A distance change cannot restart the loop.");
+            }
+            finally
+            {
+                Object.Destroy(stove);
+                Object.Destroy(mesh);
+            }
+        }
+#endif
+
+        [UnityTest]
+        public IEnumerator WallMufflesSpatialLoopsAndShotsAndReopeningRestoresTheOriginalMix()
+        {
+            Time.captureDeltaTime = 0;
+            if (Camera.main == null)
+            {
+                viewer.tag = "MainCamera";
+                viewer.AddComponent<Camera>().enabled = true;
+            }
+            var ear = Camera.main.transform;
+            var audio = host.AddComponent<BlockiverseAudioCuePlayer>();
+            clip = AudioClip.Create("wall mix", 80000, 1, 8000, false);
+            audio.ConfigureClip(BlockiverseAudioCue.CampfireLoop, clip);
+            audio.ConfigureClip(BlockiverseAudioCue.ContainerOpen, clip);
+            var origin = ear.position;
+            var target = origin + Vector3.forward * 3f;
+            audio.StartLoopAt(BlockiverseAudioCue.CampfireLoop, target);
+            audio.PlayCueAt(BlockiverseAudioCue.ContainerOpen, target + Vector3.right * .2f);
+            yield return new WaitForSecondsRealtime(.35f);
+            var emitters = Object.FindObjectsByType<AudioSource>()
+                .Where(s => s.clip == clip && s.spatialBlend == 1f).ToArray();
+            Assert.That(emitters.Length, Is.EqualTo(2));
+            var dry = emitters.Select(s => s.volume).ToArray();
+            var contact = NpcContactBody.Attach(host.transform);
+            var proxy = contact.GetComponent<CapsuleCollider>();
+            proxy.radius = .45f;
+            proxy.height = 1.8f;
+            contact.transform.position = origin + Vector3.forward * 2.1f;
+            Physics.SyncTransforms();
+            yield return new WaitForSecondsRealtime(.55f);
+            for (int i = 0; i < emitters.Length; ++i)
+                Assert.That(emitters[i].volume, Is.EqualTo(dry[i]).Within(.001f), "Passersby must not muffle audio.");
+            // Leave the actor between the source and the wall for the next assertion.
+            var door = host.AddComponent<BoxCollider>();
+            door.gameObject.layer = BlockiverseProject.InteractionLayerIndex;
+            door.center = origin + Vector3.forward * 1.5f;
+            door.size = new Vector3(2f, 2f, .25f);
+            Physics.SyncTransforms();
+            yield return new WaitForSecondsRealtime(.55f);
+            for (int i = 0; i < emitters.Length; ++i)
+            {
+                var source = emitters[i];
+                Assert.That(source.volume, Is.InRange(.45f * dry[i], .6f * dry[i]));
+                Assert.That(source.volume, Is.GreaterThan(0f));
+                Assert.That(source.GetComponent<AudioLowPassFilter>().cutoffFrequency, Is.LessThan(2500f));
+                Assert.That(source.spatialBlend, Is.EqualTo(1f));
+            }
+            door.enabled = false;
+            yield return new WaitForSecondsRealtime(.55f);
+            for (int i = 0; i < emitters.Length; ++i)
+            {
+                Assert.That(emitters[i].volume, Is.EqualTo(dry[i]).Within(.001f));
+                Assert.That(emitters[i].GetComponent<AudioLowPassFilter>().enabled, Is.False);
+            }
+            Assert.That(SpatialSoundObstruction.QueriesLastFrame, Is.LessThanOrEqualTo(SpatialSoundObstruction.MaxQueries));
+
+            // Exercise the speech-priority path with a synthetic clip, alongside
+            // the dry rain bed and the fire. The second source stays independent.
+            var speech = emitters.Single(s => !s.loop);
+            speech.priority = 24;
+            float speechDry = speech.volume;
+            var fire = emitters.Single(s => s.loop);
+            float fireDry = fire.volume;
+            audio.ConfigureClip(BlockiverseAudioCue.RainLightLoop, clip);
+            Assert.That(audio.StartLoop(BlockiverseAudioCue.RainLightLoop));
+            var rain = host.GetComponentsInChildren<AudioSource>().Single(s => s.clip == clip);
+            float rainDry = rain.volume;
+            door.enabled = true;
+            Physics.SyncTransforms();
+            yield return new WaitForSecondsRealtime(.55f);
+            Assert.That(fire.volume, Is.EqualTo(.52f * fireDry).Within(.001f));
+            Assert.That(speech.volume, Is.EqualTo(.76f * speechDry).Within(.001f));
+            Assert.That(speech.GetComponent<AudioLowPassFilter>().cutoffFrequency, Is.EqualTo(4200f).Within(1f));
+            Assert.That(rain.volume, Is.EqualTo(rainDry).Within(.001f));
+            Assert.That(rain.spatialBlend, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator RainAndFireKeepTheirSourcesWhenPanelsOwnInputUntilTheWorldCloses()
         {
             // Exercise the normal real-time fade outside fixed-rate recording.
             Time.captureDeltaTime = 0f;
@@ -726,11 +1152,20 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(audio.IsLoopActive(BlockiverseAudioCue.RainHeavyLoop), Is.False);
             Assert.That(drizzle.mute, Is.False);
             Assert.That(fireSource.mute, Is.False);
+            // Pack, Craft, Journal, visits and wrist views own input, not the running world.
+            for (int i = 0; i < 30; ++i)
+            {
+                BlockiverseRuntimeState.SetRouterState(false, i % 2 == 1);
+                yield return null;
+                Assert.That(fireSource.clip, Is.SameAs(clip), "A non-pausing panel released the spatial loop.");
+                Assert.That(drizzle.clip, Is.SameAs(clip), "A non-pausing panel emptied the rain loop.");
+                Assert.That(audio.ActiveLoopCount, Is.EqualTo(2));
+            }
             Assert.That(fireSource.transform.position, Is.EqualTo(fire));
             feedback.SendMessage("UpdatePrecipitationLoop", Rain(.8f));
             feedback.QueueThunder(34f);
             Assert.That(audio.ActiveLoopCount, Is.EqualTo(3));
-            BlockiverseRuntimeState.SetRouterState(true, false);
+            BlockiverseRuntimeState.SetRouterState(true, false, inTitleWorld: true);
             yield return null;
             Assert.That(audio.ActiveLoopCount, Is.Zero);
             Assert.That(feedback.PendingThunderCount, Is.Zero);

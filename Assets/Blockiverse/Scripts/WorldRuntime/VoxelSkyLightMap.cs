@@ -12,17 +12,18 @@ namespace Blockiverse.Gameplay
     {
         readonly VoxelWorld world;
         readonly BlockRegistry registry;
-        readonly int[] highestBlockerY; // -1 = column fully light-passable
+        int[] highestBlockerY; // -1 = column fully light-passable
         // Topmost block that stops light DEAD (LightTransmission == 0). Leaves are excluded, which
         // is what lets a canopy shade without blacking out.
-        readonly int[] highestOpaqueY;
+        int[] highestOpaqueY;
+        int[] weatherSurface;
         // Lowest transmitting block above highestOpaqueY, i.e. where the canopy stops. Cells below
         // it are beneath the WHOLE canopy, so the cached column product is exactly their answer and
         // no walk is needed. int.MinValue when the column has no canopy.
-        readonly int[] lowestCanopyY;
+        int[] lowestCanopyY;
         // Product over every transmitting layer in the column. Restored after being removed: it is
         // the O(1) answer for the forest FLOOR, which is most of the calls.
-        readonly float[] canopyTransmittance;
+        float[] canopyTransmittance;
 
         // ADR 0013: frontier chunk columns keep their own 16x16 profile, built when the
         // column loads and dropped when it unloads. The core arrays above are unchanged.
@@ -30,8 +31,11 @@ namespace Blockiverse.Gameplay
         {
             public readonly int[] Blocker = new int[256], Opaque = new int[256], LowestCanopy = new int[256];
             public readonly float[] Transmittance = new float[256];
+            public readonly int[] WeatherSurface = new int[256];
         }
         readonly System.Collections.Generic.Dictionary<long, Profile> frontier = new();
+        // Zero for a map of a whole world. Otherwise this is a copy of a square of columns.
+        int windowSide, windowX, windowZ;
         static long Key(int cx, int cz) => (long)cx << 32 | (uint)cz;
 
         /// <summary>
@@ -82,19 +86,78 @@ namespace Blockiverse.Gameplay
             int columns = world.Bounds.Width * world.Bounds.Depth;
             highestBlockerY = new int[columns];
             highestOpaqueY = new int[columns];
+            weatherSurface = new int[columns];
             lowestCanopyY = new int[columns];
             canopyTransmittance = new float[columns];
             Rebuild();
         }
 
+        VoxelSkyLightMap(VoxelWorld world, BlockRegistry registry, int side)
+        {
+            this.world = world;
+            this.registry = registry;
+            windowSide = side;
+            highestBlockerY = Array.Empty<int>();
+            highestOpaqueY = lowestCanopyY = weatherSurface = highestBlockerY;
+            canopyTransmittance = Array.Empty<float>();
+        }
+
+        /// <summary>A map that <see cref="CopyWindow"/> fills, for a worker thread. It answers light
+        /// questions inside its window only, and reads blocks from <paramref name="blocks"/>.</summary>
+        public static VoxelSkyLightMap CreateWindow(VoxelSkyLightMap source, VoxelWorld blocks) =>
+            new(blocks, source.registry, 1);
+
+        /// <summary>Copies the light of a square of columns out of <paramref name="source"/>.</summary>
+        public void CopyWindow(VoxelSkyLightMap source, int minX, int minZ, int side)
+        {
+            if (windowSide == 0) throw new InvalidOperationException("Only a map made by CreateWindow can be refilled.");
+            if (highestBlockerY.Length != side * side)
+            {
+                highestBlockerY = new int[side * side];
+                highestOpaqueY = new int[side * side];
+                lowestCanopyY = new int[side * side];
+                canopyTransmittance = new float[side * side];
+            }
+            windowSide = side;
+            windowX = minX;
+            windowZ = minZ;
+            for (int z = 0; z < side; z++)
+            for (int x = 0; x < side;)
+            {
+                int from = source.Locate(minX + x, minZ + z, out var profile), to = x + side * z;
+                // Up to the end of this row of the source.
+                int left = profile == null && from >= 0 ? source.world.Bounds.Width - (minX + x) : 16 - (minX + x & 15);
+                int run = Math.Min(side - x, left);
+                if (from < 0)
+                {
+                    // Not loaded: open sky, as Read answers.
+                    Array.Fill(highestBlockerY, -1, to, run);
+                    Array.Fill(highestOpaqueY, -1, to, run);
+                    Array.Fill(lowestCanopyY, int.MinValue, to, run);
+                    Array.Fill(canopyTransmittance, 1f, to, run);
+                }
+                else
+                {
+                    Array.Copy(profile?.Blocker ?? source.highestBlockerY, from, highestBlockerY, to, run);
+                    Array.Copy(profile?.Opaque ?? source.highestOpaqueY, from, highestOpaqueY, to, run);
+                    Array.Copy(profile?.LowestCanopy ?? source.lowestCanopyY, from, lowestCanopyY, to, run);
+                    Array.Copy(profile?.Transmittance ?? source.canopyTransmittance, from, canopyTransmittance, to, run);
+                }
+                x += run;
+            }
+        }
+
         public void Rebuild()
         {
+            frontier.Clear();
             WorldBounds bounds = world.Bounds;
             for (int z = 0; z < bounds.Depth; z++)
             {
                 for (int x = 0; x < bounds.Width; x++)
                     ScanColumn(x, z);
             }
+            if (world.HasFrontier)
+                foreach (var (x, z) in world.FrontierColumns()) LoadColumn(x, z);
         }
 
         // True when no light-blocking block sits strictly above the cell (matches the legacy
@@ -123,6 +186,11 @@ namespace Blockiverse.Gameplay
         int Locate(int x, int z, out Profile profile)
         {
             profile = null;
+            if (windowSide != 0)
+            {
+                int wx = x - windowX, wz = z - windowZ;
+                return (uint)wx < (uint)windowSide && (uint)wz < (uint)windowSide ? wx + windowSide * wz : -1;
+            }
             if (x >= 0 && z >= 0 && x < world.Bounds.Width && z < world.Bounds.Depth)
                 return x + world.Bounds.Width * z;
             if (frontier.Count > 0 && frontier.TryGetValue(Key(x >> 4, z >> 4), out profile))
@@ -267,35 +335,81 @@ namespace Blockiverse.Gameplay
         }
 
         // One pass per column, computing every value together so they cannot disagree.
+        // Rain stops on the first exposed surface, including transparent cover.
+        // Keep this in the existing column scan so edits and streaming invalidate
+        // it at the same time as lighting, without physics queries per particle.
+        public static bool CatchesPrecipitation(BlockDefinition block) =>
+            block.HasGroundCollider || block.Id == BlockRegistry.Leafmoss ||
+            block.Id == BlockRegistry.ClearpaneGlass || block.Id == BlockRegistry.Frostglass ||
+            block.Category == BlockCategory.Fluid;
+
+        // Glass, lamps and water can open or close a column to rain without
+        // changing its light. Edits below the current cover cannot move it.
+        public void ApplyPrecipitationChange(BlockChange change)
+        {
+            BlockDefinition before = registry.Get(change.PreviousBlock), after = registry.Get(change.NewBlock);
+            if ((before.IsRenderable && CatchesPrecipitation(before)) == (after.IsRenderable && CatchesPrecipitation(after)))
+                return;
+            int index = Locate(change.Position.X, change.Position.Z, out var profile);
+            if (index >= 0 && change.Position.Y >= (profile?.WeatherSurface ?? weatherSurface)[index])
+                ScanColumn(change.Position.X, change.Position.Z);
+        }
+
+        // Column lookup handles the full drop path except inside the first
+        // occupied voxel. There a flowing liquid can expose part of its cell
+        // to rain, and a level change need not change the block ID.
+        public bool StopsPrecipitation(float x, float y, float z)
+        {
+            int columnX = (int)Math.Floor(x), columnZ = (int)Math.Floor(z);
+            int index = Locate(columnX, columnZ, out var profile);
+            if (index < 0) return true;
+            int top = (profile?.WeatherSurface ?? weatherSurface)[index];
+            if (top < 0 || y >= top + 1f) return false;
+            return y < top || y < FluidSurface.WorldY(world, new BlockPosition(columnX, top, columnZ), x, z);
+        }
+
         void ScanColumn(int x, int z)
         {
             if (!world.Contains(new BlockPosition(x, 0, z))) return;
             int top = -1;
             int opaqueTop = -1;
+            int surface = -1;
             int lowestCanopy = int.MaxValue;
             float transmittance = 1.0f;
 
-            for (int y = world.Bounds.Height - 1; y >= 0; y--)
+            const int height = VoxelWorld.StorageSectionHeight;
+            Span<BlockId> blocks = stackalloc BlockId[height];
+            for (int section = (world.Bounds.Height - 1) / height; section >= 0 && opaqueTop < 0; section--)
             {
-                BlockDefinition definition = registry.Get(world.GetBlock(new BlockPosition(x, y, z)));
-
-                if (!definition.IsRenderable || !definition.BlocksLight)
-                    continue;
-
-                if (top < 0)
-                    top = y;
-
-                if (definition.LightTransmission <= 0.0f)
+                int count = world.ReadVerticalSection(x, section, z, blocks);
+                for (int i = count - 1; i >= 0; i--)
                 {
-                    // Opaque: everything below is fully shadowed. Nothing lower can matter.
-                    opaqueTop = y;
-                    break;
-                }
+                    if (blocks[i] == BlockRegistry.Air) continue;
+                    int y = section * height + i;
+                    BlockDefinition definition = registry.Get(blocks[i]);
+                    if (surface < 0 && definition.IsRenderable && CatchesPrecipitation(definition))
+                        surface = y;
+                    if (!definition.IsRenderable || !definition.BlocksLight)
+                        continue;
 
-                lowestCanopy = y;
-                transmittance *= definition.LightTransmission;
+                    if (top < 0)
+                        top = y;
+
+                    if (definition.LightTransmission <= 0.0f)
+                    {
+                        // Opaque: everything below is fully shadowed. Nothing lower can matter.
+                        opaqueTop = y;
+                        break;
+                    }
+
+                    lowestCanopy = y;
+                    transmittance *= definition.LightTransmission;
+                }
             }
 
+            int index = Locate(x, z, out var profile);
+            if (index >= 0)
+                (profile?.WeatherSurface ?? weatherSurface)[index] = surface;
             Write(x, z, top, opaqueTop, lowestCanopy == int.MaxValue ? int.MinValue : lowestCanopy, transmittance);
         }
 

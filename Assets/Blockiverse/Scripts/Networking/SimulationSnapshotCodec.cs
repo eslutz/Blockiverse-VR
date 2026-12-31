@@ -10,7 +10,7 @@ namespace Blockiverse.Networking
     // WorldSaveExtras as a blob: it can also hold private player and resident data.
     internal sealed class SimulationSnapshotCodec
     {
-        enum Kind { Sapling, Wild, Berry }
+        enum Kind { Sapling, Wild }
 
         // Fixed-width records keep the same byte budget as a changed-block batch. The
         // connection handshake verifies registry hashes before numeric IDs are accepted.
@@ -19,8 +19,7 @@ namespace Blockiverse.Networking
             MultiplayerChunkAuthoritySync.SnapshotBlockBytes / RecordBytes;
 
         public static int Count(WorldSaveExtras snapshot) =>
-            (snapshot.Saplings?.Length ?? 0) + (snapshot.WildRegrowth?.Length ?? 0) +
-            (snapshot.BerrybushRegrowth?.Length ?? 0);
+            (snapshot.Saplings?.Length ?? 0) + (snapshot.WildRegrowth?.Length ?? 0);
 
         public static int Batches(int count) => (count + MaxRecords - 1) / MaxRecords;
 
@@ -28,7 +27,6 @@ namespace Blockiverse.Networking
             BlockRegistry registry, int offset, int count)
         {
             int saplings = snapshot.Saplings?.Length ?? 0;
-            int wild = snapshot.WildRegrowth?.Length ?? 0;
             for (int i = offset; i < offset + count; i++)
             {
                 if (i < saplings)
@@ -36,18 +34,13 @@ namespace Blockiverse.Networking
                     VxlwSaplingProgress item = snapshot.Saplings[i];
                     WriteRecord(ref writer, Kind.Sapling, item.X, item.Y, item.Z, item.AccumulatedTicks);
                 }
-                else if (i - saplings < wild)
+                else
                 {
                     VxlwWildRegrowthMarker item = snapshot.WildRegrowth[i - saplings];
                     if (!registry.TryGetByCanonicalId(item.CanonicalId, out BlockDefinition block))
                         throw new InvalidOperationException("Unregistered wild regrowth block in world snapshot.");
                     WriteRecord(ref writer, Kind.Wild, item.X, item.Y, item.Z, item.RegrowAfterTick,
                         block.Id.Value, item.AttemptsLeft);
-                }
-                else
-                {
-                    VxlwBerrybushRegrowth item = snapshot.BerrybushRegrowth[i - saplings - wild];
-                    WriteRecord(ref writer, Kind.Berry, item.X, item.Y, item.Z, item.AccumulatedTicks);
                 }
             }
         }
@@ -67,20 +60,18 @@ namespace Blockiverse.Networking
         // Grow from received records only. A corrupt count in the header never drives allocation.
         readonly List<VxlwSaplingProgress> saplings = new();
         readonly List<VxlwWildRegrowthMarker> wild = new();
-        readonly List<VxlwBerrybushRegrowth> berries = new();
 
         public bool TryRead(ref FastBufferReader reader, WorldBounds bounds, int count)
         {
             if (count < 1 || count > MaxRecords || reader.Length - reader.Position != count * RecordBytes)
                 return false;
-            int s = saplings.Count, w = wild.Count, b = berries.Count;
+            int s = saplings.Count, w = wild.Count;
             for (int i = 0; i < count; i++)
             {
                 if (TryReadRecord(ref reader, bounds))
                     continue;
                 saplings.RemoveRange(s, saplings.Count - s);
                 wild.RemoveRange(w, wild.Count - w);
-                berries.RemoveRange(b, berries.Count - b);
                 return false;
             }
             return true;
@@ -110,14 +101,9 @@ namespace Blockiverse.Networking
                 return true;
             }
 
-            if (id != 0 || attempts != 0 || ticks > int.MaxValue)
+            if ((Kind)kind != Kind.Sapling || id != 0 || attempts != 0 || ticks > int.MaxValue)
                 return false;
-            if ((Kind)kind == Kind.Sapling)
-                saplings.Add(new VxlwSaplingProgress { X = x, Y = y, Z = z, AccumulatedTicks = (int)ticks });
-            else if ((Kind)kind == Kind.Berry)
-                berries.Add(new VxlwBerrybushRegrowth { X = x, Y = y, Z = z, AccumulatedTicks = (int)ticks });
-            else
-                return false;
+            saplings.Add(new VxlwSaplingProgress { X = x, Y = y, Z = z, AccumulatedTicks = (int)ticks });
             return true;
         }
 
@@ -126,10 +112,10 @@ namespace Blockiverse.Networking
             {
                 Saplings = saplings.ToArray(),
                 WildRegrowth = wild.ToArray(),
-                BerrybushRegrowth = berries.ToArray(),
                 WeatherState = environment.WeatherState.ToString(),
                 WeatherTicksInState = environment.WeatherTicks,
                 WeatherRngState = environment.WeatherRngState,
+                Calendar = environment.Calendar,
                 WorldTimeTicks = environment.WorldTimeTicks
             };
     }

@@ -39,11 +39,11 @@ namespace Blockiverse.UI
 
         bool hasHotbar;
 
-        readonly UiBoundAction<string>[] slotActions = new UiBoundAction<string>[SlotCount];
+        readonly UiBoundAction<(string, ItemStack)>[] slotActions = new UiBoundAction<(string, ItemStack)>[SlotCount];
 
         public override string ScreenId => MenuActions.GameplayHudScreen;
 
-        protected override bool AcceptsInputNow => launcher.Open;
+        protected override bool AcceptsInputNow => launcher.Visible;
 
         // The sync is the authority whenever there IS one — it clamps to its own hotbar size, and
         // rendering what was asked for rather than what was accepted is how a HUD ends up showing a
@@ -98,6 +98,11 @@ namespace Blockiverse.UI
             // Double modulo: C# % keeps the sign of the dividend, so decrementing past zero would
             // otherwise land on a negative index.
             int next = ((SelectedSlotIndex + delta) % count + count) % count;
+            if (survivalSync != null && next == survivalSync.OtherHandSlot)
+            {
+                next = (next + delta + count) % count;
+                if (next == survivalSync.OtherHandSlot || next == SelectedSlotIndex) return;
+            }
             SelectSlot(next);
             PlayFeedback(BlockiverseAudioCue.UiSlot);
         }
@@ -167,6 +172,12 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            GameTextTable.Ready += RefreshWristLocale;
+            launchButton.RegisterCallback<PointerDownEvent>(ArmButton, TrickleDown.TrickleDown);
+            temperature.clicked += ToggleUnit;
+            launchButton.clicked += SelectButton;
+            showPins.clicked += OpenPins;
+            backFromPins.clicked += ClosePins;
             tiles[0].clicked += FirstTile;
             tiles[1].clicked += SecondTile;
             tiles[2].clicked += MenuTile;
@@ -182,13 +193,19 @@ namespace Blockiverse.UI
                     PlayFeedback(BlockiverseAudioCue.UiSlot);
                     SelectSlot(slotIndex);
                 });
-                if (Creative) slotActions[i].Bind(RecentId(i));
-                else if (lastValid[i]) slotActions[i].Bind(lastStacks[i].ItemId.Value);
+                if (Creative) slotActions[i].Bind((RecentId(i), default));
+                else if (lastValid[i]) slotActions[i].Bind((null, lastStacks[i]));
             }
         }
 
         protected override void OnUnregisterCallbacks()
         {
+            GameTextTable.Ready -= RefreshWristLocale;
+            launchButton.UnregisterCallback<PointerDownEvent>(ArmButton, TrickleDown.TrickleDown);
+            temperature.clicked -= ToggleUnit;
+            launchButton.clicked -= SelectButton;
+            if (showPins != null) showPins.clicked -= OpenPins;
+            if (backFromPins != null) backFromPins.clicked -= ClosePins;
             if (tiles[0] != null) tiles[0].clicked -= FirstTile;
             if (tiles[1] != null) tiles[1].clicked -= SecondTile;
             if (tiles[2] != null) tiles[2].clicked -= MenuTile;
@@ -308,7 +325,7 @@ namespace Blockiverse.UI
                 if (lastValid[i] && lastStacks[i].Equals(stack))
                     continue;
 
-                slotActions[i]?.Bind(stack.ItemId.Value);
+                slotActions[i]?.Bind((null, stack));
                 lastStacks[i] = stack;
                 lastValid[i] = true;
                 ApplySlot(i, stack);

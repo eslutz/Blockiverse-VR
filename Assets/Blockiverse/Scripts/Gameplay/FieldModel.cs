@@ -8,6 +8,7 @@ namespace Blockiverse.Gameplay
     {
         public Mesh[] levels;
         public Mesh[] grips;
+        public Mesh[] sleeping;
         public Material surface;
     }
 }

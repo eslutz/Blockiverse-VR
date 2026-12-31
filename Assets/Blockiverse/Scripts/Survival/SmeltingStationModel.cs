@@ -82,7 +82,8 @@ namespace Blockiverse.Survival
         // empty slot. Returns false when no slot can receive it; the stack is untouched then.
         public bool TryDepositInput(ItemStack stack)
         {
-            if (stack.IsEmpty)
+            // No recipe takes the Everlight, and Nell does not replace a lost one.
+            if (stack.IsEmpty || stack.ItemId == ItemId.EverlightLantern)
                 return false;
 
             if (!itemRegistry.TryGet(stack.ItemId, out ItemDefinition definition))

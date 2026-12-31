@@ -19,18 +19,25 @@ namespace Blockiverse.Networking
 
         static bool Valid(string value) => Guid.TryParseExact(value, "N", out Guid id) && id != Guid.Empty;
 
-        public static (string playerId, string secret) ForServer(string host, ushort port, bool encrypted)
+        internal static string LocalPlayerId => ReadPlayerId(out _);
+
+        static string ReadPlayerId(out bool knownPlayer)
         {
-            string scope = Scope(host, port, encrypted);
             string id = BlockiversePlayerStorage.GetString(PlayerId);
-            bool knownPlayer = Valid(id);
+            knownPlayer = Valid(id);
             if (!knownPlayer)
             {
                 id = Guid.NewGuid().ToString("N");
                 BlockiversePlayerStorage.SetString(PlayerId, id);
                 BlockiversePlayerStorage.DeleteKey(LegacyEndpoints);
             }
+            return id;
+        }
 
+        public static (string playerId, string secret) ForServer(string host, ushort port, bool encrypted)
+        {
+            string scope = Scope(host, port, encrypted);
+            string id = ReadPlayerId(out bool knownPlayer);
             string stored = BlockiversePlayerStorage.GetString(RootKey);
             byte[] key;
             if (string.IsNullOrEmpty(stored))

@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC = ROOT / "docs/field-guide"
+DOC = ROOT / "docs/player-guides/field-guide"
 UI = ROOT / "Assets/Blockiverse/UI/Resources"
 OUTPUT = UI / "People/reference.json"
 MARK = "<!-- Game registry -->"
@@ -45,7 +45,7 @@ DESCRIPTIONS = {
     "garden_compost": "Apply one measure to a growing bed. The plant advances at its next suitable growth check.",
     "garden_kit": "Aim at the middle of three open, moist Tended Soil blocks to plant Copperroot, Brushbean and Loomflax together.",
     "raw_morsel": "Mash a Brushbean and a Copperroot together. Shape the mix into a portion for the fire. Owen also trades for berries.",
-    "cooked_morsel": "Cook a portion from your Prep Board or Owen’s provisions over a Campfire.",
+    "cooked_morsel": "Cook a portion from your Prep Board or Owen’s provisions over a Campfire or a lit Fireplace.",
     "reed_fiber": "Split harvested Loomflax into fiber for cords and trades.",
     "brook_ribbon": "Prepare planting stock for a shallow freshwater bed.",
     "silt_fan": "Raise a new fan from a mature clipping in still freshwater.",
@@ -57,6 +57,10 @@ DESCRIPTIONS = {
     "doorleaf": "Leave the cell above clear. Use either half with an empty hand to open or close the door.",
     "trap_hatch": "Cover a shaft with a folding hatch. Use an empty hand to open or close it.",
     "bedroll": "Set one down to sleep at night or use as a respawn point.",
+    "wooden_stairs": "Point uphill and follow the preview. Each piece climbs one block in four short steps. Place another one block higher to continue the flight.",
+    "gravel_path": "Equip a piece and use the trigger on exposed ground or a dirt path. Each piece covers one block. A spade removes the surface.",
+    "stone_path": "Pave exposed ground or upgrade a dirt path with the trigger. Each piece covers one block. A spade removes the surface.",
+    "cutstone_stairs": "Build a stone flight to a cellar or hillside. Point uphill and line up the next step with the last tread. Walk either way without jumping.",
     "wooden_bed": "Place the pillow first. Leave the next cell along +Z clear for the foot of the bed.",
     "stool": "Set a stool by a table. You and the villagers can use any free seat.",
     "bench": "A seat with a backrest for one person. Villagers can sit here too.",
@@ -65,18 +69,26 @@ DESCRIPTIONS = {
     "net_float": "Mark the edge of a brine bed with a floating marker.",
     "planting_peg": "Mark a garden bed. Use a mallet when you want to recover the peg.",
     "route_board": "Place the sign at a landing or path junction. Use it with an empty hand to cycle through familiar residents.",
-    "waterproof_stake_lamp": "Light a route on a bank or underwater. A mallet lifts the marker.",
+    "glowwick": "A handheld or mounted torch. Its flame goes out in water and returns when dry. Raises nearby light up to level 8.",
+    "lantern": "Waterproof. Burns only in darkness. Starts with one wood charge. Refill with Work Planks, Embercoal or Lantern Oil.",
+    "lantern_oil": "Fill an empty Lantern. Oil lasts 3 days on Hard, 4½ on Normal and 6 on Easy. Embercoal lasts half as long, a Work Plank one sixth as long.",
+    "lumen_lamp": "Mount this permanent level-18 light. Recover your own fixtures by hand. Keeper installations belong to the settlement. Clara and the garden walk can also reward one each.",
+    "campfire": "Build outdoors or leave a smoke vent. Place Campfires side by side for a wider fire with more smoke.",
+    "fireplace": "Set Fireplaces side by side to share a Chimney. Fuel each section for light and cooking. On Hard a Work Plank burns for three full days and Embercoal for seven.",
+    "chimney": "Raise the opening with full rows of Chimneys over a wide Fireplace. Run one stack from the hood through the roof. Keep the outlet clear.",
+    "lantern_post": "Orient an empty post on solid ground or a plank deck. Hang a Lantern on its hook. Retrieve the Lantern first to keep its remaining fuel.",
     "berry_cordial": "A nonalcoholic berry drink. Mara also serves it after you finish The Empty Table.",
     "spring_stew": "A hot meal made with clipped Anchor Cress.",
 }
 SEED = {
+    "everlight_lantern": "Finish all eleven stories and visit Nell Alder. Carry or mount this permanent waterproof light. Every player who finishes earns one. It can be traded, stored or taken down by anyone. Nell does not replace a lost lantern. Creative use is unlimited.",
     "freshwater_bucket": "Fill an Empty Bucket from a freshwater source.",
     "brine_bucket": "Fill an Empty Bucket from a brine source.",
     "raw_morsel": "Trade Berry Clusters for two Raw Morsels with Owen Brook at the Copper Kettle Inn.",
 }
 INTRO = {
     "underwater-vegetation": "Count water blocks above the floor of the bed. Match the water, light and anchor listed on the plant page. Start at a mature wild patch, then plant the stock you gather. Water stays in the planted cells. A drained or frozen bed waits until conditions recover. A Planting Peg marks a bed. Use a mallet to lift it.",
-    "crops": "Find planting stock in the wild. A Tiller prepares soil, and nearby freshwater helps a garden thrive. Mushroom beds and saplings need different ground. Check the individual page before planting.",
+    "crops": "Find planting stock in the wild. A Tiller prepares soil, and nearby freshwater helps a garden thrive. Soil crops grow by sunlight. Lamps and fires do not help them. Mushroom beds and saplings need different ground. Check the individual page before planting.",
     "hostiles": "At light 0–4 night creatures can appear and hunt. Light 5 interrupts attacks. At 6–15 they seek reachable darkness, or cower if cornered. Light never burns them.",
     "people": "Look for residents at their usual places and check your journal for their daily route. Adjust Captions and Voices in Settings. The English voices in this development build are generated locally. Friendship and personal quests work offline.",
     "villagers": "Follow the workers to find workshops and useful places around settlements. They keep their own schedules and leave exposed workstations when weather makes them unsafe.",
@@ -292,8 +304,9 @@ class Guide:
                 + ("speeds growth" if g["kind"] == "Brushbean" else "required")
             )
         info += [
-            "Light · " + bounds(g["light"], g["maxLight"]),
-            f"Growth · {self.data['stages']} stages, checked every {self.data['interval']} seconds in suitable conditions",
+            ("Sunlight · " if g["group"] == "Soil" else "Light · ") + bounds(g["light"], g["maxLight"]),
+            f"Growth · {self.data['stages']} stages. In suitable conditions, growth is checked every "
+            f"{self.data['interval']} seconds in new worlds or {self.data['legacyInterval']} seconds on the original calendar.",
             "Harvest · " + self.tool(g, True),
             "Yield · "
             + self.link(g["product"])
@@ -405,7 +418,11 @@ class Guide:
                 name = f"[{drop['name']}](../{self.route(dest)}.md)"
             else:
                 name = drop["name"]
-            source.append("From " + name + ". " + self.tool(drop) + ".")
+            portion = ""
+            if key == "berry_cluster" and dest == "berrybush":
+                fruit = next(x for x in drop["drops"] if x["id"] == key)
+                portion = " ×" + str(fruit["min"])
+            source.append("From " + name + portion + ". " + self.tool(drop) + ".")
         if not source:
             raise ValueError("Missing source of " + key)
         heading = self.item(key)
@@ -463,7 +480,13 @@ class Guide:
                 )
         if key in self.blocks:
             b = self.blocks[key]
-            extra += ["## Harvest data\n\n" + self.ore(b)]
+            if key == "berrybush":
+                ripe = self.blocks["berrybush_s5"]
+                extra += ["## Harvest data at S5\n\n" + self.ore(ripe)]
+                links.append(self.route("berry_cluster"))
+                icon = "berry_cluster"
+            else:
+                extra += ["## Harvest data\n\n" + self.ore(b)]
             if b["minY"] >= 0:
                 sub = f"World Y {b['minY']}–{b['maxY']} · " + self.tool(b)
             if b["drops"] and not icon:
@@ -649,7 +672,7 @@ class Guide:
                 "underwater-vegetation/brook_ribbon",
                 "crafting/planting_peg",
                 "crafting/pond_basket",
-                "crafting/waterproof_stake_lamp",
+                "crafting/lantern",
             ],
         )
         self.add(
@@ -659,7 +682,9 @@ class Guide:
             "Light and darkness",
             INTRO["hostiles"],
             "glowwick",
-            ["crafting/glowwick", "crafting/waterproof_stake_lamp"],
+            ["crafting/glowwick", "crafting/lantern", "crafting/lantern_post",
+             "crafting/fireplace", "crafting/chimney",
+             "crafting/lumen_lamp", "harvests/everlight_lantern"],
         )
 
 

@@ -9,9 +9,10 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(FluidFamily.Freshwater)]
         [TestCase(FluidFamily.Brine)]
         [TestCase(FluidFamily.Emberflow)]
-        public void ImmersionHoldsDepthWhileAnUnsupportedEntryStillFalls(FluidFamily family)
+        public void WaterDriftsGentlyWhileAnUnsupportedEntryStillFalls(FluidFamily family)
         {
-            Assert.That(BlockiverseSwimMotion.ResolveVerticalTarget(false, false, true, family), Is.Zero);
+            Assert.That(BlockiverseSwimMotion.ResolveVerticalTarget(false, false, true, family),
+                Is.EqualTo(FluidBlocks.IsWater(family) ? -.10f : 0f));
             Assert.That(BlockiverseSwimMotion.ResolveVerticalTarget(false, false, false, family),
                 Is.EqualTo(-BlockiverseSwimMotion.NaturalDescentSpeedFor(family)));
         }
@@ -205,21 +206,19 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void HeadSubmersionHysteresisSeparatesTheThresholdsRatherThanOverlappingThem()
+        public void SprintBoostRequiresAHeldInputAndWaterImmersion()
         {
-            // The sign here is load-bearing and easy to get backwards: while dry the eye must be a
-            // full band BELOW the surface to count as submerged, and while submerged it must be a
-            // full band ABOVE to count as surfaced. Biasing the other way overlaps the thresholds
-            // and turns a head bobbing at the waterline into a screen-wide strobe.
-            const float surface = 64.0f;
-            float band = BlockiverseSwimMotion.SubmersionHysteresisMeters;
-
-            Assert.That(BlockiverseSwimMotion.ResolveHeadSubmerged(false, surface - band * 0.5f, surface), Is.False,
-                "Just under the line while dry is not yet submerged.");
-            Assert.That(BlockiverseSwimMotion.ResolveHeadSubmerged(false, surface - band * 2.0f, surface), Is.True);
-            Assert.That(BlockiverseSwimMotion.ResolveHeadSubmerged(true, surface + band * 0.5f, surface), Is.True,
-                "Just above the line while submerged is not yet surfaced.");
-            Assert.That(BlockiverseSwimMotion.ResolveHeadSubmerged(true, surface + band * 2.0f, surface), Is.False);
+            foreach (var family in new[] { FluidFamily.Freshwater, FluidFamily.Brine, FluidFamily.Emberflow })
+            foreach (var state in new[] { SwimState.Dry, SwimState.Wading, SwimState.Surfaced, SwimState.Swimming })
+            {
+                float normal = BlockiverseSwimMotion.HorizontalSpeedFactor(state, family);
+                bool boosted = FluidBlocks.IsWater(family) && BlockiverseSwimMotion.OwnsVerticalMotion(state);
+                Assert.That(BlockiverseSwimMotion.HorizontalSpeedFactor(state, family, true),
+                    Is.EqualTo(normal * (boosted ? 1.8f : 1f)).Within(.0001f));
+                if (boosted)
+                    Assert.That(BlockiverseSwimMotion.HorizontalSpeedFactor(state, family, true),
+                        Is.EqualTo(.99f).Within(.0001f), "Sprint approaches normal walking speed.");
+            }
         }
 
         [Test]
@@ -333,13 +332,13 @@ namespace Blockiverse.Tests.EditMode
         public void TheDragCurveArrestsAPlungeInsteadOfLettingItRun()
         {
             float velocity = BlockiverseSwimMotion.ResolveEntryPlungeVelocity(-6.0f, FluidFamily.Freshwater);
-            const float target = 0f;
+            const float target = -BlockiverseSwimMotion.PassiveDescentMetersPerSecond;
 
             for (int step = 0; step < 200; step++)
                 velocity = BlockiverseSwimMotion.AdvanceVerticalVelocity(velocity, target, 0.02f);
 
             Assert.That(velocity, Is.EqualTo(target).Within(0.001f),
-                "A plunge should settle back to neutral.");
+                "A plunge should settle back to gentle drift.");
         }
     }
 }

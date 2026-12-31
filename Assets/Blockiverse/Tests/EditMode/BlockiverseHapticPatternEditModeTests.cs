@@ -26,6 +26,7 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseHapticPattern[] patterns =
             {
                 BlockiverseHapticPattern.BlockBreak,
+                BlockiverseHapticPattern.MiningImpact,
                 BlockiverseHapticPattern.BlockPlace,
                 BlockiverseHapticPattern.UiTick,
                 BlockiverseHapticPattern.UiClick,
@@ -46,6 +47,12 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(BlockiverseHapticPattern.BlockBreak.Amplitude,
                 Is.GreaterThan(BlockiverseHapticPattern.BlockPlace.Amplitude));
+            Assert.That(BlockiverseHapticPattern.BlockBreak.Amplitude,
+                Is.GreaterThan(BlockiverseHapticPattern.MiningImpact.Amplitude * 1.5f));
+            Assert.That(BlockiverseHapticPattern.BlockBreak.DurationSeconds,
+                Is.GreaterThan(BlockiverseHapticPattern.MiningImpact.DurationSeconds));
+            Assert.That(BlockiverseHapticPattern.UiClick.Amplitude, Is.GreaterThan(BlockiverseHapticPattern.UiTick.Amplitude * 1.5f));
+            Assert.That(BlockiverseHapticPattern.UiClick.DurationSeconds, Is.GreaterThan(BlockiverseHapticPattern.UiTick.DurationSeconds));
         }
     }
 }

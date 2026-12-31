@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Blockiverse.Networking;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
+using ProfilerMarker = Unity.Profiling.ProfilerMarker;
 using UnityEngine;
 
 namespace Blockiverse.Gameplay
@@ -13,6 +14,10 @@ namespace Blockiverse.Gameplay
     {
         FrontierStreamer frontier;
         VoxelWorld frontierWorld;
+        static readonly ProfilerMarker FrontierLightMarker = new("Blockiverse.Frontier.Lighting");
+        static readonly ProfilerMarker FrontierViewMarker = new("Blockiverse.Frontier.Presentation");
+        static readonly ProfilerMarker FrontierWaterMarker = new("Blockiverse.Frontier.Fluids");
+        static readonly ProfilerMarker FrontierSimulationMarker = new("Blockiverse.Frontier.Simulation");
 
         public FrontierStreamer Frontier => frontier;
 
@@ -23,7 +28,11 @@ namespace Blockiverse.Gameplay
         public bool StreamFrontier
         {
             get => streamFrontier;
-            set => streamFrontier = value;
+            set
+            {
+                streamFrontier = value;
+                if (!value) Presentation?.TerrainBudget?.Withdraw(TerrainWorkBudget.Work.Column);
+            }
         }
 
         void ConfigureFrontier(WorldGenerationSettings settings)
@@ -33,6 +42,9 @@ namespace Blockiverse.Gameplay
                 World.ChunkSize != WorldConstants.ChunkSize || World.Bounds.Height <= WorldConstants.SeaLevel)
                 return;
 
+            // A newly revealed column can wake a full edge of flowing water.
+            // Allow a second edge for changes to terrain and vegetation.
+            World.ReserveChanges(2 * FrontierStreamer.ViewColumns * World.ChunkSize);
             frontierWorld = World;
             frontier = new FrontierStreamer(World, settings != null ? settings.Seed : World.Seed);
             frontier.ColumnLoaded += OnFrontierColumnLoaded;
@@ -42,6 +54,7 @@ namespace Blockiverse.Gameplay
         void DisposeFrontier()
         {
             if (frontier == null) return;
+            Presentation?.TerrainBudget?.Withdraw(TerrainWorkBudget.Work.Column);
             frontier.UnloadAll();
             frontier.ColumnLoaded -= OnFrontierColumnLoaded;
             frontier.ColumnUnloaded -= OnFrontierColumnUnloaded;
@@ -64,13 +77,18 @@ namespace Blockiverse.Gameplay
         void OnFrontierColumnLoaded(int chunkX, int chunkZ)
         {
             if (frontierWorld != World) return;
-            SkyLight?.LoadColumn(chunkX, chunkZ);
-            emitters?.LoadColumn(chunkX, chunkZ);
-            Presentation?.FrontierColumnLoaded(chunkX, chunkZ);
+            using (FrontierLightMarker.Auto())
+            {
+                SkyLight?.LoadColumn(chunkX, chunkZ);
+                emitters?.LoadColumn(chunkX, chunkZ);
+            }
+            using (FrontierViewMarker.Auto())
+                Presentation?.FrontierColumnLoaded(chunkX, chunkZ);
+            using var simulationScope = FrontierSimulationMarker.Auto();
             // Restored edits land without change events, so growth would never see them.
             farmingService?.TrackFrontierColumn(World, chunkX, chunkZ);
             vegetationService?.TrackFrontierColumn(World, chunkX, chunkZ);
-            fluidFlowService?.TrackFrontierColumn(World, chunkX, chunkZ);
+            using (FrontierWaterMarker.Auto()) fluidFlowService?.TrackFrontierColumn(World, chunkX, chunkZ);
             FrontierColumnReady?.Invoke(chunkX, chunkZ);
         }
 
@@ -105,7 +123,9 @@ namespace Blockiverse.Gameplay
             SurvivalSession?.CollectPlayerHeads(frontierHeads);
             foreach (var head in frontierHeads)
                 frontierFoci.Add(new BlockPosition(Mathf.FloorToInt(head.x), Mathf.FloorToInt(head.y), Mathf.FloorToInt(head.z)));
-            frontier.Update(frontierFoci, Time.unscaledDeltaTime);
+            var budget = Presentation?.TerrainBudget;
+            budget?.BeginFrame(Time.frameCount);
+            frontier.Update(frontierFoci, Time.unscaledDeltaTime, budget);
             if (frontierHeads.Count > 0) WatchEdge(frontierFoci[0]);
         }
 

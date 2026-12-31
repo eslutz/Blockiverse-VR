@@ -49,7 +49,8 @@ namespace Blockiverse.Survival
         public readonly CraftingRecipe Recipe;
         public readonly CraftingResult Instant;
         public readonly bool StationAvailable, Processing, OutputReady, OutputBlocked, CanStart;
-        public readonly int FuelUnits;
+        public readonly int FuelUnits, MissingFuel;
+        public readonly bool StationBusy;
         public readonly ItemId Fuel;
         readonly Inventory inventory;
         readonly SmeltingStationModel station;
@@ -67,6 +68,8 @@ namespace Blockiverse.Survival
             OutputReady = station?.Output.ItemId == recipe.Output.ItemId;
             Fuel = station == null || station.Fuel.IsEmpty ? ItemId.Embercoal : station.Fuel.ItemId;
             FuelUnits = Processing ? 0 : SmeltingModel.FuelUnitsRequired(recipe.TimeTicks, Fuel, recipe.RequiredStation);
+            MissingFuel = Math.Max(0, FuelUnits - (station?.Fuel.Count ?? 0));
+            StationBusy = station?.IsActive == true && !Processing;
             OutputBlocked = Instant.FailureReason == CraftingFailureReason.OutputBlocked ||
                 station != null && !station.CanReceiveOutput(recipe.Output);
             CanStart = station?.CanStart(recipe) == true;
@@ -109,6 +112,13 @@ namespace Blockiverse.Survival
                 if (inventory.CountOf(ingredient.ItemId) < ingredient.Count)
                     return CraftingResult.Failure(CraftingFailureReason.MissingIngredient, ingredient.ItemId);
             }
+
+            // Consuming inputs can only increase capacity for a single output. Most readiness
+            // checks can therefore finish without allocating a copy. A full bag may still
+            // gain a slot, and byproducts compete for space, so simulate those as for a commit.
+            if (!commit && recipe.Byproducts.Count == 0 &&
+                inventory.GetAvailableCapacity(recipe.Output) >= recipe.Output.Count)
+                return CraftingResult.Success();
 
             Inventory trial = inventory.Copy();
             for (int i = 0; i < ingredients.Count; i++)

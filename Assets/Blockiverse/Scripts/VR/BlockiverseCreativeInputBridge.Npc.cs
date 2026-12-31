@@ -9,8 +9,12 @@ namespace Blockiverse.VR
 {
     public sealed partial class BlockiverseCreativeInputBridge
     {
-        double lastFieldSample;
-        Vector3 fieldPoint;
+        struct StrikeSample
+        {
+            public double Time;
+            public Vector3 Point;
+        }
+        StrikeSample leftStrike, rightStrike;
 
         public static bool FindNpc(IReadOnlyList<NpcView> views, Ray ray, float limit, bool hostileOnly, out NpcView found) =>
             FindNpc(views, ray, limit, hostileOnly, out found, out _);
@@ -48,34 +52,28 @@ namespace Blockiverse.VR
             return false;
         }
 
-        bool SampleFieldGear(double now)
+        void SampleFieldGear(Blockiverse.Core.BlockiverseControllerRole role, Transform hand, double now)
         {
-            if (FieldGear.Power(survivalSync.EquippedItem.ItemId) == 0) return false;
-            if (!For(inputRig.ActingHand).Ready) { lastFieldSample = 0; return true; }
-            var hand = inputRig.AnchorFor(inputRig.ActingHand);
-            if (hand == null || !hand.IsTracked || hand.transform.parent == null)
-            {
-                lastFieldSample = 0;
-                return true;
-            }
+            bool left = role == Blockiverse.Core.BlockiverseControllerRole.Left;
+            ref var sample = ref (left ? ref leftStrike : ref rightStrike);
+            if (hand.parent == null) { sample = default; return; }
             Vector3 point = hand.transform.localPosition + hand.transform.localRotation * Vector3.forward * .22f;
-            Vector3 travel = point - fieldPoint;
-            double elapsed = now - lastFieldSample;
-            fieldPoint = point;
-            lastFieldSample = now;
+            Vector3 travel = point - sample.Point;
+            double elapsed = now - sample.Time;
+            sample.Point = point;
+            sample.Time = now;
             if (elapsed <= 0 || elapsed > .075 || travel.magnitude > .35f || travel.magnitude / elapsed < 1.1 ||
-                now < nextSwing) return true;
+                now < nextSwing) return;
             Transform space = hand.transform.parent;
             var ray = new Ray(space.TransformPoint(point - travel), space.TransformDirection(travel.normalized));
-            if (!FindNpc(survivalSync.VisibleNpcs, ray, travel.magnitude + .22f, true, out var target)) return true;
-            var context = survivalSync.DescribeUse(null, default, target);
+            if (!FindNpc(survivalSync.VisibleNpcs, ray, travel.magnitude + .22f, true, out var target)) return;
+            var context = survivalSync.DescribeUse(null, default, target, left);
             if (UseVerbResolver.Resolve(context).Trigger == UseVerb.Strike &&
-                SubmitNpc(new Press(inputRig, inputRig.ActingHand, ++pressOrder, UseVerb.Strike, actor: target.Id), NpcRequest.Strike))
+                SubmitNpc(new Press(inputRig, role, ++pressOrder, UseVerb.Strike, actor: target.Id), NpcRequest.Strike))
             {
-                inputRig.ReportSwing(inputRig.ActingHand);
+                inputRig.ReportSwing(role);
                 nextSwing = now + .6;
             }
-            return true;
         }
     }
 }

@@ -138,7 +138,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(client.VisibleNpcs.Count, Is.EqualTo(2), "Guest did not receive nearby people.");
                 Assert.That(client.VisibleNpcs.Single(a => a.Id == 1).Kind, Is.EqualTo(NpcKind.Nell));
                 var bag = server.GetInventory(id);
-                bag.SetSlot(0, new ItemStack(ItemId.ResinKnot, 1));
+                int torchesBeforeTrade = bag.CountOf(ItemId.Glowwick);
+                Assert.That(torchesBeforeTrade, Is.EqualTo(1));
+                Assert.That(bag.GetSlot(2).IsEmpty, Is.True);
+                bag.SetSlot(2, new ItemStack(ItemId.ResinKnot, 1));
                 var answers = new List<NpcResult>();
                 client.NpcFeedback += answers.Add;
                 Assert.That(client.TryInteractNpc(2, NpcRequest.Trade), Is.True);
@@ -156,9 +159,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(server.Journal == null || !server.Journal.Feelings(NpcKind.Nell).met, Is.True);
                 Assert.That(client.TryInteractNpc(1, NpcRequest.Trade), Is.True);
                 yield return WaitFor(() => answers.Count == 3 &&
-                    client.LocalInventory.CountOf(ItemId.Glowwick) == 3, "Missing trade receipt or inventory.");
+                    client.LocalInventory.CountOf(ItemId.Glowwick) == torchesBeforeTrade + 3, "Missing trade receipt or inventory.");
                 Assert.That(answers[2].Accepted, Is.True);
-                Assert.That(bag.CountOf(ItemId.Glowwick), Is.EqualTo(3));
+                Assert.That(bag.CountOf(ItemId.Glowwick), Is.EqualTo(torchesBeforeTrade + 3));
                 Assert.That(bag.CountOf(ItemId.ResinKnot), Is.Zero);
                 Assert.That(server.ExportPopulation().players.Count(p => p.Feelings(NpcKind.Nell).met), Is.EqualTo(1));
                 Assert.That(client.ExportPopulation(), Is.Null);
@@ -191,8 +194,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(server.ExportPopulation().players.Any(p => p.stayingAtInn), Is.False);
                 Assert.That(client.Journal.Done(NpcQuest.Windows), Is.True);
 
-                // Walk beyond spawn protection holding a wick from the trade.
-                // Reloading the same encounter without it must play out differently.
+                // Traded torches stack with the starter torch. Explicitly equip that stack
+                // before walking beyond spawn protection, then repeat with the spade.
+                int wickSlot = client.LocalInventory.FindFirstSlot(ItemId.Glowwick);
+                Assert.That(wickSlot, Is.InRange(0, client.LocalInventory.HotbarSlotCount - 1));
+                client.EquipHand(false, wickSlot);
+                yield return WaitFor(() => bag.RightSlot == wickSlot && bag.GetSlot(wickSlot).ItemId == ItemId.Glowwick,
+                    "Host did not see the guest equip the traded glowwicks.");
                 source.transform.position = new Vector3(24, 4, 24);
                 yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out var remote) &&
                     IsClose(remote, eye.position), "Host did not see the walk out of camp.");
@@ -218,7 +226,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                         (a.Action == NpcAction.Recoil || a.Action == NpcAction.Retreat));
                 }, "A remote player's held glowwick did not drive off the Veilpaw.");
                 Assert.That(damage, Is.Zero);
-                Assert.That(bag.Remove(ItemId.Glowwick, 3), Is.True);
+                int spadeSlot = client.LocalInventory.FindFirstSlot(ItemId.ReedwoodSpade);
+                Assert.That(spadeSlot, Is.InRange(0, client.LocalInventory.HotbarSlotCount - 1));
+                client.EquipHand(false, spadeSlot);
+                yield return WaitFor(() => bag.RightSlot == spadeSlot && bag.LeftSlot == -1,
+                    "Host did not see the guest put away the glowwicks.");
+                Assert.That(bag.CountOf(ItemId.Glowwick), Is.EqualTo(torchesBeforeTrade + 3));
                 server.RestorePopulation(dusk);
                 yield return WaitFor(() =>
                 {
@@ -233,6 +246,50 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 }, "The unlit guest received no encounter damage.");
                 Assert.That(damage, Is.EqualTo(NpcCatalog.Get(NpcKind.Veilpaw).Damage));
                 Assert.That(hostDamage, Is.Zero);
+
+                // Reuse the connected pair and tracked hands. The host restores an
+                // eligible guest, sends only that guest the offer and awards it once.
+                var finish = server.ExportPopulation();
+                var recipient = finish.players.Single(p => p.key == visitor.key);
+                recipient.accepted = recipient.completed = recipient.objectives = NpcProfile.StoryMask;
+                finish.actors = new[]
+                {
+                    new NpcActor { id = 1, kind = NpcKind.Nell, Feet = ambush, Home = ambush,
+                        hp = NpcCatalog.Get(NpcKind.Nell).Health }
+                };
+                world.WorldTimeClock.SetNormalizedTime(.30f);
+                server.RestorePopulation(finish);
+                yield return WaitFor(() =>
+                {
+                    Step();
+                    return client.Journal?.AwardPending == true && client.VisibleNpcs.Any(a => a.Id == 1);
+                }, "The guest did not see Nell's story reward.");
+                Assert.That(server.Journal?.AwardPending, Is.Not.True);
+                Assert.That(client.TryInteractNpc(1, NpcRequest.Everlight), Is.True);
+                yield return WaitFor(() =>
+                {
+                    Step();
+                    return client.Journal?.everlightClaimed == true && !client.Journal.AwardPending &&
+                        client.LocalInventory.CountOf(ItemId.EverlightLantern) == 1;
+                }, "The guest did not receive the lantern and updated journal.");
+                Assert.That(client.TryInteractNpc(1, NpcRequest.Everlight), Is.True);
+                yield return WaitFor(() => answers.Count >= 6, "Missing response for a duplicate claim.");
+                Assert.That(answers.Last().Accepted, Is.False);
+                Assert.That(server.GetInventory(id).CountOf(ItemId.EverlightLantern), Is.EqualTo(1));
+                Assert.That(server.LocalInventory.CountOf(ItemId.EverlightLantern), Is.Zero);
+
+                // Once collected it is an ordinary item. The guest mounts it and the host takes it.
+                var mount = new BlockPosition(24, 4, 22);
+                Assert.That(world.World.GetBlock(mount), Is.EqualTo(BlockRegistry.Air), "Setup: the mount must be clear.");
+                int lampSlot = client.LocalInventory.FindFirstSlot(ItemId.EverlightLantern);
+                client.TrySubmitPlace(mount, out bool sent, lampSlot);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => { Step(); return replica.World.GetBlock(mount) == BlockRegistry.EverlightLantern; },
+                    "The guest could not mount the lantern: " + client.LastCommandResult.FailureReason);
+                Assert.That(server.GetInventory(id).CountOf(ItemId.EverlightLantern), Is.Zero);
+                var taken = server.TrySubmitHarvest(mount, out _);
+                Assert.That(taken.Accepted, Is.True, taken.FailureReason.ToString());
+                Assert.That(server.LocalInventory.CountOf(ItemId.EverlightLantern), Is.EqualTo(1));
             }
             finally
             {

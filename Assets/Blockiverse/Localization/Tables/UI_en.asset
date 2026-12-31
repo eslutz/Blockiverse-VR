@@ -19,6 +19,90 @@ MonoBehaviour:
     m_Items:
     - rid: 7453110224232382464
   m_TableData:
+  - m_Id: 46152000006660009
+    m_Localized: Celebrating
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660008
+    m_Localized: Playing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660007
+    m_Localized: Pointing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660006
+    m_Localized: Waving
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660005
+    m_Localized: Sweeping
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660004
+    m_Localized: Fishing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660003
+    m_Localized: Reading
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660002
+    m_Localized: Eating
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660001
+    m_Localized: Refueling
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000011
+    m_Localized: Off
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000010
+    m_Localized: On
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000009
+    m_Localized: Night
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000008
+    m_Localized: Sunset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000007
+    m_Localized: Midday
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000006
+    m_Localized: Sunrise
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000005
+    m_Localized: Morning
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000004
+    m_Localized: Automatic
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000003
+    m_Localized: Named Characters & Quests
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000002
+    m_Localized: Hunger & Thirst
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000001
+    m_Localized: Starting time
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000000
+    m_Localized: Starting biome
+    m_Metadata:
+      m_Items: []
   - m_Id: 4562345984
     m_Localized: Confirm
     m_Metadata:
@@ -2050,7 +2134,7 @@ MonoBehaviour:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43764212717928453
-    m_Localized: Turn a wrist toward you and look at it for your Belt, Pack and Menu.
+    m_Localized: Select the menu button on your wrist for Pack. Select Equip and choose items with each hand.
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928454
@@ -2059,7 +2143,7 @@ MonoBehaviour:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43764212717928455
-    m_Localized: Either hand can use what you hold. Grip starts mining. Press again to stop.
+    m_Localized: Grip switches the pointer. Trigger eats food in either hand during play.
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928457
@@ -2346,7 +2430,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928528
-    m_Localized: Reset height
+    m_Localized: Recalibrate Height
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928529
@@ -2412,7 +2496,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928544
-    m_Localized: Swap sticks also switches the face buttons. Either hand can use Trigger and Grip.
+    m_Localized: Swapping sticks also swaps face buttons. Grip switches the pointer.
     m_Metadata:
       m_Items: []
   - m_Id: 43764212717928545
@@ -2699,6 +2783,76 @@ MonoBehaviour:
     m_Localized: Tend
     m_Metadata:
       m_Items: []
+  - m_Id: 44851443360301121
+    m_Localized: Lit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301122
+    m_Localized: Low fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301100
+    m_Localized: Refuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301101
+    m_Localized: '{percent}% fuel'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301102
+    m_Localized: "{percent}% \xB7 {days} d left"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301103
+    m_Localized: Out of fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301104
+    m_Localized: "Low \xB7 {percent}% \xB7 {days} d left"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301105
+    m_Localized: Previous fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301106
+    m_Localized: Next fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301107
+    m_Localized: Not enough room for a full {name} charge
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301108
+    m_Localized: Need one {name}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301109
+    m_Localized: "{name} ({count}) \u2192 {status}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44851443360301060
+    m_Localized: Dirt Path
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301061
+    m_Localized: Gravel Path
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301062
+    m_Localized: Stone Path
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44851443360301063
+    m_Localized: Remove Path
+    m_Metadata:
+      m_Items: []
   - m_Id: 43764212717928616
     m_Localized: Till
     m_Metadata:
@@ -2782,7 +2936,7 @@ MonoBehaviour:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 43771626527735823
-    m_Localized: Turn a wrist toward you and look at it.
+    m_Localized: Turn a wrist and select its menu button with your other hand.
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735824
@@ -2790,11 +2944,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735825
-    m_Localized: Fewer options
+    m_Localized: Hide Advanced
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735826
-    m_Localized: More options
+    m_Localized: Advanced Options
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735827
@@ -2811,8 +2965,8 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
-  - m_Id: 43778899157270528
-    m_Localized: Press again to move to your Belt
+  - m_Id: 44727926266871808
+    m_Localized: Belt
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379392
@@ -2840,8 +2994,8 @@ MonoBehaviour:
     m_Localized: Trigger to add a stack
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379398
-    m_Localized: Drop 1
+  - m_Id: 44727926233317376
+    m_Localized: Backpack
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379399
@@ -2910,25 +3064,24 @@ MonoBehaviour:
     m_Localized: Select
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379415
-    m_Localized: Store stack
+  - m_Id: 44751443356106755
+    m_Localized: Make space for the finished items.
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379416
-    m_Localized: Trigger to store in {name}
+  - m_Id: 44751443356106754
+    m_Localized: You need more materials for these recipes.
     m_Metadata:
-      m_Items:
-      - rid: 7453110224232382464
+      m_Items: []
   - m_Id: 43778899224379417
     m_Localized: Take stack
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379418
-    m_Localized: Trigger to take a stack
+  - m_Id: 44751443356106753
+    m_Localized: Load the ingredients at the station
     m_Metadata:
       m_Items: []
-  - m_Id: 43778899224379419
-    m_Localized: Move to Belt
+  - m_Id: 44727926266871809
+    m_Localized: Cancel
     m_Metadata:
       m_Items: []
   - m_Id: 43778899224379420
@@ -2952,10 +3105,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
-  - m_Id: 43781549537968129
-    m_Localized: "Materials  \xB7  Have / Need"
+  - m_Id: 44751443356106752
+    m_Localized: "Add {count} \xD7 {name} as fuel"
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 7453110224232382464
   - m_Id: 43781549537968130
     m_Localized: All recipes
     m_Metadata:
@@ -2981,8 +3135,8 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
-  - m_Id: 43781549537968136
-    m_Localized: Nothing to make here yet. Turn off Can make now to see the materials you need.
+  - m_Id: 44751443322552320
+    m_Localized: No recipes match this filter.
     m_Metadata:
       m_Items: []
   - m_Id: 43781549537968137
@@ -3070,6 +3224,314 @@ MonoBehaviour:
     m_Localized: Include both parts of doors and beds.
     m_Metadata:
       m_Items: []
+  - m_Id: 44726587621195776
+    m_Localized: '{action} or bring to mouth'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44726587654750208
+    m_Localized: Carrying supplies
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750209
+    m_Localized: Waiting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750210
+    m_Localized: Sitting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042050
+    m_Localized: Checking the lamp
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042051
+    m_Localized: Cutting stone
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042052
+    m_Localized: Drawing routes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042053
+    m_Localized: Sorting rubble
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750211
+    m_Localized: Sleeping
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750212
+    m_Localized: Talking
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750213
+    m_Localized: Walking
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750214
+    m_Localized: Watching
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750215
+    m_Localized: Back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750216
+    m_Localized: Pins ({count})
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44726587654750217
+    m_Localized: Still needed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750218
+    m_Localized: Awake
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750219
+    m_Localized: Clear space to stand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750220
+    m_Localized: Danger nearby. Stay awake.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750221
+    m_Localized: Sleep after nightfall
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750222
+    m_Localized: Cannot rest right now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750223
+    m_Localized: Clear the space around it
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750224
+    m_Localized: "Seated \xB7 Move to stand"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750225
+    m_Localized: "{count} of {active} sleeping \xB7 Resting until dawn"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44726587654750226
+    m_Localized: "{count} of {active} sleeping \xB7 Waiting for others"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44726587654750227
+    m_Localized: "Air down to 10% \xB7 Surface now"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750228
+    m_Localized: "Air down to 25% \xB7 Swim up for air"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44726587654750229
+    m_Localized: Air  {percent}%
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44727926266871810
+    m_Localized: Choose a destination in your Backpack or Belt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871811
+    m_Localized: Choose a quantity, then confirm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871812
+    m_Localized: Decrease quantity
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871813
+    m_Localized: Destination
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871814
+    m_Localized: Drop All
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871815
+    m_Localized: Drop {count}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44727926266871816
+    m_Localized: Drop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871817
+    m_Localized: Increase quantity
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042001
+    m_Localized: Done
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000056042002
+    m_Localized: Select an item with the hand that will hold it
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871818
+    m_Localized: Equip Left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871819
+    m_Localized: Merge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871820
+    m_Localized: Move
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871821
+    m_Localized: '{action} {count} into {area} slot {slot}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44727926266871822
+    m_Localized: '{count} / {total}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44727926266871823
+    m_Localized: This stack does not fit. Choose another slot.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871824
+    m_Localized: Equip Right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871825
+    m_Localized: Split
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44727926266871826
+    m_Localized: Swap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106756
+    m_Localized: A batch is in progress.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106757
+    m_Localized: Need {items}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44751443356106758
+    m_Localized: Show all recipes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106759
+    m_Localized: Choose this recipe at the station
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106760
+    m_Localized: Move closer to the required station.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106761
+    m_Localized: Use the station to start a batch.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106762
+    m_Localized: Recalibrate Height sets your current posture to standard eye level. Comfort shading dims the edges while you move.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443356106763
+    m_Localized: Restore eye offset reapplies the standard height above your device origin. Comfort shading dims the edges while you move.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301056
+    m_Localized: Restore eye offset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301057
+    m_Localized: Move Items
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301058
+    m_Localized: Slot {slot} selected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44751443360301059
+    m_Localized: "Store {count} \xD7 {name}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44751443360301060
+    m_Localized: "Take {count} \xD7 {name}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 44751443360301061
+    m_Localized: Blizzard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301062
+    m_Localized: Clear
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301063
+    m_Localized: Fog
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301064
+    m_Localized: Heavy Rain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301065
+    m_Localized: Heavy Snow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301066
+    m_Localized: Light Rain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301067
+    m_Localized: Light Snow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301068
+    m_Localized: Overcast
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301069
+    m_Localized: Partly Cloudy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301070
+    m_Localized: Thunderstorm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301071
+    m_Localized: Daytime
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301073
+    m_Localized: Cold
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301074
+    m_Localized: Hot
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301072
+    m_Localized: Night
+    m_Metadata:
+      m_Items: []
+  - m_Id: 47051922069078016
+    m_Localized: Add a Work Plank or Embercoal
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
@@ -3125,7 +3587,25 @@ MonoBehaviour:
         - id: 43778899224379394
         - id: 43778899224379405
         - id: 43778899224379409
-        - id: 43778899224379416
+        - id: 44751443356106752
         - id: 43781549537968128
         - id: 43781549537968135
         - id: 43784961398751242
+        - id: 44726587621195776
+        - id: 44726587654750216
+        - id: 44726587654750225
+        - id: 44726587654750226
+        - id: 44726587654750229
+        - id: 44727926266871815
+        - id: 44727926266871821
+        - id: 44727926266871822
+        - id: 44751443356106757
+        - id: 44751443360301058
+        - id: 44751443360301059
+        - id: 44751443360301060
+        - id: 44851443360301101
+        - id: 44851443360301102
+        - id: 44851443360301104
+        - id: 44851443360301107
+        - id: 44851443360301108
+        - id: 44851443360301109

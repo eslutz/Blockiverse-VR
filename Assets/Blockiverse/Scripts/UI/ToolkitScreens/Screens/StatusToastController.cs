@@ -82,10 +82,19 @@ namespace Blockiverse.UI
         // it at show time.
         public void OnCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
-            if (result.Accepted || result.PendingHostValidation || result.IsDuplicate) return;
+            if (result.PendingHostValidation || result.IsDuplicate) return;
+            if (result.Accepted)
+            {
+                if (result.CommandKind is SurvivalCommandKind.PickupItem or SurvivalCommandKind.CollectItem &&
+                    result.Item.Count > 0 && ItemRegistry.Default.TryGet(result.Item.ItemId, out var item))
+                    ShowTimedStatus($"+{result.Item.Count} {item.Name}", StatusSeverity.Confirmed);
+                return;
+            }
 
             string message = result.HarvestFailureReason switch
             {
+                BlockHarvestFailureReason.SupportingFixture => "Take down the fixture above first.",
+                BlockHarvestFailureReason.KeeperFixture => "This lamp belongs to the Wickkeepers.",
                 BlockHarvestFailureReason.InventoryFull => UiText.Get(Keys.InventoryFull),
                 BlockHarvestFailureReason.InsufficientTool => UiText.Get(Keys.ToolTooWeak),
                 _ when result.FailureReason == SurvivalCommandFailureReason.InventoryFull =>
@@ -284,7 +293,7 @@ namespace Blockiverse.UI
 
         void ShowSubtitle(string message)
         {
-            ShowRest(message);
+            ShowTimedStatus(message, StatusSeverity.Info);
             if (pendingText == message && activeSeverity == StatusSeverity.Info)
                 pendingSubtitleKey = feedback.LastToastKey;
         }
@@ -296,10 +305,16 @@ namespace Blockiverse.UI
             ApplyDisplay();
         }
 
-        void ShowRest(string message) => ShowTimedStatus(message, StatusSeverity.Info);
+        void ShowRest(RestNotice notice) => ShowTimedStatus(AimText.Rest(notice), StatusSeverity.Info);
 
         void Warn(VitalWarning warning)
         {
+            if (((warning.Half | warning.Quarter) & Vital.Air) != 0)
+            {
+                ShowTimedStatus(UiText.Get(warning.Critical ? "ui.warning.airCritical" : "ui.warning.airLow"),
+                    warning.Critical ? StatusSeverity.Critical : StatusSeverity.Refused);
+                return;
+            }
             string message = FormatWarning(warning.Quarter, "ui.warning.quarter");
             string half = FormatWarning(warning.Half, "ui.warning.half");
             if (message.Length == 0) message = half;

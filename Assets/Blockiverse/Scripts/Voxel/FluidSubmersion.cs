@@ -87,10 +87,40 @@ namespace Blockiverse.Voxel
         // the waterline during small involuntary headset movements.
         public const float EyeHysteresisMeters = .06f;
 
+        // The physical surface is authoritative for swimming, vision and air.
+        // Entry probes above the eye, exit below it. This intentionally
+        // excludes visual waves, particle effects and the camera fade.
+        public static bool TrySampleEye(VoxelWorld world, float x, float y, float z,
+            bool previouslySubmerged, out FluidFamily family)
+        {
+            float probeY = y + (previouslySubmerged ? -EyeHysteresisMeters : EyeHysteresisMeters);
+            var cell = new BlockPosition((int)System.Math.Floor(x), (int)System.Math.Floor(probeY), (int)System.Math.Floor(z));
+            return FluidSurface.TrySample(world, cell, x, probeY, z, out family);
+        }
+
         // Deep enough to find the surface above a player who has sunk a little, cheap enough to run
         // every frame while submerged. Beyond this the answer stops mattering: the surface is far
         // out of reach either way.
         public const int DefaultSurfaceScanCells = 6;
+
+        // Both the eye and the surface receiving light use the same waterline.
+        // Beyond this depth the optical model saturates, even for an ocean trench.
+        public const int OpticalScanCells = 16;
+
+        public static bool TryGetOpticalSurface(VoxelWorld world, BlockPosition cell,
+            float x, float z, out FluidFamily family, out float surface)
+        {
+            surface = 0;
+            if (world == null)
+            {
+                family = default;
+                return false;
+            }
+            if (!TryGetFluidFamily(world, cell, out family) ||
+                !TryFindSurfaceCellY(world, cell, family, OpticalScanCells, out int y)) return false;
+            surface = FluidSurface.WorldY(world, new BlockPosition(cell.X, y, cell.Z), x, z);
+            return true;
+        }
 
         // Sampling and arrival must agree at every player height. A teleport
         // has no impact velocity. Put the torso just inside the surface so the

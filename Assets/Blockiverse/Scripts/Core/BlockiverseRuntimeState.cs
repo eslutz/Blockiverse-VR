@@ -8,9 +8,10 @@ namespace Blockiverse.Core
 
         public sealed class Publisher
         {
-            public void Publish(bool isGamePaused, bool allowWorldInput, bool inTitleWorld)
+            public void Publish(bool isGamePaused, bool allowWorldInput, bool inTitleWorld, bool inPack = false)
             {
                 SetRouterState(isGamePaused, allowWorldInput, inTitleWorld);
+                PackOpen = inPack && !inTitleWorld;
                 current = this;
             }
 
@@ -19,7 +20,7 @@ namespace Blockiverse.Core
             public void Suspend()
             {
                 if (current == this)
-                    AllowWorldInput = false;
+                    PackOpen = AllowWorldInput = false;
             }
 
             public void Release()
@@ -29,14 +30,19 @@ namespace Blockiverse.Core
             }
         }
 
+        public static bool PackOpen { get; private set; }
         public static bool IsGamePaused { get; private set; }
         public static bool AllowWorldInput { get; private set; }
 
         public static bool InTitleWorld { get; private set; }
 
+        // A panel can own both hands while the world keeps running.
+        public static bool WorldRunning => !InTitleWorld && !IsGamePaused;
+
         public static void SetRouterState(bool isGamePaused, bool allowWorldInput, bool inTitleWorld = false)
         {
             current = null;
+            PackOpen = false;
             InTitleWorld = inTitleWorld;
             IsGamePaused = isGamePaused;
             AllowWorldInput = allowWorldInput;

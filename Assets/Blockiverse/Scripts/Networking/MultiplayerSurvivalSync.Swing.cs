@@ -22,7 +22,7 @@ namespace Blockiverse.Networking
         public event Action<BlockPosition, uint> SwingCompleted;
 
         // The group correlates progress with the player's current target. Only the transport
-        // request ID identifies a single swing. Alternating bare hands share one work budget.
+        // request ID identifies a single swing. Hands share cadence, never strike progress.
         readonly struct SwingContact
         {
             public readonly BlockPosition Position;
@@ -49,7 +49,7 @@ namespace Blockiverse.Networking
 
             public bool SameTarget(SwingContact other) =>
                 Group == other.Group && Position == other.Position && Block == other.Block &&
-                Slot == other.Slot && Equipment == other.Equipment;
+                Left == other.Left && Slot == other.Slot && Equipment == other.Equipment;
 
             public void Write(ref FastBufferWriter writer)
             {
@@ -66,7 +66,7 @@ namespace Blockiverse.Networking
             public static bool TryRead(ref FastBufferReader reader, out SwingContact contact)
             {
                 contact = default;
-                if (!reader.TryBeginRead(SwingFixedBytes))
+                if (!reader.TryBeginRead(SwingFixedBytes + sizeof(int)))
                     return false;
                 var cell = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
                 reader.ReadValueSafe(out int block);
@@ -75,8 +75,11 @@ namespace Blockiverse.Networking
                 reader.ReadValueSafe(out Vector3 point);
                 reader.ReadValueSafe(out Vector3 previous);
                 reader.ReadValueSafe(out Vector3 normal);
-                if (block <= 0 || hand > 1 ||
-                    !SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out int slot, out var item) ||
+                // Only swings allow -1 here. A bare hand cannot claim any item.
+                reader.ReadValueSafe(out int slot);
+                if (block <= 0 || hand > 1 || slot < -1 ||
+                    !SurvivalSyncWireCodec.TryReadItemStack(ref reader, out var item) ||
+                    (slot == -1 && !item.IsEmpty) ||
                     reader.Position != reader.Length)
                     return false;
                 contact = new SwingContact(cell, new BlockId(block), slot, item, hand == 1,
@@ -92,11 +95,20 @@ namespace Blockiverse.Networking
             public double Expires, NextAllowed;
         }
 
+        bool TryGetSwingEquipment(Inventory bag, int slot, out ItemStack equipment)
+        {
+            equipment = GetHotbarSlotOrEmpty(bag, slot);
+            if (slot == -1) return true;
+            if (!IsHotbarSlot(bag, slot)) return false;
+            return equipment.IsEmpty || ResolveItemRegistry().TryGet(equipment.ItemId, out var definition) &&
+                definition.Kind == ItemKind.Tool;
+        }
+
         public void TrySubmitSwing(BlockPosition position, BlockId expected, bool left, Vector3 point,
             Vector3 previousPoint, Vector3 normal, uint strokeGroup)
         {
-            int slot = SelectedHotbarSlotIndex;
-            if (CurrentMode != PlayerModeState.Survival || slot < 0 || slot >= LocalInventory.HotbarSlotCount ||
+            int slot = HandSlot(left);
+            if (CurrentMode != PlayerModeState.Survival || !TryGetSwingEquipment(LocalInventory, slot, out var equipment) ||
                 (IsActiveClientOnly() && (!HasHostInventorySnapshotForSession || chunkAuthoritySync == null ||
                                           !chunkAuthoritySync.HasHostGenerationSnapshotForSession)))
             {
@@ -104,7 +116,7 @@ namespace Blockiverse.Networking
                 return;
             }
 
-            var hit = new SwingContact(position, expected, slot, LocalInventory.GetSlot(slot), left,
+            var hit = new SwingContact(position, expected, slot, equipment, left,
                 point, previousPoint, normal, strokeGroup);
             if (!IsActiveClientOnly())
             {
@@ -173,12 +185,12 @@ namespace Blockiverse.Networking
                 (remote && worldManager.GameMode != WorldGameMode.Survival))
                 return false;
             var items = GetInventory(client);
-            if (hit.Slot < 0 || hit.Slot >= items.HotbarSlotCount ||
-                !items.GetSlot(hit.Slot).Equals(hit.Equipment))
+            if (!TryGetSwingEquipment(items, hit.Slot, out var equipment) || !equipment.Equals(hit.Equipment) ||
+                (remote && (!items.HasHandSelection || hit.Slot != (hit.Left ? items.LeftSlot : items.RightSlot))))
                 return false;
 
-            bool tool = ResolveEquippedToolId(client, hit.Slot) != null;
-            if (!TryResolveSwingHand(client, hit, remote, tool, out Vector3 head, out Vector3 hand) ||
+            bool tool = !equipment.IsEmpty;
+            if (!TryResolveSwingHand(client, hit, remote, out Vector3 head, out Vector3 hand) ||
                 !IsBlockWithinInteractionReach(head, hit.Position) ||
                 !ValidSwingContact(world, head, hand, tool, hit.Point, hit.Previous, hit.Normal, hit.Position, hit.Block))
                 return false;
@@ -194,7 +206,7 @@ namespace Blockiverse.Networking
             return preview.Succeeded && required > 0 && required < int.MaxValue;
         }
 
-        bool TryResolveSwingHand(ulong client, SwingContact hit, bool remote, bool tool,
+        bool TryResolveSwingHand(ulong client, SwingContact hit, bool remote,
             out Vector3 head, out Vector3 hand)
         {
             head = hand = default;
@@ -205,11 +217,12 @@ namespace Blockiverse.Networking
                     server.ConnectedClients.TryGetValue(client, out var peer) &&
                     peer.PlayerObject != null &&
                     peer.PlayerObject.TryGetComponent(out BlockiverseNetworkAvatarRig rig) &&
-                    rig.TryResolveRemoteSwing(hit.Left, hit.Slot, tool, out head, out hand);
+                    rig.TryResolveRemoteSwing(hit.Left, hit.Slot, out head, out hand);
             }
 
             if (localTrackedHead == null || localTrackedHead.parent == null ||
-                (tool && (!LocalToolHandTracked || LocalToolHandIsLeft != hit.Left)))
+                hit.Slot != HandSlot(hit.Left) ||
+                !(LocalToolHandIsLeft == hit.Left ? LocalToolHandTracked : OtherHandTracked))
                 return false;
             var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, hit.Left);
             if (!BlockiverseNetworkAvatarRig.IsControllerTracked(controller))

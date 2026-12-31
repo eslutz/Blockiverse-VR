@@ -2,7 +2,7 @@
     <engine:VisualElement name="bv-screen-root" class="hs-screen pack-screen">
         <engine:VisualElement name="bv-header" class="pack-row pack-heading" picking-mode="Ignore">
             <engine:Label name="bv-title" class="pack-title" picking-mode="Ignore"><Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.wrist.pack" /></Bindings></engine:Label>
-            <engine:VisualElement name="bv-pack-tabs" class="hs-pack-tabs" picking-mode="Ignore" />
+            <engine:ToggleButtonGroup name="bv-pack-tabs" class="hs-tabs" allow-empty-selection="false" is-multiple-selection="false" />
             <engine:Button name="bv-close" class="hs-button pack-close">
                 <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" /></Bindings>
             </engine:Button>
@@ -17,6 +17,10 @@
             <engine:Label name="bv-slot-name" class="hs-slot-name pack-tip" picking-mode="Ignore" />
         </engine:VisualElement>
         <engine:VisualElement name="bv-belt" class="pack-grid pack-grid--belt" picking-mode="Ignore" />
+        <engine:VisualElement name="bv-hand-choices" class="pack-row inv-hands" picking-mode="Ignore">
+            <engine:Label name="bv-left-choice" class="hs-body inv-choice" picking-mode="Ignore" />
+            <engine:Label name="bv-right-choice" class="hs-body inv-choice" picking-mode="Ignore" />
+        </engine:VisualElement>
         <engine:VisualElement name="bv-item-actions" class="pack-row inv-actions" picking-mode="Ignore">
             <engine:VisualElement name="bv-item-preview" class="inv-preview" picking-mode="Ignore" />
             <engine:VisualElement class="inv-detail" picking-mode="Ignore">
@@ -25,9 +29,28 @@
             </engine:VisualElement>
             <engine:Button name="bv-consume" class="hs-button hs-button--primary inv-action" />
             <engine:Button name="bv-wear" class="hs-button hs-button--primary inv-action" />
-            <engine:Button name="bv-drop-one" class="hs-button inv-action">
-                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.drop" /></Bindings>
+            <engine:Button name="bv-equip" class="hs-button inv-hand">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.equip" /></Bindings>
             </engine:Button>
+            <engine:Button name="bv-split" class="hs-button inv-action">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.split" /></Bindings>
+            </engine:Button>
+            <engine:Button name="bv-drop" class="hs-button inv-action">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.drop_start" /></Bindings>
+            </engine:Button>
+            <engine:VisualElement name="bv-count-controls" class="pack-row inv-adjust" picking-mode="Ignore">
+                <engine:Button name="bv-less" class="hs-button inv-action" />
+                <engine:Label name="bv-quantity" class="hs-body inv-number" picking-mode="Ignore" />
+                <engine:Button name="bv-more" class="hs-button inv-action" />
+                <engine:Button name="bv-all" class="hs-button inv-action">
+                    <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.all" /></Bindings>
+                </engine:Button>
+            </engine:VisualElement>
+            <engine:Button name="bv-cancel-transfer" class="hs-button inv-action inv-secondary">
+                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.cancel" /></Bindings>
+            </engine:Button>
+            <engine:Button name="bv-confirm-transfer" class="hs-button hs-button--primary inv-confirm" />
         </engine:VisualElement>
+        <engine:VisualElement name="bv-dragged" class="inv-ghost" picking-mode="Ignore" />
     </engine:VisualElement>
 </engine:UXML>

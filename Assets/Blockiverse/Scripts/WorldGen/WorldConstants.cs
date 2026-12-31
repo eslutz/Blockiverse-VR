@@ -22,8 +22,8 @@ namespace Blockiverse.WorldGen
         // definition, which disagreed with WorldTimeClock over [0.05, 0.10) and [0.55, 0.60]: the
         // -5 °C night modifier switched on roughly a real minute away from the dusk and dawn every
         // other system rendered, so cold onset never lined up with visible nightfall.
-        public const float DayStartNormalizedTime = 0.05f;
-        public const float NightStartNormalizedTime = 0.55f;
+        public const float DayStartNormalizedTime = SimulationTime.Dawn;
+        public const float NightStartNormalizedTime = SimulationTime.Dusk;
 
         public static bool IsDay(float normalizedTime) =>
             normalizedTime >= DayStartNormalizedTime && normalizedTime < NightStartNormalizedTime;

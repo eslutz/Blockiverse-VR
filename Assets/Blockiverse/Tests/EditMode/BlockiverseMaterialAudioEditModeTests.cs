@@ -131,6 +131,44 @@ namespace Blockiverse.Tests.EditMode
                 "A box probe would reach the corner, a circular footprint does not.");
         }
 
+        [TestCase(PathSurface.Dirt, BlockiverseSurfaceFamily.PackedEarth)]
+        [TestCase(PathSurface.Gravel, BlockiverseSurfaceFamily.GravelSand)]
+        [TestCase(PathSurface.Stone, BlockiverseSurfaceFamily.Stone)]
+        public void PathFootstepsRespectCoverAndRecoverTheHostAfterLifting(PathSurface path,
+            BlockiverseSurfaceFamily expected)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 2);
+            var floor = new BlockPosition(6, 3, 5);
+            var cover = new BlockPosition(6, 4, 5);
+            world.SetBlock(floor, BlockRegistry.MeadowTurf, false, BlockState.PathState(path));
+            AssertContact(world, 6.5f, 5.5f, expected);
+            world.SetBlock(cover, BlockRegistry.Brine);
+            AssertContact(world, 6.5f, 5.5f, BlockiverseSurfaceFamily.Water);
+            world.SetBlock(cover, BlockRegistry.SnowLichen);
+            AssertContact(world, 6.5f, 5.5f, BlockiverseSurfaceFamily.Snow);
+            world.SetBlock(cover, BlockRegistry.Air);
+            AssertContact(world, 6.5f, 5.5f, expected);
+            world.SetBlock(floor, BlockRegistry.MeadowTurf, false, BlockState.ClearedPath);
+            AssertContact(world, 6.5f, 5.5f, BlockiverseSurfaceFamily.Soil);
+        }
+
+        [Test]
+        public void BurningFuelNeverChangesTheSoundOfAFireplaceUnderfoot()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 2);
+            var floor = new BlockPosition(6, 3, 5);
+            var expected = BlockiverseBlockFeedbackCues.SurfaceForBlock(BlockRegistry.Default, BlockRegistry.Fireplace);
+            var decoded = new System.Collections.Generic.HashSet<PathSurface>();
+            for (int ticks = 0; ticks < 8; ticks++)
+            {
+                int fuel = FireplaceFuel.Burn(FireplaceFuel.FullState, ticks, WorldDifficulty.Normal, SimulationTime.TicksPerDay);
+                decoded.Add(BlockState.Surface(fuel));
+                world.SetBlock(floor, BlockRegistry.Fireplace, false, fuel);
+                AssertContact(world, 6.5f, 5.5f, expected);
+            }
+            Assert.That(decoded.Count, Is.EqualTo(4), "The fuel must pass through every path finish's bits.");
+        }
+
         [Test]
         public void GroundCoverAndWadingChangeTheFirstStepAndClearWithoutCaching()
         {

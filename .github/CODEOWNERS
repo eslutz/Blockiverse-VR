@@ -3,6 +3,6 @@
 
 # High-risk project areas require maintainer review.
 /.github/ @eslutz
-/docs/store-submission/ @eslutz
+/docs/release/ @eslutz
 /Assets/Blockiverse/Scripts/Networking/ @eslutz
 /Assets/Blockiverse/Scripts/Persistence/ @eslutz

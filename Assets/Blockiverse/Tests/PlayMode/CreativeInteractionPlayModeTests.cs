@@ -328,6 +328,55 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [Test]
+        public void StairPlacementAndReplayCheckTheFacingBeingApplied()
+        {
+            var world = new VoxelWorld(new WorldBounds(4, 4, 4), chunkSize: 16, seed: 5);
+            var go = new GameObject("Stair occupancy");
+            try
+            {
+                var stairs = BlockRegistry.WoodenStairs;
+                var cell = new BlockPosition(1, 1, 1);
+                var bar = go.AddComponent<CreativeHotbar>();
+                bar.Configure(BlockRegistry.Default, new[] { stairs }, null);
+                var controller = go.AddComponent<CreativeInteractionController>();
+                controller.Configure(world, BlockRegistry.Default, bar, null, null);
+                var body = new PlayerCapsule(1.5f, 1.65f, 1.1f, PlayerCapsule.StandingHeight);
+                controller.ConfigurePlayerOccupancy(p => body.Intersects(p),
+                    (p, block, state) => body.Intersects(p, block, state));
+
+                Assert.That(controller.CanPlaceBlock(cell, BlockRegistry.Graystone), Is.False);
+                Assert.That(controller.CanPlaceBlock(cell, stairs, 0), Is.True);
+                Assert.That(controller.CanPlaceBlock(cell, stairs, 4), Is.False);
+                Assert.That(controller.TryPlaceAt(cell, 4), Is.False);
+                Assert.That(controller.TryPlaceAt(cell, 0), Is.True);
+                Assert.That(controller.UndoLast(), Is.True);
+                body = new PlayerCapsule(1.5f, 1.65f, 1.9f, PlayerCapsule.StandingHeight);
+                Assert.That(controller.Replay(false), Is.EqualTo(WorldEditResult.Occupied));
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Air));
+                body = new PlayerCapsule(1.5f, 1.65f, 1.1f, PlayerCapsule.StandingHeight);
+                Assert.That(controller.RedoLast(), Is.True);
+                Assert.That(world.GetBlock(cell), Is.EqualTo(stairs));
+
+                // A paste can rotate an existing stair without changing the block ID.
+                var source = new BlockPosition(3, 1, 1);
+                world.SetBlock(source, stairs, true, 4);
+                var edits = controller.Edits;
+                Assert.That(edits.Copy(world, source, source), Is.EqualTo(WorldEditResult.Success));
+                Assert.That(edits.Paste(world, cell), Is.EqualTo(WorldEditResult.Occupied));
+                Assert.That(world.GetBlockState(cell), Is.Zero);
+                body = new PlayerCapsule(1.5f, 1.65f, 1.9f, PlayerCapsule.StandingHeight);
+                Assert.That(edits.Paste(world, cell), Is.EqualTo(WorldEditResult.Success));
+                Assert.That(world.GetBlockState(cell), Is.EqualTo(4));
+                Assert.That(controller.Replay(true), Is.EqualTo(WorldEditResult.Occupied));
+                Assert.That(world.GetBlockState(cell), Is.EqualTo(4));
+                body = new PlayerCapsule(1.5f, 1.65f, 1.1f, PlayerCapsule.StandingHeight);
+                Assert.That(controller.UndoLast(), Is.True);
+                Assert.That(world.GetBlockState(cell), Is.Zero);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void CapsuleProtectsPartialCellsWithoutBlockingClearCornersOrSupportingFloor()
         {
             var body = new PlayerCapsule(-.25f, 0f, .25f, 2.1f);
@@ -496,9 +545,10 @@ namespace Blockiverse.Tests.PlayMode
                 controller.UpdatePreview(bench, Vector3.up);
                 var ghost = filter.sharedMesh;
                 Assert.That(ghost, Is.Not.SameAs(cube));
-                Assert.That(ghost.bounds.size.x, Is.EqualTo(.25f));
+                // The default Grove ghost must match the revised slender mesh.
+                Assert.That(ghost.bounds.size.x, Is.EqualTo(.065f).Within(.0001f));
                 Assert.That(ghost.bounds.min.y, Is.EqualTo(-.5f));
-                Assert.That(ghost.bounds.size.y, Is.EqualTo(.75f));
+                Assert.That(ghost.bounds.size.y, Is.EqualTo(.6f).Within(.0001f));
                 world.SetBlock(bench, BlockRegistry.Air);
                 controller.UpdatePreview(wall, Vector3.left);
                 Assert.That(filter.sharedMesh, Is.SameAs(ghost));
@@ -506,8 +556,15 @@ namespace Blockiverse.Tests.PlayMode
                 world.SetBlock(bench, BlockRegistry.WorkPlank);
                 controller.UpdatePreview(bench, Vector3.up, BlockRegistry.LumenLamp);
                 Assert.That(filter.sharedMesh, Is.SameAs(ghost));
-                Assert.That(ghost.bounds.size.x, Is.EqualTo(.625f));
-                Assert.That(ghost.bounds.size.y, Is.EqualTo(1f));
+                Assert.That(ghost.bounds.size.x, Is.EqualTo(.35f).Within(.0001f));
+                Assert.That(ghost.bounds.size.y, Is.EqualTo(.65f).Within(.0001f));
+                foreach (var lamp in new[] { BlockRegistry.Lantern, BlockRegistry.EverlightLantern })
+                {
+                    controller.UpdatePreview(bench, Vector3.up, lamp);
+                    Assert.That(filter.sharedMesh, Is.SameAs(ghost));
+                    Assert.That(ghost.bounds.size.y, Is.EqualTo(.32f).Within(.0001f));
+                    Assert.That(ghost.bounds.min.y, Is.EqualTo(-.5f).Within(.0001f));
+                }
                 Assert.That(world.GetBlock(preview.CurrentPosition), Is.EqualTo(BlockRegistry.Air));
                 hotbar.SelectNext();
                 controller.UpdatePreview(bench, Vector3.up);

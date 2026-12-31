@@ -30,6 +30,7 @@ namespace Blockiverse.UI
         readonly StickScroll scroll = new();
         internal StickScroll Scroll => scroll;
 
+        internal bool SystemOwnsInput => SystemDialogOpen || (HasLiveInputRig && inputRig.InputSuspended);
         internal bool IsUiPressHeld => HasLiveInputRig && inputRig.IsUiPressHeld;
         internal IWristInput WristInput => HasLiveInputRig ? inputRig as IWristInput : null;
         internal bool Flying => HasLiveInputRig && inputRig.CreativeFlightLocomotionActive;
@@ -868,7 +869,8 @@ namespace Blockiverse.UI
             if (!IsActiveScreen(MenuActions.PeopleScreen)) VisitActive = false;
             bool effectivePause = (router.IsGamePaused || overlayPause) && !IsMultiplayerSessionLive;
             runtimeState.Publish(effectivePause, router.AllowWorldInput && !overlayPause,
-                sessionController != null && !sessionController.HasActiveSession && !IsMultiplayerSessionLive);
+                sessionController != null && !sessionController.HasActiveSession && !IsMultiplayerSessionLive,
+                !overlayPause && IsActiveScreen(MenuActions.InventoryScreen));
             ApplyLocomotionSuppression();
             if (!HasConfirmModalOpen())
                 confirmCallback = null;

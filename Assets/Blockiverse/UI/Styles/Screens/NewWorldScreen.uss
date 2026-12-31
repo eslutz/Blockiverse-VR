@@ -4,16 +4,29 @@
  * geometry for the selector rows and the create/cancel pair.
  */
 
+/* The full panel and keyboard remain available. The form has one
+   centred reading column shared by advanced and primary choices. */
+.nw-screen .unity-scroll-view__content-container,
+.nw-screen .hs-screen__header,
+.nw-screen .nw-actions,
+.nw-screen .hs-screen__footer {
+    width: 100%;
+    max-width: 832px;
+    align-self: center;
+}
+
 .nw-row {
     flex-direction: row;
     align-items: center;
-    margin-top: 3px;
-    margin-bottom: 3px;
+    margin-top: var(--hs-space-1);
+    margin-bottom: var(--hs-space-1);
+    flex-shrink: 0;
 }
 
 /* Fixed name column so the selector values line up as one scannable column. */
 .nw-row__name {
-    width: 240px;
+    width: 290px;
+    white-space: normal;
     flex-shrink: 0;
 }
 
@@ -24,8 +37,31 @@
     -unity-text-align: middle-center;
 }
 
+.nw-screen .hs-screen__header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+.nw-toggle {
+    width: 320px;
+    flex-shrink: 0;
+    -unity-text-align: middle-center;
+}
+.nw-screen #bv-options {
+    flex-shrink: 0;
+}
+
+.nw-row__field {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
 .nw-row__value {
     flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    white-space: normal;
     -unity-text-align: middle-center;
     margin-left: var(--hs-space-2);
     margin-right: var(--hs-space-2);

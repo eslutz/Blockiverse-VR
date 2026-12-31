@@ -34,7 +34,7 @@ namespace Blockiverse.WorldGen
             int depth,
             int chunkSize,
             int seed,
-            BlockPosition? spawnPosition = null)
+            BlockPosition? spawnPosition = null, WorldCreationOptions options = default)
         {
             BlockPosition resolvedSpawn = spawnPosition ?? SurvivalSpawnResolver.Resolve(seed, width, height, depth);
             return new WorldGenerationSettings(
@@ -44,7 +44,7 @@ namespace Blockiverse.WorldGen
                 chunkSize,
                 seed,
                 WorldConstants.SeaLevel,
-                resolvedSpawn);
+                resolvedSpawn, options);
         }
 
         public static WorldGenerationSettings CreateDefaultSurvivalLite(int seed = 6401)
@@ -52,13 +52,14 @@ namespace Blockiverse.WorldGen
             return CreateDefaultSurvivalTerrain(seed);
         }
 
-        public WorldGenerationSettings(int width, int height, int depth, int chunkSize, int seed, int groundHeight, BlockPosition? spawnPosition = null)
+        public WorldGenerationSettings(int width, int height, int depth, int chunkSize, int seed, int groundHeight, BlockPosition? spawnPosition = null, WorldCreationOptions options = default)
         {
             if (groundHeight < 0 || groundHeight >= height)
                 throw new ArgumentOutOfRangeException(nameof(groundHeight), "Ground height must leave air above the surface.");
             if (!spawnPosition.HasValue && groundHeight + 1 >= height)
                 throw new ArgumentOutOfRangeException(nameof(groundHeight), "Ground height must leave air above the surface.");
 
+            Options = options;
             Bounds = new WorldBounds(width, height, depth);
             ChunkSize = chunkSize;
             Seed = seed;
@@ -71,6 +72,7 @@ namespace Blockiverse.WorldGen
                 throw new ArgumentOutOfRangeException(nameof(spawnPosition), "Spawn position must be inside the world bounds.");
         }
 
+        public WorldCreationOptions Options { get; }
         public WorldBounds Bounds { get; }
         public int ChunkSize { get; }
         public int Seed { get; }
@@ -95,7 +97,7 @@ namespace Blockiverse.WorldGen
             registry.Get(BlockRegistry.MeadowTurf);
             registry.Get(BlockRegistry.LooseLoam);
 
-            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed) { CreationOptions = settings.Options };
 
             for (int x = 0; x < settings.Bounds.Width; x++)
             {

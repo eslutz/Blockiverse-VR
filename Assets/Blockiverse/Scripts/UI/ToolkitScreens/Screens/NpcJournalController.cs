@@ -66,6 +66,7 @@ namespace Blockiverse.UI
     {
         enum Page { People, Wildlife, Tasks, Memories, Guide }
         Page page;
+        readonly Dictionary<Page, (int Index, bool Bonds, int Connection, Vector2 List, Vector2 Notes)> bookmarks = new();
         int index, focus, nearbyId;
         long observed;
         byte nearbyFlags;
@@ -78,7 +79,8 @@ namespace Blockiverse.UI
         MultiplayerSurvivalSync sync;
         CreativeWorldManager world;
         Button close;
-        VisualElement tabs, options;
+        VisualElement options;
+        ToggleButtonGroup tabs;
         // Styles attached to the rows built at runtime inside bv-npc-list.
         const string PagerClass = "npc-pager";
         const string SearchResultClass = "npc-search-result";
@@ -88,6 +90,7 @@ namespace Blockiverse.UI
         readonly UiRowBuilder rows = new();
         readonly List<(Button, EventCallback<ClickEvent>)> events = new();
         readonly NpcProfile unknown = new();
+        bool StoryEnabled => world == null || world.World?.CreationOptions.StoryEnabled != false;
         NpcProfile Record => sync?.Journal ?? unknown;
         public override string ScreenId => MenuActions.PeopleScreen;
 
@@ -102,7 +105,7 @@ namespace Blockiverse.UI
             meetingStatus = Require<Label>(root, "bv-visit-status", ref found);
             if (meetingText != null) meetingText.enableRichText = false;
             close = Require<Button>(root, "bv-close", ref found);
-            tabs = Require<VisualElement>(root, "bv-npc-tabs", ref found);
+            tabs = Require<ToggleButtonGroup>(root, "bv-npc-tabs", ref found);
             list = Require<ScrollView>(root, "bv-npc-list", ref found);
             notes = Require<ScrollView>(root, "bv-npc-notes", ref found);
             heading = Require<Label>(root, "bv-npc-heading", ref found);
@@ -144,7 +147,8 @@ namespace Blockiverse.UI
         protected override void OnDetach()
         {
             close = null;
-            tabs = options = null;
+            tabs = null;
+            options = null;
             list = notes = null;
             heading = caption = body = reply = null;
             portrait = null;
@@ -220,6 +224,7 @@ namespace Blockiverse.UI
         protected override void OnShown()
         {
             Unbind();
+            bookmarks.Clear();
             // Wildlife and a vanished focus can also open the unpaused People route.
 #if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (MenuController != null && MenuController.ViewingNpcMemories)
@@ -429,6 +434,30 @@ namespace Blockiverse.UI
             return b;
         }
 
+        // Keep selection, search results and scroll offsets while switching
+        // tabs. An explicit search, list choice or link still opens its own entry.
+        void SwitchTab(Page next, int first = 0)
+        {
+            if (page == next) return;
+            bookmarks[page] = (index, connections, connectionPage, list.scrollOffset, notes.scrollOffset);
+            if (!bookmarks.TryGetValue(next, out var saved))
+            {
+                if (next == Page.Guide) OpenGuide();
+                else Select(next, first);
+                return;
+            }
+            Select(next, saved.Index);
+            connections = saved.Bonds;
+            connectionPage = saved.Connection;
+            notes.schedule.Execute(() =>
+            {
+                if (page != next || !IsVisible || index != saved.Index ||
+                    !bookmarks.ContainsKey(next)) return;
+                list.scrollOffset = saved.List;
+                notes.scrollOffset = saved.Notes;
+            });
+        }
+
         void Select(Page next, int entry)
         {
             CancelStory();
@@ -498,10 +527,13 @@ namespace Blockiverse.UI
                 return;
             }
 #endif
-            Choice(tabs, "People", () => Select(Page.People, (int)NpcCatalog.Residents[0]), page == Page.People);
-            Choice(tabs, "Wildlife", () => Select(Page.Wildlife, (int)NpcKind.Tuftback), page == Page.Wildlife);
-            Choice(tabs, "Tasks", () => Select(Page.Tasks, 0), page == Page.Tasks);
-            Choice(tabs, "Guide", OpenGuide, page == Page.Guide);
+            if (!StoryEnabled && page == Page.Tasks) page = Page.People;
+            Choice(tabs, "People", () => SwitchTab(Page.People, (int)NpcCatalog.Residents[0]), page == Page.People);
+            Choice(tabs, "Wildlife", () => SwitchTab(Page.Wildlife, (int)NpcKind.Tuftback), page == Page.Wildlife);
+            if (StoryEnabled) Choice(tabs, "Tasks", () => SwitchTab(Page.Tasks), page == Page.Tasks);
+            Choice(tabs, "Guide", () => SwitchTab(Page.Guide), page == Page.Guide);
+            int tab = page switch { Page.People => 0, Page.Wildlife => 1, Page.Tasks => 2, _ => StoryEnabled ? 3 : 2 };
+            tabs.SetValueWithoutNotify(new ToggleButtonGroupState(1UL << tab, StoryEnabled ? 4 : 3));
             portrait.image = null;
             portrait.style.display = DisplayStyle.None;
             reply.text = line ?? string.Empty;
@@ -592,7 +624,7 @@ namespace Blockiverse.UI
             var sites = world?.Sites;
             bool harbour = sites != null && sites.HasTown(WorldSites.Reedwater);
             string site = NpcWhereabouts.DailySite(kind, world?.WorldTimeClock?.NormalizedTime ?? .25f, harbour,
-                world?.WorldTimeClock?.TotalElapsedTicks ?? 0);
+                world?.WorldTimeClock?.TotalElapsedTicks ?? 0, world?.WorldTimeClock?.Calendar ?? Blockiverse.Voxel.WorldCalendar.Dawn);
             if (sites == null || !sites.TryFind(site, out var feet)) return guide.people[kind.ProfileIndex()].location;
             string name = site switch
             {
@@ -645,8 +677,10 @@ namespace Blockiverse.UI
         void People()
         {
             if (!((NpcKind)index).Named() && !((NpcKind)index).Worker()) index = (int)NpcCatalog.Residents[0];
+            if (!StoryEnabled && !((NpcKind)index).Worker()) index = (int)NpcKind.Lamptender;
             foreach (var person in NpcCatalog.Residents)
             {
+                if (!StoryEnabled) break;
                 int k = (int)person;
                 var bio = guide.people[person.ProfileIndex()];
                 Choice(list, Record.Knows(person) ? bio.name : bio.role,
@@ -669,7 +703,7 @@ namespace Blockiverse.UI
                 {
                     NpcKind.Caretaker => "Look for straw hats and baskets between the village gardens. Caretakers check the planting beds by day and head for the houses at night.",
                     NpcKind.Artisan => "The aprons and rolled sleeves at Glassway belong to the artisans. They move between workbenches and stalls until it’s time to close.",
-                    NpcKind.Salvager => "The crew with the expedition packs watches the ruined yard for Iri. If Kate asks after them, look near the broken chimney.",
+                    NpcKind.Salvager when StoryEnabled => "The crew with the expedition packs watches the ruined yard for Iri. If Kate asks after them, look near the broken chimney.",
                     _ => worker.Description
                 };
                 body.text += "\n\nThese neighbors go about their work. They don’t offer conversations or trades.";
@@ -816,6 +850,8 @@ namespace Blockiverse.UI
                     }
                 }
             }
+            if (Record.AwardPending)
+                text += "\n\nAll stories complete. Collect your Everlight Lantern from Nell.";
             body.text = text;
         }
 

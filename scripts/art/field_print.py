@@ -36,17 +36,18 @@ def text(s, x, y, size=11, font=BODY, color=INK, align="left"):
     draw[align](x, H - y, s)
 
 
-def block(s, x, y, w, size=11, leading=14, font=BODY, color=INK):
+def block(s, x, y, w, size=11, leading=14, font=BODY, color=INK, *, measure_only=False):
     line = ""
     for word in s.split():
         new = (line + " " + word).strip()
         if pdfmetrics.stringWidth(new, font, size) > w:
             assert line, word
-            text(line, x, y, size, font, color)
+            if not measure_only:
+                text(line, x, y, size, font, color)
             line, y = word, y + leading
         else:
             line = new
-    if line:
+    if line and not measure_only:
         text(line, x, y, size, font, color)
     return y + leading
 
@@ -126,3 +127,23 @@ def page_turns(page, total):
     if page < total:
         text("Next", 337, 767, 10, BOLD, DIM)
         link(f"turn{page + 1}", 329, 751, 66, 24)
+
+
+def water_preview(source):
+    """Print the player-facing excerpt from the design rules, separate from live data."""
+    content = (ROOT / "docs/game-design/rulesets" / source).read_text(encoding="utf-8")
+    _, excerpt = content.split("<!-- water-preview -->")
+    excerpt, _ = excerpt.split("<!-- /water-preview -->")
+    sections = excerpt.strip().split("#### ")
+    if len(sections) != 5 or sections[0]:
+        raise ValueError(f"Expected four water preview sections in {source}")
+    text("DESIGN PREVIEW    /    ADDENDUM L", 36, 131, 11, BOLD, BRASS)
+    text("These changes are planned for a future build.", 36, 154, 12, BODY, DIM)
+    for i, section in enumerate(sections[1:]):
+        heading, body = section.strip().split("\n\n", 1)
+        y = 179 + i * 137
+        line(36, y, 576, y)
+        text(f"{i + 1:02}", 36, y + 31, 17, SERIF, BRASS)
+        text(heading, 80, y + 31, 20, TITLE, GREEN)
+        if block(body, 80, y + 55, 490, 12, 16) > y + 137:
+            raise ValueError(f"Preview text too long in {source}: {heading}")

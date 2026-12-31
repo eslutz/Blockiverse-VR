@@ -61,7 +61,7 @@ OUTPUT_PATH="$(cd "$(dirname "$OUTPUT_PATH")" && pwd)/$(basename "$OUTPUT_PATH")
 unity_args=(
   -batchmode
   -nographics
-  -quit
+  -blockiverseExitAfterReload
   -buildTarget Linux64
   -projectPath "$PROJECT_ROOT"
   -executeMethod Blockiverse.Editor.BlockiverseBuildSmoke.BuildLinuxServer

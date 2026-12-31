@@ -33,6 +33,7 @@ namespace Blockiverse.Persistence
 
         static void WriteSlotManifest(WorldSaveInfo info, string destination, string newName)
         {
+            info.Manifest.ProfileScope = ProfileScope(info.Manifest, destination);
             info.Manifest.WorldName = newName;
             info.Manifest.ModifiedAtUtc = DateTime.UtcNow.ToString("o");
             WriteJsonAtomic(Path.Combine(destination, "manifest.json"), info.Manifest, prettyPrint: true);
@@ -86,6 +87,7 @@ namespace Blockiverse.Persistence
                     try
                     {
                         CopySlotContents(sourcePath, staging);
+                        info.Manifest.ProfileScope = Guid.NewGuid().ToString("N");
                         WriteSlotManifest(info, staging, newWorldName);
                         Directory.Move(staging, destinationPath);
                     }
@@ -163,7 +165,8 @@ namespace Blockiverse.Persistence
             public string Path;
             public VxlwManifest Manifest;
             public long WorldTimeTicks;
-            public bool Compatible => Manifest != null && !RequiresFreshWorld(Manifest);
+            public CalendarState Calendar;
+            public bool Compatible => Manifest != null && Calendar.IsValid && !RequiresFreshWorld(Manifest);
         }
 
         public static IReadOnlyList<WorldSaveInfo> EnumerateSaves(string savesRootPath)
@@ -212,7 +215,11 @@ namespace Blockiverse.Persistence
                     }
 
                     VxlwEnvironment environment = LoadEnvironmentState(path);
-                    return new WorldSaveInfo { Path = path, Manifest = manifest, WorldTimeTicks = environment?.WorldTimeTicks ?? 0L };
+                    return new WorldSaveInfo
+                    {
+                        Path = path, Manifest = manifest, WorldTimeTicks = environment?.WorldTimeTicks ?? 0L,
+                        Calendar = environment?.Calendar ?? default
+                    };
                 }
                 catch (Exception exception) when (FileOperationFailed(exception))
                 {

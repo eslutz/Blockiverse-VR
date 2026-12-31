@@ -5,7 +5,7 @@
 
 [Unit]
 Description=Blockiverse dedicated server
-Documentation=https://github.com/eslutz/Blockiverse-VR/blob/main/docs/server/README.md
+Documentation=https://github.com/eslutz/Blockiverse-VR/blob/main/docs/engineering/server/README.md
 After=network-online.target
 Wants=network-online.target
 

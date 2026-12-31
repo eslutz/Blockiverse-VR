@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Render `docs/audio/audio-asset-manifest.md` from the build manifest.
+"""Render `docs/content/audio/audio-asset-manifest.md` from the build manifest.
 
     python3 scripts/audio/make-audio-docs.py
 
 Generated rather than hand-maintained so the published provenance table cannot
-drift from what the build actually produces. Ruleset §7 requires every committed
+drift from what the build actually produces. Ruleset Â§7 requires every committed
 cue to have a row here naming its source and license; a cue without one fails
 `validate-audio-assets.py`.
 """
@@ -16,23 +16,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MANIFEST = os.path.join(HERE, "audio-manifest.json")
 AUDIO_DIR = os.path.join(ROOT, "Assets/Blockiverse/Audio")
-OUT = os.path.join(ROOT, "docs/audio/audio-asset-manifest.md")
+OUT = os.path.join(ROOT, "docs/content/audio/audio-asset-manifest.md")
 
 # Cues the generators own independently of the third-party build.
 GENERATED_ROWS = [
-    ("music_menu", "Title and pause menus", "Original — `scripts/audio/generate-audio.py`"),
-    ("music_day", "Daytime music bed", "Original — `scripts/audio/generate-audio.py`"),
-    ("music_night", "Nighttime music bed", "Original — `scripts/audio/generate-audio.py`"),
-    ("music_cave", "Underground music bed", "Original — `scripts/audio/generate-audio.py`"),
-    ("bandage", "A field bandage is applied", "Original — `scripts/audio/generate-audio.py`"),
-    ("waterfall_loop", "Freshwater or brine cascading onto an exposed surface", "Original — spatial wash in `generate-cascades.py`"),
-    ("emberfall_loop", "Falling Emberflow landing nearby", "Original — viscous bubbles and hiss in `generate-cascades.py`"),
-    ("quench", "Freshwater cools nearby Emberflow", "Original — steam and bubbles in `environment_score.py`"),
-    ("snow_wind_loop", "Snowfall and blizzards", "Original — gusts and ice grains in `environment_score.py`"),
+    ("music_menu", "Title and pause menus", "Original â€” `scripts/audio/generate-audio.py`"),
+    ("music_day", "Daytime music bed", "Original â€” `scripts/audio/generate-audio.py`"),
+    ("music_night", "Nighttime music bed", "Original â€” `scripts/audio/generate-audio.py`"),
+    ("music_cave", "Underground music bed", "Original â€” `scripts/audio/generate-audio.py`"),
+    ("bandage", "A field bandage is applied", "Original â€” `scripts/audio/generate-audio.py`"),
+    ("waterfall_loop", "Freshwater or brine cascading onto an exposed surface", "Original â€” spatial wash in `generate-cascades.py`"),
+    ("emberfall_loop", "Falling Emberflow landing nearby", "Original â€” viscous bubbles and hiss in `generate-cascades.py`"),
+    ("quench", "Freshwater cools nearby Emberflow", "Original â€” steam and bubbles in `environment_score.py`"),
+    ("snow_wind_loop", "Snowfall and blizzards", "Original â€” gusts and ice grains in `environment_score.py`"),
     ("classic_block_break", "Block break, Classic Block Sounds enabled",
-     "Original — `scripts/audio/generate-audio.py`"),
+     "Original â€” `scripts/audio/generate-audio.py`"),
     ("classic_block_place", "Block place, Classic Block Sounds enabled",
-     "Original — `scripts/audio/generate-audio.py`"),
+     "Original â€” `scripts/audio/generate-audio.py`"),
 ]
 
 # Human-readable grouping for the cue table.
@@ -56,7 +56,7 @@ GROUPS = [
 def clip_info(cue):
     path = os.path.join(AUDIO_DIR, f"{cue}.wav")
     if not os.path.exists(path):
-        return "—", "—"
+        return "â€”", "â€”"
     with wave.open(path, "rb") as handle:
         seconds = handle.getnframes() / handle.getframerate()
         channels = "stereo" if handle.getnchannels() == 2 else "mono"
@@ -77,19 +77,19 @@ def main():
         "# Audio Asset Manifest",
         "",
         (
-            "**Generated file — do not edit by hand.** Regenerate with "
+            "**Generated file â€” do not edit by hand.** Regenerate with "
             "`python3 scripts/audio/make-audio-docs.py`."
         ),
         "",
         (
             "Every sound in Blockiverse VR, what triggers it, where it came from, and under what "
             "license. This is the provenance record required by "
-            "[`voxel_audio_vfx_ruleset.md`](../rulesets/voxel_audio_vfx_ruleset.md) §7 — a committed "
+            "[`voxel_audio_vfx_ruleset.md`](../rulesets/voxel_audio_vfx_ruleset.md) Â§7 â€” a committed "
             "cue with no row here fails `scripts/audio/validate-audio-assets.py`."
         ),
         "",
         (
-            "Music, classic block cues, the bandage, the snow gusts, the quench hiss, falling liquids and the Field Journal interactions "
+            "Music, classic block cues, the bandage, the snow gusts, the quench hiss, falling liquids, Field Journal interactions and incidental village calls "
             "are project originals under the [repository license](../../LICENSE.md). "
             "Apart from the fire recordings below, other cues are edited from licensed third-party "
             "recordings by `scripts/audio/build-audio-assets.py`, driven by "
@@ -114,14 +114,14 @@ def main():
             f"{'Required' if terms['attribution_required'] else 'Not required'} |"
         )
     lines += [
-        "| Blockiverse VR (original) | All Rights Reserved | — | — | — |",
+        "| Blockiverse VR (original) | All Rights Reserved | â€” | â€” | â€” |",
         "",
         "### License restrictions",
         "",
     ]
     for key in sorted(licenses):
         terms = licenses[key]
-        lines.append(f"- **{terms['name']}** — {terms['restrictions']}")
+        lines.append(f"- **{terms['name']}** â€” {terms['restrictions']}")
     lines += [
         "",
         (
@@ -175,6 +175,50 @@ def main():
     for cue, (variant, key, trigger) in JOURNAL.items():
         length, channels = clip_info(cue)
         lines.append(f"| `{cue}` | {trigger} | `{variant}/{key}` | {length} | {channels} |")
+    with open(os.path.join(AUDIO_DIR, "Resources", "VillageCalls.json"), encoding="utf-8") as handle:
+        village = json.load(handle)
+    with open(os.path.join(os.path.dirname(__file__), "village-calls-sources.json"), encoding="utf-8") as handle:
+        credits = json.load(handle)
+
+    lines += [
+        "",
+        "## Village voices and wildlife",
+        "",
+        "[CC0 recordings and original work](../../scripts/audio/village-calls-sources.json). "
+        "See [cast, timing and audition](ambient-calls.md). "
+        "All clips use mono 24 kHz PCM. The last digit is the take number.",
+        "",
+        "| File under `Resources/VillageCalls` | Trigger | Seconds | Source |",
+        "|---|---|---:|---|",
+    ]
+    for row in village["rows"]:
+        root = row["key"].rsplit("_", 1)[0]
+        if root == "flap":
+            role = "Bird wing stroke"
+        elif root == "terrapin_huff":
+            role = "Terrapin on land"
+        elif root == "reedwing":
+            role = "Reedwing flight"
+        elif root in ("gloam_snail", "ribbonfin", "glass_minnow", "siltback_terrapin",
+                      "saltfan_shrimp", "duskfin", "kelpback_ray"):
+            role = root.replace("_", " ").title() + " · water movement"
+        elif root[-1].isdigit():
+            name, profile = root.rsplit("_", 1)
+            role = f"Human {name}, voice {profile} (on hold)"
+        else:
+            role = root.replace("_", " ").title() + " activity"
+        seconds = row["samples"] / village["rate"]
+        source = credits[row["key"] + ".wav"]
+        author = source["author"].replace("|", "&#124;")
+        label = source["title"] if root.startswith("greet_") else author
+        if source.get("performance"):
+            role = root.title() + " · " + source["performance"]
+        credit = f"[{label}]({source['url']}) · [{source['license']}]({source['license_url']})"
+        for layer in source.get("layers", []):
+            artist = layer["author"].replace("|", "&#124;")
+            credit += f" + [{artist}]({layer['url']}) · [{layer['license']}]({layer['license_url']})"
+        lines.append(f"| `{row['key']}.wav` | {role} | {seconds:.3f} | {credit} |")
+
     lines += ["", "## Licensed effects", ""]
 
     lines += [
@@ -256,7 +300,10 @@ def main():
         "# 6. Field Journal synthesis only. Tested with NumPy 2.5.5 in an isolated environment.",
         "python3 scripts/audio/generate-journal.py",
         "python3 scripts/audio/generate-journal.py --check",
-        "# 7. Validate all committed WAVs without NumPy and refresh the provenance table.",
+        "# 7. Village and wildlife synthesis only. Standard Python, no external inputs.",
+        "python3 scripts/audio/ambient_calls.py --bake",
+        "python3 scripts/audio/ambient_calls.py --check",
+        "# 8. Validate all committed WAVs without NumPy and refresh the provenance table.",
         "python3 scripts/audio/validate-audio-assets.py",
         "python3 scripts/audio/make-audio-docs.py",
         "```",

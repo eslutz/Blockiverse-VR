@@ -43,6 +43,7 @@ namespace Blockiverse.Gameplay
         // Environment sync values received before the services existed (message-ordering safety net).
         WeatherSyncState? pendingWeatherSync;
         long? pendingWorldTimeTicks;
+        CalendarState? pendingCalendar;
         // Per-block container contents (structure loot crates). Built from generation loot, then
         // overridden by any saved contents on load.
         ContainerInventoryStore containerStore;
@@ -258,7 +259,12 @@ namespace Blockiverse.Gameplay
                 pendingWorldTimeTicks = totalElapsedTicks;
                 return;
             }
-            worldTimeClock.RestoreElapsedTicks(totalElapsedTicks);
+            if (pendingCalendar is CalendarState calendar)
+            {
+                worldTimeClock.RestoreCalendar(calendar, totalElapsedTicks);
+                pendingCalendar = null;
+            }
+            else worldTimeClock.RestoreElapsedTicks(totalElapsedTicks);
 
             // When the clock is restored AFTER the fluid sim was configured (save load applies
             // the world first, then restores time), resume the sim from the restored tick — the
@@ -271,7 +277,7 @@ namespace Blockiverse.Gameplay
         // ── World-simulation persistence ─────────────────────────────────────
 
         // Fills the world-owned portion of the save extras: the full weather-machine position
-        // plus the vegetation/farming simulation queues. Player state and stations belong to
+        // plus the vegetation queues. Player state and stations belong to
         // other components and are appended by the caller.
         public void FillSaveExtras(WorldSaveExtras extras)
         {
@@ -279,6 +285,8 @@ namespace Blockiverse.Gameplay
                 throw new ArgumentNullException(nameof(extras));
 
             WeatherSyncState weather = GetWeatherSyncState();
+            extras.Calendar = worldTimeClock != null ? worldTimeClock.CaptureCalendar() : new CalendarState
+                { Kind = World?.Calendar ?? WorldCalendar.Dawn };
             extras.WeatherTicksInState = weather.Ticks;
             extras.WeatherRngState = weather.RngState;
 
@@ -315,32 +323,23 @@ namespace Blockiverse.Gameplay
                 }
                 extras.WildRegrowth = wildOut.ToArray();
             }
-
-            if (farmingService != null)
-            {
-                IReadOnlyList<(BlockPosition position, int accumulatedTicks)> regrowth =
-                    farmingService.ExportBerrybushRegrowth();
-                var regrowthOut = new VxlwBerrybushRegrowth[regrowth.Count];
-                for (int i = 0; i < regrowth.Count; i++)
-                {
-                    (BlockPosition position, int accumulatedTicks) = regrowth[i];
-                    regrowthOut[i] = new VxlwBerrybushRegrowth
-                    {
-                        X = position.X, Y = position.Y, Z = position.Z,
-                        AccumulatedTicks = accumulatedTicks
-                    };
-                }
-                extras.BerrybushRegrowth = regrowthOut;
-            }
         }
 
         // Restores the world-owned simulation state from a loaded save: weather machine position
-        // (state + ticks + RNG) and the vegetation/farming queues. Call after the world has been
+        // (state + ticks + RNG) and the vegetation queues. Call after the world has been
         // initialized and saved block deltas applied — the queues validate against world blocks.
         public void RestoreSimulationState(WorldSaveData data)
         {
             if (data == null)
                 throw new ArgumentNullException(nameof(data));
+            if (!data.Calendar.IsValid) throw new ArgumentException("Invalid calendar.", nameof(data));
+            pendingCalendar = data.Calendar;
+            if (World != null)
+            {
+                World.Calendar = data.Calendar.Kind;
+                World.Difficulty = Enum.TryParse(data.Difficulty, true, out WorldDifficulty difficulty) &&
+                    Enum.IsDefined(typeof(WorldDifficulty), difficulty) ? difficulty : WorldDifficulty.Normal;
+            }
 
             WeatherState weatherState = WeatherState.Clear;
             if (!string.IsNullOrEmpty(data.WeatherState))
@@ -375,14 +374,6 @@ namespace Blockiverse.Gameplay
                     }
                     vegetationService.RestoreWildRegrowth(markers);
                 }
-            }
-
-            if (farmingService != null && data.BerrybushRegrowth != null)
-            {
-                var regrowth = new List<(BlockPosition, int)>(data.BerrybushRegrowth.Length);
-                foreach (VxlwBerrybushRegrowth entry in data.BerrybushRegrowth)
-                    regrowth.Add((new BlockPosition(entry.X, entry.Y, entry.Z), entry.AccumulatedTicks));
-                farmingService.RestoreBerrybushRegrowth(regrowth);
             }
         }
 
@@ -563,7 +554,7 @@ namespace Blockiverse.Gameplay
             // cleared at the top of this method and fall back to the temperate default.
             if (settings != null && World != null && GenerationPreset != CreativeWorldGenerationPreset.FlatCreative)
             {
-                biomeResolver = new SurvivalBiomeResolver(settings.Seed, World.Bounds.Height);
+                biomeResolver = new SurvivalBiomeResolver(settings.Seed, World.Bounds.Height, settings.SpawnPosition, World.CreationOptions.Biome);
                 // The seed rides along because Windbranch bends downwind and the wind is
                 // seed-derived: a sapling maturing on a highland ridge has to bend the same way as
                 // the wild trees generated around it.
@@ -582,10 +573,15 @@ namespace Blockiverse.Gameplay
             }
 
             worldTimeClock.ResetForWorld(pendingWorldTimeTicks ?? 0L);
+            if (pendingWorldTimeTicks.HasValue && pendingCalendar.HasValue)
+                worldTimeClock.RestoreCalendar(pendingCalendar.Value, pendingWorldTimeTicks.Value);
+            pendingCalendar = null;
             pendingWorldTimeTicks = null;
+            World.Calendar = worldTimeClock.Calendar;
 
             fluidFlowService = new FluidFlowService();
-            fluidFlowService.Configure(World, settings != null ? settings.Seed : World.Seed, CurrentWorldTick);
+            int flowCapacity = frontier == null ? 0 : FrontierStreamer.ViewColumns * World.ChunkSize;
+            fluidFlowService.Configure(World, settings != null ? settings.Seed : World.Seed, CurrentWorldTick, flowCapacity);
         }
 
         void OnBlockChanged(BlockChange change)
@@ -602,6 +598,9 @@ namespace Blockiverse.Gameplay
             // Unity's != null, not ?.: a sync destroyed with its session must not be called.
             if (!World.Bounds.Contains(change.Position) && authoritySync != null)
                 authoritySync.BroadcastFrontierChange(change);
+            else if (authoritySync != null && change.PreviousBlock == change.NewBlock &&
+                (change.NewBlock == BlockRegistry.Lantern || change.NewBlock == BlockRegistry.Fireplace))
+                authoritySync.BroadcastLanternState(change);
 
             BlockId b = change.NewBlock;
 
@@ -614,7 +613,7 @@ namespace Blockiverse.Gameplay
             // Only a crop NEWLY appearing at a position re-anchors growth (planting/replanting).
             // A crop→crop change is FarmingService's own stage advance; re-anchoring there would
             // reset the interval anchor and silently skip the next growth roll after each advance.
-            if (FarmingService.IsCropBlock(b) && !FarmingService.IsCropBlock(change.PreviousBlock))
+            if (FarmingService.IsCropBlock(b) && (!FarmingService.IsCropBlock(change.PreviousBlock) || b == BlockRegistry.Berrybush))
                 farmingService?.TrackCrop(change.Position);
 
             // Keep the leaf-decay candidate set current: newly placed Leafmoss must be checked,
@@ -624,14 +623,9 @@ namespace Blockiverse.Gameplay
             if (VegetationService.IsLeafSupportBlock(change.PreviousBlock) && !VegetationService.IsLeafSupportBlock(b))
                 vegetationService?.MarkLeafDecayCandidates(World, change.Position);
 
-            // Harvesting a berrybush (cleared to air) queues it to regrow after two game days (§3).
-            // Berrybush is owned by FarmingService (it replants a fresh stage-0 bush and tracks its
-            // growth); the wild-regrowth queue below handles the other wild plants so the two paths
-            // never both fire for the same block.
-            if (b == BlockRegistry.Air && FarmingService.IsBerrybushStage(change.PreviousBlock))
-                farmingService?.OnBlockHarvested(change.PreviousBlock, change.Position);
-            else if (b == BlockRegistry.Air && IsWildRegrowthPlant(change.PreviousBlock))
-                vegetationService?.MarkWildHarvest(change.PreviousBlock, change.Position, CurrentWorldTick);
+            // Picking returns a bush to S0. Removing the entire plant clears it permanently.
+            if (b == BlockRegistry.Air && IsWildRegrowthPlant(change.PreviousBlock))
+                vegetationService?.MarkWildHarvest(change.PreviousBlock, change.Position, CurrentWorldTick, World.Calendar);
 
             // A container block that is removed (broken, or replaced by a loaded save delta): deposit
             // its contents into the active player inventory (best effort) then drop the store entry so
@@ -647,10 +641,39 @@ namespace Blockiverse.Gameplay
                     TryLootContainerInto(change.Position, lootDestination);
                 containerStore.Remove(change.Position);
             }
+            if (b == BlockRegistry.Air && !ReplayingRecordedChanges && !FluidBlocks.IsFluid(change.PreviousBlock))
+                SettleFinds(change.Position);
+        }
+
+        // Replay the same support edit on every base-world replica. Frontier
+        // changes come from the host, including both endpoints of the fall.
+        Action<BlockPosition> settleAfterCommit;
+        void SettleFinds(BlockPosition hole)
+        {
+            if (!World.Bounds.Contains(hole) && authoritySync != null && !authoritySync.CurrentBoundary.CanCommitMutations)
+                return;
+            var top = new BlockPosition(hole.X, hole.Y + 1, hole.Z);
+            if (!World.Contains(top)) return;
+            BlockId id = World.GetBlock(top);
+            if (!BlockPlacement.IsGroundFind(id)) return;
+            if (!World.Bounds.Contains(hole) && authoritySync != null &&
+                authoritySync.DeferFrontierFall(hole, settleAfterCommit ??= SettleFinds))
+                return;
+
+            var landing = hole;
+            while (landing.Y > 0)
+            {
+                var below = new BlockPosition(hole.X, landing.Y - 1, hole.Z);
+                if (World.GetBlock(below) != BlockRegistry.Air) break;
+                landing = below;
+            }
+            int state = World.GetBlockState(top);
+            World.SetBlock(landing, id, true, state);
+            World.SetBlock(top, BlockRegistry.Air);
         }
 
         // Wild (non-cultivated) plants that the vegetation service restores after a regrow delay.
-        // Berrybush is intentionally excluded — FarmingService owns its regrowth.
+        // Berry progress is tracked in the voxel state.
         static bool IsWildRegrowthPlant(BlockId block) =>
             block == BlockRegistry.GrainStalk || block == BlockRegistry.Reedgrass || block == BlockRegistry.Thornbrush;
 
@@ -721,6 +744,12 @@ namespace Blockiverse.Gameplay
             set => suppressContainerAutoLoot = value;
         }
 
+        // Set while a save or join snapshot writes its recorded cells. Those cells already hold
+        // both ends of every fall, so settling again would drop a find that was since collected.
+        // Kept apart from auto-loot: a host suppresses loot for a live container harvest too, and
+        // the find above that container must still fall as it does on every guest.
+        public bool ReplayingRecordedChanges { get; set; }
+
         // Moves all contents from the container at a position into the target inventory. Returns true
         // when the container was fully emptied. Safe to call on a position with no container. Used by
         // the break-to-loot path. Open storage views use the host's ContainerStore.
@@ -777,40 +806,42 @@ namespace Blockiverse.Gameplay
             }
         }
 
+        static readonly Unity.Profiling.ProfilerMarker TickMarker = new("Blockiverse.World.Tick");
+        static readonly Unity.Profiling.ProfilerMarker CropGrowthMarker = new("Blockiverse.World.CropGrowth");
+        static readonly Unity.Profiling.ProfilerMarker LeafDecayMarker = new("Blockiverse.World.LeafDecay");
+        Func<BlockPosition, int> cropLightReader;
+
         void OnWorldTick(int ticks)
         {
+            using var sample = TickMarker.Auto();
             weatherService?.Tick(ticks);
             if (World != null)
             {
                 // A client mirrors the host's frontier instead of simulating it (ADR 0013).
                 World.SimulatesFrontier = authoritySync == null || authoritySync.CurrentBoundary.CanCommitMutations;
-                vegetationService?.TickLeafDecay(World, ticks);
-                vegetationService?.TickSapling(World, ticks);
-                vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
-                farmingService?.TickGrowth(World, CurrentWorldTick, ResolveCropGrowthConditions);
-                farmingService?.TickRegrowth(World, ticks);
-                fluidFlowService?.Tick(World, CurrentWorldTick);
-
-                // World-sim mutations only mark chunks dirty; repaint them here so growth and
-                // flow are visible without waiting for a player edit to trigger a rebuild.
-                Presentation?.RebuildDirty();
+                Presentation?.SetSimulating(true);
+                try
+                {
+                    using (LeafDecayMarker.Auto()) vegetationService?.TickLeafDecay(World, ticks);
+                    vegetationService?.TickSapling(World, ticks);
+                    vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
+                    using (CropGrowthMarker.Auto())
+                        farmingService?.TickGrowth(World, CurrentWorldTick, cropLightReader ??= CropLightAt);
+                    fluidFlowService?.Tick(World, CurrentWorldTick);
+                }
+                finally { Presentation?.SetSimulating(false); }
+                // These changes only mark chunks. The renderer draws them from its own frame update.
             }
         }
 
-        CropGrowthConditions ResolveCropGrowthConditions(BlockPosition cropPosition)
+        // Sunlight alone grows crops. Every peer runs growth in lockstep, but only the host burns
+        // lanterns and hearths, so a lamp's lit state reaches guests late and must never feed this.
+        public int CropLightAt(BlockPosition cropPosition)
         {
-            if (World == null)
-                return CropGrowthConditions.Favorable;
-
             BlockRegistry registry = Registry ?? BlockRegistry.Default;
-            float sampledLight = VoxelLightSampler.SampleAirLight(World, registry, cropPosition, skyLight: SkyLight,
-                simulation: true);
-            int lightLevel = Mathf.RoundToInt(Mathf.Clamp01(sampledLight) * 15.0f);
-
-            var soilPosition = new BlockPosition(cropPosition.X, cropPosition.Y - 1, cropPosition.Z);
-            bool soilMoist = World.Contains(soilPosition) &&
-                             FarmingService.HasFreshwaterNearby(World, soilPosition);
-            return new CropGrowthConditions(lightLevel, soilMoist);
+            float sky = VoxelLightSampler.SampleSkyExposure(World, registry, cropPosition,
+                skyLight: SkyLight, simulation: true);
+            return Mathf.RoundToInt(Mathf.Clamp01(sky) * LightSources.GameplayMax);
         }
 
         void OnDestroy()

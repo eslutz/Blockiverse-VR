@@ -43,7 +43,7 @@ MOVED = {
     # Clara and Della declining a three-way outing in NpcCourtship.
     "AllThreeReady": ("SpecialOuting", r"NpcLines\.AllThreeReady\b"),
     # The garden walk's thanks, said by the pair when the quest is handed in.
-    "Thanks.Lanterns": ("Quest", r"NpcResult\.Yes\(Thanks\(quest\), true\)"),
+    "Thanks.Lanterns": ("Quest", r"NpcResult\.Yes\(Thanks\(quest\), true(?:\)|,)"),
 }
 # Members that only one resident ever says, whatever their switch arms read.
 SPOKEN_BY = {"KateChallenge": ("Kate",), "ExpeditionStart": ("Kate",)}

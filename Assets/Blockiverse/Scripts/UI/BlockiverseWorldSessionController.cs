@@ -131,7 +131,22 @@ namespace Blockiverse.UI
             ResolveReferences();
             Wire();
             RefreshSaveList();
+            if (menuController != null && menuController.IsActiveScreen(MenuActions.TitleScreen))
+                SetTitleBackdropTime();
             ApplyTitleMenuPose();
+        }
+
+        // Set the title mini-world once. A pose refresh must never touch time.
+        // ResetForWorld reinstates dawn, then an existing world's saved calendar
+        // overrides that phase. Neither path inherits this temporary offset.
+        void SetTitleBackdropTime()
+        {
+            if (worldManager == null || HasActiveSession || menuController == null ||
+                menuController.IsMultiplayerSessionLive || worldManager.WorldTimeClock == null)
+                return;
+
+            const float noon = .25f;
+            worldManager.WorldTimeClock.SetNormalizedTime(noon);
         }
 
         // Title-state menus are fixtures of the mini-world: pinned at a spawn-relative pose that
@@ -291,6 +306,7 @@ namespace Blockiverse.UI
                 try
                 {
                     worldManager.InitializeDefaultWorld();
+                    SetTitleBackdropTime();
                 }
                 catch (Exception exception)
                 {
@@ -379,11 +395,14 @@ namespace Blockiverse.UI
             // not once per frame.
             lastSaveTime = Time.unscaledTime;
 
+            string stage = "capture";
             try
             {
                 WorldSaveService.WorldSaveSnapshot snapshot = CaptureCurrentWorldSaveSnapshot(respawnDeadPlayer);
+                stage = "save";
                 new WorldSaveService().Save(snapshot);
 
+                stage = "refresh";
                 RefreshSaveList();
                 return true;
             }
@@ -391,7 +410,8 @@ namespace Blockiverse.UI
             {
                 BlockiverseLog.Error(
                     BlockiverseLogCategory.Persistence,
-                    $"Failed to save world session name={currentWorldName} exception={exception.GetType().Name}",
+                    $"Failed to save world session name={currentWorldName} exception={exception.GetType().Name} " +
+                    $"stage={WorldSaveService.FailureStage(exception) ?? stage} hresult=0x{exception.HResult:X8}",
                     context: this);
                 return false;
             }
@@ -529,6 +549,7 @@ namespace Blockiverse.UI
 
             if (survivalSync != null)
             {
+                extras.ProfileScope = survivalSync.WorldProfileScope;
                 extras.Population = survivalSync.ExportPopulation();
                 extras.GroundItems = survivalSync.ExportGroundItems();
                 extras.Stations = WorldSaveStateMapper.ToSavedStations(survivalSync.ExportStationStates());
@@ -571,7 +592,7 @@ namespace Blockiverse.UI
                 GeneratedCreativeWorld generated = WorldSaveGeneration.GenerateNewWorld(
                     config.WorldPreset,
                     config.Seed,
-                    config.WorldSize);
+                    config.WorldSize, config.Options);
 
                 EnterGeneratedNewWorld(config, generated, deferRendererRebuild);
             }
@@ -596,11 +617,12 @@ namespace Blockiverse.UI
             string textures = config.TextureSet;
             string size = config.WorldSize;
             ulong seed = config.Seed;
+            var options = config.Options;
             string root = SavesRoot;
             bool entered = false;
             yield return transition.Run(autoSaveTask, token =>
             {
-                var generated = WorldSaveGeneration.GenerateNewWorld(preset, seed, size);
+                var generated = WorldSaveGeneration.GenerateNewWorld(preset, seed, size, options);
                 token.ThrowIfCancellationRequested();
                 return (generated, slot: WorldSaveSlotService.AllocateSavePath(root, name));
             }, prepared =>
@@ -643,6 +665,7 @@ namespace Blockiverse.UI
                 chunkAuthoritySync,
                 deferInitialRendererRebuild: deferRendererRebuild);
             worldManager.SetGameMode(CreativeWorldManager.ParseGameMode(gameMode));
+            worldManager.WorldTimeClock?.SetNormalizedTime(generated.Settings.Options.InitialPhase);
             if (survivalSync != null)
                 survivalSync.ResetForNewWorld();
             if (vitalsRuntime != null)
@@ -698,7 +721,7 @@ namespace Blockiverse.UI
                 info.Manifest.Seed.ToString(CultureInfo.InvariantCulture),
                 info.Manifest.GameMode,
                 info.Manifest.Difficulty,
-                dayCount: (int)Math.Min(int.MaxValue - 1L, info.WorldTimeTicks / SimulationTime.TicksPerDay) + 1,
+                dayCount: (int)Math.Min(int.MaxValue - 1L, info.WorldTimeTicks / SimulationTime.DayTicks(info.Calendar.Kind)) + 1,
                 lastPlayedUtc: ParseUtc(info.Manifest.ModifiedAtUtc),
                 createdUtc: ParseUtc(info.Manifest.CreatedAtUtc),
                 slotId: Path.GetFileName(info.Path), requiresNewWorld: !info.Compatible);
@@ -1046,6 +1069,7 @@ namespace Blockiverse.UI
             // weather + simulation queues, world time, game mode, container contents,
             // station contents, then the inventory.
             worldManager.SuppressContainerAutoLoot = true;
+            worldManager.ReplayingRecordedChanges = true;
             try
             {
                 result.ApplyTo(worldManager.World, preserveLoadedBlockChanges: true);
@@ -1064,6 +1088,7 @@ namespace Blockiverse.UI
             finally
             {
                 worldManager.SuppressContainerAutoLoot = false;
+                worldManager.ReplayingRecordedChanges = false;
             }
 
             if (!deferRendererRebuild)
@@ -1112,6 +1137,7 @@ namespace Blockiverse.UI
             if (survivalSync == null)
                 return;
 
+            survivalSync.RestoreWorldProfile(data.ProfileScope);
             Inventory loaded = result.CreateInventory();
             int selectedHotbarSlot = data.PlayerInventory != null ? data.PlayerInventory.SelectedHotbarSlotIndex : 0;
             survivalSync.RestoreLocalInventory(loaded, selectedHotbarSlot);

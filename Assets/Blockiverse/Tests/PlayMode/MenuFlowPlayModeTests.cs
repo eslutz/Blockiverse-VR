@@ -10,6 +10,7 @@ using Blockiverse.Networking;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace Blockiverse.Tests.PlayMode
 {
@@ -314,8 +315,17 @@ namespace Blockiverse.Tests.PlayMode
         {
             Assert.That(menu.IsActiveScreen(MenuActions.TitleScreen), Is.True);
 
-            // 1. Create a world first so there's something to load
+            var clock = UnityEngine.Object.FindAnyObjectByType<WorldTimeClock>();
+            Assert.That(WorldTimeClock.ClockMinutes(clock.NormalizedTime), Is.EqualTo(12 * 60));
+
+            // 1. A fresh world defaults to 09:00. Leave it at midnight so a leaked
+            // title offset is also distinguishable from a fresh start on reload.
             yield return Flow_Title_NewWorld_Gameplay();
+            Assert.That(WorldTimeClock.ClockMinutes(clock.NormalizedTime), Is.InRange(9 * 60, 9 * 60 + 7));
+            string path = session.CurrentSavePath;
+            Assert.That(path, Is.Not.Null.And.Not.Empty);
+            clock.SetNormalizedTime(.75f);
+            clock.SetTimeScale(0f);
             InvokeHandleAction(MenuActions.PauseReturnToTitle);
             yield return null;
             InvokeHandleAction(MenuActions.ConfirmAccept); // Confirm quit
@@ -329,11 +339,28 @@ namespace Blockiverse.Tests.PlayMode
             }
             Assert.That(menu.IsActiveScreen(MenuActions.TitleScreen), Is.True);
 
+            Assert.That(WorldTimeClock.ClockMinutes(clock.NormalizedTime), Is.EqualTo(12 * 60));
+
             // 2. Title -> Load World
             InvokeHandleAction(MenuActions.TitleLoadWorld);
             yield return null;
             Assert.That(menu.IsActiveScreen(MenuActions.LoadWorldScreen), Is.True);
 
+            // Load World retains the player's last selection when the list
+            // refreshes. Pick this test's slot even if an older one is selected.
+            string slot = System.IO.Path.GetFileName(path);
+            var saved = WorldSaveService.TryReadSaveInfo(path);
+            Assert.That(saved, Is.Not.Null);
+            Assert.That(saved.Calendar.Phase, Is.EqualTo(.75f).Within(.0001f));
+            Assert.That(saved.Calendar.Scale, Is.Zero);
+            var picker = UnityEngine.Object.FindAnyObjectByType<LoadWorldScreenController>();
+            foreach (WorldSaveSummary row in picker.Root.Q<ListView>("bv-save-list").itemsSource)
+                if (row.SlotId == slot)
+                {
+                    picker.SelectSave(row);
+                    break;
+                }
+            Assert.That(menu.PendingLoadSave?.SlotId, Is.EqualTo(slot));
             InvokeHandleAction(MenuActions.LoadWorldLoad);
             float timeout = Time.realtimeSinceStartup + 10f;
             while (!menu.IsActiveScreen(MenuActions.GameplayHudScreen) && Time.realtimeSinceStartup < timeout)
@@ -342,6 +369,9 @@ namespace Blockiverse.Tests.PlayMode
             }
 
             Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
+            Assert.That(System.IO.Path.GetFullPath(session.CurrentSavePath), Is.EqualTo(System.IO.Path.GetFullPath(path)));
+            Assert.That(clock.NormalizedTime, Is.EqualTo(.75f).Within(.0001f));
+            Assert.That(clock.TimeScale, Is.Zero);
         }
 
         [UnityTest]

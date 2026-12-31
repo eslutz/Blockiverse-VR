@@ -19,7 +19,11 @@ namespace Blockiverse.Tests.EditMode
             // 82 before the vegetation pass, plus three weather deposits and the 13 additions of ruleset §4. A bare count is a
             // weak assertion on its own — it catches "a block vanished" but says nothing about
             // WHICH — so the named checks below carry the real contract.
-            Assert.That(registry.All.Count, Is.EqualTo(111));
+            Assert.That(registry.All.Count, Is.EqualTo(118));
+            Assert.That(registry.Get(BlockRegistry.Fireplace).CanonicalId, Is.EqualTo("fireplace"));
+            Assert.That(registry.Get(BlockRegistry.Chimney).CanonicalId, Is.EqualTo("chimney"));
+            Assert.That(registry.Get(BlockRegistry.Lantern).CanonicalId, Is.EqualTo("lantern"));
+            Assert.That(registry.Get(BlockRegistry.EverlightLantern).CanonicalId, Is.EqualTo("everlight_lantern"));
             Assert.That(registry.Get(BlockRegistry.MirrorPane).Category, Is.EqualTo(BlockCategory.Crafted));
             Assert.That(registry.Get(BlockRegistry.Air).Category, Is.EqualTo(BlockCategory.Air));
             Assert.That(registry.Get(BlockRegistry.MeadowTurf).Category, Is.EqualTo(BlockCategory.Terrain));

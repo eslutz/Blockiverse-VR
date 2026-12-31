@@ -70,10 +70,11 @@ namespace Blockiverse.VR
                 return;
 
             InputSuspended = true;
-            CancelPendingTeleport();
-            // A controller can disappear while the session is suspended. Its
-            // untracked zeroes must never count as a physical release.
-            leftNeedsRelease = rightNeedsRelease = true;
+            SetEquipPointers(false);
+            lostAt = -1;
+#if UNITY_EDITOR || DEBUG
+            TracePointerState();
+#endif
             leftControllerHaptics?.StopActiveImpulse();
             rightControllerHaptics?.StopActiveImpulse();
             ResetControllerState();
@@ -128,7 +129,7 @@ namespace Blockiverse.VR
         public bool TryReadUiPress(BlockiverseControllerRole hand, out bool held)
         {
             held = false;
-            if (!isActiveAndEnabled || !CanUseHand(hand) ||
+            if (!isActiveAndEnabled || !CanPoint(hand) ||
                 !TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.UiPress, out var action) ||
                 !action.enabled) return false;
             held = action.IsPressed();

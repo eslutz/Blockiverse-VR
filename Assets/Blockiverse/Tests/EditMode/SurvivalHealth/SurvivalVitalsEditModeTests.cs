@@ -32,12 +32,116 @@ namespace Blockiverse.Tests.EditMode.SurvivalHealth
             var normal = new SurvivalVitals();
             var hard = new SurvivalVitals();
 
-            easy.Tick(SurvivalVitals.HungerTicksPerPoint, SurvivalDifficultyProfile.Easy);
-            normal.Tick(SurvivalVitals.HungerTicksPerPoint, SurvivalDifficultyProfile.Normal);
-            hard.Tick(SurvivalVitals.HungerTicksPerPoint, SurvivalDifficultyProfile.Hard);
+            easy.Tick(SurvivalVitals.HungerTicksPerPoint * 2, SurvivalDifficultyProfile.Easy);
+            normal.Tick(SurvivalVitals.HungerTicksPerPoint * 2, SurvivalDifficultyProfile.Normal);
+            hard.Tick(SurvivalVitals.HungerTicksPerPoint * 2, SurvivalDifficultyProfile.Hard);
 
             Assert.That(easy.Hunger, Is.GreaterThan(normal.Hunger));
             Assert.That(hard.Hunger, Is.LessThan(normal.Hunger));
+        }
+
+        [TestCase("easy", 108000, 72000, 1200)]
+        [TestCase("normal", 72000, 54000, 900)]
+        [TestCase("hard", 48000, 36000, 600)]
+        public void IdleRatesAndAirWarningsAreExactAcrossBatches(string id, int hunger, int thirst, int air)
+        {
+            var difficulty = SurvivalDifficultyProfile.FromId(id);
+            var batched = new SurvivalVitals();
+            batched.ConfigureAir(difficulty);
+            Assert.That(batched.AirTicks, Is.EqualTo(air));
+            Assert.That(batched.Tick(thirst - 1, difficulty), Is.Zero);
+            Assert.That(batched.Thirst, Is.EqualTo(1));
+            Assert.That(batched.Tick(1, difficulty), Is.Zero);
+            Assert.That(batched.Thirst, Is.Zero);
+            int damage = batched.Tick(hunger - thirst - 1, difficulty);
+            Assert.That(batched.Hunger, Is.EqualTo(1));
+            damage += batched.Tick(1, difficulty);
+            Assert.That(batched.Hunger, Is.Zero);
+            var single = new SurvivalVitals();
+            int expected = 0;
+            for (int i = 0; i < hunger; i++) expected += single.Tick(1, difficulty);
+            Assert.That(damage, Is.EqualTo(expected));
+            Assert.That(batched.TickAir(air * 3 / 4 - 1, true, out bool low, out bool critical), Is.Zero);
+            Assert.That(low || critical, Is.False);
+            Assert.That(batched.TickAir(1, true, out low, out critical), Is.Zero);
+            Assert.That(low && !critical, Is.True);
+            Assert.That(batched.TickAir(air / 4 - air / 10, true, out low, out critical), Is.Zero);
+            Assert.That(!low && critical, Is.True);
+            single.RestoreFrom(100, 100, 100, batched.CaptureProgress());
+            Assert.That(single.AirTicks, Is.EqualTo(air / 10));
+            Assert.That(single.TickAir(air / 10, true, out low, out critical), Is.Zero);
+            Assert.That(single.AirTicks, Is.Zero);
+            Assert.That(!low && critical, Is.True, "Resuming in critical air reminds once.");
+            Assert.That(single.TickAir(1, true, out low, out critical), Is.Zero);
+            Assert.That(low || critical, Is.False);
+        }
+
+        [TestCase(225, true, false)]
+        [TestCase(91, false, true)]
+        [TestCase(30, false, true)]
+        [TestCase(0, false, true)]
+        [TestCase(226, true, false)]
+        public void RestoredBreathAnnouncesCurrentRiskOnlyOnce(int air, bool expectLow, bool expectCritical)
+        {
+            var before = new SurvivalVitals();
+            int spent = before.AirCapacity - air;
+            if (air == 0) spent += SurvivalVitals.DrowningDamageIntervalTicks - 1;
+            before.TickAir(spent, true, out _, out _);
+            var after = new SurvivalVitals();
+            after.RestoreFrom(100, 100, 100, before.CaptureProgress());
+            Assert.That(after.TickAir(0, true, out bool low, out bool critical), Is.Zero);
+            Assert.That(low || critical, Is.False);
+            Assert.That(after.TickAir(1, true, out low, out critical),
+                Is.EqualTo(before.TickAir(1, true, out _, out _)));
+            Assert.That(low, Is.EqualTo(expectLow));
+            Assert.That(critical, Is.EqualTo(expectCritical));
+            Assert.That(after.AirTicks, Is.EqualTo(before.AirTicks));
+            Assert.That(after.CaptureProgress().DrowningTicks, Is.EqualTo(before.CaptureProgress().DrowningTicks));
+            after.TickAir(1, true, out low, out critical);
+            Assert.That(low || critical, Is.False);
+
+            after.RestoreFrom(100, 100, 100, before.CaptureProgress());
+            Assert.That(after.TickAir(1, false, out low, out critical), Is.Zero);
+            Assert.That(low || critical, Is.False, "A dry arrival only recovers air.");
+            after.TickAir(1, true, out low, out critical);
+            Assert.That(low || critical, Is.False, "A dry arrival consumed the reminder.");
+        }
+
+        [Test]
+        public void OnlySleepTicksAreDiscountedAndTheirResidualSurvivesLoad()
+        {
+            var v = new SurvivalVitals();
+            v.Tick(14400, SurvivalDifficultyProfile.Normal, acceleratedSleep: true);
+            Assert.That(v.Hunger, Is.EqualTo(95));
+            Assert.That(v.Thirst, Is.EqualTo(94));
+            v.Tick(3, SurvivalDifficultyProfile.Normal, acceleratedSleep: true);
+            var restored = new SurvivalVitals();
+            restored.RestoreFrom(v.Hunger, v.Thirst, v.Stamina, v.CaptureProgress());
+            restored.Tick(179);
+            Assert.That(restored.Thirst, Is.EqualTo(94));
+            restored.Tick(1, SurvivalDifficultyProfile.Normal, acceleratedSleep: true);
+            Assert.That(restored.Thirst, Is.EqualTo(93));
+            Assert.That(restored.CaptureProgress().ThirstQuarters, Is.Zero);
+        }
+
+        [Test]
+        public void SurfacingCancelsPendingDamageAndRefillsAirProgressively()
+        {
+            var v = new SurvivalVitals();
+            int interval = SurvivalVitals.DrowningDamageIntervalTicks;
+            Assert.That(v.TickAir(v.AirTicks + interval - 1, true, out _, out _), Is.Zero);
+            var restored = new SurvivalVitals();
+            restored.RestoreFrom(v.Hunger, v.Thirst, v.Stamina, v.CaptureProgress());
+            Assert.That(restored.TickAir(1, true, out _, out _), Is.EqualTo(SurvivalVitals.DrowningDamagePerInterval));
+            Assert.That(v.TickAir(1, false, out _, out _), Is.Zero);
+            Assert.That(v.AirTicks, Is.EqualTo(SurvivalVitals.AirRefillPerTick));
+            Assert.That(v.TickAir(v.AirTicks + 1, true, out _, out _), Is.Zero);
+            v.TickAir(1000, false, out _, out _);
+            Assert.That(v.AirTicks, Is.EqualTo(v.AirCapacity));
+            v.TickAir(v.AirTicks, true, out bool low, out bool critical);
+            Assert.That(low && critical, Is.True);
+            v.ResetToFull();
+            Assert.That(v.AirTicks, Is.EqualTo(v.AirCapacity));
         }
 
         [Test]
@@ -348,8 +452,7 @@ namespace Blockiverse.Tests.EditMode.SurvivalHealth
             Assert.That(vitals.Thirst, Is.Zero);
             Assert.That(vitals.Stamina, Is.EqualTo(50));
 
-            int subPointTicksAfterRestore =
-                SurvivalVitals.HungerTicksPerPoint - SurvivalVitals.StaminaRegenTicksPerPoint + 1;
+            int subPointTicksAfterRestore = SurvivalVitals.StarvationDamageIntervalTicks - 1;
             Assert.That(vitals.Tick(subPointTicksAfterRestore), Is.Zero);
             Assert.That(vitals.Hunger, Is.EqualTo(100),
                 "A partial hunger accumulator from before RestoreFrom must not deplete immediately after load.");

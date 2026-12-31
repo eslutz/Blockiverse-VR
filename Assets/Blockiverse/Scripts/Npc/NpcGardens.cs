@@ -12,7 +12,6 @@ namespace Blockiverse.Npc
     public sealed partial class NpcSimulation
     {
         readonly Dictionary<BlockPosition, GardenPlot> beds = new();
-        readonly HashSet<BlockPosition> stakes = new();
         readonly List<BlockPosition> uprooted = new();
         long nextBedTick;
         public IReadOnlyCollection<GardenPlot> Gardens => beds.Values;
@@ -31,31 +30,9 @@ namespace Blockiverse.Npc
         void Insert(GardenPlot bed)
         {
             beds.Add(bed.Floor, bed);
-            if (bed.kind != K.WaterproofStakeLamp) return;
-            stakes.Add(Up(bed.Floor));
-            lightCache.Clear();
         }
 
-        void RemoveBed(BlockPosition floor)
-        {
-            if (beds.Remove(floor, out var bed) && bed.kind == K.WaterproofStakeLamp)
-            {
-                stakes.Remove(Up(floor));
-                lightCache.Clear();
-            }
-        }
-
-        int StakeLight(BlockPosition cell, int light)
-        {
-            foreach (BlockPosition source in stakes)
-            {
-                int d = Distance2(source, cell);
-                if (d >= (14 - light) * (14 - light)) continue;
-                int value = 14 - (int)Math.Ceiling(Math.Sqrt(d));
-                if (value > light && nav.Clear(source, cell, true)) light = value;
-            }
-            return light;
-        }
+        void RemoveBed(BlockPosition floor) => beds.Remove(floor);
 
         bool RoomForFruit(BlockPosition p)
         {
@@ -70,17 +47,19 @@ namespace Blockiverse.Npc
 
         bool SuitableAt(GardenDefinition d, BlockPosition floor, bool wild)
         {
-            int light = d.Plant ? LightAt(Up(floor)) : 0;
+            // Water plants also live in flooded caves, where glowing blocks are their only light.
+            int light = d.Group == GardenGroup.Soil ? environment.SunlightAt(Up(floor)) :
+                d.Plant ? LightAt(Up(floor)) : 0;
             return Suitable(world, floor, d, light, wild) &&
                 (d.Kind != K.GoldcapSquash || RoomForFruit(floor));
         }
 
         // World changes never mint items. Keep drained beds dormant and remove a
         // detached plant before it can be collected from an unrelated substrate.
-        bool Attached(GardenPlot plot)
+        bool Attached(GardenPlot plot) => Attached(plot, Get(plot.kind), At(world, plot.Floor));
+
+        static bool Attached(GardenPlot plot, GardenDefinition def, BlockId floor)
         {
-            var def = Get(plot.kind);
-            var floor = At(world, plot.Floor);
             if (def.Decoration)
                 return B.Default.TryGet(floor, out var material) && material.IsSolid;
             return plot.wild && def.Group == GardenGroup.Soil ? NaturalSoil(floor) : def.Matches(floor);
@@ -95,15 +74,15 @@ namespace Blockiverse.Npc
             {
                 // ADR 0013: a bed in an unloaded frontier column is paused, not uprooted. Its
                 // substrate reads as air until the column returns.
-                if (!world.Contains(plot.Floor)) continue;
-                if (!Attached(plot)) { uprooted.Add(plot.Floor); continue; }
-                if (plot.nextCheck > now || plot.stage >= Mature) continue;
-                var d = Get(plot.kind);
                 var p = plot.Floor;
+                if (!world.Contains(p)) continue;
+                var d = Get(plot.kind);
+                if (!Attached(plot, d, world.GetBlock(p))) { uprooted.Add(p); continue; }
+                if (plot.nextCheck > now || plot.stage >= Mature) continue;
                 // Staggered, absolute checkpoints are saved, so reloading never
                 // rerolls a failed stage or advances a crop in a drained bed.
                 long due = plot.nextCheck;
-                plot.nextCheck = now + FarmingService.GrowthIntervalTicks;
+                plot.nextCheck = now + world.GrowthIntervalTicks;
                 if (!SuitableAt(d, p, plot.wild)) continue;
                 double chance = d.Aquatic ? .76 : d.Kind == K.Brushbean && !FarmingService.HasFreshwaterNearby(world, p) ? .36 : .64;
                 if (plot.compost || DeterministicHash.UnitRoll(world.Seed, p.X, p.Y, p.Z, (int)d.Kind, due) < chance)
@@ -178,7 +157,7 @@ namespace Blockiverse.Npc
                 {
                     var at = Offset(floor, i * dx, 0, i * (1 - dx));
                     Insert(new GardenPlot { x = at.X, y = at.Y, z = at.Z, kind = rows[i + 1],
-                        nextCheck = now + FarmingService.GrowthIntervalTicks });
+                        nextCheck = now + world.GrowthIntervalTicks });
                 }
                 bag.SetSlot(slot, held.WithCount(held.Count - 1));
                 return NpcResult.Yes("Three beds planted.", true);
@@ -188,13 +167,14 @@ namespace Blockiverse.Npc
             var def = Get(kind);
             if (!SuitableAt(def, floor, false))
                 return NpcResult.No(def.Decoration ? "Choose a clear anchor." :
+                    def.Group == GardenGroup.Soil ? "Check the soil, moisture, sunlight and growing space in the Field Journal." :
                     "Check the ground, water depth, light and growing space in the Field Journal.");
             var fresh = new GardenPlot
             {
                 x = floor.X, y = floor.Y, z = floor.Z, kind = kind,
                 plantedBy = kind == K.BrookRibbon ? player.Key : null,
                 stage = (byte)(def.Plant ? 0 : Mature),
-                nextCheck = now + FarmingService.GrowthIntervalTicks
+                nextCheck = now + world.GrowthIntervalTicks
             };
             if (kind == K.RouteBoard && !NextDestination(profile, fresh))
                 return NpcResult.No("Meet a resident to learn a route first.");
@@ -281,7 +261,7 @@ namespace Blockiverse.Npc
             if (regrow)
             {
                 plot.stage = 1;
-                plot.nextCheck = now + FarmingService.GrowthIntervalTicks;
+                plot.nextCheck = now + world.GrowthIntervalTicks;
             }
             else RemoveBed(plot.Floor);
             if (floatPod) Drop(player, new ItemStack(d.Product, 1), Up(plot.Floor, Depth(world, plot.Floor, B.Brine) + 1));

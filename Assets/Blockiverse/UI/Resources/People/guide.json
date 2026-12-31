@@ -108,7 +108,7 @@
       "service": "Exchange two glass shards for a pane of clear glass. Clara supplies light for the settlements.",
       "quest": "The Light Between Us",
       "objective": "Visit the kiln yard with a glass shard. Bring Clara two shards and a lumen crystal to study her grandmother’s lens.",
-      "reward": "Two lumen lamps and a crystal motif",
+      "reward": "One Lumen Lantern",
       "tip": "Keep an extra shard before trading with Iri. Clara needs two when you return.",
       "wish": "Recover the secret of her family’s beacon.",
       "voice": "shimmer",
@@ -223,7 +223,7 @@
       "service": "Barters net floats and shows where to mark an exit before entering deep water.",
       "quest": "Safe Passage",
       "objective": "Mark the dry exit at Glassway dock with one stout pole. Place lights at three points along the bank.",
-      "reward": "Three waterproof stake lamps",
+      "reward": "Three fueled Lanterns",
       "tip": "Make sure the place you enter the water is also a place you can climb out.",
       "wish": "Connect every landing to a safe, lit road.",
       "voice": "ballad",
@@ -685,6 +685,6 @@
   ],
   "joint": {
     "title": "Where the Lanterns Grow",
-    "description": "Help both Della and Clara first. Light the three garden markers, then meet either of them at Mossroot in the evening. They’ll tell you about their first walk and give you four lumen lamps and the garden lantern design."
+    "description": "Help both Della and Clara first. Light the three garden markers, then meet either of them at Mossroot in the evening. They’ll tell you about their first walk and give you one Lumen Lantern."
   }
 }

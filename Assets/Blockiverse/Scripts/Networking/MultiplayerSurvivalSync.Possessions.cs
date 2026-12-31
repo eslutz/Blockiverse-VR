@@ -64,7 +64,7 @@ namespace Blockiverse.Networking
 
             Inventory deathCache = inventory.Copy(hotbarSlotCount: 0);
             worldManager.GetOrCreateContainerStore().Set(dropPosition, deathCache);
-            inventory.Clear();
+            inventory.ClearContents();
 
             population?.Protect(PopulationKey(clientId));
             AcceptedDeathDropCount++;
@@ -182,7 +182,7 @@ namespace Blockiverse.Networking
             ulong clientId,
             uint requestId,
             int slotIndex,
-            bool sendResponse, ItemStack expected = default)
+            bool sendResponse, ItemStack expected = default, HandSelection selection = default)
         {
             ReceivedConsumableRequestCount++;
 
@@ -209,6 +209,20 @@ namespace Blockiverse.Networking
 
             // Flasks occupy one slot. Drinking changes the vessel in the
             // selected hand even if an earlier hotbar slot happens to be free.
+            if (sendResponse)
+            {
+                var state = CheckEquipment(clientId, inventory, selection);
+                if (state is SelectionState.Invalid or SelectionState.Stale)
+                {
+                    var denied = SurvivalCommandResult.Reject(SurvivalCommandKind.UseConsumable,
+                        SurvivalCommandFailureReason.InvalidTransfer, requestId);
+                    SendCommandFailure(clientId, denied, true);
+                    return denied;
+                }
+                // Pack actions can use an unequipped slot. A subsequent hand selection
+                // must not be overwritten by a valid, earlier Pack action.
+                if (state == SelectionState.Current) CommitEquipment(clientId, inventory, selection);
+            }
             inventory.SetSlot(slotIndex, ConsumableEffects.ReturnsFlask(stack.ItemId)
                 ? new ItemStack(ItemId.WaterFlask, 1)
                 : stack.WithCount(stack.Count - 1));
@@ -227,7 +241,7 @@ namespace Blockiverse.Networking
                 return;
 
             ItemStack slot = inventory.GetSlot(slotIndex);
-            if (slot.IsEmpty || slot.Durability <= 0)
+            if (slot.IsEmpty || slot.Durability <= 0 || slot.ItemId == ItemId.Lantern)
                 return;
 
             int remaining = slot.Durability - Math.Max(1, cost);
@@ -311,7 +325,9 @@ namespace Blockiverse.Networking
             SurvivalCommandKind commandKind,
             int sourceSlot,
             ItemStack expected,
-            bool sendResponse)
+            bool sendResponse,
+            ulong revision = 0,
+            HandSelection selection = default)
         {
             ReceivedCrateTransferRequestCount++;
 
@@ -329,20 +345,17 @@ namespace Blockiverse.Networking
             bool deposit = commandKind == SurvivalCommandKind.SharedCrateDeposit;
             if (!deposit && commandKind != SurvivalCommandKind.SharedCrateWithdraw)
                 return Reject(SurvivalCommandFailureReason.InvalidTransfer);
-            SurvivalCommandFailureReason failure = InventoryTransfer.Move(ResolveItemRegistry(), GetInventory(clientId),
-                SharedCrateInventory, deposit, sourceSlot, expected);
+            var failure = TransferStack(clientId, SharedCrateInventory, deposit, sourceSlot, expected, sendResponse,
+                revision, selection);
             if (failure != SurvivalCommandFailureReason.None)
             {
                 if (sendResponse)
                 {
-                    if (deposit)
-                        SendInventorySnapshot(clientId);
-                    else
-                        SendSharedCrateSnapshot(clientId);
+                    SendInventorySnapshot(clientId);
+                    SendSharedCrateSnapshot(clientId);
                 }
                 return Reject(failure);
             }
-            if (deposit) population?.MoveWornGuard(PopulationKey(clientId), sourceSlot);
             SurvivalCommandResult result = SurvivalCommandResult.Accept(commandKind, requestId, expected);
             AcceptedCrateTransferCount++;
             SendInventorySnapshot(clientId);

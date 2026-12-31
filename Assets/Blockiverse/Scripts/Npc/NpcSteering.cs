@@ -33,11 +33,17 @@ namespace Blockiverse.Npc
             if (a.nextMove > now) return;
             var motion = a.kind.Motion();
             bool flying = motion == NpcMotion.Fly;
-            bool startled = Visitor(a.Feet, 4, true, out var visitor);
-            if (!startled) startled = StartledByNoise(a, out visitor);
             bool land = flying && (Storm || a.kind == K.Reedwing && (Wet || WorldConstants.IsNight(phase)) ||
                 a.kind == K.Windcrest && (!Morning || Wet) || a.kind == K.LanternSwift && !Dusk ||
                 a.kind == K.QuartzwingMoth && !Dusk || a.kind == K.Snowkite && WorldConstants.IsNight(phase));
+            bool perch = SolidBelow(a.Feet) || a.kind == K.Reedwing && ReedPerch(a.Feet);
+            bool roost = land && WorldConstants.IsNight(phase) && a.kind is K.Windcrest or K.Snowkite or K.Reedwing;
+            // Looking up in response to the viewer is local. A real disturbance
+            // or threat still interrupts rest, including a fresh mining strike.
+            BlockPosition visitor = default;
+            bool startled = !(roost && a.action == NpcAction.Rest && perch) &&
+                Visitor(a.Feet, 4, true, out visitor);
+            if (!startled) startled = StartledByNoise(a, out visitor);
             bool bask = a.kind == K.SiltbackTerrapin && WorldConstants.IsDay(phase) && !Wet && !startled;
             int period = a.kind switch
             {
@@ -47,8 +53,8 @@ namespace Blockiverse.Npc
                 K.LanternSwift or K.GlassMinnow => 6,
                 _ => 8
             };
-            bool perch = SolidBelow(a.Feet) || a.kind == K.Reedwing && ReedPerch(a.Feet);
-            if ((land && perch || bask && nav.Walkable(a.Feet)) && !startled)
+            if ((land && perch && (!roost || QuietSite(a.Feet) && (environment.LightAt(a.Feet) <= 5 || now < a.memoryUntil)) ||
+                 bask && nav.Walkable(a.Feet)) && !startled)
             {
                 a.action = NpcAction.Rest;
                 a.nextMove = now + 24;
@@ -107,7 +113,13 @@ namespace Blockiverse.Npc
                     }
                     if (land)
                     {
-                        score += SolidBelow(q) ? 40 : -16 * dy;
+                        bool supported = SolidBelow(q) || a.kind == K.Reedwing && ReedPerch(q);
+                        if (roost && supported)
+                        {
+                            if (!QuietSite(q)) continue;
+                            score += 46 - environment.LightAt(q) * 5;
+                        }
+                        else score += supported ? 40 : -16 * dy;
                         if (a.kind == K.Reedwing && ReedPerch(q)) score += 50;
                         if (a.kind == K.Snowkite && RoofNear(q)) score += 9;
                         if (a.kind == K.QuartzwingMoth) score -= LightAt(q) * 2;
@@ -153,6 +165,15 @@ namespace Blockiverse.Npc
             {
                 if (flying && best.X != a.x && best.Z != a.z)
                     period = (int)Math.Round(period * 1.414 / Period) * Period;
+                if (roost && perch && !startled && environment.LightAt(best) >= environment.LightAt(a.Feet) && QuietSite(a.Feet))
+                {
+                    // No better option. Settle for a while instead of pacing
+                    // between two equally bright eaves.
+                    a.memoryUntil = now + 160;
+                    a.action = NpcAction.Rest;
+                    a.nextMove = now + 24;
+                    return;
+                }
                 StepTo(a, best, startled ? NpcAction.Retreat : NpcAction.Walk, period);
             }
             else
@@ -215,7 +236,6 @@ namespace Blockiverse.Npc
             }
             bool denTime = kind switch
             {
-                K.IroncrestIbex or K.Frostpad => WorldConstants.IsNight(phase),
                 K.MossbackHare or K.Brambleback => !Morning,
                 _ => false
             };
@@ -240,7 +260,7 @@ namespace Blockiverse.Npc
                         a.facing = (byte)side;
                         a.nextMove = now + 20;
                     }
-                    else StepTo(a, q, NpcAction.Guide, 14);
+                    else return StepTo(a, q, NpcAction.Guide, 14);
                     return true;
                 }
             }

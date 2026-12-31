@@ -37,6 +37,7 @@ namespace Blockiverse.Tests.EditMode
             world = preset.GenerateNewWorld();
             sites = preset.Sites;
             sim = new NpcSimulation(world, B.Default, sites, spawn, new Daylight());
+            CommuteTests.EnableDoorPassage(sim, world);
             sim.Advance(0, .1f, Array.Empty<NpcPlayer>());
             players = new[] { new NpcPlayer("observer", Offset(Post(S.Furnace), 1, 0, 4), new Inventory()) };
             tick = 0;
@@ -64,6 +65,7 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(save.IsValid(world.Bounds), Is.True);
             sim = new NpcSimulation(world, B.Default, sites, spawn, new Daylight(), save);
+            CommuteTests.EnableDoorPassage(sim, world);
         }
 
         [Test]
@@ -76,10 +78,10 @@ namespace Blockiverse.Tests.EditMode
                 return new NpcPlayer(id, point, new Inventory());
             }).ToArray();
             var staff = sim.Actors.Where(a => a.kind.Worker() || a.kind.Named()).ToArray();
-            Assert.That(staff.Length, Is.EqualTo(20));
+            Assert.That(staff.Length, Is.EqualTo(19 + sites.Towns.Count()));
             Assert.That(world.GetChangedBlocks().Count(c => c.NewBlock == B.WoodenBed), Is.GreaterThanOrEqualTo(staff.Length));
             foreach (var person in staff)
-                Assert.That(Job(person.kind).stock.Length, Is.Positive, person.kind.ToString());
+                Assert.That(person.Copy().workshop.stock.Length, Is.Positive, person.kind.ToString());
             Assert.That(Count(Job(K.Kate), I.BronzeStriker), Is.EqualTo(1));
             Assert.That(Count(Job(K.Kate), I.BronzeGuard), Is.EqualTo(1));
             Run(2400);
@@ -93,7 +95,7 @@ namespace Blockiverse.Tests.EditMode
             Run(3000, .4f);
             foreach (var person in staff)
                 if (person.kind != K.Kate)
-                    Assert.That(Job(person.kind).completed, Is.Positive, person.kind.ToString());
+                    Assert.That(sim.Actors.Single(a => a.id == person.id).Copy().workshop.completed, Is.Positive, person.kind.ToString());
             Assert.That(Count(Job(K.Mason), I.CutstoneBlock), Is.Positive);
             Assert.That(Count(Job(K.Artisan), I.ToolRack), Is.Positive);
             Assert.That(Count(Job(K.Netmender), I.NetFloat), Is.Positive);
@@ -103,6 +105,42 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Count(Job(K.Baker), I.Flatbread), Is.Positive);
             Assert.That(Count(Job(K.Nell), I.Glowwick), Is.Positive);
             foreach (var observer in players) Assert.That(observer.Bag.CountOf(I.Flatbread), Is.Zero);
+        }
+
+        [Test]
+        public void ColdCookingHearthsPauseBakingAndResumeAfterRefueling()
+        {
+            var cooks = new[] { K.Baker, K.Owen };
+            var ovens = new[] { Post(S.Oven), Post(S.Hearth) };
+            var missing = new HashSet<K>();
+            sim.DutyChanged += (_, kind, reason, _) =>
+            {
+                if (reason == DutyReason.SuppliesMissing) missing.Add(kind);
+            };
+            players = new[] { WorldSites.Village, WorldSites.Market }.Select(id =>
+            {
+                Assert.That(sites.TryFind(id, out var point), Is.True);
+                return new NpcPlayer(id, point, new Inventory());
+            }).ToArray();
+            foreach (var oven in ovens) world.SetBlock(oven, B.Fireplace, true, FireplaceFuel.EmptyState);
+            Run(1600, .32f);
+            foreach (var kind in cooks)
+            {
+                Assert.That(missing, Does.Contain(kind));
+                Assert.That(Job(kind).completed, Is.Zero);
+            }
+            foreach (var oven in ovens)
+            {
+                Assert.That(world.GetBlockState(oven), Is.EqualTo(FireplaceFuel.EmptyState));
+                Assert.That(FireplaceFuel.TryAdd(FireplaceFuel.EmptyState, FireplaceFuel.Wood, out int filled), Is.True);
+                world.SetBlock(oven, B.Fireplace, true, filled);
+            }
+            Run(3000, .32f);
+            foreach (var kind in cooks)
+            {
+                Assert.That(Job(kind).completed, Is.Positive, kind.ToString());
+                Assert.That(Count(Job(kind), I.Flatbread), Is.Positive, kind.ToString());
+            }
         }
 
         [Test]
@@ -129,17 +167,17 @@ namespace Blockiverse.Tests.EditMode
             {
                 var kind = person.kind;
                 if (kind == K.Kate) continue;
-                Assert.That(waiting.Count(k => k == kind), Is.EqualTo(1), kind.ToString());
-                Assert.That(Job(kind).completed, Is.Zero, kind.ToString());
+                Assert.That(waiting.Count(k => k == kind), Is.EqualTo(kind == K.Lamptender ? sites.Towns.Count() : 1), kind.ToString());
+                Assert.That(person.Copy().workshop.completed, Is.Zero, kind.ToString());
                 if (kind.Worker()) Assert.That(fallback, Does.Contain(kind));
             }
             Assert.That(Count(Job(K.Clara), I.Embercoal), Is.EqualTo(6));
-            Assert.That(waiting.Count, Is.EqualTo(19));
+            Assert.That(waiting.Count, Is.EqualTo(18 + sites.Towns.Count()));
             sim.StationInUse = null;
             Run(3000, .32f);
             Assert.That(resumed.Count, Is.EqualTo(19), string.Join(", ", waiting.Except(resumed)));
-            foreach (var kind in resumed)
-                Assert.That(Job(kind).completed, Is.EqualTo(1), kind.ToString());
+            foreach (var person in sim.Actors.Where(a => resumed.Contains(a.kind)))
+                Assert.That(person.Copy().workshop.completed, Is.EqualTo(1), person.kind.ToString());
         }
 
         [Test]

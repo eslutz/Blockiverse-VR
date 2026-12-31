@@ -10,6 +10,42 @@ namespace Blockiverse.Tests.Networking.EditMode
     public sealed class BlockiverseServerAuthProtocolEditModeTests
     {
         [Test]
+        public void StarterEnrollmentUsesVerifiedAccountOrAllowlistedGuidOnly()
+        {
+            var target = new GameObject("Starter enrollment");
+            try
+            {
+                var gate = target.AddComponent<BlockiverseServerAuthGate>();
+                var first = Guid.NewGuid().ToString("N");
+                var other = Guid.NewGuid().ToString("N");
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic;
+                var type = gate.GetType();
+                var clients = (System.Collections.Generic.HashSet<ulong>)type.GetField("authorizedClientIds", flags).GetValue(gate);
+                var accounts = (System.Collections.Generic.Dictionary<ulong, ulong>)type.GetField("metaUserIdByClientId", flags).GetValue(gate);
+                string Key(ulong client, string id) => (string)type.GetMethod("StarterPrincipal", flags)
+                    .Invoke(gate, new object[] { client, id });
+                gate.ConfigurePlayerAccess(_ => true);
+                clients.Add(1);
+                Assert.That(Key(1, first), Is.Null);
+                gate.ConfigurePlayerAccess(id => id.Equals(first, StringComparison.OrdinalIgnoreCase), true);
+                Assert.That(Key(2, first), Is.Null);
+                Assert.That(Key(1, other), Is.Null);
+                Assert.That(Key(1, first), Is.EqualTo("enrolled:" + first));
+                Assert.That(Key(1, first.ToUpperInvariant()), Is.EqualTo(Key(1, first)));
+                gate.ConfigurePlayerAccess(_ => true);
+                clients.Add(2);
+                accounts[1] = accounts[2] = 123;
+                Assert.That(Key(1, first), Is.EqualTo("meta:123"));
+                Assert.That(Key(2, other), Is.EqualTo(Key(1, first)));
+                var world = new Blockiverse.Voxel.VoxelWorld(new Blockiverse.Voxel.WorldBounds(16,16,16), 8, 1);
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, new Blockiverse.Survival.Inventory(), Key(1, first)));
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, new Blockiverse.Survival.Inventory(), Key(2, other)), Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(target); }
+        }
+
+        [Test]
         public void IncompleteRequiredGateConfigurationIsRejected()
         {
             var target = new GameObject("Admission");

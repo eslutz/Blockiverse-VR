@@ -6,7 +6,7 @@ namespace Blockiverse.UI
 {
     /// <summary>
     /// For reusable controls whose command can change without replacing their visual element.
-    /// A press belongs to the binding it began on. The two XR pointers can press independently.
+    /// A press belongs to the binding it began on. A pointer handoff cannot reuse the previous press.
     /// Navigation submits directly and still respects the control's enabled state.
     /// </summary>
     internal sealed class UiBoundAction<T>

@@ -5,6 +5,7 @@ using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
+using Unity.Profiling;
 using static Blockiverse.Npc.NpcNavigation;
 
 namespace Blockiverse.Tests.EditMode
@@ -43,7 +44,9 @@ namespace Blockiverse.Tests.EditMode
             var bag = new Inventory();
             var observers = new NpcPlayer[1];
             long[] elapsed = new long[samples];
-            long allocated = 0;
+            using var allocations = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GC.Alloc", 4096,
+                ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+            allocations.Stop();
             int decisions = 0, deferred = 0, blocked = 0;
             var timer = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < warmup + samples; i++)
@@ -51,11 +54,12 @@ namespace Blockiverse.Tests.EditMode
                 if (i == warmup) probes = 0;
                 int dx = Math.Abs(i % 32 - 16) - 8;
                 observers[0] = new NpcPlayer("walker", Offset(center, dx, 0, 0), bag, moving: true);
-                long memory = GC.GetAllocatedBytesForCurrentThread();
+                if (i == warmup) allocations.Reset();
+                if (i >= warmup) allocations.Start();
                 long start = timer.ElapsedTicks;
                 bool ran = host.Advance(i * NpcSimulation.Period, light == 15 ? .25f : .75f, observers);
                 long duration = timer.ElapsedTicks - start;
-                if (i >= warmup) allocated += GC.GetAllocatedBytesForCurrentThread() - memory;
+                if (i >= warmup) allocations.Stop();
                 Assert.That(ran && host.Actors.Count == 64, Is.True);
                 if (i < warmup) continue;
                 elapsed[i - warmup] = duration;
@@ -66,9 +70,141 @@ namespace Blockiverse.Tests.EditMode
             Array.Sort(elapsed);
             double scale = 1000d / System.Diagnostics.Stopwatch.Frequency;
             Console.WriteLine($"NPC64 light={light} n={samples} p50={elapsed[79] * scale:F4}ms p95={elapsed[151] * scale:F4}ms " +
-                $"lightReads={probes} decisions={decisions} deferred={deferred} blocked={blocked} bytes={allocated}");
+                $"lightReads={probes} decisions={decisions} deferred={deferred} blocked={blocked} allocEvents={allocations.Count}");
             Assert.That(decisions, Is.GreaterThanOrEqualTo(samples * 56));
             Assert.That(host.Save().TryValidate(flat.Bounds, out var reason), Is.True, reason);
+        }
+
+        // The fixed mix isolates simulation cost. A separate test below lets the
+        // real population scheduler choose who actually arrives at this shore.
+        NpcSimulation Shoreline(int land, int air, int swimmers, bool spawn)
+        {
+            const int edge = 80;
+            var heights = Enumerable.Repeat(2, edge * edge).ToArray();
+            sites = new WorldSites(edge, heights);
+            world = new VoxelWorld(new WorldBounds(edge, 16, edge), 16, 6401);
+            player = new BlockPosition(40, 3, 40);
+            for (int z = 0; z < edge; z++)
+            for (int x = 0; x < edge; x++)
+            {
+                if (z >= 30)
+                {
+                    world.SetBlock(new BlockPosition(x, 2, z), BlockRegistry.MeadowTurf, false);
+                    continue;
+                }
+                world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.RiverSilt, false);
+                for (int y = 1; y <= 2; y++)
+                    world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Freshwater, false);
+            }
+            // Synthetic lake with the same surface records as generated pools.
+            var record = typeof(WorldSites).GetMethod("RecordPool",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            foreach (int x in new[] { 12, 29, 46, 63 })
+                record.Invoke(sites, new object[] { new BlockPosition(x, 3, 24) });
+            var gardens = new[] { 29, 51 }.Select(x => new GardenPlot
+            {
+                x = x, y = 0, z = 17, kind = GardenKind.BrookRibbon, wild = true, stage = GardenCatalog.Mature
+            }).ToArray();
+
+            const int residents = 20;
+            var cast = new NpcActor[residents + land + air + swimmers];
+            int cursor = 0;
+            void Place(NpcKind kind, int x, int y, int z)
+            {
+                var p = new BlockPosition(x, y, z);
+                Assert.That(Distance2(player, p), Is.LessThan(NpcCatalog.ViewRadius * NpcCatalog.ViewRadius));
+                cast[cursor] = new NpcActor { kind = kind, id = cursor + 1, Feet = p, Home = p, hp = NpcCatalog.Get(kind).Health };
+                cursor++;
+            }
+            for (int i = 0; i < residents; i++) Place((NpcKind)i, 28 + 6 * (i % 5), 3, 44 + 4 * (i / 5));
+            for (int i = 0; i < land; i++)
+                Place(i % 2 == 0 ? NpcKind.Tuftback : NpcKind.MossbackHare, 20 + 10 * (i % 5), 3, 33 + 4 * (i / 5));
+            for (int i = 0; i < air; i++) Place(NpcKind.Reedwing, 20 + 10 * i, 7, 27);
+            for (int i = 0; i < swimmers; i++)
+                Place(i % 2 == 0 ? NpcKind.Ribbonfin : NpcKind.GlassMinnow, 23 + 5 * i, 1, 23);
+
+            return new NpcSimulation(world, BlockRegistry.Default, sites, player, light,
+                new NpcSave { populated = true, nextSpawn = spawn ? 0 : 100000, phase = .18f,
+                    actors = cast, nextId = cast.Length + 1, gardens = gardens });
+        }
+
+        [TestCase(8, 4, 6)]
+        [TestCase(10, 5, 7)]
+        public void FixedRouteWithResidentsAndRoamingWildlife(int land, int air, int swimmers)
+        {
+            const int warmup = 40, samples = 160;
+            int wildlife = land + air + swimmers, reads = 0;
+            light.Read = _ => { reads++; return 15; };
+            var host = Shoreline(land, air, swimmers, false);
+            var observers = new NpcPlayer[1];
+            long[] elapsed = new long[samples];
+            using var allocations = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GC.Alloc", 4096,
+                ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+            allocations.Stop();
+            int decisions = 0, deferred = 0, blocked = 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < warmup + samples; i++)
+            {
+                if (i == warmup) reads = 0;
+                int dx = Math.Abs(i % 32 - 16) - 8;
+                observers[0] = new NpcPlayer("walker", Offset(player, dx, 0, 0), bag, moving: true);
+                if (i == warmup) allocations.Reset();
+                if (i >= warmup) allocations.Start();
+                long start = clock.ElapsedTicks;
+                bool ran = host.Advance(i * NpcSimulation.Period, .18f, observers);
+                long duration = clock.ElapsedTicks - start;
+                if (i >= warmup) allocations.Stop();
+                Assert.That(ran && host.Actors.Count == wildlife + 20, Is.True);
+                if (i < warmup) continue;
+                elapsed[i - warmup] = duration;
+                decisions += host.LastDecision.Decisions;
+                deferred += host.LastDecision.DeferredPaths;
+                blocked += host.LastDecision.BlockedPaths;
+            }
+            Array.Sort(elapsed);
+            double scale = 1000d / System.Diagnostics.Stopwatch.Frequency;
+            Console.WriteLine($"NPC shore residents=20 land={land} air={air} water={swimmers} n={samples} " +
+                $"p50={elapsed[79] * scale:F4}ms p95={elapsed[151] * scale:F4}ms allocEvents={allocations.Count} " +
+                $"lightReads={reads} decisions={decisions} deferred={deferred} blocked={blocked}");
+            Assert.That(host.Actors.Count(NpcSimulation.CountsTowardWildlifeCap), Is.EqualTo(wildlife));
+            Assert.That(decisions, Is.GreaterThanOrEqualTo(samples * wildlife));
+            Assert.That(host.Save().TryValidate(world.Bounds, out var reason), Is.True, reason);
+        }
+
+        [Test]
+        public void MorningShorelineSpawnsTowardTheLocalTarget()
+        {
+            light.Read = _ => 15;
+            var host = Shoreline(0, 0, 0, true);
+            var viewers = new NpcPlayer[1];
+            int peak = 0, firstTarget = -1, land = 0, air = 0, water = 0;
+            // Turn once every five opportunities. No view exclusions are disabled.
+            for (int tick = 0; tick < 2400; tick += NpcSimulation.Period)
+            {
+                int turn = tick / 200 % 4;
+                viewers[0] = new NpcPlayer("watcher", player, bag, forwardX: turn == 1 ? 1 : turn == 3 ? -1 : 0,
+                    forwardZ: turn == 0 ? 1 : turn == 2 ? -1 : 0);
+                host.Advance(tick, .18f, viewers);
+                if (tick % 40 != 0) continue;
+                land = air = water = 0;
+                foreach (var actor in host.Actors)
+                {
+                    if (!NpcSimulation.CountsTowardWildlifeCap(actor) ||
+                        Distance2(player, actor.Feet) >= NpcCatalog.ViewRadius * NpcCatalog.ViewRadius) continue;
+                    if (actor.kind.Motion() is NpcMotion.Walk or NpcMotion.Shorebird) land++;
+                    else if (actor.kind.Motion() == NpcMotion.Fly) air++;
+                    else water++;
+                }
+                peak = Math.Max(peak, land + air + water);
+                if (peak >= NpcSimulation.WildlifeTarget && firstTarget < 0) firstTarget = tick;
+            }
+            Console.WriteLine($"NPC natural shoreline target={NpcSimulation.WildlifeTarget} firstTargetTick={firstTarget} " +
+                $"peak={peak} final={land + air + water} land={land} air={air} water={water}");
+            Assert.That(peak, Is.InRange(NpcSimulation.WildlifeTarget, NpcSimulation.WildlifePeak));
+            Assert.That(land, Is.Positive);
+            Assert.That(air, Is.Positive);
+            Assert.That(water, Is.Positive);
+            Assert.That(host.Save().TryValidate(world.Bounds, out var reason), Is.True, reason);
         }
 
         [Test]
@@ -140,15 +276,16 @@ namespace Blockiverse.Tests.EditMode
             };
             Start();
             Tick(0, emission: int.MaxValue);
-            Assert.That(Local(int.MaxValue).Emission, Is.EqualTo(15));
+            Assert.That(Local(int.MaxValue).Emission, Is.EqualTo(30));
             Assert.That(simulation.LightAt(player), Is.EqualTo(15));
             Assert.That(simulation.LightAt(player), Is.EqualTo(15));
             Assert.That(probes, Is.EqualTo(1), "Full light must still be cached for this decision.");
 
             light.Read = _ => 2;
-            Tick(NpcSimulation.Period, emission: int.MaxValue);
+            Tick(NpcSimulation.Period, emission: LightSources.Everlight.Level);
             Assert.That(simulation.LightAt(player), Is.EqualTo(15));
-            Assert.That(simulation.LightAt(Offset(player, 1, 0, 0)), Is.EqualTo(14));
+            Assert.That(simulation.LightAt(Offset(player, 1, 0, 0)), Is.EqualTo(15));
+            Assert.That(simulation.LightAt(Offset(player, 6, 0, 0)), Is.EqualTo(14));
             Tick(2 * NpcSimulation.Period);
             Assert.That(simulation.LightAt(player), Is.EqualTo(2));
         }
@@ -314,6 +451,22 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void TuftbackLeavesTheFireAndRestsOnTurfAtNight()
+        {
+            var animal = Actor(NpcKind.Tuftback, 4);
+            var fire = Offset(animal.Feet, 0, 0, 1);
+            world.SetBlock(fire, BlockRegistry.Campfire, false);
+            Start(animal);
+            for (int tick = 0; tick < 180; tick += NpcSimulation.Period) Tick(tick);
+            var resting = simulation.Actors.Single();
+            Assert.That(resting.action, Is.EqualTo(NpcAction.Rest));
+            Assert.That(Math.Max(Math.Abs(fire.X - resting.x), Math.Abs(fire.Z - resting.z)), Is.GreaterThan(1));
+            Assert.That(world.GetBlock(Offset(resting.Feet, 0, -1, 0)), Is.EqualTo(BlockRegistry.MeadowTurf));
+            for (int tick = 180; tick < 240; tick += NpcSimulation.Period) Tick(tick, .3f);
+            Assert.That(resting.action, Is.Not.EqualTo(NpcAction.Rest));
+        }
+
+        [Test]
         public void ChimehornSoundsTheAlarmAtNightButRestsAfterTheDangerLeaves()
         {
             Start(Actor(NpcKind.Chimehorn, 4), Actor(NpcKind.Veilpaw, 2), Actor(NpcKind.Tuftback, -1));
@@ -393,6 +546,33 @@ namespace Blockiverse.Tests.EditMode
             var attackers = simulation.Actors.Where(a => a.kind.Hostile()).ToList();
             Assert.That(attackers.Count, Is.InRange(1, 3));
             Assert.That(attackers.All(a => Distance2(a.Home, player) >= 144 && Distance2(a.Home, player) <= 1024), Is.True);
+        }
+
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        public void DawnBirthUsesCurrentPlayerFootprintAndJuvenileScale(bool inCorner, bool playerMovedHome)
+        {
+            var parent = Actor(NpcKind.Tuftback, 4);
+            parent.Home = player;
+            parent.owner = Owner;
+            parent.feeds = 2;
+            parent.dueDay = 1;
+            // Two walls meet at the home cell. A calf fits with two clear
+            // exits, while an adult cannot turn its whole body in the corner.
+            for (int y = 0; inCorner && y < 2; y++)
+            {
+                world.SetBlock(Offset(player, 1, y, 0), BlockRegistry.Graystone, false);
+                world.SetBlock(Offset(player, 0, y, 1), BlockRegistry.Graystone, false);
+            }
+            Start(parent);
+            simulation.Advance(0, .8f, new[] { new NpcPlayer(Owner, Offset(player, -4, 0, 0), bag) });
+            if (!playerMovedHome) player = Offset(player, -4, 0, 0);
+            Tick(4, .2f);
+            var child = simulation.Actors.Single(a => a.young);
+            Assert.That(child.Feet, Is.Not.EqualTo(player));
+            if (!playerMovedHome) Assert.That(child.Feet, Is.EqualTo(parent.Home));
+            Assert.That(child.owner, Is.EqualTo(Owner));
         }
 
         [Test]

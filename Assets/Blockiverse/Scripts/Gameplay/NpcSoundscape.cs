@@ -7,7 +7,7 @@ namespace Blockiverse.Gameplay
     // Baked mono one-shots. Reserve two of six emitters for warnings. The
     // remaining four cover wildlife, tools and short nonverbal reactions.
     [DisallowMultipleComponent]
-    public sealed class NpcSoundscape : MonoBehaviour
+    public sealed partial class NpcSoundscape : MonoBehaviour
     {
         enum Cue : byte { None, Ambient, Warning, Recoil, Work, Startle }
         struct Emitter
@@ -15,7 +15,11 @@ namespace Blockiverse.Gameplay
             public AudioSource source;
             public NpcAsset<AudioClip> asset;
             public int actor;
-            public bool warning;
+            public bool warning, incidental;
+            public NpcCall call;
+            public AmbientGesture gesture;
+            public NpcKind kind;
+            public int take;
             public BlockiverseAudioCategory category;
             public float gain;
             public bool Busy => asset != null || source != null && source.isPlaying;
@@ -27,7 +31,7 @@ namespace Blockiverse.Gameplay
         public const float WorkRange = 12, CallRange = 17, WarningRange = 22, FootfallRange = 10;
 
         public static float ReactionRange(NpcKind kind, NpcAction action) =>
-            kind.Worker() ? WorkRange : kind.Hostile() || action == NpcAction.Warn ? WarningRange : CallRange;
+            kind.Named() || kind.Worker() ? WorkRange : kind.Hostile() || action == NpcAction.Warn ? WarningRange : CallRange;
 
         public const int WorkTakes = 3;
         readonly System.Random workRandom = new();
@@ -93,6 +97,17 @@ namespace Blockiverse.Gameplay
             if (cue == Cue.None || BlockiverseRuntimeState.IsGamePaused) return;
             float now = Time.time;
             int kind = (int)view.Kind;
+            if (cue == Cue.Ambient)
+            {
+                // Action entry and idle calls use the same mastered takes, pose
+                // envelopes and cooldowns. Movement belongs to the rig's stroke.
+                if (!changed || now < nextCall[kind] || now < nextAmbient ||
+                    NpcAmbientCalls.AnimalGesture(view.Kind) != AmbientGesture.Call ||
+                    !TryAmbient(view, position, AmbientGesture.Call)) return;
+                nextCall[kind] = now + 9 + (view.Id * 3 + (int)now) % 7;
+                nextAmbient = now + 1.9f;
+                return;
+            }
             // Commit a telegraph only once, including when observers receive
             // multiple snapshots of the same windup. A school shares its call.
             if (cue is Cue.Warning or Cue.Recoil)
@@ -106,11 +121,9 @@ namespace Blockiverse.Gameplay
             }
             else
             {
-                bool work = cue == Cue.Work;
-                if (now < nextCall[kind] || now < (work ? nextWork : nextAmbient)) return;
-                nextCall[kind] = now + (work ? 5 : 9) + (view.Id * 3 + (int)now) % 7;
-                if (work) nextWork = now + 1.4f;
-                else nextAmbient = now + 1.9f;
+                if (now < nextCall[kind] || now < nextWork) return;
+                nextCall[kind] = now + 5 + (view.Id * 3 + (int)now) % 7;
+                nextWork = now + 1.4f;
             }
 
             var category = cue switch
@@ -123,6 +136,7 @@ namespace Blockiverse.Gameplay
             float volume = Gain(category);
             if (volume <= 0) return;
             bool urgent = cue == Cue.Warning;
+            if (urgent) InterruptAmbient();
             int slot = urgent ? 0 : 2;
             while (slot < voices.Length && voices[slot].Busy) slot++;
             if (slot == voices.Length)
@@ -147,6 +161,7 @@ namespace Blockiverse.Gameplay
             emitter.asset = new NpcAsset<AudioClip>(Recording(view.Kind, view.Action, look));
             emitter.actor = view.Id;
             emitter.warning = urgent;
+            emitter.incidental = false;
             emitter.category = category;
             emitter.gain = cue switch
             {
@@ -160,12 +175,13 @@ namespace Blockiverse.Gameplay
             voice.transform.position = position;
             BlockiverseAudioCuePlayer.ConfigureSpatial(voice, ReactionRange(view.Kind, view.Action), 1.5f,
                 urgent ? 16 : 155);
-            voice.volume = volume * emitter.gain;
+            SpatialSoundObstruction.ResetChannel(voice);
+            SpatialSoundObstruction.SetGain(voice, volume * emitter.gain);
             voice.pitch = (view.Young ? 1.19f : 1f) + ((view.Id + (int)now) % 9 - 4) * .014f;
             BeginCue(ref emitter);
         }
 
-        static void BeginCue(ref Emitter emitter)
+        void BeginCue(ref Emitter emitter)
         {
             if (!emitter.asset.Ready || BlockiverseRuntimeState.IsGamePaused) return;
             if (emitter.asset.Value == null)
@@ -175,6 +191,12 @@ namespace Blockiverse.Gameplay
             }
             emitter.source.clip = emitter.asset.Value;
             emitter.source.Play();
+            if (emitter.gesture == AmbientGesture.Greet)
+            {
+                captionUntil = Time.time + 1.45f;
+                greeter = emitter.kind;
+                caption = emitter.take switch { 0 => "Hi!", 1 => "Hey!", _ => "Hello!" };
+            }
         }
 
         static void Release(ref Emitter emitter)
@@ -187,7 +209,9 @@ namespace Blockiverse.Gameplay
             emitter.asset?.Dispose();
             emitter.asset = null;
             emitter.actor = 0;
-            emitter.warning = false;
+            emitter.warning = emitter.incidental = false;
+            emitter.call = null;
+            emitter.gesture = AmbientGesture.None;
         }
 
         ref Emitter Voice(int slot)
@@ -230,7 +254,8 @@ namespace Blockiverse.Gameplay
             var voice = emitter.source;
             voice.transform.position = foot;
             BlockiverseAudioCuePlayer.ConfigureSpatial(voice, FootfallRange, 1.5f, 185);
-            voice.volume = volume * emitter.gain;
+            SpatialSoundObstruction.ResetChannel(voice);
+            SpatialSoundObstruction.SetGain(voice, volume * emitter.gain);
             voice.pitch = Mathf.Lerp(1.61f, 1.03f, size) + ((int)(Time.time * 23) % 5 - 2) * .033f;
             voice.clip = clip;
             voice.Play();
@@ -250,13 +275,18 @@ namespace Blockiverse.Gameplay
 
         void Update()
         {
+            if (Suppressed) InterruptAmbient();
             bool warning = false;
             for (int i = 0; i < voices.Length; i++)
             {
                 ref var v = ref voices[i];
                 if (v.source == null || v.actor == 0) continue;
-                v.source.volume = Gain(v.category) * v.gain;
-                if (v.asset != null && v.source.clip == null) BeginCue(ref v);
+                SpatialSoundObstruction.SetGain(v.source, Gain(v.category) * v.gain);
+                if (v.asset != null && v.source.clip == null)
+                {
+                    // A pending stroke must recheck the current pose before it can start.
+                    if (!NpcAmbientCalls.FollowsMotion(v.gesture)) BeginCue(ref v);
+                }
                 else if (!v.source.isPlaying && !AudioListener.pause) Release(ref v);
                 warning |= v.warning && v.source.clip != null && v.source.volume > 0f;
             }
@@ -266,6 +296,7 @@ namespace Blockiverse.Gameplay
         void OnDisable()
         {
             for (int i = 0; i < voices.Length; i++) Release(ref voices[i]);
+            captionUntil = 0;
             if (settings != null) settings.SetCreatureWarning(false);
         }
 

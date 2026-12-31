@@ -81,6 +81,10 @@ namespace Blockiverse.Survival
             // ── Block items (crafted) ─────────────────────────────────────────
             registry.Register(new ItemDefinition(ItemId.WorkPlank, "Work Plank", ItemKind.Resource, BlockStackSize, BlockRegistry.WorkPlank));
             registry.Register(new ItemDefinition(ItemId.CutstoneBlock, "Cutstone Block", ItemKind.Resource, BlockStackSize, BlockRegistry.CutstoneBlock));
+            registry.Register(new ItemDefinition(ItemId.GravelPath, "Gravel Path", ItemKind.Resource, BlockStackSize));
+            registry.Register(new ItemDefinition(ItemId.StonePath, "Stone Path", ItemKind.Resource, BlockStackSize));
+            registry.Register(new ItemDefinition(ItemId.WoodenStairs, "Wooden Stairs", ItemKind.Placeable, BlockStackSize, BlockRegistry.WoodenStairs));
+            registry.Register(new ItemDefinition(ItemId.CutstoneStairs, "Cutstone Stairs", ItemKind.Placeable, BlockStackSize, BlockRegistry.CutstoneStairs));
             // Fired Brick is a kiln-smelted intermediate item (not placeable); the placeable
             // building block is Fired Brick Block, crafted from fired bricks at the Build Table (§9.2/§9.3).
             registry.Register(new ItemDefinition(ItemId.FiredBrick, "Fired Brick", ItemKind.Resource, BlockStackSize));
@@ -91,7 +95,10 @@ namespace Blockiverse.Survival
             // ── Block items (placeable stations/lights) ───────────────────────
             registry.Register(new ItemDefinition(ItemId.BuildTable, "Build Table", ItemKind.Placeable, StationStackSize, BlockRegistry.BuildTable));
             registry.Register(new ItemDefinition(ItemId.Glowwick, "Glowwick", ItemKind.Placeable, BlockStackSize, BlockRegistry.Glowwick));
-            registry.Register(new ItemDefinition(ItemId.LumenLamp, "Lumen Lamp", ItemKind.Placeable, BlockStackSize, BlockRegistry.LumenLamp));
+            registry.Register(new ItemDefinition(ItemId.Lantern, "Lantern", ItemKind.Placeable, 1, BlockRegistry.Lantern));
+            registry.Register(new ItemDefinition(ItemId.EverlightLantern, "Everlight Lantern", ItemKind.Placeable, 1, BlockRegistry.EverlightLantern));
+            registry.Register(new ItemDefinition(ItemId.LanternOil, "Lantern Oil", ItemKind.Resource, OreStackSize));
+            registry.Register(new ItemDefinition(ItemId.LumenLamp, "Lumen Lantern", ItemKind.Placeable, BlockStackSize, BlockRegistry.LumenLamp));
             registry.Register(new ItemDefinition(ItemId.SparkFlare, "Spark Flare", ItemKind.Placeable, BlockStackSize, BlockRegistry.SparkFlare));
             registry.Register(new ItemDefinition(ItemId.StorageCrate, "Storage Crate", ItemKind.Placeable, StorageContainerStackSize, BlockRegistry.StorageCrate));
             registry.Register(new ItemDefinition(ItemId.ReedBasket, "Reed Basket", ItemKind.Placeable, StorageContainerStackSize, BlockRegistry.ReedBasket));
@@ -112,6 +119,8 @@ namespace Blockiverse.Survival
             registry.RegisterDropAlias(BlockRegistry.DoorleafUpperOpen, ItemId.Doorleaf);
             registry.RegisterDropAlias(BlockRegistry.TrapHatchOpen, ItemId.TrapHatch);
             registry.Register(new ItemDefinition(ItemId.Campfire, "Campfire", ItemKind.Placeable, StationStackSize, BlockRegistry.Campfire));
+            registry.Register(new ItemDefinition(ItemId.Fireplace, "Fireplace", ItemKind.Placeable, StationStackSize, BlockRegistry.Fireplace));
+            registry.Register(new ItemDefinition(ItemId.Chimney, "Chimney", ItemKind.Placeable, BlockStackSize, BlockRegistry.Chimney));
             registry.Register(new ItemDefinition(ItemId.ClayKiln, "Clay Kiln", ItemKind.Placeable, StationStackSize, BlockRegistry.ClayKiln));
             registry.Register(new ItemDefinition(ItemId.BellowsForge, "Bellows Forge", ItemKind.Placeable, StationStackSize, BlockRegistry.BellowsForge));
             registry.Register(new ItemDefinition(ItemId.PrepBoard, "Prep Board", ItemKind.Placeable, StationStackSize, BlockRegistry.PrepBoard));
@@ -198,7 +207,7 @@ namespace Blockiverse.Survival
             registry.RegisterDropAlias(BlockRegistry.GrainStalk_S2, ItemId.GrainBundle);
             registry.RegisterDropAlias(BlockRegistry.GrainStalk_S3, ItemId.GrainBundle);
             registry.RegisterDropAlias(BlockRegistry.GrainStalk_S4, ItemId.GrainBundle);
-            registry.RegisterDropAlias(BlockRegistry.Berrybush,     ItemId.BerryCluster);
+            registry.RegisterDropAlias(BlockRegistry.Berrybush,     ItemId.BerrySeed);
             registry.RegisterDropAlias(BlockRegistry.Berrybush_S1,  ItemId.BerryCluster);
             registry.RegisterDropAlias(BlockRegistry.Berrybush_S2,  ItemId.BerryCluster);
             registry.RegisterDropAlias(BlockRegistry.Berrybush_S3,  ItemId.BerryCluster);
@@ -271,7 +280,7 @@ namespace Blockiverse.Survival
             registry.Register(new ItemDefinition(ItemId.BrineGlaze, "Brine Glaze", ItemKind.Resource, OreStackSize));
             registry.Register(new ItemDefinition(ItemId.Windglass, "Windglass", ItemKind.Resource, OreStackSize));
             registry.Register(new ItemDefinition(ItemId.FrostDye, "Frost Dye", ItemKind.Resource, OreStackSize));
-            registry.Register(new ItemDefinition(ItemId.WaterproofStakeLamp, "Waterproof Stake Lamp", ItemKind.Resource, OreStackSize));
+            registry.Register(new ItemDefinition(ItemId.LanternPost, "Lantern Post", ItemKind.Placeable, BlockStackSize, BlockRegistry.LanternPost));
             registry.Register(new ItemDefinition(ItemId.PlantingPeg, "Planting Peg", ItemKind.Resource, OreStackSize));
             registry.Register(new ItemDefinition(ItemId.SpringStew, "Spring Stew", ItemKind.Consumable, FluidContainerStackSize));
             registry.Register(new ItemDefinition(ItemId.BerryCordial, "Berry Cordial", ItemKind.Consumable, FluidContainerStackSize));

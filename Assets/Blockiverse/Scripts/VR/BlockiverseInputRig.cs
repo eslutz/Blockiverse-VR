@@ -110,7 +110,8 @@ namespace Blockiverse.VR
         public UnityEvent HotbarNextPressed => hotbarNextPressed;
         public UnityEvent HotbarPreviousPressed => hotbarPreviousPressed;
         public bool SprintActive => sprintActive;
-        internal bool Sitting { get; set; }
+        public bool HasTrackedHead => !InputSuspended && heightReset != null && heightReset.HasTrackedHead;
+        internal bool Sitting { get; private set; }
         public bool CrouchActive => Sitting || crouchToggled;
         // Swimming and flight read Down as a hold, independent of the ground toggle.
         public bool CrouchHeldRaw => crouchHeld;
@@ -122,9 +123,10 @@ namespace Blockiverse.VR
         public TeleportationProvider TeleportationProvider => teleportationProvider;
 
         internal bool CanBeginTeleport(BlockiverseComfortSettings settings) =>
-            isActiveAndEnabled && CanDrive(GetMoveHand()) && !creativeFlightLocomotionActive &&
-            (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld || BeltAvailable) &&
-            settings != null && settings.LocomotionMode == BlockiverseLocomotionMode.Teleport;
+            isActiveAndEnabled && !Sitting && CanDrive(GetMoveHand()) && !creativeFlightLocomotionActive &&
+            !waitForMoveNeutral && (BlockiverseRuntimeState.AllowWorldInput || BeltAvailable) &&
+            settings != null && settings.LocomotionMode == BlockiverseLocomotionMode.Teleport &&
+            !RayTargetsUi(PointerHand == BlockiverseControllerRole.Left ? leftInteractionRay : rightInteractionRay);
 
         void CancelPendingTeleport()
         {
@@ -417,7 +419,6 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
-            CancelPendingTeleport();
             ResetControllerState();
             UnsubscribeLocomotionFeedback();
             inputActions?.Disable();
@@ -439,6 +440,11 @@ namespace Blockiverse.VR
             if (WaitingForInput())
                 return;
             UpdateHandEligibility();
+            UpdatePointerFocus();
+#if UNITY_EDITOR || DEBUG
+            TracePointerState();
+#endif
+            if (sharedPanel != null) ApplyRayMasks();
             UpdateStickInput();
             WireGaitMoveIntent();
             UpdateSprintInput();
@@ -479,13 +485,7 @@ namespace Blockiverse.VR
                 return;
             }
 
-            if (cachedActionAsset != null)
-            {
-                // A held input cannot transfer to a newly selected role or hand.
-                leftNeedsRelease = rightNeedsRelease = true;
-                CancelPendingTeleport();
-            }
-            ResetControllerState();
+            ResetControllerState(requireRelease: cachedActionAsset != null);
             cachedSingleController = SingleControllerEnabled;
             cachedActionAsset = inputActions;
             cachedTurnHand = turnHand;
@@ -517,7 +517,10 @@ namespace Blockiverse.VR
                 !CanUseHand(BlockiverseControllerRole.Left))
                 return;
             if (cachedMenuAction != null && cachedMenuAction.WasPressedThisFrame())
-                menuPressed?.Invoke();
+            {
+                if (!WristUnavailable) lastWristClick = Time.frameCount;
+                else menuPressed?.Invoke();
+            }
         }
 
         void UpdateHotbar()
@@ -1085,7 +1088,7 @@ namespace Blockiverse.VR
             bool flying = CreativeFlightLocomotionActive;
             float swimSpeedFactor = BlockiverseSwimMotion.HorizontalSpeedFactor(
                 swimProvider != null ? swimProvider.State : SwimState.Dry,
-                swimProvider != null ? swimProvider.Family : default);
+                swimProvider != null ? swimProvider.Family : default, sprintHeld: swimming && sprintActive);
             float resolvedMoveSpeed = ResolveHorizontalMoveSpeed(moveSpeed, sprintActive && !swimming, flying) * swimSpeedFactor;
             float continuousTurnSpeed = comfortSettings != null
                 ? comfortSettings.ContinuousTurnSpeed
@@ -1133,12 +1136,12 @@ namespace Blockiverse.VR
                 ConfigureXriProviderInputs();
 
             bool isGlide = mode == BlockiverseLocomotionMode.Glide;
-            bool locomotionAllowed = !LocomotionSuppressed && !creativeFlightLocomotionActive;
+            bool locomotionAllowed = !Sitting && !LocomotionSuppressed && !creativeFlightLocomotionActive;
 
             if (continuousMoveProvider != null)
             {
                 continuousMoveProvider.moveSpeed = resolvedMoveSpeed;
-                continuousMoveProvider.enabled = !LocomotionSuppressed && (isGlide || flying);
+                continuousMoveProvider.enabled = !Sitting && !LocomotionSuppressed && (isGlide || flying);
             }
 
             if (snapTurnProvider != null)

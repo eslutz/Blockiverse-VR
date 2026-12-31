@@ -126,6 +126,7 @@ namespace Blockiverse.Gameplay
             StopLine();
             SpeechUnavailable = false;
             if (file != null) PrepareSpeech(kind);
+            audioField?.InterruptAmbient();
             speaker = id;
             speakerKind = kind;
             expression = mood;
@@ -198,8 +199,9 @@ namespace Blockiverse.Gameplay
                     BlockiverseAudioCuePlayer.ConfigureSpatial(dialogue, 10f, 2.7f, 25);
                 }
                 dialogue.transform.position = actor.rig.HeadPosition;
-                dialogue.volume = SpeechGain;
+                SpatialSoundObstruction.SetGain(dialogue, SpeechGain);
                 dialogue.clip = clip;
+                SpatialSoundObstruction.ResetChannel(dialogue);
                 dialogue.Play();
             }
         }
@@ -276,7 +278,7 @@ namespace Blockiverse.Gameplay
             if (dialogue != null && dialogue.clip != null)
             {
                 dialogue.transform.position = head;
-                dialogue.volume = SpeechGain;
+                SpatialSoundObstruction.SetGain(dialogue, SpeechGain);
                 if (speechSettings != null)
                     speechSettings.SetResidentSpeech(dialogue.isPlaying && dialogue.volume > 0f);
             }

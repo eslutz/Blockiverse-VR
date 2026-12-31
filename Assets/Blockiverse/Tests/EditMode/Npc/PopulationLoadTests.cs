@@ -26,6 +26,41 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(-1, 2)]
+        [TestCase(1, 6)]
+        public void RestoredTuftbackTurnsClearOfTheWallAndReservesBothEnds(int side, int facing)
+        {
+            var sky = new Sky { Light = 15 };
+            var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 6401);
+            var sites = new WorldSites(16, new int[256]);
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            {
+                world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.MeadowTurf, false);
+                if (x == 8)
+                    for (int y = 1; y <= 3; y++) world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone, false);
+            }
+            var feet = new BlockPosition(8 + side, 1, 8);
+            var animal = new NpcActor { id = 1, kind = K.Tuftback, Feet = feet, Home = feet, facing = (byte)facing };
+            var save = new NpcSave { actors = new[] { animal }, nextId = 2, populated = true, nextSpawn = 80000 };
+            var nav = new NpcNavigation(world, BlockRegistry.Default);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var sim = new NpcSimulation(world, BlockRegistry.Default, sites, feet, sky, save);
+                var restored = sim.Actors[0];
+                Assert.That(restored.Feet, Is.EqualTo(feet));
+                Assert.That(restored.facing, Is.EqualTo(0).Or.EqualTo(4));
+                Assert.That(sim.ActorOccupies(Offset(feet, -side, 0, 0)), Is.False);
+                foreach (int z in new[] { -1, 1 })
+                {
+                    Assert.That(sim.ActorOccupies(Offset(feet, 0, 0, z)), Is.True);
+                    Assert.That(nav.Step(feet, 0, z, out var next) && nav.TryFace(next, K.Tuftback,
+                        restored.facing, out _), Is.True, "The wall has a connected exit.");
+                }
+                save = sim.Save();
+            }
+        }
+
         // A controlled upper bound on simultaneous updates. All 64 are on the
         // same walkable surface. Even the eight hunters can move on every tick.
         // Fixed light isolates AI and pathfinding from rendering and world light.
@@ -79,6 +114,7 @@ namespace Blockiverse.Tests.EditMode
             var phase = level > 4 ? .25f : .75f;
             for (int i = 0; i < 6; ++i) sim.Advance(i * NpcSimulation.Period, phase, party);
             int peak = 0, probes = 0, minCount = int.MaxValue;
+            int localSearches = 0, localNodes = 0;
             var frames = new long[160];
             int allocations;
             using (var recorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GC.Alloc", 4096,
@@ -93,6 +129,8 @@ namespace Blockiverse.Tests.EditMode
                     frames[i] = Stopwatch.GetTimestamp() - started;
                     peak = Math.Max(peak, sky.Queries);
                     probes += sky.Queries;
+                    localSearches += sim.LastDecision.LocalSearches;
+                    localNodes += sim.LastDecision.LocalNodes;
                     minCount = Math.Min(minCount, sim.Actors.Count);
                 }
                 recorder.Stop();
@@ -102,7 +140,10 @@ namespace Blockiverse.Tests.EditMode
             double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
             UnityEngine.Debug.Log($"[Living World] {minCount} actors, light {level}, {frames.Length} host steps. " +
                 $"Median {Ms(frames[80]):F3} ms, P95 {Ms(frames[151]):F3} ms, max {Ms(frames[^1]):F3} ms. " +
-                $"{probes} probes in total, peak {peak}, {allocations} managed allocation events.");
+                $"{probes} probes in total, peak {peak}, {allocations} managed allocation events. " +
+                $"{localSearches} local searches expanded {localNodes} nodes.");
+            Assert.That(localSearches, Is.Positive);
+            Assert.That(localNodes, Is.InRange(1, localSearches * 144), "Local path expansion budget");
             Assert.That(minCount, Is.EqualTo(NpcCatalog.MaxActors));
             // Daylight used to require over 83,000 probes for this scene. Keep
             // the search budget deterministic across machines and editor loads.

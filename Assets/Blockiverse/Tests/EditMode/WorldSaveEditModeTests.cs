@@ -9,12 +9,214 @@ using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Blockiverse.Tests.EditMode
 {
     public sealed class WorldSaveEditModeTests
     {
+        [Test]
+        public void CreationRulesAndFirstJoinReceiptsSurviveEvenWithoutInventories()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var options = new WorldCreationOptions(StartingBiome.Highlands, StartingTime.Sunset,
+                    hungerAndThirstEnabled: false, storyEnabled: false);
+                var world = WorldSaveGeneration.GenerateNewWorld(WorldPresetIds.SurvivalTerrain, 6401, 192, 192, options).World;
+                var bag = new Inventory();
+                bag.SetSlot(0, new ItemStack(ItemId.Graystone, 3));
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, bag, "local_player"));
+                Assert.That(bag.GetSlot(0).Count, Is.EqualTo(3));
+                Assert.That(bag.GetSlot(1), Is.EqualTo(ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade)));
+                Assert.That(bag.GetSlot(2), Is.EqualTo(new ItemStack(ItemId.Glowwick, 1)));
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, new Inventory(), "guest"));
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, new Inventory(), "guest"), Is.False);
+                service.Save(path, "Rules", world, gameMode: "survival", worldPreset: WorldPresetIds.SurvivalTerrain);
+                var loaded = service.Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                Assert.That(loaded.Data.CreationOptions.Packed, Is.EqualTo(world.CreationOptions.Packed));
+                Assert.That(loaded.Data.StarterRecipients, Is.EquivalentTo(new[] { "local_player", "guest" }));
+                var restored = WorldSaveGeneration.Regenerate(loaded.Data).World;
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(restored, new Inventory(), "guest"), Is.False);
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(restored, new Inventory(), "late"));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
+        public void StarterLedgerStaysSmallEnoughToSaveAfterEndlessNewIdentities()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                const int extra = 10;
+                string Identity(int i) => i.ToString("x8").PadRight(92, 'f');
+                var world = CreateDefaultWorld();
+                for (int i = 0; i < VoxelWorld.MaxStarterRecipients + extra; i++) world.AddStarterRecipient(Identity(i));
+                Assert.That(world.StarterRecipients.Count, Is.EqualTo(VoxelWorld.MaxStarterRecipients));
+                Assert.That(world.HasStarterRecipient(Identity(extra - 1)), Is.False);
+                Assert.That(world.HasStarterRecipient(Identity(extra)), Is.True);
+
+                var service = new WorldSaveService();
+                service.Save(path, "Busy server", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = service.Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                var restored = CreateDefaultWorld();
+                restored.RestoreStarterRecipients(loaded.Data.StarterRecipients);
+                Assert.That(restored.StarterRecipients, Is.EqualTo(world.StarterRecipients));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
+        public void LanternPostFacingAndDormantFuelSurviveReload()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var world = CreateDefaultWorld();
+                var service = new WorldSaveService();
+                var post = new BlockPosition(5, world.Bounds.Height - 6, 6);
+                var lamp = post + new BlockPosition(0, 1, 0);
+                world.SetBlock(post + new BlockPosition(0, -1, 0), BlockRegistry.WorkPlank);
+                world.SetBlock(post, BlockRegistry.LanternPost, true, 6);
+                world.SetBlock(lamp, BlockRegistry.Lantern, true, LanternFuel.StarterState);
+                LanternFuel.Advance(world, lamp, 300, 8);
+                service.Save(path, "Lanterns", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = CreateDefaultWorld();
+                var save = service.Load(path);
+                Assert.That(save.Success, Is.True, save.Error);
+                save.ApplyTo(loaded);
+                Assert.That(loaded.GetBlock(post), Is.EqualTo(BlockRegistry.LanternPost));
+                Assert.That(loaded.GetBlockState(post), Is.EqualTo(6));
+                Assert.That(loaded.GetBlock(lamp), Is.EqualTo(BlockRegistry.Lantern));
+                Assert.That(loaded.GetBlockState(lamp), Is.EqualTo(LanternFuel.StarterState | LanternFuel.DaylightStandby));
+                LanternFuel.Advance(loaded, lamp, 1, 6);
+                Assert.That(loaded.GetBlockState(lamp), Is.EqualTo(
+                    LanternFuel.Burn(LanternFuel.StarterState, 1, loaded.Difficulty, loaded.DayTicks)));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
+        public void FireplaceSaveRestoresExactFuelAndDoesNotRelightSpentGeneratedHearths()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                var lit = new BlockPosition(5, world.Bounds.Height - 6, 6);
+                var spent = lit + new BlockPosition(2, 0, 0);
+                var chimney = lit + new BlockPosition(0, 1, 0);
+                world.SetBlock(lit, BlockRegistry.Fireplace, true, FireplaceFuel.FullState);
+                world.SetBlock(chimney, BlockRegistry.Chimney);
+                world.SetBlock(spent, BlockRegistry.Fireplace, false, FireplaceFuel.FullState);
+                FireplaceFuel.Advance(world, lit, 123);
+                FireplaceFuel.Advance(world, spent, int.MaxValue);
+                service.Save(path, "Hearth", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = CreateDefaultWorld();
+                loaded.SetBlock(spent, BlockRegistry.Fireplace, false, FireplaceFuel.FullState);
+                var emitters = new VoxelEmitterIndex(loaded, BlockRegistry.Default);
+                loaded.BlockChanged += edit => emitters.ApplyChange(edit);
+                var save = service.Load(path);
+                Assert.That(save.Success, Is.True, save.Error);
+                save.ApplyTo(loaded);
+                Assert.That(loaded.GetBlockState(lit), Is.EqualTo(world.GetBlockState(lit)));
+                Assert.That(loaded.GetBlock(chimney), Is.EqualTo(BlockRegistry.Chimney));
+                Assert.That(loaded.GetBlockState(spent), Is.EqualTo(FireplaceFuel.EmptyState));
+                Assert.That(emitters.Contains(lit), Is.True);
+                Assert.That(emitters.Contains(spent), Is.False);
+            }
+            finally { DeleteIfExists(path); }
+        }
+
+        [Test]
+        public void BerryGrowthResumesFromTheSavedPartialDay()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                var bush = new BlockPosition(5, world.Bounds.Height - 6, 6);
+                // A naturally generated bush has no block-change record.
+                // Its partial interval state alone must survive the snapshot.
+                world.SetBlock(bush, BlockRegistry.Berrybush_S2, trackChange: false);
+                var farming = new FarmingService();
+                farming.ConfigureDeterministicGrowth(world.Seed);
+                farming.TrackCrop(bush);
+                farming.TickGrowth(world, 0L);
+                const int partialDay = SimulationTime.GrowthPeriodsPerDay - 1;
+                long elapsed = partialDay * world.GrowthIntervalTicks;
+                farming.TickGrowth(world, elapsed);
+                Assert.That(world.GetBlockState(bush), Is.EqualTo(partialDay));
+                service.Save(path, "Berries", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = CreateDefaultWorld();
+                var save = service.Load(path);
+                Assert.That(save.Success);
+                save.ApplyTo(loaded);
+                Assert.That(loaded.GetBlock(bush), Is.EqualTo(BlockRegistry.Berrybush_S2));
+                Assert.That(loaded.GetBlockState(bush), Is.EqualTo(partialDay));
+                var resumed = new FarmingService();
+                resumed.ConfigureDeterministicGrowth(loaded.Seed);
+                resumed.ScanAndTrackCrops(loaded);
+                resumed.TickGrowth(loaded, elapsed);
+                resumed.TickGrowth(loaded, elapsed + loaded.GrowthIntervalTicks);
+                Assert.That(loaded.GetBlock(bush), Is.EqualTo(BlockRegistry.Berrybush_S3));
+                Assert.That(loaded.GetBlockState(bush), Is.Zero);
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
+        public void StairFacingAndRemovedMiddlePieceSurviveReload()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                var a = new BlockPosition(5, world.Bounds.Height - 6, 6);
+                var middle = a + new BlockPosition(-1, 1, 0);
+                var b = a + new BlockPosition(-2, 2, 0);
+                world.SetBlock(a, BlockRegistry.WoodenStairs, true, 6);
+                world.SetBlock(middle, BlockRegistry.WoodenStairs, true, 6);
+                world.SetBlock(b, BlockRegistry.CutstoneStairs, true, 6);
+                world.SetBlock(middle, BlockRegistry.Air);
+                service.Save(path, "Stairs", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = CreateDefaultWorld();
+                var save = service.Load(path);
+                Assert.That(save.Success);
+                save.ApplyTo(loaded);
+                Assert.That(loaded.GetBlock(a), Is.EqualTo(BlockRegistry.WoodenStairs));
+                Assert.That(loaded.GetBlockState(a), Is.EqualTo(6));
+                Assert.That(loaded.GetBlock(middle), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(loaded.GetBlockState(middle), Is.Zero);
+                Assert.That(loaded.GetBlock(b), Is.EqualTo(BlockRegistry.CutstoneStairs));
+                Assert.That(loaded.GetBlockState(b), Is.EqualTo(6));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
         [Test]
         public void IncompatibleModeIsRejectedBeforeWritingAndBeforeLoading()
         {
@@ -41,6 +243,39 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(TerrainRevision.Original)]
+        [TestCase(TerrainRevision.SpacedVegetation)]
+        public void EarlierTerrainRevisionsStayListedButNeedAFreshWorld(TerrainRevision revision)
+        {
+            string root = Path.Combine(Path.GetTempPath(), $"blockiverse-terrain-{System.Guid.NewGuid():N}");
+            string path = Path.Combine(root, "earlier.vxlworld");
+            try
+            {
+                var world = CreateSurvivalWorld();
+                world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.Glowwick);
+                var service = new WorldSaveService();
+                service.Save(path, "Earlier", world);
+                Assert.That(service.Load(path).Success, Is.True, "Only the revision may make this save incompatible.");
+                string file = Path.Combine(path, "manifest.json");
+                var manifest = JsonUtility.FromJson<VxlwManifest>(File.ReadAllText(file));
+                manifest.TerrainRevision = revision;
+                File.WriteAllText(file, JsonUtility.ToJson(manifest));
+                var before = Directory.GetFiles(path, "*", SearchOption.AllDirectories).ToDictionary(f => f, File.ReadAllBytes);
+
+                var result = service.Load(path);
+                Assert.That(result.Success, Is.False);
+                Assert.That(result.Error, Is.EqualTo(WorldSaveService.IncompatibleMap));
+                Assert.That(WorldSaveService.EnumerateSaves(root).Single().Compatible, Is.False);
+                Assert.Throws<IOException>(() => service.Save(path, "replacement", world));
+                Assert.That(Directory.GetFiles(path, "*", SearchOption.AllDirectories), Is.EquivalentTo(before.Keys));
+                foreach (var pair in before) Assert.That(File.ReadAllBytes(pair.Key), Is.EqualTo(pair.Value), pair.Key);
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            }
+        }
+
         [TestCase(192, false)]
         [TestCase(256, false)]
         [TestCase(384, false)]
@@ -51,13 +286,21 @@ namespace Blockiverse.Tests.EditMode
             string path = CreateTempSavePath();
             try
             {
-                var world = new VoxelWorld(new WorldBounds(size, flat ? 64 : 128, size), 16, 6401);
+                var world = new VoxelWorld(new WorldBounds(size, flat ? 64 : 128, size), 16, 6401,
+                    flat ? TerrainRevision.Original : TerrainRevision.GradedSettlements);
                 world.SetBlock(new BlockPosition(7, 10, 12), BlockRegistry.Glowwick);
                 var service = new WorldSaveService();
                 service.Save(path, "old map", world, gameMode: flat ? "creative" : "survival",
                     worldPreset: flat ? WorldPresetIds.FlatBuilder : WorldPresetIds.SurvivalTerrain);
                 Assert.That(service.Load(path).Success, Is.True);
                 var file = Path.Combine(path, "manifest.json");
+                string current = File.ReadAllText(file);
+                string beforePaths = current.Replace("\"PathLayoutVersion\"", "\"oldPathLayout\"");
+                Assert.That(beforePaths, Is.Not.EqualTo(current));
+                File.WriteAllText(file, beforePaths);
+                Assert.That(service.Load(path).Success, Is.EqualTo(flat));
+                Assert.That(File.ReadAllText(file), Is.EqualTo(beforePaths));
+                File.WriteAllText(file, current);
                 // The Alpha 48–51 manifest had no frontier limit or population fingerprint.
                 File.WriteAllText(file, File.ReadAllText(file).Replace("\"FrontierLimit\"", "\"oldLimit\"")
                     .Replace("\"PopulationCatalogHash\"", "\"oldCatalog\""));
@@ -103,7 +346,7 @@ namespace Blockiverse.Tests.EditMode
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16, chunkSize: 16, seed: 2202, groundHeight: 2);
             var preset = new FlatBuilderPreset(registry, settings);
-            VoxelWorld world = preset.Generate();
+            VoxelWorld world = AsSurvivalTerrain(preset.Generate());
             world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.LumenQuartzCluster);
             world.SetBlock(new BlockPosition(3, 2, 2), BlockRegistry.Glowwick);
 
@@ -119,7 +362,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(result.Data.Seed, Is.EqualTo(2202));
                 Assert.That(result.Data.ChangedBlocks, Has.Length.EqualTo(2));
 
-                VoxelWorld loadedWorld = preset.Generate();
+                VoxelWorld loadedWorld = AsSurvivalTerrain(preset.Generate());
                 result.ApplyTo(loadedWorld);
 
                 Assert.That(loadedWorld.GetBlock(new BlockPosition(2, 2, 2)), Is.EqualTo(BlockRegistry.LumenQuartzCluster));
@@ -138,7 +381,7 @@ namespace Blockiverse.Tests.EditMode
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16, chunkSize: 16, seed: 2402, groundHeight: 2);
             var preset = new FlatBuilderPreset(registry, settings);
-            VoxelWorld world = preset.Generate();
+            VoxelWorld world = AsSurvivalTerrain(preset.Generate());
 
             var persistent = new BlockPosition(4, 5, 6);
             var ordinary = new BlockPosition(5, 5, 6);
@@ -154,7 +397,7 @@ namespace Blockiverse.Tests.EditMode
                 WorldLoadResult result = service.Load(path);
                 Assert.That(result.Success, Is.True, result.Error);
 
-                VoxelWorld loaded = preset.Generate();
+                VoxelWorld loaded = AsSurvivalTerrain(preset.Generate());
                 result.ApplyTo(loaded);
 
                 Assert.That(loaded.GetBlockState(persistent), Is.EqualTo(BlockState.Persistent),
@@ -184,7 +427,7 @@ namespace Blockiverse.Tests.EditMode
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16, chunkSize: 16, seed: 2702, groundHeight: 2);
             var preset = new FlatBuilderPreset(registry, settings);
-            VoxelWorld world = preset.Generate();
+            VoxelWorld world = AsSurvivalTerrain(preset.Generate());
 
             var position = new BlockPosition(4, 6, 4);
 
@@ -210,7 +453,7 @@ namespace Blockiverse.Tests.EditMode
                 WorldLoadResult result = service.Load(path);
                 Assert.That(result.Success, Is.True, result.Error);
 
-                VoxelWorld loaded = preset.Generate();
+                VoxelWorld loaded = AsSurvivalTerrain(preset.Generate());
                 loaded.SetBlock(position, BlockRegistry.Leafmoss, trackChange: false); // regenerated terrain
                 result.ApplyTo(loaded);
 
@@ -241,7 +484,7 @@ namespace Blockiverse.Tests.EditMode
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16, chunkSize: 16, seed: 2502, groundHeight: 2);
             var preset = new FlatBuilderPreset(registry, settings);
-            VoxelWorld world = preset.Generate();
+            VoxelWorld world = AsSurvivalTerrain(preset.Generate());
 
             // Several deltas in one section, none of them carrying state.
             for (int i = 0; i < 8; i++)
@@ -294,7 +537,7 @@ namespace Blockiverse.Tests.EditMode
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16, chunkSize: 16, seed: 2602, groundHeight: 2);
             var preset = new FlatBuilderPreset(registry, settings);
-            VoxelWorld world = preset.Generate();
+            VoxelWorld world = AsSurvivalTerrain(preset.Generate());
 
             for (int i = 0; i < 4; i++)
                 world.SetBlock(new BlockPosition(2 + i, 2, 2), BlockRegistry.Leafmoss);
@@ -349,7 +592,7 @@ namespace Blockiverse.Tests.EditMode
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16, chunkSize: 16, seed: 2302, groundHeight: 2);
             var preset = new FlatBuilderPreset(registry, settings);
-            VoxelWorld world = preset.Generate();
+            VoxelWorld world = AsSurvivalTerrain(preset.Generate());
             world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.LumenQuartzCluster);
 
             try
@@ -375,6 +618,139 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void SaveSnapshotMatchesLateJoinForStateOnlyAndUnloadedCells()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 6401);
+            var leaf = new BlockPosition(3, 7, 5);
+            var stairs = new BlockPosition(-5, 6, 5);
+            world.SetBlock(leaf, BlockRegistry.Leafmoss, false, BlockState.Persistent);
+            world.RecordUnloadedChange(stairs, BlockRegistry.WoodenStairs);
+            world.SetBlockState(stairs, 6);
+
+            var join = world.SnapshotChanges().ToArray();
+            Assert.That(join.Length, Is.EqualTo(2));
+            Assert.That(join[0].Position, Is.EqualTo(stairs));
+            Assert.That(join[0].PreviousBlock, Is.EqualTo(VoxelWorld.UnknownBlock));
+            Assert.That(join[1].Position, Is.EqualTo(leaf));
+            Assert.That(join[1].PreviousBlock, Is.EqualTo(BlockRegistry.Leafmoss));
+            var deltas = new WorldSaveService().CaptureSnapshot("inspection", "state", world).ChangedBlocks;
+            Assert.That(deltas.Length, Is.EqualTo(join.Length));
+            for (int i = 0; i < join.Length; i++)
+            {
+                var delta = deltas[i];
+                Assert.That(new BlockPosition(delta.X, delta.Y, delta.Z), Is.EqualTo(join[i].Position));
+                Assert.That(delta.CanonicalId, Is.EqualTo(BlockRegistry.Default.Get(join[i].NewBlock).CanonicalId));
+                Assert.That(delta.State, Is.EqualTo(world.GetBlockState(join[i].Position)));
+            }
+        }
+
+        [Test]
+        public void SaveSnapshotCapturesQuestSizedDeltasWithoutPerCellObjects()
+        {
+            // Match the final 6401 desk autosave count and dimensions. The mix is
+            // synthetic, including generated state-only cells and edited blocks
+            // whose state changed again without replacing their block IDs.
+            const int count = 11632;
+            var world = new VoxelWorld(new WorldBounds(384, 128, 384), 16, 6401, TerrainRevision.GradedSettlements);
+            for (int i = 0; i < count; ++i)
+            {
+                var position = new BlockPosition(i % 128, 60 + i % 3, i / 128);
+                bool generated = i < 4285;
+                bool leaf = generated || i % 4 == 0;
+                world.SetBlock(position, leaf ? BlockRegistry.Leafmoss : BlockRegistry.Glowwick, !generated);
+                if (leaf) world.SetBlockState(position, BlockState.Persistent);
+            }
+
+            // Old capture representation and the same source used for late joins.
+            SavedBlockDelta[] ReferenceDeltas()
+            {
+                var deltas = new System.Collections.Generic.List<SavedBlockDelta>(world.GetChangedBlocks().Count);
+                foreach (var change in world.SnapshotChanges())
+                {
+                    var p = change.Position;
+                    deltas.Add(new SavedBlockDelta
+                    {
+                        X = p.X, Y = p.Y, Z = p.Z,
+                        State = world.GetBlockState(p),
+                        CanonicalId = BlockRegistry.Default.Get(change.NewBlock).CanonicalId
+                    });
+                }
+                return deltas.ToArray();
+            }
+
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var request = new WorldSaveRequest(path, "autosave", world);
+                ReferenceDeltas();
+                service.CaptureSnapshot(request);
+                var timer = new System.Diagnostics.Stopwatch();
+                // The Editor's Mono runtime returns zero for GetAllocatedBytesForCurrentThread,
+                // even on the reference path that creates a class for every block.
+                // Heap pages also get reused. Count the actual events and compare the
+                // block buffers independently of other threads and collector timing.
+                using var events = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GC.Alloc", 16384,
+                    ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+                events.Stop();
+                events.Reset();
+                events.Start();
+                timer.Start();
+                var expected = ReferenceDeltas();
+                timer.Stop();
+                events.Stop();
+                int referenceEvents = events.Count;
+                double referenceMs = timer.Elapsed.TotalMilliseconds;
+
+                events.Reset();
+                events.Start();
+                timer.Restart();
+                var snapshot = service.CaptureSnapshot(request);
+                timer.Stop();
+                events.Stop();
+                // The old class held four ints, one string reference and a two-word
+                // header. The list grew at least once before its final array copy.
+                // Bound the new contiguous array by the entire edit + state union.
+                int word = System.IntPtr.Size, edits = world.GetChangedBlocks().Count;
+                int referenceBytes = count * (4 * sizeof(int) + 3 * word) + (edits + 2 * count) * word;
+                var record = typeof(WorldSaveService).GetNestedType("FrozenBlock", System.Reflection.BindingFlags.NonPublic);
+                int stride = System.Runtime.InteropServices.Marshal.SizeOf(record);
+                int capturedBytes = (edits + world.BlockStates.Count) * stride +
+                    (BlockRegistry.Default.All.Max(def => def.Id.Value) + 1) * word;
+                TestContext.WriteLine($"{count} cells, old block capture {referenceMs:F3} ms / >= {referenceBytes} B block payload / {referenceEvents} events, " +
+                    $"new full capture {timer.Elapsed.TotalMilliseconds:F3} ms / <= {capturedBytes} B block payload / {events.Count} events");
+                Assert.That(referenceEvents, Is.GreaterThanOrEqualTo(count));
+                Assert.That(events.Count, Is.InRange(1, 256));
+                Assert.That(capturedBytes, Is.Positive);
+                Assert.That(capturedBytes, Is.LessThan(referenceBytes / 2));
+                Assert.That(expected.Length, Is.EqualTo(count));
+
+                // A subsequent edit, second snapshot and mutation of a public
+                // inspection copy must all leave the write already queued intact.
+                world.SetBlock(new BlockPosition(0, 60, 0), BlockRegistry.Air);
+                world.ClearChangedBlocks();
+                var second = service.CaptureSnapshot(request);
+                Assert.That(second.ChangedBlocks.Length, Is.LessThan(count));
+                var copy = snapshot.ChangedBlocks;
+                Assert.That(copy.Length, Is.EqualTo(count));
+                copy[0].CanonicalId = "air";
+                service.Save(snapshot);
+                var result = service.Load(path);
+                Assert.That(result.Success, Is.True, result.Error);
+                var actual = result.Data.ChangedBlocks.ToDictionary(d => (d.X, d.Y, d.Z));
+                Assert.That(actual.Count, Is.EqualTo(count));
+                foreach (var d in expected)
+                    if (!actual.TryGetValue((d.X, d.Y, d.Z), out var saved) ||
+                        saved.State != d.State || saved.CanonicalId != d.CanonicalId)
+                        Assert.Fail($"Autosave differs at {d.X}, {d.Y}, {d.Z}");
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [Test]
         public void SaveRequestOverloadRoundTripsMetadataAndInventory()
         {
             string path = CreateTempSavePath();
@@ -384,6 +760,8 @@ namespace Blockiverse.Tests.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
             inventory.SetSlot(2, new ItemStack(ItemId.Glowwick, 3));
+            inventory.SetSlot(1, new ItemStack(ItemId.BerryCluster, 4));
+            inventory.RestoreHands(1, 2);
 
             try
             {
@@ -408,9 +786,68 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(result.Data.TextureSet, Is.EqualTo("ai_simplified"));
                 Assert.That(result.CreateInventory(itemRegistry).GetSlot(2), Is.EqualTo(new ItemStack(ItemId.Glowwick, 3)));
                 Assert.That(result.Data.PlayerInventory.SelectedHotbarSlotIndex, Is.EqualTo(2));
+                var restored = result.CreateInventory(itemRegistry);
+                Assert.That(restored.HasHandSelection, Is.True);
+                Assert.That(restored.LeftSlot, Is.EqualTo(1));
+                Assert.That(restored.RightSlot, Is.EqualTo(2));
+                Assert.That(restored.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.BerryCluster, 4)));
             }
             finally
             {
+                DeleteIfExists(path);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OfflineSaveRestoresBothHandsAndNeverConsumesFromAnEmptyFocus(bool left)
+        {
+            string path = CreateTempSavePath();
+            var root = new GameObject("Offline hand save");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(16, 32, 16, 16, 2402, 2);
+                var world = new FlatBuilderPreset(BlockRegistry.Default, settings).Generate();
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    world, CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Creative);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BerryCluster, 3));
+                var pick = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(7);
+                sync.LocalInventory.SetSlot(2, pick);
+                sync.SetHandFocus(left);
+                sync.EquipHand(left, 0);
+                sync.EquipHand(!left, 2);
+                sync.AcceptWorldMode();
+                sync.EquipHand(left, 5);
+                var service = new WorldSaveService();
+                service.Save(path, "Offline hands", world, sync.BuildPersistedInventory(),
+                    sync.SelectedHotbarSlotIndex, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                sync.ResetForNewWorld();
+                manager.SetGameMode(WorldGameMode.Survival);
+                var restored = service.Load(path);
+                Assert.That(restored.Success, Is.True, restored.Error);
+                sync.RestoreLocalInventory(restored.CreateInventory(), restored.Data.PlayerInventory.SelectedHotbarSlotIndex);
+                Assert.That(sync.HandSlot(left), Is.Zero);
+                Assert.That(sync.HandSlot(!left), Is.EqualTo(2));
+                Assert.That(sync.LocalInventory.GetSlot(2), Is.EqualTo(pick));
+                Assert.That(sync.TrySubmitUseConsumable(out bool sent).Accepted, Is.True);
+                Assert.That(sent, Is.False);
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                sync.SetHandFocus(!left);
+                sync.EquipHand(left, 2);
+                Assert.That(sync.FocusedSlot, Is.EqualTo(-1));
+                Assert.That(sync.TrySubmitUseConsumable(out _).FailureReason,
+                    Is.EqualTo(SurvivalCommandFailureReason.NotConsumable));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                Assert.That(sync.LocalInventory.GetSlot(2), Is.EqualTo(pick));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
                 DeleteIfExists(path);
             }
         }
@@ -428,7 +865,7 @@ namespace Blockiverse.Tests.EditMode
             const string PackToken = "pack:mossy_stones";
 
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -469,7 +906,7 @@ namespace Blockiverse.Tests.EditMode
             // have made, so it is coerced rather than preserved. This is what keeps a hand-edited
             // manifest from handing a path fragment to the pack resolver.
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -586,7 +1023,7 @@ namespace Blockiverse.Tests.EditMode
         public void SaveProducesCanonicalDirectoryLayout()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.Graystone);
 
             try
@@ -616,7 +1053,7 @@ namespace Blockiverse.Tests.EditMode
         public void RegistryHashIsStoredInManifestAndMatchesCurrentRegistry()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -645,7 +1082,7 @@ namespace Blockiverse.Tests.EditMode
         public void MismatchedRegistryHashLoadsWithWarningAndSkipsUnknownIds()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             BlockPosition changedPosition = new(2, 2, 2);
             var sink = new CapturingLogSink();
 
@@ -669,7 +1106,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(result.Data.ChangedBlocks, Has.Length.EqualTo(1));
                 Assert.That(result.Data.ChangedBlocks[0].CanonicalId, Is.EqualTo("no_such_block"));
 
-                VoxelWorld loadedWorld = CreateDefaultWorld();
+                VoxelWorld loadedWorld = CreateSurvivalWorld();
                 BlockId baselineBlock = loadedWorld.GetBlock(changedPosition);
                 result.ApplyTo(loadedWorld);
                 Assert.That(loadedWorld.GetBlock(changedPosition), Is.EqualTo(baselineBlock));
@@ -735,7 +1172,7 @@ namespace Blockiverse.Tests.EditMode
         {
             string path = CreateTempSavePath();
             var sink = new CapturingLogSink();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             var inventory = new Inventory(ItemRegistry.CreateDefault());
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 4));
             world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.LumenQuartzCluster);
@@ -841,7 +1278,7 @@ namespace Blockiverse.Tests.EditMode
         public void SaveThenLoadReproducesPlayerInventory()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 12));
@@ -879,7 +1316,7 @@ namespace Blockiverse.Tests.EditMode
         public void SaveThenLoadReproducesMultiplayerPlayerInventories()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var hostInventory = new Inventory(itemRegistry);
             var remoteInventory = new Inventory(itemRegistry);
@@ -929,7 +1366,7 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 var service = new WorldSaveService();
-                VoxelWorld world = CreateDefaultWorld();
+                VoxelWorld world = CreateSurvivalWorld();
                 var inventory = new Inventory(ItemRegistry.Default);
                 inventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 2));
                 void Save(string id) => service.Save(path, "identity-test", world, new Inventory(ItemRegistry.Default),
@@ -976,7 +1413,7 @@ namespace Blockiverse.Tests.EditMode
             {
                 var service = new WorldSaveService();
                 var inventory = new Inventory(ItemRegistry.Default);
-                var world = CreateDefaultWorld();
+                var world = CreateSurvivalWorld();
                 void Save(params string[] ids) => service.Save(path, "multi", world, inventory,
                     additionalPlayerInventories: ids.Select(id => new WorldSavePlayerInventory(id, inventory)).ToArray());
                 Save("original");
@@ -1005,7 +1442,7 @@ namespace Blockiverse.Tests.EditMode
                 var service = new WorldSaveService();
                 var inventory = new Inventory(ItemRegistry.Default);
                 inventory.SetSlot(0, new ItemStack(ItemId.ReedwoodPickaxe, 1));
-                service.Save(path, "bounds", CreateDefaultWorld(), inventory);
+                service.Save(path, "bounds", CreateSurvivalWorld(), inventory);
                 string file = Path.Combine(path, "players", "local_player.json");
                 VxlwPlayerSave player = JsonUtility.FromJson<VxlwPlayerSave>(File.ReadAllText(file));
                 player.Slots[0].Durability = -1;
@@ -1046,7 +1483,7 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 var service = new WorldSaveService();
-                var world = CreateDefaultWorld();
+                var world = CreateSurvivalWorld();
                 int capacity = shared ? Inventory.SharedCrateSlotCount : Inventory.DefaultSlotCount;
                 var bag = new Inventory(slotCount: capacity + 1);
                 var extras = new WorldSaveExtras { SharedCrateInventory = shared ? bag : null };
@@ -1072,7 +1509,7 @@ namespace Blockiverse.Tests.EditMode
         public void SaveThenLoadReproducesSharedCrateInventory()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var sharedCrate = new Inventory(itemRegistry, slotCount: 12, hotbarSlotCount: 0);
             sharedCrate.SetSlot(3, new ItemStack(ItemId.BranchwoodLog, 4));
@@ -1123,7 +1560,7 @@ namespace Blockiverse.Tests.EditMode
         public void SurvivalInventorySnapshotRoundTripsThroughSave()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
             var snapshot = new Inventory(itemRegistry);
@@ -1158,7 +1595,7 @@ namespace Blockiverse.Tests.EditMode
         public void WorldOnlySaveWritesEmptyDefaultPlayerInventory()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1185,8 +1622,8 @@ namespace Blockiverse.Tests.EditMode
         {
             string path = CreateTempSavePath();
             BlockRegistry registry = BlockRegistry.CreateDefault();
-            VoxelWorld firstWorld = new FlatBuilderPreset(registry, WorldGenerationSettings.CreateDefaultCreative()).Generate();
-            VoxelWorld secondWorld = new FlatBuilderPreset(registry, WorldGenerationSettings.CreateDefaultCreative()).Generate();
+            VoxelWorld firstWorld = CreateSurvivalWorld();
+            VoxelWorld secondWorld = CreateSurvivalWorld();
             secondWorld.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.LumenQuartzCluster);
 
             try
@@ -1216,7 +1653,7 @@ namespace Blockiverse.Tests.EditMode
         public void NoTmpFilesRemainInsideDirectoryAfterSave()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1273,7 +1710,7 @@ namespace Blockiverse.Tests.EditMode
             // No migrations exist (the app is unreleased): any schema other than the current one
             // is rejected with a clear failure instead of being migrated.
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1302,7 +1739,7 @@ namespace Blockiverse.Tests.EditMode
         public void InvalidInventorySlotReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1338,7 +1775,7 @@ namespace Blockiverse.Tests.EditMode
         public void OversizedInventorySlotCountReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1373,7 +1810,7 @@ namespace Blockiverse.Tests.EditMode
         public void SurvivalSnapshotSlotIndexOutOfBoundsReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1398,7 +1835,7 @@ namespace Blockiverse.Tests.EditMode
         public void SurvivalSnapshotDuplicateSlotIndexReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1424,7 +1861,7 @@ namespace Blockiverse.Tests.EditMode
         public void SurvivalSnapshotNonPositiveCountReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1449,7 +1886,7 @@ namespace Blockiverse.Tests.EditMode
         public void SurvivalSnapshotMissingItemIdReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1474,7 +1911,7 @@ namespace Blockiverse.Tests.EditMode
         public void SurvivalSnapshotUnregisteredItemReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1499,7 +1936,7 @@ namespace Blockiverse.Tests.EditMode
         public void SurvivalSnapshotOverstackedToolReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1525,7 +1962,7 @@ namespace Blockiverse.Tests.EditMode
         public void CorruptedManifestReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1548,7 +1985,7 @@ namespace Blockiverse.Tests.EditMode
         {
             string path = CreateTempSavePath();
             var sink = new CapturingLogSink();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1580,7 +2017,7 @@ namespace Blockiverse.Tests.EditMode
         public void PartiallyWrittenManifestReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1627,7 +2064,7 @@ namespace Blockiverse.Tests.EditMode
         public void ContainerContentsRoundTripThroughSave()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             var containers = new[]
             {
@@ -1675,7 +2112,7 @@ namespace Blockiverse.Tests.EditMode
         {
             string path = CreateTempSavePath();
             var service = new WorldSaveService();
-            var world = CreateDefaultWorld();
+            var world = CreateSurvivalWorld();
             var bag = new Inventory(ItemRegistry.Default);
             var tagged = new ItemStack(ItemId.WorkPlank, 3, ItemId.ClayLump);
             var ordinary = new ItemStack(ItemId.WorkPlank, 1);
@@ -1743,7 +2180,7 @@ namespace Blockiverse.Tests.EditMode
             var root = new GameObject("Death cache restore");
             try
             {
-                service.Save(path, "cache", CreateDefaultWorld(), new Inventory(ItemRegistry.Default),
+                service.Save(path, "cache", CreateSurvivalWorld(), new Inventory(ItemRegistry.Default),
                     containers: WorldSaveContainerMapper.BuildSavedContainers(store));
                 WorldLoadResult result = service.Load(path);
                 Assert.That(result.Success, Is.True, result.Error);
@@ -1860,7 +2297,7 @@ namespace Blockiverse.Tests.EditMode
         public void SaveWithoutContainersOmitsContainerFile()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             try
             {
                 new WorldSaveService().Save(path, "no-containers", world);
@@ -1883,7 +2320,7 @@ namespace Blockiverse.Tests.EditMode
         public void OutOfBoundsRegionDeltaReturnsControlledFailure(int badChunk)
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1914,7 +2351,7 @@ namespace Blockiverse.Tests.EditMode
         public void UnreadableRegionFileReturnsControlledFailure()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             try
             {
@@ -1940,7 +2377,7 @@ namespace Blockiverse.Tests.EditMode
         public void WorldSnapshotPreservesDroppedItemsWithoutExtendingTheirLifetimes()
         {
             string path = CreateTempSavePath();
-            var world = CreateDefaultWorld();
+            var world = CreateSurvivalWorld();
             var service = new WorldSaveService();
             var tagged = new ItemStack(ItemId.WorkPlank, 2, ItemId.ClayLump);
             var item = new VxlwGroundItem
@@ -1991,20 +2428,27 @@ namespace Blockiverse.Tests.EditMode
         public void SaveThenLoadReproducesSimulationStationAndPlayerExtras()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             var extras = new WorldSaveExtras
             {
                 WeatherTicksInState = 432,
                 WeatherRngState = 48879u,
+                Calendar = new CalendarState
+                {
+                    Kind = WorldCalendar.Legacy, HasControls = true, Phase = .93f, Scale = 0, Fraction = .625d
+                },
                 PlayerState = new SavedPlayerState
                 {
                     PositionX = 12.5f, PositionY = 33f, PositionZ = 64.25f, YawDegrees = 90f,
-                    Health = 73, Hunger = 41, Thirst = 28, Stamina = 66
+                    Health = 73, Hunger = 41, Thirst = 28, Stamina = 66,
+                    Progress = new SurvivalVitalsProgress
+                    {
+                        Recorded = true, AirTicks = 36, AirCapacity = 900, HungerQuarters = 119, ThirstQuarters = 2121
+                    }
                 },
                 Saplings = new[] { new VxlwSaplingProgress { X = 1, Y = 2, Z = 3, AccumulatedTicks = 600 } },
                 WildRegrowth = new[] { new VxlwWildRegrowthMarker { CanonicalId = "thornbrush", X = 4, Y = 5, Z = 6, RegrowAfterTick = 48000, AttemptsLeft = 3 } },
-                BerrybushRegrowth = new[] { new VxlwBerrybushRegrowth { X = 7, Y = 8, Z = 9, AccumulatedTicks = 24000 } },
                 Stations = new[]
                 {
                     new VxlwStation
@@ -2040,6 +2484,8 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(data.PlayerState.Hunger, Is.EqualTo(41));
                 Assert.That(data.PlayerState.Thirst, Is.EqualTo(28));
                 Assert.That(data.PlayerState.Stamina, Is.EqualTo(66));
+                Assert.That(data.PlayerState.Progress, Is.EqualTo(extras.PlayerState.Progress));
+                Assert.That(data.Calendar, Is.EqualTo(extras.Calendar));
 
                 Assert.That(data.Saplings, Has.Length.EqualTo(1));
                 Assert.That(data.Saplings[0].X, Is.EqualTo(1));
@@ -2049,10 +2495,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(data.WildRegrowth[0].CanonicalId, Is.EqualTo("thornbrush"));
                 Assert.That(data.WildRegrowth[0].RegrowAfterTick, Is.EqualTo(48000L));
                 Assert.That(data.WildRegrowth[0].AttemptsLeft, Is.EqualTo(3));
-
-                Assert.That(data.BerrybushRegrowth, Has.Length.EqualTo(1));
-                Assert.That(data.BerrybushRegrowth[0].Z, Is.EqualTo(9));
-                Assert.That(data.BerrybushRegrowth[0].AccumulatedTicks, Is.EqualTo(24000));
 
                 Assert.That(data.Stations, Has.Length.EqualTo(1));
                 Assert.That(data.Stations[0].StationType, Is.EqualTo("ClayKiln"));
@@ -2074,7 +2516,7 @@ namespace Blockiverse.Tests.EditMode
         public void ResavingWithoutSimulationOrStationsRemovesTheStaleFiles()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
 
             var extras = new WorldSaveExtras
             {
@@ -2114,7 +2556,7 @@ namespace Blockiverse.Tests.EditMode
         public void SaveDiscardsOrphanedRegionsTmpDirectoryFromCrashedPriorSave()
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.Graystone);
 
             try
@@ -2147,7 +2589,7 @@ namespace Blockiverse.Tests.EditMode
         public void NewWorldRetriesBriefRegionRenameFailureBeforePublishingManifest(int code)
         {
             string path = CreateTempSavePath();
-            VoxelWorld world = CreateDefaultWorld();
+            VoxelWorld world = CreateSurvivalWorld();
             world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.Glowwick);
             int attempts = 0;
             var service = new WorldSaveService(null, (source, target) =>
@@ -2185,7 +2627,7 @@ namespace Blockiverse.Tests.EditMode
             });
             try
             {
-                var error = Assert.Throws<IOException>(() => service.Save(path, "Incomplete", CreateDefaultWorld()));
+                var error = Assert.Throws<IOException>(() => service.Save(path, "Incomplete", CreateSurvivalWorld()));
                 Assert.That(error.HResult, Is.EqualTo(code));
                 Assert.That(attempts, Is.EqualTo(limit));
                 Assert.That(WorldSaveService.TryReadSaveInfo(path), Is.Null);
@@ -2202,7 +2644,7 @@ namespace Blockiverse.Tests.EditMode
         {
             string path = CreateTempSavePath();
             string regions = Path.Combine(path, "dimensions", "main", "regions");
-            var world = CreateDefaultWorld();
+            var world = CreateSurvivalWorld();
             var position = new BlockPosition(2, 2, 2);
             var service = new WorldSaveService(null, (source, target) =>
             {
@@ -2238,6 +2680,95 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase("players", unchecked((int)0x80070005))]
+        [TestCase("manifest.json", unchecked((int)0x80070020))]
+        [TestCase("committed", unchecked((int)0x80070021))]
+        public void TransactionRetriesOnlyTheBusyPublicationRename(string part, int code)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateSurvivalWorld();
+                service.Save(path, "Before", world);
+                string target = part == "committed" ? Path.Combine(path, ".vxl-transaction", part) : Path.Combine(path, part);
+                int attempts = 0, prepared = 0;
+                service.TransactionBoundary = step => { if (step == "prepared") ++prepared; };
+                service.TransactionRename = (source, destination) =>
+                {
+                    if (destination == target && ++attempts < 3) throw new IOException("Busy", code);
+                    if (Directory.Exists(source)) Directory.Move(source, destination);
+                    else File.Move(source, destination);
+                };
+                service.Save(path, "After", world);
+                Assert.That(attempts, Is.EqualTo(3));
+                Assert.That(prepared, Is.EqualTo(1), "Do not restart the transaction.");
+                Assert.That(Directory.Exists(Path.Combine(path, ".vxl-transaction")), Is.False);
+                Assert.That(service.Load(path).Data.WorldName, Is.EqualTo("After"));
+            }
+            finally { DeleteIfExists(path); }
+        }
+
+        [TestCase(unchecked((int)0x80070020), 6)]
+        [TestCase(unchecked((int)0x80070070), 1)] // Disk full
+        public void TransactionFailureIdentifiesTheStepAndRecoversTheWholePreviousSave(int code, int limit)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var world = CreateSurvivalWorld();
+                var position = new BlockPosition(2, 2, 2);
+                var service = new WorldSaveService();
+                world.SetBlock(position, BlockRegistry.Glowwick);
+                service.Save(path, "Before", world);
+                world.SetBlock(position, BlockRegistry.LumenLamp);
+                int attempts = 0;
+                service.TransactionRename = (source, target) =>
+                {
+                    if (target == Path.Combine(path, "players"))
+                    {
+                        ++attempts;
+                        throw new IOException("Sensitive location: " + source, code);
+                    }
+                    if (Directory.Exists(source)) Directory.Move(source, target);
+                    else File.Move(source, target);
+                };
+                var error = Assert.Throws<IOException>(() => service.Save(path, "After", world));
+                Assert.That(attempts, Is.EqualTo(limit));
+                Assert.That(error.HResult, Is.EqualTo(code));
+                Assert.That(WorldSaveService.FailureStage(error), Is.EqualTo("publish-players"));
+                var loaded = new WorldSaveService().Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                Assert.That(loaded.Data.WorldName, Is.EqualTo("Before"));
+                Assert.That(loaded.Data.ChangedBlocks.Single().CanonicalId, Is.EqualTo("glowwick"));
+                Assert.That(Directory.Exists(Path.Combine(path, ".vxl-transaction")), Is.False);
+            }
+            finally { DeleteIfExists(path); }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TransactionNeverRetriesAChangedRenameTargetOrMissingSource(bool occupiedTarget)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                int attempts = 0;
+                service.TransactionRename = (source, target) =>
+                {
+                    ++attempts;
+                    if (occupiedTarget) Directory.CreateDirectory(target);
+                    else File.Delete(source);
+                    throw new IOException("Busy", unchecked((int)0x80070020));
+                };
+                var error = Assert.Throws<IOException>(() => service.Save(path, "New", CreateSurvivalWorld()));
+                Assert.That(attempts, Is.EqualTo(1));
+                Assert.That(WorldSaveService.FailureStage(error), Is.EqualTo("prepare"));
+            }
+            finally { DeleteIfExists(path); }
+        }
+
         [TestCase("create root")]
         [TestCase("create staging")]
         public void HostCanReuseAnEmptySlotBeforeTheInitialMarker(string point)
@@ -2245,7 +2776,7 @@ namespace Blockiverse.Tests.EditMode
             string path = CreateTempSavePath();
             try
             {
-                var world = CreateDefaultWorld();
+                var world = CreateSurvivalWorld();
                 var interrupted = new WorldSaveService
                 {
                     TransactionBoundary = action => { if (action == point) throw new IOException(action); }
@@ -2290,7 +2821,7 @@ namespace Blockiverse.Tests.EditMode
                 {
                     TransactionBoundary = action => { if (action == point) throw new IOException(action); }
                 };
-                Assert.Throws<IOException>(() => service.Save(path, "New", CreateDefaultWorld()));
+                Assert.Throws<IOException>(() => service.Save(path, "New", CreateSurvivalWorld()));
                 Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.False);
                 Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.False);
                 Assert.That(Directory.Exists(path), Is.False);
@@ -2381,6 +2912,22 @@ namespace Blockiverse.Tests.EditMode
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
             return new FlatBuilderPreset(registry, WorldGenerationSettings.CreateDefaultCreative()).Generate();
+        }
+
+        // Small flat ground carrying the current Survival revision, for saves that use the default preset.
+        static VoxelWorld CreateSurvivalWorld() => AsSurvivalTerrain(CreateDefaultWorld());
+
+        static VoxelWorld AsSurvivalTerrain(VoxelWorld flat)
+        {
+            var world = new VoxelWorld(flat.Bounds, flat.ChunkSize, flat.Seed, TerrainRevision.GradedSettlements);
+            for (int y = 0; y < flat.Bounds.Height; y++)
+            for (int z = 0; z < flat.Bounds.Depth; z++)
+            for (int x = 0; x < flat.Bounds.Width; x++)
+            {
+                var p = new BlockPosition(x, y, z);
+                if (flat.GetBlock(p) != BlockRegistry.Air) world.SetBlock(p, flat.GetBlock(p), trackChange: false);
+            }
+            return world;
         }
 
         static void ReplaceFirstRegionPaletteEntry(string path, string canonicalId)

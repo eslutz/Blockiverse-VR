@@ -6,6 +6,7 @@ using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Persistence;
+using Blockiverse.Voxel;
 using Blockiverse.UI.Toolkit;
 using UnityEngine;
 using UnityEngine.Localization;
@@ -119,6 +120,50 @@ namespace Blockiverse.UI
         TextField secretField;
         Toggle encryptionToggle;
         Toggle rememberPasswordsToggle;
+        Toggle storyToggle, needsToggle;
+        Button biomeButton, timeButton;
+        WorldCreationOptions creation;
+        void CycleBiome()
+        {
+            creation = new WorldCreationOptions(WorldCreationOptions.Next(creation.Biome), creation.Time,
+                needsToggle.value, storyToggle.value);
+            RememberCreationOptions();
+            RefreshCreationLabels();
+        }
+        void CycleTime()
+        {
+            creation = new WorldCreationOptions(creation.Biome, WorldCreationOptions.Next(creation.Time),
+                needsToggle.value, storyToggle.value);
+            RememberCreationOptions();
+            RefreshCreationLabels();
+        }
+        void RefreshCreationLabels()
+        {
+            if (biomeButton != null) biomeButton.text = UiText.Get("ui.generated.new_world.biome") + " · " +
+                UiText.Get("ui.value.canonical." + creation.Biome.ToString().ToLowerInvariant());
+            if (timeButton != null) timeButton.text = UiText.Get("ui.generated.new_world.time") + " · " +
+                UiText.Get("ui.value.canonical." + creation.Time.ToString().ToLowerInvariant());
+            if (needsToggle != null) needsToggle.label = UiText.Get("ui.generated.new_world.needs");
+            if (storyToggle != null) storyToggle.label = UiText.Get("ui.generated.new_world.story");
+        }
+        // New-host preferences only. Continuing a save restores the saved rules.
+        void RememberCreationOptions()
+        {
+            if (session != null && session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence))
+                persistence.NewWorldOptions = creation;
+        }
+        void NeedsChanged(ChangeEvent<bool> evt)
+        {
+            creation = new WorldCreationOptions(creation.Biome, creation.Time, evt.newValue, creation.StoryEnabled);
+            RememberCreationOptions();
+            PlayFeedback(BlockiverseAudioCue.UiSetting);
+        }
+        void StoryChanged(ChangeEvent<bool> evt)
+        {
+            creation = new WorldCreationOptions(creation.Biome, creation.Time, creation.HungerAndThirstEnabled, evt.newValue);
+            RememberCreationOptions();
+            PlayFeedback(BlockiverseAudioCue.UiSetting);
+        }
         Button hostButton;
         Button inviteButton;
         Button cancelInviteButton;
@@ -241,6 +286,12 @@ namespace Blockiverse.UI
             if (secretField != null)
                 secretField.isPasswordField = true;
             encryptionToggle = Require<Toggle>(root, "bv-lan-encryption", ref allFound);
+            needsToggle = Require<Toggle>(root, "bv-lan-needs", ref allFound);
+            storyToggle = Require<Toggle>(root, "bv-lan-story", ref allFound);
+            biomeButton = Require<Button>(root, "bv-lan-biome", ref allFound);
+            timeButton = Require<Button>(root, "bv-lan-time", ref allFound);
+            needsToggle?.SetValueWithoutNotify(true);
+            storyToggle?.SetValueWithoutNotify(true);
             rememberPasswordsToggle = Require<Toggle>(root, "bv-lan-remember-passwords", ref allFound);
             rememberPasswordsToggle?.SetValueWithoutNotify(BlockiverseServerBookmarkStore.RememberPasswords);
             hostButton = Require<Button>(root, "bv-lan-host", ref allFound);
@@ -294,6 +345,10 @@ namespace Blockiverse.UI
 
             addressField?.RegisterValueChangedCallback(AddressChanged);
             encryptionToggle?.RegisterValueChangedCallback(TransportChanged);
+            if (biomeButton != null) biomeButton.clicked += CycleBiome;
+            if (timeButton != null) timeButton.clicked += CycleTime;
+            needsToggle?.RegisterValueChangedCallback(NeedsChanged);
+            storyToggle?.RegisterValueChangedCallback(StoryChanged);
             rememberPasswordsToggle?.RegisterValueChangedCallback(RememberPasswordsChanged);
             discoveryActions = UiBoundAction<(BlockiverseDiscoveredSession, string, bool)>
                 .Wire(discoveryButtons, JoinDisplayedSession);
@@ -329,6 +384,10 @@ namespace Blockiverse.UI
 
             addressField?.UnregisterValueChangedCallback(AddressChanged);
             encryptionToggle?.UnregisterValueChangedCallback(TransportChanged);
+            if (biomeButton != null) biomeButton.clicked -= CycleBiome;
+            if (timeButton != null) timeButton.clicked -= CycleTime;
+            needsToggle?.UnregisterValueChangedCallback(NeedsChanged);
+            storyToggle?.UnregisterValueChangedCallback(StoryChanged);
             rememberPasswordsToggle?.UnregisterValueChangedCallback(RememberPasswordsChanged);
             if (discoveryActions != null)
                 foreach (var action in discoveryActions) action?.Unbind();
@@ -366,6 +425,13 @@ namespace Blockiverse.UI
         protected override void OnShown()
         {
             rememberPasswordsToggle?.SetValueWithoutNotify(BlockiverseServerBookmarkStore.RememberPasswords);
+            if (session != null && session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence))
+            {
+                creation = persistence.NewWorldOptions;
+                needsToggle?.SetValueWithoutNotify(creation.HungerAndThirstEnabled);
+                storyToggle?.SetValueWithoutNotify(creation.StoryEnabled);
+                RefreshCreationLabels();
+            }
             // The store may have gained entries since the screen last showed, and it exists
             // independently of discovery (its whole point is servers discovery cannot find).
             RefreshBookmarkList();
@@ -535,6 +601,11 @@ namespace Blockiverse.UI
                 return;
             }
 
+            if (session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence))
+            {
+                persistence.NewWorldOptions = new WorldCreationOptions(creation.Biome, creation.Time,
+                    needsToggle?.value != false, storyToggle?.value != false);
+            }
             BeginPreparation(null);
         }
 
@@ -1327,6 +1398,10 @@ namespace Blockiverse.UI
             secretField?.SetEnabled(canStart);
             encryptionToggle?.SetEnabled(canStart);
             rememberPasswordsToggle?.SetEnabled(canStart);
+            biomeButton?.SetEnabled(canStart);
+            timeButton?.SetEnabled(canStart);
+            needsToggle?.SetEnabled(canStart);
+            storyToggle?.SetEnabled(canStart);
 
             // Bookmark rows share the join gate: rejoining is meaningless mid-session.
             foreach (Button button in bookmarkButtons)
@@ -1490,6 +1565,7 @@ namespace Blockiverse.UI
             if (encryptionToggle != null)
                 encryptionToggle.label = UiText.Get(Keys.EncryptionToggle);
 
+            RefreshCreationLabels();
             if (rememberPasswordsToggle != null)
                 rememberPasswordsToggle.label = UiText.Get(Keys.RememberPasswords);
 

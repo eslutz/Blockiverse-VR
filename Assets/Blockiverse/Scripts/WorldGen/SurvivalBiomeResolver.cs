@@ -8,7 +8,7 @@ namespace Blockiverse.WorldGen
     // Shared by SurvivalTerrainPreset (generation time) and the runtime (sapling growth
     // dispatch, structure placement) so biome classification is byte-identical everywhere
     // without storing or transmitting the full biome map. Because every result is a pure
-    // function of (seed, worldHeight, x, z), a client that knows the seed reconstructs the
+    // function of (seed, worldHeight, spawn, biome setting, x, z), a client reconstructs the
     // exact same biomes the host generated.
     //
     // BiomeIndexAt returns the TerrainBiome value as an int (0–6) so callers in other
@@ -29,11 +29,16 @@ namespace Blockiverse.WorldGen
         readonly int worldHeight;
         readonly int terrainProfile;
 
-        public SurvivalBiomeResolver(int seed, int worldHeight)
+        readonly StartingBiome startingBiome;
+        readonly BlockPosition spawn;
+
+        public SurvivalBiomeResolver(int seed, int worldHeight, BlockPosition spawn = default, StartingBiome startingBiome = default)
         {
             if (worldHeight < 1)
                 throw new ArgumentOutOfRangeException(nameof(worldHeight), "World height must be positive.");
 
+            this.spawn = spawn;
+            this.startingBiome = startingBiome;
             this.seed = seed;
             this.worldHeight = worldHeight;
             terrainProfile = (int)(DeterministicHash.Hash(seed, 0, 0, 0, salt: 991) % 4u);
@@ -137,6 +142,18 @@ namespace Blockiverse.WorldGen
 
         internal TerrainBiome Classify(int x, int z, int surfaceY)
         {
+            // Noise perturbs the edge of a guaranteed 20-block starter patch without changing
+            // distant climate, terrain elevations or any other use of the original seed.
+            if (startingBiome != StartingBiome.Automatic)
+            {
+                int dx = x - spawn.X, dz = z - spawn.Z;
+                int d = dx * dx + dz * dz;
+                if (d < 36 * 36)
+                {
+                    double radius = 20 + 16 * ValueNoise2D(x, z, 13, seed, 7643);
+                    if (d <= radius * radius) return (TerrainBiome)((int)startingBiome - 1);
+                }
+            }
             // R4b: thresholds scaled to the 128-tall world. The original 256-tall world used
             // SeaLevel + 34 (130) for the highlands gate and SeaLevel + 24 (120) for altitude
             // cooling; preserve those offsets above the (now lower) sea level so highlands terrain

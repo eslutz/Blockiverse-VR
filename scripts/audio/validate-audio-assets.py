@@ -9,9 +9,9 @@ it would happily pass while the shipped audio was something else entirely. This 
 both project originals and edited recordings, without requiring the source packs
 or the offline synthesizer.
 
-Enforces, per `docs/rulesets/voxel_audio_vfx_ruleset.md` §7:
+Enforces, per `docs/game-design/rulesets/voxel_audio_vfx_ruleset.md` §7:
   - every manifest cue exists on disk, and every committed cue is accounted for
-  - 44.1 kHz, 16-bit PCM
+  - 44.1 kHz effects or 24 kHz village calls, 16-bit PCM
   - mono one-shots (so they spatialize), stereo beds where declared
   - one-shot peaks near the project target; nothing clipped or near-silent
   - loop beds are continuous across the wrap point
@@ -23,6 +23,7 @@ import json
 import math
 import os
 import struct
+import subprocess
 import sys
 import unittest
 import wave
@@ -145,6 +146,11 @@ class AudioAssetTests(unittest.TestCase):
             with self.subTest(cue=name):
                 guid = stable_guid(f"Assets/Blockiverse/Audio/{name}.wav")
                 self.assertIn(f"fileID: 8300000, guid: {guid}, type: 3", prefab, name)
+
+    def test_village_call_files_and_envelopes(self):
+        """Validate the shipped 24 kHz actor clips against their motion and provenance."""
+        subprocess.run([sys.executable, "-B", os.path.join(HERE, "ambient_calls.py"), "--check"],
+                       check=True)
 
     def test_every_manifest_cue_exists(self):
         missing = sorted(set(self.cues) - set(self.wavs))

@@ -27,6 +27,7 @@ mono_crash.*
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
+!/docs/release/
 [Rr]eleases/
 x64/
 x86/
@@ -514,6 +515,7 @@ TestResults/
 # Local AI art candidates, reviews, approvals, and spend ledger.
 /.blockiverse-art/
 !/Assets/Blockiverse/Art/Models/Equipped/**/*.obj
+!/Assets/Blockiverse/Art/Models/Flora/**/*.obj
 
 # Ad-hoc Unity test logs written outside TestResults/. `TempTestResults.txt` and
 # `editmode_test_results.txt` were both committed and had to be removed later;
@@ -560,6 +562,7 @@ docs/superpowers/
 
 # Meta XR Operator project-level agent skills are local developer tooling.
 /.claude/skills/
+/.agents/
 
 # Meta SDK generates per-machine telemetry identifiers during Editor startup.
 /Assets/#Meta/

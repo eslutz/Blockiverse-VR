@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using Blockiverse.Networking;
 
@@ -7,6 +8,15 @@ namespace Blockiverse.Gameplay
     public static class BlockiverseLightingRuntime
     {
         public const string SunObjectName = "Blockiverse Sun";
+
+        // URP treats a light without additional data as low quality even when the
+        // pipeline requests a wider filter. Configure both Boot and runtime suns.
+        public static void ApplySunShadowSettings(Light sun)
+        {
+            var settings = sun.GetUniversalAdditionalLightData();
+            settings.usePipelineSettings = true;
+            settings.softShadowQuality = SoftShadowQuality.UsePipelineSettings;
+        }
 
         public static BlockiverseLightingCycleController EnsureSceneLighting(
             CreativeWorldManager environment = null, BlockiverseLightingCycleController existing = null)
@@ -26,6 +36,7 @@ namespace Blockiverse.Gameplay
             Light sun = sunObject.GetComponent<Light>();
             if (sun == null)
                 sun = sunObject.AddComponent<Light>();
+            ApplySunShadowSettings(sun);
 
             WorldTimeClock clock = environment != null ? environment.GetComponent<WorldTimeClock>() : null;
             if (clock == null)

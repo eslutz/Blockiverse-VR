@@ -1,7 +1,9 @@
 using System.Linq;
+using Blockiverse.Core;
 using Blockiverse.Editor;
 using Blockiverse.Gameplay;
 using Blockiverse.Survival;
+using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
@@ -21,7 +23,8 @@ namespace Blockiverse.Tests.EditMode
             var library = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Blockiverse/Prefabs/BlockiverseXRRig.prefab")
                 .GetComponent<BlockiverseItemIconLibrary>();
             var items = ItemRegistry.Default.All.Where(i => !i.Id.IsNone).ToArray();
-            Assert.That(items.Length, Is.EqualTo(236));
+            Assert.That(items.Length, Is.EqualTo(245));
+            CollectionAssert.IsSubsetOf(new[] { ItemId.GravelPath, ItemId.StonePath, ItemId.Lantern, ItemId.LanternOil, ItemId.EverlightLantern }, items.Select(item => item.Id));
             foreach (var item in items)
             {
                 Assert.That(item.CanonicalId.Length, Is.LessThanOrEqualTo(40), "Must fit the ground snapshot.");
@@ -97,6 +100,53 @@ namespace Blockiverse.Tests.EditMode
             finally { Object.DestroyImmediate(host); }
         }
 
+        [TestCase("sapling")]
+        [TestCase("thornbrush")]
+        public void HeldPlantUsesTheCorrectMeshAndMaterialAfterSwitchingPacks(string id)
+        {
+            var host = new GameObject("Pack switching");
+            try
+            {
+                var source = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath);
+                var library = host.AddComponent<BlockiverseItemIconLibrary>();
+                EditorUtility.CopySerialized(source.GetComponent<BlockiverseItemIconLibrary>(), library);
+                var renderer = host.AddComponent<VoxelWorldRenderer>();
+                var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(BlockVisualAtlas.AuthoredAtlasPath);
+                var enhanced = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                    BlockVisualAtlas.AtlasPathForTextureSet(BlockTextureSetIds.Enhanced));
+                renderer.Configure(new VoxelWorld(new WorldBounds(4, 4, 4), 4, 1), BlockRegistry.Default,
+                    AssetDatabase.LoadAssetAtPath<Material>(BlockiverseProject.ChunkAtlasMaterialPath), -1,
+                    selectedAtlas: atlas, deferInitialRebuild: true);
+
+                Mesh Check(bool grove)
+                {
+                    Assert.That(library.GroveModels, Is.EqualTo(grove));
+                    Assert.That(library.TryCreateHeldItem(id, host.transform, out var item), Is.True);
+                    var surface = item.GetComponent<MeshRenderer>();
+                    var mesh = item.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.That(surface.sharedMaterial.GetTexture("_BaseMap"), Is.SameAs(grove ? PlantModels.Palette : enhanced));
+                    Assert.That(surface.sharedMaterial.IsKeywordEnabled(BlockVisualAtlas.CutoutShaderKeyword), Is.EqualTo(!grove));
+                    if (grove)
+                    {
+                        Assert.That(surface.forceMeshLod, Is.Zero);
+                        Assert.That(mesh.vertexCount, Is.EqualTo(PlantModels.All.Single(model => model.Id == id).Vertices.Length));
+                    }
+                    return mesh;
+                }
+
+                Assert.That(BlockiverseItemIconLibrary.HasModelVariants(id), Is.True);
+                var plant = Check(true);
+                Assert.That(renderer.RebindAtlas(enhanced, BlockTextureSetIds.Enhanced), Is.True);
+                var cutout = Check(false);
+                Assert.That(cutout.vertexCount, Is.LessThan(plant.vertexCount));
+                Assert.That(renderer.RebindAtlas(enhanced, BlockTextureSetIds.Original), Is.True);
+                Assert.That(Check(false), Is.SameAs(cutout));
+                Assert.That(renderer.RebindAtlas(atlas, BlockTextureSetIds.Grove), Is.True);
+                Assert.That(Check(true), Is.SameAs(plant));
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
         [Test]
         public void PickupSelectsThePalmBeforeTheNearestVisibleRayHitAndRespectsHeadReach()
         {
@@ -121,7 +171,9 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void GeometrySpritesReproduceFromTheShippingMesher()
         {
-            Assert.That(ItemRegistry.Default.All.Count(BlockInventoryArt.UsesBlockGeometry), Is.EqualTo(52));
+            var solids = ItemRegistry.Default.All.Where(BlockInventoryArt.UsesBlockGeometry).Select(item => item.Id).ToArray();
+            Assert.That(solids.Length, Is.EqualTo(59));
+            CollectionAssert.IsSubsetOf(new[] { ItemId.Lantern, ItemId.EverlightLantern, ItemId.LanternPost, ItemId.Fireplace, ItemId.Chimney }, solids);
             BlockInventoryArt.Verify();
         }
 

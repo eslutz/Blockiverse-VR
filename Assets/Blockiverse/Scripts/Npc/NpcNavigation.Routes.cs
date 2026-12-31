@@ -26,6 +26,7 @@ namespace Blockiverse.Npc
         internal int QueueDepth => requests.Count + (planning == null ? 0 : 1);
         IReadOnlyList<BlockPosition[]> trails;
         readonly List<BlockPosition> junctions = new();
+        readonly HashSet<BlockPosition> trailCells = new();
         int[,] distances;
 
         internal NpcNavigation ForCommuters(IReadOnlyList<BlockPosition[]> paths)
@@ -43,6 +44,7 @@ namespace Blockiverse.Npc
             trails = paths;
             foreach (var path in paths)
             {
+                foreach (var cell in path) trailCells.Add(cell);
                 if (!junctions.Contains(path[0])) junctions.Add(path[0]);
                 if (!junctions.Contains(path[^1])) junctions.Add(path[^1]);
             }
@@ -77,8 +79,9 @@ namespace Blockiverse.Npc
             if (town < 0 || Distance2(feet, junctions[town]) <= 16 * 16) return goal;
             var target = goal;
             int best = int.MaxValue / 4;
-            foreach (var path in trails)
+            for (int index = 0; index < trails.Count; index++)
             {
+                var path = trails[index];
                 int last = path.Length - 1;
                 int left = distances[junctions.IndexOf(path[0]), town];
                 int right = distances[junctions.IndexOf(path[last]), town];
@@ -112,7 +115,7 @@ namespace Blockiverse.Npc
             trip.segment = Segment(trip.from, trip.goal);
             planning = trip;
             count = queued = 0;
-            visited.Clear();
+            Array.Clear(buckets, 0, buckets.Length);
             Offer(trip.from, default, 0, 0, -1);
             Extend(tick, occupied);
         }
@@ -124,7 +127,7 @@ namespace Blockiverse.Npc
                 if (routeBudget == 0) return;
                 routeBudget--;
                 int index = heap[0];
-                var n = Pop();
+                ref readonly var n = ref Pop();
                 if (n.cell == planning.segment)
                 {
                     // A route longer than the step buffer keeps its first steps: the walker
@@ -144,12 +147,17 @@ namespace Blockiverse.Npc
                     planning = null;
                     return;
                 }
+                var hinge = HingeAt(n.cell);
                 for (int i = 0; i < 4; i++)
                 {
-                    if (!Step(n.cell, Dx[i], Dz[i], out var at) || at == planning.avoid) continue;
+                    if (!Step(n.cell, hinge, Dx[i], Dz[i], out var at) || at == planning.avoid) continue;
                     // A person ahead can move before we arrive. Prefer the
                     // clear lane when one exists, but keep the crossing usable.
                     int cost = n.cost + 10 + Math.Abs(n.cell.Y - at.Y) * 3 + (occupied.Contains(at) ? 20 : 0);
+                    // Graph waypoints alone let A* cut across the field between bends.
+                    // Charge a soft shoulder cost, retaining a way around a broken bridge.
+                    if (!trailCells.Contains(at) && Distance2(planning.from, planning.goal) > 100)
+                        cost += 12;
                     Offer(at, default, cost, cost + Estimate(at, planning.segment), index);
                 }
             }
@@ -256,11 +264,19 @@ namespace Blockiverse.Npc
                 trip.avoid = step;
                 return true;
             }
+            if (RepeatingApproach(actor, destination, step)) return true;
+            if (!StepTo(actor, step, NpcAction.Walk, 10))
+            {
+                trip.left = 0;
+                trip.avoid = step;
+                sample.BlockedPaths++;
+                RecordDuty(actor, DutyReason.Obstructed, step);
+                return true;
+            }
             trip.waits = 0;
             trip.avoid = default;
             trip.left--;
             trip.from = step;
-            StepTo(actor, step, NpcAction.Walk, 10);
             return true;
         }
     }

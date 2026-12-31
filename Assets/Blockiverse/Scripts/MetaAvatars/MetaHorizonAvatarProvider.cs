@@ -141,6 +141,27 @@ namespace Blockiverse.MetaAvatars
 #endif
         }
 
+        static readonly int Exposure = Shader.PropertyToID("u_Exposure");
+        BlockiverseMetaAvatarEntity litEntity;
+        static readonly int LocalLight = Shader.PropertyToID("_BvGripRadiance");
+        Color appliedLight;
+        float appliedExposure;
+
+        // Use the Style 2 entity material API. The SDK owns its property blocks
+        // (including skinning data) and reapplies these values on LOD switches.
+        internal void SetLocalExposure(float value, Color light)
+        {
+            if (avatarEntity == null || avatarEntity.Material == null) return;
+            if (litEntity == avatarEntity && Mathf.Abs(appliedExposure - value) < .015f &&
+                ((Vector4)(appliedLight - light)).sqrMagnitude < .0002f) return;
+            avatarEntity.Material.SetVector(LocalLight, (Vector4)light);
+            appliedLight = light;
+            avatarEntity.Material.SetFloat(Exposure, value);
+            avatarEntity.ApplyMaterial();
+            litEntity = avatarEntity;
+            appliedExposure = value;
+        }
+
         public void TickProvider()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -365,10 +386,16 @@ namespace Blockiverse.MetaAvatars
             // stays at an identity local pose under this provider's transform — the rig root
             // locally, the network player object remotely — which is the tracking-space
             // origin the SDK expects as the avatar root.
-            var entityObject = new GameObject(AvatarEntityName);
+            // The local-only template wires Meta's two disabled custom hand pose
+            // components before activation. Mirrors and guests consume the stream.
+            var template = presentationMode == MetaAvatarPresentationMode.LocalFirstPerson
+                ? Resources.Load<GameObject>("BlockiverseLocalAvatar") : null;
+            var entityObject = template != null ? Instantiate(template) : new GameObject(AvatarEntityName);
+            entityObject.name = AvatarEntityName;
             entityObject.SetActive(false);
             entityObject.transform.SetParent(transform, false);
-            avatarEntity = entityObject.AddComponent<BlockiverseMetaAvatarEntity>();
+            if (!entityObject.TryGetComponent(out avatarEntity))
+                avatarEntity = entityObject.AddComponent<BlockiverseMetaAvatarEntity>();
             if (IsMirrorCopy)
             {
                 entityObject.layer = gameObject.layer;

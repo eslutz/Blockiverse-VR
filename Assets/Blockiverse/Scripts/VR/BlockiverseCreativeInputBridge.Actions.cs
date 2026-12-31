@@ -40,7 +40,7 @@ namespace Blockiverse.VR
             }
         }
 
-        ulong pressOrder, lastAct;
+        ulong pressOrder, leftAccepted, rightAccepted;
         readonly Dictionary<uint, Press> commands = new();
         readonly Dictionary<uint, Press> edits = new();
         readonly Dictionary<uint, Press> requests = new();
@@ -59,7 +59,7 @@ namespace Blockiverse.VR
             resultActor = 0;
             resultText = null;
             pendingRest = null;
-            lastAct = pressOrder = 0;
+            leftAccepted = rightAccepted = pressOrder = 0;
         }
 
         void ExpireActions()
@@ -85,17 +85,16 @@ namespace Blockiverse.VR
                 BlockiverseTrace.Write("pointer", "accepted",
                     $"{{\"hand\":\"{press.Hand}\",\"use\":\"{press.Use}\",\"take\":\"{press.Take}\",\"order\":{press.Order}}}");
 #endif
-            if (inputRig == null) return;
+            if (inputRig == null || !inputRig.CanDeliver(press.Hand, press.Generation)) return;
+            ref ulong accepted = ref (press.Hand == Role.Left ? ref leftAccepted : ref rightAccepted);
+            if (press.Order <= accepted) return;
+            accepted = press.Order;
             if (press.Use == UseVerb.Place) InteractionLearning.Placed();
             if (press.Take == TakeVerb.Break) InteractionLearning.Mined();
             if (press.Take == TakeVerb.PickUp && groundPresenter != null)
                 groundPresenter.Summon(press.Item, press.From, inputRig.AnchorFor(press.Hand));
             if (press.Use != UseVerb.None) InteractionLearning.Complete(Lesson.Use);
             if (press.Take != TakeVerb.None) InteractionLearning.Complete(Lesson.Take);
-            if (press.Order <= lastAct || !inputRig.CanDeliver(press.Hand, press.Generation)) return;
-            lastAct = press.Order;
-            if (miningHand != press.Hand && (mining || tunnelling)) CancelMining();
-            inputRig.DidAct(press.Hand);
         }
 
         void CommandFinished(SurvivalCommandResult result, BlockPosition position)
@@ -209,19 +208,24 @@ namespace Blockiverse.VR
                 case UseVerb.Eat:
                 case UseVerb.Drink:
                 case UseVerb.Bandage:
-                    Complete(press, survivalSync.TrySubmitUseConsumable(out var consumed), consumed);
+                    if (hand.HeldSlot < 0 || hand.HeldSlot != survivalSync.HandSlot(hand.Role == Role.Left) ||
+                        hand.InventoryRevision != survivalSync.LocalInventory.Revision ||
+                        survivalSync.LocalInventory.GetSlot(hand.HeldSlot) != c.Held) return;
+                    InvalidateFoodApproach();
+                    Complete(press, survivalSync.TrySubmitUseConsumable(out var consumed, hand.HeldSlot), consumed);
                     return;
             }
 
             if (c.Creative)
-                Creative(press, interactionController.TryPlaceBlock(c.Target, aim.Normal));
+                Creative(press, interactionController.TryPlaceBlock(c.Target, aim.Normal, aim.PlacementState));
             else if (c.Block.HasValue && !(pendingRest.HasValue && action is UseVerb.Sleep or UseVerb.Sit))
-                Complete(press, survivalSync.TrySubmitUse(c.Target, c.Placement, out var sent), sent);
+                Complete(press, survivalSync.TrySubmitUse(c.Target, c.Placement, out var sent, aim.PlacementState), sent);
         }
 
         bool SubmitNpc(Press press, NpcRequest request)
         {
-            bool accepted = survivalSync.TryInteractNpc(press.Actor, request, out var reply);
+            bool accepted = survivalSync.TryInteractNpc(press.Actor, request, out var reply,
+                request == NpcRequest.Strike ? press.Hand == Role.Left : (bool?)null);
             if (accepted && survivalSync.GuestActions) requests[survivalSync.LastNpcRequest] = press;
             else WorldReply(press, accepted, reply.Text);
             return accepted;
@@ -239,7 +243,7 @@ namespace Blockiverse.VR
                     Accepted(press);
                     break;
                 case TakeVerb.PickUp:
-                    Complete(press, survivalSync.TrySubmitPickup(c.Drop, out var sent), sent);
+                    Complete(press, survivalSync.TrySubmitPickup(c.Drop, out var sent, hand.Role == Role.Left), sent);
                     break;
                 case TakeVerb.Mine:
                     if (StartMining(hand)) Accepted(press);

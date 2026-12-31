@@ -15,7 +15,7 @@ namespace Blockiverse.UI
 {
     // The Craft tab previews recipes against the inventory and stations within reach.
     [UiToolkitScreen(MenuActions.CraftingScreen, "Assets/Blockiverse/UI/Documents/CraftingScreen.uxml",
-        1000, 904, UiToolkitPlacementProfile.Menu)]
+        PackScreenController.Width, PackScreenController.Height, UiToolkitPlacementProfile.Menu)]
     public sealed partial class CraftingScreenController : PackScreenController
     {
         const string RepairLabelKey = "ui.generated.crafting.repair";
@@ -59,9 +59,12 @@ namespace Blockiverse.UI
         ListView list;
         VisualElement repairRow;
         Label titleLabel, statusLabel, empty, repairHint;
+        VisualElement help;
+        Button showAll;
         Button repairButton, closeButton, filter;
         bool readyOnly = true;
         CraftingStation? category;
+        CraftingStation openedAt;
         CraftingStation focusOnOpen;
 
         RecipePinState localPin;
@@ -167,6 +170,8 @@ namespace Blockiverse.UI
             titleLabel = Require<Label>(root, "bv-crafting-title", ref found);
             statusLabel = Require<Label>(root, "bv-crafting-status", ref found);
             empty = Require<Label>(root, "bv-empty-recipes", ref found);
+            help = Require<VisualElement>(root, "bv-craft-help", ref found);
+            showAll = Require<Button>(root, "bv-show-all", ref found);
             filter = Require<Button>(root, "bv-ready-only", ref found);
             closeButton = Require<Button>(root, "bv-crafting-close", ref found);
             list = Require<ListView>(root, "bv-recipes", ref found);
@@ -194,6 +199,7 @@ namespace Blockiverse.UI
                 selectCategory[i] = () => Filter(Categories[index], readyOnly);
                 filters[i].clicked += selectCategory[i];
             }
+            if (showAll != null) showAll.clicked += ShowAll;
             if (filter != null) filter.clicked += ToggleAvailability;
             if (repairButton != null) repairButton.clicked += Repair;
             if (closeButton != null) closeButton.clicked += CloseScreen;
@@ -209,6 +215,7 @@ namespace Blockiverse.UI
                 if (filters[i] != null) filters[i].clicked -= selectCategory[i];
                 selectCategory[i] = null;
             }
+            if (showAll != null) showAll.clicked -= ShowAll;
             if (filter != null) filter.clicked -= ToggleAvailability;
             if (repairButton != null) repairButton.clicked -= Repair;
             if (closeButton != null) closeButton.clicked -= CloseScreen;
@@ -226,12 +233,14 @@ namespace Blockiverse.UI
         {
             Array.Clear(filters, 0, filters.Length);
             list = null;
-            filter = repairButton = closeButton = null;
+            showAll = filter = repairButton = closeButton = null;
+            help = null;
             repairRow = null;
             titleLabel = statusLabel = empty = repairHint = null;
         }
 
         void ToggleAvailability() => Filter(category, !readyOnly);
+        public void ShowAll() => Filter(null, false);
 
         public void Filter(CraftingStation? only, bool makeable)
         {
@@ -250,16 +259,23 @@ namespace Blockiverse.UI
 
         public void FocusStationOnOpen(CraftingStation station) => focusOnOpen = station;
 
+        protected override ScrollView TabScroll => list?.Q<ScrollView>();
+
         protected override void OnShown()
         {
-            category = focusOnOpen is CraftingStation.None or CraftingStation.MendBench ? null : focusOnOpen;
-            readyOnly = category == null;
+            bool restore = ReturningToTab && focusOnOpen == CraftingStation.None;
+            openedAt = focusOnOpen;
+            if (!restore)
+            {
+                category = focusOnOpen is CraftingStation.None or CraftingStation.MendBench ? null : focusOnOpen;
+                readyOnly = category == null;
+            }
             focusOnOpen = CraftingStation.None;
             nextStationScanTime = 0f;
             ScanNearbyStations();
             ClearFinishedStatus();
             Refresh();
-            ScrollToTop();
+            if (!restore) ScrollToTop();
         }
 
         void ClearFinishedStatus()
@@ -376,7 +392,6 @@ namespace Blockiverse.UI
 
             if (result.Succeeded)
             {
-                localPin?.OnRecipeCrafted(recipe.Output.ItemId);
                 CraftingChanged?.Invoke();
             }
             Refresh();
@@ -478,18 +493,30 @@ namespace Blockiverse.UI
             rows.Clear();
             unavailable.Clear();
             if (recipeBook == null || inventory == null) return;
-            var pinned = Pin?.PinnedOutputId ?? ItemId.None;
-            if (!pinned.IsNone && recipeBook.TryGetByOutput(pinned, out var first)) rows.Add(first);
+            if (Pin != null)
+                foreach (var output in Pin.Outputs)
+                    if (recipeBook.TryGetByOutput(output, out var recipe)) rows.Add(recipe);
+            string emptyReason = "ui.craft.filtered";
             foreach (var recipe in recipeBook.All)
             {
-                if (recipe.Output.ItemId == pinned || category.HasValue && recipe.RequiredStation != category) continue;
-                if (Preview(recipe).Succeeded) rows.Add(recipe);
+                if (Pin?.Contains(recipe.Output.ItemId) == true || category.HasValue && recipe.RequiredStation != category) continue;
+                var preview = Preview(recipe);
+                if (preview.Succeeded) rows.Add(recipe);
                 else if (!readyOnly) unavailable.Add(recipe);
+                else if (emptyReason == "ui.craft.filtered" || preview.FailureReason == CraftingFailureReason.MissingIngredient)
+                    emptyReason = preview.FailureReason switch
+                    {
+                        CraftingFailureReason.MissingIngredient => "ui.craft.materials",
+                        CraftingFailureReason.MissingStation => "ui.craft.station",
+                        CraftingFailureReason.TimedRecipeRequiresStation => "ui.craft.timed",
+                        CraftingFailureReason.OutputBlocked => "ui.craft.output",
+                        _ => "ui.craft.filtered"
+                    };
             }
             rows.AddRange(unavailable);
             if (list == null || filter == null) return;
-            titleLabel.text = category.HasValue && availableStations.Contains(category.Value)
-                ? BlockiverseLocalization.DisplayName(category.Value) : UiText.Get("ui.wrist.pack");
+            titleLabel.text = openedAt != CraftingStation.None && availableStations.Contains(openedAt)
+                ? BlockiverseLocalization.DisplayName(openedAt) : UiText.Get("ui.wrist.pack");
             for (int i = 0; i < filters.Length; ++i)
             {
                 filters[i].text = UiText.Get(CategoryKeys[i]);
@@ -497,8 +524,8 @@ namespace Blockiverse.UI
             }
             filter.text = UiText.Get(readyOnly ? "ui.craft.ready" : "ui.craft.every");
             filter.EnableInClassList("hs-button--selected", readyOnly);
-            empty.text = UiText.Get("ui.craft.none");
-            empty.style.display = rows.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            empty.text = UiText.Get(emptyReason);
+            help.style.display = rows.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
             list.style.display = rows.Count == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             RefreshRepair();
             list.RefreshItems();

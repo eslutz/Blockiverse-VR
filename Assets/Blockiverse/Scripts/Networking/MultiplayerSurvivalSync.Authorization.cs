@@ -76,7 +76,10 @@ namespace Blockiverse.Networking
         // click must never consume, repair, drop or swap whatever replaced the old item.
         bool MatchesSnapshot(ulong clientId, ItemStack actual, ItemStack expected)
         {
-            if (actual.Equals(expected))
+            // The host burns held lamps continuously but sends only whole-percent
+            // updates. Allow ordinary drift within one pulse, never an increase in
+            // charge or replacement of the stack. Operations use actual, not expected.
+            if (actual.Equals(expected) || LanternSupplies.WithinBurnUpdate(actual, expected))
                 return true;
 
             SendInventorySnapshot(clientId);

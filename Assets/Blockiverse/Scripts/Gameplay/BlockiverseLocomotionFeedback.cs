@@ -264,10 +264,23 @@ namespace Blockiverse.Gameplay
                 if (cover == BlockRegistry.FallenLeaves || cover == BlockRegistry.MossCarpet ||
                     cover == BlockRegistry.SnowLichen || BlockRegistry.SnowDepth(cover) > 0 ||
                     (FluidSurface.TrySample(world, feet, contact.x, contact.y, contact.z, out var family) && family != FluidFamily.Emberflow))
-                    block = cover;
+                {
+                    surface = BlockiverseBlockFeedbackCues.SurfaceForBlock(registry, cover);
+                    return true;
+                }
             }
 
-            surface = BlockiverseBlockFeedbackCues.SurfaceForBlock(registry, block);
+            // Path finishes change the walking surface without replacing its host.
+            // The same sampler serves local, remote and resident footsteps.
+            // Other blocks keep unrelated state in these bits, such as a fireplace's fuel.
+            var finish = BlockState.CanSurface(block) ? BlockState.Surface(world.GetBlockState(ground)) : PathSurface.None;
+            surface = finish switch
+            {
+                PathSurface.Dirt => BlockiverseSurfaceFamily.PackedEarth,
+                PathSurface.Gravel => BlockiverseSurfaceFamily.GravelSand,
+                PathSurface.Stone => BlockiverseSurfaceFamily.Stone,
+                _ => BlockiverseBlockFeedbackCues.SurfaceForBlock(registry, block)
+            };
             return true;
         }
 

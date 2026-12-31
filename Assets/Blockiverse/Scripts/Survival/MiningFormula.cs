@@ -3,7 +3,7 @@ using Blockiverse.Voxel;
 
 namespace Blockiverse.Survival
 {
-    // Canonical mining math (docs/rulesets/voxel_survival_ruleset.md §6 mining, §7 tools).
+    // Canonical mining math (docs/game-design/rulesets/voxel_survival_ruleset.md §6 mining, §7 tools).
     // Mining time is derived from block hardness and the equipped tool's speed; durability
     // cost is derived from the block category and whether the correct tool/tier was used.
     public static class MiningFormula

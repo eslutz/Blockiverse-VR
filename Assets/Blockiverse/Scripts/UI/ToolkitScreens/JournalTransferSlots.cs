@@ -42,9 +42,61 @@ namespace Blockiverse.UI
         ItemRegistry registry;
         Action<int> select, take;
         Func<int, ItemStack, string> action;
+        Func<bool, ItemStack, string> transfer;
         int beltCount = Belt;
         bool showDestinations;
         public void ShowDestinations(bool show) => showDestinations = show;
+
+        public void BindPlayerCapture(EventCallback<PointerMoveEvent> drag, EventCallback<PointerUpEvent> release,
+            EventCallback<PointerCancelEvent> cancel, EventCallback<PointerCaptureOutEvent> lost, bool bind)
+        {
+            for (int i = 0; i < Capacity; i++)
+            {
+                if (cells[i]?.Button is not { } button) continue;
+                if (bind)
+                {
+                    button.RegisterCallback(drag, TrickleDown.TrickleDown);
+                    button.RegisterCallback(release, TrickleDown.TrickleDown);
+                    button.RegisterCallback(cancel, TrickleDown.TrickleDown);
+                    button.RegisterCallback(lost);
+                }
+                else
+                {
+                    button.UnregisterCallback(drag, TrickleDown.TrickleDown);
+                    button.UnregisterCallback(release, TrickleDown.TrickleDown);
+                    button.UnregisterCallback(cancel, TrickleDown.TrickleDown);
+                    button.UnregisterCallback(lost);
+                }
+            }
+        }
+
+        public int PlayerSlot(VisualElement target)
+        {
+            if (target == null) return -1;
+            for (int i = 0; i < Capacity; ++i)
+                if (cells[i]?.Button is { } button && button.enabledInHierarchy &&
+                    (button == target || button.Contains(target))) return Index(i);
+            return -1;
+        }
+
+        // Work in the actual 3D document plane. The captured event targets the
+        // drag owner even when it is currently over a different well.
+        public int SlotAt(VisualElement root, Vector2 position)
+        {
+            var world = root.worldTransform.MultiplyPoint3x4(position);
+            for (int i = 0; i < Capacity; ++i)
+                if (cells[i]?.Button is { } button && button.enabledInHierarchy &&
+                    button.ContainsPoint(button.worldTransform.inverse.MultiplyPoint3x4(world)))
+                    return Index(i);
+            return -1;
+        }
+
+        public void HighlightMoves(Inventory inventory, int source, int count)
+        {
+            for (int i = 0; i < Capacity; ++i)
+                cells[i]?.Button.EnableInClassList("inv-valid", inventory != null &&
+                    inventory.PreviewMove(source, Index(i), count) != InventoryMove.Refused);
+        }
 
         public bool ContainsButton(VisualElement target)
         {
@@ -125,11 +177,12 @@ namespace Blockiverse.UI
         }
 
         public void Register(JournalSlotNames names, Action<int> packSlot, Action<int> storageSlot,
-            Func<int, ItemStack, string> packAction)
+            Func<int, ItemStack, string> packAction, Func<bool, ItemStack, string> transferHint = null)
         {
             select = packSlot;
             take = storageSlot;
             action = packAction;
+            transfer = transferHint;
             names.Bind(tooltip, Description);
             activeNames = names;
             for (int i = 0; i < cells.Length; i++) RegisterCell(i);
@@ -156,6 +209,7 @@ namespace Blockiverse.UI
             }
             select = take = null;
             action = null;
+            transfer = null;
         }
 
         public void Detach()
@@ -189,13 +243,14 @@ namespace Blockiverse.UI
                 return cells[index].Button.ClassListContains("pack-slot--destination")
                     ? UiText.Get("ui.pack.put_here") : UiText.Get("ui.pack.cancel_choice");
             if (stack.IsEmpty || !registry.TryGet(stack.ItemId, out var item)) return string.Empty;
+            if (transfer != null) return transfer(index >= Capacity, stack);
             string verb = index >= Capacity ? UiText.Get("ui.pack.take") : action?.Invoke(Index(index), stack);
             return string.IsNullOrEmpty(verb) ? item.Name : UiText.Get("ui.pack.intent", ("name", item.Name),
                 ("action", verb));
         }
 
         public void DrawPack(Inventory inventory, ItemRegistry items, BlockiverseItemIconLibrary library,
-            bool enabled, int held, int selected = -1, int worn = -1)
+            bool enabled, int held, int selected = -1, int worn = -1, int destination = -1)
         {
             registry = items ?? ItemRegistry.Default;
             beltCount = inventory?.HotbarSlotCount ?? Belt;
@@ -209,6 +264,7 @@ namespace Blockiverse.UI
                 cell.Bind(stack, slot, selected);
                 Draw(cell, stack, library, enabled && valid);
                 cell.Button.EnableInClassList("hs-button--selected", valid && (slot == held || slot == selected));
+                cell.Button.EnableInClassList("pack-slot--destination", valid && slot == destination);
                 cell.Button.EnableInClassList("pack-slot--worn", valid && slot == worn && !stack.IsEmpty);
             }
         }

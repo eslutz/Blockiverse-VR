@@ -1,6 +1,5 @@
 using System;
 using Blockiverse.Survival;
-using UnityEngine;
 
 namespace Blockiverse.Networking
 {
@@ -13,22 +12,19 @@ namespace Blockiverse.Networking
     public sealed class SurvivalCreativeModeSwitch
     {
         PlayerModeState mode = PlayerModeState.Survival;
-        ItemStack[] survivalSnapshot;
-        int survivalSnapshotSlotCount;
+        Inventory survivalSnapshot;
 
         public PlayerModeState CurrentMode => mode;
         public bool HasSurvivalSnapshot => survivalSnapshot != null;
 
-        // The stashed survival slots while in creative mode (null otherwise) — persistence
-        // saves these as the player's real inventory instead of the creative scratch slots.
-        public System.Collections.Generic.IReadOnlyList<ItemStack> SurvivalSnapshotSlots => survivalSnapshot;
+        // Saving and leaving Creative restore exactly the same stack and hand bindings.
+        internal Inventory CopySurvivalSnapshot() => survivalSnapshot?.Copy();
 
         // The host owns a guest's inventory. Its snapshot may arrive before or after
         // generation. Never clear it or restore a previous local world's stash over it.
         internal void AcceptRemoteMode(PlayerModeState accepted)
         {
             survivalSnapshot = null;
-            survivalSnapshotSlotCount = 0;
             mode = accepted;
         }
 
@@ -39,15 +35,8 @@ namespace Blockiverse.Networking
             if (mode == PlayerModeState.Creative)
                 return false;
 
-            survivalSnapshotSlotCount = activeInventory.SlotCount;
-            survivalSnapshot = new ItemStack[survivalSnapshotSlotCount];
-
-            for (int i = 0; i < survivalSnapshotSlotCount; i++)
-                survivalSnapshot[i] = activeInventory.GetSlot(i);
-
-            for (int i = 0; i < activeInventory.SlotCount; i++)
-                activeInventory.ClearSlot(i);
-
+            survivalSnapshot = activeInventory.Copy();
+            activeInventory.Clear();
             mode = PlayerModeState.Creative;
             return true;
         }
@@ -59,30 +48,21 @@ namespace Blockiverse.Networking
             if (mode == PlayerModeState.Survival)
                 return false;
 
-            for (int i = 0; i < activeInventory.SlotCount; i++)
-                activeInventory.ClearSlot(i);
-
-            if (survivalSnapshot != null)
+            if (survivalSnapshot == null) activeInventory.Clear();
+            else if (activeInventory.SlotCount >= survivalSnapshot.SlotCount)
+                activeInventory.RestoreFrom(survivalSnapshot);
+            else
             {
-                int restoreCount = Math.Min(activeInventory.SlotCount, survivalSnapshotSlotCount);
-                for (int i = 0; i < restoreCount; i++)
-                {
-                    if (!survivalSnapshot[i].IsEmpty)
-                        activeInventory.SetSlot(i, survivalSnapshot[i]);
-                }
-
-                // Snapshot slots beyond the current inventory size are merged best-effort
-                // instead of silently dropped (a smaller inventory keeps whatever fits).
-                for (int i = restoreCount; i < survivalSnapshotSlotCount; i++)
-                {
-                    if (survivalSnapshot[i].IsEmpty)
-                        continue;
-
-                    ItemStack remainder = activeInventory.Add(survivalSnapshot[i]);
-                    if (!remainder.IsEmpty)
-                        Debug.LogWarning(
-                            $"Survival snapshot restore lost {remainder.Count}x {remainder.ItemId}: inventory is full.");
-                }
+                // A smaller bag may still fit every stack after merging. Stage the entire
+                // restore before replacing either inventory so a failed resize loses nothing.
+                var trial = activeInventory.Copy();
+                trial.Clear();
+                for (int i = 0; i < trial.SlotCount; i++) trial.SetSlot(i, survivalSnapshot.GetSlot(i));
+                for (int i = trial.SlotCount; i < survivalSnapshot.SlotCount; i++)
+                    if (!trial.TryAddAll(survivalSnapshot.GetSlot(i))) return false;
+                if (survivalSnapshot.HasHandSelection)
+                    trial.RestoreHands(survivalSnapshot.LeftSlot, survivalSnapshot.RightSlot);
+                activeInventory.RestoreFrom(trial);
             }
 
             survivalSnapshot = null;

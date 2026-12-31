@@ -80,7 +80,26 @@ namespace Blockiverse.Gameplay
             BindSimulation(null);
         }
 
-        void Update() => RefreshBindings();
+        float nextFrozenLampCheck;
+        void Update()
+        {
+            RefreshBindings();
+            // Creative can freeze the clock and then change time, weather or shelter.
+            // Recheck at a bounded cadence even when there are no simulation ticks.
+            if (worldTimeClock == null || worldTimeClock.TimeScale > 0 || Time.unscaledTime < nextFrozenLampCheck)
+                return;
+            nextFrozenLampCheck = Time.unscaledTime + .25f;
+            if (worldManager != null && worldManager.GameMode == WorldGameMode.Creative &&
+                OwnsWorldMutations(worldManager.World)) AdvanceLanterns(worldManager.World, 0);
+        }
+
+        void AdvanceLanterns(VoxelWorld world, int burnTicks)
+        {
+            var lamps = world.Lanterns();
+            while (lamps.MoveNext())
+                if (world.Simulates(lamps.Current))
+                    LanternFuel.Advance(world, lamps.Current, burnTicks, worldManager.LanternDaylight(lamps.Current));
+        }
 
         void RefreshBindings()
         {
@@ -253,6 +272,18 @@ namespace Blockiverse.Gameplay
             WeatherSyncState weatherSync = worldManager.GetWeatherSyncState();
             WeatherState weather = weatherSync.State;
 
+            // Sealed lamps keep burning in rain and underwater. Like flares,
+            // lanterns outside loaded simulation columns pause until reloaded.
+            bool survival = worldManager.GameMode == WorldGameMode.Survival;
+            AdvanceLanterns(world, survival ? ticks : 0);
+            if (survival)
+            {
+                var hearths = world.Fireplaces();
+                while (hearths.MoveNext())
+                    if (world.Simulates(hearths.Current))
+                        FireplaceFuel.Advance(world, hearths.Current, ticks);
+            }
+
             // Only the host consumes fuel. Persist remaining lifetime using the
             // existing per-cell state, and send just the final removal to peers.
             spent.Clear();
@@ -352,8 +383,8 @@ namespace Blockiverse.Gameplay
 
         // A flat cap needs a full-width top. Leave the open basket, lid and bail exposed.
         public static bool CanHoldSnowLayer(BlockId surface) =>
-            surface != BlockRegistry.Air && surface != BlockRegistry.Snowpack && BlockRegistry.SnowDepth(surface) == 0 &&
-            surface != BlockRegistry.LumenLamp && surface != BlockRegistry.PantryJar && surface != BlockRegistry.ReedBasket && surface != BlockRegistry.PondBasket &&
+            surface != BlockRegistry.Air && !BlockState.Directional(surface) && surface != BlockRegistry.Snowpack && BlockRegistry.SnowDepth(surface) == 0 &&
+            !LightSources.IsFixture(surface) && surface != BlockRegistry.PantryJar && surface != BlockRegistry.ReedBasket && surface != BlockRegistry.PondBasket &&
             !FluidBlocks.IsFluid(surface);
 
         // The odds for a single lightning check, from this storm's character and how far through

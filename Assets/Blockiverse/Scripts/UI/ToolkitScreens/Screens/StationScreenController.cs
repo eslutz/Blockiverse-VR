@@ -462,9 +462,9 @@ namespace Blockiverse.UI
             ItemId output = StationOutput;
             if (survivalSync == null || output.IsNone)
                 return;
-            survivalSync.RecipePin.Toggle(output, RecipePinSource.SmeltingStation);
+            if (!survivalSync.RecipePin.TryToggleRecipe(output)) return;
             RefreshPin();
-            PlayUiFeedback(survivalSync.RecipePin.HasPin ? BlockiverseAudioCue.UiPin : BlockiverseAudioCue.UiUnpin);
+            PlayUiFeedback(survivalSync.RecipePin.Contains(output) ? BlockiverseAudioCue.UiPin : BlockiverseAudioCue.UiUnpin);
         }
 
         void RefreshPin()
@@ -476,7 +476,7 @@ namespace Blockiverse.UI
                 CraftingRecipeBook.Default.TryGetByOutput(output, out _);
             pinButton.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
             if (available)
-                pinButton.text = UiText.Get(survivalSync.RecipePin.PinnedOutputId == output
+                pinButton.text = UiText.Get(survivalSync.RecipePin.Contains(output)
                     ? "ui.journal.unpin" : "ui.journal.pin_station");
         }
 

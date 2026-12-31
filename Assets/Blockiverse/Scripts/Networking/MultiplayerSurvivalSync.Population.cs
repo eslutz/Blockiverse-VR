@@ -21,9 +21,9 @@ namespace Blockiverse.Networking
         const string GuestKeyPrefix = "guest-";
         readonly Dictionary<string, ulong> populationClients = new(StringComparer.Ordinal);
         readonly Dictionary<ulong, Vector3> previousHead = new();
-        readonly HashSet<ulong> wetWicks = new();
+        readonly HashSet<(ulong player, bool left)> wetWicks = new();
         readonly List<ulong> unobservedClients = new();
-        // Profiler markers for the Quest frame-time budget in docs/testing/living-settlements.md.
+        // Profiler markers for the Quest frame-time budget in docs/validation/residents.md.
         static readonly Unity.Profiling.ProfilerMarker AdvanceMarker = new("Blockiverse.Npc.Advance");
         static readonly Unity.Profiling.ProfilerMarker PublishMarker = new("Blockiverse.Npc.Publish");
 #if ENABLE_PROFILER
@@ -32,9 +32,12 @@ namespace Blockiverse.Networking
         static ProfilerCounterValue<int> CountNpc(string metric) =>
             new(ProfilerCategory.Scripts, "Blockiverse.Npc." + metric, ProfilerMarkerDataUnit.Count,
                 ProfilerCounterOptions.FlushOnEndOfFrame | ProfilerCounterOptions.ResetToZeroOnFlush);
+        static ProfilerCounterValue<int> actorCount = CountNpc("Actors");
         static ProfilerCounterValue<int> decisions = CountNpc("Decisions");
         static ProfilerCounterValue<int> late = CountNpc("MaxDecisionDelayTicks");
         static ProfilerCounterValue<int> pending = CountNpc("PathQueue");
+        static ProfilerCounterValue<int> paths = CountNpc("LocalSearches");
+        static ProfilerCounterValue<int> nodes = CountNpc("LocalNodes");
         static ProfilerCounterValue<int> deferred = CountNpc("DeferredPaths");
         static ProfilerCounterValue<int> blocked = CountNpc("BlockedPaths");
         static ProfilerCounterValue<int> failed = CountNpc("FailedPaths");
@@ -49,6 +52,9 @@ namespace Blockiverse.Networking
         NpcProfile journal;
         long nextPredictedStrike;
 
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+        public NpcDecisionSample ReviewDecision => population?.LastDecision ?? default;
+#endif
         public IReadOnlyList<NpcView> VisibleNpcs => visibleNpcs;
         public long ActorSample => lastNpcSnapshot >= 0 ? lastNpcSnapshot : populationTick;
         // A journal interaction can republish the local actor list at the same
@@ -99,6 +105,7 @@ namespace Blockiverse.Networking
             population.Drop += OnHostEncounterDrop;
             population.RestoreKiln = RestoreKiln;
             population.OpenEntrance = OpenSettlementEntrance;
+            population.CloseEntrance = CloseSettlementEntrance;
             population.StationInUse = PlayerStationInUse;
         }
 
@@ -116,7 +123,7 @@ namespace Blockiverse.Networking
 
         void ClearPopulationSession()
         {
-            ResetRest();
+            ResetRest(leavingSession: true);
             populationKeys.Clear();
             populationClients.Clear();
             ResetGardens();
@@ -143,7 +150,8 @@ namespace Blockiverse.Networking
                 if (key.StartsWith(GuestKeyPrefix, StringComparison.Ordinal)) population?.Forget(key);
             }
             previousHead.Remove(clientId);
-            wetWicks.Remove(clientId);
+            wetWicks.Remove((clientId, false));
+            wetWicks.Remove((clientId, true));
             npcSequences.Remove(clientId);
         }
 
@@ -237,9 +245,12 @@ namespace Blockiverse.Networking
                 if (!population.Advance(populationTick, clock.NormalizedTime, npcPlayers)) return false;
 #if ENABLE_PROFILER
             var metrics = population.LastDecision;
+            actorCount.Value = population.Actors.Count;
             decisions.Value += metrics.Decisions;
             late.Value = Math.Max(late.Value, metrics.LateTicks);
             pending.Value = metrics.QueuedPaths;
+            paths.Value += metrics.LocalSearches;
+            nodes.Value += metrics.LocalNodes;
             deferred.Value += metrics.DeferredPaths;
             blocked.Value += metrics.BlockedPaths;
             failed.Value += metrics.FailedPaths;
@@ -291,62 +302,90 @@ namespace Blockiverse.Networking
             populationClients[observation.Key] = id;
         }
 
-        bool TryObserve(ulong id, bool trackMotion, out NpcPlayer player)
+        bool TryObserve(ulong id, bool trackMotion, out NpcPlayer player, bool? strikeLeft = null)
         {
             player = default;
             if (!TryResolveClientHead(id, out Pose head) || !Finite(head.position) ||
                 populationWorld == null || !populationWorld.Contains(ToBlockPosition(head.position))) return false;
             var feet = FeetBelow(populationWorld, ToBlockPosition(head.position));
             bool local = id == ResolveLocalClientId();
+            PlayerCapsule? capsule = local
+                ? BlockiverseNetworkAvatarRig.LocalCapsule(head.position, localBody, ResolveLocalCrouchActive())
+                : (PlayerCapsule?)null;
             var bag = GetInventory(id);
-            int slot = local ? selectedHotbarSlotIndex : -1;
-            Pose grip = default;
-            bool tracked = false;
-            if (local && LocalToolHandTracked && localTrackedHead != null && localTrackedHead.parent != null)
-            {
-                var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, LocalToolHandIsLeft);
-                tracked = BlockiverseNetworkAvatarRig.IsControllerTracked(controller);
-                if (tracked) grip = new Pose(controller.position, controller.rotation);
-            }
-            else if (!local)
+            BlockiverseNetworkAvatarRig rig = null;
+            if (!local)
             {
                 var manager = ResolveNetworkManagerOrNull();
                 if (manager == null || !manager.ConnectedClients.TryGetValue(id, out var client) || client.PlayerObject == null ||
-                    !client.PlayerObject.TryGetComponent<BlockiverseNetworkAvatarRig>(out var rig)) return false;
-                tracked = rig.TryEquippedPose(out slot, out grip);
-                if (!tracked) slot = -1;
+                    !client.PlayerObject.TryGetComponent(out rig)) return false;
+                capsule = rig.RemoteCapsule(TryResolveKnownClientCrouch(id, out var crouching) && crouching);
             }
+
+            bool primaryLeft = local ? LocalToolHandIsLeft : rig.EquippedToolIsLeft;
+            bool actionLeft = strikeLeft ?? (local ? focusLeft : primaryLeft);
+            int equipped = local ? HandSlot(actionLeft) : -1;
             int emission = 0;
             BlockPosition socket = default;
-            if (tracked && slot >= 0 && slot < bag.HotbarSlotCount)
+            // The action hand and the light source can differ. Try the other
+            // hand if the primary torch is submerged or blocked by terrain.
+            for (int hand = 0; hand < 2; hand++)
             {
-                var item = bag.GetSlot(slot).ItemId;
-                if (item == ItemId.Glowwick || item == ItemId.LumenLamp)
+                bool other = hand != 0;
+                bool left = primaryLeft != other;
+                if (other && emission > 0 && (local || left != actionLeft)) break;
+                int slot;
+                Pose grip = default;
+                if (local)
                 {
-                    bool wick = item == ItemId.Glowwick;
-                    // Same tip and hanging-bail offsets as the equipment presenter.
-                    Vector3 point = wick ? grip.position + grip.forward * (.42f * .72f) :
-                        grip.position - Vector3.up * (.34f * 10f / 16f);
-                    socket = ToBlockPosition(point);
-                    if (populationWorld.Contains(socket) && (point - head.position).sqrMagnitude <= 3.24f &&
-                        ClearVoxelPath(populationWorld, head.position, point, null))
-                    {
-                        if (wick)
-                        {
-                            Vector3 probe = wetWicks.Contains(id) ? point - Vector3.up * .06f : point;
-                            if (FluidSurface.TrySample(populationWorld, ToBlockPosition(probe), probe.x, probe.y, probe.z, out _))
-                                wetWicks.Add(id);
-                            else wetWicks.Remove(id);
-                        }
-                        emission = wick ? (wetWicks.Contains(id) ? 0 : 9) : 14;
-                    }
+                    if (!(other ? OtherHandTracked : LocalToolHandTracked) ||
+                        localTrackedHead == null || localTrackedHead.parent == null) continue;
+                    slot = HandSlot(left);
                 }
+                else
+                {
+                    if (!rig.TryEquippedPose(out slot, out grip, other)) continue;
+                    if (left == actionLeft) equipped = slot;
+                }
+                if (emission > 0 || slot < 0 || slot >= bag.HotbarSlotCount) continue;
+                var stack = bag.GetSlot(slot);
+                bool wick = stack.ItemId == ItemId.Glowwick;
+                if (!wick) wetWicks.Remove((id, left));
+                if (!wick && stack.ItemId != ItemId.EverlightLantern &&
+                    (stack.ItemId != ItemId.Lantern || !LanternFuel.Lit(stack.Durability))) continue;
+                if (local)
+                {
+                    var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, left);
+                    if (!BlockiverseNetworkAvatarRig.IsControllerTracked(controller)) continue;
+                    grip = new Pose(controller.position, controller.rotation);
+                }
+                var block = wick ? BlockRegistry.Glowwick : stack.ItemId == ItemId.Lantern ?
+                    BlockRegistry.Lantern : BlockRegistry.EverlightLantern;
+                Vector3 point = grip.position + (wick ? grip.forward : grip.up) * LightSources.GripOffset(block);
+                var at = ToBlockPosition(point);
+                if (!populationWorld.Contains(at) || (point - head.position).sqrMagnitude > 3.24f ||
+                    BlockRegistry.Default.Get(populationWorld.GetBlock(at)).BlocksLight ||
+                    !ClearVoxelPath(populationWorld, head.position, point, null)) continue;
+                if (wick)
+                {
+                    Vector3 lower = point - Vector3.up * .06f;
+                    if (FluidSurface.TrySample(populationWorld, at, point.x, point.y, point.z, out _) ||
+                        wetWicks.Contains((id, left)) && FluidSurface.TrySample(populationWorld, ToBlockPosition(lower),
+                            lower.x, lower.y, lower.z, out _))
+                    {
+                        wetWicks.Add((id, left));
+                        continue;
+                    }
+                    wetWicks.Remove((id, left));
+                }
+                socket = at;
+                emission = LightSources.Get(block).Level;
             }
             bool moving = previousHead.TryGetValue(id, out var last) && (head.position - last).sqrMagnitude > .0225f;
             if (trackMotion) previousHead[id] = head.position;
             var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
-            player = new NpcPlayer(PopulationKey(id), feet, bag, slot, forward.x, forward.z, socket, emission, moving,
-                local && AdultSoloAvailable);
+            player = new NpcPlayer(PopulationKey(id), feet, bag, equipped, forward.x, forward.z, socket, emission, moving,
+                local && AdultSoloAvailable, capsule);
             return true;
         }
 
@@ -379,17 +418,17 @@ namespace Blockiverse.Networking
 
         public bool TryInteractNpc(int id, NpcRequest request) => TryInteractNpc(id, request, out _);
 
-        public bool TryInteractNpc(int id, NpcRequest request, out NpcResult reply)
+        public bool TryInteractNpc(int id, NpcRequest request, out NpcResult reply, bool? strikeLeft = null)
         {
             reply = default;
             if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Last) return false;
             if (IsActiveClientOnly())
             {
-                if (!SendNpcRequest(id, request)) return false;
+                if (!SendNpcRequest(id, request, strikeLeft)) return false;
                 if (request == NpcRequest.Strike) nextPredictedStrike = ResolveWorldTick() + StrikeRules.CooldownTicks;
                 return true;
             }
-            NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request);
+            NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request, strikeLeft);
             reply = new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged,
                 ReplyActor(id, request), result.Detail);
             NpcFeedback?.Invoke(reply);
@@ -400,10 +439,10 @@ namespace Blockiverse.Networking
         // reply belongs to no speaker; the journal waits for actor 0 (NpcJournalController.SendGear).
         static int ReplyActor(int id, NpcRequest request) => request == NpcRequest.EquipGuard ? 0 : id;
 
-        NpcResult ProcessNpcRequest(ulong client, int id, NpcRequest request)
+        NpcResult ProcessNpcRequest(ulong client, int id, NpcRequest request, bool? strikeLeft)
         {
             if (population == null || worldManager?.GameMode != WorldGameMode.Survival || populationWorld != worldManager.World ||
-                !TryObserve(client, false, out var observation))
+                !TryObserve(client, false, out var observation, strikeLeft))
                 return NpcResult.No("Wait for a tracked player pose.");
             var result = population.Request(observation, id, request);
             // A solo journal pauses the simulation clock. Show care and party
@@ -446,6 +485,17 @@ namespace Blockiverse.Networking
             chunkAuthoritySync.TrySubmitMutation(new BlockMutationRequest(ResolveLocalClientId(), at,
                 BlockRegistry.DoorleafOpen, BlockRegistry.Doorleaf), out _, out _,
                 BlockMutationSubmissionKind.SurvivalCommand).Accepted;
+
+        bool CloseSettlementEntrance(BlockPosition at)
+        {
+            ulong client = ResolveLocalClientId();
+            var upper = at + new BlockPosition(0, 1, 0);
+            return !IsActiveClientOnly() && !IsBlockOccupiedByPlayer(at, client, false) &&
+                !IsBlockOccupiedByPlayer(upper, client, false) && ResolveChunkAuthoritySync() != null &&
+                chunkAuthoritySync.TrySubmitMutation(new BlockMutationRequest(client, at,
+                    BlockRegistry.Doorleaf, BlockRegistry.DoorleafOpen), out _, out _,
+                    BlockMutationSubmissionKind.SurvivalCommand).Accepted;
+        }
 
         bool RestoreKiln(NpcPlayer player, BlockPosition at) =>
             populationClients.TryGetValue(player.Key, out ulong client) && ResolveChunkAuthoritySync() != null &&

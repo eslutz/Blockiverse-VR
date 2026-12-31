@@ -75,9 +75,9 @@ namespace Blockiverse.Gameplay
 
             if (shape == Shape.Ripple)
             {
-                float crest = Mathf.Clamp01(1f - Mathf.Abs(r - .84f) / .105f);
-                float wake = Mathf.Clamp01(1f - Mathf.Abs(r - .57f) / .08f);
-                return crest * (.81f + .19f * v) + wake * .32f;
+                float crest = Mathf.SmoothStep(1f, 0f, Mathf.Abs(r - .81f) / .17f);
+                float wake = Mathf.SmoothStep(1f, 0f, Mathf.Abs(r - .53f) / .12f);
+                return crest * (.78f + .22f * v) + wake * .18f;
             }
             if (shape == Shape.Froth)
             {

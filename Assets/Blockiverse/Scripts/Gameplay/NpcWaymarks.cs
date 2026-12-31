@@ -35,7 +35,7 @@ namespace Blockiverse.Gameplay
         public void Refresh(CreativeWorldManager manager, NpcProfile profile, Vector3 eye, BlockPosition survey)
         {
             wanted.Clear();
-            if (profile == null || manager.Sites == null || manager.World == null) { Hide(); return; }
+            if (profile == null || manager.Sites == null || manager.World == null || !manager.World.CreationOptions.StoryEnabled) { Hide(); return; }
             var world = manager.World;
             var viewer = new BlockPosition(Mathf.FloorToInt(eye.x), Mathf.FloorToInt(eye.y), Mathf.FloorToInt(eye.z));
             for (int i = 0; i < NpcCatalog.QuestCount; i++)
@@ -57,8 +57,7 @@ namespace Blockiverse.Gameplay
                 for (int k = 0; k < NpcSimulation.LightPathCount; k++)
                 {
                     var p = NpcQuestMarkers.Marker(center, quest, k);
-                    if (world.Contains(p) && !NpcQuestMarkers.MarkerLit(world, p, quest == NpcQuest.Windows ? 0 : 1,
-                        manager.SurvivalSession?.VisibleBeds)) wanted.Add((p, Mark.Path));
+                    if (world.Contains(p) && !NpcQuestMarkers.MarkerLit(world, p, quest == NpcQuest.Windows ? 0 : 1)) wanted.Add((p, Mark.Path));
                 }
             }
             if (profile.visit.Active && manager.SurvivalSession?.AdultSoloAvailable == true &&
@@ -73,6 +72,7 @@ namespace Blockiverse.Gameplay
                 {
                     if (wanted.Count >= 32) break;
                     if (world.GetBlock(p) == BlockRegistry.LumenLamp && world.HasBlockChange(p) &&
+                        (world.GetBlockState(p) & LightSources.Generated) == 0 &&
                         Distance2(p, viewer) <= 196 && p.Y + 1 < world.Bounds.Height &&
                         world.GetBlock(Offset(p, 0, 1, 0)) == BlockRegistry.Air) wanted.Add((p, style));
                 }

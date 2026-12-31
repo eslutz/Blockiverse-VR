@@ -99,8 +99,8 @@ namespace Blockiverse.Networking
         const int MutationDeltaMessageBytes = 160;
         const int MutationResultMessageBytes = 128;
         const int ResyncRequestMessageBytes = 16;
-        public const int WorldSnapshotHeaderBytes = 16 * sizeof(int) + EnvironmentSnapshotBytes;
-        public const int EnvironmentSnapshotBytes = 28;
+        public const int WorldSnapshotHeaderBytes = 17 * sizeof(int) + EnvironmentSnapshotBytes;
+        public const int EnvironmentSnapshotBytes = 28 + 2 * sizeof(int) + sizeof(double);
         public const float EnvironmentResyncIntervalSeconds = 5.0f;
         const int SnapshotHeaderBytes = WorldSnapshotHeaderBytes;
         // The wire format is 3 ints of position plus 1 int of block id.
@@ -167,6 +167,12 @@ namespace Blockiverse.Networking
         /// <summary>Buffered out-of-order deltas retained before the client gives up and resyncs.</summary>
         public const int MaxBufferedChunkDeltas = 256;
 
+        /// <summary>
+        /// Deltas kept while the joining client still builds its world. They are in order and will be
+        /// applied when it is ready. A resync here would only start the same slow work again.
+        /// </summary>
+        public const int MaxJoiningChunkDeltas = 8192;
+
         static readonly ProfilerMarker TrySubmitMutationMarker = new("Blockiverse.ChunkAuthority.TrySubmitMutation");
         static readonly ProfilerMarker HandleMutationRequestMarker = new("Blockiverse.ChunkAuthority.HandleMutationRequest");
         static readonly ProfilerMarker HandleMutationDeltaMarker = new("Blockiverse.ChunkAuthority.HandleMutationDelta");
@@ -196,6 +202,9 @@ namespace Blockiverse.Networking
         readonly PerClientRequestRateLimiter hostResyncRateLimiter =
             new(HostResyncRateLimitMaxRequests, HostResyncRateLimitWindowSeconds);
         readonly List<PendingChunkDeltaMessage> bufferedChunkDeltas = new();
+        // Reliable edits following a snapshot can arrive while its world is still generating.
+        // This ordered run has no sequence gap. Bound it to one host log of live changes.
+        readonly List<PendingChunkDeltaMessage> snapshotEdits = new();
         // Reused by SendToRemoteClients so each broadcast avoids a per-delta list allocation.
         readonly List<ulong> remoteClientIdsScratch = new();
         readonly ChunkDeltaLog chunkDeltaLog = new();
@@ -204,6 +213,9 @@ namespace Blockiverse.Networking
         readonly Dictionary<ulong, Coroutine> snapshotSendRoutines = new();
         NetworkManager subscribedNetworkManager;
         BlockMutationAuthority mutationAuthority;
+        // Only host-observed fixture removals grant permission to restore provenance.
+        // Keep the exact inverses, separately for each authenticated sender.
+        readonly Dictionary<ulong, List<BlockMutationRequest>> fixtureRestores = new();
         MultiplayerSurvivalSync playerOccupancy;
         uint nextMutationRequestId = 1;
         uint nextSnapshotId = 1;
@@ -284,8 +296,9 @@ namespace Blockiverse.Networking
                 int batchCount = 0,
                 WorldGameMode gameMode = WorldGameMode.Survival,
                 int markerCount = 0,
-                EnvironmentSnapshotState environment = default)
+                EnvironmentSnapshotState environment = default, WorldCreationOptions options = default)
             {
+                Options = options;
                 MarkerCount = markerCount;
                 Environment = environment;
                 GameMode = gameMode;
@@ -306,6 +319,7 @@ namespace Blockiverse.Networking
             public WorldGameMode GameMode { get; }
             public int MarkerCount { get; }
             public EnvironmentSnapshotState Environment { get; }
+            public WorldCreationOptions Options { get; }
             public CreativeWorldGenerationPreset GenerationPreset { get; }
             public int Width { get; }
             public int Height { get; }
@@ -332,8 +346,15 @@ namespace Blockiverse.Networking
                 uint weatherRngState,
                 long worldTimeTicks,
                 float normalizedPhase = WorldTimeClock.DefaultStartNormalizedTime,
-                float timeScale = 1f)
+                float timeScale = 1f,
+                WorldCalendar calendar = WorldCalendar.Dawn, double fraction = 0,
+                WorldDifficulty difficulty = WorldDifficulty.Normal)
             {
+                Difficulty = difficulty;
+                Calendar = new CalendarState
+                {
+                    Kind = calendar, Fraction = fraction, HasControls = true, Phase = normalizedPhase, Scale = timeScale
+                };
                 NormalizedPhase = normalizedPhase;
                 TimeScale = timeScale;
                 WeatherState = weatherState;
@@ -348,6 +369,8 @@ namespace Blockiverse.Networking
             public long WorldTimeTicks { get; }
             public float NormalizedPhase { get; }
             public float TimeScale { get; }
+            public CalendarState Calendar { get; }
+            public WorldDifficulty Difficulty { get; }
         }
 
         public void Configure(BlockiverseNetworkSession targetSession, IMultiplayerWorldContext targetWorldManager)
@@ -355,6 +378,7 @@ namespace Blockiverse.Networking
             UnsubscribeNetworkCallbacks();
             if (!ReferenceEquals(session, targetSession) || !ReferenceEquals(worldManager, targetWorldManager))
             {
+                fixtureRestores.Clear();
                 ResetClientTransfer();
                 StopAllSnapshotSends();
                 ResetHostChunkDeltaLog();
@@ -520,6 +544,7 @@ namespace Blockiverse.Networking
             finally
             {
                 committingPlayerEdit = false;
+                FlushFrontierFalls();
             }
 
             return result;
@@ -662,6 +687,7 @@ namespace Blockiverse.Networking
 
         void HandleServerStopped(bool wasHost)
         {
+            fixtureRestores.Clear();
             StopAllSnapshotSends();
             hostMutationRateLimiter.Clear();
             hostResyncRateLimiter.Clear();
@@ -697,6 +723,7 @@ namespace Blockiverse.Networking
 
         void HandleClientDisconnected(ulong clientId)
         {
+            fixtureRestores.Remove(clientId);
             hostMutationRateLimiter.RemoveClient(clientId);
             hostResyncRateLimiter.RemoveClient(clientId);
             StopSnapshotSend(clientId);
@@ -807,6 +834,7 @@ namespace Blockiverse.Networking
             finally
             {
                 committingPlayerEdit = false;
+                FlushFrontierFalls();
             }
 
             if (!result.Accepted)
@@ -832,6 +860,8 @@ namespace Blockiverse.Networking
 
             ChunkDelta delta = ReadMutationDelta(ref reader, out ulong requestingClientId, out uint requestId);
 
+            if (delta.Change.NewBlock == BlockRegistry.Fireplace && !FireplaceFuel.IsValid(delta.NewBlockState))
+                return;
             if (!hasHostGenerationSnapshotForSession)
             {
                 BufferChunkDeltaMessage(new PendingChunkDeltaMessage(requestingClientId, requestId, delta));
@@ -868,7 +898,7 @@ namespace Blockiverse.Networking
                 header.ChunkSize,
                 header.Seed,
                 header.GroundHeight,
-                header.SpawnPosition);
+                header.SpawnPosition, header.Options);
             StartSnapshotGeneration(header, settings);
         }
 
@@ -936,7 +966,8 @@ namespace Blockiverse.Networking
                 reader.ReadValueSafe(out int blockId);
                 reader.ReadValueSafe(out int blockState);
                 if (!snapshot.Settings.Bounds.WithinLimit(position) ||
-                    blockId < 0 || !BlockRegistry.Default.TryGet(new BlockId(blockId), out _))
+                    blockId < 0 || !BlockRegistry.Default.TryGet(new BlockId(blockId), out _) ||
+                    blockId == BlockRegistry.Fireplace.Value && !FireplaceFuel.IsValid(blockState))
                 {
                     snapshot.Blocks.RemoveRange(beforeBatch, snapshot.Blocks.Count - beforeBatch);
                     return false;
@@ -989,6 +1020,7 @@ namespace Blockiverse.Networking
 
             hasHostGenerationSnapshotForSession = false;
             pendingEnvironment = null;
+            snapshotEdits.Clear();
             pendingSnapshot = new PendingWorldSnapshot
             {
                 Preset = header.GenerationPreset,
@@ -1109,15 +1141,23 @@ namespace Blockiverse.Networking
 
             // Batch the renderer rebuild: applying the snapshot block-by-block would otherwise
             // rebuild every dirty chunk mesh once per block (O(blocks × rebuild)).
-            foreach ((BlockPosition position, int blockId, int blockState) in snapshot.Blocks)
+            worldManager.ReplayingRecordedChanges = true;
+            try
             {
-                if (blockId < 0)
-                    continue;
+                foreach ((BlockPosition position, int blockId, int blockState) in snapshot.Blocks)
+                {
+                    if (blockId < 0)
+                        continue;
 
-                ApplyAuthoritativeBlock(
-                    position, new BlockId(blockId), trackChange: false, rebuildRenderer: false,
-                    blockState: blockState);
-                AppliedSnapshotBlockCount++;
+                    ApplyAuthoritativeBlock(
+                        position, new BlockId(blockId), trackChange: false, rebuildRenderer: false,
+                        blockState: blockState);
+                    AppliedSnapshotBlockCount++;
+                }
+            }
+            finally
+            {
+                worldManager.ReplayingRecordedChanges = false;
             }
 
             // Replaying blocks raises ordinary harvest and placement events. Replace those
@@ -1163,7 +1203,8 @@ namespace Blockiverse.Networking
                 !pendingMutationRequests.TryGetValue(requestId, out PendingMutationRequest waiting) ||
                 waiting.Request.Position != position ||
                 hasAuthoritativeBlock && (authoritativeBlock < 0 ||
-                    !worldManager.Registry.TryGet(new BlockId(authoritativeBlock), out _)))
+                    !worldManager.Registry.TryGet(new BlockId(authoritativeBlock), out _) ||
+                    authoritativeBlock == BlockRegistry.Fireplace.Value && !FireplaceFuel.IsValid(authoritativeBlockState)))
                 return;
 
             ChunkCoordinate chunk = ChunkCoordinate.FromBlockPosition(position, ResolveWorld().ChunkSize);
@@ -1220,6 +1261,25 @@ namespace Blockiverse.Networking
         }
 
         bool committingPlayerEdit;
+        readonly Queue<(BlockPosition Hole, Action<BlockPosition> Settle)> frontierFalls = new();
+
+        // A find can land in the cell the player just mined. Finish recording
+        // the removal (including its state) before either settlement write.
+        public bool DeferFrontierFall(BlockPosition hole, Action<BlockPosition> settle)
+        {
+            if (!committingPlayerEdit) return false;
+            frontierFalls.Enqueue((hole, settle));
+            return true;
+        }
+
+        void FlushFrontierFalls()
+        {
+            while (frontierFalls.Count > 0)
+            {
+                var fall = frontierFalls.Dequeue();
+                fall.Settle(fall.Hole);
+            }
+        }
 
         /// <summary>ADR 0013: on a host, sends any change in a frontier column that a player edit
         /// did not already send, so clients (which do not simulate the frontier) mirror the host's
@@ -1230,6 +1290,13 @@ namespace Blockiverse.Networking
             if (committingPlayerEdit || ResolveWorld().Bounds.Contains(change.Position))
                 return;
             BroadcastDelta(change);
+        }
+
+        public void BroadcastLanternState(BlockChange change)
+        {
+            if (!committingPlayerEdit && change.PreviousBlock == change.NewBlock &&
+                (change.NewBlock == BlockRegistry.Lantern || change.NewBlock == BlockRegistry.Fireplace))
+                BroadcastDelta(change);
         }
 
         void BroadcastDelta(BlockChange change, ulong requestingClientId = 0, uint requestId = 0)
@@ -1348,6 +1415,7 @@ namespace Blockiverse.Networking
             pendingEnvironment = null;
             needsSimulationResync = false;
             bufferedChunkDeltas.Clear();
+            snapshotEdits.Clear();
             LastAppliedChunkDeltaSequence = 0;
             chunkDeltaGapTimer = 0.0f;
         }
@@ -1767,14 +1835,24 @@ namespace Blockiverse.Networking
             return new EnvironmentSnapshotState(weather.State, weather.Ticks, weather.RngState,
                 clock != null ? clock.TotalElapsedTicks : 0L,
                 clock != null ? clock.NormalizedTime : WorldTimeClock.DefaultStartNormalizedTime,
-                clock != null ? clock.TimeScale : 1f);
+                clock != null ? clock.TimeScale : 1f,
+                clock != null ? clock.Calendar : WorldCalendar.Dawn, clock != null ? clock.Fraction : 0,
+                worldManager.World?.Difficulty ?? WorldDifficulty.Normal);
         }
 
         void ApplyClockControls(EnvironmentSnapshotState snapshot)
         {
+            if (worldManager.World != null) worldManager.World.Difficulty = snapshot.Difficulty;
             WorldTimeClock clock = worldManager.WorldTimeClock;
-            if (clock != null)
-                clock.ApplyHostControls(snapshot.NormalizedPhase, snapshot.TimeScale, snapshot.WorldTimeTicks);
+            if (clock == null) return;
+            if (clock.Calendar != snapshot.Calendar.Kind)
+            {
+                clock.RestoreCalendar(snapshot.Calendar, snapshot.WorldTimeTicks);
+                if (worldManager.World != null) worldManager.World.Calendar = snapshot.Calendar.Kind;
+            }
+            else
+                clock.ApplyHostControls(snapshot.NormalizedPhase, snapshot.TimeScale,
+                    snapshot.WorldTimeTicks, snapshot.Calendar.Fraction);
         }
 
         void HandleEnvironmentSnapshotMessage(ulong senderClientId, FastBufferReader reader)
@@ -1807,6 +1885,9 @@ namespace Blockiverse.Networking
                 if (!ApplyEnvironmentSnapshot(snapshot))
                     return;
             }
+            foreach (PendingChunkDeltaMessage edit in snapshotEdits)
+                ApplyChunkDeltaMessageOrBuffer(edit);
+            snapshotEdits.Clear();
             ApplyBufferedChunkDeltas();
             hasHostGenerationSnapshotForSession = true;
         }
@@ -1819,7 +1900,19 @@ namespace Blockiverse.Networking
             WorldTimeClock clock = worldManager.WorldTimeClock;
             if (clock != null && AppliedGenerationSnapshotCount > 0)
             {
+                if (clock.Calendar != snapshot.Calendar.Kind)
+                {
+                    // An environment correction alone cannot retime growth markers.
+                    needsSimulationResync = true;
+                    hasHostGenerationSnapshotForSession = false;
+                    RequestWorldResync();
+                    return false;
+                }
                 long difference = snapshot.WorldTimeTicks - clock.TotalElapsedTicks;
+                // The reliable rest stream supplies the exact first/end pair for
+                // each accelerated batch. A periodic clock packet must not turn
+                // any pending sleep ticks into ordinary activity.
+                if (clock.Sleeping && difference > 0) return true;
                 // Normally the guest can wait out a small lead. When the host freezes
                 // it will never catch up. Rebuild the authoritative markers instead of
                 // rewinding ticks in-place and running growth or fluid events twice.
@@ -1879,6 +1972,9 @@ namespace Blockiverse.Networking
 
             if (liveEdit.HasValue)
                 world.ApplyPlayerEdit(liveEdit.Value, trackChange);
+            else if (BlockState.Directional(block) || BlockState.CanSurface(block) ||
+                block == BlockRegistry.Lantern || block == BlockRegistry.Fireplace)
+                world.SetBlock(position, block, trackChange, blockState);
             else
             {
                 world.SetBlock(position, block, trackChange);
@@ -1982,6 +2078,20 @@ namespace Blockiverse.Networking
 
         void BufferChunkDeltaMessage(PendingChunkDeltaMessage message)
         {
+            if (pendingSnapshot != null)
+            {
+                int count = snapshotEdits.Count;
+                uint last = count == 0 ? pendingSnapshot.HostDeltaSequence : snapshotEdits[count - 1].Delta.SequenceId;
+                if (message.Delta.SequenceId == NextChunkDeltaSequence(last))
+                {
+                    if (count >= ChunkDeltaLog.MaxRetainedDeltas)
+                        RequestWorldResync();
+                    else
+                        snapshotEdits.Add(message);
+                    return;
+                }
+            }
+
             for (int index = 0; index < bufferedChunkDeltas.Count; index++)
             {
                 if (bufferedChunkDeltas[index].Delta.SequenceId == message.Delta.SequenceId)
@@ -1990,7 +2100,8 @@ namespace Blockiverse.Networking
 
             // A buffer this deep means the missing sequence is never going to arrive on its own.
             // Drop the backlog and go straight to a resync rather than growing without bound.
-            if (bufferedChunkDeltas.Count >= MaxBufferedChunkDeltas)
+            int limit = hasHostGenerationSnapshotForSession ? MaxBufferedChunkDeltas : MaxJoiningChunkDeltas;
+            if (bufferedChunkDeltas.Count >= limit)
             {
                 RequestWorldResync();
                 return;
@@ -2068,9 +2179,21 @@ namespace Blockiverse.Networking
         // recheck every cell against the host's latest accepted bodies at commit.
         BlockMutationResult CommitCreative(BlockMutationRequest request, out SetBlockCommand command)
         {
+            var authority = ResolveMutationAuthority();
+            ulong sender = request.RequestingClientId;
+            bool restore = (request.NewState & LightSources.Generated) != 0;
+            fixtureRestores.TryGetValue(sender, out var permitted);
+            int index = restore && permitted != null ? permitted.IndexOf(request) : -1;
+            if (restore && index < 0)
+            {
+                command = null;
+                return BlockMutationResult.Reject(BlockMutationRejectionReason.ExpectedBlockMismatch,
+                    ChunkCoordinate.FromBlockPosition(request.Position, ResolveMutationChunkSize()),
+                    "Cannot create a generated fixture.");
+            }
             if (playerOccupancy == null) playerOccupancy = GetComponent<MultiplayerSurvivalSync>();
             if (playerOccupancy != null && request.NewBlock != BlockRegistry.Air && !Furniture.IsOpen(request.NewBlock) &&
-                (playerOccupancy.AnyPlayerOccupies(request.Position) ||
+                (playerOccupancy.AnyPlayerOccupies(request.Position, request.NewBlock, request.NewState) ||
                  Furniture.TryPartner(request.Position, request.NewBlock, out var partner, out _) &&
                  playerOccupancy.AnyPlayerOccupies(partner)))
             {
@@ -2080,13 +2203,28 @@ namespace Blockiverse.Networking
                     "A player occupies this space.");
             }
 
-            return ResolveMutationAuthority().TryCommit(request, out command);
+            // The authority still compares the live block and state. A failed
+            // replay (for example occupancy) must leave the undo available.
+            var result = authority.TryCommit(request, out command);
+            if (!result.Accepted) return result;
+            if (restore) permitted.RemoveAt(index);
+            if ((result.Change.PreviousState & LightSources.Generated) != 0)
+            {
+                permitted ??= fixtureRestores[sender] = new List<BlockMutationRequest>();
+                // This network bound covers the full 50-edit Creative undo window.
+                if (permitted.Count >= MaxPendingMutationRequests) permitted.RemoveAt(0);
+                permitted.Add(new BlockMutationRequest(sender, result.Change.Reverse()));
+            }
+            return result;
         }
 
         BlockMutationAuthority ResolveMutationAuthority()
         {
             if (mutationAuthority == null || !MatchesCurrentWorld())
+            {
+                fixtureRestores.Clear();
                 mutationAuthority = new BlockMutationAuthority(ResolveWorld(), ResolveRegistry(), CurrentBoundary);
+            }
 
             return mutationAuthority;
         }
@@ -2313,7 +2451,7 @@ namespace Blockiverse.Networking
                     batchCount,
                     worldManager.GameMode,
                     markerCount,
-                    BuildEnvironmentSnapshot()));
+                    BuildEnvironmentSnapshot(), world.CreationOptions));
         }
 
         public static void WriteWorldSnapshotHeader(ref FastBufferWriter writer, WorldSnapshotHeader header)
@@ -2332,6 +2470,7 @@ namespace Blockiverse.Networking
             writer.WriteValueSafe(header.BatchCount);
             writer.WriteValueSafe((int)header.GameMode);
             writer.WriteValueSafe(header.MarkerCount);
+            writer.WriteValueSafe(header.Options.Packed);
             WriteEnvironmentSnapshot(ref writer, header.Environment);
         }
 
@@ -2339,7 +2478,7 @@ namespace Blockiverse.Networking
         {
             header = default;
 
-            // Protocol 11 binds environment and all marker batches to this same sequence.
+            // Bind the environment and all marker batches to this same sequence.
             if (reader.Length - reader.Position != WorldSnapshotHeaderBytes)
                 return false;
 
@@ -2357,12 +2496,14 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out int batchCount);
             reader.ReadValueSafe(out int gameMode);
             reader.ReadValueSafe(out int markerCount);
+            reader.ReadValueSafe(out int packed);
+            if (!WorldCreationOptions.TryDecode(packed, out var options)) return false;
             if (!TryReadEnvironmentSnapshot(ref reader, out var environment))
                 return false;
 
             if ((gameMode != (int)WorldGameMode.Survival && gameMode != (int)WorldGameMode.Creative) ||
                 generationPreset < 0 ||
-                generationPreset > (int)CreativeWorldGenerationPreset.SurvivalSpacedVegetation ||
+                generationPreset > (int)CreativeWorldGenerationPreset.SurvivalGradedSettlements ||
                 !WorldBounds.FitsRuntimeBudget(width, height, depth) ||
                 chunkSize <= 0 || chunkSize > WorldConstants.ChunkSize ||
                 groundHeight < 1 ||
@@ -2394,7 +2535,7 @@ namespace Blockiverse.Networking
                 batchCount,
                 (WorldGameMode)gameMode,
                 markerCount,
-                environment);
+                environment, options);
             return true;
         }
 
@@ -2406,6 +2547,9 @@ namespace Blockiverse.Networking
             writer.WriteValueSafe(snapshot.WorldTimeTicks);
             writer.WriteValueSafe(snapshot.NormalizedPhase);
             writer.WriteValueSafe(snapshot.TimeScale);
+            writer.WriteValueSafe((int)snapshot.Calendar.Kind);
+            writer.WriteValueSafe(snapshot.Calendar.Fraction);
+            writer.WriteValueSafe((int)snapshot.Difficulty);
         }
 
         public static bool TryReadEnvironmentSnapshot(ref FastBufferReader reader, out EnvironmentSnapshotState snapshot)
@@ -2421,12 +2565,15 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out long worldTimeTicks);
             reader.ReadValueSafe(out float phase);
             reader.ReadValueSafe(out float scale);
+            reader.ReadValueSafe(out int calendar);
+            reader.ReadValueSafe(out double fraction);
+            reader.ReadValueSafe(out int difficulty);
 
-            if (weatherState < 0 ||
+            if (difficulty < 0 || difficulty > (int)WorldDifficulty.Hard ||
+                weatherState < 0 ||
                 weatherState > (int)WeatherState.Fog ||
                 weatherTicks < 0 ||
-                worldTimeTicks < 0 || !float.IsFinite(phase) || phase < 0 || phase >= 1 ||
-                !float.IsFinite(scale) || scale < 0)
+                worldTimeTicks < 0)
             {
                 return false;
             }
@@ -2437,8 +2584,10 @@ namespace Blockiverse.Networking
                 weatherRngState,
                 worldTimeTicks,
                 phase,
-                scale);
-            return true;
+                scale, (WorldCalendar)calendar, fraction, (WorldDifficulty)difficulty);
+            if (snapshot.Calendar.IsValid) return true;
+            snapshot = default;
+            return false;
         }
 
         static ChunkDelta ReadMutationDelta(ref FastBufferReader reader, out ulong requestingClientId, out uint requestId)

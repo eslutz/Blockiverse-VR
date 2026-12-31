@@ -268,6 +268,22 @@ namespace Blockiverse.Editor
             EditorUtility.SetDirty(overlayObject);
         }
 
+        // Keep rendered block sprites and baked non-block grips in sync with the item registry.
+        [UnityEditor.MenuItem("Blockiverse/Art/Refresh inventory sprites and held item masks")]
+        public static void RebuildInventoryLibrary()
+        {
+            BlockInventoryArt.Rebuild();
+            const string path = BlockiverseProject.XrRigPrefabPath;
+            var rig = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                EnsureItemIconLibrary(rig);
+                if (!PrefabUtility.SaveAsPrefabAsset(rig, path))
+                    throw new InvalidDataException($"Could not update inventory art in {path}.");
+            }
+            finally { PrefabUtility.UnloadPrefabContents(rig); }
+        }
+
         // Populates the rig's item icon library from the committed sprites for registered items.
         // Future-tier art can live in the folder without becoming a runtime lookup entry early.
         static BlockiverseItemIconLibrary EnsureItemIconLibrary(GameObject rig)

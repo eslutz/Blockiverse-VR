@@ -13,6 +13,66 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class SpawnVegetationEditModeTests
     {
+        [Test]
+        public void WildReedsRequireConnectedShallowWaterOfTheCorrectKind()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 6401);
+            var bank = new BlockPosition(15, 8, 8);
+            var middle = new BlockPosition(16, 8, 8);
+            var water = new BlockPosition(17, 8, 8);
+            world.SetBlock(bank, BlockRegistry.Claybed);
+            world.SetBlock(middle, BlockRegistry.Claybed);
+            world.SetBlock(water, BlockRegistry.Freshwater);
+            Assert.That(ShorelineHabitat.Connected(world, bank, BlockRegistry.Freshwater));
+            Assert.That(ShorelineHabitat.Connected(world, bank, BlockRegistry.Brine), Is.False);
+            Assert.That(ShorelineHabitat.Connected(world, bank, BlockRegistry.Freshwater, streamed: true), Is.False,
+                "A frontier worker must never depend on the generation order of adjacent columns.");
+            world.SetBlock(water, BlockRegistry.Brine);
+            Assert.That(ShorelineHabitat.Connected(world, bank, BlockRegistry.Brine));
+            world.SetBlock(new BlockPosition(16, 9, 8), BlockRegistry.Graystone);
+            Assert.That(ShorelineHabitat.Connected(world, bank, BlockRegistry.Brine), Is.False);
+            world.SetBlock(new BlockPosition(16, 9, 8), BlockRegistry.Air);
+            world.SetBlock(water, BlockRegistry.Air);
+            world.SetBlock(new BlockPosition(17, 6, 8), BlockRegistry.Brine);
+            Assert.That(ShorelineHabitat.Connected(world, bank, BlockRegistry.Brine), Is.False);
+            world.SetBlock(new BlockPosition(18, 8, 8), BlockRegistry.Freshwater);
+            Assert.That(ShorelineHabitat.Connected(world, bank, BlockRegistry.Freshwater), Is.False);
+        }
+
+        [TestCase(101652131)] // The supply island fills part of the original channel.
+        [TestCase(6401)]      // A waterside lamp replaces a shallow cell with a plank.
+        [TestCase(424242)]    // Salt and fresh banks occur in the same world.
+        public void InlandWetlandSoilIsNotASourceOfReedsOrSilt(int seed)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(192, 128, 192, 16, seed,
+                options: new WorldCreationOptions(StartingBiome.Wetland));
+            var terrain = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            var world = terrain.GenerateNewWorld();
+            int fresh = 0, clay = 0, reeds = 0;
+            for (int x = 0; x < world.Bounds.Width; x++)
+            for (int z = 0; z < world.Bounds.Depth; z++)
+            for (int y = 42; y < world.Bounds.Height - 1; y++)
+            {
+                var p = new BlockPosition(x, y, z);
+                var block = world.GetBlock(p);
+                if (block == BlockRegistry.Freshwater) fresh++;
+                if (block == BlockRegistry.Claybed) clay++;
+                if (block == BlockRegistry.Reedgrass || block == BlockRegistry.SaltReed)
+                {
+                    reeds++;
+                    var support = new BlockPosition(x, y - 1, z);
+                    var water = block == BlockRegistry.Reedgrass ? BlockRegistry.Freshwater : BlockRegistry.Brine;
+                    Assert.That(ShorelineHabitat.Connected(world, support, water), Is.True, p.ToString());
+                }
+                if (block == BlockRegistry.RiverSilt)
+                    Assert.That(world.GetBlock(new BlockPosition(x, y + 1, z)) == BlockRegistry.Freshwater ||
+                        ShorelineHabitat.Connected(world, p, BlockRegistry.Freshwater), Is.True, p.ToString());
+            }
+            Assert.That(fresh, Is.Positive);
+            Assert.That(clay, Is.Positive);
+            Assert.That(reeds, Is.Positive);
+        }
+
         [TestCase(101652131, 192)] // Tiny wetland island from the first-session test.
         [TestCase(6401, 128)]
         [TestCase(97531, 128)]
@@ -59,8 +119,9 @@ namespace Blockiverse.Tests.EditMode
             var fresh = WorldSaveGeneration.GenerateNewWorld("survival_terrain", seed, 192, 192);
             var duplicate = WorldSaveGeneration.GenerateNewWorld("survival_terrain", seed, 192, 192);
             Assert.That(duplicate.World.GetChangedBlocks(), Is.EquivalentTo(fresh.World.GetChangedBlocks()));
-            var reed = fresh.World.GetChangedBlocks().First(c => c.NewBlock == BlockRegistry.Reedgrass);
-            fresh.World.SetBlock(reed.Position, BlockRegistry.Air);
+            var supply = fresh.World.GetChangedBlocks().First(c => c.NewBlock == BlockRegistry.Reedgrass ||
+                c.NewBlock == BlockRegistry.MeadowTuft || c.NewBlock == BlockRegistry.BranchwoodLog);
+            fresh.World.SetBlock(supply.Position, BlockRegistry.Air);
             var path = Path.Combine(Path.GetTempPath(), $"blockiverse-supply-{Guid.NewGuid():N}.vxlworld");
             try
             {
@@ -72,7 +133,13 @@ namespace Blockiverse.Tests.EditMode
                 var saved = WorldSaveGeneration.Regenerate(result.Data);
                 var joining = WorldSaveGeneration.GenerateWorld(
                     fresh.GenerationPreset, BlockRegistry.Default, fresh.Settings);
-                Assert.That(result.Data.TerrainRevision, Is.EqualTo(TerrainRevision.SpacedVegetation));
+                Assert.That(result.Data.TerrainRevision, Is.EqualTo(TerrainRevision.GradedSettlements));
+                var earlier = WorldSaveGeneration.GenerateWorld(CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                    BlockRegistry.Default, fresh.Settings);
+                Assert.That(earlier.World.TerrainRevision, Is.EqualTo(TerrainRevision.SpacedVegetation));
+                Assert.Throws<InvalidOperationException>(() => result.ApplyTo(earlier.World));
+                Assert.Throws<IOException>(() => service.Save(path, "Old base", earlier.World));
+                Assert.That(service.Load(path).Data.TerrainRevision, Is.EqualTo(TerrainRevision.GradedSettlements));
                 var original = WorldSaveGeneration.GenerateWorld(CreativeWorldGenerationPreset.SurvivalLite,
                     BlockRegistry.Default, fresh.Settings);
                 Assert.Throws<InvalidOperationException>(() => result.ApplyTo(original.World));
@@ -88,7 +155,7 @@ namespace Blockiverse.Tests.EditMode
                     Assert.That(saved.World.GetBlock(c.Position), Is.EqualTo(expected));
                     Assert.That(joining.World.GetBlock(c.Position), Is.EqualTo(expected));
                 }
-                Assert.That(saved.World.GetBlock(reed.Position), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(saved.World.GetBlock(supply.Position), Is.EqualTo(BlockRegistry.Air));
                 AssertIdenticalBlocks(fresh.World, saved.World);
                 AssertIdenticalBlocks(fresh.World, joining.World);
             }
@@ -181,7 +248,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void MissingRevisionRebuildsTheOriginalSeedAndUnknownRevisionDoesNotOpen()
+        public void MissingRevisionNeedsAFreshWorldAndUnknownRevisionDoesNotOpen()
         {
             var root = Path.Combine(Path.GetTempPath(), $"blockiverse-revision-{Guid.NewGuid():N}");
             var path = Path.Combine(root, "old.vxlworld");
@@ -198,10 +265,8 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(missing, Does.Not.Contain("TerrainRevision"));
                 File.WriteAllText(manifest, missing);
                 var legacy = service.Load(path);
-                Assert.That(legacy.Success, Is.True, legacy.Error);
-                var restored = WorldSaveGeneration.Regenerate(legacy.Data);
-                Assert.That(restored.GenerationPreset, Is.EqualTo(CreativeWorldGenerationPreset.SurvivalLite));
-                AssertIdenticalBlocks(original, restored.World);
+                Assert.That(legacy.Error, Is.EqualTo(WorldSaveService.IncompatibleMap));
+                Assert.That(File.ReadAllText(manifest), Is.EqualTo(missing));
 
                 var unknown = UnityEngine.JsonUtility.FromJson<VxlwManifest>(json);
                 unknown.TerrainRevision = (TerrainRevision)129;

@@ -16,6 +16,25 @@ namespace Blockiverse.Tests.EditMode
             BlockRegistry.Bedroll, BlockRegistry.ClearpaneGlass
         };
 
+        [Test]
+        public void LoadedBlockLookupDistinguishesEmptySectionsFromUnloadedEdits()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 1);
+            var p = new BlockPosition(-3, 7, 4);
+            Assert.That(world.TryGetLoadedBlock(p, out _), Is.False);
+            world.LoadFrontierColumn(-1, 0);
+            Assert.That(world.TryGetLoadedBlock(p, out var block), Is.True);
+            Assert.That(block, Is.EqualTo(BlockRegistry.Air));
+            world.SetBlock(p, BlockRegistry.Graystone);
+            Assert.That(world.TryGetLoadedBlock(p, out block), Is.True);
+            Assert.That(block, Is.EqualTo(world.GetBlock(p)));
+            Assert.That(world.TryGetLoadedBlock(new BlockPosition(-3, 32, 4), out _), Is.False);
+            Assert.That(world.UnloadFrontierColumn(-1, 0), Is.True);
+            Assert.That(world.TryGetKnownBlock(p, out block), Is.True);
+            Assert.That(block, Is.EqualTo(BlockRegistry.Graystone));
+            Assert.That(world.TryGetLoadedBlock(p, out _), Is.False);
+        }
+
         [TestCase(37, 21, 29, 16)]
         [TestCase(48, 32, 16, 8)]
         [TestCase(5, 3, 7, 4)]

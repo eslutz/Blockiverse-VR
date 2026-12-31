@@ -240,7 +240,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(settings.ResolveVolume(BlockiverseAudioCategory.Effects), Is.EqualTo(0.25f).Within(0.001f));
             Assert.That(settings.ResolveVolume(BlockiverseAudioCategory.Ui), Is.EqualTo(.25f).Within(.001f));
             Assert.That(settings.ResolveVolume(BlockiverseAudioCategory.Weather), Is.EqualTo(.25f).Within(.001f));
-            Assert.That(BlockiverseHapticPattern.BlockBreak.Scale(settings.ResolveHapticIntensity()).Amplitude, Is.EqualTo(0.24f).Within(0.001f));
+            Assert.That(BlockiverseHapticPattern.BlockBreak.Scale(settings.ResolveHapticIntensity()).Amplitude,
+                Is.EqualTo(BlockiverseHapticPattern.BlockBreak.Amplitude * .4f).Within(.001f));
 
             settings.MasterVolume = 0f;
             settings.HapticIntensity = 0;

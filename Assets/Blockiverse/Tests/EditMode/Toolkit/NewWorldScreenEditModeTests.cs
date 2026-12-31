@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.IO;
 using Blockiverse.Core;
 using Blockiverse.UI;
+using Blockiverse.Voxel;
 using Blockiverse.UI.Toolkit;
 using NUnit.Framework;
 using UnityEditor;
@@ -117,7 +119,12 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.Config.Difficulty, Is.EqualTo("normal"));
             Assert.That(controller.Config.WorldSize, Is.EqualTo("large"));
             Assert.That(root.Q("bv-options").style.display.value, Is.EqualTo(DisplayStyle.None));
-            Assert.That(root.Q("bv-seed-field").parent, Is.SameAs(root.Q("bv-options")));
+            var seedRow = root.Q("bv-row-seed");
+            Assert.That(seedRow.parent, Is.SameAs(root.Q("bv-options")));
+            Assert.That(root.Q("bv-seed-field").parent, Is.SameAs(seedRow));
+            Assert.That(root.Q("bv-seed-label").parent, Is.SameAs(seedRow));
+            Assert.That(root.Q("bv-name-field").parent, Is.SameAs(root.Q("bv-row-name")));
+            Assert.That(root.Q("bv-name-label").parent, Is.SameAs(root.Q("bv-row-name")));
             Assert.That(root.Q("bv-row-game-mode").parent, Is.Not.SameAs(root.Q("bv-options")));
             Assert.That(controller.Config.WorldPreset, Is.EqualTo(WorldPresetIds.SurvivalTerrain));
 
@@ -155,6 +162,83 @@ namespace Blockiverse.Tests.EditMode
             controller.CycleSelector(3, forward: true);
             Assert.That(controller.Config.TextureSet, Is.EqualTo("enhanced"));
             Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Enhanced"));
+        }
+
+        [Test]
+        public void AnInstalledTexturePackShowsItsOwnNameOnlyOnTheTextureRow()
+        {
+            string packs = Path.Combine(Path.GetTempPath(), "blockiverse-new-world-packs-" + System.Guid.NewGuid().ToString("N"));
+            string pack = Path.Combine(packs, "mossy_stones");
+            Directory.CreateDirectory(pack);
+            File.WriteAllText(Path.Combine(pack, BlockiverseTexturePackLibrary.ManifestFileName),
+                "{\"formatVersion\":1,\"packId\":\"mossy_stones\",\"displayName\":\"Mossy Stones\",\"tilePixels\":32}");
+            BlockiverseTexturePackLibrary.SetPackRootForTesting(packs);
+            try
+            {
+                var controller = CreateAttachedController(out VisualElement root);
+                controller.ResetForNewWorld();
+                for (int i = 0; i < 16 && !BlockiverseTextureSelection.IsPackToken(controller.Config.TextureSet); i++)
+                    controller.CycleSelector(3, forward: true);
+                Assert.That(BlockiverseTextureSelection.IsPackToken(controller.Config.TextureSet), Is.True, "Setup: the pack is not listed.");
+                Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Mossy Stones"));
+                Assert.That(root.Q<Label>("bv-story-value").text, Is.EqualTo(UiText.Get("ui.value.canonical.on")));
+            }
+            finally
+            {
+                BlockiverseTexturePackLibrary.ResetPackRootForTesting();
+                Directory.Delete(packs, recursive: true);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void BiomeAndTimeSelectorsReachEveryOptionOnceBeforeWrapping(bool forward)
+        {
+            var controller = CreateAttachedController(out _);
+            controller.ResetForNewWorld();
+            var biomes = (StartingBiome[])System.Enum.GetValues(typeof(StartingBiome));
+            var times = (StartingTime[])System.Enum.GetValues(typeof(StartingTime));
+            var seenBiomes = new HashSet<StartingBiome>();
+            var seenTimes = new HashSet<StartingTime>();
+            for (int i = 0; i < biomes.Length; i++)
+            {
+                seenBiomes.Add(controller.Config.Biome);
+                controller.CycleSelector(4, forward);
+            }
+            for (int i = 0; i < times.Length; i++)
+            {
+                seenTimes.Add(controller.Config.Time);
+                controller.CycleSelector(5, forward);
+            }
+            Assert.That(seenBiomes, Is.EquivalentTo(biomes));
+            Assert.That(seenTimes, Is.EquivalentTo(times));
+            Assert.That(controller.Config.Biome, Is.EqualTo(biomes[0]));
+            Assert.That(controller.Config.Time, Is.EqualTo(times[0]));
+        }
+
+        [Test]
+        public void AdvancedCreationSelectorsChangeOnlyTheirWorldRules()
+        {
+            var controller = CreateAttachedController(out VisualElement root);
+            controller.ResetForNewWorld();
+            var config = controller.Config;
+            ulong seed = config.Seed;
+            Assert.That(config.Options.Packed, Is.Zero);
+            controller.CycleSelector(4, true);
+            controller.CycleSelector(5, true);
+            controller.CycleSelector(6, true);
+            controller.CycleSelector(7, true);
+            Assert.That(config.Options.Biome, Is.EqualTo(StartingBiome.Meadow));
+            Assert.That(config.Options.Time, Is.EqualTo(StartingTime.Midday));
+            controller.CycleSelector(5, false);
+            controller.CycleSelector(5, false);
+            Assert.That(config.Options.Time, Is.EqualTo(StartingTime.Sunrise));
+            Assert.That(config.Options.HungerAndThirstEnabled, Is.False);
+            Assert.That(config.Options.StoryEnabled, Is.False);
+            Assert.That(config.Seed, Is.EqualTo(seed));
+            Assert.That(config.Difficulty, Is.EqualTo("normal"));
+            controller.ResetForNewWorld();
+            Assert.That(controller.Config.Options.Packed, Is.Zero);
         }
 
         [Test]

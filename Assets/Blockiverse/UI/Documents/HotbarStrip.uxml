@@ -1,5 +1,8 @@
 <engine:UXML xmlns:engine="UnityEngine.UIElements" xmlns:bv="Blockiverse.UI" editor-extension-mode="False">
     <engine:VisualElement name="bv-screen-root" class="hs-screen hs-air hb-root" picking-mode="Ignore">
+        <engine:Button name="bv-wrist-launch" class="hb-launch bv-input-surface hb-closed">
+            <bv:JournalSymbol symbol="Menu" class="hb-launch-icon" picking-mode="Ignore" />
+        </engine:Button>
         <engine:VisualElement name="bv-wrist" class="hb-popup hb-closed" picking-mode="Ignore">
             <engine:VisualElement name="bv-status-band" class="hs-paper hb-status" picking-mode="Ignore">
                 <engine:VisualElement name="bv-vitals" class="hb-line hb-meters" picking-mode="Ignore">
@@ -35,8 +38,11 @@
                 <engine:Label name="bv-flight" class="hs-semibold hb-flight" picking-mode="Ignore" />
                 <engine:VisualElement class="hb-line" picking-mode="Ignore">
                     <bv:JournalSymbol name="bv-day-symbol" symbol="Sun" class="hb-mark" picking-mode="Ignore" />
-                    <engine:Label name="bv-day-time" class="hb-caption hs-semibold" picking-mode="Ignore" />
+                    <engine:Label name="bv-day-phase" class="hb-caption hs-semibold hb-phase" picking-mode="Ignore" />
+                    <engine:Label name="bv-local-weather" class="hb-caption hb-weather" picking-mode="Ignore" />
+                    <engine:Button name="bv-temperature" class="hb-temperature" />
                 </engine:VisualElement>
+                <engine:Label name="bv-day-time" class="hb-caption hs-semibold" picking-mode="Ignore" />
                 <engine:Label name="bv-pin" class="hb-caption hb-pin" picking-mode="Ignore" />
             </engine:VisualElement>
             <engine:VisualElement name="bv-tiles" class="hb-line hb-tiles bv-input-surface" picking-mode="Ignore">
@@ -48,10 +54,15 @@
                     <bv:JournalSymbol name="bv-icon-1" symbol="Journal" class="hb-glyph" picking-mode="Ignore" />
                     <engine:Label name="bv-tile-text-1" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
                 </engine:Button>
+                <engine:Button name="bv-pins-show" class="hs-button hb-tile" />
                 <engine:Button name="bv-tile-2" class="hs-button hb-tile">
                     <bv:JournalSymbol name="bv-icon-2" symbol="Menu" class="hb-glyph" picking-mode="Ignore" />
                     <engine:Label name="bv-tile-text-2" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
                 </engine:Button>
+                <engine:VisualElement name="bv-pins-panel" class="hs-paper hb-pins-panel" picking-mode="Ignore">
+                    <engine:Button name="bv-pins-back" class="hs-button hb-pins-action" />
+                    <engine:ListView name="bv-pins-list" class="hb-pins-list" />
+                </engine:VisualElement>
             </engine:VisualElement>
             <engine:VisualElement class="hb-name-row" picking-mode="Ignore">
                 <engine:Label name="bv-slot-name" class="hs-slot-name hb-name" picking-mode="Ignore" />

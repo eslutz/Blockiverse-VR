@@ -91,7 +91,8 @@ namespace Blockiverse.Networking
             if (!ItemRegistry.Default.TryGet(id, out var definition) || slot.Count > definition.MaxStackSize)
                 return ItemStack.Empty;
             ItemId content = string.IsNullOrEmpty(slot.ContentId) ? ItemId.None : new ItemId(slot.ContentId);
-            return new ItemStack(id, slot.Count, content).WithDurability(slot.Durability);
+            var stack = new ItemStack(id, slot.Count, content).WithDurability(slot.Durability);
+            return LanternSupplies.Valid(stack) ? stack : ItemStack.Empty;
         }
     }
 }

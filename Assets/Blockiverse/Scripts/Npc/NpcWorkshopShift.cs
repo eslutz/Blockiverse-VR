@@ -38,6 +38,7 @@ namespace Blockiverse.Npc
         public const string AlternateRoute = "alternate_route";
         public const string ToStation = "to_station";
         public const string Work = "work";
+        public const string Refuel = "refuel_lantern";
         public const string Sleep = "sleep";
         public const string Meal = "meal";
         public const string OutputFull = "output_full";
@@ -147,9 +148,14 @@ namespace Blockiverse.Npc
         bool WorkshopShift(NpcActor a, bool rest, bool evening)
         {
             var job = a.workbench;
+            if (job != null && a.kind == K.Lamptender)
+            {
+                if (rest || Storm) StopRefueling(a);
+                else if (ServiceLantern(a)) return true;
+            }
             if (job == null || Storm || a.kind == K.Kate || job.Completed >= 2 ||
                 a.kind == K.Porter && job.Completed == 1 ||
-                (a.kind == K.Lamptender ? phase is >= .69f and < .96f : rest) ||
+                rest ||
                 evening && Partners(a.kind) || a.kind == K.Ben && phase < .31f ||
                 a.kind == K.Owen && phase is >= .1f and < .21f ||
                 a.kind.Worker() && phase is >= .255f and < .30f ||
@@ -157,6 +163,8 @@ namespace Blockiverse.Npc
                 return false;
             var post = job.Job.Post;
             if (!post.Locate(sites, out var target) || !world.Contains(target)) return false;
+            if (a.kind == K.Lamptender && job.District.Id != null)
+                target = WorldGen.WorldSites.KeeperPost(job.District);
             if (now < job.RetryWork)
             {
                 if (a.kind.Worker()) return false;
@@ -167,6 +175,7 @@ namespace Blockiverse.Npc
             }
             if (a.kind == K.Nell && job.Completed == 0 && !job.CheckedPath && !job.SkipInspection && phase < .18f)
                 return CheckPath(a);
+            bool activeStation = StationProximity.TryGetActiveStation(world, target, out var station);
             string blocker = StationInUse?.Invoke(target) == true || ResidentUsing(target) ? DutyReason.WorkstationOccupied :
                 world.GetBlock(target) != post.Block ||
                 a.kind == K.Clara && !HasFixture(S.CoolingShelf) ||
@@ -175,6 +184,7 @@ namespace Blockiverse.Npc
                 a.kind == K.Baker && !HasFixture(S.Mill) ||
                 a.kind == K.Porter && !HasFixture(S.LoadingTable) ||
                 a.kind == K.Nell && !HasFixture(S.WickRack) ? DutyReason.FixtureMissing :
+                post.Block == BlockRegistry.Fireplace && !activeStation ? DutyReason.SuppliesMissing :
                 !job.Equipped() ? DutyReason.SuppliesMissing : null;
             // Workers fall back to their rounds at once. A named resident walks to
             // the station first, so the wait reads clearly beside it.
@@ -209,7 +219,7 @@ namespace Blockiverse.Npc
                     sites.IsPublicEntrance(Offset(a.Feet, 0, 0, 1)) &&
                     !residentNav.Step(a.Feet, 0, 1, out _))
                 {
-                    // One look at the front door per morning, then the side route.
+                    // One look at the front door per morning, then the alternate route.
                     job.CheckingLights = false;
                     job.Detouring = true;
                     return PauseJob(a, DutyReason.EntranceBlocked, Offset(a.Feet, 0, 0, 1));
@@ -245,7 +255,6 @@ namespace Blockiverse.Npc
             }
 
             if (blocker != null) return PauseJob(a, blocker, target);
-            StationProximity.TryGetStationForBlock(post.Block, out var station);
             int elapsed = a.action == NpcAction.Work && job.LastWork >= 0
                 ? (int)Math.Min(64L, now - job.LastWork) : 0;
             int before = job.Completed;

@@ -1,4 +1,5 @@
 using Blockiverse.Core;
+using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using Blockiverse.Networking;
 using UnityEngine;
@@ -14,8 +15,11 @@ namespace Blockiverse.Gameplay
         [SerializeField] BlockiverseWaterView waterView;
 
         [Header("Shadows")]
-        [Tooltip("Shadow style for the sun/moon directional light. Hard is the Quest default; the URP asset ships with soft shadows unsupported, which would silently downgrade Soft anyway.")]
-        [SerializeField] LightShadows directionalShadows = LightShadows.Hard;
+        [Tooltip("Sun and moon share the low-cost filtered directional map.")]
+        [SerializeField] LightShadows directionalShadows = LightShadows.Soft;
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+        public LightShadows ReviewShadowStyle { get => directionalShadows; set => directionalShadows = value; }
+#endif
         [Range(0f, 1f)][SerializeField] float daytimeShadowStrength = 0.80f;
         [Range(0f, 1f)][SerializeField] float nighttimeShadowStrength = 0.45f;
 
@@ -82,6 +86,7 @@ namespace Blockiverse.Gameplay
             skyFlashElapsed = FlashTrackingWindowSeconds;
         }
 
+        public WorldMediumSample Medium { get; private set; } = WorldMediumSample.Daylight;
         public WorldTimeClock Clock => worldTimeClock;
         public Light SunLight => sunLight;
 
@@ -158,11 +163,7 @@ namespace Blockiverse.Gameplay
             if (clock == null)
                 return EnvironmentLightComputer.FullMoonLightLevel;
 
-            // Keyed off the canonical 24000-tick day rather than the clock's configurable
-            // dayLengthSeconds, so the phase matches the save file and the host's snapshot even
-            // when a world runs a non-default day length.
-            return EnvironmentLightComputer.MoonPhaseIndexForDay(
-                clock.TotalElapsedTicks / WorldConstants.TicksPerDay);
+            return EnvironmentLightComputer.MoonPhaseIndexForDay(clock.DayIndex);
         }
 
         public void ApplyCurrentLighting() => ApplyLighting(animateWeather: false);
@@ -179,7 +180,8 @@ namespace Blockiverse.Gameplay
             {
                 // RenderSettings already contains last frame's underwater tint.
                 // Always blend from the air colour, even during a clock hand-off.
-                ApplyFog(clearFogColor, EnvironmentLightingSolver.ClearAirDensity * weatherFogScale, submergedBlend);
+                ApplyFog(clearFogColor, EnvironmentLightingSolver.ClearAirDensity * weatherFogScale, submergedBlend,
+                    WorldMediumSample.Daylight);
                 return;
             }
 
@@ -273,7 +275,7 @@ namespace Blockiverse.Gameplay
                 SkyGradientSolver.MoonBrightness(MoonPhaseIndex));
             skyHorizon = SkyGradientSolver.ScatterSnow(skyHorizon, worldTimeClock.NormalizedTime, blendedSnow);
             clearFogColor = skyHorizon;
-            ApplyFog(skyHorizon, fogDensity, submergedBlend);
+            ApplyFog(skyHorizon, fogDensity, submergedBlend, new WorldMediumSample(state, weatherFactor));
             ApplySky(worldTimeClock.NormalizedTime, cloudCoverage, skyHorizon);
         }
 
@@ -411,7 +413,17 @@ namespace Blockiverse.Gameplay
             // The disk follows the shared light so it lines up with the shadows it casts, but it
             // is hidden below the horizon by the colour solver rather than by rotation.
             if (sunLight != null)
-                skyMaterial.SetVector(SunDirectionId, -sunLight.transform.forward);
+            {
+                Vector3 direction = -sunLight.transform.forward;
+                // A full moon and the daylight default both have a head-on
+                // light vector. Keep body identity independent of phase.
+                skyMaterial.SetVector(SunDirectionId, new Vector4(direction.x, direction.y, direction.z,
+                    IsMoonPrimary ? 1f : 0f));
+                // Both the procedural veil and actual cloud geometry need the
+                // same apparent direction. Do not change gameplay light levels.
+                Shader.SetGlobalVector(MoonHaloId, new Vector4(direction.x, direction.y, direction.z,
+                    IsMoonPrimary ? moonPhaseScale * Mathf.SmoothStep(0f, 1f, direction.y * 6f) : 0f));
+            }
 
             // UV offsets run opposite to apparent drift. Keep the high veil moving east with the deck.
             cloudScroll.x -= CloudScrollSpeed * Time.deltaTime;
@@ -459,15 +471,32 @@ namespace Blockiverse.Gameplay
         static readonly int GroundColorId = Shader.PropertyToID("_GroundColor");
         static readonly int SunColorId = Shader.PropertyToID("_SunColor");
         static readonly int LunarLightId = Shader.PropertyToID("_LunarLight");
+        static readonly int MoonHaloId = Shader.PropertyToID("_BlockiverseMoonHalo");
         static readonly int SunDirectionId = Shader.PropertyToID("_SunDirection");
         static readonly int CloudColorId = Shader.PropertyToID("_CloudColor");
         static readonly int StarVisibilityId = Shader.PropertyToID("_StarVisibility");
         static readonly int CloudCoverageId = Shader.PropertyToID("_CloudCoverage");
         static readonly int CloudScrollId = Shader.PropertyToID("_CloudScroll");
+        static readonly int DiffuseFloorId = Shader.PropertyToID("_BlockiverseDiffuseFloor");
+        static readonly int AirId = Shader.PropertyToID("_BlockiverseAir");
+        static readonly int FreshwaterId = Shader.PropertyToID("_BlockiverseFreshwater");
+        static readonly int BrineId = Shader.PropertyToID("_BlockiverseBrine");
+        static readonly int EyeWaterId = Shader.PropertyToID("_BlockiverseEyeWater");
+
+        void OnDisable()
+        {
+            if (!Application.isPlaying) return;
+            Shader.SetGlobalVector(MoonHaloId, Vector4.zero);
+            Shader.SetGlobalVector(DiffuseFloorId, Vector4.zero);
+            Shader.SetGlobalVector(AirId, Vector4.zero);
+            Shader.SetGlobalVector(FreshwaterId, Vector4.zero);
+            Shader.SetGlobalVector(BrineId, Vector4.zero);
+            Shader.SetGlobalVector(EyeWaterId, Vector4.zero);
+        }
 
         // The single writer of RenderSettings.fog in the project. Weather and submersion both land
         // here so they cannot fight each other frame to frame.
-        void ApplyFog(Color weatherFogColor, float weatherFogDensity, float submergedBlend)
+        void ApplyFog(Color weatherFogColor, float weatherFogDensity, float submergedBlend, WorldMediumSample sample)
         {
             // Same guard, and the same reason, as ApplySky above: RenderSettings fog is SERIALISED
             // INTO THE SCENE, so writing it outside play mode bakes whatever weather the caller
@@ -483,6 +512,15 @@ namespace Blockiverse.Gameplay
             // Runtime lighting belongs to the runtime. The scenes keep their authored baseline.
             if (!Application.isPlaying)
                 return;
+
+            Medium = sample;
+            if (waterView != null) waterView.SetEnvironment(sample);
+            var air = weatherFogColor.linear;
+            Shader.SetGlobalVector(DiffuseFloorId, sample.DiffuseFloor);
+            Shader.SetGlobalVector(AirId, new Vector4(air.r, air.g, air.b, weatherFogDensity));
+            Shader.SetGlobalVector(FreshwaterId, sample.WaterParameters(FluidFamily.Freshwater));
+            Shader.SetGlobalVector(BrineId, sample.WaterParameters(FluidFamily.Brine));
+            Shader.SetGlobalVector(EyeWaterId, waterView != null ? waterView.EyeWaterParameters : Vector4.zero);
 
             if (submergedBlend <= 0.0f)
             {

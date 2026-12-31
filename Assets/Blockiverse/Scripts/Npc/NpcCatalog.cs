@@ -31,7 +31,7 @@ namespace Blockiverse.Npc
         Gift, Appreciate, Insult, Apologize, Amends, Remember, OfferHelp, Promise, Deliver,
         Clarify, Reassure, Attraction, Date, Exclusive, Open, ProposeGroup, Consent, CancelGroup,
         Leave, Disclose, Outing, Confide, Table, RestAtInn, Rumor, MarkExit, Provisions, Supper, Meal,
-        Walk, Garden, Celebrate, Excursion, GiveSpace, JoinVisit, CancelVisit, CheckOut, Last = CheckOut
+        Walk, Garden, Celebrate, Excursion, GiveSpace, JoinVisit, CancelVisit, CheckOut, Everlight, Last = Everlight
     }
 
     public enum NpcQuest : byte { Sundown, Forge, Beneath, Home, Light, Rescue, EmptyTable, Windows, Waterline, Passage, Lanterns }
@@ -44,14 +44,20 @@ namespace Blockiverse.Npc
         public readonly string Id, Name, Description, Habitat;
         public readonly int Health, Damage;
         public readonly float Height;
+        // Positive local Z distances from the pivot to the back and front
+        // of a long body, rounded outwards across all three field model LODs.
+        public readonly float Rear, Front;
 
-        public NpcDefinition(NpcKind kind, NpcFamily family, string id, string name, float height, string habitat, string description, int hp = 0, int damage = 0)
+        public NpcDefinition(NpcKind kind, NpcFamily family, string id, string name, float height, string habitat,
+            string description, int hp = 0, int damage = 0, float rear = 0, float front = 0)
         {
             Kind = kind;
             Family = family;
             Id = id;
             Name = name;
             Height = height;
+            Rear = rear;
+            Front = front;
             Habitat = habitat;
             Description = description;
             Health = hp;
@@ -126,14 +132,14 @@ namespace Blockiverse.Npc
             new(NpcKind.Netmender, NpcFamily.Worker, "netmender", "Netmender", 1.71f, "Wetland piers and brine landings", "Mends nets by the fishing grounds."),
             new(NpcKind.Mason, NpcFamily.Worker, "mason", "Mason", 1.8f, "Kiln courtyard", "Measures old walls and stacks loose stone."),
             new(NpcKind.Archivist, NpcFamily.Worker, "archivist", "Archivist", 1.65f, "Ruin camps and market arcades", "Compares old inscriptions by lamplight."),
-            new(NpcKind.Tuftback, NpcFamily.Land, "tuftback", "Tuftback", 1.08f, "Meadow and Pinewild", "Offer grain on two different days. A fed adult yields three reed fibers each day."),
-            new(NpcKind.Siftfoot, NpcFamily.Land, "siftfoot", "Siftfoot", 0.72f, "Dunes and Drybrush", "Watch where those long ears stop moving. Scratching marks a nearby mineral seam."),
-            new(NpcKind.Chimehorn, NpcFamily.Land, "chimehorn", "Chimehorn", 1.64f, "Highlands and Tundra", "A ringing call means something hostile is close. Look for shelter."),
+            new(NpcKind.Tuftback, NpcFamily.Land, "tuftback", "Tuftback", 1.08f, "Meadow and Pinewild", "Offer grain on two different days. A fed adult yields three reed fibers each day.", rear: 0.65f, front: 0.72f),
+            new(NpcKind.Siftfoot, NpcFamily.Land, "siftfoot", "Siftfoot", 0.72f, "Dunes and Drybrush", "Watch where those long ears stop moving. Scratching marks a nearby mineral seam.", rear: 0.36f, front: 0.43f),
+            new(NpcKind.Chimehorn, NpcFamily.Land, "chimehorn", "Chimehorn", 1.64f, "Highlands and Tundra", "A ringing call means something hostile is close. Look for shelter.", rear: 0.61f, front: 0.85f),
             new(NpcKind.MossbackHare, NpcFamily.Land, "mossback_hare", "Mossback Hare", 0.52f, "Morning forest edges", "Look for berries where it stops to feed."),
-            new(NpcKind.IroncrestIbex, NpcFamily.Land, "ironcrest_ibex", "Ironcrest Ibex", 1.38f, "Highlands scree", "Its route can suggest a safe descent. Check your footing."),
-            new(NpcKind.Brambleback, NpcFamily.Land, "brambleback", "Brambleback", 0.79f, "Pinewild and Drybrush at dawn", "Look for clay where it digs."),
-            new(NpcKind.Sunpelt, NpcFamily.Land, "sunpelt", "Sunpelt", 0.56f, "Dune shade at dawn and dusk", "Watch its route between patches of shade."),
-            new(NpcKind.Frostpad, NpcFamily.Land, "frostpad", "Frostpad", 0.74f, "Sheltered snow breaks", "Follow the pair toward winter forage."),
+            new(NpcKind.IroncrestIbex, NpcFamily.Land, "ironcrest_ibex", "Ironcrest Ibex", 1.38f, "Highlands scree", "Its route can suggest a safe descent. Check your footing.", rear: 0.57f, front: 0.92f),
+            new(NpcKind.Brambleback, NpcFamily.Land, "brambleback", "Brambleback", 0.79f, "Pinewild and Drybrush at dawn", "Look for clay where it digs.", rear: 0.51f, front: 0.69f),
+            new(NpcKind.Sunpelt, NpcFamily.Land, "sunpelt", "Sunpelt", 0.56f, "Dune shade at dawn and dusk", "Watch its route between patches of shade.", rear: 0.72f, front: 0.47f),
+            new(NpcKind.Frostpad, NpcFamily.Land, "frostpad", "Frostpad", 0.74f, "Sheltered snow breaks", "Follow the pair toward winter forage.", rear: 0.42f, front: 0.6f),
             new(NpcKind.GloamSnail, NpcFamily.Land, "gloam_snail", "Gloam Snail", 0.41f, "Damp cave mouths", "Its purple feelers disappear at a footfall."),
             new(NpcKind.Sailbill, NpcFamily.Water, "sailbill", "Sailbill", 0.82f, "Freshwater and wetland shores", "Befriend with berries on two different days. Look for a reed cutting in its nest."),
             new(NpcKind.Ribbonfin, NpcFamily.Water, "ribbonfin", "Ribbonfin", 0.29f, "Sunlit freshwater beds", "Striped schools gather near Brook Ribbon."),

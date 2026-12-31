@@ -12,9 +12,9 @@ namespace Blockiverse.Gameplay
 {
     public static class BlockVisualAtlas
     {
-        // 16x10 = 160 slots for 98 used. Mirrors ATLAS_COLUMNS/ATLAS_ROWS in
-        // scripts/art/generate-art-assets.py; the two must agree or every UV rect addresses the
-        // wrong pixels.
+        // 16x10 = 160 slots, 107 used: 105 named tiles and two dyed bedding tiles.
+        // Mirrors ATLAS_COLUMNS/ATLAS_ROWS in scripts/art/generate-art-assets.py; the two must
+        // agree or every UV rect addresses the wrong pixels.
         //
         // COLUMNS IS 16 SO A TILE INDEX IS ITS OWN COORDINATE IN HEX: index = row << 4 | column,
         // so 0x63 is row 6, column 3. That is why the tables below are written as hex -- in
@@ -45,11 +45,14 @@ namespace Blockiverse.Gameplay
         // multi_compile_local line, never a separate .shader asset.
         public const string CutoutShaderKeyword = "_BLOCKIVERSE_CUTOUT";
         public const string SkyShaderKeyword = "_BLOCKIVERSE_SKY";
+        public const string SubmergedShaderKeyword = "_BLOCKIVERSE_SUBMERGED";
+        public const string DistantShaderKeyword = "_BLOCKIVERSE_DISTANT";
 
         public const string BlockMaterialName = "Blockiverse Authored Block Atlas Material";
         public const string FluidMaterialName = "Blockiverse Authored Fluid Atlas Material";
         public const string FluidDepthPrimeMaterialName = "Blockiverse Authored Fluid Depth Prime Material";
         public const string CutoutMaterialName = "Blockiverse Authored Cutout Atlas Material";
+        public const string PlantMaterialName = "Blockiverse Plant Palette Material";
         public const string SkyMaterialName = "Blockiverse Authored Sky Atlas Material";
 
         // LightMode tag of the water depth-prime pass. Only the prime material runs it; terrain and
@@ -66,6 +69,7 @@ namespace Blockiverse.Gameplay
         // URP's AlphaTest band: after all opaque geometry (2000) and before transparent (3000), so
         // opaque depth still rejects hidden foliage before the alpha test costs anything.
         public const int CutoutRenderQueue = (int)RenderQueue.AlphaTest;
+        public const int DistantRenderQueue = (int)RenderQueue.Geometry + 40;
         public const int SkyRenderQueue = (int)RenderQueue.Geometry + 50;
 
         // Half coverage. Deliberately not near 0: a low threshold keeps almost-transparent
@@ -129,6 +133,8 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.Reedgrass.Value,          0x1C },
             { BlockRegistry.WorkPlank.Value,          0x1D },
             { BlockRegistry.CutstoneBlock.Value,      0x1E },
+            { BlockRegistry.WoodenStairs.Value,       0x62 },
+            { BlockRegistry.CutstoneStairs.Value,     0x63 },
             { BlockRegistry.FiredBrickBlock.Value,    0x1F },
             { BlockRegistry.ClearpaneGlass.Value,     0x20 },
             { BlockRegistry.SurfacePebbles.Value,     0x21 },
@@ -148,6 +154,11 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.BellowsForge.Value,       0x2F },
             { BlockRegistry.PrepBoard.Value,          0x30 },
             { BlockRegistry.MendBench.Value,          0x31 },
+            { BlockRegistry.LanternPost.Value, 0x68 },
+            { BlockRegistry.Fireplace.Value, 0x69 },
+            { BlockRegistry.Chimney.Value, 0x6A },
+            { BlockRegistry.Lantern.Value, 0x66 },
+            { BlockRegistry.EverlightLantern.Value, 0x67 },
             { BlockRegistry.LumenLamp.Value,          0x32 },
             { BlockRegistry.SparkFlare.Value,         0x33 },
             { BlockRegistry.TendedSoil.Value,         0x34 },
@@ -238,6 +249,7 @@ namespace Blockiverse.Gameplay
         {
             // Turf: grass on top (the block's own tile), dirt-with-fringe on the sides, plain loam
             // underneath — reusing loose_loam's tile rather than authoring a fourth.
+            { BlockRegistry.Chimney.Value,      new BlockFaceTiles(side: 0x1F, bottom: 0x6A) },
             { BlockRegistry.MeadowTurf.Value,   new BlockFaceTiles(side: 0x5B, bottom: 0x01) },
             { BlockRegistry.DryTurf.Value,      new BlockFaceTiles(side: 0x5C, bottom: 0x01) },
             { BlockRegistry.SnowcapTurf.Value,  new BlockFaceTiles(side: 0x5D, bottom: 0x01) },
@@ -277,9 +289,35 @@ namespace Blockiverse.Gameplay
             0.0f,
             0.0f);
 
+        // Geometry uses the same tile coordinates for every texture set. Resolve the
+        // side and two cap variants once before any mesh worker reads the table.
+        static readonly Rect[] faceRects = BuildFaceRects();
+
+        static Rect[] BuildFaceRects()
+        {
+            int highest = 0;
+            foreach (int id in TileIndexByBlockId.Keys) highest = Math.Max(highest, id);
+            var rects = new Rect[(highest + 1) * 3];
+            foreach (int id in TileIndexByBlockId.Keys)
+            {
+                var block = new BlockId(id);
+                rects[id * 3] = BuildTileRect(ResolveTileIndex(block, 0));
+                rects[id * 3 + 1] = BuildTileRect(ResolveTileIndex(block, ChunkMeshBuilder.TopFaceIndex));
+                rects[id * 3 + 2] = BuildTileRect(ResolveTileIndex(block, ChunkMeshBuilder.BottomFaceIndex));
+            }
+            return rects;
+        }
+
         public static Rect GetTileRect(BlockId blockId, int faceIndex)
         {
-            return BuildTileRect(ResolveTileIndex(blockId, faceIndex));
+            if (faceIndex >= 0 && (uint)blockId.Value < faceRects.Length / 3)
+            {
+                int offset = faceIndex == ChunkMeshBuilder.TopFaceIndex ? 1 :
+                    faceIndex == ChunkMeshBuilder.BottomFaceIndex ? 2 : 0;
+                Rect rect = faceRects[blockId.Value * 3 + offset];
+                if (rect.width > 0) return rect;
+            }
+            return GetTileRect(blockId);
         }
 
         static int ResolveTileIndex(BlockId blockId, int faceIndex)
@@ -308,6 +346,15 @@ namespace Blockiverse.Gameplay
             return BuildTileRect(GetTileIndex(blockId));
         }
 
+        // Two dyed variants share the selected pack's original bedding weave.
+        internal const int BeddingTile = 0x4C, FirstDyedTile = 0x64;
+        public static Rect BedFabric(int seed, BlockPosition cell, BlockId half)
+        {
+            var p = Furniture.Anchor(cell, half);
+            int style = (int)(DeterministicHash.Hash(seed, p.X, p.Y, p.Z, 0x426564) % 3);
+            return BuildTileRect(style == 0 ? BeddingTile : FirstDyedTile + style - 1);
+        }
+
         static Rect BuildTileRect(int tileIndex)
         {
             int column = tileIndex % Columns;
@@ -322,6 +369,33 @@ namespace Blockiverse.Gameplay
                 1.0f - maxY / AtlasHeightPixels,
                 (maxX - minX) / AtlasWidthPixels,
                 (maxY - minY) / AtlasHeightPixels);
+        }
+
+        // The same surface seen through water. Only faces that touch water use it. Opaque wet faces
+        // draw straight after every dry face of their kind. Sharing one queue sorts the two shader
+        // variants together by distance, and switching between them for each chunk cost 1.8 to 7 ms
+        // of GPU time on Quest 3. Transparent glass keeps its queue and its distance sorting.
+        public static Material CreateSubmergedMaterial(Material dry)
+        {
+            var material = new Material(dry) { name = dry.name + " Submerged" };
+            material.EnableKeyword(SubmergedShaderKeyword);
+            if (dry.renderQueue < (int)RenderQueue.GeometryLast)
+                material.renderQueue = dry.renderQueue + 1;
+            return material;
+        }
+
+        // The solid far look of terrain or water, for DistantChunkMesh. It draws after everything
+        // nearer that is solid, so most of what hills hide is never shaded.
+        public static Material CreateDistantMaterial(Material near)
+        {
+            var material = new Material(near) { name = near.name + " Distant" };
+            ApplySurfaceState(material, "Opaque", DistantRenderQueue, BlendMode.One, BlendMode.Zero, 1, CullMode.Back);
+            material.EnableKeyword(DistantShaderKeyword);
+            Rect tile = GetTileRect(BlockRegistry.Freshwater);
+            material.SetVector("_FluidAtlasGrid", new Vector4(Columns, Rows, tile.width * Columns, tile.height * Rows));
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            material.SetShaderPassEnabled("DepthOnly", false);
+            return material;
         }
 
         public static Material CreateGlassMaterial(Material sourceMaterial, Texture2D selectedAtlas, string textureSetId)
@@ -457,6 +531,20 @@ namespace Blockiverse.Gameplay
             SetFloatIfPresent(material, "_Cutoff", DefaultAlphaCutoff);
 
             material.name = CutoutMaterialName;
+            return material;
+        }
+
+        // Plant models. They are real geometry, so nothing is cut out and the tile GPU keeps its early
+        // depth test. Their colours come from the plant palette, which no texture set replaces.
+        public static Material CreatePlantMaterial(
+            Material sourceMaterial, Texture2D selectedAtlas = null, string textureSetId = BlockTextureSetIds.Default)
+        {
+            Material material = CreateMaterial(sourceMaterial, selectedAtlas, textureSetId);
+            // A leaf is one sheet of triangles and shows both of its sides.
+            ApplySurfaceState(material, "Opaque", (int)RenderQueue.Geometry, BlendMode.One, BlendMode.Zero, 1.0f, CullMode.Off);
+            material.DisableKeyword(CutoutShaderKeyword);
+            SetBaseTexture(material, PlantModels.Palette);
+            material.name = PlantMaterialName;
             return material;
         }
 

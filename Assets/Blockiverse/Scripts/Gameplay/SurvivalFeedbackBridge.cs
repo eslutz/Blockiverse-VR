@@ -149,10 +149,17 @@ namespace Blockiverse.Gameplay
             switch (result.CommandKind)
             {
                 case SurvivalCommandKind.PickupItem:
+                case SurvivalCommandKind.CollectItem:
                 case SurvivalCommandKind.DropItem:
+                    if (result.IsDuplicate || result.PendingHostValidation) break;
                     if (result.Accepted)
-                        audioCuePlayer?.PlayCue(result.CommandKind == SurvivalCommandKind.PickupItem
-                            ? BlockiverseAudioCue.PickupItem : BlockiverseAudioCue.UiSwap);
+                    {
+                        if (result.CommandKind == SurvivalCommandKind.DropItem)
+                            audioCuePlayer?.PlayCue(BlockiverseAudioCue.UiSwap);
+                        else if (result.Item.Count > 0)
+                            audioCuePlayer?.PlayCueAt(BlockiverseAudioCue.PickupItem, worldCenter);
+                    }
+                    else if (result.CommandKind == SurvivalCommandKind.CollectItem) break;
                     else
                     {
                         audioCuePlayer?.PlayCue(BlockiverseAudioCue.ToolWrong);
@@ -187,7 +194,12 @@ namespace Blockiverse.Gameplay
                         audioCuePlayer?.PlayCue(BlockiverseAudioCue.ToolWrong);
                     break;
 
+                case SurvivalCommandKind.Refuel:
+                    audioCuePlayer?.PlayCue(result.Accepted ? BlockiverseAudioCue.UiSwap : BlockiverseAudioCue.ToolWrong);
+                    break;
+
                 case SurvivalCommandKind.StripLog:
+                case SurvivalCommandKind.SurfacePath:
                 case SurvivalCommandKind.TillSoil:
                 case SurvivalCommandKind.PlantSeed:
                     if (result.Accepted)

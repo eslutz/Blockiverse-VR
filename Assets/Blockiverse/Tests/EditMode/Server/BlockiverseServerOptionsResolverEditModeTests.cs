@@ -40,6 +40,22 @@ namespace Blockiverse.Tests.EditMode.Server
         }
 
         [Test]
+        public void WorldRulesAreValidatedBeforeTheHostStarts()
+        {
+            var result = Resolve(file: new Dictionary<string, string>
+            {
+                ["world.starting_biome"] = "wetland", ["world.starting_time"] = "sunset",
+                ["world.hunger_and_thirst"] = "off", ["world.story"] = "false"
+            });
+            Assert.That(result.Succeeded, Is.True, string.Join(", ", result.Problems));
+            Assert.That(result.Options.StartingBiome, Is.EqualTo("wetland"));
+            Assert.That(result.Options.StartingTime, Is.EqualTo("sunset"));
+            Assert.That(result.Options.HungerAndThirstEnabled || result.Options.StoryEnabled, Is.False);
+            Assert.That(Resolve(file: new Dictionary<string, string> { ["world.starting_time"] = "noon" }).Succeeded, Is.False);
+            Assert.That(Resolve(file: new Dictionary<string, string> { ["world.starting_biome"] = "unknown" }).Succeeded, Is.False);
+        }
+
+        [Test]
         public void PrecedenceRunsFileThenEnvironmentThenArguments()
         {
             BlockiverseServerOptionsResolver.Resolution resolution = Resolve(

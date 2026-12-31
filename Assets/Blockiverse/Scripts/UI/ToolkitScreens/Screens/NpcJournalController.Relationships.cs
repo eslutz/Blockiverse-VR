@@ -53,6 +53,7 @@ namespace Blockiverse.UI
             R.RestAtInn => "Stay at inn · prefer this bed for respawn",
             R.CheckOut => "Check out",
             R.Together => TaskOffer(NpcQuest.Lanterns),
+            R.Everlight => "Collect story reward",
             R.Dismiss => "End trip",
             R.Invite => "Invite Kate",
             R.Rumor => "Rumors",

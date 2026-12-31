@@ -15,11 +15,11 @@ namespace Blockiverse.Gameplay
         {
             public Transform Model;
             public BlockId Id;
-            public bool Local;
+            public bool Local, Primary;
             public Vector3? LastSample;
             public bool Wet;
             public MeshFilter Torch;
-            public Mesh Dry;
+            public Mesh Dry, Submerged;
 
             public void ResetContact()
             {
@@ -31,35 +31,55 @@ namespace Blockiverse.Gameplay
         }
 
         readonly List<Carrier> carriers = new();
-        Mesh wetTorch;
+        readonly Mesh[] wetTorches = new Mesh[2];
         BlockiverseWaterView waterView;
         public Light CarriedLight { get; private set; }
         public BlockId CarriedBlock { get; private set; } = BlockRegistry.Air;
         public Transform MovingWick => CarriedBlock == BlockRegistry.Glowwick &&
             CarriedLight != null && CarriedLight.isActiveAndEnabled ? CarriedLight.transform : null;
 
-        public void Carry(Transform model, BlockId id, bool local)
+        internal void AddHeldLanterns(FixtureFlames flames)
         {
-            if (!bound || model == null || (id != BlockRegistry.Glowwick && id != BlockRegistry.LumenLamp))
+            foreach (var carrier in carriers)
+                if (carrier.Id == BlockRegistry.Lantern && carrier.Model != null && carrier.Model.gameObject.activeInHierarchy)
+                    flames.AddHeld(carrier.Model);
+        }
+
+        public void Carry(Transform model, BlockId id, bool local, bool primary = true)
+        {
+            if (!bound || model == null || !LightSources.Get(id).Portable)
                 return;
             for (int i = 0; i < carriers.Count; i++)
             {
                 if (carriers[i].Model != model) continue;
-                if (carriers[i].Id == id && carriers[i].Local == local) return;
+                if (carriers[i].Id == id && carriers[i].Local == local)
+                {
+                    // A handoff must not reset the wet wick or release the light.
+                    var existing = carriers[i];
+                    if (existing.Primary != primary)
+                    {
+                        existing.Primary = primary;
+                        carriers[i] = existing;
+                    }
+                    return;
+                }
                 RemoveCarrier(i);
                 break;
             }
-            var carrier = new Carrier { Model = model, Id = id, Local = local };
+            var carrier = new Carrier { Model = model, Id = id, Local = local, Primary = primary };
             if (id == BlockRegistry.Glowwick && model.TryGetComponent(out MeshFilter filter) && filter.sharedMesh != null)
             {
                 // One alternative for every hand. Never tint the shared atlas or
                 // rewrite the dry mesh used by other players and loose items.
+                bool grove = modelRenderer == null || modelRenderer.GroveModels;
+                ref var wetTorch = ref wetTorches[grove ? 1 : 0];
                 if (wetTorch == null)
                 {
-                    wetTorch = HeldItemGeometry.BuildBlock(id, out _, wetWick: true);
+                    wetTorch = HeldItemGeometry.BuildBlock(id, out _, wetWick: true, grove: grove);
                     wetTorch.name = "Submerged Glowwick";
                     wetTorch.UploadMeshData(true);
                 }
+                carrier.Submerged = wetTorch;
                 carrier.Torch = filter;
                 carrier.Dry = filter.sharedMesh;
             }
@@ -77,12 +97,13 @@ namespace Blockiverse.Gameplay
         {
             while (carriers.Count > 0)
                 RemoveCarrier(carriers.Count - 1);
-            if (wetTorch == null) return;
-            if (Application.isPlaying)
-                Destroy(wetTorch);
-            else
-                DestroyImmediate(wetTorch);
-            wetTorch = null;
+            for (int i = 0; i < wetTorches.Length; i++)
+            {
+                if (wetTorches[i] == null) continue;
+                if (Application.isPlaying) Destroy(wetTorches[i]);
+                else DestroyImmediate(wetTorches[i]);
+                wetTorches[i] = null;
+            }
         }
 
         public void PutAway(Transform model)
@@ -121,14 +142,15 @@ namespace Blockiverse.Gameplay
                 (point - last).sqrMagnitude < 1f && waterView != null)
                 waterView.EmitSurfaceContact(wet ? point : last);
             if (wet != carrier.Wet && carrier.Torch != null)
-                carrier.Torch.sharedMesh = wet ? wetTorch : carrier.Dry;
+                carrier.Torch.sharedMesh = wet ? carrier.Submerged : carrier.Dry;
             carrier.LastSample = point;
             carrier.Wet = wet;
         }
 
         // A moving light cannot use the static emitter reach baked into the
         // terrain. Give it the one real shadow slot, shared across all players.
-        // Prioritise this player's hand, then the nearest visible peer.
+        // Prefer the active local hand, then the other local hand. Give
+        // remote players the same preference and break ties by distance.
         void RefreshCarriers()
         {
             if (!bound || world == null) return;
@@ -136,6 +158,7 @@ namespace Blockiverse.Gameplay
             BlockId winner = BlockRegistry.Air;
             Vector3 socket = default;
             float best = float.PositiveInfinity;
+            int bestPriority = -1;
             for (int i = carriers.Count - 1; i >= 0; i--)
             {
                 var carrier = carriers[i];
@@ -171,9 +194,12 @@ namespace Blockiverse.Gameplay
                 // Every visible torch needs the correct wick, including peers
                 // that do not own the one moving point light.
                 float distance = (point - eye).sqrMagnitude;
-                float range = blockRegistry.Get(id).EmissiveLight;
-                if (!local && (distance >= best || distance >= range * range)) continue;
-                best = local ? -1f : distance;
+                float range = LightSources.Get(id).Radius;
+                int priority = (local ? 2 : 0) + (carrier.Primary ? 1 : 0);
+                if (priority < bestPriority || priority == bestPriority && distance >= best ||
+                    !local && distance >= range * range) continue;
+                bestPriority = priority;
+                best = distance;
                 winner = id;
                 socket = point;
             }
@@ -211,10 +237,9 @@ namespace Blockiverse.Gameplay
             if (winner != CarriedBlock)
             {
                 CarriedBlock = winner;
-                int level = blockRegistry.Get(winner).EmissiveLight;
                 CarriedLight.color = LightColorForBlock(winner);
-                CarriedLight.range = GetLightRange(level);
-                CarriedLight.intensity = GetLightIntensity(level);
+                CarriedLight.range = GetLightRange(winner);
+                CarriedLight.intensity = GetLightIntensity(winner);
             }
             CarriedLight.transform.position = socket;
         }

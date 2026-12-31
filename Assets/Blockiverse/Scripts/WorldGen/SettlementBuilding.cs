@@ -28,20 +28,20 @@ namespace Blockiverse.WorldGen
         public int HouseZ => Z + (Workshop ? Primary[0][3] == '+' ? 2 : 4 : 2);
         public int HouseDoorOffset => HouseZ > 0 ? -2 : 2;
 
-        // Keep the crossing clear from all four directions. The hearth is
-        // now inside the lodge. The lamp remains above the outer wall.
+        // A through aisle connects the three front lamp markers to the village
+        // trail on the opposite wall. Side approaches stay outside the lodge.
         public static readonly SettlementBuilding Lodge = new(WorldSites.Shelter, -4, -2, Structure.Lodge,
             B.WorkPlank, B.Air,
-            new[] { "###++####", "#.F..bTs#", "+.......+", "#.......#", "#P.....P#", "#f...RWf#", "###++####" },
-            new[] { "###++####", "#.F...Ts#", "+.......+", "#P......#", "#f.....P#", "#Tb..RWf#", "###++####" },
-            new[] { "###++####", "#.F...sT#", "+.......+", "#P.....P#", "#f.....f#", "#Ts..RWS#", "###++####" });
+            new[] { "###++####", "#.F..bTs#", "#.......#", "#.......#", "#P.....P#", "#f...RWf#", "###++####" },
+            new[] { "###++####", "#.F...Ts#", "#.......#", "#P......#", "#f.....P#", "#Tb..RWf#", "###++####" },
+            new[] { "###++####", "#.F...sT#", "#.......#", "#P.....P#", "#f.....f#", "#Ts..RWS#", "###++####" });
 
         // Two through walks at +/-4 flank a common room with a central
         // double door. Keep Owen's guest bed and kitchen against their old walls.
         public static readonly SettlementBuilding Inn = new(Market, -5, 8, Structure.Inn,
             B.FiredBrickBlock, B.Air,
-            new[] { "#+###++##+#", "#.sTb.....#", "#.........#", "#..J......#", "#.Sw..sT..#", "#..F...G..#", "#+#######+#" },
-            new[] { "#+###++##+#", "#.........#", "#.bTs.....#", "#..J......#", "#.Sw..bT..#", "#..F...G..#", "#+#######+#" },
+            new[] { "#+###++##+#", "#.sTb.....#", "#......T..#", "#..J...s..#", "#.Sw......#", "#..F...G..#", "#+#######+#" },
+            new[] { "#+###++##+#", "#.........#", "#.bTs..b..#", "#..J...T..#", "#.Sw......#", "#..F...G..#", "#+#######+#" },
             new[] { "#+###++##+#", "#.bTs.....#", "#......T..#", "#..J...s..#", "#.Sw......#", "#..F...G..#", "#+#######+#" });
 
         // A single-room home uses a compact plan or one extra cell under
@@ -128,11 +128,11 @@ namespace Blockiverse.WorldGen
 
         static BlockId Fixture(char key) => key switch
         {
-            '.' => B.Air, '+' => B.DoorleafOpen,
+            '.' => B.Air, '+' => B.Doorleaf,
             'T' => B.Table, 'b' => B.Bench, 's' => B.Stool,
             'P' => B.WoodenBed, 'f' => B.WoodenBedFoot, 'G' => B.Bedroll,
             'W' => B.BuildTable, 'w' => B.PrepBoard, 'M' => B.MendBench,
-            'K' => B.ClayKiln, 'F' => B.Campfire,
+            'K' => B.ClayKiln, 'F' => B.Fireplace,
             'J' => B.PantryJar, 'c' => B.ReedBasket, 'R' => B.ToolRack, 'S' => B.Shelf,
             _ => throw new ArgumentException($"Unknown building symbol '{key}'")
         };
@@ -150,7 +150,7 @@ namespace Blockiverse.WorldGen
             throw Invalid($"missing job fixture {key}");
         }
 
-        public void Register(WorldSites sites, BlockPosition origin, int radius)
+        public void Register(WorldSites sites, BlockPosition origin, int radius, VoxelWorld world)
         {
             // The site search guarantees a level, clear square. No seed
             // can clip an interior once its lot fits inside that square.
@@ -165,19 +165,38 @@ namespace Blockiverse.WorldGen
             }
             for (int z = 0; z < Depth; z++)
             for (int x = 0; x < Primary[z].Length; x++)
-                if (Primary[z][x] == '+') sites.AddEntrance(origin + new BlockPosition(X + x, 0, Z + z));
+            {
+                if (Primary[z][x] != '+') continue;
+                var p = origin + new BlockPosition(X + x, 0, Z + z);
+                sites.AddEntrance(p);
+                // Both long walls face outwards. A pair opens against its outer jambs.
+                bool right = x > 0 && Primary[z][x - 1] == '+';
+                world.RegisterDoorFrame(p, right, z == Depth - 1);
+            }
+            // Pre-grade worlds replay their own tracked furnishings, including
+            // the former east/west public doors. Never refurnish a loaded slot.
+            if (Kind == Structure.Lodge && world.TerrainRevision != TerrainRevision.GradedSettlements)
+            {
+                sites.AddEntrance(origin + new BlockPosition(X, 0, 0));
+                sites.AddEntrance(origin + new BlockPosition(X + Width - 1, 0, 0));
+            }
         }
 
-        public void Furnish(VoxelWorld world, BlockPosition origin, int houseIndex)
+        public int Variant(VoxelWorld world, BlockPosition origin, int houseIndex)
         {
             // Pick a starting point and direction per settlement. Deal each
             // house design once before repeating it along the street.
             uint roll = DeterministicHash.Hash(world.Seed, origin.X, origin.Y, origin.Z, 7630 + (int)(IsHouse ? Structure.House : Kind));
             int step = (roll & 8) == 0 ? 1 : -1;
-            int variant = ((int)(roll % (uint)layouts.Length) + step * (houseIndex % layouts.Length)
+            return ((int)(roll % (uint)layouts.Length) + step * (houseIndex % layouts.Length)
                 + layouts.Length) % layouts.Length;
+        }
+
+        public void Furnish(VoxelWorld world, BlockPosition origin, int variant)
+        {
             var rows = layouts[variant];
             BuildShell(world, origin, variant, rows);
+            BlockPosition? hearth = null;
             for (int z = 0; z < Depth; z++)
             for (int x = 0; x < rows[z].Length; x++)
             {
@@ -186,10 +205,53 @@ namespace Blockiverse.WorldGen
                 var p = origin + new BlockPosition(X + x, 0, Z + z);
                 // The plot has been leveled. Enforce the full two-block
                 // clearance even if an earlier decoration pass used this cell.
-                world.SetBlock(p, Fixture(key));
-                world.SetBlock(p + new BlockPosition(0, 1, 0), key == '+' ? B.DoorleafUpperOpen : B.Air);
+                if (key == 'F') hearth = p;
+                world.SetBlock(p, Fixture(key), true, key == 'F' ? FireplaceFuel.FullState : 0);
+                world.SetBlock(p + new BlockPosition(0, 1, 0), key == '+' ? B.DoorleafUpper : B.Air);
             }
             if (Upstairs) BuildLevels(world, origin, variant);
+            if (hearth.HasValue) BuildChimney(world, hearth.Value);
+        }
+
+        // Fresh worlds only. Verify after the last outdoor addition so a
+        // later stamp cannot silently remove half a bed or fill a stairwell.
+        public void CheckRoom(VoxelWorld world, BlockPosition origin, int variant)
+        {
+            var rows = layouts[variant];
+            for (int z = 0; z < Depth; z++)
+            for (int x = 0; x < rows[z].Length; x++)
+            {
+                char key = rows[z][x];
+                if (key == '#' || key == '.') continue;
+                var p = origin + new BlockPosition(X + x, 0, Z + z);
+                Require(p, Fixture(key));
+                if (key == '+') Require(p + new BlockPosition(0, 1, 0), B.DoorleafUpper);
+                if (key == 'P' || key == 'f' || key == 'G') Require(p + new BlockPosition(0, 1, 0), B.Air);
+                if (key == 'G')
+                    for (int h = 0; h < 2; h++) Require(p + new BlockPosition(0, h, -1), B.Air);
+            }
+            if (!Upstairs) return;
+            bool inn = Kind == Structure.Inn;
+            var front = origin + new BlockPosition(X + Width / 2, 0, Z);
+            CheckBed(-Width / 2 + 1);
+            if (inn) CheckBed(1);
+            for (int y = inn ? -4 : 0; y <= 0; y += 4)
+            for (int i = 0; i <= 4; i++)
+            {
+                var feet = front + new BlockPosition(inn ? 3 : 2, y + i, 1 + i);
+                if (i > 0) Require(feet + new BlockPosition(0, -1, 0), y == 0 ? B.WoodenStairs : B.CutstoneStairs);
+                for (int h = 0; h < 3; h++) Require(feet + new BlockPosition(0, h, 0), B.Air);
+            }
+
+            void CheckBed(int x)
+            {
+                Require(front + new BlockPosition(x, 4, 1), B.WoodenBed);
+                Require(front + new BlockPosition(x, 4, 2), B.WoodenBedFoot);
+            }
+            void Require(BlockPosition p, BlockId expected)
+            {
+                if (world.GetBlock(p) != expected) throw Invalid($"expected {expected} at {p} after furnishing");
+            }
         }
 
         InvalidOperationException Invalid(string reason) =>
@@ -210,6 +272,13 @@ namespace Blockiverse.WorldGen
                     char key = rows[z][x];
                     bool edge = x == 0 || z == 0 || x == width - 1 || z == Depth - 1;
                     if (edge != (key == '#' || key == '+')) throw Invalid("broken perimeter");
+                    // Bedrolls have a pillow at +Z. The sleeper's feet extend
+                    // into the previous row even though the mat owns one cell.
+                    if (key == 'G' && rows[z - 1][x] != '.') throw Invalid("blocked bedroll feet");
+                    if (Kind == Structure.Inn && z >= 1 && z <= 3 && (x == 5 || x == 6) && key != '.')
+                        throw Invalid("blocked double-door aisle");
+                    if (Upstairs && x == width / 2 + (Kind == Structure.Inn ? 3 : 2) &&
+                        z >= 1 && z <= 5 && key != '.') throw Invalid("furnished stairwell");
                     if (key == '+' && queue.Count == 0) queue.Enqueue((x, z));
                     if (key != '#') Fixture(key);
                 }

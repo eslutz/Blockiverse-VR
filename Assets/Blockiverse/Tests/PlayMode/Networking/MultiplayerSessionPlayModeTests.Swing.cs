@@ -36,7 +36,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             left = Child("Left Controller", offset, new Vector3(.42f, 1.3f, .89f)).gameObject.AddComponent<SwingTracking>();
             right = Child("Right Controller", offset, new Vector3(.58f, 1.3f, .89f)).gameObject.AddComponent<SwingTracking>();
             sync.ConfigureLocalTrackedHead(eye);
-            sync.SetLocalToolHand(left: false, tracked: true);
+            sync.SetLocalToolHand(left: false, tracked: true, otherTracked: true);
             sync.SetSelectedHotbarSlot(0);
             return eye;
         }
@@ -81,6 +81,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 clock.SetValue(owner, poseTime);
                 clock.SetValue(copy, poseTime);
                 var eye = BindSwingHands(client, origin.transform, out var left, out var right);
+                // Test bare-hand work without replacing the starter spade or torch.
+                const int bareSlot = 2;
+                Assert.That(client.LocalInventory.GetSlot(bareSlot).IsEmpty, Is.True);
+                client.SetSelectedHotbarSlot(bareSlot);
                 yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out var head) &&
                     IsClose(head, eye.position), "Missing tracked guest head.");
                 var progress = new List<(BlockPosition, uint, int, int)>();
@@ -88,6 +92,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 client.SwingProgress += (p, g, earned, total) => progress.Add((p, g, earned, total));
                 client.CommandFeedback += (r, p) => results.Add((r, p));
                 var inventory = server.GetInventory(id);
+                yield return WaitFor(() => inventory.HasHandSelection && inventory.RightSlot == bareSlot &&
+                    inventory.LeftSlot == -1, "Host did not receive the guest's separate hand bindings.");
+                Assert.That(inventory.GetSlot(bareSlot).IsEmpty, Is.True);
                 int before = server.Diagnostics.ReceivedHarvestRequestCount;
                 IEnumerator Hit(bool useLeft, int earned, double step = .201, uint group = 5)
                 {
@@ -98,7 +105,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     yield return WaitFor(() => progress.Count > count, "Missing swing reply at " + now);
                     Assert.That(progress[count], Is.EqualTo((SwingLog, group, earned, earned == 0 ? 0 : 256)),
                         $"Unexpected work at {now}. Pose age at reply {poseTime() - copy.LastRemotePoseTime:F3}s, " +
-                        $"guest {client.EquippedItem}, host {inventory.GetSlot(0)}, left {useLeft}.");
+                        $"guest {client.EquippedItem}, host {inventory.GetSlot(bareSlot)}, left {useLeft}.");
                 }
 
                 yield return Hit(false, 64);
@@ -108,7 +115,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(counter, Is.Not.Null);
                 counter.SetValue(client, client.Diagnostics.LastSentCommandRequestId);
                 yield return Hit(false, 0, 0);
-                yield return Hit(true, 128, .17); // borrow 30 ms once
+                yield return Hit(true, 64, .17); // cadence shared, stroke progress belongs to the hand
                 yield return Hit(false, 0, .17);  // repeated borrowing cannot accelerate cadence
                 yield return Hit(false, 64, .26);
                 yield return Hit(true, 64, 1.251);
@@ -132,12 +139,20 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(() => copy.HasFreshRemotePose, "Pose did not resume.");
 
                 // The player's expected equipment must still match the server's stack.
-                inventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+                inventory.SetSlot(bareSlot, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
                 yield return Hit(false, 0);
-                inventory.SetSlot(0, default);
+                inventory.SetSlot(bareSlot, default);
+                // Both slots are empty. A stale request still cannot borrow the other hand.
+                inventory.RestoreHands(bareSlot, -1);
+                yield return null; // Let the host avatar observe the changed bindings.
+                yield return Hit(false, 0);
+                yield return Hit(true, 0);
+                inventory.RestoreHands(-1, bareSlot);
+                yield return null;
                 yield return Hit(false, 64);
+                yield return Hit(true, 64);
                 yield return Hit(true, 128);
-                yield return Hit(false, 192);
+                yield return Hit(true, 192);
                 Assert.That(results, Is.Empty);
                 Assert.That(server.Diagnostics.ReceivedHarvestRequestCount, Is.EqualTo(before));
                 Assert.That(serverWorld.World.GetBlock(SwingLog), Is.EqualTo(BlockRegistry.BranchwoodLog));
@@ -219,11 +234,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Check(0);
                 world.World.SetBlock(wall, BlockRegistry.Air);
                 Check(32, movement: .06f);
-                Check(96, useLeft: true);
+                Check(64, useLeft: true);
                 sync.SetSelectedHotbarSlot(1);
                 Check(64);
                 sync.LocalInventory.SetSlot(1, new ItemStack(ItemId.BranchwoodLog, 1));
-                Check(64);
+                Check(0); // Occupied by an item that is not a mining tool.
+                for (int i = 0; i < sync.LocalInventory.HotbarSlotCount; ++i)
+                    sync.LocalInventory.SetSlot(i, new ItemStack(ItemId.BranchwoodLog, 1));
+                Assert.That(sync.CanSwingAt(SwingLog, false), Is.False);
+                Assert.That(sync.HandSlot(true), Is.EqualTo(-1));
+                Assert.That(sync.CanSwingAt(SwingLog, true), Is.True, "No free belt slot is needed for a bare fist.");
+                Check(64, useLeft: true);
+                Check(128, useLeft: true);
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(sync.LocalInventory.HotbarSlotCount));
                 sync.ResetForNewWorld();
                 Check(64);
                 sync.ResetForNewWorld();
@@ -232,7 +255,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(world.World.GetBlock(SwingLog), Is.EqualTo(BlockRegistry.BranchwoodLog));
                 var axe = ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodAxe);
                 sync.LocalInventory.SetSlot(0, axe);
-                Check(0, useLeft: true);
+                Check(64, useLeft: true); // A bare hand cannot use the other hand's axe.
+                Assert.That(required, Is.EqualTo(256));
                 Check(16, movement: .025f);
                 Assert.That(sync.LocalInventory.GetSlot(0), Is.EqualTo(axe));
                 Assert.That(required, Is.GreaterThan(16).And.LessThanOrEqualTo(80));

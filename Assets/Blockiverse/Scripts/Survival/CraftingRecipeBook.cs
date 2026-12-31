@@ -60,12 +60,25 @@ namespace Blockiverse.Survival
                 new ItemStack(ItemId.ClayLump, 6), new ItemStack(ItemId.GlassShard, 2), new ItemStack(ItemId.ResinKnot, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.DeepLocker, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.CutstoneBlock, 4), new ItemStack(ItemId.IronrootBar, 2), new ItemStack(ItemId.FiberCord, 2)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Fireplace, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.CutstoneBlock, 4), new ItemStack(ItemId.Campfire, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Chimney, 2), CraftingStation.BuildTable,
+                new ItemStack(ItemId.CutstoneBlock, 2)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.ClayKiln, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.ClayLump, 12), new ItemStack(ItemId.StoneRubble, 8), new ItemStack(ItemId.Embercoal, 2)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.PrepBoard, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.WorkPlank, 4), new ItemStack(ItemId.FlintyShingle, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.MendBench, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.WorkPlank, 10), new ItemStack(ItemId.StoneRubble, 6), new ItemStack(ItemId.ResinKnot, 2)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.GravelPath, 4), CraftingStation.BuildTable,
+                new ItemStack(ItemId.ShingleGravel, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.StonePath, 4), CraftingStation.BuildTable,
+                new ItemStack(ItemId.CutstoneBlock, 1)));
+            // Four stairs contain 2.5 blocks of material. The remaining half is offcut.
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.WoodenStairs, 4), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 3)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.CutstoneStairs, 4), CraftingStation.BuildTable,
+                new ItemStack(ItemId.CutstoneBlock, 3)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.CutstoneBlock, 4), CraftingStation.BuildTable,
                 new ItemStack(ItemId.StoneRubble, 8)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.FiredBrickBlock, 4), CraftingStation.BuildTable,
@@ -148,8 +161,13 @@ namespace Blockiverse.Survival
             FieldGear.RegisterRecipes(book, itemRegistry);
 
             // ── §9.6 Utility and survival items (registered outputs only) ─────
-            book.Register(new CraftingRecipe(new ItemStack(ItemId.LumenLamp, 2), CraftingStation.BuildTable,
-                new ItemStack(ItemId.LumenCrystal, 1), new ItemStack(ItemId.GlassShard, 2), new ItemStack(ItemId.SunmetalBar, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Lantern, 1).WithDurability(Blockiverse.Voxel.LanternFuel.StarterState), CraftingStation.BuildTable,
+                new ItemStack(ItemId.RosycopperBar, 1), new ItemStack(ItemId.GlassShard, 2), new ItemStack(ItemId.Glowwick, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.LanternOil, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.LoomflaxSeed, 2), new ItemStack(ItemId.ResinKnot, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.LumenLamp, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.LumenCrystal, 3), new ItemStack(ItemId.ClearpaneGlass, 2),
+                new ItemStack(ItemId.SunmetalBar, 2), new ItemStack(ItemId.StaropalShard, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.SparkFlare, 3), CraftingStation.BuildTable,
                 new ItemStack(ItemId.SparkNiter, 1), new ItemStack(ItemId.ReedFiber, 1), new ItemStack(ItemId.Embercoal, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.FieldBandage, 2), CraftingStation.PrepBoard,
@@ -162,8 +180,8 @@ namespace Blockiverse.Survival
             // Wetland and hillside harvests. A filled flask returns on consumption, never twice.
             book.Register(new CraftingRecipe(new ItemStack(ItemId.SnowBlock, 1), CraftingStation.None,
                 new ItemStack(ItemId.Snowpack, 4)));
-            book.Register(new CraftingRecipe(new ItemStack(ItemId.WaterproofStakeLamp, 1), CraftingStation.BuildTable,
-                new ItemStack(ItemId.LumenLamp, 1), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.LanternPost, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.WorkPlank, 2), new ItemStack(ItemId.FiberCord, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.PlantingPeg, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.WorkPlank, 1), new ItemStack(ItemId.FiberCord, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.SpringStew, 1), CraftingStation.Campfire,

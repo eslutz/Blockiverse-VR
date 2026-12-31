@@ -52,7 +52,7 @@ def image_library():
     try:
         from PIL import Image
     except ImportError as error:
-        raise ValueError("Image validation requires Pillow. See docs/art-direction/ai-asset-pipeline.md.") from error
+        raise ValueError("Image validation requires Pillow. See docs/content/art/ai-asset-pipeline.md.") from error
     return Image
 
 

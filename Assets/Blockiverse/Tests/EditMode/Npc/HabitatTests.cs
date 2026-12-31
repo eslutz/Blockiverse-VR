@@ -11,12 +11,17 @@ using B = Blockiverse.Voxel.BlockRegistry;
 
 namespace Blockiverse.Tests.EditMode
 {
-    public sealed class HabitatTests
+    public sealed partial class HabitatTests
     {
         sealed class Sun : INpcEnvironment
         {
             public int light;
-            public int LightAt(BlockPosition p) => light;
+            public Action<BlockPosition> Probe;
+            public int LightAt(BlockPosition p)
+            {
+                Probe?.Invoke(p);
+                return light;
+            }
         }
 
         static IEnumerable<NpcKind> Enemies => Enum.GetValues(typeof(NpcKind)).Cast<NpcKind>().Where(k => k.Hostile());
@@ -42,6 +47,33 @@ namespace Blockiverse.Tests.EditMode
             for (int x = 0; x < 48; x++)
             for (int z = 0; z < 48; z++)
                 world.SetBlock(new BlockPosition(x, 1, z), B.MeadowTurf, false);
+        }
+
+        [Test]
+        public void SpawnChecksSampleLightOnlyNearTheObserver()
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            world = preset.GenerateNewWorld();
+            sites = preset.Sites;
+            // Stand at a sampled pool. Daylight rejects hostile spawns, so the host
+            // will also consider other pools, including ones well beyond spawn range.
+            var pool = sites.Pools[(int)(DeterministicHash.Hash(world.Seed, 0, 2, 0, 805) % sites.Pools.Count)];
+            Assert.That(sites.Pools.Any(p => Distance2(p, pool) > 40 * 40), Is.True);
+            player = new NpcPlayer("walker", pool, new Inventory());
+            sim = new NpcSimulation(world, B.Default, sites, settings.SpawnPosition, sun, new NpcSave
+            {
+                populated = true, phase = .25f, players = new[] { new NpcProfile { key = player.Key } }
+            });
+            int probes = 0;
+            sun.light = 15;
+            sun.Probe = p =>
+            {
+                probes++;
+                Assert.That(Distance2(pool, p), Is.LessThanOrEqualTo(32 * 32));
+            };
+            sim.Advance(0, .25f, new[] { player });
+            Assert.That(probes, Is.Positive);
         }
 
         void Load(NpcKind kind, int distance = 1)
@@ -84,6 +116,67 @@ namespace Blockiverse.Tests.EditMode
             Tick(24, .1f);
             Assert.That(creature.action, Is.Not.EqualTo(NpcAction.Retreat));
         }
+
+        [TestCase(1)]
+        [TestCase(4)]
+        public void WarnedGlideTouchesTheTargetWithoutEnteringThePlayerBody(int distance)
+        {
+            Load(NpcKind.RiftSkimmer, distance);
+            sun.light = 3;
+            Tick(0);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Telegraph));
+            var warnedUntil = creature.warningEnd;
+            for (int tick = NpcSimulation.Period; tick <= warnedUntil; tick += NpcSimulation.Period)
+            {
+                Tick(tick);
+                Assert.That(player.Capsule.Intersects(creature.Feet), Is.False);
+            }
+            Assert.That(total, Is.EqualTo(NpcCatalog.Get(creature.kind).Damage));
+        }
+
+        // The host reserves every cell that a player's body crosses. Leaning over
+        // an edge cannot turn that reservation into a shield.
+        [TestCase(NpcKind.Dunewheel, 2)]
+        [TestCase(NpcKind.Dunewheel, 4)]
+        [TestCase(NpcKind.Shadehorn, 2)]
+        [TestCase(NpcKind.SlateRattler, 2)]
+        [TestCase(NpcKind.Siltmaw, 2)]
+        [TestCase(NpcKind.RimeProwler, 2)]
+        [TestCase(NpcKind.Veilpaw, 2)]
+        [TestCase(NpcKind.RiftSkimmer, 4)]
+        public void AWarnedStrikeReachesAPlayerWhoLeansTowardsIt(NpcKind kind, int distance)
+        {
+            Load(kind, distance);
+            sun.light = 3;
+            Lean(player.Feet, .1f, .5f);
+            Tick(0);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Telegraph));
+            var warnedUntil = creature.warningEnd;
+            for (int tick = NpcSimulation.Period; tick <= warnedUntil; tick += NpcSimulation.Period)
+            {
+                Tick(tick);
+                Assert.That(player.Capsule.Intersects(creature.Feet), Is.False);
+            }
+            Assert.That(total, Is.EqualTo(NpcCatalog.Get(kind).Damage));
+        }
+
+        [TestCase(NpcKind.Dunewheel)]
+        [TestCase(NpcKind.Shadehorn)]
+        [TestCase(NpcKind.Veilpaw)]
+        public void SteppingOutOfTheWarnedCellAvoidsTheStrikeEvenIfAShoulderRemains(NpcKind kind)
+        {
+            Load(kind, 2);
+            sun.light = 3;
+            Tick(0);
+            var warnedUntil = creature.warningEnd;
+            Assert.That(warnedUntil, Is.Positive);
+            Lean(Offset(player.Feet, 0, 0, 1), .5f, .1f);
+            for (int tick = NpcSimulation.Period; tick <= warnedUntil; tick += NpcSimulation.Period) Tick(tick);
+            Assert.That(total, Is.Zero);
+        }
+
+        void Lean(BlockPosition feet, float x, float z) => player = new NpcPlayer(player.Key, feet, player.Bag, moving: true,
+            capsule: new PlayerCapsule(feet.X + x, feet.Y, feet.Z + z, PlayerCapsule.StandingHeight));
 
         [TestCase(NpcKind.Rootlurker, 5)]
         [TestCase(NpcKind.Vaultback, 9)]
@@ -167,6 +260,91 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(creature.fleeing, Is.False);
             Assert.That(creature.hp, Is.EqualTo(NpcCatalog.Get(kind).Health));
             Assert.That(total, Is.Zero);
+        }
+
+        [Test]
+        public void DaylightShorelineReversalsStopAndDarknessRestoresPursuit() => ShorelineReversals(null);
+
+        void ShorelineReversals(Action<int> sample)
+        {
+            Load(NpcKind.Veilpaw, 5);
+            var adjacent = Offset(origin, 0, 0, 1);
+            for (int x = -2; x <= 2; ++x)
+            for (int z = -2; z <= 3; ++z)
+            {
+                var at = Offset(origin, x, 0, z);
+                if (at != origin && at != adjacent) world.SetBlock(at, B.Freshwater);
+            }
+            int turns = 0, searches = 0, samples = 0;
+            sim.EncounterTrace += (id, position, light, goal, eligible, action, nodes, reversals) =>
+            {
+                samples++;
+                searches += nodes;
+            };
+            // Repeatedly move the only shade to the adjacent block, then
+            // approach in rain. Merely choosing the dimmer neighbour loops.
+            int moved = 0;
+            for (int t = 0; t < 60; t += NpcSimulation.Period)
+            {
+                var before = creature.Feet;
+                sim.Wet = t >= 8;
+                if (t == 16) player = new NpcPlayer("test", Offset(origin, 3, 0, 0), new Inventory(), moving: true);
+                sun.Probe = p => sun.light = p == before ? 12 : 3;
+                Tick(t, .28f);
+                sample?.Invoke(t);
+                turns += sim.LastDecision.HostileReversals;
+                if (before != creature.Feet) moved++;
+            }
+            Assert.That(turns, Is.Positive);
+            Assert.That(moved, Is.EqualTo(2));
+            Assert.That(samples, Is.Positive);
+            Assert.That(searches, Is.Positive);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Cower));
+            Assert.That(total, Is.Zero);
+            sun.Probe = null;
+            sun.light = 0;
+            world.SetBlock(Offset(origin, 1, 0, 0), B.Air);
+            world.SetBlock(Offset(origin, 2, 0, 0), B.Air);
+            for (int t = 60; t < 180 + NpcCatalog.DarkRecovery; t += NpcSimulation.Period)
+            {
+                Tick(t);
+                sample?.Invoke(t);
+            }
+            Assert.That(creature.fleeing, Is.False);
+            Assert.That(total, Is.Positive);
+        }
+
+        [TestCase(NpcKind.Tuftback)]
+        [TestCase(NpcKind.Sailbill)]
+        [TestCase(NpcKind.MossbackHare)]
+        [TestCase(NpcKind.Windcrest)]
+        public void DiurnalSpeciesSettleAwayFromRaisedLamps(NpcKind kind)
+        {
+            world.SetBlock(Offset(origin, 1, 2, 0), B.LumenLamp);
+            Load(kind, 8);
+            sun.Probe = p => sun.light = Distance2(p, origin) <= 1 ? 12 : 1;
+            for (int t = 0; t < 360; t += NpcSimulation.Period) Tick(t);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Rest));
+            Assert.That(Distance2(creature.Feet, origin), Is.GreaterThan(1));
+            Assert.That(nav.Passable(creature.Feet, kind.Motion()));
+        }
+
+        [Test]
+        public void PerchedBirdIgnoresPassingFeetButNotANewImpact()
+        {
+            Load(NpcKind.Windcrest, 8);
+            Tick(0);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Rest));
+            player = new NpcPlayer("test", Offset(origin, 3, 0, 0), new Inventory(), moving: true);
+            Tick(24);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Rest));
+            player = new NpcPlayer("test", Offset(origin, 8, 0, 0), new Inventory());
+            sim.Heard(player.Key, Offset(origin, 2, 0, 0));
+            Tick(48);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Retreat));
+            Assert.That(creature.Feet, Is.Not.EqualTo(origin));
+            for (int t = 52; t <= 200; t += NpcSimulation.Period) Tick(t);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Rest));
         }
 
         [TestCaseSource(nameof(Wildlife))]

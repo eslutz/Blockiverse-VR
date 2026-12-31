@@ -94,7 +94,63 @@ def draw(key, base, light, style):
         oval(32, 46, 26, 11, dark)
         oval(31, 44, 25, 10, bright)
         oval(32, 43, 21, 7, wood)
-    if style == "seed":
+    if style == "lamp":
+        crystal = key == "everlight_lantern"
+        metal = silver if crystal else bright
+        trim = pale if crystal else gold
+        dark = shade(base, 0.45)
+        # A high wire bail and raised shoulders read against any hotbar colour.
+        bail = [(16, 27), (16, 13), (23, 5), (41, 5), (48, 13), (48, 27)]
+        line(bail, dark, 2.5)
+        line(bail, metal, 1.2)
+        box(15, 24, 34, 31, dark)
+        box(18, 26, 28, 26, base)
+        box(21, 28, 22, 22, shade(base, 1.38))
+        oval(32, 39, 11, 13, (58, 185, 224) if crystal else (246, 123, 28))
+        if crystal:
+            poly([(31, 24), (40, 37), (33, 51), (24, 38)], light)
+            poly([(31, 24), (32, 39), (24, 38)], white)
+            poly([(32, 39), (40, 37), (33, 51)], (73, 175, 255))
+            sparkle(31, 37)
+        else:
+            poly([(28, 47), (24, 40), (27, 34), (29, 37), (34, 27),
+                  (39, 39), (36, 45)], light)
+            poly([(28, 45), (29, 41), (33, 36), (35, 44), (32, 47)], white)
+            box(29, 47, 6, 3, dark)
+        for x in (16, 45):
+            box(x, 24, 3, 28, metal)
+            box(x, 26, 1, 15, trim)
+            oval(x + 1, 46, 1, 1, pale)
+        poly([(11, 24), (21, 18), (24, 13), (40, 13), (43, 18), (53, 24)], base)
+        box(25, 13, 13, 2, metal)
+        line([(15, 23), (49, 23)], metal, 1.5)
+        line([(15, 22), (26, 22)], trim, 1)
+        box(13, 51, 38, 5, base)
+        box(17, 56, 30, 3, dark)
+        box(14, 51, 36, 2, metal)
+        box(15, 51, 12, 1, trim)
+        if crystal:
+            for y in (20, 53):
+                poly([(27, y), (32, y - 5), (37, y), (32, y + 5)], trim)
+                oval(32, y, 2, 3, light)
+            sparkle(50, 32)
+    elif style == "oil":
+        # Cork, glass shoulder, golden meniscus and a stamped droplet label.
+        oval(32, 39, 19, 21, base)
+        box(24, 10, 16, 14, base)
+        box(26, 5, 12, 9, wood)
+        box(25, 5, 14, 3, bright)
+        box(21, 12, 22, 5, silver)
+        box(23, 13, 7, 2, white)
+        oval(32, 41, 16, 16, (183, 82, 25))
+        oval(32, 32, 15, 4, light)
+        oval(32, 41, 10, 12, pale)
+        poly([(32, 32), (37, 43), (27, 43)], wood)
+        oval(32, 44, 5, 5, wood)
+        oval(30, 43, 1.5, 2, light)
+        line([(18, 36), (20, 29), (24, 25)], white, 1.5)
+        oval(20, 47, 1, 2, pale)
+    elif style == "seed":
         poly([(14, 11), (49, 6), (54, 50), (19, 56)], wood)
         poly([(15, 12), (47, 8), (51, 47), (19, 51)], pale)
         poly([(14, 11), (47, 8), (49, 18), (15, 22)], base)
@@ -282,15 +338,20 @@ def draw(key, base, light, style):
             oval(16 + i * 6, 29 + i * 7 % 8 - 3, 3.6, 2.8, light if i % 2 else pale)
         line([(15, 45), (25, 49), (39, 49), (46, 45)], bright, 1)
         line([(21, 19), (18, 14), (21, 8)], pale, 1.5)
-    elif style == "lamp":
-        line([(31, 30), (31, 56)], wood, 4)
-        box(16, 15, 31, 24, base)
-        oval(31, 26, 11, 12, light)
-        oval(31, 28, 6, 7, pale)
-        frame(15, 11, 32, 6)
-        frame(15, 36, 32, 6)
-        line([(23, 11), (32, 5), (40, 11)], gold, 2)
-        line([(16, 27), (46, 27)], base, 1)
+    elif style == "post":
+        # A reinforced post and an empty hook. Players supply the light.
+        box(14, 6, 9, 50, base)
+        box(15, 6, 3, 46, light)
+        line([(21, 23), (34, 11)], wood, 3)
+        box(12, 9, 42, 6, wood)
+        box(12, 9, 42, 2, bright)
+        for y in (15, 43):
+            box(13, y, 11, 3, silver)
+            oval(16, y + 1, 1, 1, pale)
+        box(11, 50, 15, 4, silver)
+        box(8, 54, 21, 5, shade(silver, 0.7))
+        line([(46, 14), (46, 25), (42, 29), (38, 28), (37, 24)], dark, 2)
+        line([(46, 14), (46, 24), (42, 28), (38, 27)], gold, 1)
     elif style == "board":
         line([(31, 10), (31, 55)], wood, 4)
         for i in (0, 1):

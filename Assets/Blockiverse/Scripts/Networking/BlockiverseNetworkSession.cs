@@ -19,8 +19,9 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Protocol 11 couples world simulation to block snapshots and carries body height and edit state.
-        public const int ApprovalPayloadProtocolVersion = 11;
+        // Stays at 1 until the first official release. Before then every peer uses the same
+        // build, and the game version, save schema and registry checks refuse the others.
+        public const int ApprovalPayloadProtocolVersion = 1;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";

@@ -42,6 +42,14 @@
     flex-shrink: 1;
 }
 
+#bv-setting-reset {
+    width: 240px;
+    flex-shrink: 0;
+    white-space: normal;
+    font-size: 22px;
+    -unity-text-align: middle-center;
+}
+
 .pref-name, .pref-value {
     margin: 0;
     padding: 0;

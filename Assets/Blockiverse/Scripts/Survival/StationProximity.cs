@@ -47,10 +47,22 @@ namespace Blockiverse.Survival
             { BlockRegistry.PrepBoard,    CraftingStation.PrepBoard },
             { BlockRegistry.MendBench,    CraftingStation.MendBench },
             { BlockRegistry.Campfire,     CraftingStation.Campfire },
+            { BlockRegistry.Fireplace,    CraftingStation.Campfire },
         };
 
         public static bool TryGetStationForBlock(BlockId block, out CraftingStation station) =>
             StationForBlock.TryGetValue(block, out station);
+
+        // Station identity alone cannot authorize cooking. Check live fuel even
+        // when the menu was opened before the last tick of burn time.
+        public static bool TryGetActiveStation(VoxelWorld world, BlockPosition cell, out CraftingStation station)
+        {
+            station = CraftingStation.None;
+            if (world == null || !world.Contains(cell)) return false;
+            var block = world.GetBlock(cell);
+            if (block == BlockRegistry.Fireplace && !FireplaceFuel.Lit(world.GetBlockState(cell))) return false;
+            return TryGetStationForBlock(block, out station);
+        }
 
         // Scans the cube of `radius` blocks around `center` and returns every station found.
         // A visit is tied to a specific block. A recipe only needs a station of the given
@@ -78,7 +90,7 @@ namespace Blockiverse.Survival
             for (int x = center.X - radius; x <= center.X + radius; x++)
             {
                 var cell = new BlockPosition(x, y, z);
-                if (world.Contains(cell) && StationForBlock.TryGetValue(world.GetBlock(cell), out CraftingStation station))
+                if (TryGetActiveStation(world, cell, out CraftingStation station))
                     found = found.With(station);
             }
 

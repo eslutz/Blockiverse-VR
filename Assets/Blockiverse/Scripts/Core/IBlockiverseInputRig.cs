@@ -12,7 +12,15 @@ namespace Blockiverse.Core
     // Exclusive menus take both rays until the router returns control to the world.
     public interface IWorldPanelInput
     {
-        void SetWorldPanelAccess(bool left, bool right);
+        void SetWorldPanelAccess(bool left, bool right, Collider surface = null);
+    }
+
+    // Both tracked rays may edit their own belt choices only inside Equip.
+    public interface IEquipPointers
+    {
+        BlockiverseControllerRole PointerHand { get; }
+        void SetEquipPointers(bool active);
+        bool TryReadPanelHit(BlockiverseControllerRole hand, Collider surface, out Vector3 point);
     }
 
     public interface IControllerContext
@@ -32,6 +40,7 @@ namespace Blockiverse.Core
     {
         bool LocomotionSuppressed { get; set; }
         bool InputSuspended { get; }
+        bool HasTrackedHead { get; }
         bool CreativeFlightLocomotionActive { get; }
         void RestoreCreativeFlight(bool flying);
         bool IsUiPressHeld { get; }

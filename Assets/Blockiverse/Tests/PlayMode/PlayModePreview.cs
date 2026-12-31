@@ -18,6 +18,9 @@ namespace Blockiverse.Tests.PlayMode
         public static void FromEye(string name, Transform head, Vector3? hit = null) =>
             Capture(name, head.position, head.rotation, new Vector2(1.56f, 1.56f), true, hit);
 
+        public static void Held(string name, Vector3 position, Quaternion rotation) =>
+            Capture(name, position, rotation, Vector2.one, true);
+
         static void Capture(string name, Vector3 position, Quaternion rotation, Vector2 frame,
             bool perspective, Vector3? hit = null)
         {

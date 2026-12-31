@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
@@ -60,7 +59,6 @@ namespace Blockiverse.UI
             public const string NothingToReplace = "ui.status.creative.nothing_to_replace";
             public const string OperationFailed = "ui.status.creative.operation_failed";
 
-            public const string WeatherValueKeyPrefix = "ui.value.weather_state.";
             // Suffix for a rain state that is falling as snow where the player is standing.
             public const string WeatherFallingAsSnow = "ui.value.weather_state.falling_as_snow";
         }
@@ -133,6 +131,8 @@ namespace Blockiverse.UI
             ResetWorldEditStateIfWorldChanged();
         }
 
+        readonly Button[] paths = new Button[4];
+
         protected override bool OnAttach(VisualElement root)
         {
             bool allFound = true;
@@ -146,6 +146,10 @@ namespace Blockiverse.UI
             flyButton = Require<Button>(root, "bv-fly", ref allFound);
             regionAccess = Require<Label>(root, "bv-region-access", ref allFound);
             environmentAccess = Require<Label>(root, "bv-environment-access", ref allFound);
+            paths[0] = Require<Button>(root, "bv-path-dirt", ref allFound);
+            paths[1] = Require<Button>(root, "bv-path-gravel", ref allFound);
+            paths[2] = Require<Button>(root, "bv-path-stone", ref allFound);
+            paths[3] = Require<Button>(root, "bv-path-remove", ref allFound);
             pickButton = Require<Button>(root, "bv-pick", ref allFound);
             fillButton = Require<Button>(root, "bv-fill", ref allFound);
             replaceButton = Require<Button>(root, "bv-replace", ref allFound);
@@ -180,6 +184,10 @@ namespace Blockiverse.UI
             RegisterClick(selectButton, SelectRegion);
             RegisterClick(flyButton, ToggleFlight, BlockiverseAudioCue.UiSetting);
             // The hotbar plays UiSlot when a pick succeeds.
+            RegisterClick(paths[0], () => Arm(CreativeTool.DirtPath));
+            RegisterClick(paths[1], () => Arm(CreativeTool.GravelPath));
+            RegisterClick(paths[2], () => Arm(CreativeTool.StonePath));
+            RegisterClick(paths[3], () => Arm(CreativeTool.RemovePath));
             RegisterClick(pickButton, PickBlock, cue: null);
             RegisterClick(fillButton, FillRegion);
             RegisterClick(replaceButton, ReplaceRegion);
@@ -398,7 +406,7 @@ namespace Blockiverse.UI
         void Arm(CreativeTool tool)
         {
             ResolveReferences();
-            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick) || interactionController == null)
+            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick && (int)tool < (int)CreativeTool.DirtPath) || interactionController == null)
                 return;
             if (tool == CreativeTool.Paste && !editService.HasClipboard)
             {
@@ -411,9 +419,11 @@ namespace Blockiverse.UI
 
         bool Apply(CreativeTool tool, VoxelWorld expected, BlockPosition point)
         {
-            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick) ||
+            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick && (int)tool < (int)CreativeTool.DirtPath) ||
                 !ReferenceEquals(world, expected) || !world.Contains(point)) return false;
 
+            if ((int)tool >= (int)CreativeTool.DirtPath)
+                return interactionController.ApplyPath(point, tool);
             if (tool == CreativeTool.FirstCorner)
             {
                 interactionController.Arm(CreativeTool.SecondCorner, end => FinishRegion(world, point, end), point);
@@ -743,18 +753,9 @@ namespace Blockiverse.UI
             RefreshEnvironmentControls();
         }
 
-        // Weather display names resolve table-first from the same ui.value.weather_state.* keys
-        // the uGUI shim's DisplayName uses, with the identical humanized fallback while those
-        // entries are still pending centrally. Screen controllers must not call
-        // BlockiverseLocalization, so the two tiny transforms are reproduced here; they match
-        // NormalizeKey/HumanizeIdentifier byte-for-byte for this closed enum set (single-case
-        // names, no digits, no consecutive capitals).
         static string WeatherDisplayName(WeatherState state, bool fallingAsSnow = false)
         {
-            string enumName = state.ToString();
-            string key = Keys.WeatherValueKeyPrefix + ToSnakeCase(enumName);
-            string resolved = UiText.Get(key);
-            string name = string.Equals(resolved, key, StringComparison.Ordinal) ? SplitWords(enumName) : resolved;
+            string name = UiText.WeatherName(state);
 
             if (!fallingAsSnow)
                 return name;
@@ -792,32 +793,5 @@ namespace Blockiverse.UI
             return head != null && worldManager.IsPrecipitationSnowAt(head.transform.position);
         }
 
-        static string ToSnakeCase(string enumName)
-        {
-            var builder = new StringBuilder(enumName.Length + 4);
-            for (int i = 0; i < enumName.Length; i++)
-            {
-                char character = enumName[i];
-                if (char.IsUpper(character) && i > 0)
-                    builder.Append('_');
-                builder.Append(char.ToLowerInvariant(character));
-            }
-
-            return builder.ToString();
-        }
-
-        static string SplitWords(string enumName)
-        {
-            var builder = new StringBuilder(enumName.Length + 4);
-            for (int i = 0; i < enumName.Length; i++)
-            {
-                char character = enumName[i];
-                if (char.IsUpper(character) && i > 0)
-                    builder.Append(' ');
-                builder.Append(character);
-            }
-
-            return builder.ToString();
-        }
     }
 }

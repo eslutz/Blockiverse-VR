@@ -22,7 +22,7 @@ namespace Blockiverse.Editor
             public Item[] items;
             public Mine[] deposits;
             public Garden[] gardens;
-            public int interval, stages;
+            public int interval, legacyInterval, stages;
         }
 
         [Serializable] sealed class Actor
@@ -137,12 +137,20 @@ namespace Blockiverse.Editor
                     tool = g.Tool.ToString(), tier = g.Tier
                 }).ToArray(),
                 interval = FarmingService.GrowthIntervalTicks / WorldConstants.TicksPerSecond,
+                legacyInterval = SimulationTime.DayTicks(WorldCalendar.Legacy) /
+                    SimulationTime.GrowthPeriodsPerDay / WorldConstants.TicksPerSecond,
                 stages = GardenCatalog.Mature
             };
             return JsonUtility.ToJson(data, true) + "\n";
         }
 
         [MenuItem("Blockiverse/Review/Field Guide registry")]
+        public static void BootstrapAndExport()
+        {
+            BlockiverseProjectBootstrapper.Run();
+            Export();
+        }
+
         public static void Export()
         {
             const string folder = "TestResults/Unity/FieldGuide";

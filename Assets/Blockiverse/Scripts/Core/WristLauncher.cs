@@ -12,6 +12,7 @@ namespace Blockiverse.Core
         bool WristClick { get; }
         WristHand ReadWrist(Role hand);
         void SignalWrist(Role hand);
+        void SetWristPointer(Role? hand);
     }
 
     public readonly struct WristHand
@@ -19,6 +20,7 @@ namespace Blockiverse.Core
         public readonly bool Tracked, Busy, Working;
         public readonly Pose Grip;
         public readonly Ray Aim;
+        public static System.Func<bool, Vector3?> LocalJoint;
 
         public WristHand(Pose grip, Ray aim, bool busy, bool working)
         {
@@ -30,7 +32,7 @@ namespace Blockiverse.Core
         }
     }
 
-    // World-space UI stays put once summoned. Only the two actual XRI interactors click it.
+    // World-space UI stays put once summoned. The active XRI interactor clicks it.
     public sealed class WristLauncher
     {
         public const float Arm = .60f, Release = .36f, ArmSeconds = .25f, DismissSeconds = .15f;
@@ -70,9 +72,7 @@ namespace Blockiverse.Core
                     facing = true;
                     since = now;
                 }
-                if (now - since < ArmSeconds) return false;
-                latched = true;
-                return true;
+                return now - since >= ArmSeconds;
             }
 
             public void Disarm() { facing = false; latched = true; }
@@ -82,12 +82,15 @@ namespace Blockiverse.Core
         float awaySince = -1;
 
         public bool Open { get; private set; }
+        public bool ButtonVisible { get; private set; }
+        public bool Visible => Open || ButtonVisible;
+        public Role Opposite => Summoner == Role.Left ? Role.Right : Role.Left;
         public bool InFront { get; private set; }
         public Role Summoner { get; private set; }
         public Pose Anchor { get; private set; }
         public float Size { get; private set; }
         public bool CanPoint(Role hand, in WristHand sample) =>
-            Open && sample.Tracked && !sample.Working && (InFront || Summoner != hand);
+            Visible && sample.Tracked && !sample.Working && (InFront || Summoner != hand);
 
         public void Close()
         {
@@ -97,6 +100,7 @@ namespace Blockiverse.Core
                 rightGlance.Disarm();
             }
             Open = false;
+            ButtonVisible = false;
             awaySince = -1;
         }
 
@@ -105,14 +109,14 @@ namespace Blockiverse.Core
         {
             if (unavailable || (!left.Tracked && !right.Tracked))
             {
-                if (Open) Close();
+                Close();
                 leftGlance = rightGlance = default;
                 return false;
             }
             bool working = left.Working || right.Working;
             if (Open)
             {
-                if (click && InFront) { Close(); return false; }
+                if (click || (!InFront && (!left.Tracked || !right.Tracked))) { Close(); return false; }
                 var direction = Anchor.position - head.position;
                 if (Vector3.Dot(head.forward, direction.normalized) < Away)
                 {
@@ -120,16 +124,45 @@ namespace Blockiverse.Core
                     if (now - awaySince >= DismissSeconds) { Close(); return false; }
                 }
                 else awaySince = -1;
-                if (!click) return false;
+                return false;
             }
 
-            bool l = leftGlance.Ready(now, head, left, working);
-            bool r = rightGlance.Ready(now, head, right, working);
-            if (!click && !l && !r) return false;
-            var hand = click ? turnHand : l ? Role.Left : Role.Right;
+            if (click) return ShowMenu(head, left, right, turnHand, true, scale);
+            bool blocked = working || oneController || !left.Tracked || !right.Tracked;
+            bool l = leftGlance.Ready(now, head, left, blocked);
+            bool r = rightGlance.Ready(now, head, right, blocked);
+            if (!l && !r) { ButtonVisible = false; return false; }
+            if (!ButtonVisible || !(Summoner == Role.Left ? l : r))
+            {
+                bool preferLeft = Vector3.Dot(head.forward, (left.Grip.position - head.position).normalized)
+                    >= Vector3.Dot(head.forward, (right.Grip.position - head.position).normalized);
+                Summoner = l && (!r || preferLeft) ? Role.Left : Role.Right;
+            }
+            ButtonVisible = true;
+            InFront = false;
+            var grip = Summoner == Role.Left ? left.Grip : right.Grip;
+            var joint = WristHand.LocalJoint?.Invoke(Summoner == Role.Left);
+            var wrist = joint.HasValue && (joint.Value - grip.position).sqrMagnitude < .04f
+                ? joint.Value : grip.position - grip.up * .105f - grip.forward * .035f;
+            var position = wrist + (head.position - wrist).normalized * .039f;
+            Anchor = new Pose(position, Quaternion.LookRotation(position - head.position, head.up));
+            Size = Mathf.Clamp(scale, .85f, 1.35f);
+            return false;
+        }
+
+        public bool SelectButton(Role pointer, Pose head, WristHand left, WristHand right, float scale)
+        {
+            if (!ButtonVisible || pointer != Opposite || !left.Tracked || !right.Tracked ||
+                left.Working || right.Working) return false;
+            return ShowMenu(head, left, right, Summoner, false, scale);
+        }
+
+        bool ShowMenu(Pose head, WristHand left, WristHand right, Role hand, bool inFront, float scale)
+        {
             WristHand source = hand == Role.Left ? left : right;
             if (!source.Tracked) return false;
-            InFront = click || oneController;
+            ButtonVisible = false;
+            InFront = inFront;
             Summoner = hand;
             float side = hand == Role.Left ? -1 : 1;
             var yaw = Quaternion.Euler(0, head.rotation.eulerAngles.y, 0);
@@ -140,8 +173,8 @@ namespace Blockiverse.Core
             var directionToPanel = (point - head.position).normalized;
             if (directionToPanel.sqrMagnitude < .5f) directionToPanel = head.forward;
             Size = distance * Mathf.Clamp(scale, .85f, 1.35f);
-            // Shift the panel, not the pointer. If no clear position is available, eligibility
-            // still requires moving off the panel and returning with both buttons released.
+            // Prefer a clear position. If the pointer already crosses the
+            // panel, a free hand may hover immediately without a press.
             for (int step = 0; step < 5; step++)
             {
                 point = head.position + directionToPanel * distance;

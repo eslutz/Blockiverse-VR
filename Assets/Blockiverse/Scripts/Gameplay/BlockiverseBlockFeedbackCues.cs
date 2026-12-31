@@ -88,6 +88,8 @@ namespace Blockiverse.Gameplay
             ["mend_bench"] = BlockiverseMaterialFamily.Wood,
             ["deep_locker"] = BlockiverseMaterialFamily.Wood,
             ["campfire"] = BlockiverseMaterialFamily.Wood,
+            ["fireplace"] = BlockiverseMaterialFamily.Stone,
+            ["chimney"] = BlockiverseMaterialFamily.Stone,
 
             // Leaf and soft plant matter — rustle, no impact
             ["leafmoss"] = BlockiverseMaterialFamily.Leaf,
@@ -112,6 +114,8 @@ namespace Blockiverse.Gameplay
             ["staropal_geode"] = BlockiverseMaterialFamily.Crystal,
             ["brightsalt_crust"] = BlockiverseMaterialFamily.Crystal,
             ["niterstone_pocket"] = BlockiverseMaterialFamily.Crystal,
+            ["lantern"] = BlockiverseMaterialFamily.Crystal,
+            ["everlight_lantern"] = BlockiverseMaterialFamily.Crystal,
             ["lumen_lamp"] = BlockiverseMaterialFamily.Crystal,
             ["spark_flare"] = BlockiverseMaterialFamily.Crystal,
 

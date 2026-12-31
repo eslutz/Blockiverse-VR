@@ -12,7 +12,7 @@ namespace Blockiverse.Survival
         BrookRibbon, Pebblewort, BrineLace, TideKelp, AnchorCress, ButtonLily, BluewaterMoss,
         GlassleafEelgrass, SaltButtons, MirrorFan, Pearlwort, SiltFan, ColdstreamTassel, Inkroot,
         CaveNeedle, CrownBladderweed, CandleThread, ScarletBrinebrush,
-        LakePearl, PottersOchre, RidgeMica, Windglass, PlantingPeg, WaterproofStakeLamp, NetFloat,
+        LakePearl, PottersOchre, RidgeMica, Windglass, PlantingPeg, NetFloat,
         RouteBoard, PearlInlay, MirrorInlay, WindglassInlay, PaintedTile, GlazedTile, CandleTrim,
         TasselTrim, VioletInk, CaveDye, ScarletDye, FrostDye
     }
@@ -93,7 +93,7 @@ namespace Blockiverse.Survival
             Register(new(GardenKind.GoldcapSquash, GardenGroup.Soil, I.GoldcapSeed, I.GoldcapSquash, 0xf9ad19, 10, 15, B.TendedSoil));
             Register(new(GardenKind.Loomflax, GardenGroup.Soil, I.LoomflaxSeed, I.Loomflax, 0x577cce, 8, 15, B.TendedSoil, tool: HarvestToolKind.Sickle));
             Register(new(GardenKind.RimeTurnip, GardenGroup.Soil, I.RimeTurnipSeed, I.RimeTurnip, 0xc6a2e7, 7, 15, B.TendedSoil, tool: HarvestToolKind.Spade));
-            Register(new(GardenKind.DeeplampCap, GardenGroup.Cave, I.CapSporePatch, I.DeeplampCap, 0xf49241, 0, 5, B.WhiteLimestone, regrows: true));
+            Register(new(GardenKind.DeeplampCap, GardenGroup.Cave, I.CapSporePatch, I.DeeplampCap, 0xf49241, 0, ShadeLimits.DeeplampCap, B.WhiteLimestone, regrows: true));
 
             Register(new(GardenKind.BrookRibbon, GardenGroup.Freshwater, I.BrookRibbon, I.BrookRibbonReed, 0x409e66,
                 7, 15, B.RiverSilt, B.Claybed, 1, 3, 1, regrows: true));
@@ -108,36 +108,35 @@ namespace Blockiverse.Survival
             Register(new(GardenKind.ButtonLily, GardenGroup.Freshwater, I.ButtonLily, I.ButtonLilyBud, 0xffc351,
                 9, 15, B.RiverSilt, default, 1, 2, 1, regrows: true));
             Register(new(GardenKind.BluewaterMoss, GardenGroup.Freshwater, I.BluewaterMoss, I.BluewaterMossMat, 0x2cbea6,
-                4, 7, B.Graystone, B.WhiteLimestone, 2, 5, 1, regrows: true));
+                4, ShadeLimits.BluewaterMoss, B.Graystone, B.WhiteLimestone, 2, 5, 1, regrows: true));
             Register(new(GardenKind.GlassleafEelgrass, GardenGroup.Brine, I.GlassleafEelgrass, I.GlassleafEelgrassLeaf, 0x86d4cd,
                 6, 15, B.PaleSand, default, 2, 4, 2, regrows: true));
             Register(new(GardenKind.SaltButtons, GardenGroup.Brine, I.SaltButtons, I.SaltButtonsBeads, 0xffa979,
                 8, 15, B.ShingleGravel, default, 1, 2, 1, regrows: true));
             Register(new(GardenKind.MirrorFan, GardenGroup.Brine, I.MirrorFan, I.MirrorFanFrond, 0xb1c8d9,
-                5, 7, B.WhiteLimestone, default, 3, 5, 1, regrows: true));
+                5, ShadeLimits.MirrorFan, B.WhiteLimestone, default, 3, 5, 1, regrows: true));
             Register(new(GardenKind.Pearlwort, GardenGroup.Freshwater, I.Pearlwort, I.PearlwortTips, 0xe7daab,
-                3, 6, B.WhiteLimestone, default, 1, 4, 1, regrows: true));
+                3, ShadeLimits.Pearlwort, B.WhiteLimestone, default, 1, 4, 1, regrows: true));
             Register(new(GardenKind.SiltFan, GardenGroup.Freshwater, I.SiltFan, I.SiltFanClipping, 0xb28354,
                 5, 15, B.RiverSilt, default, 1, 4, 1, regrows: true));
             Register(new(GardenKind.ColdstreamTassel, GardenGroup.Freshwater, I.ColdstreamTassel, I.ColdstreamTasselTrim, 0xd3edf5,
                 6, 15, B.RiverSilt, default, 1, 3, 1, regrows: true));
             Register(new(GardenKind.Inkroot, GardenGroup.Freshwater, I.Inkroot, I.InkrootStem, 0x9244b2,
-                3, 5, B.RiverSilt, default, 2, 5, 1, regrows: true));
+                3, ShadeLimits.Inkroot, B.RiverSilt, default, 2, 5, 1, regrows: true));
             Register(new(GardenKind.CaveNeedle, GardenGroup.Freshwater, I.CaveNeedle, I.CaveNeedleStem, 0x3d855b,
-                2, 4, B.DarkSlate, default, 2, 6, 1, regrows: true));
+                2, ShadeLimits.CaveNeedle, B.DarkSlate, default, 2, 6, 1, regrows: true));
             Register(new(GardenKind.CrownBladderweed, GardenGroup.Brine, I.CrownBladderweed, I.CrownBladderweedPod, 0xd29c54,
-                4, 6, B.PaleSand, default, 4, 7, 3, regrows: true));
+                4, ShadeLimits.CrownBladderweed, B.PaleSand, default, 4, 7, 3, regrows: true));
             Register(new(GardenKind.CandleThread, GardenGroup.Freshwater, I.CandleThread, I.CandleThreadTrim, 0xe5bc44,
-                6, 8, B.ShingleGravel, default, 1, 3, 1, regrows: true));
+                6, ShadeLimits.CandleThread, B.ShingleGravel, default, 1, 3, 1, regrows: true));
             Register(new(GardenKind.ScarletBrinebrush, GardenGroup.Brine, I.ScarletBrinebrush, I.ScarletBrinebrushBranch, 0xc6383a,
-                6, 8, B.Claybed, default, 2, 4, 1, regrows: true));
+                6, ShadeLimits.ScarletBrinebrush, B.Claybed, default, 2, 4, 1, regrows: true));
 
             Register(new(GardenKind.LakePearl, GardenGroup.Deposit, I.LakePearl, I.LakePearl, 0xe7d4b9, anchor: B.ShingleGravel));
             Register(new(GardenKind.PottersOchre, GardenGroup.Deposit, I.PottersOchre, I.PottersOchre, 0xd66b38, anchor: B.Claybed, tool: HarvestToolKind.Spade));
             Register(new(GardenKind.RidgeMica, GardenGroup.Deposit, I.RidgeMica, I.RidgeMica, 0xb6e0d9, anchor: B.WarmGranite, tool: HarvestToolKind.Pickaxe, tier: 2));
             Register(new(GardenKind.Windglass, GardenGroup.Deposit, I.Windglass, I.Windglass, 0x86d6d1, anchor: B.WarmGranite, alternate: B.Graystone, tool: HarvestToolKind.Pickaxe, tier: 3));
             Decor(GardenKind.PlantingPeg, I.PlantingPeg, 0xb5804d);
-            Decor(GardenKind.WaterproofStakeLamp, I.WaterproofStakeLamp, 0xfdd36c);
             Decor(GardenKind.NetFloat, I.NetFloat, 0xdc7951);
             Decor(GardenKind.RouteBoard, I.RouteBoard, 0x9a633b);
             Decor(GardenKind.PearlInlay, I.PearlInlay, 0xe6ddbd);
@@ -184,7 +183,7 @@ namespace Blockiverse.Survival
                     int depth = Depth(w, p, B.Brine);
                     return depth > 0 && depth <= MaxDepth && At(w, Up(p, depth + 1)) == B.Air;
                 }
-                return above == B.Air || d.Kind is GardenKind.WaterproofStakeLamp or GardenKind.PlantingPeg &&
+                return above == B.Air || d.Kind is GardenKind.PlantingPeg &&
                     (above == B.Brine || above == B.Freshwater);
             }
             if (d.Group == GardenGroup.Soil)

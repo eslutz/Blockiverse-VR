@@ -139,7 +139,7 @@ namespace Blockiverse.UI
                     body.text += "\n" + HotbarStripController.PinSummary(sync.LocalInventory, recipe,
                         ItemRegistry.Default, context.Nearby, context.Model);
                 }
-                bool pinned = pin.PinnedOutputId == output;
+                bool pinned = pin.Contains(output);
                 Choice(options, UiText.Get(pinned ? "ui.journal.unpin" : "ui.journal.pin"),
                     () => pin.TryToggleRecipe(output), pinned,
                     pinned ? BlockiverseAudioCue.UiUnpin : BlockiverseAudioCue.UiPin);

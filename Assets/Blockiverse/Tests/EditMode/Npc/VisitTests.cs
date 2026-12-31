@@ -302,6 +302,7 @@ namespace Blockiverse.Tests.EditMode
             var map = terrain.GenerateNewWorld();
             var sites = terrain.Sites;
             var sim = new NpcSimulation(map, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight());
+            CommuteTests.EnableDoorPassage(sim, map);
             sim.Advance(0, .25f, System.Array.Empty<NpcPlayer>());
             var p = sim.Profile(Key);
             p.completed = p.accepted = p.objectives = NpcCatalog.QuestMask;
@@ -309,7 +310,12 @@ namespace Blockiverse.Tests.EditMode
             var errors = new System.Collections.Generic.List<string>();
             foreach (var kind in NpcCatalog.Residents)
             {
+                // Each meeting starts from the same morning. The previous
+                // meeting can end with residents still in a doorway.
+                foreach (var door in sim.Save().pendingDoors)
+                    Assert.That(sim.CloseEntrance(door.Position), Is.True);
                 sim = new NpcSimulation(map, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight(), save);
+                CommuteTests.EnableDoorPassage(sim, map);
                 sim.Storm = kind == K.Owen;
                 p = sim.Profile(Key);
                 var bag = new Inventory();
@@ -377,6 +383,7 @@ namespace Blockiverse.Tests.EditMode
             var map = terrain.GenerateNewWorld();
             var sites = terrain.Sites;
             var sim = new NpcSimulation(map, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight());
+            CommuteTests.EnableDoorPassage(sim, map);
             sim.Advance(0, .25f, System.Array.Empty<NpcPlayer>());
             var p = sim.Profile(Key);
             p.completed = p.accepted = p.objectives = NpcCatalog.QuestMask;
@@ -394,7 +401,12 @@ namespace Blockiverse.Tests.EditMode
             var errors = new System.Collections.Generic.List<string>();
             foreach (var activity in new[] { R.Meal, R.Garden, R.Walk, R.Excursion, R.Celebrate })
             {
+                // Each meeting starts from the same morning. The previous
+                // meeting can end with residents still in a doorway.
+                foreach (var door in sim.Save().pendingDoors)
+                    Assert.That(sim.CloseEntrance(door.Position), Is.True);
                 sim = new NpcSimulation(map, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight(), save);
+                CommuteTests.EnableDoorPassage(sim, map);
                 p = sim.Profile(Key);
                 var bag = new Inventory();
                 bag.Add(new ItemStack(ItemId.Flatbread, 1));

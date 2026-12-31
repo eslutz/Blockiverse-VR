@@ -97,6 +97,25 @@ namespace Blockiverse.Gameplay
                     : UpscaleNearest(tile, tileSize, tileSize, targetSize / tileSize);
 
                 BlitPaddedTile(composed, width, height, scaled, targetSize, tileIndex, scale);
+                if (tileIndex == BlockVisualAtlas.BeddingTile)
+                {
+                    // Same two dyes used in the packaged atlas generator. Use
+                    // the replacement textile as the base in every style.
+                    var dyed = new Color32[scaled.Length];
+                    for (int i = 0; i < 2; i++)
+                    {
+                        for (int pixel = 0; pixel < dyed.Length; pixel++)
+                        {
+                            Color32 source = scaled[pixel];
+                            int light = (source.r + 2 * source.g + source.b) / 4;
+                            byte Channel(int value) => (byte)Math.Min(255, light * value / 16);
+                            dyed[pixel] = i == 0
+                                ? new Color32(Channel(13), Channel(20), Channel(19), source.a)
+                                : new Color32(Channel(22), Channel(16), Channel(11), source.a);
+                        }
+                        BlitPaddedTile(composed, width, height, dyed, targetSize, BlockVisualAtlas.FirstDyedTile + i, scale);
+                    }
+                }
                 applied++;
             }
 
@@ -231,9 +250,9 @@ namespace Blockiverse.Gameplay
             {
                 // Must match BlockVisualAtlas.AuthoredAtlasName or the material factories reject it.
                 name = BlockVisualAtlas.AuthoredAtlasName,
-                filterMode = FilterMode.Point,
+                filterMode = FilterMode.Trilinear,
                 wrapMode = TextureWrapMode.Clamp,
-                anisoLevel = 1,
+                anisoLevel = 2,
             };
 
             texture.SetPixelData(pixels, 0);

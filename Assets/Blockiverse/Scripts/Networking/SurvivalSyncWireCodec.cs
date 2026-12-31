@@ -184,7 +184,7 @@ namespace Blockiverse.Networking
                 contentId.Length == 0 ? ItemId.None : new ItemId(contentId));
             if (durability > 0)
                 stack = stack.WithDurability(durability);
-            return true;
+            return LanternSupplies.Valid(stack);
         }
 
         public static void WriteBlockPosition(ref FastBufferWriter writer, BlockPosition position)

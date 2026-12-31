@@ -103,8 +103,8 @@ namespace Blockiverse.Editor
             {
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
-                importer.mipmapEnabled = false;
-                importer.filterMode = FilterMode.Point;
+                importer.mipmapEnabled = true;
+                importer.filterMode = FilterMode.Trilinear;
                 importer.wrapMode = TextureWrapMode.Clamp;
                 importer.alphaIsTransparency = true;
                 importer.spritePixelsPerUnit = 16.0f;

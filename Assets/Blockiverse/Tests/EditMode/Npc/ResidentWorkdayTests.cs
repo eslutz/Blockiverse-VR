@@ -32,6 +32,7 @@ namespace Blockiverse.Tests.EditMode
         void Load(NpcSave save = null)
         {
             sim = new NpcSimulation(world, B.Default, sites, spawn, this, save);
+            CommuteTests.EnableDoorPassage(sim, world);
             sim.DutyChanged += (at, actor, reason, goal) =>
             {
                 if (actor != K.Nell) return;
@@ -152,6 +153,58 @@ namespace Blockiverse.Tests.EditMode
             }
             Assert.That(nell.action, Is.EqualTo(NpcAction.Sleep).Or.EqualTo(NpcAction.Rest));
             Assert.That(nell.Copy().workshop.completed, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void PlayersAtBothEntrancesKeepTheirSpaceAndAnEditedAisleDoesNotBecomeAStair()
+        {
+            Dawn(6401);
+            thresholds.Clear();
+            var approach = visitors;
+            // Each visitor stands astride the boundary between the two door
+            // cells. A reservation for just the floored head would miss a lane.
+            NpcPlayer Block(int z) => new($"guest{z}", Offset(camp, 0, 0, z), new Inventory(),
+                capsule: new PlayerCapsule(camp.X, camp.Y, camp.Z + z + .5f, PlayerCapsule.StandingHeight));
+            visitors = new[] { Block(-2), Block(4) };
+            var crate = Offset(camp, 0, 0, 1);
+            world.SetBlock(crate, B.StorageCrate);
+            for (int t = 0; t < 420; t += NpcSimulation.Period)
+            {
+                Advance();
+                foreach (var visitor in visitors)
+                    Assert.That(visitor.Capsule.Intersects(nell.Feet), Is.False, $"Walked through player at {t}");
+            }
+            Assert.That(nell.Copy().workshop.completed, Is.Zero);
+            Assert.That(thresholds, Is.Empty);
+            visitors = approach;
+            for (int t = 0; t < 1500 && !events.Contains("work"); t += NpcSimulation.Period)
+            {
+                Advance();
+                Assert.That(nell.Feet, Is.Not.EqualTo(Offset(crate, 0, 1, 0)), $"Climbed storage at {t}");
+            }
+            Assert.That(events, Does.Contain("work"));
+        }
+
+        [Test]
+        public void LamptenderWaitsOrFindsAnotherApproachWithoutReversingRepeatedly()
+        {
+            Dawn(42);
+            var worker = sim.Actors.Single(a => a.kind == K.Lamptender && sites.NearestTown(a.Home) == WorldSites.Shelter);
+            var blocked = Offset(camp, 3, 0, -3);
+            visitors = new[] { new NpcPlayer("observer", blocked, new Inventory()) };
+            var trace = new List<BlockPosition> { worker.Feet };
+            for (int t = 0; t < 480; t += NpcSimulation.Period)
+            {
+                Advance();
+                var p = worker.Feet;
+                if (p == trace[^1]) continue;
+                Assert.That(p, Is.Not.EqualTo(blocked));
+                if (trace.Count >= 3)
+                    Assert.That(trace[^2] == p && trace[^3] == trace[^1], Is.False,
+                        $"Lamptender reversed at {t} toward {p} on {worker.action}");
+                trace.Add(p);
+            }
+            Assert.That(worker.action, Is.Not.EqualTo(NpcAction.Walk));
         }
 
         [Test]

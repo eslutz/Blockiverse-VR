@@ -249,6 +249,7 @@ namespace Blockiverse.Networking
         {
             groundItems?.RemoveExpired(ResolveWorldTick());
             TickStations(ticks);
+            TickHeldLanterns(ticks);
         }
 
         public SurvivalCommandResult TrySubmitStationOpen(BlockPosition position, out bool requestSentToHost)
@@ -510,7 +511,9 @@ namespace Blockiverse.Networking
                         return result;
                     }
 
-                    ItemStack stack = expected.WithCount(count);
+                    // A held lantern can burn between the last snapshot and
+                    // arrival of this request. Transfer the authoritative charge.
+                    ItemStack stack = inventory.GetSlot(slot).WithCount(count);
                     bool deposited = commandKind == SurvivalCommandKind.StationDepositInput
                         ? station.TryDepositInput(stack)
                         : station.TryDepositFuel(stack);

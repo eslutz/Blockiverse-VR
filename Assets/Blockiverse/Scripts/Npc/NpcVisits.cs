@@ -207,8 +207,7 @@ namespace Blockiverse.Npc
         {
             if (depth == 0) yieldPath[0] = from;
             if (depth >= yieldPath.Length - 1 || (visit.Active && at == visit.At)) return false;
-            for (int i = 0; i < players.Count; i++)
-                if (players[i].Feet == at) return false;
+            if (reservedBodies.Contains(at)) return false;
             for (int i = 0; i <= depth; i++)
                 if (yieldPath[i] == at) return false;
             yieldPath[depth + 1] = at;
@@ -233,11 +232,14 @@ namespace Blockiverse.Npc
                         if (nav.Neighbor(at, (i + 4) % 6, motion, out var to) && !occupied.Contains(to) &&
                             (!visit.Active || to != visit.At))
                         {
-                            StepTo(actor, to, NpcAction.Walk, 12);
-                            return true;
+                            if (StepTo(actor, to, NpcAction.Walk, 12, yielding: true)) return true;
                         }
                     return false;
                 }
+                // Yielding follows the same door rules as walking. A guest in
+                // one leaf of a paired entrance can open its neighbour to
+                // let a group pass. Grazers still need an open route.
+                var passage = grazing ? nav : residentNav;
                 int dx = at.X - from.X, dz = at.Z - from.Z;
                 // Prefer an empty verge. The second pass can ask the next
                 // walker to yield, including around a bend on a narrow bridge.
@@ -246,13 +248,12 @@ namespace Blockiverse.Npc
                 {
                     int x = turn == 0 ? -dz : turn == 1 ? dz : dx;
                     int z = turn == 0 ? dx : turn == 1 ? -dx : dz;
-                    if (!nav.Step(at, x, z, out var side) || (visit.Active && side == visit.At)) continue;
+                    if (!passage.Step(at, x, z, out var side) || (visit.Active && side == visit.At)) continue;
                     // A guest who has arrived may shuffle along the table
                     // without losing sight of the host or leaving speech range.
                     if (seated && !AtTable(side, visit)) continue;
                     if (occupied.Contains(side) && (pass == 0 || !MakeRoom(at, side, visit, depth + 1))) continue;
-                    StepTo(actor, side, NpcAction.Walk, 24);
-                    return true;
+                    if (StepTo(actor, side, NpcAction.Walk, 24, yielding: true)) return true;
                 }
                 return false;
             }
@@ -297,11 +298,7 @@ namespace Blockiverse.Npc
                         step = blocked;
                         open = true;
                     }
-                    if (open)
-                    {
-                        StepTo(member, step, NpcAction.Guide, pace);
-                        return true;
-                    }
+                    if (open && StepTo(member, step, NpcAction.Guide, pace)) return true;
                     if (Move(member, RoadWaypoint(member.Feet, visit.At), NpcAction.Guide, pace)) return true;
                 }
                 member.action = NpcAction.Watch;

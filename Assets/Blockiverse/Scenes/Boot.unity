@@ -307,7 +307,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 10, y: 7.6, z: 0.01}
+  m_Size: {x: 10, y: 10, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &113880984
 MonoBehaviour:
@@ -328,7 +328,7 @@ MonoBehaviour:
   m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1000
-  m_WorldSpaceHeight: 760
+  m_WorldSpaceHeight: 1000
   m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
@@ -1823,7 +1823,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 10, y: 9.04, z: 0.01}
+  m_Size: {x: 10, y: 10, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &1178444610
 MonoBehaviour:
@@ -1844,7 +1844,7 @@ MonoBehaviour:
   m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1000
-  m_WorldSpaceHeight: 904
+  m_WorldSpaceHeight: 1000
   m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
@@ -2831,6 +2831,7 @@ GameObject:
   - component: {fileID: 1590357434}
   - component: {fileID: 1590357436}
   - component: {fileID: 1590357438}
+  - component: {fileID: 1590357439}
   m_Layer: 0
   m_Name: Blockiverse Sun
   m_TagString: Untagged
@@ -2848,14 +2849,14 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 0.9993024, g: 0.949414, b: 0.81968373, a: 1}
-  m_Intensity: 1.1489303
+  m_Color: {r: 0.42059314, g: 0.46329823, b: 0.55733556, a: 1}
+  m_Intensity: 0.26157615
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
-    m_Type: 1
+    m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 0.8
@@ -2911,7 +2912,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1590357433}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.6157043, y: -0.19942349, z: 0.16497746, w: 0.74425864}
+  m_LocalRotation: {x: 0.1511041, y: -0.25563255, z: 0.04048822, w: 0.9540337}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -2934,7 +2935,7 @@ MonoBehaviour:
   sunLight: {fileID: 1590357434}
   environmentSource: {fileID: 597296391}
   waterView: {fileID: 1712000008}
-  directionalShadows: 1
+  directionalShadows: 2
   daytimeShadowStrength: 0.8
   nighttimeShadowStrength: 0.45
   skyMaterial: {fileID: 2100000, guid: 83cdcfed6d3e944169185ddf2ee84342, type: 2}
@@ -2950,9 +2951,38 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d4c1b06c5557474d9423efdec259c87, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.WorldTimeClock
-  dayLengthSeconds: 1200
-  normalizedTime: 0.22
+  dayLengthSeconds: 1920
+  normalizedTime: 0.05
   timeScale: 1
+--- !u!114 &1590357439
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1590357433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1666664124
 GameObject:
   m_ObjectHideFlags: 0

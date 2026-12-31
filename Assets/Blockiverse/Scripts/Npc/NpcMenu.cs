@@ -52,6 +52,7 @@ namespace Blockiverse.Npc
             Add(Group.Talk, R.Talk);
             if (kind == NpcKind.Mara && s.Standing != Bond.Hostile) Add(Group.More, R.Rumor);
             if (!p.Done(spec.Quest)) Offer(R.Quest);
+            if (kind == NpcKind.Nell && p.AwardPending) Offer(R.Everlight);
             if (InVisit(kind, p, adult))
             {
                 if (!s.friendsOnly && s.Standing >= Bond.Friendly && (p.visit.Shared || p.visit.Host == kind))

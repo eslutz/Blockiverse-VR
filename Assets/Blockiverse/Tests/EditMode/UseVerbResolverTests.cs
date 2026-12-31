@@ -22,6 +22,37 @@ namespace Blockiverse.Tests.EditMode
         static NpcView Actor(NpcKind kind, byte flags = 0, byte light = 0) =>
             new(1, kind, default, NpcAction.Idle, 0, 0, 10, flags, light);
 
+        [Test]
+        public void PathSurfacesUseTriggerWhileGripStillMinesTheUnderlyingBlock()
+        {
+            var c = At(B.MeadowTurf, I.FlintSpade);
+            c.CanSurface = true;
+            Check(c, UseVerb.DirtPath, TakeVerb.Mine);
+            c.GroundState = BlockState.PathState(PathSurface.Dirt);
+            Check(c, UseVerb.RemovePath, TakeVerb.Mine);
+            c.Held = Holding(I.GravelPath);
+            Check(c, UseVerb.GravelPath, TakeVerb.Mine);
+            c.GroundState = BlockState.PathState(PathSurface.Gravel);
+            Check(c, UseVerb.None, TakeVerb.Mine, UseHint.CannotPlace);
+            c.Held = Holding(I.StonePath);
+            Check(c, UseVerb.StonePath, TakeVerb.Mine);
+            c.Held = Holding(I.FlintSpade);
+            c.CanSurface = false;
+            Check(c, UseVerb.None, TakeVerb.Mine, UseHint.CannotPlace);
+            Check(At(B.WorkPlank, I.FlintSpade), UseVerb.None, TakeVerb.Mine);
+        }
+
+        [Test]
+        public void HeldFoodDoesNotOpenAContainerOrFallThroughOnRefusal()
+        {
+            var c = At(B.Doorleaf, I.BerryCluster);
+            Check(c, UseVerb.Eat, TakeVerb.Mine);
+            c.NoBenefit = true;
+            Check(c, UseVerb.None, TakeVerb.Mine, UseHint.NoBenefit);
+            c.OverUi = true;
+            Check(c, UseVerb.Select, TakeVerb.None);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void InputOwnershipPrecedesToolsItemsAndTargets(bool creative)
@@ -113,7 +144,7 @@ namespace Blockiverse.Tests.EditMode
             var c = new UseContext { Actor = Actor(NpcKind.Nell), Held = Holding(I.FieldBandage) };
             Check(c, UseVerb.Visit, TakeVerb.None);
             c.Actor = Actor(NpcKind.Porter);
-            Check(c, UseVerb.Bandage, TakeVerb.None, UseHint.Working);
+            Check(c, UseVerb.Bandage, TakeVerb.None, UseHint.Idle);
             c.Actor = Actor(NpcKind.Siftfoot);
             Check(c, UseVerb.Identify, TakeVerb.None);
             c.Actor = Actor(NpcKind.Tuftback);
@@ -148,6 +179,40 @@ namespace Blockiverse.Tests.EditMode
                 c.OutsideReach = true;
                 Check(c, UseVerb.None, TakeVerb.None, UseHint.MoveCloser);
             }
+        }
+
+        [TestCase(NpcAction.Read, UseHint.Reading)]
+        [TestCase(NpcAction.Eat, UseHint.Eating)]
+        [TestCase(NpcAction.Fish, UseHint.Fishing)]
+        [TestCase(NpcAction.Sweep, UseHint.Sweeping)]
+        [TestCase(NpcAction.Wave, UseHint.Waving)]
+        [TestCase(NpcAction.Idle, UseHint.Idle)]
+        [TestCase(NpcAction.Sleep, UseHint.Sleeping)]
+        [TestCase(NpcAction.Sit, UseHint.Sitting)]
+        [TestCase(NpcAction.Rest, UseHint.Resting)]
+        [TestCase(NpcAction.Walk, UseHint.Walking)]
+        [TestCase(NpcAction.Carry, UseHint.Carrying)]
+        [TestCase(NpcAction.Work, UseHint.Working)]
+        [TestCase(NpcAction.Talk, UseHint.Speaking)]
+        public void WorkerRoleCannotReplaceCurrentActivity(NpcAction action, UseHint hint)
+        {
+            var c = new UseContext
+            {
+                Actor = new NpcView(1, NpcKind.Lamptender, default, action, 0, 0, 10, 0)
+            };
+            Check(c, UseVerb.None, TakeVerb.None, hint);
+            c.Held = Holding(I.BerryCluster);
+            UseVerbResolver.Resolve(c);
+            Assert.That(UseVerbResolver.Activity(c.Actor.Value), Is.EqualTo(hint));
+        }
+
+        [Test]
+        public void TalkDoesNotHideANamedResidentsSleepState()
+        {
+            var context = new UseContext { Actor = new NpcView(1, NpcKind.Nell, default, NpcAction.Sleep, 0, 0, 10, 0) };
+            Check(context, UseVerb.Visit, TakeVerb.None, UseHint.Sleeping);
+            context.Actor = new NpcView(1, NpcKind.Nell, default, NpcAction.Idle, 0, 0, 10, 0);
+            Check(context, UseVerb.Visit, TakeVerb.None);
         }
 
         [Test]
@@ -212,7 +277,8 @@ namespace Blockiverse.Tests.EditMode
             var got = UseVerbResolver.Resolve(context);
             Assert.That((got.Trigger, got.Grip, got.Hint), Is.EqualTo((trigger, grip, reason)),
                 $"Block {context.Block}, item {context.Held.ItemId}, actor {context.Actor?.Kind}");
-            Assert.That(got.HasGhost, Is.EqualTo(trigger is UseVerb.Place or UseVerb.Pour));
+            Assert.That(got.HasGhost, Is.EqualTo(trigger is UseVerb.Place or UseVerb.Pour or
+                UseVerb.DirtPath or UseVerb.GravelPath or UseVerb.StonePath or UseVerb.RemovePath));
         }
     }
 }

@@ -1679,6 +1679,21 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(ray, Is.Not.Null);
             Assert.That(ray.lineType, Is.EqualTo(XRRayInteractor.LineType.ProjectileCurve));
+            Assert.That(ray.velocity, Is.EqualTo(BlockiverseRayDefaults.TeleportSpeed));
+            Assert.That(ray.acceleration, Is.EqualTo(BlockiverseRayDefaults.TeleportAcceleration));
+            Assert.That(ray.sampleFrequency, Is.EqualTo(BlockiverseRayDefaults.TeleportSamples));
+            var arc = ray.GetComponent<XRInteractorLineVisual>();
+            Assert.That(arc.treatSelectionAsValidState || arc.stopLineAtSelection, Is.False);
+            var blocked = arc.blockedReticle;
+            Assert.That(blocked, Is.Not.Null);
+            Assert.That(blocked.GetComponent<Collider>(), Is.Null);
+            Assert.That(blocked.transform.parent, Is.EqualTo(ray.transform));
+            Assert.That(blocked.activeSelf, Is.False);
+            var cross = blocked.GetComponent<LineRenderer>();
+            Assert.That(cross.positionCount, Is.EqualTo(5));
+            Assert.That(cross.useWorldSpace || cross.loop, Is.False);
+            Assert.That(cross.GetPosition(0), Is.EqualTo(-cross.GetPosition(1)));
+            Assert.That(cross.GetPosition(3), Is.EqualTo(-cross.GetPosition(4)));
             Assert.That(ray.selectActionTrigger, Is.EqualTo(XRBaseInputInteractor.InputTriggerType.State));
             Assert.That(ray.keepSelectedTargetValid, Is.False);
             var marker = ray.GetComponent<XRInteractorLineVisual>().reticle;

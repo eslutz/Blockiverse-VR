@@ -67,18 +67,53 @@ namespace Blockiverse.Gameplay
                 head = headTransform;
         }
 
+        // Submit the actual ribbon layout once when the world acquires its camera. Creating
+        // a material alone leaves the XR pipeline cold until the first visible strike.
+        // The additive pass writes no depth and zero RGB at zero opacity. Never fire the
+        // gameplay cue, start the flash timer or leave a renderer enabled for this draw.
+        public void PrepareForViewer()
+        {
+            if (mesh != null || head == null || !head.TryGetComponent(out Camera camera) ||
+                !camera.isActiveAndEnabled || !TryPrepareResources())
+                return;
+
+            vertexCount = indexCount = 0;
+            AppendImpactGlow(.008f);
+            UploadGeometry();
+            propertyBlock ??= new MaterialPropertyBlock();
+            propertyBlock.SetFloat(OpacityId, 0f);
+            var draw = new RenderParams(material)
+            {
+                camera = camera,
+                layer = gameObject.layer,
+                matProps = propertyBlock,
+                shadowCastingMode = ShadowCastingMode.Off,
+                receiveShadows = false,
+                lightProbeUsage = LightProbeUsage.Off,
+                reflectionProbeUsage = ReflectionProbeUsage.Off
+            };
+            var center = head.position + head.forward * Mathf.Max(1f, camera.nearClipPlane + .1f);
+            Graphics.RenderMesh(draw, mesh, 0, Matrix4x4.TRS(center, head.rotation, Vector3.one));
+        }
+
+        bool TryPrepareResources()
+        {
+            // The generated rig serializes the reference. Tests can run without a rig.
+            if (boltShader == null)
+                boltShader = Shader.Find(ShaderName);
+            if (boltShader == null)
+                return false;
+            EnsureResources();
+            return true;
+        }
+
         // Builds and shows a bolt whose foot sits exactly on `footPosition`. `seed` makes the shape
         // reproducible for a given strike; `distance` widens the ribbon so a far bolt still covers
         // enough pixels to survive rasterisation.
         public void Strike(Vector3 footPosition, int seed, float distance, bool reducedParticles)
         {
-            // The generated rig serializes the reference for the player build.
-            // Editor tests can construct the view without a bootstrapped rig.
-            if (boltShader == null)
-                boltShader = Shader.Find(ShaderName);
-            if (boltShader == null)
+            if (!TryPrepareResources())
                 return;
-            EnsureResources();
 
             transform.position = footPosition;
 
@@ -104,17 +139,21 @@ namespace Blockiverse.Gameplay
             }
 
             AppendImpactGlow(reducedParticles ? ImpactGlowRadiusBlocks * 0.5f : ImpactGlowRadiusBlocks);
-
-            mesh.Clear();
-            mesh.SetVertices(vertices, 0, vertexCount);
-            mesh.SetUVs(0, uvs, 0, vertexCount);
-            mesh.SetIndices(indices, 0, indexCount, MeshTopology.Triangles, 0);
-            mesh.RecalculateBounds();
+            UploadGeometry();
 
             elapsed = 0.0f;
             FaceHead();
             meshRenderer.enabled = true;
             ApplyFade();
+        }
+
+        void UploadGeometry()
+        {
+            mesh.Clear();
+            mesh.SetVertices(vertices, 0, vertexCount);
+            mesh.SetUVs(0, uvs, 0, vertexCount);
+            mesh.SetIndices(indices, 0, indexCount, MeshTopology.Triangles, 0);
+            mesh.RecalculateBounds();
         }
 
         public void CancelStrike()

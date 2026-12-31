@@ -49,11 +49,11 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(coach.Showing, Is.EqualTo(Lesson.Turn));
             coach.Did(Lesson.Turn);
             Tick();
-            Assert.That(coach.Showing, Is.EqualTo(Lesson.Take));
-            Assert.That(coach.Target, Is.EqualTo(Role.Left));
+            Assert.That(coach.Showing, Is.Null, "The live grip verb is already on the target.");
+            Assert.That(coach.Target, Is.Null);
             context.Panel = true;
             Tick(40);
-            Assert.That(coach.Showing, Is.EqualTo(Lesson.Menu));
+            Assert.That(coach.Showing, Is.Null, "Panels own their dismissal controls.");
             Assert.That(coach.Target, Is.Null);
             coach.Did(Lesson.Menu);
             context.Panel = false;
@@ -65,8 +65,8 @@ namespace Blockiverse.Tests.EditMode
             InteractionLearning.Complete(Lesson.Take);
             context.Use = Role.Right;
             Tick();
-            Assert.That(coach.Showing, Is.EqualTo(Lesson.Use));
-            Assert.That(coach.Target, Is.EqualTo(Role.Right));
+            Assert.That(coach.Showing, Is.Null, "The live trigger verb is already on the target.");
+            Assert.That(coach.Target, Is.Null);
             coach.Did(Lesson.Use);
             coach.Collected = context.BeltChoice = true;
             Tick();

@@ -7,7 +7,9 @@ namespace Blockiverse.VR
     [DisallowMultipleComponent]
     public sealed class BlockiverseFoveatedRenderingController : MonoBehaviour
     {
-        public const float DefaultFoveatedRenderingLevel = 0.66f;
+        // Prefer the provider's low fixed tier. Foveation bands cannot
+        // be blended by the scene shader. Keep dynamic resolution independent.
+        public const float DefaultFoveatedRenderingLevel = 0.33f;
         const float RetryIntervalSeconds = 0.5f;
 
         [SerializeField, Range(0.0f, 1.0f)] float foveatedRenderingLevel = DefaultFoveatedRenderingLevel;

@@ -212,7 +212,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ulong id = guest.LocalClientId;
             var owner = GetPlayerObject(guest.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
             var copy = GetPlayerObject(host.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
-            var origin = CreateTrackingSource("Guest tracking", new Vector3(12, 11, 12), Quaternion.identity);
+            var origin = CreateTrackingSource("Guest tracking", new Vector3(12, settings.GroundHeight, 12), Quaternion.identity);
             try
             {
                 var offset = new GameObject("Camera Offset").transform;
@@ -231,7 +231,21 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 client.LocalInventory.SetSlot(0, logs);
                 bool Answered(SurvivalCommandResult request) => !client.LastCommandResult.PendingHostValidation &&
                     client.LastCommandResult.RequestId == request.RequestId;
-                var drop = client.TrySubmitDropOne(0, out bool sent);
+                // Equal stack contents do not confer the host revision. A stale guest
+                // must receive a correction before acting on freshly supplied stock.
+                var received = client.Diagnostics.ReceivedInventorySnapshotCount;
+                var stale = client.TrySubmitDropOne(0, out bool sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => Answered(stale) && client.Diagnostics.ReceivedInventorySnapshotCount > received,
+                    "Host did not refresh the stale revision.");
+                // Give a duplicate time to arrive before counting.
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(client.Diagnostics.ReceivedInventorySnapshotCount, Is.EqualTo(received + 1),
+                    "One stale command needs one correction.");
+                Assert.That(client.LastCommandResult.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InvalidTransfer));
+                Assert.That(inventory.GetSlot(0), Is.EqualTo(logs));
+                Assert.That(server.GroundItems.Count, Is.Zero);
+                var drop = client.TrySubmitDropOne(0, out sent);
                 Assert.That(sent, Is.True);
                 yield return WaitFor(() => Answered(drop), "Initial drop unanswered.");
                 Assert.That(client.LastCommandResult.Accepted, Is.True, client.LastCommandResult.FailureReason.ToString());
@@ -296,9 +310,18 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             ulong guestId = guest.LocalClientId;
             Inventory authority = hostSurvival.GetInventory(guestId);
+            IEnumerator PublishHostMutation()
+            {
+                int before = guestSurvival.Diagnostics.ReceivedInventorySnapshotCount;
+                PublishInventory(hostSurvival, guestId);
+                yield return WaitFor(() => guestSurvival.Diagnostics.ReceivedInventorySnapshotCount > before,
+                    "The authoritative inventory mutation was not received.");
+            }
             authority.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+            yield return PublishHostMutation();
             // Deliberately give the guest a different item. Only its slot and hand may reach the host.
             guestSurvival.LocalInventory.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodAxe));
+            guestSurvival.SetHandFocus(true);
             guestSurvival.SetSelectedHotbarSlot(2);
             guestSurvival.SetLocalToolHand(left: true, tracked: true, creativeSelection: BlockRegistry.LumenLamp);
 
@@ -314,16 +337,16 @@ namespace Blockiverse.Tests.Networking.PlayMode
             var remote = GetPlayerObject(observer.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
             yield return WaitFor(() => observer.HasInitialClientState,
                 "Observer did not finish joining the host.", WorldReadyTimeoutSeconds);
-            yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_pickaxe") != null,
+            yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip Left/flint_pickaxe") != null,
                 "Late joiner did not see the already equipped tool.", 15f);
             Assert.That(remote.EquippedToolIsLeft, Is.True);
-            Transform grip = remote.transform.Find("Equipped Tool Grip");
+            Transform grip = remote.transform.Find("Equipped Tool Grip Left");
             Assert.That(IsClose(grip.position, remote.LeftHandAnchor.position), Is.True);
             Assert.That(grip.GetChild(0).localPosition, Is.EqualTo(Vector3.zero));
             Assert.That(Vector3.Dot(grip.GetChild(0).up, remote.LeftHandAnchor.forward), Is.GreaterThan(.999f));
             Assert.That(grip.GetChild(0).localScale, Is.EqualTo(Vector3.one));
             var ownerRig = GetPlayerObject(guest.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
-            Assert.That(ownerRig.transform.Find("Equipped Tool Grip"), Is.Null,
+            Assert.That(ownerRig.transform.Find("Equipped Tool Grip Left"), Is.Null,
                 "The owner's spawned mirror must not duplicate its first-person tool.");
 
             authority.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.Glowwick));
@@ -335,17 +358,34 @@ namespace Blockiverse.Tests.Networking.PlayMode
             authority.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
             yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Returning to the tool failed.");
             authority.SetSlot(4, ItemRegistry.Default.CreateItemStack(ItemId.FlintSpade));
-            guestSurvival.SetSelectedHotbarSlot(4);
-            guestSurvival.SetLocalToolHand(left: false, tracked: true);
+            yield return PublishHostMutation();
+            guestSurvival.EquipHand(false, 4);
+            guestSurvival.SetLocalToolHand(left: false, tracked: true, otherTracked: true);
+            var leftGrip = grip;
+            yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip Right/flint_spade") != null &&
+                remote.OtherToolId == "flint_pickaxe", "The observer must receive both distinct tools.");
+            Assert.That(leftGrip.Find("flint_pickaxe").gameObject.activeInHierarchy, Is.True);
+            grip = remote.transform.Find("Equipped Tool Grip Right");
             yield return WaitFor(() => !remote.EquippedToolIsLeft && grip.Find("flint_spade") != null,
                 "Slot/hand switch was not presented.");
             Assert.That(IsClose(grip.position, remote.RightHandAnchor.position), Is.True);
             Assert.That(Vector3.Dot(grip.Find("flint_spade").up, remote.RightHandAnchor.forward), Is.GreaterThan(.999f));
             Assert.That(grip.childCount, Is.EqualTo(1));
 
+            authority.SwapSlots(2, 4);
+            yield return PublishHostMutation();
+            Assert.That(guestSurvival.HandSlot(true), Is.EqualTo(4));
+            Assert.That(guestSurvival.HandSlot(false), Is.EqualTo(2));
+            Assert.That(guestSurvival.HandTool(true), Is.EqualTo("flint_pickaxe"));
+            authority.SwapSlots(2, 4);
+            yield return PublishHostMutation();
+            Assert.That(guestSurvival.HandSlot(true), Is.EqualTo(2));
+            Assert.That(guestSurvival.HandSlot(false), Is.EqualTo(4));
+
             // The network-only scene starts without the local VR catalog. Joining before
             // the presentation is ready must not leave the observer empty-handed.
             authority.SetSlot(4, ItemRegistry.Default.CreateItemStack(ItemId.FieldBandage));
+            yield return PublishHostMutation();
             yield return WaitFor(() => remote.EquippedToolId == ItemId.FieldBandage.Value,
                 "The guest's bandage selection did not reach the observer.");
             yield return null;
@@ -359,10 +399,14 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "Late artwork did not restore presentation of the current item.", 3f);
                 Transform item = grip.Find(ItemId.FieldBandage.Value);
                 Quaternion rightPose = item.localRotation;
-                guestSurvival.SetLocalToolHand(left: true, tracked: true);
-                yield return WaitFor(() => remote.EquippedToolIsLeft && IsClose(grip.position, remote.LeftHandAnchor.position),
-                    "The item did not follow the player's other hand.");
-                Assert.That(grip.Find(ItemId.FieldBandage.Value), Is.SameAs(item));
+                guestSurvival.EquipHand(true, 4);
+                guestSurvival.SetLocalToolHand(left: true, tracked: true, otherTracked: true);
+                var rightGrip = grip;
+                grip = leftGrip;
+                yield return WaitFor(() => remote.EquippedToolIsLeft && grip.Find(ItemId.FieldBandage.Value) != null &&
+                    rightGrip.childCount == 0 && IsClose(grip.position, remote.LeftHandAnchor.position),
+                    "Transferring the slot must release its old grip.");
+                item = grip.Find(ItemId.FieldBandage.Value);
                 Assert.That(Quaternion.Angle(rightPose, item.localRotation), Is.GreaterThan(40f),
                     "The grip pose is handed even if the item did not change.");
                 Assert.That(grip.childCount, Is.EqualTo(1));
@@ -377,8 +421,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
 
             authority.ClearSlot(4); // The same mutation made on consuming the last item.
+            yield return PublishHostMutation();
             yield return WaitFor(() => remote.EquippedToolId == null && grip.childCount == 0,
                 "A broken or removed tool remained equipped.");
+            guestSurvival.SetHandFocus(true);
             guestSurvival.SetSelectedHotbarSlot(2);
             yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Re-selection failed.");
             var retainedTool = grip.Find("flint_pickaxe");
@@ -417,7 +463,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                                      o => o.IsPlayerObject && o.OwnerClientId == rejoinedId),
                 "Observer did not receive the reconnected player's avatar.");
             var rejoined = GetPlayerObject(observer.NetworkManager, rejoinedId).GetComponent<BlockiverseNetworkAvatarRig>();
-            yield return WaitFor(() => rejoined.transform.Find("Equipped Tool Grip/flint_pickaxe") != null,
+            yield return WaitFor(() => rejoined.transform.Find("Equipped Tool Grip Left/flint_pickaxe") != null,
                 "The reconnected guest did not re-publish its selection against the restored host inventory.");
         }
 
@@ -468,6 +514,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "Player did not finish joining the server-only session.", WorldReadyTimeoutSeconds);
                 ulong playerId = player.LocalClientId;
                 authority.GetInventory(playerId).SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe));
+                PublishInventory(authority, playerId);
+                yield return WaitFor(() => local.LocalInventory.GetSlot(1).ItemId == ItemId.FlintAxe,
+                    "The server did not publish the held slot.");
                 local.SetSelectedHotbarSlot(1);
                 local.SetLocalToolHand(left: false, tracked: true);
                 var serverRig = GetPlayerObject(server.NetworkManager, playerId).GetComponent<BlockiverseNetworkAvatarRig>();
@@ -492,10 +541,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 proofSource.Complete(42, "fixture-proof");
                 yield return WaitFor(() => observer.HasInitialClientState,
                     "Observer did not finish joining the server-only session.", WorldReadyTimeoutSeconds);
-                yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_spade") != null,
+                yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip Right/flint_spade") != null,
                     "The observer did not render the dedicated server's equipped state.", 15f);
                 Assert.That(serverRequestedVisual, Is.False, "Only rendered client copies may request a presentation component.");
-                Assert.That(serverRig.transform.Find("Equipped Tool Grip"), Is.Null);
+                Assert.That(serverRig.transform.Find("Equipped Tool Grip Right"), Is.Null);
                 Assert.That(serverRig.ShadowBodyRoot, Is.Null, "A server-only player built a shadow body.");
                 Assert.That(serverRig.IsUsingFallbackProxy, Is.False);
                 Assert.That(serverRig.FallbackRenderersVisible, Is.False);
@@ -855,6 +904,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
             CreativeWorldManager worldManager = CreateCreativeWorldManager("Host Save World");
+            // This test waits for the playable view. Give the host renderer its real
+            // Update loop to finish the deferred initial meshes after spawn.
+            worldManager.gameObject.SetActive(true);
             MultiplayerChunkAuthoritySync hostChunkSync = ConfigureChunkSync(hostSession, worldManager);
             MultiplayerSurvivalSync hostSurvivalSync = ConfigureSurvivalSync(hostSession, hostChunkSync, worldManager);
             MultiplayerWorldPersistence persistence = ConfigurePersistence(hostSession, worldManager, savePath);
@@ -1034,6 +1086,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ushort port = NextPort();
             var testConfig = CreateTestNetworkConfig(port);
 
+            persistence.NewWorldOptions = new WorldCreationOptions(StartingBiome.Wetland, StartingTime.Sunset, false, false);
+
             // Model a lobby that has been open longer than one save interval.
             var stamp = typeof(MultiplayerWorldPersistence).GetField("lastAutoSaveTime",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
@@ -1053,7 +1107,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(worldManager.World.Bounds.Depth, Is.EqualTo(384));
             Assert.That(worldManager.World.Seed, Is.EqualTo(6401));
             Assert.That(worldManager.GameMode, Is.EqualTo(WorldGameMode.Survival));
-            Assert.That(survivalSync.LocalInventory.GetSlot(0).IsEmpty, Is.True);
+            Assert.That(survivalSync.LocalInventory.GetSlot(0), Is.EqualTo(ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade)));
+            Assert.That(survivalSync.LocalInventory.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.Glowwick, 1)));
+            Assert.That(survivalSync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.Zero);
+            Assert.That(worldManager.World.StarterRecipients, Does.Contain("local_player"));
+            Assert.That(worldManager.World.CreationOptions.Packed, Is.EqualTo(persistence.NewWorldOptions.Packed));
             Assert.That(survivalSync.SharedCrateInventory.GetSlot(0).IsEmpty, Is.True);
             Assert.That(survivalSync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
 
@@ -3184,7 +3242,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Host did not lock the selected recipe.");
 
             Assert.That(CraftingRecipeBook.Default.TryGetByOutput(ItemId.FiredBrick, out var brick), Is.True);
-            clientSurvivalSync.RecipePin.Pin(ItemId.FiredBrick, RecipePinSource.SmeltingStation);
+            clientSurvivalSync.RecipePin.Pin(ItemId.FiredBrick);
             yield return WaitFor(() => clientSurvivalSync.RecipeContext(brick).Model?.IsActive == true &&
                 clientSurvivalSync.PendingCommandRequestCount == 0, "Guest missed the active batch.");
             clientSurvivalSync.CloseStation(kilnPosition);
@@ -3212,7 +3270,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 6 &&
                       clientInventoryOnHost.CountOf(ItemId.FiredBrick) == 1 &&
                       clientSurvivalSync.LocalInventory.CountOf(ItemId.FiredBrick) == 1 &&
-                      !clientSurvivalSync.RecipePin.HasPin,
+                      clientSurvivalSync.RecipePin.Contains(ItemId.FiredBrick),
                 "Station collect did not deliver the output to the client inventory.");
 
             Assert.That(hostStation.Output.IsEmpty, Is.True);
@@ -3356,13 +3414,17 @@ namespace Blockiverse.Tests.Networking.PlayMode
             // and another full flask of the same kind.
             const int drinkSlot = 7;
             ItemStack drink = new(ItemId.CleanWaterFlask, 1);
-            foreach (Inventory inv in new[] { clientInventoryOnHost, clientSurvivalSync.LocalInventory })
-            {
-                inv.ClearSlot(1);
-                inv.SetSlot(3, drink);
-                inv.SetSlot(drinkSlot, drink);
-            }
+            const int foodSlot = 5;
+            clientInventoryOnHost.ClearSlot(1);
+            clientInventoryOnHost.SetSlot(3, drink);
+            clientInventoryOnHost.SetSlot(drinkSlot, drink);
+            clientInventoryOnHost.SetSlot(foodSlot, new ItemStack(ItemId.BerryCluster, 1));
+            PublishInventory(hostSurvivalSync, clientId);
+            yield return WaitFor(() => clientSurvivalSync.LocalInventory.GetSlot(drinkSlot) == drink,
+                "The guest did not receive the host's two flasks.");
             consumed = ItemStack.Empty;
+            clientSurvivalSync.SetHandFocus(false);
+            clientSurvivalSync.EquipHand(true, foodSlot);
             clientSurvivalSync.SetSelectedHotbarSlot(drinkSlot);
             SurvivalCommandResult sip = clientSurvivalSync.TrySubmitUseConsumable(out bool sipSent);
             Assert.That(sipSent, Is.True);
@@ -3375,7 +3437,22 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(inv.GetSlot(drinkSlot), Is.EqualTo(new ItemStack(ItemId.WaterFlask, 1)));
                 Assert.That(inv.GetSlot(1).IsEmpty, Is.True);
                 Assert.That(inv.GetSlot(3), Is.EqualTo(drink));
+                Assert.That(inv.RightSlot, Is.EqualTo(drinkSlot));
+                Assert.That(inv.LeftSlot, Is.EqualTo(foodSlot));
             }
+
+            // Food in the non-pointing hand can finish without switching focus or spending the flask.
+            consumed = ItemStack.Empty;
+            var bite = clientSurvivalSync.TrySubmitUseConsumable(out bool biteSent, clientSurvivalSync.HandSlot(true));
+            Assert.That(biteSent, Is.True);
+            yield return WaitFor(() => !clientSurvivalSync.IsAwaitingHost(bite.RequestId) &&
+                consumed.ItemId == ItemId.BerryCluster && clientSurvivalSync.LocalInventory.GetSlot(foodSlot).IsEmpty,
+                "The offhand food was not confirmed.");
+            Assert.That(clientSurvivalSync.FocusedSlot, Is.EqualTo(drinkSlot));
+            Assert.That(clientSurvivalSync.EquippedItem.ItemId, Is.EqualTo(ItemId.WaterFlask));
+            Assert.That(clientInventoryOnHost.LeftSlot, Is.EqualTo(foodSlot));
+            Assert.That(clientInventoryOnHost.GetSlot(foodSlot).IsEmpty, Is.True);
+            Assert.That(clientInventoryOnHost.GetSlot(3), Is.EqualTo(drink));
         }
 
         [UnityTest]
@@ -3459,6 +3536,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedPlantCount, Is.EqualTo(1));
 
             // Fill: empty_bucket + freshwater source -> freshwater_bucket, source removed (Â§631).
+            yield return WaitFor(() => clientSurvivalSync.LocalInventory.GetSlot(1).Count == 1 &&
+                clientSurvivalSync.LocalInventory.GetSlot(4).ItemId == ItemId.EmptyBucket,
+                "The guest did not receive the planted seed and bucket.");
+            clientSurvivalSync.SetHandFocus(true);
+            clientSurvivalSync.EquipHand(true, 4);
             clientSurvivalSync.TrySubmitFillBucket(waterPosition, out bool fillSent, equippedSlotIndex: 4);
             Assert.That(fillSent, Is.True);
             yield return WaitFor(
@@ -3468,6 +3550,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       clientSurvivalSync.LocalInventory.GetSlot(4).ItemId == ItemId.FreshwaterBucket,
                 "FillBucket did not scoop the source and mirror the filled bucket.");
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedBucketCount, Is.EqualTo(1));
+            Assert.That(clientInventoryOnHost.LeftSlot, Is.EqualTo(4));
+            Assert.That(clientSurvivalSync.FocusedSlot, Is.EqualTo(4));
 
             // Pour: freshwater_bucket -> freshwater source block, bucket returned empty (Â§631/Â§731).
             SurvivalCommandResult pourBucket = clientSurvivalSync.TrySubmitPourBucket(pourPosition, out bool pourSent, equippedSlotIndex: 4);
@@ -3487,6 +3571,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       clientSurvivalSync.LocalInventory.GetSlot(4).ItemId == ItemId.EmptyBucket,
                 "PourBucket did not place the source and return an empty bucket.");
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedBucketCount, Is.EqualTo(2));
+            Assert.That(clientInventoryOnHost.LeftSlot, Is.EqualTo(4));
+            Assert.That(clientSurvivalSync.EquippedItem.ItemId, Is.EqualTo(ItemId.EmptyBucket));
 
             // Repair requires standing at a Mend Bench (Â§10.7). The client's avatar is spawned, so
             // the host resolves its position and validates the claim against the world â€” place a
@@ -3555,7 +3641,15 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "Client did not introduce its persistent player identity.");
 
                 ulong firstClientId = clientChunkSync.CurrentBoundary.LocalClientId;
-                hostSurvivalSync.GetInventory(firstClientId).SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 7));
+                yield return WaitFor(() => clientSurvivalSync.HasHostInventorySnapshotForSession,
+                    "Missing initial guest inventory.");
+                clientSurvivalSync.EquipHand(false, 0);
+                clientSurvivalSync.EquipHand(true, 1);
+                var guestBag = hostSurvivalSync.GetInventory(firstClientId);
+                yield return WaitFor(() => guestBag.LeftSlot == 1 && guestBag.RightSlot == 0,
+                    "Host did not receive both equipped slots before disconnect.");
+                guestBag.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 7));
+                guestBag.SetSlot(1, new ItemStack(ItemId.BerryCluster, 2));
 
                 clientSession.StopSession();
                 yield return WaitFor(
@@ -3564,7 +3658,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
                           hostSession.NetworkManager.ConnectedClientsIds.Count == 1,
                     "Client did not disconnect while host stayed alive.");
 
-                Assert.That(hostSurvivalSync.BuildPersistedPlayerInventories(), Has.Count.EqualTo(1));
+                var persisted = hostSurvivalSync.BuildPersistedPlayerInventories();
+                Assert.That(persisted, Has.Count.EqualTo(1));
+                Assert.That(persisted[0].Inventory.LeftSlot, Is.EqualTo(1));
+                Assert.That(persisted[0].Inventory.RightSlot, Is.Zero);
+                Assert.That(clientSurvivalSync.LocalInventory.HasHandSelection, Is.False);
+                Assert.That(clientSurvivalSync.HandItem(true), Is.Null);
+                Assert.That(clientSurvivalSync.HandItem(false), Is.Null);
 
                 int snapshotsBeforeReconnect = clientSurvivalSync.Diagnostics.ReceivedInventorySnapshotCount;
                 Assert.That(clientSession.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
@@ -3579,6 +3679,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "Reconnected client did not reclaim its stashed inventory.");
 
                 ulong reconnectedClientId = clientChunkSync.CurrentBoundary.LocalClientId;
+                Assert.That(clientSurvivalSync.HandSlot(true), Is.EqualTo(1));
+                Assert.That(clientSurvivalSync.HandSlot(false), Is.Zero);
+                Assert.That(clientSurvivalSync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                Assert.That(clientSurvivalSync.LocalInventory.CountOf(ItemId.ReedwoodSpade), Is.Zero);
+                Assert.That(clientSurvivalSync.LocalInventory.CountOf(ItemId.Glowwick), Is.Zero);
                 Assert.That(
                     hostSurvivalSync.GetInventory(reconnectedClientId).GetSlot(0),
                     Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 7)));
@@ -4956,9 +5061,14 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
         // Connecting, receiving both snapshots and finishing the initial view are separate.
         // Two clients in this process can both be building meshes on the same main thread.
-        static IEnumerator WaitForMultiplayerHud(BlockiverseMenuController menu) =>
-            WaitFor(() => menu.IsActiveScreen(MenuActions.GameplayHudScreen),
-                "World loading did not reach the gameplay HUD.", 2 * WorldReadyTimeoutSeconds);
+        static IEnumerator WaitForMultiplayerHud(BlockiverseMenuController menu)
+        {
+            float timeout = Time.realtimeSinceStartup + 2 * WorldReadyTimeoutSeconds;
+            while (!menu.IsActiveScreen(MenuActions.GameplayHudScreen) && Time.realtimeSinceStartup < timeout)
+                yield return null;
+            Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True,
+                $"World loading did not reach the gameplay HUD. Active screen {menu.Router.ActiveScreen.ScreenId}.");
+        }
 
         static IEnumerator WaitFor(Func<bool> condition, string failureMessage, float timeoutSeconds = 5.0f)
         {

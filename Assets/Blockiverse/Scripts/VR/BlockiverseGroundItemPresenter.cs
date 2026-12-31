@@ -4,25 +4,47 @@ using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace Blockiverse.VR
 {
     [DisallowMultipleComponent]
     public sealed class BlockiverseGroundItemPresenter : MonoBehaviour
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+        , IReviewGroundItemPresentation
+#endif
     {
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+        public IReadOnlyList<GroundItemView> ReviewDrops { get; set; }
+        public int AwakeDropBodies
+        {
+            get
+            {
+                int count = 0;
+                foreach (var view in active.Values)
+                    if (view.AwakeBody) ++count;
+                return count;
+            }
+        }
+#endif
         // No colliders, physics bodies, per-item Updates, or UI canvases in the voxel ray mask.
         const int MaxVisible = 24;
         const float DrawDistance = 10f;
         const float GripRadius = 0.19f;
         internal const float AimRadius = 0.115f;
-        readonly List<SpriteRenderer> pool = new();
+        readonly ObjectPool<Model> pool = new(() => new Model(), null, view => view.Hide(),
+            view => view.Dispose(), defaultCapacity: MaxVisible, maxSize: MaxVisible);
+        readonly Dictionary<long, Model> active = new(MaxVisible);
+        readonly HashSet<long> chosen = new();
+        readonly List<long> retired = new(MaxVisible);
         readonly int[] indices = new int[MaxVisible];
         readonly float[] distances = new float[MaxVisible];
         BlockiverseItemIconLibrary icons;
-        int visibleCount;
+        long newest;
+        bool initialized;
 
         public static GroundItemView FindTarget(IReadOnlyList<GroundItemView> items, Vector3 head,
-            Vector3 hand, Ray ray, float obstruction, bool directOnly)
+            Vector3 hand, Ray ray, float obstruction, bool directOnly, BlockiverseGroundItemPresenter presenter = null)
         {
             GroundItemView target = default;
             float closest = float.PositiveInfinity;
@@ -32,6 +54,13 @@ namespace Blockiverse.VR
                 if ((item.Position - head).sqrMagnitude > MultiplayerSurvivalSync.PickupRadius * MultiplayerSurvivalSync.PickupRadius)
                     continue;
 
+                // Reach and line-of-sight are independently validated at the
+                // settled point by the host. Aim at the model during its fall.
+                if (presenter != null)
+                {
+                    if (!presenter.active.TryGetValue(item.Id, out var view) || view.Root == null) continue;
+                    item = new GroundItemView(item.Id, item.ItemId, view.DisplayPosition);
+                }
                 float handDistance = (item.Position - hand).sqrMagnitude;
                 if (handDistance <= GripRadius * GripRadius)
                 {
@@ -58,8 +87,11 @@ namespace Blockiverse.VR
 
         public void ShowNearby(IReadOnlyList<GroundItemView> items, Transform head, long target, long other = 0)
         {
-            if (!isActiveAndEnabled || items == null || items.Count == 0 || head == null ||
-                !BlockiverseRuntimeState.AllowWorldInput || (icons == null && !TryGetComponent(out icons)))
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+            if (ReviewDrops != null) items = ReviewDrops;
+#endif
+            if (!isActiveAndEnabled || items == null || head == null ||
+                !BlockiverseRuntimeState.WorldRunning || (icons == null && !TryGetComponent(out icons)))
             {
                 Hide();
                 return;
@@ -92,44 +124,271 @@ namespace Blockiverse.VR
                 count = Mathf.Min(count + 1, MaxVisible);
             }
 
-            int used = 0;
-            for (int n = 0; n < count; n++)
+            chosen.Clear();
+            for (int n = 0; n < count; ++n) chosen.Add(items[indices[n]].Id);
+            retired.Clear();
+            foreach (var pair in active)
+                if (!chosen.Contains(pair.Key)) retired.Add(pair.Key);
+            foreach (long key in retired)
             {
-                GroundItemView item = items[indices[n]];
-                var art = icons.ResolveArtwork(item.ItemId);
-                Sprite sprite = art.Sprite;
-                if (sprite == null)
-                    continue;
-
-                // The sprites live in world space, independently of the moving XR rig.
-                // A scene change can destroy a sprite before the presenter is torn down.
-                if (used == pool.Count)
-                    pool.Add(null);
-                SpriteRenderer view = pool[used];
-                if (view == null)
-                {
-                    view = new GameObject("Dropped item").AddComponent<SpriteRenderer>();
-                    pool[used] = view;
-                }
-                used++;
-                if (!view.gameObject.activeSelf)
-                    view.gameObject.SetActive(true);
-                view.sprite = sprite;
-                view.color = art.Tint;
-                Vector3 direction = item.Position - eye;
-                view.transform.SetPositionAndRotation(item.Position, direction.sqrMagnitude > 0.0001f
-                    ? Quaternion.LookRotation(direction, head.up) : head.rotation);
-                float width = item.Id == target || item.Id == other ? 0.24f : 0.18f;
-                view.transform.localScale = Vector3.one * (width / sprite.bounds.size.x);
+                pool.Release(active[key]);
+                active.Remove(key);
             }
-            HideAfter(used);
+
+            for (int n = 0; n < count; ++n)
+            {
+                var item = items[indices[n]];
+                bool existing = active.TryGetValue(item.Id, out var view);
+                if (!existing) active.Add(item.Id, view = pool.Get());
+                view.Bind(item.ItemId, icons);
+                bool spawned = !existing && initialized && item.Id > newest;
+                view.Place(item, existing, spawned, items);
+                view.Highlight(item.Id == target || item.Id == other);
+            }
+            for (int i = 0; i < items.Count; ++i)
+                if (items[i].Id > newest) newest = items[i].Id;
+            initialized = true;
         }
 
-        // Two independent short flights, created only on successful pickup.
-        // They have no collider and never control the authoritative inventory.
+        // Host snapshots carry resting points. Find the likely support
+        // for the visual impact only. Physics can never move the pickup target.
+        static GroundItemView Contact(IReadOnlyList<GroundItemView> items, GroundItemView drop)
+        {
+            var end = drop.Position;
+            var nearest = drop;
+            float best = .5f * .5f;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var other = items[i];
+                if (other.Id >= drop.Id || Mathf.Abs(other.Position.y - end.y) > .001f ||
+                    Mathf.Floor(other.Position.x) != Mathf.Floor(end.x) ||
+                    Mathf.Floor(other.Position.z) != Mathf.Floor(end.z)) continue;
+                float d = (other.Position - end).sqrMagnitude;
+                if (d >= best) continue;
+                best = d;
+                nearest = other;
+            }
+            if (nearest.Id == drop.Id) return drop;
+            // A neighbouring tower above the proposed roll path makes that
+            // approach impossible. A direct vertical fall remains safe.
+            var from = nearest.Position;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var other = items[i];
+                if (other.Id >= drop.Id || other.Position.y <= end.y + .001f ||
+                    other.Position.y >= end.y + .6f) continue;
+                if (GroundItemStore.SweepDistanceSquared(from.x, from.z, end.x, end.z,
+                    other.Position.x, other.Position.z) < GroundItemStore.Clearance * GroundItemStore.Clearance)
+                    return drop;
+            }
+            return nearest;
+        }
+
+        // Drop roots are stable in world space. The shared catalog owns meshes
+        // and materials. Only dedicated tool prefabs need an Addressables lease.
+        sealed class Model
+        {
+            public Transform Root;
+            readonly EquippedToolAsset tool = new();
+            MaterialPropertyBlock properties;
+            BlockiverseItemIconLibrary icons;
+            GameObject model;
+            string id;
+            Renderer surface;
+            bool marked;
+            Vector3 end;
+            Quaternion restingRotation;
+            bool packDependent, groveModel;
+            Rigidbody body;
+            float deadline;
+            bool falling;
+
+            public void Bind(string item, BlockiverseItemIconLibrary catalog, Transform parent = null)
+            {
+                if (Root == null)
+                {
+                    Clear();
+                    Root = new GameObject(parent == null ? "Dropped item" : "Collected item").transform;
+                    Root.SetParent(parent, false);
+                }
+                if (!Root.gameObject.activeSelf) Root.gameObject.SetActive(true);
+                if (id == item && icons == catalog &&
+                    (!packDependent || catalog != null && groveModel == catalog.GroveModels)) return;
+                Root.localScale = Vector3.one;
+                Clear();
+                id = item;
+                icons = catalog;
+                packDependent = icons != null && BlockiverseItemIconLibrary.HasModelVariants(item);
+                groveModel = packDependent && icons.GroveModels;
+                if (BlockiverseItemIconLibrary.IsTool(item)) tool.Request(item, Load);
+                else Load(null);
+            }
+
+            void Load(GameObject prefab)
+            {
+                if (Root == null || icons == null) return;
+                if (prefab != null) model = Instantiate(prefab, Root, false);
+                else if (!icons.TryCreateHeldItem(id, Root, out model, empty: id == "lantern")) return;
+                surface = model.GetComponentInChildren<Renderer>(true);
+                if (surface == null) return;
+
+                // Normalize once in the model's frame. The camera and the
+                // equipped hand have no part in the orientation on the floor.
+                bool block = BlockiverseItemIconLibrary.IsHeldBlock(id);
+                model.transform.localRotation = block ? Quaternion.identity : Quaternion.Euler(74, 0, 0);
+                model.transform.localPosition = Vector3.zero;
+                var box = surface.localBounds;
+                var matrix = Root.worldToLocalMatrix * surface.transform.localToWorldMatrix;
+                var bounds = new Bounds(matrix.MultiplyPoint3x4(box.center), Vector3.zero);
+                for (int i = 0; i < 8; ++i)
+                {
+                    var v = new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1);
+                    bounds.Encapsulate(matrix.MultiplyPoint3x4(box.center + Vector3.Scale(box.extents, v)));
+                }
+                var size = bounds.size;
+                float span = block ? .18f : prefab != null ? .23f : .20f;
+                float scale = span / Mathf.Max(.001f, Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
+                model.transform.localScale *= scale;
+                model.transform.localPosition = -bounds.center * scale +
+                    Vector3.up * (bounds.extents.y * scale - GroundItemStore.CenterHeight);
+                ApplyTint();
+            }
+
+            public void Highlight(bool value)
+            {
+                if (value == marked) return;
+                marked = value;
+                ApplyTint();
+            }
+
+            void ApplyTint()
+            {
+                if (surface != null)
+                    BlockiverseRayDefaults.SetPointerTint(surface, marked ? new Color(1.45f, 1.16f, .58f) : Color.white,
+                        properties ??= new MaterialPropertyBlock());
+            }
+
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+            public bool AwakeBody => falling && body != null && !body.isKinematic && !body.IsSleeping();
+#endif
+            public Vector3 DisplayPosition => falling && body != null ? Root.position : end;
+
+            // Keep simulation proxies out of the interaction, player and teleport masks.
+            // There is at most one per pooled visible drop. Collected flights never bind one.
+            void EnsureProxy()
+            {
+                if (body != null)
+                {
+                    body.gameObject.SetActive(true);
+                    return;
+                }
+                var proxy = new GameObject("Drop contact") { layer = 2 };
+                var shape = proxy.AddComponent<BoxCollider>();
+                shape.size = Vector3.one * (2 * GroundItemStore.CenterHeight);
+                shape.contactOffset = .002f;
+                shape.excludeLayers = ~(BlockiverseProject.VoxelGroundLayerMask | Physics.IgnoreRaycastLayer);
+                body = proxy.AddComponent<Rigidbody>();
+                body.isKinematic = true;
+                body.angularDamping = 1.5f;
+                body.sleepThreshold = .02f;
+            }
+
+            void Rest()
+            {
+                if (!body.isKinematic)
+                {
+                    body.linearVelocity = body.angularVelocity = Vector3.zero;
+                    body.Sleep();
+                    body.isKinematic = true;
+                }
+                body.position = end;
+                body.rotation = restingRotation;
+                Root.SetPositionAndRotation(end, restingRotation);
+                falling = false;
+            }
+
+            public void Place(GroundItemView item, bool existing, bool spawned, IReadOnlyList<GroundItemView> items)
+            {
+                if (!existing || item.Position != end)
+                {
+                    Vector3 start = existing ? DisplayPosition : item.Position;
+                    end = item.Position;
+                    restingRotation = Quaternion.Euler(0, 90 * (item.Id % 4), 0);
+                    EnsureProxy();
+                    if (spawned && !Physics.Raycast(end, Vector3.up, .5f,
+                        BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore))
+                    {
+                        var contact = Contact(items, item);
+                        Vector3 toward = (end - contact.Position).normalized;
+                        start = contact.Position + Vector3.up * .4f + toward * .10f;
+                    }
+                    float drop = start.y - end.y;
+                    if (drop <= .01f || !Application.isPlaying)
+                    {
+                        Rest();
+                        return;
+                    }
+                    body.position = start;
+                    body.rotation = restingRotation;
+                    body.isKinematic = false;
+                    body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                    Vector3 drift = Vector3.ProjectOnPlane(end - start, Vector3.up);
+                    float seconds = Mathf.Sqrt(2 * drop / Mathf.Max(.1f, -Physics.gravity.y));
+                    body.linearVelocity = Vector3.ClampMagnitude(drift / (seconds + .15f), .65f);
+                    body.angularVelocity = Vector3.Cross(Vector3.up, drift.normalized) * 1.8f;
+                    body.WakeUp();
+                    deadline = Time.unscaledTime + Mathf.Min(1.8f, seconds + .45f);
+                    falling = true;
+                }
+                if (!falling) return;
+                // Bound the transient if a terrain collider hasn't caught up to
+                // a voxel edit. Always resolve back to the replicated contact.
+                float left = deadline - Time.unscaledTime;
+                if (left <= 0 || body.position.y < end.y - .04f) { Rest(); return; }
+                if (body.IsSleeping()) deadline = Mathf.Min(deadline, Time.unscaledTime + .09f);
+                float blend = Mathf.SmoothStep(0, 1, 1 - left / .1f);
+                Root.SetPositionAndRotation(Vector3.Lerp(body.position, end, blend),
+                    Quaternion.Slerp(body.rotation, restingRotation, blend));
+            }
+
+            public void Hide()
+            {
+                if (body != null) body.gameObject.SetActive(false);
+                falling = false;
+                if (Root != null && Root.gameObject.activeSelf) Root.gameObject.SetActive(false);
+                // A pooled root may outlive a world. Release pending loads and
+                // active leases immediately. Catalog meshes remain shared.
+                if (id != null && BlockiverseItemIconLibrary.IsTool(id)) Clear();
+            }
+
+            void Clear()
+            {
+                if (model != null)
+                {
+                    model.SetActive(false);
+                    Destroy(model);
+                }
+                tool.Release();
+                id = null;
+                icons = null;
+                model = null;
+                surface = null;
+                marked = false;
+            }
+
+            public void Dispose()
+            {
+                Clear();
+                if (body != null) Destroy(body.gameObject);
+                if (Root != null) Destroy(Root.gameObject);
+            }
+        }
+
+        // A flight starts only on an accepted collection, using the same model
+        // and material ownership as a grounded stack. No physics authority here.
         sealed class Flight
         {
-            public SpriteRenderer Icon;
+            public readonly Model View = new();
             public Vector3 Origin;
             public BlockiverseControllerAnchor Destination;
             public float Start;
@@ -141,20 +400,11 @@ namespace Blockiverse.VR
         {
             if (!isActiveAndEnabled || item.IsNone || hand == null || !hand.IsTracked ||
                 icons == null && !TryGetComponent(out icons)) return;
-            var art = icons.ResolveArtwork(item.Value);
-            if (art.Sprite == null) return;
             var flight = hand.Role == BlockiverseControllerRole.Left ? left : right;
-            if (flight.Icon == null)
-            {
-                flight.Icon = new GameObject("Collected item").AddComponent<SpriteRenderer>();
-                flight.Icon.transform.SetParent(transform, false);
-            }
-            flight.Icon.sprite = art.Sprite;
-            flight.Icon.color = art.Tint;
+            flight.View.Bind(item.Value, icons, transform);
             flight.Origin = from;
             flight.Destination = hand;
             flight.Start = Time.unscaledTime;
-            flight.Icon.gameObject.SetActive(true);
             Advance(flight);
         }
 
@@ -166,43 +416,38 @@ namespace Blockiverse.VR
 
         static void Advance(Flight flight)
         {
-            if (flight.Icon == null || !flight.Icon.gameObject.activeSelf) return;
+            var root = flight.View.Root;
+            if (root == null || !root.gameObject.activeSelf) return;
             float t = (Time.unscaledTime - flight.Start) / .23f;
             if (t >= 1 || flight.Destination == null || !flight.Destination.IsTracked ||
                 !BlockiverseRuntimeState.AllowWorldInput)
             {
-                flight.Icon.gameObject.SetActive(false);
+                flight.View.Hide();
                 return;
             }
-            var view = flight.Icon.transform;
             var reach = flight.Destination.transform;
-            view.position = Vector3.Lerp(flight.Origin, reach.position, t * t) + Vector3.up * (.42f * t * (1f - t));
-            if (Camera.main is { } head) view.rotation = head.transform.rotation;
-            view.localScale = Vector3.one * (Mathf.Lerp(.21f, .04f, t) / flight.Icon.sprite.bounds.size.x);
+            root.position = Vector3.Lerp(flight.Origin, reach.position, t * t) + Vector3.up * (.42f * t * (1f - t));
+            root.localScale = Vector3.one * Mathf.Lerp(1, .25f, t);
         }
 
-        void HideAfter(int used)
+        public void Hide()
         {
-            for (int i = used; i < visibleCount; i++)
-                if (pool[i] != null)
-                    pool[i].gameObject.SetActive(false);
-            visibleCount = used;
+            foreach (var view in active.Values) pool.Release(view);
+            active.Clear();
+            initialized = false;
+            newest = 0;
+            left.View.Hide();
+            right.View.Hide();
         }
 
-        public void Hide() => HideAfter(0);
-
-        void OnDisable()
-        {
-            Hide();
-            if (left.Icon != null) left.Icon.gameObject.SetActive(false);
-            if (right.Icon != null) right.Icon.gameObject.SetActive(false);
-        }
+        void OnDisable() => Hide();
 
         void OnDestroy()
         {
-            foreach (SpriteRenderer view in pool)
-                if (view != null)
-                    Destroy(view.gameObject);
+            Hide();
+            pool.Dispose();
+            left.View.Dispose();
+            right.View.Dispose();
         }
     }
 }

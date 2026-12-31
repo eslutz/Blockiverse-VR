@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Blockiverse.Core;
+using Blockiverse.WorldGen;
 using UnityEngine.Localization.Tables;
 
 namespace Blockiverse.UI.Toolkit
@@ -20,6 +21,20 @@ namespace Blockiverse.UI.Toolkit
     //    port 8080 must never render as "8,080".
     public static class UiText
     {
+        public static string WeatherName(WeatherState weather) => Get(weather switch
+        {
+            WeatherState.PartlyCloudy => "ui.value.weather_state.partly_cloudy",
+            WeatherState.Overcast => "ui.value.weather_state.overcast",
+            WeatherState.LightRain => "ui.value.weather_state.light_rain",
+            WeatherState.HeavyRain => "ui.value.weather_state.heavy_rain",
+            WeatherState.Thunderstorm => "ui.value.weather_state.thunderstorm",
+            WeatherState.LightSnow => "ui.value.weather_state.light_snow",
+            WeatherState.HeavySnow => "ui.value.weather_state.heavy_snow",
+            WeatherState.Blizzard => "ui.value.weather_state.blizzard",
+            WeatherState.Fog => "ui.value.weather_state.fog",
+            _ => "ui.value.weather_state.clear"
+        });
+
         public static string Get(string key)
         {
             StringTableEntry entry = GameTextTable.Entry(key);

@@ -1,6 +1,7 @@
 using Blockiverse.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.XR;
 
 namespace Blockiverse.VR
@@ -55,7 +56,8 @@ namespace Blockiverse.VR
         InputAction gripTrackingStateAction;
         InputAction aimPositionAction;
         InputAction aimRotationAction;
-        InputAction aimTrackingStateAction;
+        UnityEngine.InputSystem.InputDevice aimDevice;
+        IntegerControl aimTrackingState;
         // True when the actions above were created here (and must be disposed here) rather than
         // supplied from the rig's generated input-actions asset.
         bool ownsActions;
@@ -108,7 +110,6 @@ namespace Blockiverse.VR
                 gripTrackingStateAction = trackingState;
                 aimPositionAction = aimPosition;
                 aimRotationAction = aimRotation;
-                aimTrackingStateAction = trackingState;
                 ownsActions = false;
             }
             else
@@ -140,12 +141,21 @@ namespace Blockiverse.VR
                 (aimTrackingState & RequiredTracking) != RequiredTracking)
                 return false;
 
-            if (!IsFinite(gripRotation) || !IsFinite(aimRotation))
+            if (!IsFinite(gripRotation) || !IsFinite(aimRotation) ||
+                !float.IsFinite((aimPosition - gripPosition).sqrMagnitude))
                 return false;
 
             Quaternion inverseGrip = Quaternion.Inverse(gripRotation.normalized);
-            localRotation = (inverseGrip * aimRotation.normalized).normalized;
-            localPosition = inverseGrip * (aimPosition - gripPosition);
+            var rotation = (inverseGrip * aimRotation.normalized).normalized;
+            var position = inverseGrip * (aimPosition - gripPosition);
+            // A missing pointer sometimes aliases grip or returns a default pose.
+            // A Touch grip points up the handle, approximately 60° from its ray.
+            // Reject aliases and mixed samples rather than aiming up the handle.
+            if (position.sqrMagnitude > .15f * .15f ||
+                Vector3.Dot(rotation * Vector3.forward, Vector3.forward) > .999f)
+                return false;
+            localRotation = rotation;
+            localPosition = position;
             return true;
         }
 
@@ -195,7 +205,6 @@ namespace Blockiverse.VR
             gripTrackingStateAction = CreateAction("Grip Tracking State", $"<XRController>{{{hand}}}/trackingState", "Integer");
             aimPositionAction = CreateAction("Aim Position", $"<XRController>{{{hand}}}/pointerPosition", "Vector3");
             aimRotationAction = CreateAction("Aim Rotation", $"<XRController>{{{hand}}}/pointerRotation", "Quaternion");
-            aimTrackingStateAction = CreateAction("Aim Tracking State", $"<XRController>{{{hand}}}/trackingState", "Integer");
         }
 
         static InputAction CreateAction(string name, string binding, string expectedControlType)
@@ -212,7 +221,6 @@ namespace Blockiverse.VR
             Dispose(ref gripTrackingStateAction);
             Dispose(ref aimPositionAction);
             Dispose(ref aimRotationAction);
-            Dispose(ref aimTrackingStateAction);
             ownsActions = false;
         }
 
@@ -223,7 +231,6 @@ namespace Blockiverse.VR
             gripTrackingStateAction = null;
             aimPositionAction = null;
             aimRotationAction = null;
-            aimTrackingStateAction = null;
             ownsActions = false;
         }
 
@@ -251,10 +258,17 @@ namespace Blockiverse.VR
 
         bool TryReadOffset(out Vector3 position, out Quaternion rotation)
         {
-            // The OpenXR controller layouts expose one tracking state for the device; both poses
-            // read it, so a dropped controller invalidates aim and grip together.
+            // OpenXR exposes a distinct pointer pose with its own validity bits.
+            // Use grip validity alone only for layouts without a pointer state.
+            var controls = aimRotationAction.controls;
+            var device = controls.Count != 0 ? controls[0].device : null;
+            if (device != aimDevice)
+            {
+                aimDevice = device;
+                aimTrackingState = device?.TryGetChildControl<IntegerControl>("pointer/trackingState");
+            }
             var gripState = (InputTrackingState)gripTrackingStateAction.ReadValue<int>();
-            var aimState = (InputTrackingState)aimTrackingStateAction.ReadValue<int>();
+            var aimState = aimTrackingState == null ? gripState : (InputTrackingState)aimTrackingState.ReadValue();
 
             return TryResolveLocalOffset(
                 gripPositionAction.ReadValue<Vector3>(),
@@ -268,7 +282,6 @@ namespace Blockiverse.VR
         }
 
         static bool IsFinite(Quaternion q) =>
-            !(float.IsNaN(q.x) || float.IsNaN(q.y) || float.IsNaN(q.z) || float.IsNaN(q.w)) &&
-            (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w) > 0.0001f;
+            Quaternion.Dot(q, q) is > .0001f and < float.PositiveInfinity;
     }
 }

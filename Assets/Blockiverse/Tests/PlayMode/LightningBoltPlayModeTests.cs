@@ -44,6 +44,29 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PreparingTheFirstDrawIsSilentAndCannotCancelOrDimARealStrike()
+        {
+            var bolt = CreateBolt();
+            bolt.PrepareForViewer();
+            var mesh = bolt.GetComponent<MeshFilter>().sharedMesh;
+            var material = bolt.Renderer.sharedMaterial;
+            Assert.That(mesh.vertexCount, Is.EqualTo(4));
+            Assert.That(bolt.Renderer.enabled || bolt.IsStriking, Is.False);
+            yield return null;
+            Assert.That(bolt.Renderer.enabled || bolt.IsStriking, Is.False);
+            bolt.PrepareForViewer();
+            bolt.Strike(Vector3.zero, 42, 20f, false);
+            bolt.PrepareForViewer();
+            Assert.That(bolt.Renderer.enabled && bolt.IsStriking, Is.True);
+            Assert.That(bolt.Renderer.sharedMaterial, Is.SameAs(material));
+            Assert.That(bolt.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(mesh));
+            Assert.That(mesh.vertexCount, Is.GreaterThan(4));
+            var properties = new MaterialPropertyBlock();
+            bolt.Renderer.GetPropertyBlock(properties);
+            Assert.That(properties.GetFloat("_Opacity"), Is.EqualTo(1f));
+        }
+
+        [UnityTest]
         public IEnumerator BoltShowsOnStrikeAndHidesAfterItsLifetime()
         {
             LightningBoltView bolt = CreateBolt();

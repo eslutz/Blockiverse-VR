@@ -15,7 +15,7 @@ namespace Blockiverse.Editor
     // URP 17.7 Lighting includes DistanceFog before VertexPositionInputs is defined.
     // Import a narrow adaptation of the pinned SDK without modifying PackageCache
     // or maintaining a second copy of Meta's shader, keywords or configuration.
-    [ScriptedImporter(1, "bvavatar")]
+    [ScriptedImporter(3, "bvavatar")]
     public sealed class BlockiverseAvatarShaderImporter : ScriptedImporter
     {
         const string Package = "Packages/com.meta.xr.sdk.avatars/";
@@ -69,6 +69,21 @@ namespace Blockiverse.Editor
                 source.Split(new[] { Lighting }, StringSplitOptions.None).Length - 1 != (outline ? 4 : 2))
                 throw new InvalidDataException("Meta avatar shader changed. Review the source hash and URP passes.");
 
+            // Style 2 skin and hair use subsurface scattering, bypassing the
+            // ordinary ambient-diffuse branch. Add the local light exactly
+            // once, after all branches converge and before output conversion.
+            if (!outline)
+            {
+                const string callbacks = "#include \"app_specific/app_functions.hlsl\"";
+                source = source.Replace("u_Exposure(\"Material Exposure\"",
+                    "[HideInInspector] _BvGripRadiance(\"Local grip light\", Vector) = (0,0,0,0)\n        u_Exposure(\"Material Exposure\"")
+                    .Replace(callbacks,
+                        "#define AppSpecificPostManipulation OriginalAvatarPost\n" +
+                        callbacks + "\n#undef AppSpecificPostManipulation\n" +
+                        "uniform half4 _BvGripRadiance;\n" +
+                        "void AppSpecificPostManipulation(avatar_FragmentInput i, inout avatar_FragmentOutput o) { " +
+                        "OriginalAvatarPost(i, o); o.color.rgb += _BvGripRadiance.rgb * i.material.base_color; }\n");
+            }
             // Resolve includes relative to the source in the package, not this importer.
             source = source.Replace("Shader \"Avatar/", "Shader \"Blockiverse/Avatar/")
                 .Replace(Lighting, Core + "\n" + Lighting);

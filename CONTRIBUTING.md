@@ -20,7 +20,7 @@ Pull requests should include:
 - Test evidence
 - Manual validation steps when VR, performance, save/load, networking, signing, or store behavior changes
 - Linked issue when one exists, otherwise the relevant roadmap section or ruleset
-- Links to affected rulesets in `docs/rulesets/` when gameplay, UI, world generation, save data, multiplayer, audio/VFX, or design behavior changes
+- Links to affected rulesets in `docs/game-design/rulesets/` when gameplay, UI, world generation, save data, multiplayer, audio/VFX, or design behavior changes
 
 Incomplete systems should stay behind feature flags, disabled scenes, or clearly isolated test scenes so `main` remains playable. New gameplay and UI vocabulary should use canonical ruleset IDs; legacy names are migration inputs only.
 
@@ -28,7 +28,7 @@ Do not create a GitHub issue for every roadmap row or ruleset item. Use issues f
 
 ## Assets
 
-Only commit assets that are original or redistributable. Record AI-generated asset prompts, generation date/tool, and post-processing steps in `docs/art-direction/prompt-log.md`.
+Only commit assets that are original or redistributable. Record AI-generated asset prompts, generation date/tool, and post-processing steps in `docs/content/art/prompt-log.md`.
 
 ## Secrets
 

@@ -18,14 +18,21 @@ namespace Blockiverse.Tests.EditMode
 
         [TestCase(Role.Left)]
         [TestCase(Role.Right)]
-        public void TurnAndLookOpensOnEitherWristAndOnlyTheOtherHandCanPress(Role wrist)
+        public void TurnAndLookOnlyRevealsButtonUntilOppositeHandSelects(Role wrist)
         {
             var menu = new WristLauncher();
             var a = Hand(Role.Left, wrist == Role.Left);
             var b = Hand(Role.Right, wrist == Role.Right);
             Assert.That(menu.Tick(0, Head, a, b, false, false, Role.Right, false, 1), Is.False);
             Assert.That(menu.Tick(.24f, Head, a, b, false, false, Role.Right, false, 1), Is.False);
-            Assert.That(menu.Tick(.26f, Head, a, b, false, false, Role.Right, false, 1), Is.True);
+            for (int frame = 0; frame <= 30 * 72; frame++)
+            {
+                Assert.That(menu.Tick(.26f + frame / 72f, Head, a, b, false, false, Role.Right, false, 1), Is.False);
+                Assert.That(menu.ButtonVisible && !menu.Open, Is.True);
+            }
+            Assert.That(menu.SelectButton(wrist, Head, a, b, 1), Is.False);
+            Assert.That(menu.SelectButton(menu.Opposite, Head, a, b, 1), Is.True);
+            Assert.That(menu.Open && !menu.ButtonVisible, Is.True);
             Assert.That(menu.Summoner, Is.EqualTo(wrist));
             Assert.That(menu.InFront, Is.False);
             Assert.That(menu.CanPoint(wrist, wrist == Role.Left ? a : b), Is.False);
@@ -43,6 +50,31 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menu.CanPoint(Role.Left, a) || menu.CanPoint(Role.Right, b), Is.False);
         }
 
+        [TestCase(Role.Left)]
+        [TestCase(Role.Right)]
+        public void TurnStickDismissesAnyGlanceUntilANewGesture(Role hand)
+        {
+            var menu = new WristLauncher();
+            WristHand left = Hand(Role.Left, hand == Role.Left), right = Hand(Role.Right, hand == Role.Right);
+            bool Tick(float now, bool click = false) =>
+                menu.Tick(now, Head, left, right, false, false, hand, click, 1);
+            Tick(0);
+            Assert.That(Tick(.3f), Is.False);
+            Assert.That(menu.SelectButton(menu.Opposite, Head, left, right, 1), Is.True);
+            Assert.That(Tick(.4f, true), Is.False);
+            Assert.That(menu.Open, Is.False);
+            Tick(.5f);
+            Assert.That(Tick(1), Is.False);
+            menu.Tick(2, Head, Hand(Role.Left, false), Hand(Role.Right, false), false, false, hand, false, 1);
+            Tick(3);
+            Assert.That(Tick(3.4f), Is.False);
+            Assert.That(menu.ButtonVisible, Is.True);
+            Tick(3.6f);
+            menu.Tick(4, Head, left, default, false, false, hand, false, 1);
+            Assert.That(menu.Visible, Is.False);
+            Assert.That(menu.SelectButton(menu.Opposite, Head, left, right, 1), Is.False);
+        }
+
         [Test]
         public void NoSummonFromGlanceAloneOrWhileEitherHandWorks()
         {
@@ -57,7 +89,9 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(menu.Tick(i, Head, left, right, true, false, Role.Right, true, 1), Is.False);
             }
             Assert.That(menu.Tick(11, Head, left, default, false, true, Role.Left, false, 1), Is.False);
-            Assert.That(menu.Tick(11.26f, Head, left, default, false, true, Role.Left, false, 1), Is.True);
+            Assert.That(menu.Tick(11.26f, Head, left, default, false, true, Role.Left, false, 1), Is.False);
+            Assert.That(menu.Visible, Is.False);
+            Assert.That(menu.Tick(12, Head, left, default, false, true, Role.Left, true, 1), Is.True);
             Assert.That(menu.InFront, Is.True);
             Assert.That(Vector3.Distance(menu.Anchor.position, Head.position), Is.EqualTo(1f).Within(.001f));
             Assert.That(menu.CanPoint(Role.Left, left), Is.True);

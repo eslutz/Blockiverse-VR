@@ -730,6 +730,160 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &2788355536360583293
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 908043480335382202}
+  - component: {fileID: 5345215413465388025}
+  m_Layer: 0
+  m_Name: Blocked Landing
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &908043480335382202
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2788355536360583293}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1539191466413752799}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!120 &5345215413465388025
+LineRenderer:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2788355536360583293}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 0
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 2b7bcfa02ec714b8d92e4cd4ab0dae63, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_Positions:
+  - {x: -0.11, y: 0, z: -0.11}
+  - {x: 0.11, y: 0, z: 0.11}
+  - {x: 0, y: 0, z: 0}
+  - {x: 0.11, y: 0, z: -0.11}
+  - {x: -0.11, y: 0, z: 0.11}
+  m_Parameters:
+    serializedVersion: 3
+    widthMultiplier: 1
+    widthCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0.022
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0.022
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    colorGradient:
+      serializedVersion: 2
+      key0: {r: 1, g: 1, b: 1, a: 1}
+      key1: {r: 1, g: 1, b: 1, a: 1}
+      key2: {r: 0, g: 0, b: 0, a: 0}
+      key3: {r: 0, g: 0, b: 0, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 0
+      ctime1: 65535
+      ctime2: 0
+      ctime3: 0
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 65535
+      atime2: 0
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 2
+      m_NumAlphaKeys: 2
+    numCornerVertices: 0
+    numCapVertices: 0
+    alignment: 0
+    textureMode: 0
+    textureScale: {x: 1, y: 1}
+    shadowBias: 0.5
+    generateLightingData: 0
+  m_UseWorldSpace: 0
+  m_Loop: 0
+  m_ApplyActiveColorSpace: 1
 --- !u!1 &2881482192423534227
 GameObject:
   m_ObjectHideFlags: 0
@@ -1173,7 +1327,7 @@ LineRenderer:
       m_Curve:
       - serializedVersion: 3
         time: 0
-        value: 0.032
+        value: 0.019
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -1182,7 +1336,7 @@ LineRenderer:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 1
-        value: 0.032
+        value: 0.019
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -1194,8 +1348,8 @@ LineRenderer:
       m_RotationOrder: 4
     colorGradient:
       serializedVersion: 2
-      key0: {r: 0.36078432, g: 0.81960785, b: 1, a: 0.92156863}
-      key1: {r: 0.36078432, g: 0.81960785, b: 1, a: 0.92156863}
+      key0: {r: 1, g: 1, b: 1, a: 1}
+      key1: {r: 1, g: 1, b: 1, a: 1}
       key2: {r: 0, g: 0, b: 0, a: 0}
       key3: {r: 0, g: 0, b: 0, a: 0}
       key4: {r: 0, g: 0, b: 0, a: 0}
@@ -1386,7 +1540,7 @@ LineRenderer:
       m_Curve:
       - serializedVersion: 3
         time: 0
-        value: 0.032
+        value: 0.019
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -1395,7 +1549,7 @@ LineRenderer:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 1
-        value: 0.032
+        value: 0.019
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -1407,8 +1561,8 @@ LineRenderer:
       m_RotationOrder: 4
     colorGradient:
       serializedVersion: 2
-      key0: {r: 0.36078432, g: 0.81960785, b: 1, a: 0.92156863}
-      key1: {r: 0.36078432, g: 0.81960785, b: 1, a: 0.92156863}
+      key0: {r: 1, g: 1, b: 1, a: 1}
+      key1: {r: 1, g: 1, b: 1, a: 1}
       key2: {r: 0, g: 0, b: 0, a: 0}
       key3: {r: 0, g: 0, b: 0, a: 0}
       key4: {r: 0, g: 0, b: 0, a: 0}
@@ -2396,7 +2550,7 @@ Camera:
   m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 1
-  m_AllowDynamicResolution: 0
+  m_AllowDynamicResolution: 1
   m_ForceIntoRT: 0
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
@@ -3995,6 +4149,7 @@ MonoBehaviour:
   - cave_needle
   - cave_needle_stem
   - charred_log
+  - chimney
   - clay_kiln
   - clay_lump
   - claybed
@@ -4010,6 +4165,7 @@ MonoBehaviour:
   - crown_bladderweed
   - crown_bladderweed_pod
   - cutstone_block
+  - cutstone_stairs
   - dark_slate
   - deep_locker
   - deeplamp_cap
@@ -4033,10 +4189,12 @@ MonoBehaviour:
   - embercoal
   - embercoal_block
   - empty_bucket
+  - everlight_lantern
   - fiber_cord
   - field_bandage
   - fired_brick
   - fired_brick_block
+  - fireplace
   - flatbread
   - flint_axe
   - flint_knife
@@ -4060,6 +4218,7 @@ MonoBehaviour:
   - goldcap_seed
   - goldcap_squash
   - grain_bundle
+  - gravel_path
   - graystone
   - inkroot
   - inkroot_stem
@@ -4072,6 +4231,9 @@ MonoBehaviour:
   - ironroot_spade
   - ironroot_tiller
   - lake_pearl
+  - lantern
+  - lantern_oil
+  - lantern_post
   - leafmoss
   - loomflax
   - loomflax_seed
@@ -4163,6 +4325,7 @@ MonoBehaviour:
   - starforged_spade
   - starforged_tiller
   - staropal_shard
+  - stone_path
   - stone_rubble
   - stool
   - storage_crate
@@ -4180,11 +4343,11 @@ MonoBehaviour:
   - violet_ink
   - warm_granite
   - water_flask
-  - waterproof_stake_lamp
   - white_limestone
   - windglass
   - windglass_inlay
   - wooden_bed
+  - wooden_stairs
   - work_plank
   sprites:
   - {fileID: 21300000, guid: 0481b3110481b3110481b3110481b311, type: 3}
@@ -4232,6 +4395,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: ca9bc596ca9bc596ca9bc596ca9bc596, type: 3}
   - {fileID: 21300000, guid: a38350c1a38350c1a38350c1a38350c1, type: 3}
   - {fileID: 21300000, guid: ac1c935fac1c935fac1c935fac1c935f, type: 3}
+  - {fileID: 21300000, guid: 9c0a35699c0a35699c0a35699c0a3569, type: 3}
   - {fileID: 21300000, guid: 485ee663485ee663485ee663485ee663, type: 3}
   - {fileID: 21300000, guid: ce2f642785944be998462f41a521b75a, type: 3}
   - {fileID: 21300000, guid: 8918319d8918319d8918319d8918319d, type: 3}
@@ -4247,6 +4411,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: be4ecd14be4ecd14be4ecd14be4ecd14, type: 3}
   - {fileID: 21300000, guid: f5d9dc33f5d9dc33f5d9dc33f5d9dc33, type: 3}
   - {fileID: 21300000, guid: 0eb36f440eb36f440eb36f440eb36f44, type: 3}
+  - {fileID: 21300000, guid: d004b27c19dc7a845a47db243210f0eb, type: 3}
   - {fileID: 21300000, guid: 25337700253377002533770025337700, type: 3}
   - {fileID: 21300000, guid: 9c9bfa7c272344a6a6952d7265e1a92c, type: 3}
   - {fileID: 21300000, guid: 0736318e0736318e0736318e0736318e, type: 3}
@@ -4270,10 +4435,12 @@ MonoBehaviour:
   - {fileID: 21300000, guid: d2bb7973d2bb7973d2bb7973d2bb7973, type: 3}
   - {fileID: 21300000, guid: 66b746359f8c4876b246196a21fb4f7d, type: 3}
   - {fileID: 21300000, guid: 71efa65931094ee1be80e88749b5dd94, type: 3}
+  - {fileID: 21300000, guid: 2c4c8eb02c4c8eb02c4c8eb02c4c8eb0, type: 3}
   - {fileID: 21300000, guid: f23f39cfe40f4ae8a0a8e55d8771b0b1, type: 3}
   - {fileID: 21300000, guid: 26d28e1826d28e1826d28e1826d28e18, type: 3}
   - {fileID: 21300000, guid: bb28126cbb28126cbb28126cbb28126c, type: 3}
   - {fileID: 21300000, guid: 1c27c12d4779458c8a1de2a50c69579a, type: 3}
+  - {fileID: 21300000, guid: 25b0680425b0680425b0680425b06804, type: 3}
   - {fileID: 21300000, guid: 2d8bb24e2d8bb24e2d8bb24e2d8bb24e, type: 3}
   - {fileID: 21300000, guid: e0140a15e0140a15e0140a15e0140a15, type: 3}
   - {fileID: 21300000, guid: f14e70c4f14e70c4f14e70c4f14e70c4, type: 3}
@@ -4297,6 +4464,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: ad6d224aad6d224aad6d224aad6d224a, type: 3}
   - {fileID: 21300000, guid: 0bd5cc780bd5cc780bd5cc780bd5cc78, type: 3}
   - {fileID: 21300000, guid: 6e46b0066e46b0066e46b0066e46b006, type: 3}
+  - {fileID: 21300000, guid: 12f8c08ec2f94258a6b42e65f2698ad5, type: 3}
   - {fileID: 21300000, guid: f5584507f5584507f5584507f5584507, type: 3}
   - {fileID: 21300000, guid: 07aafac807aafac807aafac807aafac8, type: 3}
   - {fileID: 21300000, guid: d715ef38d715ef38d715ef38d715ef38, type: 3}
@@ -4309,6 +4477,9 @@ MonoBehaviour:
   - {fileID: 21300000, guid: b651a50a97524b049abcb068d4644650, type: 3}
   - {fileID: 21300000, guid: 67c1622830ac4867ac083222d6815d02, type: 3}
   - {fileID: 21300000, guid: 282633df282633df282633df282633df, type: 3}
+  - {fileID: 21300000, guid: 3a6680e73a6680e73a6680e73a6680e7, type: 3}
+  - {fileID: 21300000, guid: d97fd681d97fd681d97fd681d97fd681, type: 3}
+  - {fileID: 21300000, guid: 3172eb2d3172eb2d3172eb2d3172eb2d, type: 3}
   - {fileID: 21300000, guid: baebf9f3baebf9f3baebf9f3baebf9f3, type: 3}
   - {fileID: 21300000, guid: 91949b5391949b5391949b5391949b53, type: 3}
   - {fileID: 21300000, guid: 370e7952370e7952370e7952370e7952, type: 3}
@@ -4400,6 +4571,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: be4cb941de154bdd8f56e39816c7370d, type: 3}
   - {fileID: 21300000, guid: 8dfad39758054d8eacb8d14e5eb71aca, type: 3}
   - {fileID: 21300000, guid: 1403709f1403709f1403709f1403709f, type: 3}
+  - {fileID: 21300000, guid: d3229444883e44e0b0288de463603042, type: 3}
   - {fileID: 21300000, guid: 0a68630884ed49ec8d8aa16a7aa6ef6e, type: 3}
   - {fileID: 21300000, guid: 02e67f9e56f5d104b9d55fe1a94893dc, type: 3}
   - {fileID: 21300000, guid: 7eb468fb7eb468fb7eb468fb7eb468fb, type: 3}
@@ -4417,11 +4589,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 7d005f607d005f607d005f607d005f60, type: 3}
   - {fileID: 21300000, guid: 42e1ab1e42e1ab1e42e1ab1e42e1ab1e, type: 3}
   - {fileID: 21300000, guid: 06c6eec2eb634d6383ced7fa56da8b9a, type: 3}
-  - {fileID: 21300000, guid: 87f1dd2387f1dd2387f1dd2387f1dd23, type: 3}
   - {fileID: 21300000, guid: 08d2240c08d2240c08d2240c08d2240c, type: 3}
   - {fileID: 21300000, guid: 23d8656823d8656823d8656823d86568, type: 3}
   - {fileID: 21300000, guid: cd6dafdecd6dafdecd6dafdecd6dafde, type: 3}
   - {fileID: 21300000, guid: 7e51e256376e3524981ebe24dc5f680a, type: 3}
+  - {fileID: 21300000, guid: 14175f6f190113c469d20826897d3549, type: 3}
   - {fileID: 21300000, guid: e1f6c15ee1f6c15ee1f6c15ee1f6c15e, type: 3}
   atlasMaterial: {fileID: 2100000, guid: 4d5cd674d4ec742bfa27f01c9b1f16fe, type: 2}
   silhouettes:
@@ -4563,6 +4735,8 @@ MonoBehaviour:
     Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008003000000000000f01f000000000000ffff0100000000e0ffff0f00000000feffffff000000c0ffffffff070000e0ffffffff0f0000f0ffffffff1f0000f8ffffffff3f0000fcffffffff7f0000fcffffffff7f0000feffffffffff0000feffffffffff0000feffffffffff0000ffffffffffff0100ffffffffffff0100ffffffffffff0100ffffffffffff0100ffffffffffff0100ffffffffffff0180ffffffffffff0380ffffffffffff0380ffffffffffff0300ffffffffffff0100ffffffffffff0100ffffffffffff0100ffffffffffff0100ffffffffffff0100ffffffffffff0100feffffffffff0000feffffffffff0000feffffffffff0000fcffffffff7f0000fcffffffff7f0000f8ffffffff3f0000f0ffffffff1f0000e0ffffffff0f0000c0ffffffff07000000feffffff00000000fcffff0f00000000feffff0100000000ffff1f0000000080ffff1f00000000c0ffff3f00000000c0ffffff01000000f0ffffff07000000f8ffffff07000000f8ffffff0f000000f8ffffff0f000000f0ffffff0f00000000f09fff0700000000000efc07000000000000f00100000000000000000000000000000000000000000000000000000000000000000000y
   - Id: grain_bundle
     Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c003000000000000fc3f000000000000ffff0000000000c0ffff0100000000e0ffff0100000000c0ffff0100000000c0ffff0100000000c0ffff0000000000c0ffff0000000000c0ffff000000000080ffff000000000080ff7f000000000080ff7f000000000080ff7f0000000000c0ffff0100000000c0ffff0100000000c0ffff0100000000c0ffff0100000000c0ffff0100000000c0ffff010000000080ffff0000000000f8ffff0100000000feffff0f00000000ffffff1f00000000ffffff3f00000000ffffff3f00000000feffff1f000000c0ffffff7f000000c0ffffffff000000e0ffffffff000000e0ffffffff010000e0ffffffff01000080ffffffff000000c0ffffffff010000e0ffffffff030000e0ffffffff070000f0ffffffff070000f0ffffffff070000e0ffffffff000000c0ffffffff000000e0ffffffff010000e0ffffffff010000f0ffffffff030000e0ffffffff030000c0ffffffff01000080ffffff7f00000080ffffff2300000000ffffff0100000000f0ffff0100000000f0e7ff0100000000e0c3f901000000008001e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: gravel_path
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008001000000000000e007000000000000f00f000000000000fc3f000000000000ffff000000000080ffff0100000000e0ffff0700000000f8ffff1f00000000feffff7f00000000ffffffff000000c0ffffffff030000f0ffffffff0f0000fcffffffff3f0000feffffffff7f0080ffffffffffff01e0ffffffffffff07f0ffffffffffff0ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff0ffffffffffff0fe0ffffffffffff0780ffffffffffff0100feffffffff7f0000fcffffffff3f0000f0ffffffff0f0000c0ffffffff03000000ffffffff00000000feffff7f00000000f8ffff1f00000000e0ffff070000000080ffff010000000000ffff000000000000fc3f000000000000f00f000000000000e007000000000000800100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
   - Id: inkroot
     Mask: 0000000000000000000000000000000000000000000000000000000000000000000000e000000000000080ff3f0000000000e0ffff0000000000f8ffff0300000000fcffff07000000fcfeffff0f000000fcffffff0f000000fcffffff0f000000f8ffffff1f000000f8ffffff7f000000f8ffffffff070000f0ffffffff070000f0ffffffff0f0000f0ffffffff0f0000e0ffffffff1f0000e0ffffffff1f0000e0ffffffff1f0000c0ffffffff3f0000c0ffffffff3f0000c0ffffffff7f000080ffffffff7f000080ffffffffff000080ffffffffff010000ffffff3ffe010000ffffff7ff0010000ffffffffe0000000feffffff00000000feffffff00000000feffffff01000000fcffffff03000000fcffffff03000000f8ffffff03000000fcffffff00000000feffffff00000000ffffffff00000080ffffffff03000080ffffffff030000c0ffffffff030000e0ffffffff070000f8ffffffff070000fcffffffff0f0000fcffffffff0f0000fcffffffff1f000078e0ffffff1f000000e0ffffff3f000000e0ffffff3f000000e0ffffff7f000000e0fffff7ff000000f0fffe07ff000000f07ffc03fc000000f01ffc0370000000f00ff80300000000f803f00300000000f801e00300000000f800e003000000007000c00100000000000000000000000000000000000000000000000000000000000000000000y
   - Id: inkroot_stem
@@ -4571,6 +4745,8 @@ MonoBehaviour:
     Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e001000000000000f807000000000000fe1f000000000080ff7f0000000000e0ffff0100000000f8ffff0700000000feffff1f00000080ffffff7f000000c0ffffffff010000c0ffffffff070000c0ffffffff1f000080ffffffffff000080ffffffffff030000ffffffffff0f0000ffffffffff3f0000feffffffffff0000feffffffffff0300fcffffffffff0300fcffffffffff0300f8ffffffffff0100f0ffffffffff0100f0ffffffffff010080ffffffffff010000feffffffff000000f8ffffffff000000e0ffffff7f00000080ffffff7f00000000feffff3f00000000f8ffff3f00000000e0ffff0f0000000080ffff030000000000feff000000000000f03f000000000000c00f0000000000000003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
   - Id: lake_pearl
     Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c0010000000000c0ffff0100000000f8ffff0f00000000feffff3f00000080ffffffff000000c0ffffffff010000f0ffffffff070000f8ffffffff0f0000fcffffffff1f0000feffffffff3f0000feffffffff3f0000ffffffffff7f0000ffffffffff7f0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff00c0ffffffffffff01c0ffffffffffff01c0ffffffffffff0180ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0000ffffffffff7f0000ffffffffff7f0000feffffffff3f0000feffffffff3f0000fcffffffff3f0000f8ffffffff3f0000f8ffffffff3f0000f0ffffffff1f0000f0ffffffff1f0000e0ffffffff0f0000e0ffffffff0f0000c0ffffffff070000c0ffffffff1f000080ffffffff3f000000ffffffff3f000000feffffff3f000000fcffffff1f000000f8ffffff03000000e0ffffef0300000080ffffe30300000000feffe003000000008003c00100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: lantern_oil
+    Mask: 000000000000000000000000000000000000008003000000000000fc7f000000000080ffff0300000000c0ffff0700000000f0ffff1f00000000f8ffff3f00000000fcffff7f00000000feffffff00000000feffffff00000000ffffffff01000080ffffffff03000080ffffffff030000c0ffffffff070000c0ffffffff070000c0ffffffff070000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000f0ffffffff1f0000f0ffffffff1f0000f0ffffffff1f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000c0ffffffff070000c0ffffffff070000c0ffffffff07000080ffffffff03000080ffffffff03000000ffffffff01000000feffffff00000000feffffff00000000fcffff7f00000000f8ffff3f00000000f0ffff1f00000000c0ffff070000000080ffff030000000080ffff0300000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f0000000080ffff030000000080ffff030000000000ffff010000000000ffff010000000000ffff010000000000ffff010000000000ffff0100000000000000000000000000000000000000000000000000000000000000000000y
   - Id: loomflax
     Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c001000000000000e003000000000000f007000000000000f80f000000000000f8ff010000000000ffff030000000080ffff0300000000e0ffff0300000000e0ffff0f00000000f0ffff0f00000000f0ffff1f00000000f0ffff1f00000000e0ffff1f00000000e0ffff0f00000000e0ffff0f00000000f0ffff1f00000000f8ffffff03000000f8ffffff03000000fcffffff03000000feffffff07000000ffffffff07000000ffffffff070000fcffffffff0f0000fcffffffff0f0000fcffffffff1f0000feffffffff1f0000feffffffff1f0000feffffffff1f0000ffffffffefff0180ffffe7ffffff0fc0ffffefffdfff1ff0ffffffff9fff1ff8ffffffffbfff3ff8ffffffffffff3ff8ffffffffffff3ff8ffffffffffff3ff8ffffffffffff7ff8ffffffffffff7ff0ffffff0ffcff7ff0ffffff1f70ff7ff0fff1ff7f00ff7ff0fff9ffff00ff7ff0fff9ffff01ff0fc0fff8ffff01fe070000fcffff0100000000feffff0100000000feffff00000000007efeff00000000001cfc7f000000000000fc7f000000000000fc7f000000000000fc7f000000000000f83f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
   - Id: loomflax_seed
@@ -4669,6 +4845,8 @@ MonoBehaviour:
     Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008001000000000000e007000000000000f01f000000000000fc3f000000000000ffff000000000000ffff000000000000ffff000000000080ffff0100000000e2ffff4700000080ffffffff010000c0ffffffff030000e0ffffffff0f0000f0ffffffff0f0000f8ffffffff1f0000fcffffffff3f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000fcffffffff3f0000f0ffffffff0f0000f0ffffffff1f0000fcffffffff3f0000fcffffffff3f0000fcffffffff3f0000fcffffffff3f0000fcffffffff3f0000f8ffffffff1f0000f0ffffffff0f0000f0ffffffff0f0000f0ffffffff0f0000f8ffffffff1f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000fcffffffff3f0000f8ffffffff1f0000e0ffffffff07000080f1ffff8f01000000c0ffff030000000000ffff000000000000ffff000000000000fe7f000000000000fe7f000000000000f81f000000000000e0070000000000008001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
   - Id: staropal_shard
     Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f8000000000000e0ff030000000080ffff0f00000000e0ffff7f00000000f0ffffff01000000f8ffffff03000000fcffffff07000000fcffffff0f000000fcffffff1f000000fcffffff3f000000fcffffffff000000fcffffffff010000fcffffffff030000fcffffffff070000fcffffffff0f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000f8ffffffff1f0000e0ffffffff1f000080ffffffff1f000000ffffffff1f000000fcffffff1f000000f8ffffff1f000000e0ffffff1f00000080ffffff1f00000000feff070000000000f801000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: stone_path
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008001000000000000e007000000000000f00f000000000000fc3f000000000000ffff000000000080ffff0100000000e0ffff0700000000f8ffff1f00000000feffff7f00000000ffffffff000000c0ffffffff030000f0ffffffff0f0000fcffffffff3f0000feffffffff7f0080ffffffffffff01e0ffffffffffff07f0ffffffffffff0ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff8ffffffffffff1ff0ffffffffffff0fe0ffffffffffff0780ffffffffffff0100feffffffff7f0000fcffffffff3f0000f0ffffffff0f0000c0ffffffff03000000ffffffff00000000feffff7f00000000f8ffff1f00000000e0ffff070000000080ffff010000000000ffff000000000000fc3f000000000000f00f000000000000e007000000000000800100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
   - Id: stone_rubble
     Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006000000000006000f80000000000f8fcfc0100000000f8ffff0300000002e0ffff03000080efe7ffff1f000080ffffffff3f000080ffffffff1f0000f0ffffffff1f0000fcffffffff3f0000feffffffff7f0000ffffffffffff00c0ffffffffffff03c0ffffffffffff0380ffffffffffff0380ffffffffffff0180ffffffffffff0000ffffffffffff0000ffffffffffff0000ffffffffff7f0000feffffffff7f0000fcffffffff1f0000f8ffffffff1f0000f0ffffffff1f0000e0ffffffff0f0000e0ffffffff0f0000c0ffffffff0f0000c0ffffffff07000080ffffffff03000000feffff7f00000000fcffff7f00000000fcffff3f00000000f8ffff3f00000000f8ffff3f00000000f8ffff3f00000000f0ffff1f00000000f0ffff1f00000000e0ffff070000000080ffff030000000000feff010000000000fc7f000000000000f03f000000000000c01f00000000000000030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
   - Id: stout_pole
@@ -4689,8 +4867,6 @@ MonoBehaviour:
     Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000008003000000000000feff0000000000c0ffff0700000000f0ffff1f00000000f8ffff3f00000000fcffff7f00000000feffffff00000000ffffffff01000080ffffffff030000c0ffffffff070000c0ffffffff070000e0ffffffff0f0000e0ffffffff0f0000f0ffffffff1f0000f0ffffffff1f0000f0ffffffff1f0000f0ffffffff1f0000f0ffffffff1f0000f8ffffffff3f0000f8ffffffff3f0000f8ffffffff3f0000f0ffffffff1f0000f0ffffffff1f0000f0ffffffff1f0000f0ffffffff1f0000f0ffffffff1f0000e0ffffffff0f0000e0ffffffff0f0000c0ffffffff070000c0ffffffff07000080ffffffff03000000ffffffff01000000feffffff00000000fcffff7f00000000f8ffff3f00000000f0ffff1f00000000c0ffff0700000000c0ffff0700000000c0ffff0700000000c0ffff070000000080ffff030000000080ffff0300000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f00000000f0ffff1f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
   - Id: water_flask
     Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fc00000000000000ff070000000000c0ff1f0000000000e0ff7f0000000000f8ffff0000000000feffff0100000080ffffff0100000080ffffff03000000c0ffffff03000000c0ffffff07000000c0ffffff07000000e0ffffff07000000e0ffffff07000000e0ffffff07000000e0ffffff07000000e0ffffff0f000000e0ffffff0f000000e0ffffff0f000000e0ffffff0f000000f0ffffff1f000000f0ffffff3f000000f0ffffff7f000000f0ffffffff000000f0ffffffff010000f0ffffffff010000e0ffffffff030000e0ffffffff030000e0ffffffff030000e0fffffff7030000e0ffffffe7070000e0ffffffe3070000c0ffffffe307000080ffffffe107000000fffffff107000000fffffff703000000fcffffff03000000f8ffffff01000000e0ffffff01000000c0ffffff01000000e0ff8fff00000000f0ff1f1e00000000f0ff1f0000000000f0ff1f0000000000f0ff1f0000000000e0ff0f0000000000c0ff070000000000c0ff070000000000c0ff070000000000c0ff07000000000080ff07000000000000fe010000000000003800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
-  - Id: waterproof_stake_lamp
-    Mask: 00000000000000000000000000000000000000c001000000000000f007000000000000f80f000000000000f80f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f000000000000fc1f00000000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff07000080ffffffff01000080ffffffff01000080ffffffff01000080ffffffff01000080ffffffff010000c0ffffffff010000c0ffffffff010000c0ffffffff01000080ffffffff01000080ffffffff01000080ffffffff01000080ffffffff01000080ffffffff01000080ffffffff01000080ffffffff010000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff070000f0ffffffff07000000c0ffff030000000080ffff010000000000fe7f000000000000fc3f000000000000f81f000000000000e00f000000000000800300000000000000000000000000000000000000y
   - Id: windglass
     Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f0001ec003000000f8033fe00f000000f807ffe01f000000fc8ffff13f000000fc9ffff37f000000fcbfffffff000000feffffffff030000feffffffff070000ffffffffff070000ffffffffff070000ffffffffff0f0080ffffffffff0f0080ffffffffff0f00c0ffffffffff0f00c0ffffffffff0f00c0ffffffffff1f00c0ffffffffff1f00c0ffffffffff1f00c0ffffffffff1f00c0ffffffffff3f00c0ffffffffff3f00c0ffffffffff3f00c0ffffffffff3f0080ffffffffff3f0080ffffffffff7f0080ffffffffff7f0080ffffffffff7f0080ffffffffff7f0080ffffffffff7f0080ffffffffff7f0000ffffffffff3f0000feffffffff3f0000fcffffffff1f0000f8ffffffff1f0000f0ffffffff0f0000e0ffffffff0f000080ffffffff07000000ffffffff07000000fefffffb03000000fcfffff303000000f8ffffe101000000f0ffffc10100000080ffff000000000000ffff000000000000fe7f000000000000f87f000000000000f03f000000000000e03f000000000000c01f000000000000801f000000000000000f000000000000000e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
   - Id: windglass_inlay
@@ -4834,7 +5010,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 709ed8f6976c4fbda59f8b777ade7785, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseFoveatedRenderingController
-  foveatedRenderingLevel: 0.66
+  foveatedRenderingLevel: 0.33
   allowGazeTrackedFoveation: 0
 --- !u!114 &4366250426398750708
 MonoBehaviour:
@@ -5785,6 +5961,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3570451089064587159}
+  - {fileID: 908043480335382202}
   m_Father: {fileID: 5696114766365827730}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &746186301990953483
@@ -5930,15 +6107,15 @@ MonoBehaviour:
   m_MaxRaycastDistance: 30
   m_RayOriginTransform: {fileID: 1335773127129526454}
   m_ReferenceFrame: {fileID: 0}
-  m_Velocity: 16
-  m_Acceleration: 9.8
-  m_AdditionalGroundHeight: 0.1
+  m_Velocity: 12.75
+  m_Acceleration: 12
+  m_AdditionalGroundHeight: 16
   m_AdditionalFlightTime: 0.5
   m_EndPointDistance: 30
   m_EndPointHeight: -10
   m_ControlPointDistance: 10
   m_ControlPointHeight: 5
-  m_SampleFrequency: 20
+  m_SampleFrequency: 32
   m_HitDetectionType: 0
   m_SphereCastRadius: 0.1
   m_ConeCastAngle: 6
@@ -6262,17 +6439,17 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 1
+      value: 0.6
       inSlope: 0
-      outSlope: 0
+      outSlope: -0.25000003
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 1
-      value: 1
-      inSlope: 0
+      value: 0.35
+      inSlope: -0.25000003
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -6314,8 +6491,8 @@ MonoBehaviour:
     m_NumAlphaKeys: 2
   m_InvalidColorGradient:
     serializedVersion: 2
-    key0: {r: 1, g: 0, b: 0, a: 1}
-    key1: {r: 1, g: 0, b: 0, a: 1}
+    key0: {r: 1, g: 0.34, b: 0.13, a: 1}
+    key1: {r: 1, g: 0.34, b: 0.13, a: 1}
     key2: {r: 0, g: 0, b: 0, a: 0}
     key3: {r: 0, g: 0, b: 0, a: 0}
     key4: {r: 0, g: 0, b: 0, a: 0}
@@ -6344,8 +6521,8 @@ MonoBehaviour:
     m_NumAlphaKeys: 2
   m_BlockedColorGradient:
     serializedVersion: 2
-    key0: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-    key1: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+    key0: {r: 1, g: 0.34, b: 0.13, a: 1}
+    key1: {r: 1, g: 0.34, b: 0.13, a: 1}
     key2: {r: 0, g: 0, b: 0, a: 0}
     key3: {r: 0, g: 0, b: 0, a: 0}
     key4: {r: 0, g: 0, b: 0, a: 0}
@@ -6377,7 +6554,7 @@ MonoBehaviour:
   m_FollowTightness: 10
   m_SnapThresholdDistance: 10
   m_Reticle: {fileID: 4511216727452676618}
-  m_BlockedReticle: {fileID: 0}
+  m_BlockedReticle: {fileID: 2788355536360583293}
   m_StopLineAtFirstRaycastHit: 1
   m_StopLineAtSelection: 0
   m_SnapEndpointIfAvailable: 1
@@ -6420,6 +6597,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6430365792596591994}
+  - {fileID: 5448179546350617407}
   m_Father: {fileID: 6989568263850087154}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2090990655403325318
@@ -6565,15 +6743,15 @@ MonoBehaviour:
   m_MaxRaycastDistance: 30
   m_RayOriginTransform: {fileID: 3604737347443153842}
   m_ReferenceFrame: {fileID: 0}
-  m_Velocity: 16
-  m_Acceleration: 9.8
-  m_AdditionalGroundHeight: 0.1
+  m_Velocity: 12.75
+  m_Acceleration: 12
+  m_AdditionalGroundHeight: 16
   m_AdditionalFlightTime: 0.5
   m_EndPointDistance: 30
   m_EndPointHeight: -10
   m_ControlPointDistance: 10
   m_ControlPointHeight: 5
-  m_SampleFrequency: 20
+  m_SampleFrequency: 32
   m_HitDetectionType: 0
   m_SphereCastRadius: 0.1
   m_ConeCastAngle: 6
@@ -6897,17 +7075,17 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 1
+      value: 0.6
       inSlope: 0
-      outSlope: 0
+      outSlope: -0.25000003
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 1
-      value: 1
-      inSlope: 0
+      value: 0.35
+      inSlope: -0.25000003
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -6949,8 +7127,8 @@ MonoBehaviour:
     m_NumAlphaKeys: 2
   m_InvalidColorGradient:
     serializedVersion: 2
-    key0: {r: 1, g: 0, b: 0, a: 1}
-    key1: {r: 1, g: 0, b: 0, a: 1}
+    key0: {r: 1, g: 0.34, b: 0.13, a: 1}
+    key1: {r: 1, g: 0.34, b: 0.13, a: 1}
     key2: {r: 0, g: 0, b: 0, a: 0}
     key3: {r: 0, g: 0, b: 0, a: 0}
     key4: {r: 0, g: 0, b: 0, a: 0}
@@ -6979,8 +7157,8 @@ MonoBehaviour:
     m_NumAlphaKeys: 2
   m_BlockedColorGradient:
     serializedVersion: 2
-    key0: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-    key1: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+    key0: {r: 1, g: 0.34, b: 0.13, a: 1}
+    key1: {r: 1, g: 0.34, b: 0.13, a: 1}
     key2: {r: 0, g: 0, b: 0, a: 0}
     key3: {r: 0, g: 0, b: 0, a: 0}
     key4: {r: 0, g: 0, b: 0, a: 0}
@@ -7012,7 +7190,7 @@ MonoBehaviour:
   m_FollowTightness: 10
   m_SnapThresholdDistance: 10
   m_Reticle: {fileID: 4405317479513682316}
-  m_BlockedReticle: {fileID: 0}
+  m_BlockedReticle: {fileID: 8354024957451634574}
   m_StopLineAtFirstRaycastHit: 1
   m_StopLineAtSelection: 0
   m_SnapEndpointIfAvailable: 1
@@ -7234,6 +7412,160 @@ MonoBehaviour:
     y: 0
     width: 1
     height: 1
+--- !u!1 &8354024957451634574
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5448179546350617407}
+  - component: {fileID: 867887158665000893}
+  m_Layer: 0
+  m_Name: Blocked Landing
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &5448179546350617407
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8354024957451634574}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5388957858823335632}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!120 &867887158665000893
+LineRenderer:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8354024957451634574}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 0
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 2b7bcfa02ec714b8d92e4cd4ab0dae63, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_Positions:
+  - {x: -0.11, y: 0, z: -0.11}
+  - {x: 0.11, y: 0, z: 0.11}
+  - {x: 0, y: 0, z: 0}
+  - {x: 0.11, y: 0, z: -0.11}
+  - {x: -0.11, y: 0, z: 0.11}
+  m_Parameters:
+    serializedVersion: 3
+    widthMultiplier: 1
+    widthCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0.022
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0.022
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    colorGradient:
+      serializedVersion: 2
+      key0: {r: 1, g: 1, b: 1, a: 1}
+      key1: {r: 1, g: 1, b: 1, a: 1}
+      key2: {r: 0, g: 0, b: 0, a: 0}
+      key3: {r: 0, g: 0, b: 0, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 0
+      ctime1: 65535
+      ctime2: 0
+      ctime3: 0
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 65535
+      atime2: 0
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 2
+      m_NumAlphaKeys: 2
+    numCornerVertices: 0
+    numCapVertices: 0
+    alignment: 0
+    textureMode: 0
+    textureScale: {x: 1, y: 1}
+    shadowBias: 0.5
+    generateLightingData: 0
+  m_UseWorldSpace: 0
+  m_Loop: 0
+  m_ApplyActiveColorSpace: 1
 --- !u!1 &8561249665468008930
 GameObject:
   m_ObjectHideFlags: 0

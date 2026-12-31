@@ -16,7 +16,7 @@ ITEM_DIR = "Assets/Blockiverse/Art/Textures/Items"
 UI_DIR = "Assets/Blockiverse/Art/Sprites/UI"
 VFX_DIR = "Assets/Blockiverse/Art/Sprites/VFX"
 ATLAS_COLUMNS = 16
-# 16x10 = 160 slots for 98 used. Mirrored by BlockVisualAtlas.Columns/Rows in C#.
+# 16x10 = 160 slots for 105 source tiles and two dyed fabrics. Mirrored by BlockVisualAtlas in C#.
 #
 # COLUMNS IS 16 SO A TILE INDEX IS ITS OWN COORDINATE IN HEX: index = row << 4 | column, so
 # 0x63 is row 6, column 3. That is why the indices below are written as hex -- in decimal the
@@ -131,6 +131,14 @@ BLOCKS = [
     ("branchwood_log_end", 0x5F, (143, 91, 45), (220, 161, 82), "rings", 641),
     ("smooth_branchwood_end", 0x60, (145, 94, 49), (218, 158, 81), "rings", 643),
     ("pond_basket", 0x61, (92, 63, 40), (249, 190, 98), "pond_weave", 647),
+    ("wooden_stairs", 0x62, (132, 82, 42), (212, 145, 70), "wood_tread", 653),
+    ("cutstone_stairs", 0x63, (100, 106, 112), (175, 181, 187), "stone_tread", 659),
+    # 0x64 and 0x65 hold the dyed bed linens.
+    ("lantern", 0x66, (151, 72, 36), (254, 193, 94), "copper_case", 661),
+    ("everlight_lantern", 0x67, (30, 78, 98), (172, 232, 245), "everlight_case", 673),
+    ("lantern_post", 0x68, (102, 60, 31), (215, 148, 75), "hewn_post", 677),
+    ("fireplace", 0x69, (54, 51, 52), (143, 132, 113), "hearth_grate", 683),
+    ("chimney", 0x6A, (91, 95, 100), (174, 174, 167), "flue_cap", 691),
 ]
 
 FOLIAGE_TILE_NAMES = frozenset(
@@ -183,6 +191,9 @@ ITEMS = [
     ("mirror_pane", (150, 162, 174), (236, 244, 250), "block"),
     ("build_table", (144, 94, 48), (231, 183, 101), "kit"),
     ("glowwick", (61, 82, 49), (255, 191, 51), "torch"),
+    ("lantern", (144, 68, 35), (255, 210, 110), "field:lamp"),
+    ("everlight_lantern", (22, 75, 100), (154, 243, 255), "field:lamp"),
+    ("lantern_oil", (44, 110, 112), (251, 181, 52), "field:oil"),
     ("storage_crate", (116, 77, 41), (205, 144, 70), "kit"),
     ("campfire", (112, 68, 42), (255, 132, 43), "torch"),
     ("clay_kiln", (120, 73, 56), (218, 124, 78), "kit"),
@@ -240,7 +251,9 @@ ITEMS = [
     ("brine_glaze", (59, 188, 165), (148, 230, 206), "field:flask"),
     ("windglass", (73, 155, 174), (137, 233, 214), "field:facets"),
     ("frost_dye", (145, 195, 238), (221, 251, 255), "field:flask"),
-    ("waterproof_stake_lamp", (50, 140, 139), (255, 194, 54), "field:lamp"),
+    ("lantern_post", (138, 80, 41), (235, 167, 79), "field:post"),
+    ("fireplace", (123, 65, 47), (163, 165, 168), "block"),
+    ("chimney", (91, 95, 100), (174, 174, 167), "block"),
     ("planting_peg", (135, 85, 52), (81, 209, 174), "field:peg"),
     ("spring_stew", (221, 148, 61), (135, 207, 71), "field:stew"),
     ("berry_cordial", (180, 60, 94), (241, 116, 161), "field:flask"),
@@ -413,6 +426,44 @@ def block_pixel(base, accent, pattern, seed, x, y):
     dx = x - mid
     dy = y - mid
     center = math.sqrt(dx * dx + dy * dy)
+    if pattern == "hearth_grate":
+        # The logs and fire are separate geometry. The grate stays cold when empty.
+        u, v = min(x, last - x), min(y, last - y)
+        if u in (2, 3) and v in (2, 3):
+            return with_alpha((183, 129, 76))
+        if min(u, v) < 5:
+            bevel = (0.54, 0.15, 0.08, 0.08, 0.0)[min(u, v)]
+        else:
+            bevel = (0.44, 0.17, 0.05, 0, 0, 0)[(x - 6) % 6]
+            if (x - 6) % 6 >= 3:
+                return with_alpha(shade(base, .32 + (h % 5) * .05))
+        return with_alpha(mix(base, accent, bevel + (h % 7) * .018))
+    if pattern == "flue_cap":
+        # Opaque soot-black throat surrounded by fitted stones, with recessed
+        # mortar joints and a worn bevel at the inner and outer edges.
+        u, v = min(x, last - x), min(y, last - y)
+        inset = min(u, v)
+        if inset >= 8:
+            return with_alpha(shade((59, 51, 49), max(.18, .85 - .19 * (inset - 8)) + (h % 4) * .02))
+        if (v < 8 and u == 7) or (u < 8 and y in (10, 21)):
+            return with_alpha(shade(base, .55))
+        stone = hash_pixel(x // 8 if v < 8 else x // 16, y // 8, seed)
+        bevel = (.69, .38, .28, .28, .24, .20, .36, .01)[inset]
+        return with_alpha(mix(base, accent, bevel + (stone % 5) * .04 + (h % 9) * .017))
+    if pattern in ("copper_case", "everlight_case"):
+        # The mesh supplies the glazing and emissive core. Rims, hammer marks
+        # and rivets stay on the metal, even when the lamp runs out of oil.
+        if y in (0, 2, 28, 31):
+            return with_alpha(shade(base, 0.60))
+        if y in (1, 3, 29, 30):
+            return with_alpha(mix(base, accent, 0.78 if y in (1, 29) else 0.38))
+        if pattern == "everlight_case":
+            if abs(dx) + abs(dy) in (8, 12) or min(abs(dx), abs(dy)) * 4 + max(abs(dx), abs(dy)) < 9:
+                return with_alpha(accent)
+        elif min(abs(x - 4), abs(x - 27)) + min(abs(y - 6), abs(y - 25)) < 2:
+            return with_alpha(accent)
+        gleam = max(0, 1 - abs(x + y // 4 - 13) / 8) ** 2
+        return with_alpha(mix(base, accent, 0.06 + 0.35 * gleam + (h % 19) / 190))
     cell2 = hash_pixel(x // 2, y // 2, seed + 17)
     cell4 = hash_pixel(x // 4, y // 4, seed + 29)
     edge = 0.80 if x in (0, last) or y in (0, last) else 1.0
@@ -503,6 +554,23 @@ def block_pixel(base, accent, pattern, seed, x, y):
     elif pattern == "planks":
         factor += 0.32 if y % 10 <= 1 or h % 19 == 0 else 0.0
         dark = y % 10 == 0 or x % 15 == 0
+    elif pattern == "hewn_post":
+        # Long grain bends around a small knot in the upright. The iron bands
+        # and stone foot are individual mesh parts and use their own tiles.
+        knot = (x - 11) ** 2 * 4 + (y - 19) ** 2
+        grain = x + (2 if knot < 36 else 1 if knot < 100 else 0)
+        factor += (hash_pixel(grain, 0, seed) % 11) / 42.0
+        if x in (1, last - 1) or 20 <= knot <= 36:
+            factor += 0.28
+        dark = x in (0, last) or knot < 12 or (grain % 7 == 0 and cell4 % 4 != 0)
+    elif pattern == "wood_tread":
+        # One board per quarter-block tread, with a worn edge and two inset pegs.
+        factor += 0.42 if y % 8 == 1 else 0.12 if (x // 6 + y) % 3 == 0 else 0.0
+        dark = y % 8 == 0 or (x in (3, 28) and y % 8 == 4)
+    elif pattern == "stone_tread":
+        joint = (x + (y // 8 % 2) * 16) % 32
+        factor += 0.40 if y % 8 == 1 or joint == 1 else 0.12 if cell2 % 5 == 0 else 0.0
+        dark = y % 8 == 0 or joint == 0
     elif pattern == "smooth_planks":
         factor += 0.26 if y % 12 <= 1 or h % 23 == 0 else 0.0
         dark = y % 12 == 0
@@ -1124,6 +1192,35 @@ def write_folder_meta(relative_path, *, output_root=None):
         )
 
 
+def sampling_policy(relative_path):
+    # Texture pack imports and Unity's runtime compositor must agree. The
+    # sprite paths include both procedural and reviewed illustrations.
+    path = Path(relative_path)
+    if path.name == "blockiverse_block_atlas.png":
+        return {"enableMipMap": 1, "filterMode": 2, "aniso": 2}
+    if path.parent.as_posix() in (ITEM_DIR, UI_DIR):
+        return {"enableMipMap": 1, "filterMode": 2}
+    return {}
+
+
+def refresh_sampling():
+    """Regenerate sampling fields only, preserving GUIDs and per-artwork overrides."""
+    import re
+    root = Path(ROOT)
+    sources = [*(root / ITEM_DIR).glob("*.png"), *(root / UI_DIR).glob("*.png"),
+               *(root / BLOCK_TEXTURE_SET_ROOT).glob("*/blockiverse_block_atlas.png")]
+    for source in sorted(sources):
+        path = source.with_suffix(".png.meta")
+        original = path.read_bytes()
+        meta = original.decode("utf-8")
+        for key, value in sampling_policy(source.relative_to(root)).items():
+            meta, count = re.subn(rf"(?m)^( +{key}: )-?\d+", rf"\g<1>{value}", meta)
+            if count != 1:
+                raise ValueError(f"Expected one {key} in {path}")
+        if meta.encode() != original:
+            path.write_bytes(meta.encode())
+
+
 def write_texture_meta(
     relative_path,
     sprite=False,
@@ -1137,6 +1234,10 @@ def write_texture_meta(
     output_root=None,
 ):
     path = os.path.join(ROOT if output_root is None else output_root, f"{relative_path}.meta")
+    policy = sampling_policy(relative_path)
+    enable_mipmaps = policy.get("enableMipMap", enable_mipmaps)
+    filter_mode = policy.get("filterMode", filter_mode)
+    aniso = policy.get("aniso", aniso)
     texture_type = 8 if sprite else 0
     sprite_mode = 1 if sprite else 0
     # Colour dilation. Unity only bleeds the nearest opaque RGB into fully-transparent texels when
@@ -1300,6 +1401,19 @@ def write_texture_set_atlas(set_id):
         origin_x = tile_x * ATLAS_TILE_STRIDE_PIXELS + ATLAS_TILE_PADDING_PIXELS
         origin_y = tile_y * ATLAS_TILE_STRIDE_PIXELS + ATLAS_TILE_PADDING_PIXELS
         blit_padded_tile(atlas, tile, origin_x, origin_y)
+        if name == "bedroll":
+            # Preserve each pack's own woven pattern. The two dyed tiles are
+            # internal material variants, never separate items or block IDs.
+            for i, dye in enumerate(((13, 20, 19), (22, 16, 11))):
+                def dyed(pixel):
+                    r, g, b, a = pixel
+                    light = (r + 2 * g + b) // 4
+                    return tuple(min(255, light * channel // 16) for channel in dye) + (a,)
+                cloth = [[dyed(pixel) for pixel in row] for row in tile]
+                index = 0x64 + i
+                x = index % ATLAS_COLUMNS * ATLAS_TILE_STRIDE_PIXELS + ATLAS_TILE_PADDING_PIXELS
+                y = index // ATLAS_COLUMNS * ATLAS_TILE_STRIDE_PIXELS + ATLAS_TILE_PADDING_PIXELS
+                blit_padded_tile(atlas, cloth, x, y)
 
     atlas_path = texture_set_atlas_path(set_id)
     write_png(atlas_path, atlas)
@@ -1308,8 +1422,6 @@ def write_texture_set_atlas(set_id):
         sprite=False,
         max_size=atlas_max_texture_size(),
         enable_mipmaps=True,
-        filter_mode=0,
-        aniso=1,
         android_texture_compression=0,
         preserve_alpha_coverage=True,
     )
@@ -1435,9 +1547,12 @@ if __name__ == "__main__":
         from ai_asset_pipeline import main
 
         sys.exit(main(sys.argv[2:]))
+    if sys.argv[1:] == ["--refresh-sampling"]:
+        refresh_sampling()
+        sys.exit(0)
     if sys.argv[1:] == ["--grove-only"]:
         write_grove()
         sys.exit(0)
     if len(sys.argv) != 1:
-        sys.exit("Usage: generate-art-assets.py [--grove-only | ai ...]")
+        sys.exit("Usage: generate-art-assets.py [--refresh-sampling | --grove-only | ai ...]")
     write_assets()

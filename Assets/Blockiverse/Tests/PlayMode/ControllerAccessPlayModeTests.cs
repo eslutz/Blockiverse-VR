@@ -15,7 +15,7 @@ using Role = Blockiverse.Core.BlockiverseControllerRole;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class ControllerAccessPlayModeTests : InputTestFixture
+    public sealed class ControllerAccessPlayModeTests : BlockiverseInputPlayModeFixture
     {
         [UnityTest]
         public IEnumerator DynamicLabelsAndSubtitlesCanReadBeforePreloadCompletes()
@@ -86,6 +86,7 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(menu.ChoosingMovement, Is.True);
                     Assert.That(rig.CanUseHand(available), Is.True);
                     Assert.That(rig.CanUseHand(preferred), Is.False);
+                    Assert.That(rig.PointerHand, Is.EqualTo(available));
                     Assert.That(active.gameObject.activeInHierarchy, Is.True);
                     Assert.That(absent.gameObject.activeInHierarchy, Is.False);
                     Assert.That(active.uiPressInput.inputActionReferencePerformed.action.actionMap.name,

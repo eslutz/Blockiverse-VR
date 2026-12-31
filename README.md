@@ -2,9 +2,9 @@
 
 Blockiverse is a voxel sandbox for Meta Quest 3 and Quest 3S. Build in Creative, gather materials in Survival or host a world for another player on the same network. The project uses Unity 6.7, C#, URP, OpenXR, Meta XR SDK and Netcode for GameObjects.
 
-See the [private beta review](docs/store-submission/beta-readiness-2026-12-13.md), [release checklist](docs/store-submission/checklist.md) and [validation guide](docs/testing/README.md).
+See the [documentation index](docs/README.md), [private beta review](docs/validation/release-acceptance.md), [release checklist](docs/release/store-submission/checklist.md) and [validation guide](docs/validation/README.md).
 
-Check [player capabilities by session and build](docs/architecture/player-capabilities.md)
+Check [player capabilities by session and build](docs/game-design/player-capabilities.md)
 before testing a new release or connecting to a server.
 
 ## Target
@@ -20,8 +20,8 @@ before testing a new release or connecting to a server.
 - Canonical voxel registries, terrain, caves, resources, structures, vegetation, and environment systems
 - Tracked inventory items, a ten-slot hotbar, crafting, stations, farming, containers and player survival stats
 - Light and Dark Field Journal menus, a wrist menu on either side and selectable one-controller play
-- [Living settlements](docs/living-settlements/README.md) with ten voiced neighbors, eleven stories, ten village trades, 21 animals and twelve creatures that retreat from light
-- Personal errands, changing friendships, shared visits and a searchable [Field Guide](docs/field-guide/README.md)
+- [Living settlements](docs/player-guides/living-settlements/README.md) with ten voiced neighbors, eleven stories, ten village trades, 21 animals and twelve creatures that retreat from light
+- Personal errands, changing friendships, shared visits and a searchable [Field Guide](docs/player-guides/field-guide/README.md)
 - Ten cultivated land species and eighteen underwater plants with different growing conditions
 - Either Trigger to use or place, either Grip to take or mine, and optional physical Swing
 - Ten Belt slots, vitals, time and recipe pin on the wrist, with one pointer per controller across the world and menus
@@ -35,16 +35,16 @@ Future expansion scope, including seasons, full survival expansion, and paid clo
 
 A world normally lives on one player's headset, which means it ends when they take the headset off and only reaches their LAN. The dedicated server is the same authoritative simulation with no local player, no renderer, and no XR, so it stays up on its own and can be reached from outside your network.
 
-For a first run, follow the [container setup](docs/server/README.md#running-the-container) or
-[Linux installation](docs/server/README.md#installing-on-linux). Set a join password before opening
+For a first run, follow the [container setup](docs/engineering/server/README.md#running-the-container) or
+[Linux installation](docs/engineering/server/README.md#installing-on-linux). Set a join password before opening
 the server to players. The Compose example binds to the local machine until you choose a private
 network address. Use a trusted network or encrypted transport for remote play.
 
-- [Setup and running](docs/server/README.md) — install, upgrade, connect, back up, administer
-- [Configuration reference](docs/server/configuration.md) — every setting, and the ones that deliberately do not exist
-- [Security posture](docs/server/security-posture.md) — read this before forwarding a port
+- [Setup and running](docs/engineering/server/README.md) — install, upgrade, connect, back up, administer
+- [Configuration reference](docs/engineering/server/configuration.md) — every setting, and the ones that deliberately do not exist
+- [Security posture](docs/engineering/server/security-posture.md) — read this before forwarding a port
 
-**The server and its clients must be the same version**, or every join is refused. Four players is the supported ceiling; higher is honoured but unmeasured. Design rationale is in [ADR 0007](docs/adr/0007-self-hosted-dedicated-server.md).
+**The server and its clients must be the same version**, or every join is refused. Four players is the supported ceiling; higher is honoured but unmeasured. Design rationale is in [ADR 0007](docs/architecture/decisions/0007-self-hosted-dedicated-server.md).
 
 ## Development Model
 
@@ -68,7 +68,7 @@ Third-party assets may only be committed when redistribution is allowed. Secrets
 
 The canonical development/design source of truth is:
 
-- [docs/roadmap/blockiverse_vr_execution_plan.md](docs/roadmap/blockiverse_vr_execution_plan.md)
-- [docs/rulesets/](docs/rulesets/)
+- [docs/planning/roadmap.md](docs/planning/roadmap.md)
+- [docs/game-design/rulesets/](docs/game-design/rulesets)
 
 GitHub issues and the `Blockiverse VR Roadmap` project are lightweight workflow aids for active bugs, blockers, reviews, and current initiatives. They are not the canonical roadmap or a required issue hierarchy.

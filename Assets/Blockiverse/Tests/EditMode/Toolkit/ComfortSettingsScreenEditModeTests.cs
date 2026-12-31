@@ -182,6 +182,41 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menu.Router.ActiveScreen.ScreenId, Is.EqualTo(before));
         }
 
+        sealed class HeightOwner : IBlockiverseHeightReset
+        {
+            public HeightRecovery Recovery { get; set; }
+            public int Calls;
+            public void ResetHeight() => Calls++;
+            public void ApplyStandingEyeHeight(float height) { }
+        }
+
+        [Test]
+        public void RecoveryRowFollowsTheBoundOriginWithoutReregisteringItsButton()
+        {
+            var settings = CreateSettings();
+            var controller = CreateController(settings);
+            var owner = new HeightOwner { Recovery = HeightRecovery.Recalibrate };
+            controller.ConfigureHeightReset(owner);
+            var root = InstantiateTree();
+            controller.AttachForTest(root);
+            controller.SetVisible(true, true);
+            var reset = root.Q<Button>("bv-setting-reset");
+            int callbacks = controller.RegisteredElementCallbackCount;
+            Assert.That(reset.text, Is.EqualTo("Recalibrate Height"));
+            Assert.That(root.Q<Label>("bv-preferences-help").text, Does.Contain("standard eye level"));
+            controller.ResetPlayerHeight();
+            Assert.That(owner.Calls, Is.EqualTo(1));
+            settings.RealPlayerHeightEnabled = true;
+            owner.Recovery = HeightRecovery.None;
+            controller.RefreshFromSettings();
+            Assert.That(reset.style.display.value, Is.EqualTo(DisplayStyle.None));
+            owner.Recovery = HeightRecovery.RestoreOffset;
+            controller.RefreshFromSettings();
+            Assert.That(reset.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(reset.text, Is.EqualTo("Restore eye offset"));
+            Assert.That(controller.RegisteredElementCallbackCount, Is.EqualTo(callbacks));
+        }
+
         VisualElement InstantiateTree()
         {
             VisualTreeAsset tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(DocumentPath);

@@ -366,7 +366,7 @@ namespace Blockiverse.UI
                 // transitions, smelting and crop growth all advance on WorldTimeClock, not on a
                 // wall clock. The day number and clock time are for the human reading it.
                 long ticks = clock.TotalElapsedTicks;
-                int day = (int)(ticks / WorldConstants.TicksPerDay) + 1;
+                long day = clock.DayIndex + 1;
                 int minutesOfDay = WorldTimeClock.ClockMinutes(clock.NormalizedTime);
 
                 builder.Clear();

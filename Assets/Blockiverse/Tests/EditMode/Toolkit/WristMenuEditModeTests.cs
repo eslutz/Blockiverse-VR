@@ -32,8 +32,9 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                     Assert.That(root.Q("bv-status-band").pickingMode, Is.EqualTo(PickingMode.Ignore));
                     var frames = root.Query<VisualElement>(className: "bv-input-surface").ToList();
                     Assert.That(frames.Select(frame => frame.name),
-                        Is.EquivalentTo(new[] { "bv-tiles", "bv-hotbar-strip" }),
+                        Is.EquivalentTo(new[] { "bv-wrist-launch", "bv-tiles", "bv-hotbar-strip" }),
                         "Status and the floating item name must be outside the interactive groups.");
+                    Assert.That(root.Q<Button>("bv-wrist-launch").ClassListContains("hb-closed"), Is.True);
                     Assert.That(box.enabled, Is.False);
                     Assert.That(sheet.IsWristMenuOpen, Is.False);
                     for (int i = 0; i < 3; i++)

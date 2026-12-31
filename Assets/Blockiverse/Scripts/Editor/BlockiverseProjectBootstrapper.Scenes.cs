@@ -621,6 +621,16 @@ namespace Blockiverse.Editor
             PrefabUtility.RevertObjectOverride(target, InteractionMode.AutomatedAction);
         }
 
+        // A serialized scene keeps the previous inspector values when a C#
+        // initializer changes. Author the same fresh-world clock for all roles.
+        static WorldTimeClock EnsureWorldClock(GameObject owner)
+        {
+            var clock = EnsureComponent<WorldTimeClock>(owner);
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, WorldTimeClock.DefaultStartNormalizedTime, 1f);
+            EditorUtility.SetDirty(clock);
+            return clock;
+        }
+
         static void EnsureBootSceneLight(Scene scene)
         {
             GameObject lightObject = FindRootGameObject(scene, BlockiverseLightingRuntime.SunObjectName) ??
@@ -638,8 +648,9 @@ namespace Blockiverse.Editor
             light.intensity = 1.0f;
             // The sun/moon is the scene's only shadow-casting directional light.
             // BlockiverseLightingCycleController re-applies style and strength every frame.
-            light.shadows = LightShadows.Hard;
+            light.shadows = LightShadows.Soft;
             light.shadowStrength = 0.8f;
+            BlockiverseLightingRuntime.ApplySunShadowSettings(light);
             // Deliberately no per-light shadowBias here: UniversalAdditionalLightData defaults
             // usePipelineSettings = true, so URP reads m_ShadowDepthBias / m_ShadowNormalBias off
             // the pipeline asset and per-light values never reach the GPU. They are tuned in
@@ -647,7 +658,7 @@ namespace Blockiverse.Editor
             light.renderMode = LightRenderMode.ForcePixel;
             lightObject.transform.rotation = Quaternion.Euler(50.0f, -30.0f, 0.0f);
 
-            WorldTimeClock clock = EnsureComponent<WorldTimeClock>(lightObject);
+            WorldTimeClock clock = EnsureWorldClock(lightObject);
             BlockiverseLightingCycleController controller = EnsureComponent<BlockiverseLightingCycleController>(lightObject);
             controller.Configure(clock, light);
 

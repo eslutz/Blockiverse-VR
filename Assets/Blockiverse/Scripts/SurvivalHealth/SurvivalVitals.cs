@@ -12,10 +12,12 @@ namespace Blockiverse.Survival
     {
         public const int DefaultMax = 100;
 
-        // Ticks of game time to lose one point (20 ticks/second). Defaults: hunger fully
-        // depletes over ~1 game day (24000 ticks), thirst a little faster.
-        public const int HungerTicksPerPoint = 240;
-        public const int ThirstTicksPerPoint = 180;
+        // Normal idle rates are independent of the world's solar calendar.
+        public const int HungerTicksPerPoint = 720;
+        public const int ThirstTicksPerPoint = 540;
+        public const int DrowningDamageIntervalTicks = 40;
+        public const int DrowningDamagePerInterval = 2;
+        public const int AirRefillPerTick = 6;
         // Stamina recovers one point every second of rest.
         public const int StaminaRegenTicksPerPoint = 20;
         // While starving or dehydrated, deal damage on this cadence. Normal difficulty applies
@@ -49,6 +51,9 @@ namespace Blockiverse.Survival
         int thirstAccumulator;
         int staminaAccumulator;
         int starvationAccumulator;
+        int dehydrationAccumulator;
+        int drowningAccumulator;
+        bool remindOnReentry;
         int environmentExposureAccumulator;
 
         public SurvivalVitals(int max = DefaultMax)
@@ -60,12 +65,15 @@ namespace Blockiverse.Survival
             Hunger = max;
             Thirst = max;
             Stamina = max;
+            AirCapacity = AirTicks = SurvivalDifficultyProfile.Normal.AirTicks;
         }
 
         public int Max { get; }
         public int Hunger { get; private set; }
         public int Thirst { get; private set; }
         public int Stamina { get; private set; }
+        public int AirTicks { get; private set; }
+        public int AirCapacity { get; private set; }
 
         public bool IsStarving => Hunger <= 0;
         public bool IsDehydrated => Thirst <= 0;
@@ -74,7 +82,7 @@ namespace Blockiverse.Survival
 
         // Advances vitals by the given number of ticks. Returns the health damage to apply this
         // step from starvation/dehydration (0 when both are above zero).
-        public int Tick(int ticks, SurvivalDifficultyProfile difficulty)
+        public int Tick(int ticks, SurvivalDifficultyProfile difficulty, bool acceleratedSleep = false, bool hungerAndThirstEnabled = true)
         {
             if (ticks <= 0)
                 return 0;
@@ -82,26 +90,57 @@ namespace Blockiverse.Survival
             if (!difficulty.IsValid)
                 difficulty = SurvivalDifficultyProfile.Normal;
 
-            Hunger = DepleteWithAccumulator(Hunger, ref hungerAccumulator, ticks, difficulty.HungerTicksPerPoint);
-            Thirst = DepleteWithAccumulator(Thirst, ref thirstAccumulator, ticks, difficulty.ThirstTicksPerPoint);
-            Stamina = RegenWithAccumulator(Stamina, ref staminaAccumulator, ticks, difficulty.StaminaRegenTicksPerPoint, Max);
-
-            if (!IsStarving && !IsDehydrated)
+            if (!hungerAndThirstEnabled)
             {
-                starvationAccumulator = 0;
+                SuppressNeeds();
+                Stamina = RegenWithAccumulator(Stamina, ref staminaAccumulator, ticks, difficulty.StaminaRegenTicksPerPoint, Max);
                 return 0;
             }
+            int rate = acceleratedSleep ? 1 : 4;
+            Hunger = Deplete(Hunger, ref hungerAccumulator, ticks, difficulty.HungerTicksPerPoint, rate, out int starving);
+            Thirst = Deplete(Thirst, ref thirstAccumulator, ticks, difficulty.ThirstTicksPerPoint, rate, out int dehydrated);
+            Stamina = RegenWithAccumulator(Stamina, ref staminaAccumulator, ticks, difficulty.StaminaRegenTicksPerPoint, Max);
+            return PeriodicDamage(starving, ref starvationAccumulator, difficulty.StarvationDamageIntervalTicks,
+                       difficulty.StarvationDamagePerInterval)
+                 + PeriodicDamage(dehydrated, ref dehydrationAccumulator, difficulty.StarvationDamageIntervalTicks,
+                       difficulty.StarvationDamagePerInterval);
+        }
 
-            // Each empty vital contributes a damage source on the starvation cadence.
-            int sources = (IsStarving ? 1 : 0) + (IsDehydrated ? 1 : 0);
-            starvationAccumulator += ticks;
-            int damage = 0;
-            while (starvationAccumulator >= difficulty.StarvationDamageIntervalTicks)
+        public void SuppressNeeds()
+        {
+            Hunger = Thirst = Max;
+            hungerAccumulator = thirstAccumulator = starvationAccumulator = dehydrationAccumulator = 0;
+        }
+
+        public void ConfigureAir(SurvivalDifficultyProfile difficulty)
+        {
+            int capacity = difficulty.AirTicks;
+            AirTicks = (int)((long)AirTicks * capacity / AirCapacity);
+            AirCapacity = capacity;
+        }
+
+        // The caller must have a valid physical head sample. A missing sample
+        // suspends this integration entirely, including the recovery timer.
+        public int TickAir(int ticks, bool submerged, out bool low, out bool critical)
+        {
+            low = critical = false;
+            if (ticks <= 0) return 0;
+            // A restore is silent until a valid physical sample. On land, cancel
+            // the reminder. Underwater, announce only the current urgency once.
+            bool remind = remindOnReentry;
+            remindOnReentry = false;
+            if (!submerged)
             {
-                starvationAccumulator -= difficulty.StarvationDamageIntervalTicks;
-                damage += difficulty.StarvationDamagePerInterval * sources;
+                drowningAccumulator = 0;
+                AirTicks = (int)Math.Min(AirCapacity, AirTicks + (long)ticks * AirRefillPerTick);
+                return 0;
             }
-            return damage;
+            int previous = AirTicks;
+            AirTicks = Math.Max(0, previous - ticks);
+            critical = (remind || previous > AirCapacity / 10) && AirTicks <= AirCapacity / 10;
+            low = (remind ? !critical : previous > AirCapacity / 4) && AirTicks <= AirCapacity / 4;
+            return PeriodicDamage(Math.Max(0, ticks - previous), ref drowningAccumulator,
+                DrowningDamageIntervalTicks, DrowningDamagePerInterval);
         }
 
         public int TickEnvironmentExposure(int ticks, SurvivalEnvironmentExposure exposure) =>
@@ -183,18 +222,36 @@ namespace Blockiverse.Survival
         public void Drink(int amount) => Thirst = Add(Thirst, amount, Max);
         public void RecoverStamina(int amount) => Stamina = Add(Stamina, amount, Max);
 
-        // Restores saved vitals (world load). Values clamp into [0, Max]; the sub-point
-        // accumulators restart, which at worst shifts the next point by under a second.
-        public void RestoreFrom(int hunger, int thirst, int stamina)
+        public SurvivalVitalsProgress CaptureProgress() => new()
+        {
+            Recorded = true, HungerQuarters = hungerAccumulator, ThirstQuarters = thirstAccumulator,
+            StaminaTicks = staminaAccumulator, StarvationTicks = starvationAccumulator,
+            DehydrationTicks = dehydrationAccumulator, ExposureTicks = environmentExposureAccumulator,
+            AirTicks = AirTicks, AirCapacity = AirCapacity, DrowningTicks = drowningAccumulator
+        };
+
+        public void RestoreFrom(int hunger, int thirst, int stamina) => RestoreFrom(hunger, thirst, stamina, default);
+
+        public void RestoreFrom(int hunger, int thirst, int stamina, SurvivalVitalsProgress progress)
         {
             Hunger = Math.Clamp(hunger, 0, Max);
             Thirst = Math.Clamp(thirst, 0, Max);
             Stamina = Math.Clamp(stamina, 0, Max);
-            hungerAccumulator = 0;
-            thirstAccumulator = 0;
-            staminaAccumulator = 0;
-            starvationAccumulator = 0;
-            environmentExposureAccumulator = 0;
+            if (!progress.Recorded) progress = default;
+            hungerAccumulator = Math.Clamp(progress.HungerQuarters, 0, 4 * SurvivalDifficultyProfile.Easy.HungerTicksPerPoint - 1);
+            thirstAccumulator = Math.Clamp(progress.ThirstQuarters, 0, 4 * SurvivalDifficultyProfile.Easy.ThirstTicksPerPoint - 1);
+            staminaAccumulator = Math.Clamp(progress.StaminaTicks, 0, StaminaRegenTicksPerPoint - 1);
+            starvationAccumulator = Math.Clamp(progress.StarvationTicks, 0, SurvivalDifficultyProfile.Easy.StarvationDamageIntervalTicks - 1);
+            dehydrationAccumulator = Math.Clamp(progress.DehydrationTicks, 0, SurvivalDifficultyProfile.Easy.StarvationDamageIntervalTicks - 1);
+            environmentExposureAccumulator = Math.Clamp(progress.ExposureTicks, 0, SurvivalDifficultyProfile.Easy.EnvironmentExposureDamageIntervalTicks - 1);
+            if (progress.AirCapacity == 600 || progress.AirCapacity == 900 || progress.AirCapacity == 1200)
+            {
+                AirCapacity = progress.AirCapacity;
+                AirTicks = Math.Clamp(progress.AirTicks, 0, AirCapacity);
+            }
+            else AirTicks = AirCapacity;
+            remindOnReentry = AirTicks <= AirCapacity / 4;
+            drowningAccumulator = AirTicks == 0 ? Math.Clamp(progress.DrowningTicks, 0, DrowningDamageIntervalTicks - 1) : 0;
         }
 
         // Spends stamina for an exertion (sprint/jump). Returns false without spending when there
@@ -212,10 +269,7 @@ namespace Blockiverse.Survival
 
         public void ResetToFull()
         {
-            Hunger = Max;
-            Thirst = Max;
-            Stamina = Max;
-            hungerAccumulator = thirstAccumulator = staminaAccumulator = starvationAccumulator = environmentExposureAccumulator = 0;
+            RestoreFrom(Max, Max, Max);
         }
 
         // Restores persisted values (clamped) without resetting accumulators to defaults.
@@ -226,18 +280,25 @@ namespace Blockiverse.Survival
             Stamina = Clamp(stamina, Max);
         }
 
-        static int DepleteWithAccumulator(int value, ref int accumulator, int ticks, int ticksPerPoint)
+        // Quarter ticks make the sleep discount exact at an arbitrary interruption.
+        // The damage clock starts on the first tick *after* an empty meter, so
+        // advancing an entire batch and advancing a single tick agree.
+        static int Deplete(int value, ref int accumulator, int ticks, int ticksPerPoint, int rate, out int emptyTicks)
         {
-            if (value <= 0)
-                return 0;
+            long interval = 4L * ticksPerPoint;
+            long untilEmpty = Math.Max(0, interval * value - accumulator);
+            emptyTicks = (int)Math.Max(0, ticks - (untilEmpty + rate - 1) / rate);
+            long accrued = accumulator + (long)ticks * rate;
+            int remaining = (int)Math.Max(0, value - accrued / interval);
+            accumulator = remaining == 0 ? 0 : (int)(accrued % interval);
+            return remaining;
+        }
 
-            accumulator += ticks;
-            while (accumulator >= ticksPerPoint && value > 0)
-            {
-                accumulator -= ticksPerPoint;
-                value--;
-            }
-            return value;
+        static int PeriodicDamage(int exposedTicks, ref int accumulator, int interval, int damage)
+        {
+            long total = exposedTicks > 0 ? accumulator + (long)exposedTicks : 0;
+            accumulator = (int)(total % interval);
+            return (int)(total / interval) * damage;
         }
 
         static int RegenWithAccumulator(int value, ref int accumulator, int ticks, int ticksPerPoint, int max)

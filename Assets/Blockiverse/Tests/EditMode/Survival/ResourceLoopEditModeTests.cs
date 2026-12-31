@@ -377,7 +377,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             ItemRegistry ir = ItemRegistry.CreateDefault();
             bool sawBaseGrainTwo = false;
             bool sawMatureGrainThree = false;
-            bool sawMatureBerryFour = false;
+            bool sawMatureBerryFive = false;
 
             for (uint seed = 1; seed <= 80; seed++)
             {
@@ -396,16 +396,16 @@ namespace Blockiverse.Tests.Survival.EditMode
                 Assert.That(immatureBerry.ItemId, Is.EqualTo(ItemId.BerryCluster));
                 Assert.That(immatureBerry.Count, Is.EqualTo(1));
                 Assert.That(matureBerry.ItemId, Is.EqualTo(ItemId.BerryCluster));
-                Assert.That(matureBerry.Count, Is.InRange(2, 4));
+                Assert.That(matureBerry.Count, Is.EqualTo(5));
 
                 if (baseGrain.Count == 2) sawBaseGrainTwo = true;
                 if (matureGrain.Count == 3) sawMatureGrainThree = true;
-                if (matureBerry.Count == 4) sawMatureBerryFour = true;
+                if (matureBerry.Count == 5) sawMatureBerryFive = true;
             }
 
             Assert.That(sawBaseGrainTwo, Is.True, "Base grain should use the lower 1-2 wild grain range.");
             Assert.That(sawMatureGrainThree, Is.True, "Mature grain must reach the canonical 1-3 crop range.");
-            Assert.That(sawMatureBerryFour, Is.True, "Mature berrybush must reach the canonical 2-4 crop range.");
+            Assert.That(sawMatureBerryFive, Is.True, "Mature berrybush must reach the five-berry yield.");
         }
 
         [Test]

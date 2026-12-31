@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from field_print import (
+    water_preview,
     BODY,
     BOLD,
     BRASS,
@@ -35,7 +36,7 @@ from field_print import (
 )
 from reportlab.pdfbase import pdfmetrics
 
-OUTPUT = ROOT / "docs/field-guide/Blockiverse-Field-Guide.pdf"
+OUTPUT = ROOT / "docs/player-guides/field-guide/Blockiverse-Field-Guide.pdf"
 ICONS = ROOT / "Assets/Blockiverse/Art/Textures/Items"
 ENTRIES = json.loads((SOURCE / "reference.json").read_text("utf-8"))["entries"]
 # Use two long-form profiles per page for crops and water gardens.
@@ -55,7 +56,7 @@ CHAPTERS = {
 STATIONS = [
     "Handcraft",
     "Build Table",
-    "Campfire",
+    "Campfire or lit Fireplace",
     "Prep Board",
     "Clay Kiln",
     "Bellows Forge",
@@ -110,7 +111,7 @@ def paginate():
 
 BOOK, CONTENTS, DEST, INDEX = paginate()
 INDEX_PAGES = list(group(sorted(INDEX), 66))
-TOTAL = len(BOOK) + 1 + len(INDEX_PAGES)
+TOTAL = len(BOOK) + 1 + len(INDEX_PAGES) + 1  # Final design preview
 
 
 def icon(key, x, y, w):
@@ -153,7 +154,7 @@ def cover():
             "flint_spade",
             "goldcap_squash",
             "brook_ribbon",
-            "waterproof_stake_lamp",
+            "lantern_post",
             "clay_kiln",
             "ironroot_bar",
             "bellows_forge",
@@ -257,16 +258,25 @@ def recipe(e, x, y):
     note, makes, inputs, *other = e["body"].split("\n\nUsed to make")[0].split("\n\n")
     assert makes.startswith("Makes ") and inputs.startswith("Ingredients\n"), slug
     title_fit(makes, x + 55, y + 43, 197, 10.8, BOLD, BRASS)
-    end = block(note, x + 13, y + 66, 235, 11.2, 13, BODY)
-    assert end < y + 109, (slug, end - y)
-    line(x + 13, y + 103, x + 249, y + 103)
     rows = inputs.splitlines()[1:]
     assert len(rows) <= 4, slug
+    # Reserve the stack links and any station requirement before fitting the
+    # note. Long names and narrow glyphs make character counts unreliable.
+    last_baseline = 164 if other else 182
+    for size, leading in ((11.2, 13), (10.5, 12), (9.6, 11)):
+        end = block(note, x + 12, y + 62, 238, size, leading, BODY, measure_only=True)
+        divider = max(103, end - y - 2)
+        if divider + 19 + 18 * (len(rows) - 1) <= last_baseline:
+            break
+    else:
+        raise ValueError(f"Recipe card does not fit {slug}")
+    block(note, x + 12, y + 62, 238, size, leading, BODY)
+    line(x + 13, y + divider, x + 249, y + divider)
     for j, row in enumerate(rows):
         ingredient, quantity = row.rsplit(" ×", 1)
         rec = source(ingredient)
         target = rec["slug"]
-        dy = y + 122 + j * 18
+        dy = y + divider + 19 + j * 18
         color = BRASS if rec["category"] == "Recipes" else GREEN
         title_fit(ingredient, x + 13, dy, 171, 11.6, BOLD, INK)
         text("×" + quantity, x + 209, dy, 11.6, BOLD, GREEN, "right")
@@ -418,7 +428,7 @@ def overview(e):
         y += 108
     assert y < 747, y
     text(
-        "Start with a shallow bed. Check it again after a minute in good light.",
+        "Start with a shallow bed in good light. Check it again after two minutes.",
         36,
         726,
         13,
@@ -479,6 +489,9 @@ def render(path):
         )
         index_page(names)
         c.showPage()
+    page_header(TOTAL, "Water in motion", 1, 1, "PREVIEW")
+    water_preview("voxel_survival_ruleset.md")
+    c.showPage()
     c.save()
     print(f"{len(DEST)} entries and {TOTAL} pages in {path}")
 

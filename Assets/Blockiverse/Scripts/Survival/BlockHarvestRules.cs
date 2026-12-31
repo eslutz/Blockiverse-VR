@@ -104,6 +104,8 @@ namespace Blockiverse.Survival
             rules.RegisterForBlock(BlockRegistry.RustcoreOre,        HarvestToolKind.Pickaxe);
             rules.RegisterForBlock(BlockRegistry.BuildTable,         HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.Glowwick,           HarvestToolKind.Hand);
+            rules.RegisterForBlock(BlockRegistry.Lantern, HarvestToolKind.Hand);
+            rules.RegisterForBlock(BlockRegistry.EverlightLantern, HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.LumenLamp,          HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.SparkFlare,         HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.StorageCrate,       HarvestToolKind.Mallet);
@@ -202,12 +204,17 @@ namespace Blockiverse.Survival
             // ── Additional canonical crafted blocks ──────────────────────────
             rules.RegisterForBlock(BlockRegistry.WorkPlank,          HarvestToolKind.Axe);
             rules.RegisterForBlock(BlockRegistry.CutstoneBlock,      HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.LanternPost, HarvestToolKind.Axe);
+            rules.RegisterForBlock(BlockRegistry.WoodenStairs,       HarvestToolKind.Axe);
+            rules.RegisterForBlock(BlockRegistry.CutstoneStairs,     HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.FiredBrickBlock,    HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.ClearpaneGlass,     HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.MirrorPane,         HarvestToolKind.Mallet);
 
             // ── Crafting stations ────────────────────────────────────────────
             rules.RegisterForBlock(BlockRegistry.Campfire,           HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.Fireplace,          HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.Chimney,            HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.ClayKiln,           HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.BellowsForge,       HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.PrepBoard,          HarvestToolKind.Mallet);
@@ -224,22 +231,15 @@ namespace Blockiverse.Survival
             // ResinKnot: Knife gives full yield (1–2); without Knife, only 1 drops (fixed Drop).
             rules.RegisterForBlock(BlockRegistry.ResinKnot, HarvestToolKind.Knife,
                 new DropTable(new DropTableEntry(ItemId.ResinKnot, 1, 2)));
-            rules.RegisterForBlock(
-                BlockRegistry.Berrybush,
-                new ItemStack(ItemId.BerryCluster, 1),
-                HarvestToolKind.Sickle,
-                new DropTable(new DropTableEntry(ItemId.BerryCluster, 1, 3)));
-            rules.RegisterForBlock(BlockRegistry.Berrybush_S1,       HarvestToolKind.Sickle);
-            rules.RegisterForBlock(BlockRegistry.Berrybush_S2,       HarvestToolKind.Sickle);
-            rules.RegisterForBlock(BlockRegistry.Berrybush_S3,       HarvestToolKind.Sickle);
-            rules.RegisterForBlock(BlockRegistry.Berrybush_S4,       HarvestToolKind.Sickle);
-            rules.RegisterForBlock(
-                BlockRegistry.Berrybush_S5,
-                new ItemStack(ItemId.BerryCluster, 2),
-                HarvestToolKind.Sickle,
-                new DropTable(
-                    new DropTableEntry(ItemId.BerryCluster, 2, 4),
-                    new DropTableEntry(ItemId.BerrySeed, 1, 1)));
+            rules.RegisterForBlock(BlockRegistry.Berrybush, new ItemStack(ItemId.BerrySeed, 1), HarvestToolKind.Sickle);
+            foreach (var stage in new[] { BlockRegistry.Berrybush_S1, BlockRegistry.Berrybush_S2,
+                BlockRegistry.Berrybush_S3, BlockRegistry.Berrybush_S4, BlockRegistry.Berrybush_S5 })
+            {
+                int berries = BlockState.BerryCount(stage);
+                rules.RegisterForBlock(stage, new ItemStack(ItemId.BerryCluster, berries), HarvestToolKind.Sickle,
+                    berries == 5 ? new DropTable(new DropTableEntry(ItemId.BerryCluster, 5, 5),
+                        new DropTableEntry(ItemId.BerrySeed, 1, 1)) : null);
+            }
             rules.RegisterForBlock(
                 BlockRegistry.GrainStalk,
                 new ItemStack(ItemId.GrainBundle, 1),

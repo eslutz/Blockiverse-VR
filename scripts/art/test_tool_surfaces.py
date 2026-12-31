@@ -36,7 +36,7 @@ class EquippedSurfaces(unittest.TestCase):
         self.assertEqual(sum(t.width * t.height for t in tiles), ATLAS_SIZE**2)
 
     def test_all_tools_use_separate_strips_and_end_grain(self):
-        rows = json.loads((ROOT / "docs/art-direction/rollout-catalog.json").read_text())
+        rows = json.loads((ROOT / "docs/content/art/rollout-catalog.json").read_text())
         models = {r["id"]: r for r in rows if r["category"] == "tools"}
         icons = {r["id"]: r for r in rows if r["category"] == "icons"}
         families = ["pickaxe", *HEAD_PROFILES]

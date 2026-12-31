@@ -97,7 +97,7 @@ namespace Blockiverse.Editor
 
             // The clock lives on the world root rather than on a sun object: the server has no
             // lighting, and the simulation's tick source must not depend on a presentation object.
-            EnsureComponent<WorldTimeClock>(worldObject);
+            EnsureWorldClock(worldObject);
 
             CreativeWorldManager manager = EnsureComponent<CreativeWorldManager>(worldObject);
             manager.InitializeDefaultWorldOnAwake = false;

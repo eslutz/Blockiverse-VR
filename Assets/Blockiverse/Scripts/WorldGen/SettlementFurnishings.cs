@@ -23,10 +23,12 @@ namespace Blockiverse.WorldGen
                 Block = block;
             }
 
+            internal BlockPosition At(BlockPosition origin) => origin + new BlockPosition(x, y, z);
+
             public bool Locate(WorldSites sites, out BlockPosition position)
             {
                 if (!sites.TryFind(Site, out var origin)) { position = default; return false; }
-                position = origin + new BlockPosition(x, y, z);
+                position = At(origin);
                 return true;
             }
         }
@@ -36,8 +38,9 @@ namespace Blockiverse.WorldGen
 
         // Some stations are part of the original settlement baseline. Keep
         // them in this list so a trade never depends on a second phantom one.
+        public static readonly Post LodgeFire = Plan.Lodge.Post('F');
         public static readonly Post WickTable = Plan.Lodge.Post('W');
-        public static readonly Post CampLamp = new(Camp, 3, -2, B.LumenLamp, 2);
+        public static readonly Post CampLamp = new(Camp, 2, -3, B.LumenLamp, 2);
         public static readonly Post WickRack = Plan.Lodge.Post('R');
         public static readonly Post Workshop = Plan.Repair.Post('M');
         public static readonly Post Repairs = Plan.Repair.Post('R');
@@ -102,13 +105,16 @@ namespace Blockiverse.WorldGen
             // Use a fresh deal for each settlement. The small open sleeping
             // porches go on last where they share a house's overhanging roof.
             int villageHouses = 0, marketHouses = 0, harbourHouses = 0;
-            foreach (var plan in Plan.All)
+            var variants = new int[Plan.All.Length];
+            for (int i = 0; i < Plan.All.Length; i++)
             {
+                var plan = Plan.All[i];
                 if (!sites.TryFind(plan.Site, out var origin)) continue;
                 int index = 0;
                 if (plan.IsHouse)
                     index = plan.Site == Village ? villageHouses++ : plan.Site == WorldSites.Reedwater ? harbourHouses++ : marketHouses++;
-                plan.Furnish(world, origin, index);
+                variants[i] = plan.Variant(world, origin, index);
+                plan.Furnish(world, origin, variants[i]);
             }
 
             foreach (var item in OutdoorFixtures)
@@ -136,7 +142,15 @@ namespace Blockiverse.WorldGen
             if (sites.TryFind(Yard, out var yard))
             {
                 Bunks(yard, -6, -6, 2);
+                Bunks(yard, -6, 1, 1);
                 Bunks(yard, -6, 5, 2);
+            }
+
+            for (int i = 0; i < Plan.All.Length; i++)
+            {
+                var plan = Plan.All[i];
+                if (sites.TryFind(plan.Site, out var origin))
+                    plan.CheckRoom(world, origin, variants[i]);
             }
 
             void Put(BlockPosition origin, int x, int y, int z, BlockId block) =>

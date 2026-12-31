@@ -11,6 +11,10 @@ namespace Blockiverse.VR
     {
         public const float PointerLineWidthMeters = 0.01f;
         public const float PointerMinimumLineLengthMeters = 0.75f;
+        const float OriginalTeleportSpeed = 8.5f;
+        public const float TeleportSpeed = OriginalTeleportSpeed * 1.5f;
+        public const float TeleportAcceleration = 12f;
+        public const int TeleportSamples = 32;
         public const int DefaultXriInteractionLayerMask = 1;
 
         public readonly struct PointerHit
@@ -19,12 +23,53 @@ namespace Blockiverse.VR
             public bool Found => Contact.collider != null;
             public bool OnPanel => Found && Contact.collider.gameObject.layer == BlockiverseProject.PanelLayerIndex;
             internal PointerHit(RaycastHit hit) => Contact = hit;
+
+            // XRI owns the target. A panel can move in LateUpdate between its
+            // physics sample and rendering. Re-intersect only that document
+            // with the current aim, without casting through it or acquiring
+            // another target. UI Toolkit's surface is at local z = 0.
+            public bool TryPanelPoint(XRRayInteractor ray, out Vector3 point)
+            {
+                point = default;
+                if (ray == null || !ray.isActiveAndEnabled || !OnPanel) return false;
+                var surface = Contact.collider;
+                if (!surface.enabled || !surface.gameObject.activeInHierarchy ||
+                    (ray.raycastMask.value & (1 << surface.gameObject.layer)) == 0) return false;
+                // The UI layer also hosts physical targets. A plain box's
+                // contact sits on its front face, not its transform origin.
+                if (surface is not BoxCollider box ||
+                    !surface.TryGetComponent<UnityEngine.UIElements.UIDocument>(out _))
+                {
+                    point = Contact.point;
+                    return true;
+                }
+                var panel = box.transform;
+                var origin = ray.rayOriginTransform != null ? ray.rayOriginTransform : ray.transform;
+                var path = new Ray(origin.position, origin.forward);
+                var plane = new Plane(panel.forward, panel.position);
+                if (!plane.Raycast(path, out float depth) || depth > ray.maxRaycastDistance) return false;
+                var candidate = path.GetPoint(depth);
+                var local = panel.InverseTransformPoint(candidate) - box.center;
+                var size = box.size;
+                if (Mathf.Abs(local.x) > size.x * .5f || Mathf.Abs(local.y) > size.y * .5f) return false;
+                point = candidate;
+                return true;
+            }
         }
 
         // XRI owns the physical cast. All consumers read the same cached contact.
-        public static PointerHit ReadHit(XRRayInteractor ray) =>
-            ray != null && ray.isActiveAndEnabled && ray.TryGetCurrent3DRaycastHit(out var hit)
-                ? new PointerHit(hit) : default;
+        public static PointerHit ReadHit(XRRayInteractor ray)
+        {
+            if (ray == null || !ray.isActiveAndEnabled || !ray.TryGetCurrent3DRaycastHit(out var hit))
+                return default;
+            // A UI callback can close or replace a surface after XRI sampled
+            // it. Never carry a contact across a mask or visibility change.
+            var target = hit.collider;
+            if (target == null || !target.enabled || !target.gameObject.activeInHierarchy ||
+                (ray.raycastMask.value & (1 << target.gameObject.layer)) == 0)
+                return default;
+            return new PointerHit(hit);
+        }
 
         // XRI owns physical contact. Other target volumes (e.g. an item
         // with no collider) may only shorten that same straight ray.
@@ -88,12 +133,32 @@ namespace Blockiverse.VR
 
             ConfigureCommonRay(ray, rayOrigin, raycastMask);
             ray.lineType = XRRayInteractor.LineType.ProjectileCurve;
+            // A level waist-high aim lands around 5.2 m out. A raised aim
+            // reaches across a clearing without resembling the straight ray.
+            ray.velocity = TeleportSpeed;
+            ray.acceleration = TeleportAcceleration;
+            ray.additionalGroundHeight = 16f;
+            ray.sampleFrequency = TeleportSamples;
             // The same stick enables this ray and selects. Its press edge can
             // precede the first valid hit. Track the current chunk while held.
             ray.selectActionTrigger = XRBaseInputInteractor.InputTriggerType.State;
             ray.keepSelectedTargetValid = false;
             ray.enableUIInteraction = false;
             ray.manipulateAttachTransform = false;
+        }
+
+        // Stretch the existing trajectory horizontally. Scaling the full velocity
+        // would also change flight time and peak height whenever the hand tilts.
+        // A separate child keeps XRI's physical cast and line on the same arc
+        // without moving the shared OpenXR aim pose or the ordinary pointer.
+        public static void AlignTeleportRay(XRRayInteractor ray, Transform aim, Transform launch)
+        {
+            var forward = aim.forward;
+            var velocity = forward * TeleportSpeed;
+            velocity.y = forward.y * OriginalTeleportSpeed;
+            launch.rotation = Quaternion.FromToRotation(forward, velocity) * aim.rotation;
+            ray.velocity = velocity.magnitude;
+            ray.rayOriginTransform = launch;
         }
 
         public static void ConfigureLineVisual(
@@ -148,6 +213,37 @@ namespace Blockiverse.VR
 
         public const float PointerLength = .18f;
 
+        internal static readonly Color BlockedTint = new(1f, .34f, .13f);
+        internal static readonly AnimationCurve AllowedWidth = AnimationCurve.Linear(0, .6f, 1, .35f);
+        internal static readonly AnimationCurve InterruptedWidth = new(
+            new Keyframe(0, .6f), new Keyframe(.46f, .55f), new Keyframe(.5f, 0),
+            new Keyframe(.6f, 0), new Keyframe(.64f, .5f), new Keyframe(.76f, .45f),
+            new Keyframe(.8f, 0), new Keyframe(.9f, 0), new Keyframe(.94f, .42f), new Keyframe(1, .35f));
+
+        public static void StyleTeleport(XRInteractorLineVisual visual)
+        {
+            if (visual == null) return;
+            visual.widthCurve = AllowedWidth;
+            visual.stopLineAtSelection = false;
+            visual.treatSelectionAsValidState = false;
+            visual.setLineColorGradient = true;
+            visual.validColorGradient = Tint(Color.white);
+            visual.invalidColorGradient = visual.blockedColorGradient = Tint(BlockedTint);
+            if (!Application.isPlaying) return;
+            if (visual.reticle != null && visual.reticle.TryGetComponent<LineRenderer>(out var ring))
+                SetPointerTint(ring, Color.white);
+            if (visual.blockedReticle != null && visual.blockedReticle.TryGetComponent<LineRenderer>(out var cross))
+                SetPointerTint(cross, BlockedTint);
+
+            static Gradient Tint(Color color)
+            {
+                var gradient = new Gradient();
+                gradient.SetKeys(new[] { new GradientColorKey(color, 0), new GradientColorKey(color, 1) },
+                    new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, 1) });
+                return gradient;
+            }
+        }
+
         public static void StylePointer(XRRayInteractor ray)
         {
             if (!ray.TryGetComponent<XRInteractorLineVisual>(out var visual) ||
@@ -168,6 +264,11 @@ namespace Blockiverse.VR
         internal static void SetPointerTint(Renderer renderer, Color color)
         {
             var properties = new MaterialPropertyBlock();
+            SetPointerTint(renderer, color, properties);
+        }
+
+        internal static void SetPointerTint(Renderer renderer, Color color, MaterialPropertyBlock properties)
+        {
             renderer.GetPropertyBlock(properties);
             properties.SetColor("_BaseColor", color);
             properties.SetColor("_Color", color);

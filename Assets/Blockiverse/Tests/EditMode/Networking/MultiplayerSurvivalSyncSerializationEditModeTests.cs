@@ -16,6 +16,218 @@ namespace Blockiverse.Tests.Networking.EditMode
     public sealed class MultiplayerSurvivalSyncSerializationEditModeTests
     {
         [Test]
+        public void LocalPinsSurviveReentryAndStayPrivateToTheirWorld()
+        {
+            var root = new GameObject("Pin profile");
+            root.SetActive(false);
+            try
+            {
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, null);
+                var first = System.Guid.NewGuid().ToString("N");
+                var second = System.Guid.NewGuid().ToString("N");
+                sync.RestoreWorldProfile(first);
+                sync.RecipePin.Pin(ItemId.StorageCrate);
+                sync.RecipePin.Pin(ItemId.BuildTable);
+                sync.LeaveWorld();
+                Assert.That(sync.RecipePin.HasPin, Is.False);
+                sync.RestoreWorldProfile(second);
+                Assert.That(sync.RecipePin.HasPin, Is.False);
+                sync.RecipePin.Pin(ItemId.FiberCord);
+                sync.RestoreWorldProfile(first);
+                Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.StorageCrate, ItemId.BuildTable }));
+                sync.RecipePin.Unpin(ItemId.StorageCrate);
+                sync.RestoreWorldProfile(second);
+                Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.FiberCord }));
+                sync.RecipePin.Clear();
+                sync.RestoreWorldProfile(first);
+                Assert.That(sync.RecipePin.Outputs, Is.EqualTo(new[] { ItemId.BuildTable }));
+                sync.RecipePin.Clear();
+                sync.LeaveWorld();
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReorderedSnapshotsPreserveFreshHandChoicesAndAuthoritativeSwaps(bool left)
+        {
+            var root = new GameObject("Selection snapshot ordering");
+            root.SetActive(false);
+            try
+            {
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, null);
+                var receive = typeof(MultiplayerSurvivalSync).GetMethod("ApplyPlayerInventorySnapshot",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(receive, Is.Not.Null);
+                var source = new Inventory();
+                source.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+                source.SetSlot(2, new ItemStack(ItemId.BerryCluster, 3));
+                void Receive(ulong revision, ulong generation, int chosen, int other)
+                {
+                    var writer = new FastBufferWriter(8192, Allocator.Temp);
+                    try
+                    {
+                        writer.WriteBytesSafe(System.Guid.ParseExact(sync.WorldProfileScope, "N").ToByteArray());
+                        writer.WriteValueSafe(revision);
+                        writer.WriteValueSafe(generation);
+                        writer.WriteValueSafe(left ? chosen : other);
+                        writer.WriteValueSafe(left ? other : chosen);
+                        SurvivalSyncWireCodec.WriteInventorySnapshot(ref writer, source);
+                        using var reader = new FastBufferReader(writer, Allocator.Temp);
+                        receive.Invoke(sync, new object[] { reader });
+                    }
+                    finally { writer.Dispose(); }
+                }
+
+                Receive(1, 0, -1, 0);
+                sync.SetHandFocus(!left);
+                sync.EquipHand(left, 2);
+                Receive(1, 0, -1, 0); // This snapshot was queued before the guest chose berries.
+                Assert.That(sync.HandSlot(left), Is.EqualTo(2));
+                Assert.That(sync.FocusedSlot, Is.Zero);
+                source.SwapSlots(0, 1);
+                source.SetSlot(2, new ItemStack(ItemId.BerryCluster, 2));
+                Receive(2, 0, -1, 1);
+                Assert.That(sync.HandSlot(left), Is.EqualTo(2));
+                Assert.That(sync.FocusedSlot, Is.EqualTo(1));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                Receive(2, 1, 2, 1);
+                source.SetSlot(2, new ItemStack(ItemId.BerryCluster, 3));
+                Receive(2, 0, -1, 0); // An older selection at the same inventory revision.
+                Receive(1, 1, 2, 0);  // An older inventory at the same selection generation.
+                Receive(3, 1, 1, 1);  // Invalid dual ownership must reject the entire snapshot.
+                Assert.That(sync.HandSlot(left), Is.EqualTo(2));
+                Assert.That(sync.FocusedSlot, Is.EqualTo(1));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+
+                sync.EquipHand(!left, 2); // Transfer berries away from their earlier hand.
+                Receive(2, 1, 2, 1);
+                Assert.That(sync.HandSlot(left), Is.EqualTo(-1));
+                Assert.That(sync.FocusedSlot, Is.EqualTo(2));
+                source.SetSlot(2, new ItemStack(ItemId.Graystone, 1));
+                Receive(3, 1, -1, 1);
+                Assert.That(sync.FocusedSlot, Is.EqualTo(1), "A pending choice cannot equip a replacement item.");
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BerryCluster), Is.Zero);
+                sync.EquipHand(!left, 4);
+                source.SetSlot(4, new ItemStack(ItemId.WorkPlank, 1));
+                Receive(4, 2, -1, 1);
+                Assert.That(sync.FocusedSlot, Is.EqualTo(4), "Keep a selected belt cell as a backpack transfer fills it.");
+                Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.WorkPlank));
+
+                Assert.That(sync.TryEquipPair(sync.LocalInventory.Revision, sync.HandSlot(true),
+                    sync.HandSlot(false), 1, 2), Is.True);
+                Receive(4, 2, -1, 4);
+                Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((1, 2)));
+                source.SetSlot(left ? 1 : 2, new ItemStack(ItemId.BerryCluster, 1));
+                Receive(5, 2, -1, 4);
+                Assert.That(sync.HandSlot(left), Is.EqualTo(-1));
+                Assert.That(sync.HandSlot(!left), Is.EqualTo(4), "A stale pair cannot replay only one hand.");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void HostRejectsOldSelectionsAndConflictingReplaysWithoutChangingTheBag()
+        {
+            var root = new GameObject("Host selection ordering");
+            root.SetActive(false);
+            try
+            {
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, null);
+                const ulong guest = 17;
+                var bag = sync.GetInventory(guest);
+                bag.SetSlot(2, new ItemStack(ItemId.BerryCluster, 3));
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var submit = typeof(MultiplayerSurvivalSync).GetMethod("TryAcceptEquipment", flags);
+                var ready = typeof(MultiplayerSurvivalSync).GetField("inventoryReadyClients", flags);
+                Assert.That(submit, Is.Not.Null);
+                Assert.That(ready, Is.Not.Null);
+                bool Accept(ulong generation, int left, int right) =>
+                    (bool)submit.Invoke(sync, new object[] { guest, bag.Revision, generation, left, right });
+                Assert.That(Accept(3, 2, 0), Is.False, "No equipment before an authorized inventory handshake.");
+                ((System.Collections.Generic.HashSet<ulong>)ready.GetValue(sync)).Add(guest);
+                Assert.That(Accept(3, 2, 0), Is.True);
+                Assert.That(Accept(3, 2, 0), Is.True, "Tracking visibility can change without re-equipping.");
+                Assert.That(Accept(2, 0, 2), Is.False);
+                Assert.That(Accept(3, 0, 2), Is.False);
+                Assert.That(Accept(4, 2, 2), Is.False);
+                Assert.That(Accept(4, -2, 1), Is.False, "Legacy sentinels belong only to host snapshots.");
+                Assert.That(Accept(4, bag.HotbarSlotCount, -1), Is.False);
+                Assert.That((bool)submit.Invoke(sync, new object[] { guest, bag.Revision - 1, 4UL, 0, 2 }), Is.False,
+                    "A newer selection alone cannot authorize an old inventory revision.");
+                Assert.That(bag.LeftSlot, Is.EqualTo(2));
+                Assert.That(bag.RightSlot, Is.Zero);
+                Assert.That(bag.CountOf(ItemId.BerryCluster), Is.EqualTo(3));
+                Assert.That(Accept(4, 0, 2), Is.True, "A denied attempt must not consume the generation.");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void AStackOnASeatIsReachableAboveButNotThroughTheSeat()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            world.SetBlock(new BlockPosition(4, 3, 5), BlockRegistry.Stool);
+            var ground = new GroundItemStore();
+            ground.RefreshSupport(world);
+            var stack = ground.Spawn(new ItemStack(ItemId.ResinKnot, 1), 4.5f, 5, 5.5f, 1);
+            var point = new Vector3(stack.X, stack.Y, stack.Z);
+            var path = typeof(MultiplayerSurvivalSync).GetMethod("ClearVoxelPath",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            bool Reach(float y) => (bool)path.Invoke(null,
+                new object[] { world, new Vector3(point.x, y, point.z), point, null });
+
+            Assert.That(Reach(4.7f), Is.True);
+            Assert.That(Reach(3.1f), Is.False);
+            world.SetBlock(new BlockPosition(4, 4, 5), BlockRegistry.Graystone);
+            Assert.That(Reach(5.1f), Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LateConsumePreservesNewerHandsAndRejectsAnIdenticalReplacement(bool replace)
+        {
+            var root = new GameObject("Delayed consumption");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+
+                const ulong guest = 17;
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var type = typeof(MultiplayerSurvivalSync);
+                var bag = sync.GetInventory(guest);
+                var berries = new ItemStack(ItemId.BerryCluster, 3);
+                bag.SetSlot(2, berries);
+                var oldChoice = System.Activator.CreateInstance(type.GetNestedType("HandSelection", BindingFlags.NonPublic),
+                    bag.Revision, 1UL, 2, 0);
+                if (replace)
+                {
+                    bag.SetSlot(2, ItemStack.Empty);
+                    bag.SetSlot(2, berries);
+                }
+                ((System.Collections.Generic.HashSet<ulong>)type.GetField("inventoryReadyClients", flags)
+                    .GetValue(sync)).Add(guest);
+                Assert.That(type.GetMethod("TryAcceptEquipment", flags).Invoke(sync,
+                    new object[] { guest, bag.Revision, 2UL, 0, 2 }), Is.True);
+
+                var result = (SurvivalCommandResult)type.GetMethod("ProcessHostUseConsumable", flags)
+                    .Invoke(sync, new object[] { guest, 1U, 2, true, berries, oldChoice });
+                Assert.That(result.Accepted, Is.EqualTo(!replace));
+                if (replace) Assert.That(result.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InvalidTransfer));
+                Assert.That(bag.GetSlot(2).Count, Is.EqualTo(replace ? 3 : 2));
+                Assert.That((bag.LeftSlot, bag.RightSlot), Is.EqualTo((0, 2)));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void NewWorldClearsTheCreativeStashInventoryCrateAndRecipePin()
         {
             var root = new GameObject("World inventory");
@@ -28,7 +240,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.Configure(null, null, manager);
                 sync.LocalInventory.SetSlot(2, new ItemStack(ItemId.ReedFiber, 1));
                 sync.SharedCrateInventory.SetSlot(1, new ItemStack(ItemId.WorkPlank, 5));
-                sync.RecipePin.Pin(ItemId.FiberCord, RecipePinSource.Crafting);
+                sync.RecipePin.Pin(ItemId.FiberCord);
                 sync.SetSelectedHotbarSlot(2);
                 sync.AcceptWorldMode();
                 Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
@@ -133,6 +345,14 @@ namespace Blockiverse.Tests.Networking.EditMode
             finally { writer.Dispose(); }
         }
 
+        static VoxelWorld PickupWorld(WorldGenerationSettings settings)
+        {
+            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+            for (int z = 2; z <= 5; ++z)
+                world.SetBlock(new BlockPosition(2, 0, z), BlockRegistry.WorkPlank, false);
+            return world;
+        }
+
         [Test]
         public void SwapDropAndRecollectUseTheSameHostInventoryAndRejectObstructedGrabs()
         {
@@ -143,7 +363,7 @@ namespace Blockiverse.Tests.Networking.EditMode
             {
                 var manager = root.AddComponent<CreativeWorldManager>();
                 var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
-                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                var world = PickupWorld(settings);
                 manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings, world,
                     CreativeWorldGenerationPreset.FlatCreative));
                 manager.SetGameMode(WorldGameMode.Survival);
@@ -152,6 +372,23 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.ConfigureLocalTrackedHead(camera.transform);
                 var item = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(17);
                 Inventory inventory = sync.LocalInventory;
+                inventory.SetSlot(0, new ItemStack(ItemId.ReedFiber, 4));
+                sync.EquipHand(false, 0);
+                Assert.That(sync.TrySubmitDrop(0, 5, out _).Accepted, Is.False);
+                Assert.That(sync.TrySubmitDrop(0, 0, out _).Accepted, Is.False);
+                Assert.That(sync.VisibleGroundItems, Is.Empty);
+                Assert.That(sync.TrySubmitDrop(0, 3, out _).Accepted, Is.True);
+                Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(1));
+                Assert.That(sync.HandSlot(false), Is.Zero);
+                Assert.That(sync.ExportGroundItems()[0].Stack.Count, Is.EqualTo(3));
+                var partial = sync.VisibleGroundItems[0].Id;
+                Assert.That(sync.TrySubmitPickup(partial, out _).Accepted, Is.True);
+                Assert.That(sync.TrySubmitPickup(partial, out _).Accepted, Is.False);
+                Assert.That(inventory.CountOf(ItemId.ReedFiber), Is.EqualTo(4));
+                Assert.That(sync.TrySubmitDrop(0, 4, out _).Accepted, Is.True);
+                Assert.That(sync.HandSlot(false), Is.EqualTo(-1));
+                Assert.That(sync.ExportGroundItems()[0].Stack.Count, Is.EqualTo(4));
+                sync.RestoreGroundItems(null);
                 inventory.SetSlot(12, item);
                 Assert.That(sync.TrySubmitSwapSlots(12, -1, out _).Accepted, Is.False);
                 Assert.That(sync.TrySubmitSwapSlots(12, 4, out _).Accepted, Is.True);
@@ -166,12 +403,14 @@ namespace Blockiverse.Tests.Networking.EditMode
                 Assert.That(saved, Has.Length.EqualTo(1));
                 Assert.That(saved[0].LocalOwner, Is.True);
                 Assert.That(saved[0].Stack.Durability, Is.EqualTo(17));
+                Assert.That(sync.VisibleGroundItems[0].Position.y, Is.EqualTo(1 + GroundItemStore.CenterHeight));
                 sync.RestoreGroundItems(null);
                 Assert.That(sync.VisibleGroundItems, Is.Empty);
                 sync.RestoreGroundItems(saved);
                 sync.CollectNearbyDrops(camera.transform.position, 1f);
                 Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1), "Restoring a save cannot undo Drop 1.");
                 long id = sync.VisibleGroundItems[0].Id;
+                Assert.That(sync.VisibleGroundItems[0].Position.y, Is.EqualTo(1 + GroundItemStore.CenterHeight));
                 Assert.That(id, Is.Not.EqualTo(previous));
                 Assert.That(sync.TrySubmitPickup(previous, out _).Accepted, Is.False);
                 Assert.That(sync.TrySubmitPickup(id, out _).Accepted, Is.True);
@@ -189,8 +428,11 @@ namespace Blockiverse.Tests.Networking.EditMode
                 world.SetBlock(wall, BlockRegistry.MirrorPane, false);
                 Assert.That(sync.TrySubmitPickup(other.Id, out _).FailureReason, Is.EqualTo(SurvivalCommandFailureReason.OutOfReach));
                 world.SetBlock(wall, BlockRegistry.Air, false);
+                int planks = inventory.CountOf(ItemId.WorkPlank);
                 Assert.That(sync.TrySubmitPickup(other.Id, out _).Accepted, Is.True);
-                Assert.That(sync.LocalEquippedItemId, Is.EqualTo(ItemId.WorkPlank.Value));
+                Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.EqualTo(planks + 1));
+                Assert.That(sync.EquippedItem, Is.EqualTo(item));
+                Assert.That(sync.LocalEquippedItemId, Is.EqualTo(item.ItemId.Value));
                 saved[0].LocalOwner = false;
                 saved[0].ProtectionTicks = 2;
                 saved[0].RemainingTicks = 5;
@@ -212,18 +454,261 @@ namespace Blockiverse.Tests.Networking.EditMode
             }
         }
 
-        [Test]
-        public void CollectionPreservesTheHandAndWaitsForMovementOrInventoryChanges()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PickupBindsItsReceivingStackWithoutTouchingTheOtherHand(bool left)
         {
-            var root = new GameObject("Collection world");
+            var root = new GameObject("Pickup bindings");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
+                var world = PickupWorld(settings);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings, world,
+                    CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                root.transform.position = new Vector3(2.5f, 2.5f, 2.5f);
+                sync.ConfigureLocalTrackedHead(root.transform);
+                var bag = sync.LocalInventory;
+                var full = new ItemStack(ItemId.BerryCluster, ItemRegistry.Default.Get(ItemId.BerryCluster).MaxStackSize);
+                bag.SetSlot(0, full);
+                sync.SetHandFocus(left);
+                sync.EquipHand(!left, 0);
+                sync.EquipHand(left, 2);
+                var pickup = sync.GroundItems.Spawn(new ItemStack(ItemId.BerryCluster, 1), 2.5f, 2.5f, 3f, 0);
+                Assert.That(sync.TrySubmitPickup(pickup.Id, out bool sent).Accepted, Is.True);
+                Assert.That(sent, Is.False);
+                Assert.That(sync.TrySubmitPickup(pickup.Id, out _).Accepted, Is.False);
+                Assert.That(sync.HandSlot(!left), Is.Zero);
+                Assert.That(sync.FocusedSlot, Is.EqualTo(1));
+                Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
+                Assert.That(bag.GetSlot(0), Is.EqualTo(full));
+                bag.ClearSlot(0);
+                bag.ClearSlot(1);
+                sync.GroundItems.Spawn(new ItemStack(ItemId.Graystone, 1), 2.5f, 2.5f, 3f, 0);
+                sync.CollectNearbyDrops(root.transform.position, 1);
+                Assert.That(bag.GetSlot(0).IsEmpty && bag.GetSlot(1).IsEmpty, Is.True);
+                Assert.That(bag.GetSlot(2).ItemId, Is.EqualTo(ItemId.Graystone));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void FullPackCollectsWhatFitsAndRetriesOnlyWhenRoomOpens()
+        {
+            var root = new GameObject("Full pack world");
             var camera = new GameObject("Head", typeof(Camera)) { tag = "MainCamera" };
-            var at = new Vector3(2.5f, 2.5f, 2.5f);
+            var at = new Vector3(2.5f, 2.5f, 2.8f);
             camera.transform.position = at;
             try
             {
                 var manager = root.AddComponent<CreativeWorldManager>();
                 var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
-                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                var world = PickupWorld(settings);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings, world,
+                    CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                sync.ConfigureLocalTrackedHead(camera.transform);
+                var bag = sync.LocalInventory;
+                var tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(9);
+                for (int i = 0; i < bag.SlotCount; ++i) bag.SetSlot(i, tool);
+                bag.SetSlot(20, new ItemStack(ItemId.BerryCluster, 3));
+                sync.SetSelectedHotbarSlot(0);
+                int warnings = 0;
+                sync.CommandFeedback += (result, _) =>
+                {
+                    if (!result.Accepted && result.CommandKind == SurvivalCommandKind.CollectItem) ++warnings;
+                };
+                float now = 1;
+                // An unrelated local command marks the start of each pass, so the last
+                // result shows whether collection contacted the authority at all.
+                bool Attempts(int passes)
+                {
+                    Assert.That(sync.TrySubmitSwapSlots(30, 30, out _).Accepted, Is.False);
+                    for (int i = 0; i < passes; ++i) sync.CollectNearbyDrops(at, now += .2f);
+                    return sync.LastCommandResult.CommandKind == SurvivalCommandKind.CollectItem;
+                }
+                var wood = sync.GroundItems.Spawn(new ItemStack(ItemId.WorkPlank, 2), at.x, at.y, at.z + .2f, 0);
+                sync.GroundItems.Spawn(new ItemStack(ItemId.BerryCluster, 2), at.x, at.y, at.z + .6f, 0);
+                Assert.That(Attempts(2), Is.True);
+                Assert.That(bag.GetSlot(20).Count, Is.EqualTo(5), "The nearer wood cannot hide berries that fit.");
+                Assert.That(sync.GroundItems.Items[0].Stack, Is.EqualTo(wood.Stack));
+                Assert.That(warnings, Is.EqualTo(1));
+
+                Assert.That(Attempts(10), Is.False, "Receiving berries opened no room for wood.");
+                bag.SetSlot(6, tool.WithDurability(8));
+                Assert.That(Attempts(10), Is.False, "Tool wear opened no room either.");
+                sync.GroundItems.Spawn(new ItemStack(ItemId.Graystone, 1), at.x, at.y, at.z + .4f, 0);
+                Assert.That(Attempts(1), Is.True, "Every new stack gets its own check.");
+                Assert.That(Attempts(10), Is.False);
+                Assert.That(warnings, Is.EqualTo(1), "One warning covers the same full pack.");
+
+                // Overflow uses the only free belt cell without putting wood in the hand.
+                sync.SetSelectedHotbarSlot(7);
+                bag.ClearSlot(7);
+                Assert.That(Attempts(4), Is.True);
+                Assert.That(bag.GetSlot(7), Is.EqualTo(wood.Stack));
+                Assert.That(sync.FocusedSlot, Is.EqualTo(-1));
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True);
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(1));
+                Assert.That(warnings, Is.EqualTo(2));
+                Assert.That(Attempts(10), Is.False);
+                sync.SetSelectedHotbarSlot(0);
+                Assert.That(Attempts(4), Is.False, "Selecting a different hand cell opens no capacity.");
+                Assert.That(warnings, Is.EqualTo(2));
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(1));
+
+                // A replaced drop has a new id, so an old refusal never applies to it.
+                sync.GroundItems.Clear();
+                Assert.That(Attempts(3), Is.False);
+                sync.GroundItems.Spawn(new ItemStack(ItemId.Graystone, 1), at.x, at.y, at.z + .4f, 0);
+                Assert.That(Attempts(1), Is.True);
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(1));
+                bag.ClearSlot(8);
+                Assert.That(Attempts(2), Is.True);
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+                Assert.That(bag.CountOf(ItemId.Graystone), Is.EqualTo(1));
+                Assert.That(bag.CountOf(ItemId.WorkPlank), Is.EqualTo(2));
+                Assert.That(bag.CountOf(ItemId.BerryCluster), Is.EqualTo(5));
+
+                // A changed stack in the selected cell can create merge capacity.
+                sync.SetSelectedHotbarSlot(9);
+                sync.GroundItems.Spawn(new ItemStack(ItemId.ResinKnot, 2), at.x, at.y, at.z + .4f, 0);
+                Assert.That(Attempts(2), Is.True);
+                Assert.That(Attempts(5), Is.False);
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(1));
+                bag.SetSlot(9, new ItemStack(ItemId.ResinKnot, 1));
+                Assert.That(Attempts(2), Is.True);
+                Assert.That(bag.GetSlot(9).Count, Is.EqualTo(3));
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(camera);
+                var sun = GameObject.Find(BlockiverseLightingRuntime.SunObjectName);
+                if (sun != null) Object.DestroyImmediate(sun);
+            }
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void PickupUsesLastEmptyHandCellWithoutDisplacingEquipment(bool left, bool grip)
+        {
+            var root = new GameObject("Last belt cell");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    PickupWorld(settings), CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                var head = root.transform;
+                head.position = new Vector3(2.5f, 2.5f, 2.8f);
+                sync.ConfigureLocalTrackedHead(head);
+                var bag = sync.LocalInventory;
+                var tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(9);
+                for (int i = 0; i < bag.SlotCount; ++i) bag.SetSlot(i, tool);
+                bag.ClearSlot(1);
+                var stack = new ItemStack(ItemId.WorkPlank, 2);
+                sync.SetHandFocus(left);
+                sync.EquipHand(left, 0);
+                sync.EquipHand(!left, 1);
+                var drop = sync.GroundItems.Spawn(stack, 2.5f, 2.5f, 3f, 0);
+                if (grip) Assert.That(sync.TrySubmitPickup(drop.Id, out _, left).Accepted, Is.True);
+                else sync.CollectNearbyDrops(head.position, 1f);
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+                Assert.That(bag.GetSlot(1), Is.EqualTo(stack));
+                Assert.That(bag.CountOf(stack.ItemId), Is.EqualTo(2));
+                Assert.That(sync.HandSlot(left), Is.Zero);
+                Assert.That(sync.EquippedItem, Is.EqualTo(tool));
+                Assert.That(sync.HandSlot(!left), Is.EqualTo(-1));
+                Assert.That(sync.HandItem(!left), Is.Null);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void NearbyDropsSeparateAndWalkOverKeepsTheOccupiedHand(bool left)
+        {
+            var root = new GameObject("Drop pile");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
+                var world = PickupWorld(settings);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings, world,
+                    CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                var head = root.transform;
+                head.position = new Vector3(2.5f, 2.5f, 2.9f);
+                sync.ConfigureLocalTrackedHead(head);
+                var bag = sync.LocalInventory;
+                bag.Clear();
+                bag.SetSlot(0, new ItemStack(ItemId.WorkPlank, 1));
+                bag.SetSlot(1, new ItemStack(ItemId.Graystone, 1));
+                bag.SetSlot(2, new ItemStack(ItemId.ReedFiber, 1));
+                sync.SetHandFocus(left);
+                sync.EquipHand(left, 0);
+                Assert.That(sync.TrySubmitDropOne(1, out _).Accepted, Is.True);
+                Assert.That(sync.TrySubmitDropOne(2, out _).Accepted, Is.True);
+                var first = sync.VisibleGroundItems[0];
+                var second = sync.VisibleGroundItems[1];
+                Assert.That(Vector3.Distance(first.Position, second.Position), Is.GreaterThan(.25f));
+                sync.CollectNearbyDrops(head.position, 1f);
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(2));
+                head.position = new Vector3(first.Position.x, 2.5f, first.Position.z);
+                typeof(MultiplayerSurvivalSync).GetMethod("RefreshGroundItems", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(sync, null);
+                sync.CollectNearbyDrops(head.position, 2f);
+                Assert.That(sync.GroundItems.Find(first.Id), Is.Null);
+                Assert.That(sync.TrySubmitPickup(second.Id, out _, left).Accepted, Is.True);
+                Assert.That(sync.HandSlot(left), Is.Zero);
+                Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.WorkPlank));
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+                Assert.That(bag.CountOf(ItemId.Graystone), Is.EqualTo(1));
+                Assert.That(bag.CountOf(ItemId.ReedFiber), Is.EqualTo(1));
+
+                world.SetBlock(new BlockPosition(3, 0, 3), BlockRegistry.Graystone);
+                var surface = new BlockPosition(3, 3, 3);
+                var support = new BlockPosition(3, 2, 3);
+                world.SetBlock(support, BlockRegistry.MeadowTurf);
+                world.SetBlock(surface, BlockRegistry.SurfacePebbles);
+                world.SetBlock(support, BlockRegistry.Air);
+                Assert.That(world.GetBlock(surface), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(world.GetBlock(new BlockPosition(3, 1, 3)), Is.EqualTo(BlockRegistry.SurfacePebbles));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void CollectionPreservesTheHandAndWaitsForMovementOrInventoryChanges()
+        {
+            var root = new GameObject("Collection world");
+            var camera = new GameObject("Head", typeof(Camera)) { tag = "MainCamera" };
+            // Keep the far stack in cell 4 beyond the obstructing wall at 3.
+            // Placing it in cell 3 would instead lift the stack onto the wall.
+            var at = new Vector3(2.5f, 2.5f, 2.8f);
+            camera.transform.position = at;
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
+                var world = PickupWorld(settings);
                 manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings, world,
                     CreativeWorldGenerationPreset.FlatCreative));
                 manager.SetGameMode(WorldGameMode.Survival);
@@ -259,7 +744,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.CommandFeedback += (result, _) => { if (!result.Accepted) ++refusals; };
                 var wall = new BlockPosition(2, 2, 3);
                 world.SetBlock(wall, BlockRegistry.Graystone, false);
-                sync.GroundItems.Spawn(stack, at.x, at.y, at.z + 1.41f, 0);
+                sync.GroundItems.Spawn(stack, at.x, at.y, at.z + 1.3f, 0);
                 sync.CollectNearbyDrops(at, 52);
                 world.SetBlock(wall, BlockRegistry.Air, false);
                 sync.CollectNearbyDrops(at, 55);
@@ -269,9 +754,22 @@ namespace Blockiverse.Tests.Networking.EditMode
                 Assert.That(sync.GroundItems.Count, Is.Zero);
                 Assert.That(refusals, Is.Zero);
 
-                for (int i = 1; i < bag.SlotCount; ++i) bag.SetSlot(i, tool);
-                sync.SetSelectedHotbarSlot(0);
-                bag.ClearSlot(0);
+                // A previous denial must not hide a new reachable position.
+                camera.transform.position = at;
+                world.SetBlock(wall, BlockRegistry.Graystone, false);
+                var ledge = new BlockPosition(2, 1, 4);
+                world.SetBlock(ledge, BlockRegistry.WorkPlank, false);
+                sync.GroundItems.Spawn(stack, at.x, at.y, at.z + 1.3f, 0);
+                sync.CollectNearbyDrops(at, 56.2f);
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(1));
+                world.SetBlock(ledge, BlockRegistry.Air, false);
+                world.SetBlock(wall, BlockRegistry.Air, false);
+                sync.CollectNearbyDrops(at, 56.5f);
+                Assert.That(sync.GroundItems.Count, Is.Zero, "Retry after support changes with no head movement.");
+
+                // A full bag still refuses once, even when both hands are free.
+                for (int i = 0; i < bag.SlotCount; ++i) bag.SetSlot(i, tool);
+                bag.RestoreHands(-1, -1);
                 sync.GroundItems.Spawn(stack, at.x, at.y, at.z, 0);
                 sync.CollectNearbyDrops(camera.transform.position, 57);
                 sync.CollectNearbyDrops(camera.transform.position, 75);
@@ -460,6 +958,52 @@ namespace Blockiverse.Tests.Networking.EditMode
             {
                 Object.DestroyImmediate(syncObject);
             }
+        }
+
+        [Test]
+        public void UntouchedStarterKitsNeverEvictAnOfflinePlayersInventory()
+        {
+            var root = new GameObject("Visitor churn");
+            root.SetActive(false);
+            try
+            {
+                var settings = new WorldGenerationSettings(width: 6, height: 4, depth: 6,
+                    chunkSize: 2, seed: 47, groundHeight: 1);
+                var manager = root.AddComponent<CreativeWorldManager>();
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed),
+                    CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var world = manager.World;
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                MethodInfo stash = typeof(MultiplayerSurvivalSync).GetMethod(
+                    "StashInventory", BindingFlags.Instance | BindingFlags.NonPublic);
+                void Leave(string identity, Inventory bag) => stash.Invoke(sync, new object[] { identity, bag });
+                Inventory Visitor(string identity)
+                {
+                    var bag = new Inventory(ItemRegistry.Default);
+                    Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, bag, identity), Is.True, identity);
+                    return bag;
+                }
+
+                var regular = new Inventory(ItemRegistry.Default);
+                regular.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 7));
+                Leave("regular", regular);
+                for (int i = 0; i <= MultiplayerSurvivalSync.DefaultMaxStashedPlayers; i++)
+                    Leave("visitor" + i, Visitor("visitor" + i));
+                Assert.That(sync.StashedPlayerCount, Is.EqualTo(1));
+                Assert.That(sync.BuildPersistedPlayerInventories()[0].PlayerId, Is.EqualTo("regular"));
+                Assert.That(world.StarterRecipients, Is.Empty);
+
+                // A returning visitor gets the kit again. Using any of it makes the bag worth keeping.
+                var used = Visitor("visitor0");
+                used.SetSlot(1, ItemStack.Empty);
+                Leave("visitor0", used);
+                Assert.That(sync.StashedPlayerCount, Is.EqualTo(2));
+                Assert.That(world.HasStarterRecipient("visitor0"), Is.True);
+            }
+            finally { Object.DestroyImmediate(root); }
         }
 
         [Test]
@@ -726,6 +1270,58 @@ namespace Blockiverse.Tests.Networking.EditMode
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StairCraftPlacementRejectionAndHarvestConserveStack(bool stone)
+        {
+            var root = new GameObject("Stair authority");
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(width: 8, height: 8, depth: 8,
+                    chunkSize: 2, seed: 47, groundHeight: 1);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    world, CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var chunks = root.AddComponent<MultiplayerChunkAuthoritySync>();
+                chunks.Configure(null, manager);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, chunks, manager);
+                var item = stone ? ItemId.CutstoneStairs : ItemId.WoodenStairs;
+                var block = stone ? BlockRegistry.CutstoneStairs : BlockRegistry.WoodenStairs;
+                var materials = stone ? ItemId.CutstoneBlock : ItemId.WorkPlank;
+                var inventory = sync.LocalInventory;
+                inventory.SetSlot(0, new ItemStack(materials, 3));
+                Assert.That(CraftingRecipeBook.Default.TryGetByOutput(item, out var recipe));
+                Assert.That(CraftingService.TryCraft(inventory, recipe, CraftingStation.BuildTable).Succeeded);
+                Assert.That(inventory.CountOf(materials), Is.Zero);
+                Assert.That(inventory.CountOf(item), Is.EqualTo(4));
+                int slot = inventory.FindFirstSlot(item);
+                var cell = new BlockPosition(2, 1, 2);
+                Assert.That(sync.TrySubmitPlace(cell, out _, slot, 9).Accepted, Is.False);
+                Assert.That(inventory.CountOf(item), Is.EqualTo(4));
+                Assert.That(sync.TrySubmitPlace(cell, out _, slot, 2).Accepted);
+                Assert.That(sync.TrySubmitPlace(cell, out _, slot, 6).Accepted, Is.False);
+                Assert.That(inventory.CountOf(item), Is.EqualTo(3));
+                Assert.That(world.GetBlock(cell), Is.EqualTo(block));
+                Assert.That(world.GetBlockState(cell), Is.EqualTo(2));
+                var tool = new ItemStack(stone ? ItemId.FlintMallet : ItemId.FlintAxe, 1).WithDurability(40);
+                var harvested = sync.TrySubmitHarvest(cell, tool, out _);
+                Assert.That(harvested.Accepted, Is.True, harvested.FailureReason.ToString());
+                Assert.That(inventory.CountOf(item), Is.EqualTo(4));
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(world.GetBlockState(cell), Is.Zero);
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                GameObject sun = GameObject.Find(BlockiverseLightingRuntime.SunObjectName);
+                if (sun != null) Object.DestroyImmediate(sun);
+            }
+        }
+
         [Test]
         public void HostPlaceRejectsEquippedSlotOutsideHotbar()
         {
@@ -762,7 +1358,7 @@ namespace Blockiverse.Tests.Networking.EditMode
 
                 var result = (SurvivalCommandResult)processPlace.Invoke(
                     sync,
-                    new object[] { NetworkManager.ServerClientId, 41u, target, backpackSlot, false, false });
+                    new object[] { NetworkManager.ServerClientId, 41u, target, backpackSlot, false, false, 0 });
 
                 Assert.That(result.Accepted, Is.False);
                 Assert.That(result.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.NotPlaceable));

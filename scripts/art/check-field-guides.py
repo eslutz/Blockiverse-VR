@@ -48,7 +48,7 @@ def check(path):
 def main():
     guide = json.loads((SOURCE / "guide.json").read_text("utf-8"))
     records = json.loads((SOURCE / "reference.json").read_text("utf-8"))["entries"]
-    pages, links = check(ROOT / "docs/living-settlements/People-of-Blockiverse.pdf")
+    pages, links = check(ROOT / "docs/player-guides/living-settlements/People-of-Blockiverse.pdf")
     for i, p in enumerate(guide["people"]):
         assert i + 1 in links[0]
         for field in ["name", "quest", "bio", "service", "objective", "reward"]:
@@ -61,7 +61,7 @@ def main():
     for e in records:
         if e["actor"]:
             assert any(word(e["title"]) in t for t in pages), e["title"]
-    pages, links = check(ROOT / "docs/field-guide/Blockiverse-Field-Guide.pdf")
+    pages, links = check(ROOT / "docs/player-guides/field-guide/Blockiverse-Field-Guide.pdf")
     for e in records:
         if e["actor"] or e["category"] in ["People", "Hostiles"]:
             continue

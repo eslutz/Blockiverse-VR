@@ -7,6 +7,56 @@ namespace Blockiverse.Tests.Survival.EditMode
     public sealed class CraftingModelEditModeTests
     {
         [Test]
+        public void RepeatedReadyPreviewsDoNotAllocateOrChangeStock()
+        {
+            var recipe = CraftingRecipeBook.Default.GetByOutput(ItemId.StorageCrate);
+            var stock = new Inventory();
+            foreach (var ingredient in recipe.AggregatedIngredients)
+                Assert.That(stock.TryAddAll(ingredient), Is.True);
+
+            Assert.That(CraftingService.Preview(stock, recipe, recipe.RequiredStation).Succeeded, Is.True);
+            var revision = stock.Revision;
+            long allocated = MeasureReadyPreviews(stock, recipe, out int successes);
+
+            Assert.That(successes, Is.EqualTo(128));
+            Assert.That(allocated, Is.Zero);
+            Assert.That(stock.Revision, Is.EqualTo(revision));
+            foreach (var ingredient in recipe.AggregatedIngredients)
+                Assert.That(stock.CountOf(ingredient.ItemId), Is.EqualTo(ingredient.Count));
+            Assert.That(stock.CountOf(recipe.Output.ItemId), Is.Zero);
+        }
+
+        // Keep NUnit's boxed assertion arguments outside the measured method.
+        static long MeasureReadyPreviews(Inventory stock, CraftingRecipe recipe, out int successes)
+        {
+            successes = 0;
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 128; i++)
+                if (CraftingService.Preview(stock, recipe, recipe.RequiredStation).Succeeded) successes++;
+            return System.GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        [TestCase(1, 1, false, CraftingFailureReason.None)]
+        [TestCase(1, 2, false, CraftingFailureReason.OutputBlocked)]
+        [TestCase(2, 2, true, CraftingFailureReason.OutputBlocked)]
+        [TestCase(2, 1, true, CraftingFailureReason.None)]
+        public void PreviewAccountsForSlotsFreedByInputsAndSharedByOutputs(
+            int slots, int logs, bool byproduct, CraftingFailureReason expected)
+        {
+            var stock = new Inventory(slotCount: slots, hotbarSlotCount: 1);
+            var input = new ItemStack(ItemId.BranchwoodLog, logs);
+            stock.SetSlot(0, input);
+            var recipe = new CraftingRecipe(new ItemStack(ItemId.WorkPlank, 6), CraftingStation.None, 0,
+                new[] { input.WithCount(1) }, byproduct ? new[] { new ItemStack(ItemId.StoutPole, 1) } : null);
+            var revision = stock.Revision;
+            CraftingResult preview = CraftingService.Preview(stock, recipe, CraftingStation.None);
+            Assert.That(stock.GetSlot(0), Is.EqualTo(input));
+            Assert.That(stock.Revision, Is.EqualTo(revision));
+            Assert.That(preview.FailureReason, Is.EqualTo(expected));
+            Assert.That(CraftingService.TryCraft(stock, recipe, CraftingStation.None), Is.EqualTo(preview));
+        }
+
+        [Test]
         public void ReadinessAgreesWithExecutionForAllImmediateRecipes()
         {
             foreach (var recipe in CraftingRecipeBook.Default.All)
@@ -30,7 +80,19 @@ namespace Blockiverse.Tests.Survival.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(itemRegistry);
 
-            Assert.That(recipeBook.All.Count, Is.EqualTo(141));
+            Assert.That(recipeBook.All.Count, Is.EqualTo(149));
+            AssertRecipe(recipeBook, ItemId.Fireplace, CraftingStation.BuildTable, new ItemStack(ItemId.Fireplace, 1),
+                new ItemStack(ItemId.CutstoneBlock, 4), new ItemStack(ItemId.Campfire, 1));
+            AssertRecipe(recipeBook, ItemId.Chimney, CraftingStation.BuildTable, new ItemStack(ItemId.Chimney, 2),
+                new ItemStack(ItemId.CutstoneBlock, 2));
+            AssertRecipe(recipeBook, ItemId.GravelPath, CraftingStation.BuildTable, new ItemStack(ItemId.GravelPath, 4),
+                new ItemStack(ItemId.ShingleGravel, 1));
+            AssertRecipe(recipeBook, ItemId.StonePath, CraftingStation.BuildTable, new ItemStack(ItemId.StonePath, 4),
+                new ItemStack(ItemId.CutstoneBlock, 1));
+            AssertRecipe(recipeBook, ItemId.WoodenStairs, CraftingStation.BuildTable, new ItemStack(ItemId.WoodenStairs, 4),
+                new ItemStack(ItemId.WorkPlank, 3));
+            AssertRecipe(recipeBook, ItemId.CutstoneStairs, CraftingStation.BuildTable, new ItemStack(ItemId.CutstoneStairs, 4),
+                new ItemStack(ItemId.CutstoneBlock, 3));
 
             // §9.1 basics are handcraft (no station).
             AssertRecipe(recipeBook, ItemId.WorkPlank, CraftingStation.None, new ItemStack(ItemId.WorkPlank, 6), new ItemStack(ItemId.BranchwoodLog, 1));
@@ -68,8 +130,17 @@ namespace Blockiverse.Tests.Survival.EditMode
             AssertRecipe(recipeBook, ItemId.EmbercoalBlock, CraftingStation.BuildTable, new ItemStack(ItemId.EmbercoalBlock, 1), new ItemStack(ItemId.Embercoal, 9));
 
             // §9.6 utility.
-            AssertRecipe(recipeBook, ItemId.LumenLamp, CraftingStation.BuildTable, new ItemStack(ItemId.LumenLamp, 2),
-                new ItemStack(ItemId.LumenCrystal, 1), new ItemStack(ItemId.GlassShard, 2), new ItemStack(ItemId.SunmetalBar, 1));
+            AssertRecipe(recipeBook, ItemId.Lantern, CraftingStation.BuildTable,
+                new ItemStack(ItemId.Lantern, 1).WithDurability(Blockiverse.Voxel.LanternFuel.StarterState),
+                new ItemStack(ItemId.RosycopperBar, 1), new ItemStack(ItemId.GlassShard, 2), new ItemStack(ItemId.Glowwick, 1));
+            AssertRecipe(recipeBook, ItemId.LanternOil, CraftingStation.BuildTable, new ItemStack(ItemId.LanternOil, 1),
+                new ItemStack(ItemId.LoomflaxSeed, 2), new ItemStack(ItemId.ResinKnot, 1));
+            AssertRecipe(recipeBook, ItemId.LumenLamp, CraftingStation.BuildTable, new ItemStack(ItemId.LumenLamp, 1),
+                new ItemStack(ItemId.LumenCrystal, 3), new ItemStack(ItemId.ClearpaneGlass, 2),
+                new ItemStack(ItemId.SunmetalBar, 2), new ItemStack(ItemId.StaropalShard, 1));
+            AssertRecipe(recipeBook, ItemId.LanternPost, CraftingStation.BuildTable, new ItemStack(ItemId.LanternPost, 1),
+                new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.WorkPlank, 2), new ItemStack(ItemId.FiberCord, 1));
+            Assert.That(recipeBook.TryGetByOutput(ItemId.EverlightLantern, out _), Is.False);
             AssertRecipe(recipeBook, ItemId.FieldBandage, CraftingStation.PrepBoard, new ItemStack(ItemId.FieldBandage, 2),
                 new ItemStack(ItemId.ReedFiber, 4), new ItemStack(ItemId.ResinKnot, 1));
             AssertRecipe(recipeBook, ItemId.TrailRation, CraftingStation.PrepBoard, new ItemStack(ItemId.TrailRation, 2),

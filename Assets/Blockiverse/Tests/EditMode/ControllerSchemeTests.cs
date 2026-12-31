@@ -58,6 +58,33 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(turn.Read(Vector2.right, true, smooth), Is.EqualTo(Vector2.zero));
         }
 
+        [TestCase(-1f)]
+        [TestCase(1f)]
+        public void SmoothTurnRampsContinuouslyAndLeavesTheDiscreteGesturesAlone(float sign)
+        {
+            TurnPush continuous = default, snap = default;
+            float last = 0;
+            for (int i = 0; i <= 100; i++)
+            {
+                float fraction = i / 100f;
+                float x = Mathf.Lerp(SingleStick.Neutral, 1f, fraction);
+                Vector2 axis = Vector2.right * (sign * x);
+                float rate = continuous.Read(axis, true, true).x * sign;
+                Assert.That(rate, Is.EqualTo(fraction).Within(.0001f));
+                Assert.That(rate - last, Is.InRange(-.0001f, .0101f));
+                last = rate;
+                if (x < .55f)
+                    Assert.That(snap.Read(axis, true, false), Is.EqualTo(Vector2.zero));
+            }
+
+            Assert.That(snap.Read(Vector2.right * sign, true, false).x, Is.EqualTo(sign));
+            Assert.That(snap.Read(Vector2.right * sign, true, false).x, Is.Zero);
+            Assert.That(continuous.Read(Vector2.zero, true, true), Is.EqualTo(Vector2.zero));
+            Assert.That(continuous.Read(new Vector2(.1f, -.35f), true, true), Is.EqualTo(Vector2.zero));
+            Assert.That(continuous.Read(new Vector2(.1f, -.9f), true, true), Is.EqualTo(Vector2.down));
+            Assert.That(continuous.Read(Vector2.down, true, true), Is.EqualTo(Vector2.zero));
+        }
+
         [Test]
         public void AnArcAndAStepNeverShareAPush()
         {

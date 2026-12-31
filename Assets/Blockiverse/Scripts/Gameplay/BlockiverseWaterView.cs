@@ -46,50 +46,26 @@ namespace Blockiverse.Gameplay
 
         public BlockiverseBubbleVolume BubbleVolume => bubbleVolume;
 
-        public Color UnderwaterFogColor => FogColorFor(SubmergedFamily);
+        WorldMediumSample environment = WorldMediumSample.Daylight;
 
-        // Scaled by depth — see FogDepthRampMeters. Only at or past the ramp floor is this the
-        // family's full FogDensityFor value; nearer the surface it is a fraction of it, which is
-        // the whole point. The PlayMode fog assertions therefore compare against THIS property
-        // rather than the raw family constant, because the raw constant is no longer what a
-        // submerged eye gets at arbitrary depth.
-        public float UnderwaterFogDensity
+        public Color UnderwaterFogColor => environment.WaterColor(SubmergedFamily);
+        public float UnderwaterFogDensity => FogDensityFor(SubmergedFamily);
+
+        // The eye-side plane is needed for dry faces viewed through water.
+        // UV1 describes the far end of the ray only for submerged surfaces.
+        public Vector4 EyeWaterParameters => IsSubmerged && FluidBlocks.IsWater(SubmergedFamily)
+            ? new Vector4(EyeDepthMeters, UnderwaterFogDensity * SubmergedBlend, 0f, 0f)
+            : Vector4.zero;
+
+        internal void SetEnvironment(WorldMediumSample sample)
         {
-            get
-            {
-                float density = FogDensityFor(SubmergedFamily);
-
-                // The ramp is a WATER model — light failing with depth. Molten rock is opaque at
-                // any depth, and every emberflow pool that worldgen actually places is shallow,
-                // so ramping it made lava effectively transparent everywhere it exists. The
-                // "start almost clear at the surface" ruling was about swimming, not standing in
-                // lava.
-                if (SubmergedFamily == FluidFamily.Emberflow)
-                    return density;
-
-                return density * Mathf.Lerp(
-                    MinimumDepthDensityScale,
-                    1.0f,
-                    Mathf.Clamp01(EyeDepthMeters / FogDepthRampMeters));
-            }
+            environment = sample;
+            if (clearFlagsOverridden && overriddenCamera != null)
+                overriddenCamera.backgroundColor = UnderwaterFogColor;
         }
 
-        // Exp-squared fog: opacity is 1 - exp(-(density * distance)^2), so halving the density
-        // roughly doubles the distance at which the water closes in.
-        //
-        // Freshwater was 0.35 (95% opaque at 5 m) and Brine 0.42 (95% at 4.1 m), which Eric found
-        // too restrictive on device. At 0.22 freshwater reaches 95% at about 7.9 m and brine at
-        // 0.28 reaches it at about 6.2 m — further, while keeping brine murkier than freshwater,
-        // which is the ordering the ruleset cares about. Emberflow is untouched: being near-opaque
-        // at arm's length is the entire point of standing in molten rock.
-        //
-        // Fog was only half the cause. The tunnelling vignette was engaged for the whole dive
-        // (see BlockiverseSwimProvider.UpdateVignette) and narrowed the field of view on top of
-        // this; changing density alone would have moved the number without fixing what was seen.
-        //
-        // These values are chosen from the opacity arithmetic, not measured in the headset. If
-        // they are still wrong, the arithmetic is not the thing to re-derive — look at it on
-        // device, the way the title menu's height was settled.
+        // A family has one extinction coefficient in metres. The distance
+        // that light travels in this water varies with the viewer's position.
         public static Color FogColorFor(FluidFamily family) => family switch
         {
             FluidFamily.Brine => new Color(0.08f, 0.26f, 0.26f),
@@ -99,9 +75,9 @@ namespace Blockiverse.Gameplay
 
         public static float FogDensityFor(FluidFamily family) => family switch
         {
-            FluidFamily.Brine => 0.28f,
+            FluidFamily.Brine => 0.116f,
             FluidFamily.Emberflow => 1.20f,
-            _ => 0.22f
+            _ => 0.092f
         };
 
         // Null-tolerant on both arguments: the bootstrapper wires this at scene-generation time,
@@ -153,7 +129,7 @@ namespace Blockiverse.Gameplay
 
         void UpdateBubbles()
         {
-            if (!EyeUnderwater || !BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused)
+            if (!EyeUnderwater || !BlockiverseRuntimeState.WorldRunning)
             {
                 if (bubbleVolume != null)
                     bubbleVolume.StopImmediately();
@@ -173,7 +149,7 @@ namespace Blockiverse.Gameplay
 
         public void EmitStroke()
         {
-            if (EyeUnderwater && bubbleVolume != null && BlockiverseRuntimeState.AllowWorldInput)
+            if (EyeUnderwater && bubbleVolume != null && BlockiverseRuntimeState.WorldRunning)
                 bubbleVolume.Stroke();
             else
                 EmitEntrySplash();
@@ -187,12 +163,11 @@ namespace Blockiverse.Gameplay
             EmitSurfaceContact(new Vector3(bounds.center.x, bounds.min.y + .1f, bounds.center.z));
         }
 
-        bool CanShowRipples => !EyeUnderwater && !BlockiverseRuntimeState.IsGamePaused &&
-            BlockiverseRuntimeState.AllowWorldInput && (feedback == null || !feedback.ReduceEffects);
+        bool CanShowRipples => !EyeUnderwater && BlockiverseRuntimeState.WorldRunning && (feedback == null || !feedback.ReduceEffects);
 
         // Return true even for molten or sheltered cells. A drop is spent
         // when it hits fluid and must never make a second splash on the bed.
-        public bool EmitSurfaceContact(Vector3 contact, bool rain = false)
+        public bool EmitSurfaceContact(Vector3 contact, bool rain = false, ParticleSystem spray = null)
         {
             if (!isActiveAndEnabled || !HasWorld() || !worldManager.TryGetFluidFamilyAt(contact, out var family))
                 return false;
@@ -218,7 +193,9 @@ namespace Blockiverse.Gameplay
                 ripples = new BlockiverseSurfaceRipples(transform, pool.ParticleMaterial);
             }
             var top = new BlockPosition(cell.X, y, cell.Z);
-            ripples.Emit(contact, FluidSurface.WorldY(world, top, contact.x, contact.z), family, rain);
+            float exposure = worldManager.SkyLight?.SkyTransmittance(air) ?? 1f;
+            ripples.Emit(contact, FluidSurface.WorldY(world, top, contact.x, contact.z),
+                environment.SurfaceTint(family, exposure, rain), rain, spray);
             return true;
         }
 
@@ -277,11 +254,8 @@ namespace Blockiverse.Gameplay
             // it reads as air. Biasing the other way overlaps the two thresholds instead of
             // separating them, which turns a head bobbing at the waterline into a screen-wide
             // strobe -- the opposite of what the hysteresis is for.
-            float bias = EyeUnderwater ? -SubmergeHysteresisMeters : SubmergeHysteresisMeters;
             Vector3 eye = headCamera.transform.position;
-            eye.y += bias;
-
-            if (!worldManager.TryGetFluidFamilyAt(eye, out FluidFamily family))
+            if (!FluidSubmersion.TrySampleEye(worldManager.World, eye.x, eye.y, eye.z, EyeUnderwater, out FluidFamily family))
                 return 0.0f;
 
             SubmergedFamily = family;
@@ -289,51 +263,14 @@ namespace Blockiverse.Gameplay
             return 1.0f;
         }
 
-        /// <summary>
-        /// How far the eye sits below the water line, capped at <see cref="FogDepthRampMeters"/>.
-        /// </summary>
         public float EyeDepthMeters { get; private set; }
-
-        // Depth at which the fog reaches its family's full density, and the probe granularity.
-        //
-        // Eric: "I can see much further out of the water looking down into it than I can from
-        // inside the water while swimming, which doesn't make sense logically." He is right, and
-        // the cause is that the two views were never one model. Looking IN from above, the surface
-        // is an alpha-blended quad with a constant tint and no distance term at all, so the bottom
-        // stays crisp. Looking OUT from under, fog was applied at full family density the instant
-        // the eye crossed the line — exponential in distance but BINARY in depth. Ducking your head
-        // ten centimetres under therefore swapped a perfectly clear view for a heavily fogged one.
-        //
-        // Ramping density with depth makes the two agree where they meet: at the surface the view
-        // is nearly as open as it looks from above, and it closes in as you actually descend, which
-        // is both what water does and what the player expects. It is not a substitute for the
-        // density tuning below — it fixes the DISCONTINUITY, not the reach.
-        public const float FogDepthRampMeters = 14.0f;
-
-        // Near-clear at the line, and only closing in with real depth.
-        //
-        // Eric's ruling after trying the first version: the depth falloff is right and reads as
-        // light failing to reach the deep, but it started FAR too murky and reached full density
-        // over 1.5 m — so every swim was fogged from the first moment. Start almost clear at the
-        // surface and let the ramp run over a swimmable depth instead.
-        //
-        // 0.08 of freshwater's 0.22 is ~0.018, which puts 95% opacity near 100 m: effectively
-        // clear. At the 14 m floor it is the full 0.22, i.e. 95% at ~7.9 m.
-        public const float MinimumDepthDensityScale = 0.08f;
 
         float EvaluateEyeDepth(Vector3 eye)
         {
-            // The exit hysteresis band can include air. Never give the air
-            // cell a metre of fog, or quantise a sloped surface to a voxel.
-            if (!worldManager.TryGetFluidFamilyAt(eye, out var family))
-                return 0f;
-
             var cell = VoxelWorldCoordinates.ToBlockPosition(eye);
-            var world = worldManager.World;
-            if (!FluidSubmersion.TryFindSurfaceCellY(world, cell, family,
-                Mathf.CeilToInt(FogDepthRampMeters), out int y)) return 0f;
-            var top = new BlockPosition(cell.X, y, cell.Z);
-            return Mathf.Clamp(FluidSurface.WorldY(world, top, eye.x, eye.z) - eye.y, 0f, FogDepthRampMeters);
+            if (!FluidSubmersion.TryGetOpticalSurface(worldManager.World, cell, eye.x, eye.z,
+                out _, out float surface)) return 0f;
+            return Mathf.Clamp(surface - eye.y, 0f, FluidSubmersion.OpticalScanCells);
         }
 
         void ApplyCameraClear()

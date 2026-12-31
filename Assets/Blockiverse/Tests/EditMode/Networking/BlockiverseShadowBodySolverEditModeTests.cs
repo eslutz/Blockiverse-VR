@@ -68,12 +68,54 @@ namespace Blockiverse.Tests.Networking.EditMode
                 HeadAt(0.0f, 1.62f, 0.0f), RestingLeftHand, reachingHand);
 
             // The arm box's +Y end must land on the hand: centre + rotation * (0, len/2, 0).
-            Vector3 armEnd = layout.RightArm.LocalPosition
-                + layout.RightArm.LocalRotation * new Vector3(0.0f, layout.RightArm.LocalScale.y * 0.5f, 0.0f);
+            Vector3 armEnd = layout.RightForearm.LocalPosition
+                + layout.RightForearm.LocalRotation * new Vector3(0.0f, layout.RightForearm.LocalScale.y * 0.5f, 0.0f);
             Assert.That(Vector3.Distance(armEnd, reachingHand.position), Is.LessThan(0.01f),
                 "The arm must end at the hand so a reach reads in the shadow.");
             Assert.That(layout.RightHand.LocalPosition, Is.EqualTo(reachingHand.position),
                 "The hand box sits exactly at the tracked hand.");
+        }
+
+        [Test]
+        public void LoweringGripThroughBendPlanePreservesBothLinks()
+        {
+            var head = HeadAt(0, 1.7f, 0);
+            var initial = BlockiverseShadowBodySolver.Solve(head, head, head).RightArm;
+            var shoulder = initial.LocalPosition - initial.LocalRotation * Vector3.up * (.5f * initial.LocalScale.y);
+            foreach (float z in new[] { -.01f, 0f, .01f })
+            {
+                var grip = new Pose(shoulder + new Vector3(.56f, -1, z) * .32f, Quaternion.identity);
+                var body = BlockiverseShadowBodySolver.Solve(head, head, grip);
+                Assert.That(body.RightArm.LocalScale.y, Is.EqualTo(.34f).Within(.001f));
+                Assert.That(body.RightForearm.LocalScale.y, Is.EqualTo(.34f).Within(.001f));
+            }
+        }
+
+        [Test]
+        public void BothElbowsBendAtTheFaceAndExtendToTheTrackedGripInEitherHeightMode()
+        {
+            foreach (float height in new[] { 1.1f, 1.7f })
+            foreach (float reach in new[] { .1f, .4f, .8f })
+            {
+                var head = HeadAt(0, height, 0);
+                var left = new Pose(new Vector3(-.1f, height - .1f, reach), Quaternion.identity);
+                var right = new Pose(new Vector3(.1f, height - .1f, reach), Quaternion.identity);
+                var body = BlockiverseShadowBodySolver.Solve(head, left, right);
+                Check(body.LeftArm, body.LeftForearm, left);
+                Check(body.RightArm, body.RightForearm, right);
+
+                void Check(ShadowBodyPart upper, ShadowBodyPart forearm, Pose grip)
+                {
+                    Vector3 End(ShadowBodyPart part, float side) =>
+                        part.LocalPosition + part.LocalRotation * Vector3.up * (side * part.LocalScale.y * .5f);
+                    var elbow = End(upper, 1);
+                    Assert.That(Vector3.Distance(elbow, End(forearm, -1)), Is.LessThan(.001f));
+                    Assert.That(Vector3.Distance(grip.position, End(forearm, 1)), Is.LessThan(.001f));
+                    var flexion = Vector3.Angle(elbow - End(upper, -1), grip.position - elbow);
+                    if (reach < .2f) Assert.That(flexion, Is.GreaterThan(90f));
+                    if (reach > .7f) Assert.That(flexion, Is.LessThan(1f));
+                }
+            }
         }
 
         [Test]

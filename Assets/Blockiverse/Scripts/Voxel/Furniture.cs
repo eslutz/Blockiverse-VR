@@ -9,6 +9,22 @@ namespace Blockiverse.Voxel
         public static bool IsSeat(BlockId id) => id == B.Stool || id == B.Bench;
         public static bool IsBed(BlockId id) =>
             id == B.Bedroll || id == B.WoodenBed || id == B.WoodenBedFoot;
+
+        // Bedrolls face the opposite direction to the two-block wooden bed.
+        // Use the same footprint for clearance, lighting and occupancy.
+        public static BlockPosition SleepFoot(BlockPosition head, BlockId id) =>
+            head + new BlockPosition(0, 0, id == B.Bedroll ? -1 : 1);
+
+        // A rolled mat occupies one block, but a sleeper extends past its
+        // short edge opposite the pillow. Edits can obstruct either cell.
+        public static bool BedrollLegsClear(VoxelWorld world, BlockPosition mat)
+        {
+            var leg = SleepFoot(mat, B.Bedroll);
+            var above = leg + new BlockPosition(0, 1, 0);
+            return world.Contains(leg) && world.Contains(above) &&
+                world.GetBlock(leg) == B.Air && world.GetBlock(above) == B.Air;
+        }
+
         public static bool IsSurface(BlockId id) => id == B.Table || id == B.Shelf;
         public static bool IsHatch(BlockId id) => id == B.TrapHatch || id == B.TrapHatchOpen;
         public static bool IsUpper(BlockId id) => id == B.DoorleafUpper || id == B.DoorleafUpperOpen;
@@ -19,6 +35,70 @@ namespace Blockiverse.Voxel
 
         public static bool IsWoodwork(BlockId id) =>
             IsDoor(id) || IsSeat(id) || IsSurface(id) || id == B.WoodenBed || id == B.WoodenBedFoot;
+
+        // Unit vector from the lower cell toward its hinge. Adjacent leaves
+        // define the wall axis before jambs do, even when just one is open.
+        // Interior leaves in a longer run break ties on a fixed coordinate
+        // parity so one edit cannot rehinge distant doors in another chunk.
+        public static BlockPosition DoorHinge(VoxelWorld world, BlockRegistry registry, BlockPosition lower)
+        {
+            var mount = world.DoorFrame(lower);
+            if (mount.X != 0) return new BlockPosition(mount.X, 0, 0);
+            BlockId Neighbor(int x, int z)
+            {
+                var cell = lower + new BlockPosition(x, 0, z);
+                return world.Contains(cell) ? world.GetBlock(cell) : B.Air;
+            }
+
+            static int Leaf(BlockId id) => id == B.Doorleaf || id == B.DoorleafOpen ? 1 : 0;
+            int Jamb(BlockId id) => registry.Get(id).IsSolid && registry.Get(id).HasGroundCollider &&
+                !IsWoodwork(id) ? 1 : 0;
+            BlockId west = Neighbor(-1, 0), east = Neighbor(1, 0);
+            BlockId south = Neighbor(0, -1), north = Neighbor(0, 1);
+            int x = Leaf(west) + Leaf(east), z = Leaf(south) + Leaf(north);
+            bool alongZ = z != x ? z > x : Jamb(south) + Jamb(north) > Jamb(west) + Jamb(east);
+            BlockId low = alongZ ? south : west, high = alongZ ? north : east;
+            int sign = (Leaf(low) + Leaf(high)) switch
+            {
+                1 => Leaf(low) == 1 ? 1 : -1,
+                2 => ((alongZ ? lower.Z : lower.X) & 1) == 0 ? 1 : -1,
+                _ => Jamb(high) > Jamb(low) ? 1 : -1
+            };
+            return alongZ ? new BlockPosition(0, 0, sign) : new BlockPosition(sign, 0, 0);
+        }
+
+        // Signed face axis of the timber panel. Magnitude 1/2/3 denotes X/Y/Z,
+        // sign denotes the low or high edge. Both mesh rails and baked rays use this frame.
+        public const float DoorStileInset = .75f;
+        public const float DoorStileDepth = 2f;
+
+        public static BlockPosition DoorMount(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId leaf)
+        {
+            if (IsHatch(leaf)) return default;
+            var lower = Anchor(cell, leaf);
+            var frame = world.DoorFrame(lower);
+            return frame.X == 0 ? DoorHinge(world, registry, lower) : frame;
+        }
+
+        public static sbyte PanelAxis(BlockId leaf, BlockPosition hinge)
+        {
+            bool open = IsOpen(leaf);
+            if (IsHatch(leaf) && !open) return 2;
+            int axis = (hinge.Z != 0) != open ? 1 : 3;
+            bool high = open ? hinge.X > 0 || hinge.Z > 0 : hinge.Y > 0;
+            return (sbyte)(high ? axis : -axis);
+        }
+
+        // Block definitions are immutable. Classify once when the registry
+        // is constructed instead of walking every fixture list on every step.
+        internal static bool ClassifyWalkingSupport(BlockDefinition floor) =>
+            floor.HasGroundCollider && floor.IsSolid && !floor.DecaysWithoutSupport &&
+            floor.Category != BlockCategory.Station && !IsWoodwork(floor.Id) && !IsBed(floor.Id) &&
+            floor.Id != B.StorageCrate && floor.Id != B.PantryJar && floor.Id != B.ReedBasket &&
+            floor.Id != B.PondBasket && floor.Id != B.ToolRack;
+
+        // A seat exit needs flat footing. Walkers can also use individual treads.
+        public static bool CanStandOn(BlockDefinition floor) => floor.SupportsWalking && !BlockState.IsStair(floor.Id);
 
         public static BlockId Toggle(BlockId id)
         {

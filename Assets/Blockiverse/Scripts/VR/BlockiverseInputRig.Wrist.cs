@@ -54,11 +54,21 @@ namespace Blockiverse.VR
                 !TryGetInteractionRayPose(hand, out var origin, out var direction)) return default;
             var buttons = hand == Role.Left ? leftButtons : rightButtons;
             var ray = hand == Role.Left ? leftInteractionRay : rightInteractionRay;
+            // During a focus transfer both rays are disarmed until release.
+            // The consumed trigger is not a world action. Keep the opposite
+            // wrist's button in place while the new pointer becomes available.
+            bool transferring = waitForPointerRelease && hand == PointerHand;
             bool working = (Mining && ActingHand == hand) ||
                 Time.unscaledTime < (hand == Role.Left ? leftSwingUntil : rightSwingUntil) ||
-                (buttons.Working && !RayTargetsUi(ray));
+                (buttons.Working && !transferring && !RayTargetsUi(ray));
             return new WristHand(new Pose(anchor.transform.position, anchor.transform.rotation), new Ray(origin, direction),
                 buttons.Busy || (hand == Role.Left && cachedMenuAction?.IsPressed() == true), working);
+        }
+
+        public void SetWristPointer(Role? hand)
+        {
+            wristPointer = hand;
+            if (hand.HasValue) Focus(hand.Value, false);
         }
 
         public void SignalWrist(Role hand)
@@ -69,7 +79,8 @@ namespace Blockiverse.VR
 
         void UpdateWristShortcut()
         {
-            if (WristUnavailable || !CanUseHand(UiHand)) return;
+            // Keep a reachable fallback when only one controller is in use.
+            if (!SingleControllerEnabled || WristUnavailable || !CanUseHand(UiHand)) return;
             var buttons = UiHand == Role.Left ? leftButtons : rightButtons;
             if (buttons.Click?.WasPressedThisFrame() != true) return;
             if (SingleControllerEnabled && (buttons.Stick?.ReadValue<Vector2>() ?? default).sqrMagnitude >

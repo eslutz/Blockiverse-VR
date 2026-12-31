@@ -18,7 +18,8 @@ namespace Blockiverse.Networking
         // Serialized in the late join header. Existing IDs always reconstruct their original baseline.
         SurvivalLite = 0,
         FlatCreative = 1,
-        SurvivalSpacedVegetation = 2
+        SurvivalSpacedVegetation = 2,
+        SurvivalGradedSettlements = 3
     }
 
     public readonly struct WeatherSyncState
@@ -81,6 +82,7 @@ namespace Blockiverse.Networking
     {
         VoxelWorld World { get; }
         WorldSites Sites { get; }
+        int LanternDaylight(BlockPosition cell);
         BlockRegistry Registry { get; }
         WorldGenerationSettings Settings { get; }
         WorldTimeClock WorldTimeClock { get; }
@@ -89,6 +91,7 @@ namespace Blockiverse.Networking
         void SetGameMode(WorldGameMode mode);
         ContainerInventoryStore ContainerStore { get; }
         bool SuppressContainerAutoLoot { get; set; }
+        bool ReplayingRecordedChanges { get; set; }
         string CurrentWeatherState { get; }
         CreativeWorldGenerationPreset GenerationPreset { get; }
         void ConfigureAuthoritySync(MultiplayerChunkAuthoritySync sync);
