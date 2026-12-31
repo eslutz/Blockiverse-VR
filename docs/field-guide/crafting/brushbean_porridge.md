@@ -2,7 +2,7 @@
 
 [Field guide](../README.md) / [Recipes](README.md)
 
-**Campfire**
+**Campfire or lit Fireplace**
 
 Prepare harvested ingredients for a meal or a journey.
 
@@ -12,4 +12,4 @@ Prepare harvested ingredients for a meal or a journey.
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Brushbean Porridge ×1 | Instant | [Brushbean](../crops/brushbean.md) ×1, [Grain Bundle](../harvests/grain_bundle.md) ×1 |
+| Campfire or lit Fireplace | Brushbean Porridge ×1 | Instant | [Brushbean](../crops/brushbean.md) ×1, [Grain Bundle](../harvests/grain_bundle.md) ×1 |

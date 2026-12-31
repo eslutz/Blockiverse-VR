@@ -869,7 +869,8 @@ namespace Blockiverse.UI
             if (!IsActiveScreen(MenuActions.PeopleScreen)) VisitActive = false;
             bool effectivePause = (router.IsGamePaused || overlayPause) && !IsMultiplayerSessionLive;
             runtimeState.Publish(effectivePause, router.AllowWorldInput && !overlayPause,
-                sessionController != null && !sessionController.HasActiveSession && !IsMultiplayerSessionLive);
+                sessionController != null && !sessionController.HasActiveSession && !IsMultiplayerSessionLive,
+                !overlayPause && IsActiveScreen(MenuActions.InventoryScreen));
             ApplyLocomotionSuppression();
             if (!HasConfirmModalOpen())
                 confirmCallback = null;

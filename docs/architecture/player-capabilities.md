@@ -1,7 +1,7 @@
-# Player capabilities for protocol 14
+# Player capabilities for protocol 16
 
-This table describes the integration candidate based on Alpha 56 (`554f11a3`).
-Alpha 56 uses protocol 11. Update every participant together. Release and
+This table describes the Alpha 56 remediation candidate. It requires
+matching protocol 16 builds and fresh worlds using save schema 2. Update every participant together. Release and
 device acceptance require independent evidence from the candidate's own build.
 
 ## World authority
@@ -57,8 +57,8 @@ cannot resubmit an accepted action.
 Either Trigger uses or places, either Grip takes or mines. One XRI ray and
 one reticle per controller resolve the same contact for pointing, selection
 and feedback. A held press belongs to its original control until release.
-Passive text and decorations leave the ray available. Raise either wrist or
-click the turn stick to access the Belt, vitals, clock and recipe pin.
+Passive text and decorations leave the ray available. Select the button on a turned wrist or
+press Menu to access the Belt, vitals, clock and recipe pin.
 The diagnostic overlay requires the Editor or a development build.
 [Controls and recovery](../rulesets/voxel_survival_menus.md) also cover the
 single-controller layout. See [ADR 0010](../adr/0010-ui-toolkit-runtime-ui.md)

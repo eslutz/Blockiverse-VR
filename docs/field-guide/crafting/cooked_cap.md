@@ -2,7 +2,7 @@
 
 [Field guide](../README.md) / [Recipes](README.md)
 
-**Campfire**
+**Campfire or lit Fireplace**
 
 Prepare harvested ingredients for a meal or a journey.
 
@@ -12,4 +12,4 @@ Prepare harvested ingredients for a meal or a journey.
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Cooked Cap ×1 | Instant | [Deeplamp Cap](../crops/deeplamp_cap.md) ×1 |
+| Campfire or lit Fireplace | Cooked Cap ×1 | Instant | [Deeplamp Cap](../crops/deeplamp_cap.md) ×1 |

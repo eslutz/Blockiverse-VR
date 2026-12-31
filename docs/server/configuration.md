@@ -67,9 +67,20 @@ issues for large player counts; they are expected.
 | `world.preset` | `survival_terrain` | One of `survival_terrain`, `flat_builder`. Applies only when creating a new world. |
 | `world.gamemode` | `survival` | `survival` or `creative`. |
 
+The following world rules apply only at creation. The server restores them from the world
+manifest on subsequent starts. All guests use the host's settings.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `world.starting_biome` | `automatic` | Survival Terrain accepts `automatic`, `meadow`, `pinewild`, `wetland`, `drybrush`, `dunes`, `tundra` or `highlands`. |
+| `world.starting_time` | `morning` | `sunrise` (05:40), `morning` (09:00), `midday` (12:00), `sunset` (17:40) or `night` (21:00). |
+| `world.hunger_and_thirst` | `true` | One switch controls both Survival needs. |
+| `world.story` | `true` | Controls named characters and quests together. Town services continue with story disabled. |
+
 Changing `world.preset` or `world.seed` leaves an existing world intact. New Survival Terrain
-worlds have a 384 × 384 core. The server refuses to load Survival Terrain worlds from before
-Alpha 52 or worlds with an incompatible resident catalog. Stop the server, keep the original
+worlds have a 384 × 384 core. Alpha 56 uses save schema 2, Survival path layout 2
+and multiplayer protocol 16. Older worlds need a fresh slot and clients must match
+the server build. Stop the server, keep the original
 directory and point `world.dir` at a new location. For a container, mount a fresh volume
 at `/data`. The old world stays available for use with its original server build.
 

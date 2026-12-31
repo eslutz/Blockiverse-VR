@@ -1,5 +1,5 @@
 {
-  "registry": "f6a29711511867987378ebf10f85657d4f8b7fd511b5585eeecf91f5c8e79e4f",
+  "registry": "e3817189def1b25db88cd3699bbc926abc352782c435dd58cb29ab12911b813a",
   "entries": [
     {
       "slug": "people/nell_alder",
@@ -195,7 +195,7 @@
       "title": "Ben Tanner",
       "category": "People",
       "subtitle": "Ferrywright · Man, 31 · 178 cm",
-      "body": "Everyone plans how to get into the water. Plan how you're getting out.\n\nBen learned the river by rebuilding landings after each spring flood. He can judge a crossing by the sound of water under a plank, but he still walks every route twice. A crooked first attempt at a pontoon now serves as a bench outside his workshop.\n\nAppearance\n\nA lean frame, blunt brown hair, a gray neckerchief and a canvas roll of neatly tied tools.\n\nWhere to find them\n\nThe landing pier and Glassway dock. Inspects the landing pier in the morning, then works on the Glassway dock.\n\nWhat they offer\n\nBarters net floats and shows where to mark an exit before entering deep water.\n\nSafe Passage\n\nMark the dry exit at Glassway dock with one stout pole. Place lights at three points along the bank.\n\nReward · Three waterproof stake lamps\n\nConnections\n\n- Nell Alder · Shore signals. Ben set the first pair of bank lights with Nell. They test them from opposite shores.\n- Bram Holt · Old fittings. Bram salvages sound hinges for Ben. They disagree about which way a gate should swing.\n- Iri Calder · Soundings. Ben calls out the depth and Iri marks it. Their map doubles as a tally of missed lunches.\n- Della Fen · Quiet crossings. Ben slows down for the shorebirds. Della shows him where the young ones nest.\n- Clara Vale · Storm glass. Clara uses the chips from Ben’s lamp repairs for mosaics. He keeps the blue ones for her.\n- Kate Rowan · A wager. Kate crossed Ben’s first bridge with both eyes shut. He made her hold the rail.\n- Mara Finch · Letters home. Mara keeps letters for Ben to carry across the water. He returns with news of old friends.\n- Owen Brook · Last landing. Owen keeps supper for the final crossing. Ben checks the inn’s landing before every storm.\n- Tess Marsh · Knots and roots. Tess taught Ben a knot that loosens under water. He built a rack for her spare cuttings.\n\nField notes\n\nWhat they want · Connect every landing to a safe, lit road.\n\nTip · Make sure the place you enter the water is also a place you can climb out.",
+      "body": "Everyone plans how to get into the water. Plan how you're getting out.\n\nBen learned the river by rebuilding landings after each spring flood. He can judge a crossing by the sound of water under a plank, but he still walks every route twice. A crooked first attempt at a pontoon now serves as a bench outside his workshop.\n\nAppearance\n\nA lean frame, blunt brown hair, a gray neckerchief and a canvas roll of neatly tied tools.\n\nWhere to find them\n\nThe landing pier and Glassway dock. Inspects the landing pier in the morning, then works on the Glassway dock.\n\nWhat they offer\n\nBarters net floats and shows where to mark an exit before entering deep water.\n\nSafe Passage\n\nMark the dry exit at Glassway dock with one stout pole. Place lights at three points along the bank.\n\nReward · Three fueled Lanterns\n\nConnections\n\n- Nell Alder · Shore signals. Ben set the first pair of bank lights with Nell. They test them from opposite shores.\n- Bram Holt · Old fittings. Bram salvages sound hinges for Ben. They disagree about which way a gate should swing.\n- Iri Calder · Soundings. Ben calls out the depth and Iri marks it. Their map doubles as a tally of missed lunches.\n- Della Fen · Quiet crossings. Ben slows down for the shorebirds. Della shows him where the young ones nest.\n- Clara Vale · Storm glass. Clara uses the chips from Ben’s lamp repairs for mosaics. He keeps the blue ones for her.\n- Kate Rowan · A wager. Kate crossed Ben’s first bridge with both eyes shut. He made her hold the rail.\n- Mara Finch · Letters home. Mara keeps letters for Ben to carry across the water. He returns with news of old friends.\n- Owen Brook · Last landing. Owen keeps supper for the final crossing. Ben checks the inn’s landing before every storm.\n- Tess Marsh · Knots and roots. Tess taught Ben a knot that loosens under water. He built a rack for her spare cuttings.\n\nField notes\n\nWhat they want · Connect every landing to a safe, lit road.\n\nTip · Make sure the place you enter the water is also a place you can climb out.",
       "icon": "",
       "actor": "ben_tanner",
       "related": [
@@ -273,11 +273,12 @@
       "title": "Berrybush",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "A low fruiting shrub that yields Berry Clusters.\n\nWhere to find it\n\nMeadow and Pinewild, with sparse plants in cold regions. Look near the roots on a freshwater pond bank.\n\nHow to collect or grow it\n\nPlant Berry Seed in Tended Soil with air above. Favor nearby freshwater and light 7+. Six stages. A harvested mature bush regrows after two game days.\n\nUses and field notes\n\nUse the fruit for Berry Mash and Trail Rations or to feed Sailbills.\n\nSee also Sailbill.\n\nHarvest data\n\nTool · Hand or Sickle (faster)\n\nDrops · Berry Cluster ×1–3",
+      "body": "A low fruiting shrub that yields Berry Clusters.\n\nWhere to find it\n\nMeadow and Pinewild, with sparse plants in cold regions. Look near the roots on a freshwater pond bank.\n\nHow to collect or grow it\n\nPlant Berry Seed in Tended Soil with air above. Keep the bush at light 7 or higher. Each full game day of suitable light adds one stage. An unripe shoot has no fruit. Pick one cluster at S1, two at S2, three at S3, four at S4 or five at S5. Picking fruit leaves the bush to grow again.\n\nUses and field notes\n\nUse the fruit for Berry Mash and Trail Rations or to feed Sailbills.\n\nSee also Sailbill.\n\nHarvest data at S5\n\nTool · Hand or Sickle (faster)\n\nDrops · Berry Cluster ×5, Berry Seed ×1",
       "icon": "berry_cluster",
       "actor": "",
       "related": [
-        "harvests/berry_cluster"
+        "harvests/berry_cluster",
+        "planting-stock/berry_seed"
       ],
       "keywords": ""
     },
@@ -334,7 +335,7 @@
       "title": "Brightsalt",
       "category": "Raw materials",
       "subtitle": "Raw materials",
-      "body": "Crystalline salt from Brightsalt Crust or boiled Brine.\n\nWhere to find it\n\nDrybrush and Dunes surface crusts or Brine sources.\n\nHow to collect or grow it\n\nSpade the crust, or boil a Brine Bucket at a Campfire.\n\nUses and field notes\n\nTrail Rations and other salt recipes.\n\nRecipe · Brightsalt at Campfire.\n\nUsed to make\n\nTrail Ration, Brine Glaze.",
+      "body": "Crystalline salt from Brightsalt Crust or boiled Brine.\n\nWhere to find it\n\nDrybrush and Dunes surface crusts or Brine sources.\n\nHow to collect or grow it\n\nSpade the crust, or boil a Brine Bucket at a Campfire.\n\nUses and field notes\n\nTrail Rations and other salt recipes.\n\nRecipe · Brightsalt at Campfire or lit Fireplace.\n\nUsed to make\n\nTrail Ration, Brine Glaze.",
       "icon": "brightsalt",
       "actor": "",
       "related": [
@@ -597,12 +598,14 @@
       "title": "Cutstone Block",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "A dressed masonry block.\n\nWhere to find it\n\nCraft at a Build Table using Stone Rubble.\n\nHow to make it\n\nProcessed stone.\n\nUses and field notes\n\nWalls and crafting, including Deep Lockers.\n\nHarvest data\n\nTool · Hand or Mallet (faster)\n\nDrops · Cutstone Block ×1\n\nRecipe · Cutstone Block at Build Table.\n\nUsed to make\n\nDeep Locker, Stone Path, Cutstone Stairs, Pearl Inlay.",
+      "body": "A dressed masonry block.\n\nWhere to find it\n\nCraft at a Build Table using Stone Rubble.\n\nHow to make it\n\nProcessed stone.\n\nUses and field notes\n\nWalls and crafting, including Deep Lockers.\n\nHarvest data\n\nTool · Hand or Mallet (faster)\n\nDrops · Cutstone Block ×1\n\nRecipe · Cutstone Block at Build Table.\n\nUsed to make\n\nDeep Locker, Fireplace, Chimney, Stone Path, Cutstone Stairs, Pearl Inlay.",
       "icon": "cutstone_block",
       "actor": "",
       "related": [
         "crafting/cutstone_block",
         "crafting/deep_locker",
+        "crafting/fireplace",
+        "crafting/chimney",
         "crafting/stone_path",
         "crafting/cutstone_stairs",
         "crafting/pearl_inlay"
@@ -805,7 +808,7 @@
       "title": "Fiber Cord",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "Twisted Reed Fiber.\n\nWhere to find it\n\nHandcraft from Reed Fiber.\n\nHow to make it\n\nProcessed fiber. Grow Reedgrass for a renewable source.\n\nUses and field notes\n\nBindings, tools and supplies.\n\nRecipe · Fiber Cord at Handcraft.\n\nUsed to make\n\nGlowwick, Flint Knife, Build Table, Reed Basket, Tool Rack, Deep Locker, Bedroll, Doorleaf, Bellows Forge, Reedwood Sickle, Reedwood Knife, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Tiller, Rosycopper Sickle, Rosycopper Knife, Bronze Sickle, Bronze Knife, Ironroot Sickle, Ironroot Knife, Deepsteel Sickle, Deepsteel Knife, Reedwood Striker, Reedwood Guard, Bronze Striker, Bronze Guard, Deepsteel Striker, Deepsteel Guard, Waterproof Stake Lamp, Planting Peg, Route Board, Pond Basket, Net Float, Tassel Trim, Candle Trim.",
+      "body": "Twisted Reed Fiber.\n\nWhere to find it\n\nHandcraft from Reed Fiber.\n\nHow to make it\n\nProcessed fiber. Grow Reedgrass for a renewable source.\n\nUses and field notes\n\nBindings, tools and supplies.\n\nRecipe · Fiber Cord at Handcraft.\n\nUsed to make\n\nGlowwick, Flint Knife, Build Table, Reed Basket, Tool Rack, Deep Locker, Bedroll, Doorleaf, Bellows Forge, Reedwood Sickle, Reedwood Knife, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Tiller, Rosycopper Sickle, Rosycopper Knife, Bronze Sickle, Bronze Knife, Ironroot Sickle, Ironroot Knife, Deepsteel Sickle, Deepsteel Knife, Reedwood Striker, Reedwood Guard, Bronze Striker, Bronze Guard, Deepsteel Striker, Deepsteel Guard, Lantern Post, Planting Peg, Route Board, Pond Basket, Net Float, Tassel Trim, Candle Trim.",
       "icon": "fiber_cord",
       "actor": "",
       "related": [
@@ -840,7 +843,7 @@
         "crafting/bronze_guard",
         "crafting/deepsteel_striker",
         "crafting/deepsteel_guard",
-        "crafting/waterproof_stake_lamp",
+        "crafting/lantern_post",
         "crafting/planting_peg",
         "crafting/route_board",
         "crafting/pond_basket",
@@ -1581,7 +1584,7 @@
       "title": "Resin Knot",
       "category": "Raw materials",
       "subtitle": "Raw materials",
-      "body": "Sticky resin collected from amber-colored knots.\n\nWhere to find it\n\nLook by Pinewild and Meadow trees or along the soft banks of freshwater ponds.\n\nHow to collect or grow it\n\nGather by hand for one knot. A knife can recover a second.\n\nUses and field notes\n\nCampfire and Field Bandage recipes.\n\nHarvest data\n\nTool · Hand or Knife (faster)\n\nDrops · Resin Knot ×1–2\n\nUsed to make\n\nCampfire, Pantry Jar, Mend Bench, Trap Hatch, Water Flask, Lantern Oil, Field Bandage, Waterproof Stake Lamp.",
+      "body": "Sticky resin collected from amber-colored knots.\n\nWhere to find it\n\nLook by Pinewild and Meadow trees or along the soft banks of freshwater ponds.\n\nHow to collect or grow it\n\nGather by hand for one knot. A knife can recover a second.\n\nUses and field notes\n\nCampfire and Field Bandage recipes.\n\nHarvest data\n\nTool · Hand or Knife (faster)\n\nDrops · Resin Knot ×1–2\n\nUsed to make\n\nCampfire, Pantry Jar, Mend Bench, Trap Hatch, Water Flask, Lantern Oil, Field Bandage.",
       "icon": "resin_knot",
       "actor": "",
       "related": [
@@ -1591,8 +1594,7 @@
         "crafting/trap_hatch",
         "crafting/water_flask",
         "crafting/lantern_oil",
-        "crafting/field_bandage",
-        "crafting/waterproof_stake_lamp"
+        "crafting/field_bandage"
       ],
       "keywords": ""
     },
@@ -2057,7 +2059,7 @@
       "title": "Stout Pole",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "A straight wooden shaft.\n\nWhere to find it\n\nHandcraft from Work Planks.\n\nHow to make it\n\nProcessed timber.\n\nUses and field notes\n\nTool handles and Glowwicks.\n\nRecipe · Stout Pole at Handcraft.\n\nUsed to make\n\nGlowwick, Campfire, Flint Knife, Storage Crate, Tool Rack, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Mallet, Flint Tiller, Rosycopper Pickaxe, Rosycopper Spade, Rosycopper Axe, Rosycopper Sickle, Rosycopper Mallet, Rosycopper Tiller, Rosycopper Knife, Bronze Pickaxe, Bronze Spade, Bronze Axe, Bronze Sickle, Bronze Mallet, Bronze Tiller, Bronze Knife, Ironroot Pickaxe, Ironroot Spade, Ironroot Axe, Ironroot Sickle, Ironroot Mallet, Ironroot Tiller, Ironroot Knife, Deepsteel Pickaxe, Deepsteel Spade, Deepsteel Axe, Deepsteel Sickle, Deepsteel Mallet, Deepsteel Tiller, Deepsteel Knife, Starforged Pickaxe, Starforged Spade, Starforged Axe, Starforged Sickle, Starforged Mallet, Starforged Tiller, Starforged Knife, Waterproof Stake Lamp, Pond Basket.",
+      "body": "A straight wooden shaft.\n\nWhere to find it\n\nHandcraft from Work Planks.\n\nHow to make it\n\nProcessed timber.\n\nUses and field notes\n\nTool handles and Glowwicks.\n\nRecipe · Stout Pole at Handcraft.\n\nUsed to make\n\nGlowwick, Campfire, Flint Knife, Storage Crate, Tool Rack, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Mallet, Flint Tiller, Rosycopper Pickaxe, Rosycopper Spade, Rosycopper Axe, Rosycopper Sickle, Rosycopper Mallet, Rosycopper Tiller, Rosycopper Knife, Bronze Pickaxe, Bronze Spade, Bronze Axe, Bronze Sickle, Bronze Mallet, Bronze Tiller, Bronze Knife, Ironroot Pickaxe, Ironroot Spade, Ironroot Axe, Ironroot Sickle, Ironroot Mallet, Ironroot Tiller, Ironroot Knife, Deepsteel Pickaxe, Deepsteel Spade, Deepsteel Axe, Deepsteel Sickle, Deepsteel Mallet, Deepsteel Tiller, Deepsteel Knife, Starforged Pickaxe, Starforged Spade, Starforged Axe, Starforged Sickle, Starforged Mallet, Starforged Tiller, Starforged Knife, Lantern Post, Pond Basket.",
       "icon": "stout_pole",
       "actor": "",
       "related": [
@@ -2115,7 +2117,7 @@
         "crafting/starforged_mallet",
         "crafting/starforged_tiller",
         "crafting/starforged_knife",
-        "crafting/waterproof_stake_lamp",
+        "crafting/lantern_post",
         "crafting/pond_basket"
       ],
       "keywords": ""
@@ -2332,7 +2334,7 @@
       "title": "Work Plank",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "Basic sawn timber.\n\nWhere to find it\n\nHandcraft with Branchwood Log.\n\nHow to make it\n\nProcess timber by hand. Grow trees to renew the raw supply.\n\nUses and field notes\n\nEarly workstations and building.\n\nHarvest data\n\nTool · Hand or Axe (faster)\n\nDrops · Work Plank ×1\n\nRecipe · Work Plank at Handcraft.\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Wooden Stairs, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
+      "body": "Basic sawn timber.\n\nWhere to find it\n\nHandcraft with Branchwood Log.\n\nHow to make it\n\nProcess timber by hand. Grow trees to renew the raw supply.\n\nUses and field notes\n\nEarly workstations and building.\n\nHarvest data\n\nTool · Hand or Axe (faster)\n\nDrops · Work Plank ×1\n\nRecipe · Work Plank at Handcraft.\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Wooden Stairs, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Lantern Post, Planting Peg, Route Board.",
       "icon": "work_plank",
       "actor": "",
       "related": [
@@ -2361,6 +2363,7 @@
         "crafting/reedwood_tiller",
         "crafting/reedwood_striker",
         "crafting/reedwood_guard",
+        "crafting/lantern_post",
         "crafting/planting_peg",
         "crafting/route_board"
       ],
@@ -2371,7 +2374,7 @@
       "title": "Work Plank",
       "category": "Recipes",
       "subtitle": "Handcraft",
-      "body": "Sawn wood for tools and construction.\n\nMakes Work Plank ×6  ·  Instant\n\nIngredients\nBranchwood Log ×1\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Wooden Stairs, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
+      "body": "Sawn wood for tools and construction.\n\nMakes Work Plank ×6  ·  Instant\n\nIngredients\nBranchwood Log ×1\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Wooden Stairs, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Lantern Post, Planting Peg, Route Board.",
       "icon": "work_plank",
       "actor": "",
       "related": [
@@ -2401,6 +2404,7 @@
         "crafting/reedwood_tiller",
         "crafting/reedwood_striker",
         "crafting/reedwood_guard",
+        "crafting/lantern_post",
         "crafting/planting_peg",
         "crafting/route_board"
       ],
@@ -2411,7 +2415,7 @@
       "title": "Stout Pole",
       "category": "Recipes",
       "subtitle": "Handcraft",
-      "body": "A wooden shaft for handles and lights.\n\nMakes Stout Pole ×4  ·  Instant\n\nIngredients\nWork Plank ×2\n\nUsed to make\n\nGlowwick, Campfire, Flint Knife, Storage Crate, Tool Rack, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Mallet, Flint Tiller, Rosycopper Pickaxe, Rosycopper Spade, Rosycopper Axe, Rosycopper Sickle, Rosycopper Mallet, Rosycopper Tiller, Rosycopper Knife, Bronze Pickaxe, Bronze Spade, Bronze Axe, Bronze Sickle, Bronze Mallet, Bronze Tiller, Bronze Knife, Ironroot Pickaxe, Ironroot Spade, Ironroot Axe, Ironroot Sickle, Ironroot Mallet, Ironroot Tiller, Ironroot Knife, Deepsteel Pickaxe, Deepsteel Spade, Deepsteel Axe, Deepsteel Sickle, Deepsteel Mallet, Deepsteel Tiller, Deepsteel Knife, Starforged Pickaxe, Starforged Spade, Starforged Axe, Starforged Sickle, Starforged Mallet, Starforged Tiller, Starforged Knife, Waterproof Stake Lamp, Pond Basket.",
+      "body": "A wooden shaft for handles and lights.\n\nMakes Stout Pole ×4  ·  Instant\n\nIngredients\nWork Plank ×2\n\nUsed to make\n\nGlowwick, Campfire, Flint Knife, Storage Crate, Tool Rack, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Mallet, Flint Tiller, Rosycopper Pickaxe, Rosycopper Spade, Rosycopper Axe, Rosycopper Sickle, Rosycopper Mallet, Rosycopper Tiller, Rosycopper Knife, Bronze Pickaxe, Bronze Spade, Bronze Axe, Bronze Sickle, Bronze Mallet, Bronze Tiller, Bronze Knife, Ironroot Pickaxe, Ironroot Spade, Ironroot Axe, Ironroot Sickle, Ironroot Mallet, Ironroot Tiller, Ironroot Knife, Deepsteel Pickaxe, Deepsteel Spade, Deepsteel Axe, Deepsteel Sickle, Deepsteel Mallet, Deepsteel Tiller, Deepsteel Knife, Starforged Pickaxe, Starforged Spade, Starforged Axe, Starforged Sickle, Starforged Mallet, Starforged Tiller, Starforged Knife, Lantern Post, Pond Basket.",
       "icon": "stout_pole",
       "actor": "",
       "related": [
@@ -2470,7 +2474,7 @@
         "crafting/starforged_mallet",
         "crafting/starforged_tiller",
         "crafting/starforged_knife",
-        "crafting/waterproof_stake_lamp",
+        "crafting/lantern_post",
         "crafting/pond_basket"
       ],
       "keywords": ""
@@ -2480,7 +2484,7 @@
       "title": "Fiber Cord",
       "category": "Recipes",
       "subtitle": "Handcraft",
-      "body": "Twisted plant fiber for binding and gear.\n\nMakes Fiber Cord ×2  ·  Instant\n\nIngredients\nReed Fiber ×3\n\nUsed to make\n\nGlowwick, Flint Knife, Build Table, Reed Basket, Tool Rack, Deep Locker, Bedroll, Doorleaf, Bellows Forge, Reedwood Sickle, Reedwood Knife, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Tiller, Rosycopper Sickle, Rosycopper Knife, Bronze Sickle, Bronze Knife, Ironroot Sickle, Ironroot Knife, Deepsteel Sickle, Deepsteel Knife, Reedwood Striker, Reedwood Guard, Bronze Striker, Bronze Guard, Deepsteel Striker, Deepsteel Guard, Waterproof Stake Lamp, Planting Peg, Route Board, Pond Basket, Net Float, Tassel Trim, Candle Trim.",
+      "body": "Twisted plant fiber for binding and gear.\n\nMakes Fiber Cord ×2  ·  Instant\n\nIngredients\nReed Fiber ×3\n\nUsed to make\n\nGlowwick, Flint Knife, Build Table, Reed Basket, Tool Rack, Deep Locker, Bedroll, Doorleaf, Bellows Forge, Reedwood Sickle, Reedwood Knife, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Tiller, Rosycopper Sickle, Rosycopper Knife, Bronze Sickle, Bronze Knife, Ironroot Sickle, Ironroot Knife, Deepsteel Sickle, Deepsteel Knife, Reedwood Striker, Reedwood Guard, Bronze Striker, Bronze Guard, Deepsteel Striker, Deepsteel Guard, Lantern Post, Planting Peg, Route Board, Pond Basket, Net Float, Tassel Trim, Candle Trim.",
       "icon": "fiber_cord",
       "actor": "",
       "related": [
@@ -2516,7 +2520,7 @@
         "crafting/bronze_guard",
         "crafting/deepsteel_striker",
         "crafting/deepsteel_guard",
-        "crafting/waterproof_stake_lamp",
+        "crafting/lantern_post",
         "crafting/planting_peg",
         "crafting/route_board",
         "crafting/pond_basket",
@@ -2564,13 +2568,14 @@
       "title": "Campfire",
       "category": "Recipes",
       "subtitle": "Handcraft",
-      "body": "Used for open-fire cooking and boiling water.\n\nMakes Campfire ×1  ·  Instant\n\nIngredients\nSurface Pebbles ×4\nStout Pole ×3\nResin Knot ×1",
+      "body": "Build outdoors or leave a smoke vent. Place Campfires side by side for a wider fire with more smoke.\n\nMakes Campfire ×1  ·  Instant\n\nIngredients\nSurface Pebbles ×4\nStout Pole ×3\nResin Knot ×1\n\nUsed to make\n\nFireplace.",
       "icon": "campfire",
       "actor": "",
       "related": [
         "raw-materials/surface_pebbles",
         "crafting-materials/stout_pole",
-        "raw-materials/resin_knot"
+        "raw-materials/resin_knot",
+        "crafting/fireplace"
       ],
       "keywords": ""
     },
@@ -2678,6 +2683,33 @@
       "keywords": ""
     },
     {
+      "slug": "crafting/fireplace",
+      "title": "Fireplace",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Set Fireplaces side by side to share a Chimney. Fuel each section for light and cooking. On Hard a Work Plank burns for three full days and Embercoal for seven.\n\nMakes Fireplace ×1  ·  Instant\n\nIngredients\nCutstone Block ×4\nCampfire ×1",
+      "icon": "fireplace",
+      "actor": "",
+      "related": [
+        "crafting-materials/cutstone_block",
+        "crafting/campfire"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/chimney",
+      "title": "Chimney",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Raise the opening with full rows of Chimneys over a wide Fireplace. Run one stack from the hood through the roof. Keep the outlet clear.\n\nMakes Chimney ×2  ·  Instant\n\nIngredients\nCutstone Block ×2",
+      "icon": "chimney",
+      "actor": "",
+      "related": [
+        "crafting-materials/cutstone_block"
+      ],
+      "keywords": ""
+    },
+    {
       "slug": "crafting/clay_kiln",
       "title": "Clay Kiln",
       "category": "Recipes",
@@ -2778,13 +2810,15 @@
       "title": "Cutstone Block",
       "category": "Recipes",
       "subtitle": "Build Table",
-      "body": "Dressed stone for building.\n\nMakes Cutstone Block ×4  ·  Instant\n\nIngredients\nStone Rubble ×8\n\nUsed to make\n\nDeep Locker, Stone Path, Cutstone Stairs, Pearl Inlay.",
+      "body": "Dressed stone for building.\n\nMakes Cutstone Block ×4  ·  Instant\n\nIngredients\nStone Rubble ×8\n\nUsed to make\n\nDeep Locker, Fireplace, Chimney, Stone Path, Cutstone Stairs, Pearl Inlay.",
       "icon": "cutstone_block",
       "actor": "",
       "related": [
         "raw-materials/stone_rubble",
         "crafting-materials/cutstone_block",
         "crafting/deep_locker",
+        "crafting/fireplace",
+        "crafting/chimney",
         "crafting/stone_path",
         "crafting/cutstone_stairs",
         "crafting/pearl_inlay"
@@ -3085,7 +3119,7 @@
       "slug": "crafting/clean_water_flask",
       "title": "Clean Water Flask",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "Drink to restore hydration or use to till dry ground.\n\nMakes Clean Water Flask ×1  ·  Instant\n\nIngredients\nWater Flask ×1\nFreshwater Bucket ×1\n\nAlso returns Empty Bucket ×1.\n\nUsed to make\n\nSpring Stew, Berry Cordial.",
       "icon": "clean_water_flask",
       "actor": "",
@@ -3101,7 +3135,7 @@
       "slug": "crafting/brightsalt",
       "title": "Brightsalt",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "Cooking and crafting salt, also collected from natural crusts.\n\nMakes Brightsalt ×3  ·  Instant\n\nIngredients\nBrine Bucket ×1\n\nAlso returns Empty Bucket ×1.\n\nUsed to make\n\nTrail Ration, Brine Glaze.",
       "icon": "brightsalt",
       "actor": "",
@@ -3117,7 +3151,7 @@
       "slug": "crafting/flatbread",
       "title": "Flatbread",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "A cooked grain food.\n\nMakes Flatbread ×1  ·  Instant\n\nIngredients\nGrain Bundle ×2",
       "icon": "flatbread",
       "actor": "",
@@ -3146,8 +3180,8 @@
       "slug": "crafting/cooked_morsel",
       "title": "Cooked Morsel",
       "category": "Recipes",
-      "subtitle": "Campfire",
-      "body": "Cook a portion from your Prep Board or Owen’s provisions over a Campfire.\n\nMakes Cooked Morsel ×1  ·  Instant\n\nIngredients\nRaw Morsel ×1",
+      "subtitle": "Campfire or lit Fireplace",
+      "body": "Cook a portion from your Prep Board or Owen’s provisions over a Campfire or a lit Fireplace.\n\nMakes Cooked Morsel ×1  ·  Instant\n\nIngredients\nRaw Morsel ×1",
       "icon": "cooked_morsel",
       "actor": "",
       "related": [
@@ -4074,14 +4108,13 @@
       "title": "Lantern",
       "category": "Recipes",
       "subtitle": "Build Table",
-      "body": "This waterproof lamp starts with one wood charge. Use Work Planks, Embercoal or Lantern Oil to refuel. Lamptenders refill local fixtures.\n\nMakes Lantern ×1  ·  Instant\n\nIngredients\nRosycopper Bar ×1\nGlass Shard ×2\nGlowwick ×1\n\nUsed to make\n\nWaterproof Stake Lamp.",
+      "body": "Waterproof. Burns only in darkness. Starts with one wood charge. Refill with Work Planks, Embercoal or Lantern Oil.\n\nMakes Lantern ×1  ·  Instant\n\nIngredients\nRosycopper Bar ×1\nGlass Shard ×2\nGlowwick ×1",
       "icon": "lantern",
       "actor": "",
       "related": [
         "crafting-materials/rosycopper_bar",
         "crafting-materials/glass_shard",
-        "crafting/glowwick",
-        "crafting/waterproof_stake_lamp"
+        "crafting/glowwick"
       ],
       "keywords": ""
     },
@@ -4187,17 +4220,16 @@
       "keywords": ""
     },
     {
-      "slug": "crafting/waterproof_stake_lamp",
-      "title": "Waterproof Stake Lamp",
+      "slug": "crafting/lantern_post",
+      "title": "Lantern Post",
       "category": "Recipes",
       "subtitle": "Build Table",
-      "body": "Light a route on a bank or underwater. A mallet lifts the marker.\n\nMakes Waterproof Stake Lamp ×1  ·  Instant\n\nIngredients\nLantern ×1\nResin Knot ×1\nStout Pole ×1\nFiber Cord ×1",
-      "icon": "waterproof_stake_lamp",
+      "body": "Orient an empty post on solid ground or a plank deck. Hang a Lantern on its hook. Retrieve the Lantern first to keep its remaining fuel.\n\nMakes Lantern Post ×1  ·  Instant\n\nIngredients\nStout Pole ×2\nWork Plank ×2\nFiber Cord ×1",
+      "icon": "lantern_post",
       "actor": "",
       "related": [
-        "crafting/lantern",
-        "raw-materials/resin_knot",
         "crafting-materials/stout_pole",
+        "crafting-materials/work_plank",
         "crafting-materials/fiber_cord"
       ],
       "keywords": ""
@@ -4220,7 +4252,7 @@
       "slug": "crafting/spring_stew",
       "title": "Spring Stew",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "A hot meal made with clipped Anchor Cress.\n\nMakes Spring Stew ×1  ·  Instant\n\nIngredients\nAnchor Cress Clipping ×1\nGrain Bundle ×1\nClean Water Flask ×1",
       "icon": "spring_stew",
       "actor": "",
@@ -4387,7 +4419,7 @@
       "slug": "crafting/roasted_copperroot",
       "title": "Roasted Copperroot",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "Prepare harvested ingredients for a meal or a journey.\n\nMakes Roasted Copperroot ×1  ·  Instant\n\nIngredients\nCopperroot ×1",
       "icon": "roasted_copperroot",
       "actor": "",
@@ -4400,7 +4432,7 @@
       "slug": "crafting/brushbean_porridge",
       "title": "Brushbean Porridge",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "Prepare harvested ingredients for a meal or a journey.\n\nMakes Brushbean Porridge ×1  ·  Instant\n\nIngredients\nBrushbean ×1\nGrain Bundle ×1",
       "icon": "brushbean_porridge",
       "actor": "",
@@ -4414,7 +4446,7 @@
       "slug": "crafting/roasted_squash",
       "title": "Roasted Squash",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "Prepare harvested ingredients for a meal or a journey.\n\nMakes Roasted Squash ×2  ·  Instant\n\nIngredients\nGoldcap Squash ×1",
       "icon": "roasted_squash",
       "actor": "",
@@ -4427,7 +4459,7 @@
       "slug": "crafting/roasted_turnip",
       "title": "Roasted Turnip",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "Prepare harvested ingredients for a meal or a journey.\n\nMakes Roasted Turnip ×1  ·  Instant\n\nIngredients\nRime Turnip ×1",
       "icon": "roasted_turnip",
       "actor": "",
@@ -4440,7 +4472,7 @@
       "slug": "crafting/cooked_cap",
       "title": "Cooked Cap",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "Prepare harvested ingredients for a meal or a journey.\n\nMakes Cooked Cap ×1  ·  Instant\n\nIngredients\nDeeplamp Cap ×1",
       "icon": "cooked_cap",
       "actor": "",
@@ -4453,7 +4485,7 @@
       "slug": "crafting/cooked_pebblewort",
       "title": "Cooked Pebblewort",
       "category": "Recipes",
-      "subtitle": "Campfire",
+      "subtitle": "Campfire or lit Fireplace",
       "body": "Prepare harvested ingredients for a meal or a journey.\n\nMakes Cooked Pebblewort ×1  ·  Instant\n\nIngredients\nPebblewort Leaves ×1",
       "icon": "cooked_pebblewort",
       "actor": "",
@@ -4695,7 +4727,7 @@
       "title": "Berry Cluster",
       "category": "Harvests and ingredients",
       "subtitle": "Harvests and ingredients",
-      "body": "From Berrybush. Hand or Sickle (faster).\n\nFrom Berrybush S1. Hand or Sickle (faster).\n\nFrom Berrybush S2. Hand or Sickle (faster).\n\nFrom Berrybush S3. Hand or Sickle (faster).\n\nFrom Berrybush S4. Hand or Sickle (faster).\n\nFrom Berrybush S5. Hand or Sickle (faster).\n\nUsed to make\n\nTrail Ration, Berry Mash, Berry Cordial.",
+      "body": "From Berrybush S1 ×1. Hand or Sickle (faster).\n\nFrom Berrybush S2 ×2. Hand or Sickle (faster).\n\nFrom Berrybush S3 ×3. Hand or Sickle (faster).\n\nFrom Berrybush S4 ×4. Hand or Sickle (faster).\n\nFrom Berrybush S5 ×5. Hand or Sickle (faster).\n\nUsed to make\n\nTrail Ration, Berry Mash, Berry Cordial.",
       "icon": "berry_cluster",
       "actor": "",
       "related": [
@@ -5260,7 +5292,7 @@
         "underwater-vegetation/brook_ribbon",
         "crafting/planting_peg",
         "crafting/pond_basket",
-        "crafting/waterproof_stake_lamp"
+        "crafting/lantern"
       ],
       "keywords": ""
     },
@@ -5275,7 +5307,9 @@
       "related": [
         "crafting/glowwick",
         "crafting/lantern",
-        "crafting/waterproof_stake_lamp",
+        "crafting/lantern_post",
+        "crafting/fireplace",
+        "crafting/chimney",
         "crafting/lumen_lamp",
         "harvests/everlight_lantern"
       ],

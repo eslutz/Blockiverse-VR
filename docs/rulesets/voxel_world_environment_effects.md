@@ -317,8 +317,9 @@ this section otherwise governs. The renderer bakes per-face RGBA data independen
 simulation. Changes to that data never feed back into gameplay light levels.
 
 **R** carries sky exposure. Sealed rooms are black and tunnels fade to zero by 12 blocks.
-`_BakedLightFloor` controls the minimum value. **G** carries binary emitter reach from voxel
-line-of-sight tests. **B** carries self-emission. **A** carries the strength and warm or cool
+`_BakedLightFloor` controls the minimum value. **G** enables unshadowed direct lighting
+only when all plausible front-facing emitters are visible. **B** carries self-emission.
+**A** carries the strength and warm or cool
 tint of the strongest visible placed source. The shader gates the sun, moon and ambient by R.
 
 Nearby surfaces retain a small indirect light pool even if URP drops the source from a chunk's
@@ -346,10 +347,25 @@ The 24 point lights share **one** shadow caster. A moving source takes one of
 those 24 slots and the shadow map because its position is absent from the
 terrain bake. Prefer the local hand, then the closest eligible peer in range.
 Without a carried source the closest placed emitter owns that shadow map.
-Every other emitter is occluded by G alone, so its occlusion edge lands on a
-block boundary rather than following geometry exactly. The escalation if that reads badly on device
-is raising `MaxShadowCastingLights`, not per-corner sampling — 16 line-of-sight walks per face on
-the main-thread chunk rebuild was measured as too expensive.
+The unshadowed sources share G. When a wall hides the outside Lumen Lantern,
+a visible Fireplace inside cannot open the gate for both. Test up to two front-facing
+sources for direct visibility. Mixed visibility and busier faces rely on the
+occlusion-tested pool and the existing single mapped shadow. This limits ray costs
+during remeshing without adding a light slot or shadow pass. Foliage and small props
+sample once per object in every direction. They retain direct light from a cluster
+of visible sources and switch to the same fallback when any source is hidden.
+
+A door occupies a thin panel within the block. Trace only the segment inside each cell
+against the panel's actual axis, inset and thickness. This includes rays starting on a
+sill and rays crossing either half of the door. Closed doors receive ambient fill from
+the unobstructed side of their frame. A door edit refreshes the affected sky probes
+and nearby emitter paths across chunk seams. A short indirect path may turn at an
+unobstructed opening beside a fixture.
+
+Use `ClosedDoorSeparatesExteriorLumenFromInteriorCampfireAtAChunkSeam` to compare
+the two mount orientations with the door closed, open and closed again. In the
+headset, confirm that the inside sill stays readable and the cool exterior tint
+does not leak through the closed leaf. Keep the camera still when comparing states.
 
 **Fails safe:** with the shadow keyword stripped from a build, every light reports no owned slice
 and G gates everything — the same behavior every emitter had before this model existed.
@@ -1744,11 +1760,30 @@ Do not save transient render-only values such as current raindrop particles, thu
 
 ## 22. Audio and VFX presentation hooks
 
-The active light budget bounds the search for exposed heat sources. Present
-one nearest campfire within 10 m, one Glowwick or Spark Flare within 4 m and
-one molten surface within 8 m. Keep the spatial anchors in world space as the
-player turns and moves. Campfires have smoke and embers. Reduced Particles
-keeps small flames, lowers their rate and removes smoke, sparks and steam.
+Share one spatial fire loop between Campfires and lit Fireplaces. Select the
+nearest eligible fire within 10 m, one Glowwick or Spark Flare within 4 m
+and one molten surface within 8 m. Keep the spatial anchors in world space
+as the player turns and moves.
+
+Smoke is a local visual effect. Each viewer tracks up to eight nearby fires
+within 20 m independently of the audio and shadow slots. At 5 Hz, trace
+connected air with a shared budget of 512 cells. A continuous vertical
+Chimney vents above the roof and seals off adjoining floors. One open
+stack over a joined hearth can carry smoke across unlit sections.
+A complete rectangular course of Chimney blocks over Fireplaces
+forms a hood. Only its throat vents, even if the sides of the hood are
+exposed. A capped stack spills back through an open edge of the firebox.
+A nearby campfire stays
+independent of a fireplace. The local grouping search visits up to 64
+matching blocks. Larger groups use local vents per fire. Each burning section contributes to the plume and the
+rate at which smoke fills a sealed room. A blocked outlet backs smoke
+into the room if there is no other exit. An open door can vent it, while a closed
+door, glass or water blocks its path. Smoke fills a sealed room from the
+ceiling down and dissipates when the fire goes out or a vent opens.
+Smoke has no health effects and is neither saved nor replicated.
+Reduced Particles keeps small flames and lighter, sparser smoke while
+suppressing sparks and steam.
+
 Within seven metres of the viewer, use committed downward transfers for
 finite freshwater and the existing fed columns for other liquids. A spring
 with no outlet and a stationary wet wall are silent. Each exposed landing

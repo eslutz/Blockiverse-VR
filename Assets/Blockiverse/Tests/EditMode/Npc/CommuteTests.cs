@@ -10,6 +10,15 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class CommuteTests
     {
+        internal static void EnableDoorPassage(NpcSimulation sim, VoxelWorld world)
+        {
+            var host = BlockMutationAuthority.CreateHost(world, BlockRegistry.Default);
+            sim.OpenEntrance = p => host.TryCommit(new BlockMutationRequest(0, p,
+                BlockRegistry.DoorleafOpen, BlockRegistry.Doorleaf)).Accepted;
+            sim.CloseEntrance = p => host.TryCommit(new BlockMutationRequest(0, p,
+                BlockRegistry.Doorleaf, BlockRegistry.DoorleafOpen)).Accepted;
+        }
+
         [TestCase(2)]
         [TestCase(15)]
         [TestCase(16)]
@@ -69,12 +78,7 @@ namespace Blockiverse.Tests.EditMode
             var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
             var world = preset.GenerateNewWorld();
             var sim = new NpcSimulation(world, BlockRegistry.Default, preset.Sites, settings.SpawnPosition, new Daylight());
-            sim.OpenEntrance = at =>
-            {
-                world.SetBlock(at, BlockRegistry.DoorleafOpen);
-                world.SetBlock(Offset(at, 0, 1, 0), BlockRegistry.DoorleafUpperOpen);
-                return true;
-            };
+            EnableDoorPassage(sim, world);
             sim.Advance(0, .05f, System.Array.Empty<NpcPlayer>());
             var staff = sim.Actors.Where(a => a.kind.Worker() || a.kind.Named()).ToArray();
             var observers = Observer(settings.SpawnPosition);
@@ -117,6 +121,7 @@ namespace Blockiverse.Tests.EditMode
             var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
             var world = preset.GenerateNewWorld();
             var sim = new NpcSimulation(world, BlockRegistry.Default, preset.Sites, settings.SpawnPosition, new Daylight());
+            EnableDoorPassage(sim, world);
             Assert.That(preset.Sites.TryFind(WorldSites.Village, out var village), Is.True);
             var group = Observer(Offset(village, 0, 0, 8));
             var morning = start == 9000 ? Observer(settings.SpawnPosition) : group;
@@ -156,6 +161,7 @@ namespace Blockiverse.Tests.EditMode
                 kind == NpcKind.Clara ? -9 : -10);
             var group = Observer(Offset(goal, 0, 0, 3));
             var sim = new NpcSimulation(world, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight());
+            EnableDoorPassage(sim, world);
             sim.Advance(0, .25f, group);
             var actor = sim.Actors.Single(a => a.kind == kind);
             if (kind == NpcKind.Clara) actor.Feet = Offset(village, 1, 0, 3);

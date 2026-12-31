@@ -84,7 +84,7 @@ namespace Blockiverse.Gameplay
             return false;
         }
 
-        public void Emit(Vector3 point, float surfaceY, Color32 tint, bool rain)
+        public void Emit(Vector3 point, float surfaceY, Color32 tint, bool rain, ParticleSystem spray = null)
         {
             // Approximate the near-field freshwater/brine wave at impact
             // (BlockiverseVoxelLitInput.hlsl). The small bias covers the
@@ -101,10 +101,19 @@ namespace Blockiverse.Gameplay
                 position = point,
                 velocity = Vector3.zero,
                 startColor = tint,
-                startSize = rain ? .29f : .65f,
-                startLifetime = rain ? .31f : .4f
+                startSize = rain ? .41f : .65f,
+                startLifetime = rain ? .39f : .4f
             };
             rings.Emit(particle, 1);
+            if (!rain || spray == null) return;
+            // Fluid cells have no solid collider. Emit a pair of ballistic flecks
+            // from the same displaced surface as the ring, never the lake bed.
+            particle.startSize = .049f;
+            particle.startLifetime = BlockiverseWeatherVolume.SplashLifetimeSeconds;
+            particle.velocity = new Vector3(.24f, BlockiverseWeatherVolume.SplashRiseSpeedMax, -.18f);
+            spray.Emit(particle, 1);
+            particle.velocity = new Vector3(-.17f, BlockiverseWeatherVolume.SplashRiseSpeedMin, .22f);
+            spray.Emit(particle, 1);
         }
     }
 }

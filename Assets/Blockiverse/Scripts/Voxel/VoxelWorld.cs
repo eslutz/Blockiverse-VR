@@ -97,9 +97,64 @@ namespace Blockiverse.Voxel
         Chunk[] lastColumn;
 
         static long ColumnKey(int cx, int cz) => (long)cx << 32 | (uint)cz;
+        // Immutable once terrain generation completes. Rebuilt from the same plan
+        // during save replay and late join, independent of current door state.
+        Dictionary<BlockPosition, BlockPosition> doorFrames;
+        public void RegisterDoorFrame(BlockPosition lower, bool right, bool positiveZ)
+        {
+            doorFrames ??= new Dictionary<BlockPosition, BlockPosition>();
+            doorFrames[lower] = new BlockPosition(right ? 1 : -1, positiveZ ? 1 : 0, 0);
+        }
+        public BlockPosition DoorFrame(BlockPosition lower) =>
+            doorFrames != null && doorFrames.TryGetValue(lower, out var mount) ? mount : default;
+
         // Sparse and derived. No scan of the world when a resident changes shifts.
         readonly HashSet<BlockPosition> lanterns = new();
         public HashSet<BlockPosition>.Enumerator Lanterns() => lanterns.GetEnumerator();
+        // Keep cooking hearths out of Wickkeeper routes and settlement lighting checks.
+        readonly HashSet<BlockPosition> fireplaces = new();
+        public HashSet<BlockPosition>.Enumerator Fireplaces() => fireplaces.GetEnumerator();
+
+        // Immutable once published. Workers share the exact result even when
+        // an emitter ray touches a hood that extends beyond the snapshot.
+        public sealed class HearthOpenings
+        {
+            static readonly HashSet<BlockPosition> Empty = new();
+            readonly HashSet<BlockPosition> cells;
+            public bool Contains(BlockPosition p) => cells.Contains(p);
+            public HashSet<BlockPosition>.Enumerator GetEnumerator() => cells.GetEnumerator();
+
+            internal HearthOpenings(VoxelWorld world)
+            {
+                HashSet<BlockPosition> openings = null;
+                foreach (var p in world.fireplaces)
+                {
+                    // Only the southwest corner of a rectangle needs to resolve
+                    // the complete layout. Short and unshaped flues stay opaque.
+                    if (!world.TryGetLoadedBlock(new BlockPosition(p.X, p.Y + 2, p.Z), out var id) ||
+                        id != BlockRegistry.Chimney ||
+                        world.fireplaces.Contains(new BlockPosition(p.X - 1, p.Y, p.Z)) ||
+                        world.fireplaces.Contains(new BlockPosition(p.X, p.Y, p.Z - 1))) continue;
+                    var shape = HearthLayout.Describe(world, p);
+                    if (shape.Rise <= 1) continue;
+                    openings ??= new HashSet<BlockPosition>();
+                    for (int x = p.X; x <= shape.Stack.X + shape.EastSpan; ++x)
+                    for (int z = p.Z; z <= shape.Stack.Z + shape.NorthSpan; ++z)
+                    for (int y = p.Y + 1; y < shape.Stack.Y; ++y)
+                        openings.Add(new BlockPosition(x, y, z));
+                }
+                cells = openings ?? Empty;
+            }
+        }
+
+        HearthOpenings hearthOpenings;
+        public HearthOpenings Openings => hearthOpenings ??= new HearthOpenings(this);
+
+        void InvalidateHearth(BlockId before, BlockId after)
+        {
+            if (hearthOpenings != null && (before == BlockRegistry.Chimney || after == BlockRegistry.Chimney ||
+                before == BlockRegistry.Fireplace || after == BlockRegistry.Fireplace)) hearthOpenings = null;
+        }
 
         readonly HashSet<BlockPosition> restPlaces = new();
         public HashSet<BlockPosition>.Enumerator RestPlaces() => restPlaces.GetEnumerator();
@@ -184,6 +239,9 @@ namespace Blockiverse.Voxel
         public WorldBounds Bounds { get; }
         public int ChunkSize { get; }
         public WorldCalendar Calendar { get; set; } = WorldCalendar.Dawn;
+        public WorldCreationOptions CreationOptions { get; set; }
+        // The server owns the grant ledger. It survives empty inventories and stash eviction.
+        public HashSet<string> StarterRecipients { get; } = new();
         public WorldDifficulty Difficulty { get; set; }
         public int DayTicks => SimulationTime.DayTicks(Calendar);
         public int GrowthIntervalTicks => DayTicks / SimulationTime.GrowthPeriodsPerDay;
@@ -356,14 +414,24 @@ namespace Blockiverse.Voxel
                 var chunk = column[cy];
                 if (chunk == null) continue;
                 bool any = false;
-                for (int i = 0; i < chunk.Count; i++) any |= RestPlace(chunk.Palette[i]) || chunk.Palette[i] == BlockRegistry.Lantern;
+                for (int i = 0; i < chunk.Count; i++) any |= RestPlace(chunk.Palette[i]) ||
+                    chunk.Palette[i] == BlockRegistry.Lantern || chunk.Palette[i] == BlockRegistry.Fireplace;
                 if (!any) continue;
                 for (int local = 0; local < CellsPerChunk; local++)
                 {
                     var block = chunk.Get(local);
-                    if (!RestPlace(block) && block != BlockRegistry.Lantern) continue;
+                    if (!RestPlace(block) && block != BlockRegistry.Lantern && block != BlockRegistry.Fireplace) continue;
                     var at = new BlockPosition(x0 + (local & Mask), (cy << Shift) + (local >> (2 * Shift)), z0 + (local >> Shift & Mask));
                     if (block == BlockRegistry.Lantern) lanterns.Add(at);
+                    else if (block == BlockRegistry.Fireplace)
+                    {
+                        fireplaces.Add(at);
+                        hearthOpenings = null;
+                        // A fresh generated column may already contain fuel. Preserve a
+                        // previously simulated or replicated state when this is a reload.
+                        if (!blockStates.ContainsKey(at) && !changedBlocks.ContainsKey(at))
+                            SetBlockState(at, source.GetBlockState(at));
+                    }
                     else restPlaces.Add(at);
                 }
             }
@@ -392,6 +460,8 @@ namespace Blockiverse.Voxel
             lastKey = long.MinValue;
             ContentStamp++;
             lanterns.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
+            if (fireplaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge) != 0)
+                hearthOpenings = null;
             restPlaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
             return true;
         }
@@ -419,7 +489,9 @@ namespace Blockiverse.Voxel
                 chunk ??= new Chunk(BlockRegistry.Air);
                 if (chunk.Readers > 0) chunk = chunk.Copy();
                 chunk.Set(local, change.NewBlock);
+                InvalidateHearth(generated, change.NewBlock);
                 if (change.NewBlock == BlockRegistry.Lantern) lanterns.Add(p); else lanterns.Remove(p);
+                if (change.NewBlock == BlockRegistry.Fireplace) fireplaces.Add(p); else fireplaces.Remove(p);
                 if (RestPlace(change.NewBlock)) restPlaces.Add(p); else restPlaces.Remove(p);
                 applied++;
             }
@@ -617,9 +689,12 @@ namespace Blockiverse.Voxel
             if (chunk == null) store[index] = chunk = new Chunk(BlockRegistry.Air);
             else if (chunk.Readers > 0) store[index] = chunk = chunk.Copy();
             chunk.Set(local, block);
+            InvalidateHearth(previous, block);
             ContentStamp++;
             if (previous == BlockRegistry.Lantern) lanterns.Remove(position);
             if (block == BlockRegistry.Lantern) lanterns.Add(position);
+            if (previous == BlockRegistry.Fireplace) fireplaces.Remove(position);
+            if (block == BlockRegistry.Fireplace) fireplaces.Add(position);
             if (RestPlace(previous)) restPlaces.Remove(position);
             if (RestPlace(block)) restPlaces.Add(position);
 

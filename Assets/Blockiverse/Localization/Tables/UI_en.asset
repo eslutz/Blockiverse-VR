@@ -19,6 +19,90 @@ MonoBehaviour:
     m_Items:
     - rid: 7453110224232382464
   m_TableData:
+  - m_Id: 46152000006660009
+    m_Localized: Celebrating
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660008
+    m_Localized: Playing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660007
+    m_Localized: Pointing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660006
+    m_Localized: Waving
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660005
+    m_Localized: Sweeping
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660004
+    m_Localized: Fishing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660003
+    m_Localized: Reading
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660002
+    m_Localized: Eating
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006660001
+    m_Localized: Refueling
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000011
+    m_Localized: Off
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000010
+    m_Localized: On
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000009
+    m_Localized: Night
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000008
+    m_Localized: Sunset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000007
+    m_Localized: Midday
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000006
+    m_Localized: Sunrise
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000005
+    m_Localized: Morning
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000004
+    m_Localized: Automatic
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000003
+    m_Localized: Named Characters & Quests
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000002
+    m_Localized: Hunger & Thirst
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000001
+    m_Localized: Starting time
+    m_Metadata:
+      m_Items: []
+  - m_Id: 46152000006000000
+    m_Localized: Starting biome
+    m_Metadata:
+      m_Items: []
   - m_Id: 4562345984
     m_Localized: Confirm
     m_Metadata:
@@ -2708,43 +2792,43 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 44851443360301100
-    m_Localized: "Refuel"
+    m_Localized: Refuel
     m_Metadata:
       m_Items: []
   - m_Id: 44851443360301101
-    m_Localized: "{percent}% fuel"
+    m_Localized: '{percent}% fuel'
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 44851443360301102
-    m_Localized: "{percent}% \u00b7 {days} d left"
+    m_Localized: "{percent}% \xB7 {days} d left"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 44851443360301103
-    m_Localized: "Out of fuel"
+    m_Localized: Out of fuel
     m_Metadata:
       m_Items: []
   - m_Id: 44851443360301104
-    m_Localized: "Low \u00b7 {percent}% \u00b7 {days} d left"
+    m_Localized: "Low \xB7 {percent}% \xB7 {days} d left"
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 44851443360301105
-    m_Localized: "Previous fuel"
+    m_Localized: Previous fuel
     m_Metadata:
       m_Items: []
   - m_Id: 44851443360301106
-    m_Localized: "Next fuel"
+    m_Localized: Next fuel
     m_Metadata:
       m_Items: []
   - m_Id: 44851443360301107
-    m_Localized: "Not enough room for a full {name} charge"
+    m_Localized: Not enough room for a full {name} charge
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 44851443360301108
-    m_Localized: "Need one {name}"
+    m_Localized: Need one {name}
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
@@ -2754,7 +2838,7 @@ MonoBehaviour:
       m_Items:
       - rid: 7453110224232382464
   - m_Id: 44851443360301110
-    m_Localized: "New world only \u00B7 One Everlight per player (off = shared)"
+    m_Localized: "New world only \xB7 One Everlight per player (off = shared)"
     m_Metadata:
       m_Items: []
   - m_Id: 44851443360301060
@@ -2864,11 +2948,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735825
-    m_Localized: Fewer options
+    m_Localized: Hide Advanced
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735826
-    m_Localized: More options
+    m_Localized: Advanced Options
     m_Metadata:
       m_Items: []
   - m_Id: 43771626527735827
@@ -3262,7 +3346,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 44727926266871811
-    m_Localized: Choose a quantity, then confirm the drop
+    m_Localized: Choose a quantity, then confirm
     m_Metadata:
       m_Items: []
   - m_Id: 44727926266871812
@@ -3295,7 +3379,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 7000056042002
-    m_Localized: Point at a Belt item with the hand that will hold it
+    m_Localized: Select an item with the hand that will hold it
     m_Metadata:
       m_Items: []
   - m_Id: 44727926266871818
@@ -3436,8 +3520,20 @@ MonoBehaviour:
     m_Localized: Daytime
     m_Metadata:
       m_Items: []
+  - m_Id: 44751443360301073
+    m_Localized: Cold
+    m_Metadata:
+      m_Items: []
+  - m_Id: 44751443360301074
+    m_Localized: Hot
+    m_Metadata:
+      m_Items: []
   - m_Id: 44751443360301072
     m_Localized: Night
+    m_Metadata:
+      m_Items: []
+  - m_Id: 47051922069078016
+    m_Localized: Add a Work Plank or Embercoal
     m_Metadata:
       m_Items: []
   references:

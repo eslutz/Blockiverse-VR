@@ -174,10 +174,10 @@ namespace Blockiverse.UI
                     depth = 2;
                 }
                 if (name == "turn-heavy-view") turnRate = 45;
-                List<(BlockPosition at, BlockId was)> dug = null;
+                DigSample dug = null;
                 if (name == "digging")
                 {
-                    dug = new();
+                    dug = new(world.World);
                     digStep = -1;
                     perform = elapsed => Dig(camp, elapsed, dug, presentation);
                 }
@@ -229,15 +229,40 @@ namespace Blockiverse.UI
                     perform = null;
                     if (dug != null)
                     {
-                        foreach (var (at, was) in dug) world.World.SetBlock(at, was);
+                        dug.Restore();
                         presentation.RebuildDirty();
                     }
                 }
             }
         }
 
+        // Capture once, before the first cut. Both the repeated backfill and
+        // final cleanup must expose the original state to mesh callbacks.
+        public sealed class DigSample
+        {
+            readonly VoxelWorld world;
+            readonly List<(BlockPosition at, BlockId block, int state)> cells = new(9);
+
+            public DigSample(VoxelWorld world) => this.world = world;
+
+            public void Apply(BlockPosition at, bool backfill)
+            {
+                int index = 0;
+                while (index < cells.Count && cells[index].at != at) index++;
+                if (index == cells.Count) cells.Add((at, world.GetBlock(at), world.GetBlockState(at)));
+                var original = cells[index];
+                if (backfill) world.SetBlock(at, original.block, true, original.state);
+                else world.SetBlock(at, BlockRegistry.Air);
+            }
+
+            public void Restore()
+            {
+                foreach (var (at, block, state) in cells) world.SetBlock(at, block, true, state);
+            }
+        }
+
         // One block out or back in every quarter second in front of the viewer, three deep, like steady mining.
-        void Dig(Vector2 stand, float elapsed, List<(BlockPosition at, BlockId was)> dug, BlockiverseWorldPresentation presentation)
+        void Dig(Vector2 stand, float elapsed, DigSample dug, BlockiverseWorldPresentation presentation)
         {
             const int cells = 9;
             int step = (int)(elapsed * 4);
@@ -245,9 +270,7 @@ namespace Blockiverse.UI
             digStep = step;
             int cell = step % cells, x = Mathf.RoundToInt(stand.x) - 1 + cell % 3, z = Mathf.RoundToInt(stand.y) + 2;
             var at = new BlockPosition(x, world.Sites.SurfaceY(x, z) - cell / 3, z);
-            if (!dug.Exists(d => d.at.Equals(at))) dug.Add((at, world.World.GetBlock(at)));
-            var was = dug.Find(d => d.at.Equals(at)).was;
-            world.World.SetBlock(at, step / cells % 2 == 0 ? BlockRegistry.Air : was);
+            dug.Apply(at, step / cells % 2 != 0);
             presentation.RebuildDirty();
         }
         int digStep;

@@ -128,6 +128,9 @@ namespace Blockiverse.Gameplay
             { "cutstone_stairs", 0x63 },
             { "lantern", 0x66 },
             { "everlight_lantern", 0x67 },
+            { "lantern_post", 0x68 },
+            { "fireplace", 0x69 },
+            { "chimney", 0x6A },
 
             // Flow variants. These have NO atlas slot of their own -- a flowing cell renders with
             // its family's source tile (see BlockVisualAtlas.TileIndexByBlockId) -- so they are
@@ -142,7 +145,7 @@ namespace Blockiverse.Gameplay
         public static IReadOnlyCollection<string> AllTextureNames => TileIndexByTextureNameMap.Keys;
 
         /// <summary>Number of names that occupy a real atlas slot.</summary>
-        public const int AtlasTileCount = 102;
+        public const int AtlasTileCount = 105;
 
         /// <summary>
         /// The atlas slot a texture name composites into. False for an unknown name, and false for

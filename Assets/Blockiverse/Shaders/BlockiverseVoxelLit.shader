@@ -333,7 +333,15 @@ Shader "Blockiverse/Voxel Lit"
                     if (abs(input.color.b - .988h) < .002h)
                     {
                         float phase = _Time.y * 9.0 + dot(positionInputs.positionWS.xz, float2(.81, .57));
-                        output.color.b = .85h + .10h * sin(phase) + .05h * sin(2.37 * phase);
+                        // Bend the tip in local space so the same flame works on
+                        // tilted handheld models and in static terrain meshes.
+                        float wave = sin(phase), flutter = sin(2.37 * phase);
+                        float flex = input.color.a * input.color.a;
+                        float3 sway = float3(.016 * wave, .009 * flutter, .011 * flutter) * flex;
+                        output.positionWS += mul((float3x3)GetObjectToWorldMatrix(), sway);
+                        output.positionCS = TransformWorldToHClip(output.positionWS);
+                        output.color.a = 1.0h;
+                        output.color.b = lerp(.995h, .86h + .08h * wave + .05h * flutter, input.color.a);
                     }
                 #endif
                 output.fogCoord.x = ComputeFogFactor(positionInputs.positionCS.z);
@@ -866,7 +874,7 @@ Shader "Blockiverse/Voxel Lit"
 
             #pragma multi_compile_instancing
             // Directional and punctual shadow casters use different normal-bias formulas.
-            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #pragma multi_compile _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             // Only the cutout state matters here â€” water casts no shadow â€” so this is 2 variants,
             // not the 3 the ForwardLit pass needs.
             #pragma multi_compile_local _ _BLOCKIVERSE_CUTOUT
@@ -949,8 +957,12 @@ Shader "Blockiverse/Voxel Lit"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
             #if defined(_BLOCKIVERSE_CUTOUT)
-                // Clip with the same threshold ForwardLit uses, or a lacy canopy casts the shadow
-                // of the solid cube it replaced â€” worse than the opaque leaves it is fixing.
+                // Leafmoss is the sole CutoutCube, tile 0x04 of the 16-column
+                // block atlas. Other cutouts and local-light shadows stay perforated.
+                #if !defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                    if (all(floor(float2(input.uv.x, 1.0 - input.uv.y) * float2(16, 10)) == float2(4, 0)))
+                        return 0;
+                #endif
                 BlockiverseClipFoliage(SampleSurfaceTexture(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), input.uv).a * _BaseColor.a);
             #endif
                 return 0;

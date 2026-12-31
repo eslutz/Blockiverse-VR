@@ -5,6 +5,7 @@ using System.IO;
 using Blockiverse.Core;
 using Blockiverse.Networking;
 using Blockiverse.Persistence;
+using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.Server
@@ -359,6 +360,10 @@ namespace Blockiverse.Server
 
             string savePath = Path.Combine(worldDirectory, MultiplayerWorldPersistence.DefaultSaveFileName);
             // Set BEFORE Configure: host-start preparation creates the world, and it reads this.
+            persistence.NewWorldOptions = new WorldCreationOptions(
+                Enum.Parse<StartingBiome>(options.StartingBiome, true),
+                Enum.Parse<StartingTime>(options.StartingTime, true),
+                options.HungerAndThirstEnabled, options.StoryEnabled);
             persistence.FreshWorldOverride = new MultiplayerWorldPersistence.FreshWorldSpec
             {
                 Preset = options.WorldPreset,

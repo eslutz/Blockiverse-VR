@@ -8,13 +8,22 @@ namespace Blockiverse.Gameplay
     {
         static float LegReach(NpcKind kind) => kind == NpcKind.Bram ? .268f : .253f;
 
+        // A brief, infrequent check of the actual occupational prop uses
+        // each role's work pose. Host work and refuelling remain authoritative.
+        static float IdleGesture(NpcAction action, float time, float age, bool walking)
+        {
+            if (walking || action is not (NpcAction.Idle or NpcAction.Watch)) return 0;
+            float cycle = Mathf.Repeat(time, 7.8f);
+            return .67f * Mathf.SmoothStep(0, 1, age - .8f) * Mathf.SmoothStep(0, 1, 1 - Mathf.Abs(cycle - 1.4f) / 1.4f);
+        }
+
         // The wrists carry the props. Keep their orientation independent of
         // elbow flexion so a lifted lamp still hangs below its handle.
         void PoseResident(NpcKind kind, NpcAction action, float time, float age, bool walking, float breath)
         {
             float ease = Mathf.SmoothStep(0, 1, age * 3.6f);
             float talk = action == NpcAction.Talk ? ease : 0;
-            float work = action == NpcAction.Work ? ease : 0;
+            float work = action == NpcAction.Work ? ease : IdleGesture(action, time, age, walking);
             float warn = action == NpcAction.Warn ? ease : 0;
             float watch = action is NpcAction.Guard or NpcAction.Guide ? ease : 0;
             float rest = action == NpcAction.Rest ? ease : 0;

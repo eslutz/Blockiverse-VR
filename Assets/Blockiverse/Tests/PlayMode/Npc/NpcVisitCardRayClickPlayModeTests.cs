@@ -121,6 +121,7 @@ namespace Blockiverse.Tests.PlayMode
                 ""name"": """ + ControllerLayout + @""", ""extend"": ""XRController"",
                 ""controls"": [
                     {""name"":""triggerPressed"", ""layout"":""Button""},
+                    {""name"":""menuButton"", ""layout"":""Button""},
                     {""name"":""thumbstickClicked"", ""layout"":""Button""},
                     {""name"":""thumbstick"", ""layout"":""Stick""},
                     {""name"":""gripPressed"", ""layout"":""Button""}

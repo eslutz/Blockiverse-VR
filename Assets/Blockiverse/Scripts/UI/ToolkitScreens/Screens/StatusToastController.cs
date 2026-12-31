@@ -93,6 +93,7 @@ namespace Blockiverse.UI
 
             string message = result.HarvestFailureReason switch
             {
+                BlockHarvestFailureReason.SupportingFixture => "Take down the fixture above first.",
                 BlockHarvestFailureReason.KeeperFixture => "This lamp belongs to the Wickkeepers.",
                 BlockHarvestFailureReason.InventoryFull => UiText.Get(Keys.InventoryFull),
                 BlockHarvestFailureReason.InsufficientTool => UiText.Get(Keys.ToolTooWeak),

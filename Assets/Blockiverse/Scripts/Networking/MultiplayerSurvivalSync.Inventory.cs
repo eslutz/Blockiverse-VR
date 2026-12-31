@@ -26,6 +26,17 @@ namespace Blockiverse.Networking
         public Vector3 Position { get; }
     }
 
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+    // UI and VR reference Networking independently. This narrow test seam
+    // sends disposable views to the presenter, never to a host inventory.
+    public interface IReviewGroundItemPresentation
+    {
+        IReadOnlyList<GroundItemView> ReviewDrops { get; set; }
+        int AwakeDropBodies { get; }
+        void Hide();
+    }
+#endif
+
     public sealed partial class MultiplayerSurvivalSync
     {
         public const int MaxGroundItems = GroundItemStore.MaxSavedItems;

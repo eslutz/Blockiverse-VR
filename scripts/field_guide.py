@@ -45,7 +45,7 @@ DESCRIPTIONS = {
     "garden_compost": "Apply one measure to a growing bed. The plant advances at its next suitable growth check.",
     "garden_kit": "Aim at the middle of three open, moist Tended Soil blocks to plant Copperroot, Brushbean and Loomflax together.",
     "raw_morsel": "Mash a Brushbean and a Copperroot together. Shape the mix into a portion for the fire. Owen also trades for berries.",
-    "cooked_morsel": "Cook a portion from your Prep Board or Owen’s provisions over a Campfire.",
+    "cooked_morsel": "Cook a portion from your Prep Board or Owen’s provisions over a Campfire or a lit Fireplace.",
     "reed_fiber": "Split harvested Loomflax into fiber for cords and trades.",
     "brook_ribbon": "Prepare planting stock for a shallow freshwater bed.",
     "silt_fan": "Raise a new fan from a mature clipping in still freshwater.",
@@ -70,10 +70,13 @@ DESCRIPTIONS = {
     "planting_peg": "Mark a garden bed. Use a mallet when you want to recover the peg.",
     "route_board": "Place the sign at a landing or path junction. Use it with an empty hand to cycle through familiar residents.",
     "glowwick": "A handheld or mounted torch. Its flame goes out in water and returns when dry. Raises nearby light up to level 8.",
-    "lantern": "This waterproof lamp starts with one wood charge. Use Work Planks, Embercoal or Lantern Oil to refuel. Lamptenders refill local fixtures.",
+    "lantern": "Waterproof. Burns only in darkness. Starts with one wood charge. Refill with Work Planks, Embercoal or Lantern Oil.",
     "lantern_oil": "Fill an empty Lantern. Oil lasts 3 days on Hard, 4½ on Normal and 6 on Easy. Embercoal lasts half as long, a Work Plank one sixth as long.",
     "lumen_lamp": "Mount this permanent level-18 light. Recover your own fixtures by hand. Keeper installations belong to the settlement. Clara and the garden walk can also reward one each.",
-    "waterproof_stake_lamp": "Light a route on a bank or underwater. A mallet lifts the marker.",
+    "campfire": "Build outdoors or leave a smoke vent. Place Campfires side by side for a wider fire with more smoke.",
+    "fireplace": "Set Fireplaces side by side to share a Chimney. Fuel each section for light and cooking. On Hard a Work Plank burns for three full days and Embercoal for seven.",
+    "chimney": "Raise the opening with full rows of Chimneys over a wide Fireplace. Run one stack from the hood through the roof. Keep the outlet clear.",
+    "lantern_post": "Orient an empty post on solid ground or a plank deck. Hang a Lantern on its hook. Retrieve the Lantern first to keep its remaining fuel.",
     "berry_cordial": "A nonalcoholic berry drink. Mara also serves it after you finish The Empty Table.",
     "spring_stew": "A hot meal made with clipped Anchor Cress.",
 }
@@ -415,7 +418,11 @@ class Guide:
                 name = f"[{drop['name']}](../{self.route(dest)}.md)"
             else:
                 name = drop["name"]
-            source.append("From " + name + ". " + self.tool(drop) + ".")
+            portion = ""
+            if key == "berry_cluster" and dest == "berrybush":
+                fruit = next(x for x in drop["drops"] if x["id"] == key)
+                portion = " ×" + str(fruit["min"])
+            source.append("From " + name + portion + ". " + self.tool(drop) + ".")
         if not source:
             raise ValueError("Missing source of " + key)
         heading = self.item(key)
@@ -473,7 +480,13 @@ class Guide:
                 )
         if key in self.blocks:
             b = self.blocks[key]
-            extra += ["## Harvest data\n\n" + self.ore(b)]
+            if key == "berrybush":
+                ripe = self.blocks["berrybush_s5"]
+                extra += ["## Harvest data at S5\n\n" + self.ore(ripe)]
+                links.append(self.route("berry_cluster"))
+                icon = "berry_cluster"
+            else:
+                extra += ["## Harvest data\n\n" + self.ore(b)]
             if b["minY"] >= 0:
                 sub = f"World Y {b['minY']}–{b['maxY']} · " + self.tool(b)
             if b["drops"] and not icon:
@@ -659,7 +672,7 @@ class Guide:
                 "underwater-vegetation/brook_ribbon",
                 "crafting/planting_peg",
                 "crafting/pond_basket",
-                "crafting/waterproof_stake_lamp",
+                "crafting/lantern",
             ],
         )
         self.add(
@@ -669,7 +682,8 @@ class Guide:
             "Light and darkness",
             INTRO["hostiles"],
             "glowwick",
-            ["crafting/glowwick", "crafting/lantern", "crafting/waterproof_stake_lamp",
+            ["crafting/glowwick", "crafting/lantern", "crafting/lantern_post",
+             "crafting/fireplace", "crafting/chimney",
              "crafting/lumen_lamp", "harvests/everlight_lantern"],
         )
 

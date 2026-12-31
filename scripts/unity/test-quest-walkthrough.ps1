@@ -14,9 +14,9 @@ $sample = '[Blockiverse][Performance] Performance sample fpsAvg=72.0 fpsMin=69.0
 
 function hzdb {
     $global:LASTEXITCODE = 0
-    if (($args -join ' ') -cmatch '^shell am start -W -n dev\.ericslutz\.blockiversevr\.review/com\.unity3d\.player\.UnityPlayerActivity --es blockiverse_review_route 6401 --es blockiverse_review_run ([a-f0-9]{32}) --es blockiverse_review_profile (timing|stages|scenarios) --es blockiverse_review_presence (sensor|overridden)(?: --es blockiverse_review_seed (\d+))?$') {
+    if (($args -join ' ') -cmatch '^shell am start -W -n dev\.ericslutz\.blockiversevr\.review/com\.unity3d\.player\.UnityPlayerActivity --es blockiverse_review_route 6401 --es blockiverse_review_run ([a-f0-9]{32}) --es blockiverse_review_profile (timing|stages|scenarios|workloads) --es blockiverse_review_presence (sensor|overridden)(?: --es blockiverse_review_seed (\d+))?$') {
         $receipt.run = $Matches[1]
-        $receipt.profileStages = $Matches[2] -ceq 'stages'
+        $receipt.profileStages = $Matches[2] -cin 'stages','workloads'
         $receipt.presenceOverridden = $Matches[3] -ceq 'overridden'
         $receipt.profile = $Matches[2]
         $receipt.seed = if ($Matches[4]) { [int]$Matches[4] } else { 6401 }
@@ -105,6 +105,24 @@ try {
     Assert-WalkRejected { & $route Read } 'Incomplete segment*'
     $receipt.legs[1].seconds = 60
     if ((& $route Read).Segments -ne 11) { throw 'Route collection failed.' }
+    Assert-WalkRejected { & $route Start -Integrated -Workloads } 'Use Workloads only*'
+    $null = & $route Start -Workloads
+    if ($receipt.profile -cne 'workloads') { throw 'No workload profile.' }
+    Assert-WalkRejected { & $route Read -Workloads } 'Missing or reordered workload*'
+    $receipt.legs = @('dense-vegetation','active-drops','npc-navigation' |
+        ForEach-Object { @{ name=$_; seconds=20; frames=1440; intervalMs=@{ samples=1440 }; emptyColumnFrames=0 } })
+    Assert-WalkRejected { & $route Read -Workloads } 'Missing workload activity*'
+    $receipt.vegetationCells = 64
+    $receipt.peakAwakeDrops = 12
+    $receipt.dropWaves = 23
+    $receipt.awakeDropFrames = 883
+    $receipt.navigationSamples = 100
+    $receipt.decisions = 60
+    $receipt.searches = 6
+    $receipt.nodes = 26
+    if ((& $route Read -Workloads).Segments -ne 3) { throw 'No workload diagnostics.' }
+    $receipt.searches = 0
+    Assert-WalkRejected { & $route Read -Workloads } 'Missing workload activity*'
     Assert-WalkRejected { & $walk Start } 'Open Blockiverse VR Alpha*'
     Assert-WalkRejected { & $walk Start -Review -SideBySide } 'Select only one*'
     Assert-WalkRejected { & $walk Start -Review -Cast } 'Use game-only*'

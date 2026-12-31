@@ -176,14 +176,21 @@ Shader "Blockiverse/Sky"
                 // Keep the small angular radius in float on mobile. On a
                 // mediump dot product the crescent breaks into visible steps.
                 float alignment = saturate(dot(dir, normalize(_SunDirection.xyz)));
-                half disk = 0.0h;
-                half glow = pow(alignment, max(_SunGlow, 1.0h)) * .35h;
+                // A fixed percentage of the radius blurs a wider band in the
+                // high-density centre of the eye and erases part of a full moon.
+                // Filter the limb over roughly one projected pixel in either eye.
+                float limb = clamp(.8 * fwidth(alignment), 1e-6, .25 * (1.0 - _SunSize));
+                half disk = smoothstep(_SunSize, _SunSize + limb, alignment);
+                float haze = smoothstep(.05, .65, _CloudCoverage);
+                half glow = pow(alignment, max(_SunGlow, 1.0h) * lerp(7.0, 1.6, haze)) * lerp(.17h, .32h, haze);
+                half3 diskTint = half3(1.12h, .92h, .65h);
                 half lit = 1.0h;
                 UNITY_BRANCH
                 if (_SunDirection.w > .5)
                 {
                     // One angular silhouette for every phase, including full.
                     // Only the lighting within it moves with the terminator.
+                    diskTint = half3(.75h, .85h, 1.0h);
                     glow *= saturate(.5 * (_LunarLight.w + 1.0));
                     if (alignment > _SunSize)
                     {
@@ -193,12 +200,13 @@ Shader "Blockiverse/Sky"
                         float normalLight = side + _LunarLight.w * sqrt(saturate(1.0 - r2));
                         // Earthshine keeps the unlit limb faintly legible, even at new moon.
                         lit = lerp(.12h, 1.0h, smoothstep(-.055, .055, normalLight));
-                        disk = 1.0 - smoothstep(.90, 1.0, r2);
+                        // Surface markings shade the disc, never the surrounding halo.
+                        float3 local = (dir - normalize(_SunDirection.xyz)) * rsqrt(radiusSq);
+                        float basins = sin(7 * local.x + 3 * local.y) * sin(6 * local.z - 5 * local.y);
+                        lit *= 1.0h - .13h * smoothstep(.16, .61, basins);
                     }
                 }
-                else
-                    disk = smoothstep(_SunSize, 1.0, alignment);
-                color += _SunColor.rgb * (disk * lit + glow);
+                color += _SunColor.rgb * diskTint * (disk * lit + glow);
 
                 UNITY_BRANCH
                 if (_StarVisibility > .001h)

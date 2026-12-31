@@ -26,6 +26,7 @@ namespace Blockiverse.Npc
         internal int QueueDepth => requests.Count + (planning == null ? 0 : 1);
         IReadOnlyList<BlockPosition[]> trails;
         readonly List<BlockPosition> junctions = new();
+        readonly HashSet<BlockPosition> trailCells = new();
         int[,] distances;
 
         internal NpcNavigation ForCommuters(IReadOnlyList<BlockPosition[]> paths)
@@ -43,6 +44,7 @@ namespace Blockiverse.Npc
             trails = paths;
             foreach (var path in paths)
             {
+                foreach (var cell in path) trailCells.Add(cell);
                 if (!junctions.Contains(path[0])) junctions.Add(path[0]);
                 if (!junctions.Contains(path[^1])) junctions.Add(path[^1]);
             }
@@ -152,6 +154,10 @@ namespace Blockiverse.Npc
                     // A person ahead can move before we arrive. Prefer the
                     // clear lane when one exists, but keep the crossing usable.
                     int cost = n.cost + 10 + Math.Abs(n.cell.Y - at.Y) * 3 + (occupied.Contains(at) ? 20 : 0);
+                    // Graph waypoints alone let A* cut across the field between bends.
+                    // Charge a soft shoulder cost, retaining a way around a broken bridge.
+                    if (!trailCells.Contains(at) && Distance2(planning.from, planning.goal) > 100)
+                        cost += 12;
                     Offer(at, default, cost, cost + Estimate(at, planning.segment), index);
                 }
             }

@@ -214,6 +214,28 @@ namespace Blockiverse.Tests.PlayMode
                     Vector3 axis = orientation * Vector3.right;
                     Vector3 up = orientation * Vector3.up;
                     Vector3 pole = orientation * Vector3.forward;
+                    // Sample towards the centre of the frustum even when the disc
+                    // is off-axis. Five degrees sits just beyond the four-degree limb.
+                    Color HaloAt(float degrees)
+                    {
+                        var direction = pole - axis * (eye * Mathf.Tan(degrees * Mathf.Deg2Rad));
+                        var point = camera.WorldToScreenPoint(camera.transform.position + direction);
+                        return frame.GetPixel((int)point.x, (int)point.y);
+                    }
+                    void CheckClearHalo(bool lunar)
+                    {
+                        string view = $"{(lunar ? "Moon" : "Sun")} eye {eye} offset {offset}";
+                        var near = HaloAt(5);
+                        Assert.That(near.maxColorComponent, Is.InRange(.02f, .10f), view);
+                        Assert.That(lunar ? near.b - near.r : near.r - near.b, Is.GreaterThan(.006f), view);
+                        Assert.That(HaloAt(10).maxColorComponent, Is.LessThan(.01f), view);
+                    }
+                    sky.SetVector("_SunDirection", new Vector4(pole.x, pole.y, pole.z, 0f));
+                    camera.Render();
+                    RenderTexture.active = target;
+                    frame.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                    frame.Apply();
+                    CheckClearHalo(false);
                     sky.SetVector("_SunDirection", new Vector4(pole.x, pole.y, pole.z, 1f));
                     for (int phase = 0; phase < EnvironmentLightComputer.MoonPhaseCount; phase++)
                     {
@@ -237,8 +259,9 @@ namespace Blockiverse.Tests.PlayMode
                             float depth = Vector3.Dot(ray, pole);
                             // Subtract just the analytic atmospheric component.
                             // Half the 12% earthshine picks up even the dark rim.
-                            float glow = .35f * .5f * (1f + light.w) * Mathf.Pow(Mathf.Clamp01(depth), falloff);
-                            if (pixels[i].g / 255f - glow < .06f) continue;
+                            float glow = .17f * .5f * (1f + light.w) * Mathf.Pow(Mathf.Clamp01(depth), falloff * 7);
+                            float disc = pixels[i].g / (255f * .85f) - glow;
+                            if (disc < .06f) continue;
                             float x = Mathf.Atan2(Vector3.Dot(ray, axis), depth) * Mathf.Rad2Deg;
                             float y = Mathf.Atan2(Vector3.Dot(ray, up), depth) * Mathf.Rad2Deg;
                             limbLeft = Mathf.Min(limbLeft, x);
@@ -248,7 +271,7 @@ namespace Blockiverse.Tests.PlayMode
                             // Equal pixel area subtends less solid angle off axis.
                             float weight = ray.z * ray.z * ray.z;
                             total += weight;
-                            if (pixels[i].g < 204) continue;
+                            if (disc < .8f) continue;
                             lit += weight;
                             left = Mathf.Min(left, x);
                             right = Mathf.Max(right, x);
@@ -275,8 +298,8 @@ namespace Blockiverse.Tests.PlayMode
                             }
                         }
                         float pixel = 2f * Mathf.Rad2Deg / (height * projection.m11);
-                        // Midpoint of the dark and bright threshold radii within
-                        // the outer 5% feather. Account for pixel-centre sampling.
+                        // Preserve the original apparent diameter target and
+                        // two-pixel limit across all phases and eye offsets.
                         float diameter = 2f * Mathf.Asin(.984f * Mathf.Sqrt(1f - size * size)) * Mathf.Rad2Deg;
                         string view = $"{side} offset {offset} phase {phase}";
                         Assert.That(outerWidth, Is.EqualTo(diameter).Within(2 * pixel), view);
@@ -291,7 +314,10 @@ namespace Blockiverse.Tests.PlayMode
                         }
                         Assert.That(vertical, Is.InRange(4f, 9f), "Missing or clipped moon");
                         if (phase == 4)
+                        {
                             Assert.That(horizontal, Is.EqualTo(vertical).Within(2 * pixel));
+                            CheckClearHalo(true);
+                        }
                         else
                         {
                             // Both gibbous phases illuminate (1 + cos(45°)) / 2
@@ -476,6 +502,30 @@ namespace Blockiverse.Tests.PlayMode
                     if (phase == 4) fullMoon = centre;
                 }
                 Assert.That(fullMoon, Is.GreaterThan(newMoon + .35f), "A new moon should not read as a full disc.");
+
+                // Pair the 01:26 full moon with the sun twelve game hours later.
+                // Keep the same seed, sky controller, frustum and physical cloud
+                // deck. The half-minute offset keeps clock rounding inside 13:26.
+                if (save)
+                {
+                    foreach (var weather in new[] { WeatherState.Clear, WeatherState.Overcast })
+                    {
+                        clock.RestoreElapsedTicks(4L * SimulationTime.TicksPerDay);
+                        clock.SetNormalizedTime(.25f + 86.5f / 1440f);
+                        world.SetWeather(weather);
+                        controller.ApplyCurrentLighting();
+                        deck.TickForTests();
+                        Assert.That(WorldTimeClock.ClockMinutes(clock.NormalizedTime), Is.EqualTo(806));
+                        Assert.That(world.GetWeatherSyncState().State, Is.EqualTo(weather));
+                        Assert.That(controller.IsMoonPrimary, Is.False);
+                        Assert.That(sky.GetVector("_SunDirection").w, Is.Zero);
+                        Vector3 direction = -key.transform.forward;
+                        camera.transform.rotation = Quaternion.LookRotation(direction,
+                            Vector3.Cross(direction, key.transform.right));
+                        Capture("veil", false);
+                        Capture("combined", true);
+                    }
+                }
 
                 SetNight(86, 4, WeatherState.Overcast);
                 // Close every gap in the physical deck to guarantee occlusion

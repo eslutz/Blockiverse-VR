@@ -71,6 +71,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(host.StartHost(), Is.True);
                 var tree = new BlockPosition(4, 3, 4);
                 var flare = new BlockPosition(8, 3, 8);
+                var bush = new BlockPosition(9, 3, 8);
+                home.World.SetBlock(bush, BlockRegistry.Berrybush_S3, true, 9);
                 home.World.SetBlock(tree, BlockRegistry.Sapling);
                 home.World.SetBlock(flare, BlockRegistry.SparkFlare);
                 home.World.SetBlockState(flare, BlockState.BurnFlare(0, 13, false));
@@ -78,20 +80,16 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 var markers = new WorldSaveData
                 {
                     Saplings = new[] { new VxlwSaplingProgress { X = 4, Y = 3, Z = 4, AccumulatedTicks = 1199 } },
-                    BerrybushRegrowth = new VxlwBerrybushRegrowth[150],
-                    WildRegrowth = new[] { new VxlwWildRegrowthMarker
-                    {
-                        CanonicalId = grass.CanonicalId, X = 6, Y = 3, Z = 6,
-                        RegrowAfterTick = 200000L, AttemptsLeft = 2
-                    } },
+                    WildRegrowth = new VxlwWildRegrowthMarker[150],
                     WeatherRngState = 37
                 };
                 // Cross the 125-marker wire boundary with unique empty cells.
-                for (int i = 0; i < markers.BerrybushRegrowth.Length; i++)
+                for (int i = 0; i < markers.WildRegrowth.Length; i++)
                 {
-                    markers.BerrybushRegrowth[i] = new VxlwBerrybushRegrowth
+                    markers.WildRegrowth[i] = new VxlwWildRegrowthMarker
                     {
-                        X = i % 16, Y = 4, Z = i / 16, AccumulatedTicks = 1200 + i
+                        CanonicalId = grass.CanonicalId, X = i % 16, Y = 4, Z = i / 16,
+                        RegrowAfterTick = 200000L + i, AttemptsLeft = 2
                     };
                 }
                 home.RestoreSimulationState(markers);
@@ -104,15 +102,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(replica.WorldTimeClock.TimeScale, Is.Zero);
                 Assert.That(replica.WorldTimeClock.NormalizedTime, Is.EqualTo(.73f).Within(.0001f));
                 Assert.That(replica.World.GetBlockState(flare), Is.EqualTo(home.World.GetBlockState(flare)));
+                Assert.That(replica.World.GetBlock(bush), Is.EqualTo(BlockRegistry.Berrybush_S3));
+                Assert.That(replica.World.GetBlockState(bush), Is.EqualTo(9));
                 var loaded = new WorldSaveExtras();
                 replica.FillSaveExtras(loaded);
                 Assert.That(loaded.Saplings, Has.Length.EqualTo(1));
                 Assert.That(loaded.Saplings[0].AccumulatedTicks, Is.EqualTo(1199));
-                Assert.That(loaded.BerrybushRegrowth, Has.Length.EqualTo(150));
-                foreach (var berry in loaded.BerrybushRegrowth)
-                    Assert.That(berry.AccumulatedTicks, Is.EqualTo(1200 + berry.X + 16 * berry.Z));
-                Assert.That(loaded.WildRegrowth[0].RegrowAfterTick, Is.EqualTo(200000L));
-                Assert.That(loaded.WildRegrowth[0].CanonicalId, Is.EqualTo(grass.CanonicalId));
+                Assert.That(loaded.WildRegrowth, Has.Length.EqualTo(150));
+                foreach (var marker in loaded.WildRegrowth)
+                {
+                    Assert.That(marker.RegrowAfterTick, Is.EqualTo(200000L + marker.X + 16 * marker.Z));
+                    Assert.That(marker.CanonicalId, Is.EqualTo(grass.CanonicalId));
+                    Assert.That(marker.AttemptsLeft, Is.EqualTo(2));
+                }
 
                 home.WorldTimeClock.SetNormalizedTime(.3f);
                 home.WorldTimeClock.SetTimeScale(2f);
@@ -127,7 +129,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 // Replace the queue, including an empty queue. Resync must not merge stale markers.
                 markers.Saplings[0].AccumulatedTicks = 11;
-                markers.BerrybushRegrowth = System.Array.Empty<VxlwBerrybushRegrowth>();
+                markers.WildRegrowth = System.Array.Empty<VxlwWildRegrowthMarker>();
                 home.RestoreSimulationState(markers);
                 // The guest predicted the next few ticks before it learned of a freeze.
                 // Waiting for a frozen clock to catch up would leave those ticks permanently applied.
@@ -139,7 +141,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     chunks.HasHostGenerationSnapshotForSession, "Replacement world did not finish.");
                 replica.FillSaveExtras(loaded);
                 Assert.That(loaded.Saplings[0].AccumulatedTicks, Is.EqualTo(11));
-                Assert.That(loaded.BerrybushRegrowth, Is.Empty);
+                Assert.That(loaded.WildRegrowth, Is.Empty);
+                Assert.That(replica.World.GetBlock(bush), Is.EqualTo(home.World.GetBlock(bush)));
+                Assert.That(replica.World.GetBlockState(bush), Is.EqualTo(home.World.GetBlockState(bush)));
                 Assert.That(replica.WorldTimeClock.TimeScale, Is.Zero);
                 Assert.That(replica.WorldTimeClock.NormalizedTime, Is.EqualTo(home.WorldTimeClock.NormalizedTime).Within(.0001f));
                 Assert.That(replica.WorldTimeClock.TotalElapsedTicks, Is.EqualTo(home.WorldTimeClock.TotalElapsedTicks));

@@ -56,7 +56,7 @@ CHAPTERS = {
 STATIONS = [
     "Handcraft",
     "Build Table",
-    "Campfire",
+    "Campfire or lit Fireplace",
     "Prep Board",
     "Clay Kiln",
     "Bellows Forge",
@@ -154,7 +154,7 @@ def cover():
             "flint_spade",
             "goldcap_squash",
             "brook_ribbon",
-            "waterproof_stake_lamp",
+            "lantern_post",
             "clay_kiln",
             "ironroot_bar",
             "bellows_forge",

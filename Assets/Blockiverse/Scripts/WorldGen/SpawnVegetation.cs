@@ -25,7 +25,8 @@ namespace Blockiverse.WorldGen
             var sites = new List<(uint rank, BlockPosition feet)>();
             int logs = 0, fiber = 0, food = 0;
             Survey();
-            if (!dunes && logs >= Logs && fiber >= Fiber && food >= Food)
+            bool selected = world.CreationOptions.Biome != StartingBiome.Automatic;
+            if (!selected && !dunes && logs >= Logs && fiber >= Fiber && food >= Food)
                 return;
 
             // On deep-water seeds the whole island can be little more than the dry pad.
@@ -45,7 +46,7 @@ namespace Blockiverse.WorldGen
                 return order != 0 ? order : a.feet.Z.CompareTo(b.feet.Z);
             });
 
-            if (dunes)
+            if (dunes || selected)
                 EnsureWater(world, spawn, sites);
 
             var trees = new VegetationService();
@@ -71,7 +72,9 @@ namespace Blockiverse.WorldGen
                     plant = biomes[feet.X + feet.Z * width] switch
                     {
                         TerrainBiome.Dunes or TerrainBiome.Drybrush => BlockRegistry.DrygrassTuft,
-                        TerrainBiome.Wetland => BlockRegistry.Reedgrass,
+                        TerrainBiome.Wetland when ShorelineHabitat.ReedSite(world.Seed, feet.X, feet.Z) &&
+                            ShorelineHabitat.Connected(world, new BlockPosition(feet.X, feet.Y - 1, feet.Z),
+                                BlockRegistry.Freshwater) => BlockRegistry.Reedgrass,
                         TerrainBiome.Tundra => BlockRegistry.FrostFern,
                         TerrainBiome.Highlands => BlockRegistry.WindrootShrub,
                         _ => BlockRegistry.MeadowTuft
@@ -80,7 +83,7 @@ namespace Blockiverse.WorldGen
                 }
                 else
                 {
-                    plant = BlockRegistry.Berrybush;
+                    plant = BlockRegistry.Berrybush_S1;
                     food++;
                 }
                 world.SetBlock(feet, plant);
@@ -130,7 +133,7 @@ namespace Blockiverse.WorldGen
                         if (world.GetBlock(new BlockPosition(x, y + 1, z)) != BlockRegistry.Air)
                             continue;
                         if (IsFiber(block)) fiber++;
-                        else if (block == BlockRegistry.Berrybush) food++;
+                        else if (BlockState.BerryCount(block) > 0) food += BlockState.BerryCount(block);
                         else if (block != BlockRegistry.Air) continue;
                         else if (distance > ClearRadius * ClearRadius && !landmarks.OnTrail(x, z) &&
                             Natural(world.GetBlock(new BlockPosition(x, y - 1, z))))
@@ -177,6 +180,10 @@ namespace Blockiverse.WorldGen
                 while (y > bed && Water(world.GetBlock(new BlockPosition(x, y, z)))) y--;
                 if (y != bed) continue;
 
+                // Raising an island converts the former bed into subsoil.
+                var oldBed = new BlockPosition(x, bed, z);
+                if (world.GetBlock(oldBed) == BlockRegistry.RiverSilt)
+                    world.SetBlock(oldBed, BlockRegistry.Rootsoil);
                 for (y = bed + 1; y < top; y++)
                     world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.LooseLoam);
                 world.SetBlock(new BlockPosition(x, top, z), spawnSurface(biomes[index], x, z));
@@ -186,7 +193,7 @@ namespace Blockiverse.WorldGen
 
         static void EnsureWater(VoxelWorld world, BlockPosition spawn, List<(uint rank, BlockPosition feet)> sites)
         {
-            // A dry Dunes start needs an oasis. Prefer an existing lake. Otherwise recess
+            // Dunes or a biome choice can leave the start dry. Prefer a freshwater lake. Otherwise recess
             // a spring into a flat patch with a solid bed and banks to contain it.
             const int range = 96;
             for (int dx = -range; dx <= range; dx++)
@@ -194,7 +201,7 @@ namespace Blockiverse.WorldGen
             {
                 if (dx * dx + dz * dz > range * range) continue;
                 var p = new BlockPosition(spawn.X + dx, WorldConstants.SeaLevel - 1, spawn.Z + dz);
-                if (world.Contains(p) && Water(world.GetBlock(p))) return;
+                if (world.Contains(p) && world.GetBlock(p) == BlockRegistry.Freshwater) return;
             }
             for (int index = 0; index < sites.Count; index++)
             {

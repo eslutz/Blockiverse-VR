@@ -104,7 +104,7 @@ namespace Blockiverse.Networking
             try
             {
                 mutation = ResolveChunkAuthoritySync().TrySubmitMutation(
-                    new BlockMutationRequest(clientId, position, BlockRegistry.Air, harvest.BlockId),
+                    new BlockMutationRequest(clientId, position, BlockState.AfterHarvest(harvest.BlockId), harvest.BlockId),
                     out _,
                     out _,
                     BlockMutationSubmissionKind.SurvivalCommand);

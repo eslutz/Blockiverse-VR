@@ -104,6 +104,8 @@ namespace Blockiverse.Survival
         public static readonly ItemId Table                = new("table");
         public static readonly ItemId Shelf                = new("shelf");
         public static readonly ItemId Campfire             = new("campfire");
+        public static readonly ItemId Fireplace            = new("fireplace");
+        public static readonly ItemId Chimney              = new("chimney");
         public static readonly ItemId ClayKiln             = new("clay_kiln");
         public static readonly ItemId BellowsForge         = new("bellows_forge");
         public static readonly ItemId PrepBoard            = new("prep_board");
@@ -214,7 +216,7 @@ namespace Blockiverse.Survival
         public static readonly ItemId BrineGlaze = new("brine_glaze");
         public static readonly ItemId Windglass = new("windglass");
         public static readonly ItemId FrostDye = new("frost_dye");
-        public static readonly ItemId WaterproofStakeLamp = new("waterproof_stake_lamp");
+        public static readonly ItemId LanternPost = new("lantern_post");
         public static readonly ItemId PlantingPeg = new("planting_peg");
         public static readonly ItemId SpringStew = new("spring_stew");
         public static readonly ItemId BerryCordial = new("berry_cordial");

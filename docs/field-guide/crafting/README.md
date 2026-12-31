@@ -4,7 +4,7 @@
 
 Choose an output to see its ingredients, quantities, station and any additional products. The station pages below are grouped by where you work.
 
-147 recipes. The ingredient links open the relevant field notes or recipe.
+149 recipes. The ingredient links open the relevant field notes or recipe.
 
 ## Bellows Forge
 
@@ -58,6 +58,7 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Bedroll](bedroll.md)
 - [Bellows Forge](bellows_forge.md)
 - [Bench](bench.md)
+- [Chimney](chimney.md)
 - [Clay Kiln](clay_kiln.md)
 - [Cutstone Block](cutstone_block.md)
 - [Cutstone Stairs](cutstone_stairs.md)
@@ -66,6 +67,7 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Embercoal Block](embercoal_block.md)
 - [Empty Bucket](empty_bucket.md)
 - [Fired Brick Block](fired_brick_block.md)
+- [Fireplace](fireplace.md)
 - [Flint Axe](flint_axe.md)
 - [Flint Mallet](flint_mallet.md)
 - [Flint Pickaxe](flint_pickaxe.md)
@@ -76,6 +78,7 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Gravel Path](gravel_path.md)
 - [Lantern](lantern.md)
 - [Lantern Oil](lantern_oil.md)
+- [Lantern Post](lantern_post.md)
 - [Lumen Lantern](lumen_lamp.md)
 - [Mend Bench](mend_bench.md)
 - [Mirror Inlay](mirror_inlay.md)
@@ -103,12 +106,11 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Table](table.md)
 - [Tool Rack](tool_rack.md)
 - [Trap Hatch](trap_hatch.md)
-- [Waterproof Stake Lamp](waterproof_stake_lamp.md)
 - [Windglass Inlay](windglass_inlay.md)
 - [Wooden Bed](wooden_bed.md)
 - [Wooden Stairs](wooden_stairs.md)
 
-## Campfire
+## Campfire or lit Fireplace
 
 - [Brightsalt](brightsalt.md)
 - [Brushbean Porridge](brushbean_porridge.md)

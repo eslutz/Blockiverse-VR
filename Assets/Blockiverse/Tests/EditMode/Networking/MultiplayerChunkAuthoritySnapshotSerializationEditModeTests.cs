@@ -53,6 +53,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 batchCount: 3,
                 gameMode: mode,
                 markerCount: 126,
+                options: new WorldCreationOptions(StartingBiome.Highlands, StartingTime.Sunset, false, false),
                 environment: new MultiplayerChunkAuthoritySync.EnvironmentSnapshotState(
                     WeatherState.HeavySnow, 124, 56u, 50_000L));
 
@@ -67,6 +68,7 @@ namespace Blockiverse.Tests.Networking.EditMode
 
                     Assert.That(read, Is.True);
                     Assert.That(actual.GameMode, Is.EqualTo(mode));
+                    Assert.That(actual.Options.Packed, Is.EqualTo(expected.Options.Packed));
                     Assert.That(actual.GenerationPreset, Is.EqualTo(expected.GenerationPreset));
                     Assert.That(actual.Width, Is.EqualTo(expected.Width));
                     Assert.That(actual.Height, Is.EqualTo(expected.Height));

@@ -273,18 +273,12 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void StakeLightsUnderwaterWithoutReplacingItAndComesBackOnce()
+        public void NonEmissivePostDoesNotChangeGardenLight()
         {
             world.SetBlock(p, B.Graystone);
-            world.SetBlock(Up(p), B.Freshwater);
             sky.Level = 1;
-            inventory.SetSlot(0, new ItemStack(ItemId.WaterproofStakeLamp, 1));
-            Assert.That(sim.Tend(player, p).Accepted, Is.True);
-            Assert.That(sim.LightAt(Up(p)), Is.EqualTo(14));
-            Assert.That(world.GetBlock(Up(p)), Is.EqualTo(B.Freshwater));
-            Assert.That(sim.Tend(player, p).Accepted, Is.True);
+            world.SetBlock(Up(p), B.LanternPost);
             Assert.That(sim.LightAt(Up(p)), Is.EqualTo(1));
-            Assert.That(inventory.CountOf(ItemId.WaterproofStakeLamp), Is.EqualTo(1));
         }
 
         [Test]

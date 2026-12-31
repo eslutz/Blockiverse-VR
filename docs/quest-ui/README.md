@@ -11,7 +11,7 @@ and typography carry forward. The always-visible HUD arrangement is historical.
 See the [interaction rules](../rulesets/voxel_survival_menus.md) and
 [ADR 0010](../adr/0010-ui-toolkit-runtime-ui.md) for the Unity implementation.
 
-Raise and turn either wrist or click the turn stick. The menu holds still after
+Select the button on a turned wrist or press Menu. The menu holds still after
 opening. Read time, vitals and the recipe pin in the passive band. Select a Belt
 slot and open Pack, Journal or Menu. In Creative use recent blocks, Blocks, Tools
 and Menu. Point from the other hand at a wrist beside the raising hand. Either

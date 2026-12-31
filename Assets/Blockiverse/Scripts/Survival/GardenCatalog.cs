@@ -12,7 +12,7 @@ namespace Blockiverse.Survival
         BrookRibbon, Pebblewort, BrineLace, TideKelp, AnchorCress, ButtonLily, BluewaterMoss,
         GlassleafEelgrass, SaltButtons, MirrorFan, Pearlwort, SiltFan, ColdstreamTassel, Inkroot,
         CaveNeedle, CrownBladderweed, CandleThread, ScarletBrinebrush,
-        LakePearl, PottersOchre, RidgeMica, Windglass, PlantingPeg, WaterproofStakeLamp, NetFloat,
+        LakePearl, PottersOchre, RidgeMica, Windglass, PlantingPeg, NetFloat,
         RouteBoard, PearlInlay, MirrorInlay, WindglassInlay, PaintedTile, GlazedTile, CandleTrim,
         TasselTrim, VioletInk, CaveDye, ScarletDye, FrostDye
     }
@@ -137,7 +137,6 @@ namespace Blockiverse.Survival
             Register(new(GardenKind.RidgeMica, GardenGroup.Deposit, I.RidgeMica, I.RidgeMica, 0xb6e0d9, anchor: B.WarmGranite, tool: HarvestToolKind.Pickaxe, tier: 2));
             Register(new(GardenKind.Windglass, GardenGroup.Deposit, I.Windglass, I.Windglass, 0x86d6d1, anchor: B.WarmGranite, alternate: B.Graystone, tool: HarvestToolKind.Pickaxe, tier: 3));
             Decor(GardenKind.PlantingPeg, I.PlantingPeg, 0xb5804d);
-            Decor(GardenKind.WaterproofStakeLamp, I.WaterproofStakeLamp, 0xfdd36c);
             Decor(GardenKind.NetFloat, I.NetFloat, 0xdc7951);
             Decor(GardenKind.RouteBoard, I.RouteBoard, 0x9a633b);
             Decor(GardenKind.PearlInlay, I.PearlInlay, 0xe6ddbd);
@@ -184,7 +183,7 @@ namespace Blockiverse.Survival
                     int depth = Depth(w, p, B.Brine);
                     return depth > 0 && depth <= MaxDepth && At(w, Up(p, depth + 1)) == B.Air;
                 }
-                return above == B.Air || d.Kind is GardenKind.WaterproofStakeLamp or GardenKind.PlantingPeg &&
+                return above == B.Air || d.Kind is GardenKind.PlantingPeg &&
                     (above == B.Brine || above == B.Freshwater);
             }
             if (d.Group == GardenGroup.Soil)

@@ -266,8 +266,16 @@ namespace Blockiverse.Tests.EditMode
                 lamp.transform.position = GlowwickLightManager.GetLightPosition(anchor);
                 foreach (var id in new[] { BlockRegistry.Campfire, BlockRegistry.Glowwick, BlockRegistry.LumenLamp, BlockRegistry.Lantern, BlockRegistry.EverlightLantern,
                     BlockRegistry.SparkFlare, BlockRegistry.PantryJar, BlockRegistry.ReedBasket,
+                    BlockRegistry.Berrybush, BlockRegistry.Berrybush_S1, BlockRegistry.Berrybush_S2,
+                    BlockRegistry.Berrybush_S3, BlockRegistry.Berrybush_S4, BlockRegistry.Berrybush_S5,
+                    BlockRegistry.WildflowerCluster, BlockRegistry.MeadowTuft, BlockRegistry.LanternPost,
                     BlockRegistry.Air, BlockRegistry.SnowDust, BlockRegistry.SnowCover, BlockRegistry.SnowDrift })
+                // Compare the same foundation, exposure and camera. First render
+                // a bare lantern, then a post and all the settlement mounts.
+                for (int mount = id == BlockRegistry.LanternPost ? -1 : 0;
+                    mount <= (id == BlockRegistry.LanternPost ? 5 : 0); mount++)
                 {
+                    string image = registry.Get(id).CanonicalId;
                     var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 1);
                     bool canopy = id == BlockRegistry.Air || BlockRegistry.SnowDepth(id) > 0;
                     bool portable = LightSources.Get(id).Portable;
@@ -293,6 +301,34 @@ namespace Blockiverse.Tests.EditMode
                     else
                         world.SetBlock(anchor, id, false);
 
+                    if (id == BlockRegistry.LanternPost)
+                    {
+                        var above = anchor + new BlockPosition(0, 1, 0);
+                        if (mount == -1)
+                        {
+                            image = "reference_ground_lantern";
+                            world.SetBlock(anchor, BlockRegistry.Lantern, false);
+                        }
+                        else if (mount == 0)
+                            world.SetBlock(above, BlockRegistry.Lantern, false);
+                        else
+                        {
+                            image = "lumen_" + new[] { "market", "village", "kiln", "dock", "lodge" }[mount - 1];
+                            if (mount == 5)
+                            {
+                                world.SetBlock(anchor, BlockRegistry.Air, false);
+                                for (int y = 0; y < 3; y++)
+                                    world.SetBlock(anchor + new BlockPosition(0, y, 1), BlockRegistry.WorkPlank, false);
+                            }
+                            else
+                                world.SetBlock(anchor, BlockRegistry.LanternPost, false,
+                                    LightSources.Generated | ((mount - 1) * 2));
+                            world.SetBlock(above, BlockRegistry.LumenLamp, false, LightSources.Generated);
+                        }
+                        scene.camera.orthographicSize = 1.65f;
+                        scene.camera.transform.rotation = Quaternion.Euler(18, 64, 0);
+                        scene.camera.transform.position = new Vector3(5.5f, 2.95f, 5.5f) - scene.camera.transform.forward * 10;
+                    }
                     var data = ChunkMeshBuilder.Build(world, registry, default, out _, out var passable);
                     caps.Clear();
                     if (passable.FaceCount > 0)
@@ -328,7 +364,7 @@ namespace Blockiverse.Tests.EditMode
                         capture.SetPixels(capture.GetPixels().Select(c => c.gamma).ToArray());
                     capture.Apply();
                     RenderTexture.active = previous;
-                    File.WriteAllBytes(Path.Combine(folder, registry.Get(id).CanonicalId + ".png"), capture.EncodeToPNG());
+                    File.WriteAllBytes(Path.Combine(folder, image + ".png"), capture.EncodeToPNG());
                     Assert.That(capture.GetPixels32().Distinct().Take(32).Count(), Is.EqualTo(32));
                 }
             }

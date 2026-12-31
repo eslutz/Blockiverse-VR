@@ -1,13 +1,13 @@
-# Alpha 56 follow-up for the next worn review
+# Alpha 56 historical follow-up
 
 This register supplements the [original walkthrough](../alpha56-walkthrough.md)
 and [second review](walkthrough-second-review.md). It records implementation
 separately from hands-on acceptance. N01 is excluded at Eric’s request.
 The arm solver, reach and elbow lengths stay as they were.
 
-See the [latest Review results](walkthrough-offline.md#review-candidate-4d7f2aef)
-for the installed build and remaining checks. The measurements below
-belong to the earlier builds identified in each section.
+Use the [current remediation register](alpha56-remediation.md) for the next
+review. The [earlier Review results](walkthrough-offline.md#review-candidate-4d7f2aef)
+and the measurements below apply only to the builds named in each section.
 
 ## Baseline
 
@@ -47,8 +47,9 @@ for the paired shadow check.
 | N19 | Mesh selection follows the active pack. Check live swaps and legacy geometry. See the [Grove inventory](../grove-models.md). | Grove appearance. Other packs retain their original artwork. |
 | N20 | Holding up either wrist only reveals a button. The opposite controller selects it. A first press from an inactive controller changes focus. A second press opens the anchored menu. The stick shortcut still works with one controller. | Button placement, intentional activation and stereo comfort. |
 
-Protocol 14 and the new generated layout require fresh worlds. Keep old saves
-untouched. Creative permutations stay automated. Combat, death, respawn,
+The earlier review used protocol 14. For the current candidate, start a fresh
+schema 2 world and use matching protocol 16 builds. Keep old saves untouched.
+Creative permutations stay automated. Combat, death, respawn,
 threatened sleep and directional threat audio remain a separate walkthrough.
 
 ## Verification

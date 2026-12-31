@@ -125,13 +125,17 @@ namespace Blockiverse.VR
             Refresh(right, BlockiverseControllerRole.Right, rightTracked);
 
             bool Tracked(BlockiverseControllerRole hand) =>
-                BlockiverseRuntimeState.AllowWorldInput && inputRig.isActiveAndEnabled &&
+                (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.PackOpen) &&
+                inputRig.isActiveAndEnabled &&
                 inputRig.CanUseHand(hand) && !BlockiverseKeyboardHandVisibilityController.KeyboardVisible;
 
             void Refresh(HandView view, BlockiverseControllerRole role, bool tracked)
             {
                 var anchor = inputRig.AnchorFor(role);
                 string id = null;
+                // EnterGameplay can hand control to the player before a session is
+                // registered. In an established world retain the selected model and
+                // its Addressables request even while a panel hides the hand.
                 if (BlockiverseRuntimeState.AllowWorldInput || !BlockiverseRuntimeState.InTitleWorld)
                     id = catalog ? (role == inputRig.ActingHand ? survival.LocalEquippedItemId : null)
                         : survival.HandItem(role == BlockiverseControllerRole.Left);
@@ -142,7 +146,7 @@ namespace Blockiverse.VR
                         relax: tracked && anchor != null && string.IsNullOrEmpty(id));
                 }
                 view.Show(id, anchor != null ? anchor.transform : null, tracked,
-                    !catalog && id == "lantern" && survival.HandLanternEmpty(role == BlockiverseControllerRole.Left));
+                    id == "lantern" && survival.HandLanternEmpty(role == BlockiverseControllerRole.Left));
                 view.UpdateLightGrip();
             }
         }
@@ -339,16 +343,6 @@ namespace Blockiverse.VR
             {
                 if (!visible || portable == BlockRegistry.Air || instance == null || grip == null) return;
                 Transform model = instance.transform;
-                if (portable != BlockRegistry.Glowwick)
-                {
-                    // The bail turns with the palm. Keep the body plumb when pointing
-                    // at a floor or wall, without a physics joint pulling on the hand.
-                    Vector3 across = Vector3.ProjectOnPlane(grip.right, Vector3.up);
-                    if (across.sqrMagnitude < .001f)
-                        across = Vector3.ProjectOnPlane(grip.forward, Vector3.up);
-                    model.SetPositionAndRotation(grip.position - Vector3.up * HeldItemGeometry.HandleOffset(groveLight),
-                        Quaternion.LookRotation(Vector3.Cross(across, Vector3.up), Vector3.up));
-                }
                 owner.lightBinding.Resolve(owner, ref owner.lights);
                 if (lanternEmpty || owner.lights == null) return;
                 bool local = owner.remoteRig == null;

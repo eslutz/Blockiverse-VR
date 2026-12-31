@@ -6,6 +6,7 @@
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.title" />
                 </Bindings>
             </engine:Label>
+            <engine:Button name="bv-more" class="hs-button nw-toggle" />
         </engine:VisualElement>
 
         <engine:ScrollView name="bv-content" class="hs-screen__content" mode="Vertical">
@@ -27,7 +28,6 @@
                 <engine:Label name="bv-game-mode-value" picking-mode="Ignore" class="hs-body nw-row__value" />
                 <engine:Button name="bv-game-mode-next" text="&gt;" class="hs-button nw-row__cycle" />
             </engine:VisualElement>
-            <engine:Button name="bv-more" class="hs-button nw-toggle" />
             <engine:VisualElement name="bv-options" picking-mode="Ignore" style="display: none;">
                 <engine:VisualElement name="bv-row-seed" class="nw-row" picking-mode="Ignore">
                     <engine:Label name="bv-seed-label" text="Seed" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
@@ -46,6 +46,46 @@
                     <engine:Button name="bv-difficulty-back" text="&lt;" class="hs-button nw-row__cycle" />
                     <engine:Label name="bv-difficulty-value" picking-mode="Ignore" class="hs-body nw-row__value" />
                     <engine:Button name="bv-difficulty-next" text="&gt;" class="hs-button nw-row__cycle" />
+                </engine:VisualElement>
+                <engine:VisualElement name="bv-row-biome" class="nw-row" picking-mode="Ignore">
+                    <engine:Label name="bv-biome-label" text="Starting biome" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.biome" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Button name="bv-biome-back" text="&lt;" class="hs-button nw-row__cycle" />
+                    <engine:Label name="bv-biome-value" picking-mode="Ignore" class="hs-body nw-row__value" />
+                    <engine:Button name="bv-biome-next" text="&gt;" class="hs-button nw-row__cycle" />
+                </engine:VisualElement>
+                <engine:VisualElement name="bv-row-time" class="nw-row" picking-mode="Ignore">
+                    <engine:Label name="bv-time-label" text="Starting time" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.time" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Button name="bv-time-back" text="&lt;" class="hs-button nw-row__cycle" />
+                    <engine:Label name="bv-time-value" picking-mode="Ignore" class="hs-body nw-row__value" />
+                    <engine:Button name="bv-time-next" text="&gt;" class="hs-button nw-row__cycle" />
+                </engine:VisualElement>
+                <engine:VisualElement name="bv-row-needs" class="nw-row" picking-mode="Ignore">
+                    <engine:Label name="bv-needs-label" text="Hunger &amp; Thirst" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.needs" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Button name="bv-needs-back" text="&lt;" class="hs-button nw-row__cycle" />
+                    <engine:Label name="bv-needs-value" picking-mode="Ignore" class="hs-body nw-row__value" />
+                    <engine:Button name="bv-needs-next" text="&gt;" class="hs-button nw-row__cycle" />
+                </engine:VisualElement>
+                <engine:VisualElement name="bv-row-story" class="nw-row" picking-mode="Ignore">
+                    <engine:Label name="bv-story-label" text="Named Characters &amp; Quests" picking-mode="Ignore" class="hs-body hs-semibold nw-row__name">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.story" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Button name="bv-story-back" text="&lt;" class="hs-button nw-row__cycle" />
+                    <engine:Label name="bv-story-value" picking-mode="Ignore" class="hs-body nw-row__value" />
+                    <engine:Button name="bv-story-next" text="&gt;" class="hs-button nw-row__cycle" />
                 </engine:VisualElement>
 
                 <engine:VisualElement name="bv-row-world-preset" class="nw-row" picking-mode="Ignore">

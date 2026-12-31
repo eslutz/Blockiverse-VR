@@ -2,7 +2,7 @@
 
 [Field guide](../README.md) / [Recipes](README.md)
 
-**Campfire**
+**Campfire or lit Fireplace**
 
 A cooked grain food.
 
@@ -12,4 +12,4 @@ A cooked grain food.
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Flatbread ×1 | Instant | [Grain Bundle](../harvests/grain_bundle.md) ×2 |
+| Campfire or lit Fireplace | Flatbread ×1 | Instant | [Grain Bundle](../harvests/grain_bundle.md) ×2 |

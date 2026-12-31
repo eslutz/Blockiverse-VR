@@ -9,6 +9,8 @@ namespace Blockiverse.Persistence
     public sealed class VxlwManifest
     {
         public int SchemaVersion;
+        public int CreationRules;
+        public string[] StarterRecipients;
         public string SaveFormatVersion;
         public string WorldName;
         public string ProfileScope; // opaque id only, never private profile contents
@@ -103,7 +105,6 @@ namespace Blockiverse.Persistence
         public string SaveFormatVersion;
         public VxlwSaplingProgress[] Saplings;
         public VxlwWildRegrowthMarker[] WildRegrowth;
-        public VxlwBerrybushRegrowth[] BerrybushRegrowth;
         public VxlwGroundItem[] GroundItems;
         public Npc.NpcSave Population;
     }
@@ -138,15 +139,6 @@ namespace Blockiverse.Persistence
         public int Z;
         public long RegrowAfterTick;
         public int AttemptsLeft;
-    }
-
-    [Serializable]
-    public sealed class VxlwBerrybushRegrowth
-    {
-        public int X;
-        public int Y;
-        public int Z;
-        public int AccumulatedTicks;
     }
 
     [Serializable]

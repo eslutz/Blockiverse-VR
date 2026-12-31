@@ -124,7 +124,7 @@ namespace Blockiverse.Survival
             {
                 var (i, x, y, z) = pending[n];
                 var item = items[i];
-                Settle(ref x, ref y, ref z, bases, settled);
+                Settle(item.Stack, ref x, ref y, ref z, bases, settled);
                 settled[bases++] = i;
                 if (item.X == x && item.Z == z && Math.Abs(item.Y - y) < .0001f) continue;
                 items[i] = new GroundItem(item.Id, item.Stack, x, y, z, item.SpawnedTick,
@@ -180,7 +180,7 @@ namespace Blockiverse.Survival
             float toX = x + dx * t - px, toZ = z + dz * t - pz;
             return toX * toX + toZ * toZ;
         }
-        void Settle(ref float x, ref float y, ref float z, int count, ReadOnlySpan<int> settled = default)
+        void Settle(ItemStack stack, ref float x, ref float y, ref float z, int count, ReadOnlySpan<int> settled = default)
         {
             if (terrain == null || count == 0) return;
             int cx = (int)Math.Floor(x), cz = (int)Math.Floor(z);
@@ -204,8 +204,22 @@ namespace Blockiverse.Survival
             if (best == floor) return;
             float contact = best;
             float bx = x, bz = z, distance = 0;
-            // Resolve a collision toward an open side first. Only stack up
-            // when all neighbouring positions have support and are occupied.
+            // A nearly centred block can rest on a flat block. Limit the free
+            // standing tower to three, then let further drops spill around it.
+            bool Flat(ItemStack value) => itemRegistry.Get(value.ItemId).BlockId is BlockId id &&
+                BlockRegistry.Default.Get(id).HasGroundCollider && !BlockState.IsStair(id);
+            if (Flat(stack) && best - floor <= LayerHeight * 2 + .0001f)
+            {
+                for (int n = 0; n < count; n++)
+                {
+                    var top = items[settled.IsEmpty ? n : settled[n]];
+                    if (Math.Abs(top.Y + LayerHeight - best) > .0001f ||
+                        top.DistanceSquaredTo(x, top.Y, z) > .055f * .055f || !Flat(top.Stack)) continue;
+                    y = top.Y + 2 * CenterHeight;
+                    return;
+                }
+            }
+            // Find a supported landing for a tipping or unbalanced drop.
             for (int i = 0; i < 9; ++i)
             {
                 float px = cx + .166f + i % 3 * .334f, pz = cz + .166f + i / 3 * .334f;
@@ -402,7 +416,7 @@ namespace Blockiverse.Survival
             if (items.Count >= MaxSavedItems)
                 return false;
             float surface = y;
-            Settle(ref x, ref y, ref z, items.Count);
+            Settle(stack, ref x, ref y, ref z, items.Count);
             if (y > surface)
             {
                 // An overfull pile must reject a new drop before inventory
@@ -443,7 +457,7 @@ namespace Blockiverse.Survival
 
             long expiry = worldTick + remainingTicks;
             y = SupportAndClearWalls(ref x, y, ref z);
-            Settle(ref x, ref y, ref z, items.Count);
+            Settle(stack, ref x, ref y, ref z, items.Count);
             items.Add(new GroundItem(nextId++, stack, x, y, z, expiry - DespawnTicks, owner,
                 worldTick + protectionTicks, expiry));
             Revision++;

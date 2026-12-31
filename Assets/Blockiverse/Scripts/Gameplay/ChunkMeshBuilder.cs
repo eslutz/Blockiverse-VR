@@ -95,7 +95,6 @@ namespace Blockiverse.Gameplay
             public readonly List<Vector2> FluidVertexData = new();
             public readonly List<Vector2> WaterContact = new();
             public readonly List<BlockPosition> Emitters = new();
-            public int VisualStakes;
             public readonly LightTiles Lights = new();
             public readonly FaceWindow Faces = new();
             // Cutout indices share the terrain vertex buffer, so only the index list is pooled here.
@@ -124,7 +123,7 @@ namespace Blockiverse.Gameplay
             readonly List<MeshEmitter>[] tiles = new List<MeshEmitter>[Across * Across * Across];
             int x0, y0, z0, side;
 
-            public void Prepare(VoxelWorld world, BlockRegistry registry, int x, int y, int z, List<BlockPosition> sources, int visualStakes = 0)
+            public void Prepare(VoxelWorld world, BlockRegistry registry, int x, int y, int z, List<BlockPosition> sources)
             {
                 Rays.Begin();
                 foreach (var tile in tiles) tile?.Clear();
@@ -135,9 +134,8 @@ namespace Blockiverse.Gameplay
                 for (int i = 0; i < sources.Count; i++)
                 {
                     var source = sources[i];
-                    bool stake = i >= sources.Count - visualStakes;
                     var lamp = registry.Get(world.GetBlock(source));
-                    var profile = stake ? LightSources.Stake : LightSources.Get(lamp.Id);
+                    var profile = LightSources.Get(lamp.Id);
                     int reach = profile.Radius + 1;
                     // Both points lie inside their cells. An axis separation greater
                     // than the integer reach puts the sample outside the sphere.
@@ -147,8 +145,7 @@ namespace Blockiverse.Gameplay
                     int zMin = Math.Max(0, sz - reach) / side, zMax = Last(sz + reach);
                     if (xMin > xMax || yMin > yMax || zMin > zMax ||
                         Sealed(world, registry, source, lamp, reach)) continue;
-                    var emitter = new MeshEmitter(source, stake ? VoxelLightSampler.EmitterLightOffset :
-                        VoxelLightSampler.EmitterOffset(world, registry, source, lamp.Id), profile);
+                    var emitter = new MeshEmitter(source, VoxelLightSampler.EmitterOffset(world, registry, source, lamp.Id), profile);
                     for (int ty = yMin; ty <= yMax; ty++)
                     for (int tz = zMin; tz <= zMax; tz++)
                     for (int tx = xMin; tx <= xMax; tx++)
@@ -188,7 +185,7 @@ namespace Blockiverse.Gameplay
 
                 static bool FullBlock(BlockDefinition block) =>
                     block.RenderShape == BlockRenderShape.Cube && !VoxelLightSampler.IsLightPassable(block) &&
-                    !HasFixtureMesh(block.Id) && BlockRegistry.SnowDepth(block.Id) == 0;
+                    block.Id != BlockRegistry.Chimney && !HasFixtureMesh(block.Id) && BlockRegistry.SnowDepth(block.Id) == 0;
             }
 
             int Last(int high) => high < 0 ? -1 : Math.Min(Across - 1, high / side);
@@ -207,6 +204,16 @@ namespace Blockiverse.Gameplay
             public readonly int[] Steps = new int[NeighborOffsets.Length];
             public int Row, Layer;
             uint[] opaque = Array.Empty<uint>();
+            // Several wall faces may look into the same chimney cell. Cache its
+            // derived shape for this read only, including the one-cell border.
+            readonly Dictionary<int, HearthSection> chimneys = new();
+
+            public HearthSection Chimney(VoxelWorld world, int index, BlockPosition cell)
+            {
+                if (!chimneys.TryGetValue(index, out var section))
+                    chimneys[index] = section = HearthLayout.Describe(world, cell);
+                return section;
+            }
 
             // One bit per cell including the border. A cube can skip the whole face
             // loop when all six neighbours occlude. Wider rows use the ordinary loop.
@@ -221,6 +228,7 @@ namespace Blockiverse.Gameplay
 
             public void Read(VoxelWorld world, BlockRegistry registry, int x0, int y0, int z0, int x1, int y1, int z1)
             {
+                chimneys.Clear();
                 Row = x1 - x0 + 2;
                 Layer = Row * (z1 - z0 + 2);
                 int length = Layer * (y1 - y0 + 2);
@@ -241,7 +249,10 @@ namespace Blockiverse.Gameplay
                     {
                         uint mask = 0;
                         for (int x = 0; x < Row; x++)
-                            if (Cells[i + x] is { IsRenderable: true, OccludesFaces: true }) mask |= 1u << x;
+                            if (Cells[i + x] is { IsRenderable: true, OccludesFaces: true } solid &&
+                                (solid.Id != BlockRegistry.Chimney ||
+                                 Chimney(world, i + x, new BlockPosition(x0 - 1 + x, y, z)).Piece == HearthPiece.None))
+                                mask |= 1u << x;
                         opaque[i / Row] = mask;
                     }
                     i += Row;
@@ -331,7 +342,7 @@ namespace Blockiverse.Gameplay
 
             Buffers buffers = pooled ??= new();
             buffers.Emitters.Clear();
-            buffers.VisualStakes = emitters == null ? 0 : CollectEmitters(world, chunk, emitters, buffers.Emitters);
+            if (emitters != null) CollectEmitters(world, chunk, emitters, buffers.Emitters);
             var solid = Build(buffers, world, registry, chunk, out fluidMesh, out foliageMesh, skyLight,
                 emitters == null ? null : buffers.Emitters, combineFixtureVisuals, grovePlants, reads);
             buffers.Emitters.Clear();
@@ -343,7 +354,7 @@ namespace Blockiverse.Gameplay
             start >= 0 && start < limit ? Math.Min(start + chunkSize, limit) : start + chunkSize;
 
         /// <summary>The lights that can reach a chunk's faces.</summary>
-        internal static int CollectEmitters(VoxelWorld world, ChunkCoordinate chunk, VoxelEmitterIndex emitters, List<BlockPosition> results)
+        internal static void CollectEmitters(VoxelWorld world, ChunkCoordinate chunk, VoxelEmitterIndex emitters, List<BlockPosition> results)
         {
             int size = world.ChunkSize, startX = chunk.X * size, startY = chunk.Y * size, startZ = chunk.Z * size;
             const int reach = MaxInteriorLightSteps;
@@ -351,7 +362,7 @@ namespace Blockiverse.Gameplay
             var max = new BlockPosition(End(startX, size, world.Bounds.Width) - 1 + reach,
                 Math.Min(startY + size, world.Bounds.Height) - 1 + reach,
                 End(startZ, size, world.Bounds.Depth) - 1 + reach);
-            return emitters.CollectVisualSources(min, max, results);
+            emitters.CollectVisualSources(min, max, results);
         }
 
         // Runs on worker threads too, with a snapshot in place of the world and its light. It may only
@@ -427,7 +438,7 @@ namespace Blockiverse.Gameplay
             var faces = buffers.Faces;
             faces.Read(world, registry, startX, startY, startZ, endX, endY, endZ);
             var lights = buffers.Lights;
-            if (nearbyEmitters != null) lights.Prepare(world, registry, startX, startY, startZ, nearbyEmitters, buffers.VisualStakes);
+            if (nearbyEmitters != null) lights.Prepare(world, registry, startX, startY, startZ, nearbyEmitters);
 
             for (int y = Math.Max(0, startY); y < endY; y++)
             {
@@ -443,7 +454,9 @@ namespace Blockiverse.Gameplay
                             continue;
 
                         // Fixtures, crossed plants, decals and snow have independent geometry.
-                        bool fixtureBlock = HasFixtureMesh(definition.Id);
+                        HearthSection section = definition.Id == BlockRegistry.Chimney
+                            ? faces.Chimney(world, index, new BlockPosition(x, y, z)) : default;
+                        bool fixtureBlock = HasFixtureMesh(definition.Id) || section.Piece != HearthPiece.None;
                         int snow = BlockRegistry.SnowDepth(definition.Id);
                         if ((enclosed & 1u) != 0 && !fixtureBlock && snow == 0 &&
                             definition.RenderShape is BlockRenderShape.Cube or BlockRenderShape.CutoutCube) continue;
@@ -458,24 +471,55 @@ namespace Blockiverse.Gameplay
                             if (PortableLight(definition.Id)) packGeometry = true;
                             if (selfEmission > 0f && !VoxelEmitterIndex.Active(world, position, definition.Id, world.GetBlockState(position)))
                                 selfEmission = 0f;
-                            float sky = VoxelLightSampler.SampleSkyExposure(world, registry, position, skyLight: skyLight, reads: reads);
+                            float sky = Furniture.IsDoor(definition.Id)
+                                ? VoxelLightSampler.DoorSky(world, registry, position, definition.Id, skyLight, reads)
+                                : VoxelLightSampler.SampleSkyExposure(world, registry, position, skyLight: skyLight, reads: reads);
+                            // The solid hood shades the room. Its visible slope
+                            // receives sky from outside the masonry, like a cube face.
+                            if (section.Piece == HearthPiece.Hood)
+                                foreach (var direction in NeighborOffsets)
+                                {
+                                    sky = Mathf.Max(sky, VoxelLightSampler.SampleSkyExposure(world, registry,
+                                        position + direction, VoxelLightSampler.DefaultProbeDistance - 1, skyLight, reads));
+                                    if (sky >= 1f) break;
+                                }
                             float fixturePool = 0f;
                             float reach = selfEmission > 0f ? 0f : nearbyEmitters == null ? 1f :
                                 VoxelLightSampler.SampleMeshEmitters(world, registry, position, default, lights.At(position), out fixturePool, reads, lights.Rays);
-                            var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach, fixturePool, glassTriangles);
-                            faceCount += fixture.Draw(definition.Id, selfEmission,
-                                LightSupport(world, registry, position, definition.Id), world, grovePlants);
-                            if (definition.Id == BlockRegistry.Campfire && selfEmission > 0f)
+                            var support = LightSupport(world, registry, position, definition.Id);
+                            int edgeSide = -1;
+                            Color edgeLight = default;
+                            if (nearbyEmitters != null && Furniture.IsDoor(definition.Id))
                             {
-                                // Only the logs support players. Keep the always-visible flame in the
+                                // The face nearest the cell boundary is on the opposite
+                                // side of the door from the usual centre sample.
+                                int panel = Furniture.PanelAxis(definition.Id, support);
+                                edgeSide = (Mathf.Abs(panel) - 1) * 2 + (panel < 0 ? 1 : 0);
+                                float edgeReach = VoxelLightSampler.SampleMeshEmitters(world, registry, position,
+                                    default, lights.At(position), out var edgePool, reads, lights.Rays, panelEdge: true);
+                                edgeLight = VoxelLightSampler.ToVertexColor(sky, edgeReach, 0f, edgePool);
+                            }
+                            var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky,
+                                reach, fixturePool, glassTriangles, edgeSide, edgeLight);
+                            bool hearth = definition.Id == BlockRegistry.Fireplace;
+                            if (hearth) section = HearthLayout.Describe(world, position);
+                            int joins = section.Piece != HearthPiece.None ? section.Joins :
+                                hearth || definition.Id == BlockRegistry.Campfire
+                                ? HearthLayout.Connections(world, position, definition.Id) : 0;
+                            faceCount += fixture.Draw(definition.Id, selfEmission, support, world, grovePlants, joins, section);
+                            if ((definition.Id == BlockRegistry.Campfire || hearth) && selfEmission > 0f)
+                            {
+                                int burning = hearth && joins != 0
+                                    ? HearthLayout.Connections(world, position, definition.Id, burningOnly: true) : joins;
+                                // Only the logs and masonry support players. Keep the flame in the
                                 // depth-tested passable mesh, with no ray or teleport target. Held
                                 // models and inventory art use a single render mesh without physics.
                                 if (combineFixtureVisuals)
-                                    faceCount += fixture.DrawFlame(selfEmission);
+                                    faceCount += fixture.DrawFlame(selfEmission, hearth: hearth, joins: burning, rise: section.Rise);
                                 else
                                     foliageFaceCount += new FixtureMesh(foliageVertices, foliageTriangles,
                                         foliageUvs, foliageColors, position, sky, reach, fixturePool)
-                                        .DrawFlame(selfEmission, foliageNormals);
+                                        .DrawFlame(selfEmission, foliageNormals, hearth, burning, section.Rise);
                             }
                             continue;
                         }
@@ -548,7 +592,18 @@ namespace Blockiverse.Gameplay
                         for (int face = 0; face < NeighborOffsets.Length; face++)
                         {
                             var adjacent = faces.Cells[index + faces.Steps[face]];
-                            if (!ShouldRenderFace(definition, adjacent, face, snow, out bool wet))
+                            var occluder = adjacent;
+                            if (adjacent != null && adjacent.Id == BlockRegistry.Chimney)
+                            {
+                                var cell = position + NeighborOffsets[face];
+                                var fitting = faces.Chimney(world, index + faces.Steps[face], cell);
+                                // A vertical stack rests flush on the full collar. Elsewhere
+                                // expose the surrounding walls through the cavity and over the slope.
+                                if (fitting.Piece != HearthPiece.None &&
+                                    !(face == BottomFaceIndex && cell == fitting.Stack))
+                                    occluder = null;
+                            }
+                            if (!ShouldRenderFace(definition, occluder, face, snow, out bool wet))
                             {
                                 // A ceiling touches a full cell, but there is visible air
                                 // between its underside and a stream sloping out from it.
@@ -572,7 +627,8 @@ namespace Blockiverse.Gameplay
                             BlockPosition lightCell = neighbor;
                             int blockedSteps = 0;
                             bool foundLitCell = true;
-                            if (adjacent != null && !VoxelLightSampler.IsLightPassable(adjacent))
+                            bool door = adjacent != null && Furniture.IsDoor(adjacent.Id);
+                            if (!door && adjacent != null && !VoxelLightSampler.IsLightPassable(world, neighbor, adjacent))
                                 lightCell = ResolveLightSampleCell(world, registry, neighbor, NeighborOffsets[face],
                                     out blockedSteps, out foundLitCell, reads);
                             float depthFade = InteriorLightFalloff(blockedSteps);
@@ -582,7 +638,8 @@ namespace Blockiverse.Gameplay
                             // face reads as dim interior rather than collapsing back to black.
                             float skyExposure = depthFade;
                             if (foundLitCell && adjacent != null)
-                                skyExposure *= blockedSteps == 0
+                                skyExposure *= door ? VoxelLightSampler.DoorSky(world, registry, neighbor, adjacent.Id, skyLight, reads)
+                                    : blockedSteps == 0
                                     ? VoxelLightSampler.SkyAtPassableCell(world, registry, lightCell, skyLight, reads)
                                     : VoxelLightSampler.SampleSkyExposure(world, registry, lightCell, skyLight: skyLight, reads: reads);
                             if (!isFluid && wet && FluidSubmersion.TryGetOpticalSurface(world, neighbor,
@@ -855,7 +912,7 @@ namespace Blockiverse.Gameplay
 
                 reads?.Cell(cell);
                 BlockDefinition definition = registry.Get(world.GetBlock(cell));
-                if (VoxelLightSampler.IsLightPassable(definition))
+                if (VoxelLightSampler.IsLightPassable(world, cell, definition))
                 {
                     foundLitCell = true;
                     return cell;
@@ -1212,6 +1269,7 @@ namespace Blockiverse.Gameplay
             this.world = world ?? throw new ArgumentNullException(nameof(world));
             this.skyLight = skyLight;
             this.emitters = emitters;
+            hearthOpenings = world.Openings;
             world.BlockChanged += OnBlockChanged;
             world.FlowLevelChanged += MarkFluidSurface;
         }
@@ -1481,6 +1539,11 @@ namespace Blockiverse.Gameplay
 
         void OnBlockChanged(BlockChange change)
         {
+            // Fuel percentages change while the same fire keeps burning.
+            // Only ignition and burnout affect this cell or adjoining meshes.
+            if (change.PreviousBlock == BlockRegistry.Fireplace && change.NewBlock == BlockRegistry.Fireplace &&
+                FireplaceFuel.Lit(change.PreviousState) == FireplaceFuel.Lit(change.NewState)) return;
+
             ChunkCoordinate changedChunk = world.GetChunkCoordinate(change.Position);
             MarkDirty(changedChunk);
 
@@ -1491,6 +1554,11 @@ namespace Blockiverse.Gameplay
             MarkNeighborIfNeeded(local.Y == world.ChunkSize - 1, change.Position + new BlockPosition(0, 1, 0));
             MarkNeighborIfNeeded(local.Z == 0, change.Position + new BlockPosition(0, 0, -1));
             MarkNeighborIfNeeded(local.Z == world.ChunkSize - 1, change.Position + new BlockPosition(0, 0, 1));
+
+            if (change.PreviousBlock != change.NewBlock &&
+                (change.PreviousBlock == BlockRegistry.Fireplace || change.NewBlock == BlockRegistry.Fireplace ||
+                 change.PreviousBlock == BlockRegistry.Chimney || change.NewBlock == BlockRegistry.Chimney))
+                MarkHearthEdit(change);
 
             // A path reads all four neighbours one step above and below.
             // Where a horizontal and vertical seam meet, neither of the
@@ -1559,34 +1627,145 @@ namespace Blockiverse.Gameplay
                 }
             if (before.EmissiveLight != after.EmissiveLight ||
                 before.EmissiveLight > 0 && (change.PreviousBlock != change.NewBlock ||
-                    change.NewBlock == BlockRegistry.Lantern &&
-                    LanternFuel.IsEmpty(change.PreviousState) != LanternFuel.IsEmpty(change.NewState)))
+                    VoxelEmitterIndex.Active(world, p, before.Id, change.PreviousState) !=
+                    VoxelEmitterIndex.Active(world, p, after.Id, change.NewState)))
                 MarkEmitterRange(p, Math.Max(LightSources.Get(before.Id).Radius, LightSources.Get(after.Id).Radius));
-            else if (passabilityChanged) MarkOccludedLight(p);
+            else if (passabilityChanged || Furniture.IsDoor(before.Id) || Furniture.IsDoor(after.Id))
+                MarkOccludedLight(p);
+        }
+
+        // A change at one end can move the entire lintel, even when no light changed.
+        // Only follow loaded masonry. Keep scratch storage local to this queue.
+        List<BlockPosition> hearthFootprint;
+        HashSet<ChunkCoordinate> hearthChunks;
+        VoxelWorld.HearthOpenings hearthOpenings;
+
+        void MarkHearthEdit(BlockChange change)
+        {
+            hearthChunks ??= new HashSet<ChunkCoordinate>();
+            hearthChunks.Clear();
+            var p = change.Position;
+            if (change.PreviousBlock == BlockRegistry.Fireplace ||
+                change.NewBlock == BlockRegistry.Fireplace && !CollectHearth(p, p))
+            {
+                // Removing a bridge splits the old footprint. Conversely an
+                // oversized join disables shaping for both former assemblies.
+                CollectHearthColumn(p, p);
+                foreach (var d in ChunkMeshBuilder.NeighborOffsets)
+                    if (d.Y == 0) CollectHearth(p + d, p, ignore: p);
+            }
+            if (change.PreviousBlock == BlockRegistry.Chimney || change.NewBlock == BlockRegistry.Chimney)
+            {
+                // The first row above the maximum opening can still select the stack.
+                for (int dy = 1; dy <= HearthLayout.MaxRise + 1; ++dy)
+                {
+                    var below = new BlockPosition(p.X, p.Y - dy, p.Z);
+                    if (!world.TryGetLoadedBlock(below, out var id)) break;
+                    if (id == BlockRegistry.Fireplace) CollectHearth(below, p);
+                    if (id != BlockRegistry.Chimney) break;
+                }
+            }
+            foreach (var chunk in hearthChunks) MarkDirty(chunk);
+            RelightHearthOpenings();
+        }
+
+        // One chimney edit can turn a remote opaque shoulder into open air.
+        // Revisit only probes and light rays that could cross a changed cell.
+        void RelightHearthOpenings()
+        {
+            var now = world.Openings;
+            if (ReferenceEquals(now, hearthOpenings)) return;
+            foreach (var p in hearthOpenings)
+                if (!now.Contains(p)) RelightOpening(p);
+            foreach (var p in now)
+                if (!hearthOpenings.Contains(p)) RelightOpening(p);
+            hearthOpenings = now;
+        }
+
+        void RelightOpening(BlockPosition p)
+        {
+            // Vertical sky still stops at the hood. Sideways sky probes may
+            // now reach a different column through the opening.
+            MarkBox(p, FaceOffset, p.Y - ProbePadding, p.Y + FaceOffset, FaceOffset, lighting: true, blocker: p);
+            MarkBox(p, ProbePadding, p.Y - FaceOffset, p.Y + FaceOffset, FaceOffset, lighting: true, blocker: p);
+            MarkBox(p, FaceOffset, p.Y - FaceOffset, p.Y + FaceOffset, ProbePadding, lighting: true, blocker: p);
+            if (emitters == null) return;
+            if (skyLight == null) MarkEmitterRange(p);
+            else MarkOccludedLight(p);
+        }
+
+        bool CollectHearth(BlockPosition start, BlockPosition edit, BlockPosition? ignore = null)
+        {
+            hearthFootprint ??= new List<BlockPosition>(HearthLayout.MaxSections);
+            if (!HearthLayout.Collect(world, start, BlockRegistry.Fireplace, hearthFootprint, ignore)) return false;
+            foreach (var cell in hearthFootprint) CollectHearthColumn(cell, edit);
+            return true;
+        }
+
+        void CollectHearthColumn(BlockPosition cell, BlockPosition edit)
+        {
+            hearthChunks.Add(world.GetChunkCoordinate(cell));
+            for (int dy = 1; dy <= HearthLayout.MaxRise; ++dy)
+            {
+                var above = new BlockPosition(cell.X, cell.Y + dy, cell.Z);
+                // Cross a newly removed chimney once to include its detached top.
+                if (above != edit && (!world.TryGetLoadedBlock(above, out var id) || id != BlockRegistry.Chimney)) break;
+                hearthChunks.Add(world.GetChunkCoordinate(above));
+            }
+        }
+
+        // A streamed column does not raise BlockChanged. Follow only hearths
+        // touching the seam, including a surviving half on the unloaded edge.
+        void CollectHearthSeams(int x, int z, Dictionary<(int x, int z), ulong> reached)
+        {
+            RelightHearthOpenings();
+            int size = world.ChunkSize;
+            hearthChunks?.Clear();
+            hearthFootprint?.Clear();
+            var bases = world.Fireplaces();
+            while (bases.MoveNext())
+            {
+                var cell = bases.Current;
+                int dx = cell.X - x * size, dz = cell.Z - z * size;
+                int ax = Mathf.Clamp(dx, 0, size - 1) - dx;
+                int az = Mathf.Clamp(dz, 0, size - 1) - dz;
+                if (Math.Abs(ax) + Math.Abs(az) != 1 || hearthFootprint?.Contains(cell) == true) continue;
+                var other = cell + new BlockPosition(ax, 0, az);
+                if (world.TryGetLoadedBlock(other, out var id) && id != BlockRegistry.Fireplace) continue;
+                hearthChunks ??= new HashSet<ChunkCoordinate>();
+                if (!CollectHearth(cell, cell)) CollectHearth(cell, cell, ignore: other);
+            }
+            if (hearthChunks == null) return;
+            foreach (var chunk in hearthChunks)
+            {
+                var key = (chunk.X, chunk.Z);
+                reached.TryGetValue(key, out ulong layers);
+                reached[key] = layers | (1ul << chunk.Y);
+            }
         }
 
         void MarkOccludedLight(BlockPosition p)
         {
-            if (emitters.Count == 0 && emitters.VisualStakeCount == 0) return;
+            if (emitters.Count == 0) return;
             nearbyEmitters.Clear();
             var min = new BlockPosition(p.X - FaceOffset, p.Y - FaceOffset, p.Z - FaceOffset);
             var max = new BlockPosition(p.X + FaceOffset, p.Y + FaceOffset, p.Z + FaceOffset);
-            int stakes = emitters.CollectVisualSources(min, max, nearbyEmitters);
-            int firstStake = nearbyEmitters.Count - stakes;
+            emitters.CollectVisualSources(min, max, nearbyEmitters);
             for (int i = 0; i < nearbyEmitters.Count; i++)
             {
                 var source = nearbyEmitters[i];
+                // A departing column's emitters are indexed until seam collection ends.
+                if (!world.Contains(source)) continue;
                 // A ray through p has already spent at least the distance from the
                 // emitter to this cell. The indirect ray may start half a cell
                 // deeper. Use local differences so frontier coordinates stay exact.
                 var lamp = skyLight.Registry.Get(world.GetBlock(source));
                 var offset = new Vector3(source.X - p.X, source.Y - p.Y, source.Z - p.Z) +
-                    (i >= firstStake ? VoxelLightSampler.EmitterLightOffset :
-                        VoxelLightSampler.EmitterOffset(world, skyLight.Registry, source, lamp.Id));
+                    (VoxelLightSampler.EmitterOffset(world, skyLight.Registry, source, lamp.Id));
                 float dx = Mathf.Max(0f, Mathf.Abs(offset.x - .5f) - .5f);
                 float dy = Mathf.Max(0f, Mathf.Abs(offset.y - .5f) - .5f);
                 float dz = Mathf.Max(0f, Mathf.Abs(offset.z - .5f) - .5f);
-                float reach = (i >= firstStake ? LightSources.Stake : LightSources.Get(lamp.Id)).Radius + 1.5f;
+                float reach = LightSources.Get(lamp.Id).Radius + 1.5f;
                 float left = reach - Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
                 if (left < 0f) continue;
                 // A change outside the six neighbours cannot open or close a
@@ -1704,6 +1883,8 @@ namespace Blockiverse.Gameplay
                 int x = chunkX + dx, z = chunkZ + dz;
                 if (world.Contains(new BlockPosition(x * size, 0, z * size))) reached[(x, z)] = all;
             }
+
+            CollectHearthSeams(chunkX, chunkZ, reached);
 
             // Only lights that can cross an entire intervening chunk add any
             // receivers. Include the outward probe used on buried faces.

@@ -19,6 +19,10 @@ namespace Blockiverse.Gameplay
                 if (kind is not (NpcKind.Veilpaw or NpcKind.Tuftback))
                 {
                     PoseFauna(kind, action, time, age, walking, breath);
+                    if (action == NpcAction.Rest && !walking && kind.Animal() &&
+                        kind.Motion() is NpcMotion.Walk or NpcMotion.Shorebird or NpcMotion.Fly &&
+                        kind is not (NpcKind.GloamSnail or NpcKind.QuartzwingMoth or NpcKind.LanternSwift))
+                        Settle(kind, breath, age);
                     return;
                 }
                 Quadruped(kind == NpcKind.Veilpaw, action, time, age, walking, breath);
@@ -33,7 +37,8 @@ namespace Blockiverse.Gameplay
             float weight = posingTravel ? strideWeight : walking ? 1 : 0;
             float step = weight * Mathf.Sin(phase);
             float talking = action == NpcAction.Talk ? Mathf.SmoothStep(0, 1, age * 4) : 0;
-            float work = action == NpcAction.Work ? .53f + .47f * Mathf.Sin(time * 3.1f) : 0;
+            float work = action == NpcAction.Work ? .53f + .47f * Mathf.Sin(time * 3.1f) :
+                IdleGesture(action, time, age, walking);
             float cheer = action == NpcAction.Celebrate ? Mathf.Sin(Mathf.Clamp01(age) * Mathf.PI) : 0;
             float rest = action == NpcAction.Rest ? 1 : 0;
             float voice = talking * (.53f + .27f * Mathf.Sin(19.8f * time) + .2f * Mathf.Sin(26.1f * time));
@@ -78,6 +83,29 @@ namespace Blockiverse.Gameplay
             restAttention = Mathf.MoveTowards(restAttention, near ? 1 : 0, (near ? 4 : 1.2f) * delta);
             float yaw = Mathf.Atan2(local.x, Mathf.Max(.1f, local.z)) * Mathf.Rad2Deg;
             restYaw = Mathf.MoveTowards(restYaw, near ? Mathf.Clamp(yaw, -42, 42) : 0, 115 * delta);
+        }
+
+        // PoseFauna lowers the body before solving each planted leg against
+        // its own bind lengths. This overlay only wakes the head and eyes.
+        void Settle(NpcKind kind, float breath, float age)
+        {
+            float rest = Mathf.SmoothStep(0, 1, age / .74f);
+            float doze = rest * (1 - restAttention);
+            bool perch = kind.Motion() == NpcMotion.Fly;
+            bool bill = kind == NpcKind.Sailbill;
+            bool hare = kind == NpcKind.MossbackHare;
+            float nod = bill ? 14 : perch ? 29 : hare ? 24 : 19;
+            float tuck = bill ? 107 : perch ? 48 : hare ? 15 : 23;
+            var eyes = joints[(int)Joint.Eyes];
+            eyes.localScale = Vector3.Lerp(eyes.localScale, new Vector3(1, .045f, 1), doze);
+            var head = joints[(int)Joint.Head];
+            head.localRotation = Quaternion.Slerp(head.localRotation,
+                Quaternion.Euler(nod * doze - 13 * restAttention + breath, tuck * doze + restYaw, -5 * doze), rest);
+            if (hare)
+            {
+                Rotate(Joint.LeftEar, -58 * doze, 0, 17 * doze);
+                Rotate(Joint.RightEar, -54 * doze, 0, -16 * doze);
+            }
         }
 
         void Quadruped(bool cat, NpcAction action, float time, float age, bool walking, float breath)

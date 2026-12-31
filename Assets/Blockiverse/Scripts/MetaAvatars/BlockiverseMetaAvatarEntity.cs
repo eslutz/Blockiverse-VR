@@ -106,6 +106,8 @@ namespace Blockiverse.MetaAvatars
                 AvatarLODManager.Instance.firstPersonAvatarLod = null;
             localLod = null;
             bodyParts.Clear();
+            if (Blockiverse.Core.WristHand.LocalJoint == WristPosition)
+                Blockiverse.Core.WristHand.LocalJoint = null;
             base.OnDestroyCalled();
         }
 
@@ -246,11 +248,18 @@ namespace Blockiverse.MetaAvatars
             // bind to that rig's live input in place of its received pose stream.
             if (configuredMode != MetaAvatarPresentationMode.LocalFirstPerson)
                 return;
+            Blockiverse.Core.WristHand.LocalJoint = WristPosition;
             OvrAvatarInputManagerBehavior resolvedInputManager = inputManager ?? ResolveInputManager();
             if (resolvedInputManager is BlockiverseXriAvatarInputManager rig)
                 rig.LocalEntity = this;
             if (resolvedInputManager != null)
                 SetInputManager(resolvedInputManager);
+        }
+
+        Vector3? WristPosition(bool left)
+        {
+            if (!TryArm(left, out var arm)) return null;
+            return transform.TransformPoint(arm.Wrist);
         }
 
         internal bool TryArm(bool left, out AvatarArmReach arm)

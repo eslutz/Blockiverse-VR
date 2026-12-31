@@ -82,7 +82,7 @@ namespace Blockiverse.Gameplay
                 bool open = Furniture.IsOpen(id);
                 bool hatch = Furniture.IsHatch(id);
                 bool upper = Furniture.IsUpper(id);
-                bool acrossZ = (hinge.Z != 0) != open;
+                bool acrossZ = System.Math.Abs(Furniture.PanelAxis(id, hinge)) == 1;
                 bool high = !hatch && (hinge.X > 0 || hinge.Z > 0);
                 var mesh = this;
                 void Rail(BlockId tile, float x, float y, float inset, float width, float height, float depth)
@@ -91,6 +91,11 @@ namespace Blockiverse.Gameplay
                     // hinge mirrors the panel thickness against the outer jamb.
                     if (high && open) inset = 16 - inset - depth;
                     else if (high) x = 16 - x - width;
+                    if (!hatch && hinge.Y > 0)
+                    {
+                        if (open) x = 16 - x - width;
+                        else inset = 16 - inset - depth;
+                    }
                     if (hatch && !open)
                         mesh.Box(tile, x, 13 + inset, y, width, depth, height);
                     else if (acrossZ)
@@ -104,8 +109,8 @@ namespace Blockiverse.Gameplay
                 Rail(B.WorkPlank, 1.75f, 0, 1, 12.5f, 2, 1.5f);
                 Rail(B.WorkPlank, 1.75f, 3.5f, 1, 12.5f, 9, 1.5f);
                 Rail(B.WorkPlank, 1.75f, 14, 1, 12.5f, 2, 1.5f);
-                Rail(B.BranchwoodLog, 0, 0, .75f, 1.75f, 16, 2);
-                Rail(B.BranchwoodLog, 14.25f, 0, .75f, 1.75f, 16, 2);
+                Rail(B.BranchwoodLog, 0, 0, Furniture.DoorStileInset, 1.75f, 16, Furniture.DoorStileDepth);
+                Rail(B.BranchwoodLog, 14.25f, 0, Furniture.DoorStileInset, 1.75f, 16, Furniture.DoorStileDepth);
                 Rail(B.SmoothBranchwood, 1.75f, 2, .75f, 12.5f, 1.5f, 2);
                 Rail(B.SmoothBranchwood, 1.75f, 12.5f, .75f, 12.5f, 1.5f, 2);
                 Rail(B.DarkSlate, .25f, upper ? 12.75f : 2.25f, .5f, 4.75f, 1, 2.5f);

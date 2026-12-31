@@ -14,7 +14,7 @@ namespace Blockiverse.WorldGen
     // the same history. Two differences are deliberate: core tunnels are clamped
     // to the core's bounds, and frontier trees are planted per chunk (trunks away
     // from the chunk's edge, so a canopy never crosses into a neighbour).
-    // Structures, settlements, plants and ground cover stay in the core for now.
+    // Structures and general ground cover stay in the core. Reed banks use local water.
     public sealed class FrontierGenerator
     {
         const int Edge = WorldConstants.ChunkSize;
@@ -79,6 +79,12 @@ namespace Blockiverse.WorldGen
             }
             cancellation.ThrowIfCancellationRequested();
             PlantTrees(world, chunkX, chunkZ, heights, biomes);
+            for (int i = 0; i < heights.Length; i++)
+            {
+                if (biomes[i] is not (TerrainBiome.Wetland or TerrainBiome.Dunes)) continue;
+                var bank = new BlockPosition(x0 + i % Edge, heights[i], z0 + i / Edge);
+                ShorelineHabitat.Populate(world, biomes[i], bank, streamed: true);
+            }
 
             void Put(int x, int y, int z, BlockId block) =>
                 world.SetBlock(new BlockPosition(x, y, z), block, trackChange: false);

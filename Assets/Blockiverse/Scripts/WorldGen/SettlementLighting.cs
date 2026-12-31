@@ -9,8 +9,6 @@ namespace Blockiverse.WorldGen
     {
         public const int ServiceMargin = 8, ServiceTrailLength = 32, ServiceShoulder = 3;
         public const int SafeIllumination = 6;
-        readonly List<BlockPosition> stakeFloors = new();
-        public IReadOnlyList<BlockPosition> StakeFloors => stakeFloors;
         Dictionary<(int x, int z), Site> shoulders;
 
         public static BlockPosition KeeperPost(Site town) => town.Id switch
@@ -83,7 +81,17 @@ namespace Blockiverse.WorldGen
 
         internal void PlaceLighting(VoxelWorld world)
         {
-            var lights = new List<(BlockPosition at, LightSourceDefinition source)>();
+            // One grid covers all districts, both shoulders and every road junction.
+            var lights = new Dictionary<(int, int), List<(BlockPosition at, LightSourceDefinition source)>>();
+            var required = new HashSet<BlockPosition>();
+            var added = new List<(BlockPosition at, BlockId water)>();
+            const int bucket = 24;
+            void Register(BlockPosition at, LightSourceDefinition light)
+            {
+                var key = (at.X / bucket, at.Z / bucket);
+                if (!lights.TryGetValue(key, out var group)) lights.Add(key, group = new());
+                group.Add((at, light));
+            }
             var reserved = new HashSet<(int, int)>();
             var shade = ShadedBeds.Collect(this, world, reserved);
             foreach (var id in new[] { Shelter, Inn, Dock, Village, Kiln })
@@ -97,16 +105,24 @@ namespace Blockiverse.WorldGen
             foreach (var site in Towns)
             {
                 var p = KeeperPost(site);
-                // A purpose-built raised post, or the exterior mount at the lodge.
+                // The four compact civic frames fit on the old reserved foundation.
+                // The camp uses a wall arch, keeping its entrance clear.
+                if (site.Id != Shelter)
+                {
+                    int style = site.Id switch { Village => 2, Kiln => 4, Reedwater => 6, _ => 0 };
+                    world.SetBlock(p + new BlockPosition(0, -1, 0), B.LanternPost, true, LightSources.Generated | style);
+                }
                 world.SetBlock(p, B.LumenLamp, true, LightSources.Generated);
-                lights.Add((p, LightSources.Lumen));
+                Register(p, LightSources.Lumen);
             }
+            // Cooking fires can burn out. Keep entrances and roads safe using
+            // the maintained lanterns alone, even with every hearth cold.
             int initial = LightSources.Generated | LanternFuel.FullState(world.Difficulty);
             var lamps = world.Lanterns();
             while (lamps.MoveNext())
             {
                 world.SetBlockState(lamps.Current, initial);
-                lights.Add((lamps.Current, LightSources.Lantern));
+                Register(lamps.Current, LightSources.Lantern);
             }
 
             // A staircase needs clearance above the high step even
@@ -146,31 +162,66 @@ namespace Blockiverse.WorldGen
             foreach (var a in approaches) reserved.Add((a.X, a.Z));
             foreach (var a in approaches)
             {
+                required.Add(a);
                 if (Covered(a)) continue;
                 // Prefer the lintel or canopy to a lamp in the foot traffic.
                 Mount(a);
-                if (!Covered(a)) Supply(a, a);
+                if (!Covered(a)) SupplyNearby(a);
             }
 
             foreach (var road in trails)
             for (int i = 0; i < road.Length; i++)
             {
                 var p = road[i];
-                if (ServiceTown(p) == null || Covered(p)) continue;
+                if (ServiceTown(p) == null || !required.Add(p) || Covered(p)) continue;
                 // On a straight, level road, center the next pool of light half
                 // a spacing ahead. Shorten on bends, rises and obstructed shores.
-                bool overWater = world.GetBlock(p + new BlockPosition(0, -1, 0)) == B.WorkPlank;
-                var source = overWater ? LightSources.Stake : LightSources.Lantern;
+                var source = LightSources.Lantern;
                 int lead = (source.MinSpacing + source.MaxSpacing) / 4;
                 for (int step = Math.Min(road.Length - 1, i + lead); step >= i; step--)
-                    if (Supply(p, road[step])) break;
+                    if (Supply(p, road[step], source.MinSpacing)) break;
+                if (!Covered(p)) SupplyNearby(p);
             }
 
             // A graded street or steep cutting may have no exposed natural
             // soil beside it. Test the final, furnished geometry again.
             foreach (var road in trails)
             foreach (var p in road)
-                if (ServiceTown(p) != null && !Covered(p)) Mount(p);
+                if (ServiceTown(p) != null && !Covered(p) && !SupplyNearby(p)) Mount(p);
+
+            // Walk the proposals in reverse so a later intersecting road cannot
+            // leave two unnecessary fixtures. Keep the original bank material.
+            for (int i = added.Count - 1; i >= 0; --i)
+            {
+                var (at, water) = added[i];
+                bool needed = false;
+                foreach (var cell in required)
+                    if (Reaches(cell, at, LightSources.Lantern) && !Covered(cell, at))
+                    {
+                        needed = true;
+                        break;
+                    }
+                if (needed) continue;
+                var group = lights[(at.X / bucket, at.Z / bucket)];
+                group.RemoveAll(light => light.at == at);
+                world.SetBlock(at, B.Air);
+                var post = at + new BlockPosition(0, -1, 0);
+                if (world.GetBlock(post) != B.LanternPost) continue;
+                world.SetBlock(post, B.Air);
+                if (water != B.Air) world.SetBlock(post + new BlockPosition(0, -1, 0), water);
+            }
+
+            bool CrowdsRestPlace(BlockPosition at)
+            {
+                for (int depth = 1; depth <= 2; ++depth)
+                {
+                    var below = at + new BlockPosition(0, -depth, 0);
+                    if (!world.Contains(below)) break;
+                    var block = world.GetBlock(below);
+                    if (Furniture.IsSeat(block) || Furniture.IsBed(block)) return true;
+                }
+                return false;
+            }
 
             void Mount(BlockPosition p)
             {
@@ -180,14 +231,15 @@ namespace Blockiverse.WorldGen
                 {
                     if (Math.Max(Math.Abs(x), Math.Abs(z)) != radius) continue;
                     var at = p + new BlockPosition(x, 2, z);
-                    if (overhead.TryGetValue((at.X, at.Z), out int minimum) && at.Y < minimum) continue;
+                    if (CrowdsRestPlace(at) || overhead.TryGetValue((at.X, at.Z), out int minimum) && at.Y < minimum) continue;
                     if (!world.Contains(at) || world.GetBlock(at) != B.Air || ServiceTown(at) == null ||
                         !Reaches(p, at, LightSources.Lantern) || !PreservesShade(at, LightSources.Lantern)) continue;
                     if (!Anchor(at + new BlockPosition(0, 1, 0)) && !Anchor(at + new BlockPosition(1, 0, 0)) &&
                         !Anchor(at + new BlockPosition(-1, 0, 0)) && !Anchor(at + new BlockPosition(0, 0, 1)) &&
                         !Anchor(at + new BlockPosition(0, 0, -1))) continue;
                     world.SetBlock(at, B.Lantern, true, initial);
-                    lights.Add((at, LightSources.Lantern));
+                    Register(at, LightSources.Lantern);
+                    added.Add((at, B.Air));
                     return;
                 }
             }
@@ -220,60 +272,69 @@ namespace Blockiverse.WorldGen
                 return light.Gameplay(distance) >= SafeIllumination && LightSources.Clear(world, source, cell);
             }
 
-            bool Covered(BlockPosition cell)
+            bool Covered(BlockPosition cell, BlockPosition except = default, int clearance = 0)
             {
-                foreach (var lamp in lights)
-                    if (Reaches(cell, lamp.at, lamp.source)) return true;
-                return false;
-            }
-
-            bool Supply(BlockPosition target, BlockPosition center)
-            {
-                // Keep road lanes, door swings and the player's quest positions
-                // clear. Dry lamps sit on solid ground. At crossings use a
-                // waterproof stake on a timber mooring at deck height.
-                for (int distance = 1; distance <= ServiceShoulder; distance++)
-                for (int side = 0; side < 4; side++)
+                for (int x = cell.X / bucket - 1; x <= cell.X / bucket + 1; x++)
+                for (int z = cell.Z / bucket - 1; z <= cell.Z / bucket + 1; z++)
                 {
-                    int x = center.X + (side == 0 ? distance : side == 1 ? -distance : 0);
-                    int z = center.Z + (side == 2 ? distance : side == 3 ? -distance : 0);
-                    if (OnTrail(x, z) || reserved.Contains((x, z))) continue;
-                    for (int i = 0; i < 3; i++)
-                    {
-                        var at = new BlockPosition(x, center.Y + (i == 0 ? 0 : i == 1 ? 1 : -1), z);
-                        var floor = at + new BlockPosition(0, -1, 0);
-                        if (!world.Contains(floor) || !world.Contains(at) ||
-                            world.GetBlock(at) != B.Air || ServiceTown(at) == null) continue;
-                        var ground = world.GetBlock(floor);
-                        bool wet = ground == B.Brine || ground == B.Freshwater;
-                        if (wet)
-                        {
-                            // A generated stake cannot count toward a player's light quest.
-                            if (NearMarker(at) || !Reaches(target, at, LightSources.Stake) ||
-                                !PreservesShade(at, LightSources.Stake)) continue;
-                            world.SetBlock(floor, B.WorkPlank);
-                            stakeFloors.Add(floor);
-                            lights.Add((at, LightSources.Stake));
-                        }
-                        else
-                        {
-                            if (!BlockState.CanSurface(ground) || BlockState.Surface(world.GetBlockState(floor)) != PathSurface.None ||
-                                !Reaches(target, at, LightSources.Lantern) || !PreservesShade(at, LightSources.Lantern)) continue;
-                            world.SetBlock(at, B.Lantern, true, initial);
-                            lights.Add((at, LightSources.Lantern));
-                        }
-                        reserved.Add((at.X, at.Z));
-                        return true;
-                    }
+                    if (!lights.TryGetValue((x, z), out var group)) continue;
+                    foreach (var lamp in group)
+                        if (lamp.at != except && (clearance > 0
+                            ? DistanceXZ(cell, lamp.at) < clearance * clearance
+                            : Reaches(cell, lamp.at, lamp.source))) return true;
                 }
                 return false;
             }
 
-            bool NearMarker(BlockPosition p)
+            bool SupplyNearby(BlockPosition target)
             {
-                for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++)
-                    if (reserved.Contains((p.X + dx, p.Z + dz))) return true;
+                // At a closed threshold or at the end of a service district,
+                // the usable shoulder can be behind the current sample.
+                for (int spacing = LightSources.Lantern.MinSpacing; spacing >= 0; spacing -= 2)
+                for (int radius = 5; radius >= 0; radius--)
+                for (int dx = -radius; dx <= radius; dx++)
+                for (int dz = -radius; dz <= radius; dz++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != radius) continue;
+                    var center = target + new BlockPosition(dx, 0, dz);
+                    if (OnTrail(center.X, center.Z) && Supply(target, center, spacing)) return true;
+                }
+                return false;
+            }
+
+            bool Supply(BlockPosition target, BlockPosition center, int spacing)
+            {
+                // Adjacent means one cardinal step from an actual road cell,
+                // regardless of the width of the lane or surface beneath it.
+                for (int distance = 1; distance <= ServiceShoulder; distance++)
+                for (int side = 0; side < 4; side++)
+                {
+                    var offset = BlockState.StairDirection(side * 2);
+                    int x = center.X + offset.X * distance, z = center.Z + offset.Z * distance;
+                    if (!OnTrail(x - offset.X, z - offset.Z) || OnTrail(x, z) || reserved.Contains((x, z))) continue;
+                    for (int i = 0; i < 5; i++)
+                    {
+                        var post = new BlockPosition(x, center.Y + (i % 2 == 1 ? (i + 1) / 2 : -i / 2), z);
+                        var floor = post + new BlockPosition(0, -1, 0);
+                        var at = post + new BlockPosition(0, 1, 0);
+                        if (!world.Contains(floor) || !world.Contains(at) || world.GetBlock(post) != B.Air ||
+                            world.GetBlock(at) != B.Air || ServiceTown(at) == null ||
+                            spacing > 0 && Covered(at, clearance: spacing)) continue;
+                        var ground = world.GetBlock(floor);
+                        bool wet = ground == B.Brine || ground == B.Freshwater;
+                        if (!wet && ground != B.WorkPlank && !BlockState.CanSurface(ground) &&
+                            ground != B.Claybed && ground != B.RiverSilt) continue;
+                        if (!wet && BlockState.Surface(world.GetBlockState(floor)) != PathSurface.None ||
+                            !Reaches(target, at, LightSources.Lantern) || !PreservesShade(at, LightSources.Lantern)) continue;
+                        if (wet) world.SetBlock(floor, B.WorkPlank);
+                        world.SetBlock(post, B.LanternPost, true, ((side + 2) % 4) * 2);
+                        world.SetBlock(at, B.Lantern, true, initial);
+                        Register(at, LightSources.Lantern);
+                        added.Add((at, wet ? ground : B.Air));
+                        reserved.Add((at.X, at.Z));
+                        return true;
+                    }
+                }
                 return false;
             }
         }

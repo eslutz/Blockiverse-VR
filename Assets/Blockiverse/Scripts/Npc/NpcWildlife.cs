@@ -3,6 +3,7 @@ using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Survival.GardenCatalog;
 
 namespace Blockiverse.Npc
 {
@@ -130,6 +131,7 @@ namespace Blockiverse.Npc
                 if (a.kind == NpcKind.Chimehorn)
                 {
                     a.facing = (byte)Facing(a.Feet, other.Feet);
+                    a.idleUntil = 0; // A threat interrupts the rest timer.
                     // Ring once per sighting. Stay turned toward a lingering threat
                     // without repeating the audio cue every time the AI wakes.
                     a.action = a.action is NpcAction.Warn or NpcAction.Watch ? NpcAction.Watch : NpcAction.Warn;
@@ -160,18 +162,16 @@ namespace Blockiverse.Npc
                 a.idleUntil = now + 24;
                 return;
             }
-            if (now < a.idleUntil) return;
+            if (now < a.idleUntil && !(a.action == NpcAction.Rest && WorldConstants.IsDay(phase))) return;
             // Nocturnal danger takes precedence over bedding down. In
             // particular a Chimehorn is a useful lookout after sundown.
-            if (Forage(a)) return;
-            if (WorldConstants.IsNight(phase))
+            if (WorldConstants.IsNight(phase) && a.kind != NpcKind.GloamSnail)
             {
-                if (a.kind == NpcKind.Tuftback && !a.following && SeekBedding(a)) return;
-                if (a.kind == NpcKind.Sailbill && !a.following && a.Feet != a.Home &&
-                    Move(a, a.Home, NpcAction.Walk, 16)) return;
+                if (!a.following && SeekBedding(a)) return;
                 a.action = NpcAction.Rest;
                 return;
             }
+            if (Forage(a)) return;
             if (a.kind == NpcKind.Siftfoot && Minerals(a.Feet, out var seam))
             {
                 a.action = NpcAction.Dig;
@@ -200,18 +200,24 @@ namespace Blockiverse.Npc
         // before this routine, even during a rest.
         bool SeekBedding(NpcActor a)
         {
-            if (BeddingSite(a.Feet))
+            // Shorebirds return to a safe dry nest after paddling away from
+            // a threat. Only displace the nest when the site has become unsafe.
+            if (a.kind == NpcKind.Sailbill && a.Feet != a.Home && !occupied.Contains(a.Home) &&
+                BedCost(a.Home, a.kind) <= 20 && Move(a, a.Home, NpcAction.Walk, 16)) return true;
+            int here = BedCost(a.Feet, a.kind);
+            if (here <= 8 || a.action == NpcAction.Rest && here <= 20)
             {
                 a.intent = default;
-                a.idleUntil = now + 32;
+                a.idleUntil = now + 64;
                 return false;
             }
-            // A grazing intent is only reusable if it also meets the rest rules.
+            // Retain a destination through the approach, but check the support
+            // and illumination again after edits or a newly lit path lantern.
             var goal = a.intent;
-            if (goal == default || a.memoryUntil <= now || occupied.Contains(goal) || !BeddingSite(goal))
+            if (goal == default || a.memoryUntil <= now || occupied.Contains(goal) || BedCost(goal, a.kind) >= here)
             {
                 goal = default;
-                int best = int.MaxValue;
+                int best = here;
                 for (int i = 0; i < 12; ++i)
                 {
                     uint roll = Roll(9640 + i, a.id);
@@ -219,8 +225,10 @@ namespace Blockiverse.Npc
                     var p = Offset(a.Feet, dx, 0, dz);
                     int distance = dx * dx + dz * dz;
                     if (distance == 0 || distance >= best || Distance2(p, a.Home) > (a.pasture ? 16 : 36) ||
-                        occupied.Contains(p) || NearAny(p, 1) || !BeddingSite(p)) continue;
-                    best = distance;
+                        occupied.Contains(p) || NearAny(p, 1)) continue;
+                    int cost = BedCost(p, a.kind);
+                    if (cost == int.MaxValue || cost + distance >= best) continue;
+                    best = cost + distance;
                     goal = p;
                 }
                 a.memoryUntil = now + 120;
@@ -233,10 +241,32 @@ namespace Blockiverse.Npc
             return false;
         }
 
-        bool BeddingSite(BlockPosition p)
+        int BedCost(BlockPosition p, NpcKind kind)
         {
-            if (!nav.Passable(p, NpcMotion.Walk) ||
-                world.GetBlock(Offset(p, 0, -1, 0)) != BlockRegistry.MeadowTurf) return false;
+            var floor = Up(p, -1);
+            var block = At(world, floor);
+            if (!BlockState.CanSurface(block) || !nav.Passable(p, NpcMotion.Walk) || !QuietSite(p))
+                return int.MaxValue;
+            int penalty = kind switch
+            {
+                NpcKind.Sailbill when block == BlockRegistry.RiverSilt || block == BlockRegistry.PaleSand => 0,
+                NpcKind.IroncrestIbex when block == BlockRegistry.Graystone => 0,
+                NpcKind.Frostpad when block == BlockRegistry.SnowcapTurf || block == BlockRegistry.Snowpack => 0,
+                _ => block == BlockRegistry.MeadowTurf ? 0 : 4
+            };
+            bool cover = SolidBelow(Up(p, 3)) || SolidBelow(Up(p, 4)) || SolidBelow(Up(p, 5));
+            // Evaluate fixed illumination without the observer's passing
+            // handheld light. A visitor should wake a head, not displace a herd.
+            return penalty + (cover ? 0 : 6) + 4 * environment.LightAt(p);
+        }
+
+        bool QuietSite(BlockPosition p)
+        {
+            var floor = Up(p, -1);
+            var block = At(world, floor);
+            if (sites.OnTrail(p.X, p.Z) || BlockState.IsStair(block) ||
+                BlockState.CanSurface(block) && BlockState.Surface(world.GetBlockState(floor)) != PathSurface.None ||
+                block == BlockRegistry.Campfire || LightSources.IsFixture(block)) return false;
             for (int dx = -1; dx <= 1; dx++)
             for (int dz = -1; dz <= 1; dz++)
             {
@@ -244,7 +274,8 @@ namespace Blockiverse.Npc
                 if (!world.Contains(q)) return false;
                 var id = world.GetBlock(q);
                 if (Furniture.IsDoor(id) || id == BlockRegistry.Campfire || LightSources.IsFixture(id) ||
-                    BlockState.IsStair(id)) return false;
+                    BlockState.IsStair(id) || BlockRegistry.Default.TryGet(id, out var b) && b.Category == BlockCategory.Station ||
+                    LightSources.IsFixture(At(world, Up(q))) || LightSources.IsFixture(At(world, Up(q, 2)))) return false;
             }
             return true;
         }

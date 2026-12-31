@@ -20,6 +20,10 @@ namespace Blockiverse.UI
             "bv-difficulty",
             "bv-world-preset",
             "bv-texture-set",
+            "bv-biome",
+            "bv-time",
+            "bv-needs",
+            "bv-story",
         };
 
         static readonly Action<NewWorldConfig, bool>[] CycleActions =
@@ -28,6 +32,10 @@ namespace Blockiverse.UI
             (config, forward) => config.CycleDifficulty(forward),
             (config, forward) => config.CycleWorldPreset(forward),
             (config, forward) => config.CycleTextureSet(forward),
+            (config, forward) => config.CycleBiome(forward),
+            (config, forward) => config.CycleTime(forward),
+            (config, forward) => config.ToggleNeeds(),
+            (config, forward) => config.ToggleStory(),
         };
 
         static readonly Func<NewWorldConfig, string>[] ValueGetters =
@@ -36,6 +44,10 @@ namespace Blockiverse.UI
             config => config.Difficulty,
             config => config.WorldPreset,
             config => config.TextureSet,
+            config => config.Biome.ToString().ToLowerInvariant(),
+            config => config.Time.ToString().ToLowerInvariant(),
+            config => config.HungerAndThirstEnabled ? "on" : "off",
+            config => config.StoryEnabled ? "on" : "off",
         };
 
         // Canonical option ids are lowercase snake_case, so prefix + id is exactly what
@@ -220,6 +232,7 @@ namespace Blockiverse.UI
                 return;
 
             CycleActions[selectorIndex](config, forward);
+            UpdateRows();
             RefreshSelectorValueLabel(selectorIndex);
         }
 
@@ -282,8 +295,23 @@ namespace Blockiverse.UI
             RefreshAllSelectorValueLabels();
         }
 
+        void UpdateRows()
+        {
+            if (config == null || advanced == null) return;
+            Show("bv-row-biome", config.WorldPreset != WorldPresetIds.FlatBuilder);
+            Show("bv-row-needs", !config.IsCreativeMode);
+            Show("bv-row-story", !config.IsCreativeMode);
+            Show("bv-row-difficulty", !config.IsCreativeMode);
+            void Show(string name, bool visible)
+            {
+                var row = advanced.Q<VisualElement>(name);
+                if (row != null) row.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+        }
+
         void RefreshAllSelectorValueLabels()
         {
+            UpdateRows();
             for (int i = 0; i < ValueGetters.Length; i++)
                 RefreshSelectorValueLabel(i);
         }
@@ -295,7 +323,7 @@ namespace Blockiverse.UI
 
             Label label = valueLabels[selectorIndex];
             if (label != null)
-                label.text = selectorIndex == ValueGetters.Length - 1 ? config.TextureName :
+                label.text = selectorIndex == 3 ? config.TextureName :
                     UiText.Get(CanonicalValueKeyPrefix + ValueGetters[selectorIndex](config));
         }
 

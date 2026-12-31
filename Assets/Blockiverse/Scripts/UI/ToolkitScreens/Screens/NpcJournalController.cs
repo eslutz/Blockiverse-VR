@@ -90,6 +90,7 @@ namespace Blockiverse.UI
         readonly UiRowBuilder rows = new();
         readonly List<(Button, EventCallback<ClickEvent>)> events = new();
         readonly NpcProfile unknown = new();
+        bool StoryEnabled => world == null || world.World?.CreationOptions.StoryEnabled != false;
         NpcProfile Record => sync?.Journal ?? unknown;
         public override string ScreenId => MenuActions.PeopleScreen;
 
@@ -526,12 +527,13 @@ namespace Blockiverse.UI
                 return;
             }
 #endif
+            if (!StoryEnabled && page == Page.Tasks) page = Page.People;
             Choice(tabs, "People", () => SwitchTab(Page.People, (int)NpcCatalog.Residents[0]), page == Page.People);
             Choice(tabs, "Wildlife", () => SwitchTab(Page.Wildlife, (int)NpcKind.Tuftback), page == Page.Wildlife);
-            Choice(tabs, "Tasks", () => SwitchTab(Page.Tasks), page == Page.Tasks);
+            if (StoryEnabled) Choice(tabs, "Tasks", () => SwitchTab(Page.Tasks), page == Page.Tasks);
             Choice(tabs, "Guide", () => SwitchTab(Page.Guide), page == Page.Guide);
-            int tab = page switch { Page.People => 0, Page.Wildlife => 1, Page.Tasks => 2, _ => 3 };
-            tabs.SetValueWithoutNotify(new ToggleButtonGroupState(1UL << tab, 4));
+            int tab = page switch { Page.People => 0, Page.Wildlife => 1, Page.Tasks => 2, _ => StoryEnabled ? 3 : 2 };
+            tabs.SetValueWithoutNotify(new ToggleButtonGroupState(1UL << tab, StoryEnabled ? 4 : 3));
             portrait.image = null;
             portrait.style.display = DisplayStyle.None;
             reply.text = line ?? string.Empty;
@@ -675,8 +677,10 @@ namespace Blockiverse.UI
         void People()
         {
             if (!((NpcKind)index).Named() && !((NpcKind)index).Worker()) index = (int)NpcCatalog.Residents[0];
+            if (!StoryEnabled && !((NpcKind)index).Worker()) index = (int)NpcKind.Lamptender;
             foreach (var person in NpcCatalog.Residents)
             {
+                if (!StoryEnabled) break;
                 int k = (int)person;
                 var bio = guide.people[person.ProfileIndex()];
                 Choice(list, Record.Knows(person) ? bio.name : bio.role,
@@ -699,7 +703,7 @@ namespace Blockiverse.UI
                 {
                     NpcKind.Caretaker => "Look for straw hats and baskets between the village gardens. Caretakers check the planting beds by day and head for the houses at night.",
                     NpcKind.Artisan => "The aprons and rolled sleeves at Glassway belong to the artisans. They move between workbenches and stalls until it’s time to close.",
-                    NpcKind.Salvager => "The crew with the expedition packs watches the ruined yard for Iri. If Kate asks after them, look near the broken chimney.",
+                    NpcKind.Salvager when StoryEnabled => "The crew with the expedition packs watches the ruined yard for Iri. If Kate asks after them, look near the broken chimney.",
                     _ => worker.Description
                 };
                 body.text += "\n\nThese neighbors go about their work. They don’t offer conversations or trades.";
@@ -830,7 +834,7 @@ namespace Blockiverse.UI
                         for (int i = 0; i < NpcSimulation.LightPathCount; i++)
                         {
                             var marker = NpcQuestMarkers.Marker(center, quest, i);
-                            text += "\nLight " + (i + 1) + "  ·  " + (NpcQuestMarkers.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1, sync?.VisibleBeds) ? "Lit" :
+                            text += "\nLight " + (i + 1) + "  ·  " + (NpcQuestMarkers.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1) ? "Lit" :
                                 Direction(marker));
                         }
                     }

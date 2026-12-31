@@ -100,6 +100,8 @@ namespace Blockiverse.Gameplay
         LightningBoltView boltView;
         BlockiverseWeatherVolume weatherVolume;
         BlockiverseLocalAtmosphere atmosphere;
+        readonly List<BlockPosition> smokeSources = new(HearthSmokeVolume.MaxSources);
+        readonly HearthSmokeVolume smoke = new();
         readonly CascadeFeedback cascades = new();
         readonly List<PendingThunder> pendingThunder = new(MaxPendingThunder);
         static readonly Unity.Profiling.ProfilerMarker StrikeMarker = new("Blockiverse.Weather.LightningStrike");
@@ -433,6 +435,7 @@ namespace Blockiverse.Gameplay
 
         void UpdateLocalAtmosphere()
         {
+            smokeSources.Clear();
             Vector3? fire = null;
             Vector3? torch = null;
             Vector3? molten = null;
@@ -440,7 +443,7 @@ namespace Blockiverse.Gameplay
             if (!exposure.IsSubmerged && worldManager.Presentation is BlockiverseWorldPresentation presentation &&
                 presentation.Lights != null)
             {
-                presentation.Lights.FindHeatSources(viewer.position, out fire, out torch, out molten);
+                presentation.Lights.FindHeatSources(viewer.position, out fire, out torch, out molten, HasVisuals ? smokeSources : null);
                 movingWick = presentation.Lights.MovingWick;
             }
 
@@ -469,9 +472,11 @@ namespace Blockiverse.Gameplay
                     steam = molten;
             }
 
+            if (HasVisuals && (smokeSources.Count != 0 || smoke.Count != 0))
+                smoke.Step(activeWorld, worldManager.SkyLight, smokeSources);
             bool spray = !reduced && cascades.Impacts.Any;
             if (!HasVisuals || vfxCuePlayer.Pool == null || exposure.IsSubmerged ||
-                (!fire.HasValue && !torch.HasValue && movingWick == null && !steam.HasValue && !spray &&
+                (smoke.Count == 0 && !fire.HasValue && !torch.HasValue && movingWick == null && !steam.HasValue && !spray &&
                     (temperature == ThermalEffect.None || reduced) &&
                     (atmosphere == null || !atmosphere.Quenching || reduced)))
             {
@@ -485,6 +490,8 @@ namespace Blockiverse.Gameplay
                 local.CloudCoverage * exposure.OutdoorVolume, reduced, steam, movingWick,
                 torch.HasValue && activeWorld.GetBlock(HeadCell(torch.Value)) == BlockRegistry.SparkFlare,
                 cascades.Impacts, worldManager.SkyLight, lightingCycle != null ? lightingCycle.Medium : null);
+            bool enclosedFlame = fire.HasValue && activeWorld.GetBlock(HeadCell(fire.Value)) == BlockRegistry.Fireplace;
+            atmosphere.RenderSmoke(smoke, vfxCuePlayer.Pool.ParticleMaterial, enclosedFlame);
         }
 
         // The simulation already converts an Emberflow source to Black Basalt.
@@ -492,6 +499,10 @@ namespace Blockiverse.Gameplay
         // event handler does no work for ordinary edits or unloaded worlds.
         void OnBlockChanged(BlockChange change)
         {
+            if (change.NewBlock != change.PreviousBlock ||
+                change.NewBlock == BlockRegistry.Fireplace &&
+                FireplaceFuel.Lit(change.PreviousState) != FireplaceFuel.Lit(change.NewState))
+                smoke.Invalidate();
             if (change.PreviousBlock != BlockRegistry.Emberflow || change.NewBlock != BlockRegistry.BlackBasalt ||
                 viewer == null || activeWorld == null || worldManager == null || worldManager.World != activeWorld ||
                 !BlockiverseRuntimeState.WorldRunning ||
@@ -685,6 +696,7 @@ namespace Blockiverse.Gameplay
 
         void StopLoops()
         {
+            smoke.Clear();
             paused = false;
             cascades.Stop(audioCuePlayer);
             if (weatherVolume != null)

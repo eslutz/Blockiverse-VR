@@ -26,7 +26,7 @@ namespace Blockiverse.Survival
             CraftingStation.BellowsForge => "Bellows Forge",
             CraftingStation.PrepBoard => "Prep Board",
             CraftingStation.MendBench => "Mend Bench",
-            CraftingStation.Campfire => "Campfire",
+            CraftingStation.Campfire => "Campfire or lit Fireplace",
             _ => "Unknown Station",
         };
     }

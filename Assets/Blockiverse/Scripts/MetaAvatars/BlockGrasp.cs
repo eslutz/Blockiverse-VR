@@ -121,9 +121,9 @@ namespace Blockiverse.MetaAvatars
                 var target = root.TransformDirection(direction * mirror);
                 joint.rotation = Quaternion.FromToRotation(axis, target) * joint.rotation;
             }
-            Oppose(Bone.ThumbMeta, new Vector3(.60f, -.72f, .35f));
-            Oppose(Bone.ThumbProximal, new Vector3(.77f, -.60f, -.22f));
-            Oppose(Bone.ThumbDistal, new Vector3(.60f, -.30f, -.74f));
+            Oppose(Bone.ThumbMeta, new Vector3(.49f, -.39f, .78f));
+            Oppose(Bone.ThumbProximal, new Vector3(.91f, -.39f, -.08f));
+            Oppose(Bone.ThumbDistal, new Vector3(.70f, -.27f, -.66f));
             Curl(Bone.IndexProximal, 39, 51, 37);
             Curl(Bone.MiddleProximal, 38, 54, 44);
             Curl(Bone.RingProximal, 43, 54, 40);

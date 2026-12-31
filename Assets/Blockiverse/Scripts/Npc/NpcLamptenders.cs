@@ -17,7 +17,8 @@ namespace Blockiverse.Npc
             // Before the evening rounds end, cover the interval to the next
             // dawn. Count actual burn ticks including the difficulty setting.
             return phase >= .45f && LanternFuel.RemainingTicks(fuel, world.Difficulty, world.DayTicks)
-                <= (1.05f - phase) * world.DayTicks;
+                <= (phase < SimulationTime.Dusk ? SimulationTime.NightTicks :
+                        (1.05f - phase) * 2 * SimulationTime.NightTicks);
         }
 
         // Ownership is a deterministic partition of the town squares and their

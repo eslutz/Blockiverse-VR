@@ -1082,6 +1082,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ushort port = NextPort();
             var testConfig = CreateTestNetworkConfig(port);
 
+            persistence.NewWorldOptions = new WorldCreationOptions(StartingBiome.Wetland, StartingTime.Sunset, false, false);
+
             // Model a lobby that has been open longer than one save interval.
             var stamp = typeof(MultiplayerWorldPersistence).GetField("lastAutoSaveTime",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
@@ -1101,7 +1103,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(worldManager.World.Bounds.Depth, Is.EqualTo(384));
             Assert.That(worldManager.World.Seed, Is.EqualTo(6401));
             Assert.That(worldManager.GameMode, Is.EqualTo(WorldGameMode.Survival));
-            Assert.That(survivalSync.LocalInventory.GetSlot(0).IsEmpty, Is.True);
+            Assert.That(survivalSync.LocalInventory.GetSlot(0), Is.EqualTo(ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade)));
+            Assert.That(survivalSync.LocalInventory.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.Glowwick, 1)));
+            Assert.That(survivalSync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.Zero);
+            Assert.That(worldManager.World.StarterRecipients, Does.Contain("local_player"));
+            Assert.That(worldManager.World.CreationOptions.Packed, Is.EqualTo(persistence.NewWorldOptions.Packed));
             Assert.That(survivalSync.SharedCrateInventory.GetSlot(0).IsEmpty, Is.True);
             Assert.That(survivalSync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
 
@@ -3672,6 +3678,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(clientSurvivalSync.HandSlot(true), Is.EqualTo(1));
                 Assert.That(clientSurvivalSync.HandSlot(false), Is.Zero);
                 Assert.That(clientSurvivalSync.LocalInventory.CountOf(ItemId.BerryCluster), Is.EqualTo(2));
+                Assert.That(clientSurvivalSync.LocalInventory.CountOf(ItemId.ReedwoodSpade), Is.Zero);
+                Assert.That(clientSurvivalSync.LocalInventory.CountOf(ItemId.Glowwick), Is.Zero);
                 Assert.That(
                     hostSurvivalSync.GetInventory(reconnectedClientId).GetSlot(0),
                     Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 7)));

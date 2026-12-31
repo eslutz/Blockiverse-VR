@@ -87,11 +87,12 @@ namespace Blockiverse.Tests.EditMode
 
                 Visit("ground", 0);
                 Visit("post-low", 1);
+                Visit("hook", 1, post: true);
                 Visit("post-high", 2);
                 Visit("wall-high", 2, wall: true);
                 Visit("hanging", 1, hanging: true);
 
-                void Visit(string name, byte height, bool wall = false, bool hanging = false)
+                void Visit(string name, byte height, bool wall = false, bool hanging = false, bool post = false)
                 {
                     var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
                     var cell = new BlockPosition(Feet.X, Feet.Y + height, Feet.Z + 1);
@@ -103,7 +104,9 @@ namespace Blockiverse.Tests.EditMode
                             for (int y = 2; y <= 6; ++y)
                                 world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone, false);
                     }
-                    if (hanging)
+                    if (post)
+                        world.SetBlock(cell + new BlockPosition(0, -1, 0), BlockRegistry.LanternPost, false, 4);
+                    else if (hanging)
                         world.SetBlock(cell + new BlockPosition(0, 1, 0), BlockRegistry.Graystone, false);
                     else if (!wall)
                         for (int y = Feet.Y; y < cell.Y; ++y)
@@ -113,7 +116,7 @@ namespace Blockiverse.Tests.EditMode
                     world.SetBlock(cell, lantern, false, LightSources.Generated | LanternFuel.StarterState);
                     var support = LightSources.Support(world, registry, cell);
                     Assert.That(support, Is.EqualTo(wall ? new BlockPosition(0, 0, 1) :
-                        hanging ? new BlockPosition(0, 1, 0) : default));
+                        hanging ? new BlockPosition(0, 1, 0) : post ? new BlockPosition(0, -1, 0) : default));
                     var skyMap = new VoxelSkyLightMap(world, registry);
                     var emitters = new VoxelEmitterIndex(world, registry);
                     var data = ChunkMeshBuilder.Build(world, registry, default, out _, out _, skyMap, emitters);

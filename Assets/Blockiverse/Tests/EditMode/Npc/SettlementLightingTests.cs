@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Blockiverse.Gameplay;
 using Blockiverse.Npc;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
@@ -14,6 +15,34 @@ namespace Blockiverse.Tests.EditMode
     public sealed class SettlementLightingTests : INpcEnvironment
     {
         public int LightAt(BlockPosition p) => 15;
+
+        [Test]
+        public void GeneratedKitchensVentOutsideAndSealTheRoofAgainstRain()
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            var world = preset.GenerateNewWorld();
+            var fires = new List<BlockPosition>();
+            var caps = new List<BlockPosition>();
+            var sky = new VoxelSkyLightMap(world, B.Default);
+            foreach (var job in new[] { SettlementFurnishings.LodgeFire, SettlementFurnishings.Oven, SettlementFurnishings.Hearth })
+            {
+                Assert.That(job.Locate(preset.Sites, out var p), Is.True);
+                Assert.That(world.GetBlock(p), Is.EqualTo(B.Fireplace));
+                Assert.That(FireplaceFuel.Lit(world.GetBlockState(p)), Is.True);
+                Assert.That(world.HasBlockChange(p), Is.True, "The new station must replay for a late joiner.");
+                fires.Add(p);
+                int top = StructureService.FindSurfaceY(world, p.X, p.Z);
+                caps.Add(new BlockPosition(p.X, top + 1, p.Z));
+                Assert.That(sky.StopsPrecipitation(p.X + .5f, p.Y + .5f, p.Z + .5f), Is.True);
+                Assert.That(sky.StopsPrecipitation(p.X + .5f, top + 1.5f, p.Z + .5f), Is.False);
+            }
+            var smoke = new HearthSmokeVolume();
+            for (int i = 0; i < 170; i++) smoke.Step(world, sky, fires);
+            Assert.That(Enumerable.Range(0, smoke.OutletCount).Select(smoke.Outlet), Is.EquivalentTo(caps));
+            for (int i = 0; i < smoke.Count; i++)
+                Assert.That(caps, Does.Contain(smoke.Cell(i)), "An enclosed floor should never receive smoke through the flue.");
+        }
 
         [TestCase(192, 6401)]
         [TestCase(256, 2718)]
@@ -39,6 +68,13 @@ namespace Blockiverse.Tests.EditMode
                     Is.EqualTo(BlockHarvestFailureReason.KeeperFixture));
                 sources.Add((p, LightSources.Lumen));
             }
+            foreach (var fire in new[] { SettlementFurnishings.LodgeFire, SettlementFurnishings.Oven, SettlementFurnishings.Hearth })
+            {
+                Assert.That(fire.Locate(sites, out var at), Is.True, fire.Site);
+                Assert.That(world.GetBlock(at), Is.EqualTo(B.Fireplace));
+                // Safe paths must not depend on the cooking fires staying lit.
+                world.SetBlock(at, B.Fireplace, true, FireplaceFuel.EmptyState);
+            }
             var lamps = world.Lanterns();
             while (lamps.MoveNext())
             {
@@ -47,12 +83,15 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(LanternFuel.IsLow(state), Is.False);
                 sources.Add((lamps.Current, LightSources.Lantern));
             }
-            foreach (var floor in sites.StakeFloors)
+            foreach (var (cell, light) in sources)
             {
-                var p = Offset(floor, 0, 1, 0);
-                Assert.That(world.GetBlock(p), Is.EqualTo(B.Air));
-                Assert.That(sites.ServiceTown(p), Is.Not.Null);
-                sources.Add((p, LightSources.Stake));
+                if (light.Level != LightSources.Lantern.Level) continue;
+                var post = Offset(cell, 0, -1, 0);
+                if (world.GetBlock(post) != B.LanternPost) continue;
+                var lane = post + BlockState.StairDirection(world.GetBlockState(post));
+                Assert.That(sites.OnTrail(lane.X, lane.Z), Is.True);
+                Assert.That(sites.OnTrail(post.X, post.Z), Is.False);
+                Assert.That(sites.ServiceTown(cell), Is.Not.Null);
             }
 
             var route = sites.Trails.SelectMany(path => path).Where(p => sites.ServiceTown(p) != null);
@@ -137,6 +176,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(initial, Is.Positive);
             var lamp = Offset(tender.Feet, 1, height, 0);
             Assert.That(world.GetBlock(lamp), Is.EqualTo(B.Air));
+            if (height == 1) world.SetBlock(Offset(lamp, 0, -1, 0), B.LanternPost, true, 6);
             world.SetBlock(lamp, B.Lantern, true, LanternFuel.Capacity);
             var visitors = new[] { new NpcPlayer("observer", Offset(tender.Feet, 2, 0, 1), new Inventory()) };
             long started = -1;

@@ -90,6 +90,13 @@ namespace Blockiverse.Gameplay
             Vector3 view = head.WorldToViewportPoint(hit.point);
             if (view.z < head.nearClipPlane || view.x < 0f || view.x > 1f || view.y < 0f || view.y > 1f)
                 return false;
+            // Horizontal scaling changes the launch angle, but the vertical
+            // velocity (and therefore the height limit) stays unchanged.
+            float up = Mathf.Clamp(ray.velocity * ray.rayOriginTransform.forward.y, 0f, 8.5f);
+            float rise = up * up / (2f * 12f);
+            float floor = body.transform.TransformPoint(body.center).y - body.height * .5f;
+            if (hit.point.y > ray.rayOriginTransform.position.y + rise + .01f || hit.point.y < floor - 16f)
+                return false;
             return !Physics.Linecast(head.transform.position, hit.point + hit.normal * .01f,
                 BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore) &&
                 TryLanding(body, hit, out landing);

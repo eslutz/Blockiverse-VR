@@ -173,6 +173,7 @@ namespace Blockiverse.Tests.EditMode
                 bool leaves = definition.Id == BlockRegistry.Leafmoss;
                 bool inset = definition.Id == BlockRegistry.ReedBasket || definition.Id == BlockRegistry.PondBasket ||
                     definition.Id == BlockRegistry.PantryJar || definition.Id == BlockRegistry.LumenLamp ||
+                    definition.Id == BlockRegistry.LanternPost || definition.Id == BlockRegistry.Fireplace ||
                     definition.Id == BlockRegistry.BuildTable || definition.Id == BlockRegistry.ToolRack ||
                     definition.Id == BlockRegistry.BellowsForge || definition.Id == BlockRegistry.PrepBoard ||
                     definition.Id == BlockRegistry.MendBench || BlockState.IsStair(definition.Id);

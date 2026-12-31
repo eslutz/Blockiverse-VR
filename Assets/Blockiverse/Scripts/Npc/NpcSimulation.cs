@@ -12,8 +12,8 @@ namespace Blockiverse.Npc
     public struct NpcDecisionSample
     {
         public int Decisions, LateTicks, DeferredPaths, BlockedPaths, FailedPaths, QueuedPaths;
-        public int IdleWorkers, Batches, Handoffs;
-        public int LocalSearches, LocalNodes;
+        public int IdleWorkers, Batches, Handoffs, UnassignedJobs;
+        public int LocalSearches, LocalNodes, HostileReversals, ProlongedIdle, BlockedResidents, ActiveJobs;
     }
 
     // Owned exclusively by a host, including solo play. The caller supplies fresh
@@ -41,6 +41,8 @@ namespace Blockiverse.Npc
         NpcActor firstDeferred;
         NpcDecisionSample sample;
         public NpcDecisionSample LastDecision => sample;
+        // Optional per-decision trace for reproducing a daylight escape or a missed strike.
+        public event Action<int, BlockPosition, int, BlockPosition, bool, NpcAction, int, int> EncounterTrace;
         long now, nextSpawn, nextUpdate;
         float phase;
         bool populated;
@@ -70,7 +72,7 @@ namespace Blockiverse.Npc
             this.spawn = spawn;
             nav = new NpcNavigation(world, blocks ?? throw new ArgumentNullException(nameof(blocks)));
             residentNav = new NpcNavigation(world, blocks) { CanOpenEntrance = CanOpenEntrance };
-            biomes = new SurvivalBiomeResolver(world.Seed, world.Bounds.Height);
+            biomes = new SurvivalBiomeResolver(world.Seed, world.Bounds.Height, spawn, world.CreationOptions.Biome);
             lightProbe = LightAt;
             camp = Site(WorldSites.Shelter, spawn);
             village = Site(WorldSites.Village, camp);
@@ -86,6 +88,9 @@ namespace Blockiverse.Npc
             if (save == null) return;
             if (!save.IsValid(world.Bounds)) throw new ArgumentException("Invalid NPC snapshot.", nameof(save));
             EverlightPerPlayer = save.everlightPerPlayer;
+            foreach (var door in save.pendingDoors)
+                if (sites.IsPublicEntrance(door.Position) && OpenPair(door.Position))
+                    thresholds.Add(door.Position, door.due);
             foreach (var plot in save.gardens) Insert(plot.Copy());
             nextId = save.nextId;
             day = save.day;
@@ -94,6 +99,7 @@ namespace Blockiverse.Npc
             populated = save.populated;
             foreach (var saved in save.actors)
             {
+                if (!world.CreationOptions.StoryEnabled && saved.kind.Named()) continue;
                 var a = saved.Copy();
                 InitializeWork(a);
                 if (a.furniture == 0 || a.action is not (NpcAction.Sleep or NpcAction.Sit) ||
@@ -151,6 +157,7 @@ namespace Blockiverse.Npc
             var save = new NpcSave
             {
                 gardens = ExportBeds(), everlightPerPlayer = EverlightPerPlayer,
+                pendingDoors = PendingDoors(),
                 actors = new NpcActor[actors.Count], players = new NpcProfile[profiles.Count],
                 nextId = nextId, day = day, phase = phase, nextSpawn = nextSpawn, populated = populated
             };
@@ -343,6 +350,7 @@ namespace Blockiverse.Npc
                 }
             }
 
+            CloseUnusedEntrances();
             roads?.BeginRoadTick(now, occupied);
             if (now >= nextSpawn)
             {
@@ -368,7 +376,15 @@ namespace Blockiverse.Npc
                     continue;
                 }
                 sample.Decisions++;
+                int before = sample.LocalNodes;
                 Hunt(a);
+                if (EncounterTrace != null)
+                {
+                    bool eligible = FindPlayer(a.target, out var target) && Vulnerable(a, target) &&
+                        LightAt(target.Feet) <= NpcCatalog.Dark && CanSeeTarget(a, target);
+                    EncounterTrace(a.id, a.Feet, LightAt(a.Feet), a.refuge, eligible,
+                        a.action, sample.LocalNodes - before, a.reversals);
+                }
             }
             // Rotate only after a saturated tick. Remember the actor rather
             // than an index because spawns and removals can change the order.
@@ -426,6 +442,14 @@ namespace Blockiverse.Npc
                 else
                 {
                     Routine(a, near);
+                    if (a.action is NpcAction.Work or NpcAction.Sweep or NpcAction.Fish) sample.ActiveJobs++;
+                    else if (now - a.lastMoved > 30 * SimulationTime.TicksPerSecond &&
+                             a.action is NpcAction.Idle or NpcAction.Watch or NpcAction.Guard)
+                    {
+                        if (a.stuck > 0 || a.workbench?.WorkerBlocker == DutyReason.RouteBlocked) sample.BlockedResidents++;
+                        else if (a.workbench?.WorkerBlocker != null) sample.UnassignedJobs++;
+                        else sample.ProlongedIdle++;
+                    }
                     // Talk, flight or a meal can supersede the workshop entirely.
                     if (refueling && (a.action != NpcAction.Work || a.activityPlayer != null ||
                         a.Feet != a.workbench.ServiceStand)) StopRefueling(a);
@@ -499,20 +523,21 @@ namespace Blockiverse.Npc
 
         void Populate()
         {
-            foreach (var p in sites.StakeFloors)
-                Insert(new GardenPlot { x = p.X, y = p.Y, z = p.Z, kind = GardenKind.WaterproofStakeLamp, stage = GardenCatalog.Mature });
             WildGardens();
             if (!sites.TryFind(WorldSites.Shelter, out _)) return;
-            Add(NpcKind.Nell, camp);
-            Add(NpcKind.Bram, Offset(market, -10, 0, 10));
-            Add(NpcKind.Iri, Offset(yard, -2, 0, 1));
-            Add(NpcKind.Della, Offset(village, 4, 0, 0));
-            Add(NpcKind.Clara, Offset(market, 10, 0, -9));
-            Add(NpcKind.Kate, Offset(market, 0, 0, 4));
-            Add(NpcKind.Mara, Offset(inn, 1, 0, 3));
-            Add(NpcKind.Owen, Offset(inn, -1, 0, 5));
-            Add(NpcKind.Tess, landing);
-            Add(NpcKind.Ben, harbour ? Offset(landing, 2, 0, -1) : dock);
+            if (world.CreationOptions.StoryEnabled)
+            {
+                Add(NpcKind.Nell, camp);
+                Add(NpcKind.Bram, Offset(market, -10, 0, 10));
+                Add(NpcKind.Iri, Offset(yard, -2, 0, 1));
+                Add(NpcKind.Della, Offset(village, 4, 0, 0));
+                Add(NpcKind.Clara, Offset(market, 10, 0, -9));
+                Add(NpcKind.Kate, Offset(market, 0, 0, 4));
+                Add(NpcKind.Mara, Offset(inn, 1, 0, 3));
+                Add(NpcKind.Owen, Offset(inn, -1, 0, 5));
+                Add(NpcKind.Tess, landing);
+                Add(NpcKind.Ben, harbour ? Offset(landing, 2, 0, -1) : dock);
+            }
             // The first Lamptender serves Wickkeeper Camp. The landing, dock and kiln have their own
             // duties so the main street is never populated by a row of clones.
             Add(NpcKind.Lamptender, Offset(camp, 3, 0, -3));
@@ -540,7 +565,6 @@ namespace Blockiverse.Npc
             light = environment.LightAt(cell);
             if (light < NpcCatalog.MaxLight)
             {
-                light = StakeLight(cell, light);
                 for (int i = 0; i < players.Count; i++)
                 {
                     NpcPlayer p = players[i];
@@ -640,7 +664,8 @@ namespace Blockiverse.Npc
             int budget = !escape ? 84 : waiting && ((a.stuck + a.id) & 3) != 0 ? 18 : 144;
             var walk = a.kind.Named() || a.kind.Worker() ? residentNav : nav;
             bool found = walk.Next(a.Feet, goal, out var next, occupied, escape ? lightProbe : null, budget,
-                escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion());
+                escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion(),
+                a.kind.Hostile() && a.avoidUntil > now ? a.avoidStep : null);
             sample.LocalSearches++;
             sample.LocalNodes += walk.Expanded;
             if (!found)
@@ -705,13 +730,43 @@ namespace Blockiverse.Npc
             }
             // Search never mutates the world. Open both panels through the
             // host only at the threshold and verify the live result before entry.
-            if ((a.kind.Named() || a.kind.Worker()) && world.GetBlock(next) == BlockRegistry.Doorleaf &&
-                (Distance2(a.Feet, next) != 1 || !CanOpenEntrance(next) ||
-                 !OpenEntrance(next) || !nav.Walkable(next)))
+            if (a.kind.Named() || a.kind.Worker())
             {
-                a.action = NpcAction.Watch;
-                a.nextMove = now + duration;
-                return false;
+                long due = now + duration + SimulationTime.TicksPerSecond;
+                if (world.GetBlock(next) == BlockRegistry.Doorleaf)
+                {
+                    bool opened = Distance2(a.Feet, next) == 1 && CanOpenEntrance(next) && OpenEntrance(next);
+                    if (opened && CloseEntrance != null) thresholds[next] = due;
+                    if (!opened || !nav.Walkable(next))
+                    {
+                        a.action = NpcAction.Watch;
+                        a.nextMove = now + duration;
+                        return false;
+                    }
+                }
+                // Followers extend an existing obligation. Passing through a
+                // player-opened door never creates one, including after reload.
+                else if (thresholds.ContainsKey(next)) thresholds[next] = due;
+                if (thresholds.ContainsKey(a.Feet)) thresholds[a.Feet] = due;
+            }
+            // Guard the actual step, including cached paths, direct shade moves and
+            // ordinary pursuit. One reversal can be a legitimate escape from light.
+            if (a.kind.Hostile())
+            {
+                bool back = next == a.lastCell && now - a.lastMoved <= 60;
+                if (back && a.reversals > 0 || next == a.avoidStep && now < a.avoidUntil)
+                {
+                    a.retreat = default;
+                    a.refuge = default;
+                    a.avoidStep = next;
+                    a.avoidUntil = now + 60;
+                    a.action = NpcAction.Cower;
+                    a.nextMove = now + 12;
+                    a.stuck++;
+                    sample.HostileReversals++;
+                    return false;
+                }
+                a.reversals = back ? a.reversals + 1 : 0;
             }
             a.furniture = 0;
             a.lastCell = a.Feet;

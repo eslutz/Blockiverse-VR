@@ -64,6 +64,7 @@ namespace Blockiverse.UI
             route.comparison = mode == "comparison";
             route.integrated = mode == "integrated";
             route.scenarios |= route.integrated;
+            if (mode == "workloads") route.SelectWorkloads();
             route.report.traceGraphics = route.scenarios &&
                 intent.Call<string>("getStringExtra", "blockiverse_review_graphics") == "trace";
             route.report.profileStages |= route.scenarios || route.comparison || route.pace != null;
@@ -79,7 +80,7 @@ namespace Blockiverse.UI
             route.power = activity.Call<AndroidJavaObject>("getSystemService", "power");
         }
         [Serializable]
-        sealed class Receipt
+        class Receipt
         {
             public string run, status, utc, package, version, build, device, unity;
             public bool profileStages, presenceOverridden, traceGraphics;
@@ -452,7 +453,7 @@ namespace Blockiverse.UI
         readonly FrameTiming[] timing = new FrameTiming[1];
         readonly float[] terrainLast = new float[3];
         readonly double[] terrainTotal = new double[3];
-        readonly Receipt report = new();
+        Receipt report = new();
         string receiptPath;
         string FramesPath => Path.ChangeExtension(receiptPath, ".frames.csv");
         AndroidJavaObject power;
@@ -776,9 +777,10 @@ namespace Blockiverse.UI
                 while (probing.MoveNext()) yield return null;
                 yield break;
             }
-            if (scenarios)
+            if (scenarios || report is WorkloadReceipt)
             {
-                var running = RunScenarios(camp, uphill, bank, meadow);
+                var running = report is WorkloadReceipt stress
+                    ? RunWorkloads(camp, stress) : RunScenarios(camp, uphill, bank, meadow);
                 while (running.MoveNext()) yield return null;
                 if (stages != null)
                 {
@@ -1027,7 +1029,7 @@ namespace Blockiverse.UI
             active.gcBytes = Distribution.Read(gc, a);
             active.viewportScale = Distribution.Read(scale, sc);
             active.lowestViewportScale = sc > 0 ? scale[0] : 0;
-            stages?.EndLeg(FramesPath, name, pace != null || scenarios);
+            stages?.EndLeg(FramesPath, name, pace != null || scenarios || report is WorkloadReceipt);
             active.stages = stages?.Finish();
             active.slowestLoop = stages?.Peak;
             active.unityAllocatedBytes = Profiler.GetTotalAllocatedMemoryLong();

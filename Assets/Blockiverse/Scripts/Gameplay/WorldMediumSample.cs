@@ -46,8 +46,8 @@ namespace Blockiverse.Gameplay
             // glint falls off more slowly at night than the diffuse water
             // around it, or both reach the same value and the ring disappears.
             // Cover still removes the reflection in proportion to the sky.
-            var tint = Color.Lerp(BlockiverseWaterView.FogColorFor(family), Color.white, rain ? .38f : .55f);
-            tint.a = rain ? .45f : .62f;
+            var tint = Color.Lerp(BlockiverseWaterView.FogColorFor(family), Color.white, rain ? .47f : .55f);
+            tint.a = rain ? .51f : .62f;
             return Lit(tint, .12f, Mathf.Clamp01(exposure) * Mathf.Pow(ScatteredLight, .6f));
         }
 

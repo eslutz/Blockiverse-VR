@@ -1,5 +1,7 @@
 # Testing
 
+See the [Alpha 56 remediation register](alpha56-remediation.md) for the December 30 changes, evidence and remaining walkthrough.
+
 See [Streamed worlds on Quest](streamed-worlds-alpha.md) for the Alpha 48–52
 save matrix, the current seed 6401 route, multiplayer and resident controls.
 
@@ -12,7 +14,7 @@ See [Grove art and gameplay review](grove-art-review.md) for texture pack
 archives, paired tool views, stereo recording and checks for snow, lights
 and liquids.
 
-Use the [protocol 13 capability table](../architecture/player-capabilities.md)
+Use the [protocol 16 capability table](../architecture/player-capabilities.md)
 for session permissions, control recovery and release verification.
 
 ## C# diagnostics and review receipts
@@ -490,7 +492,7 @@ because Android rejects only a LOWER code, never an equal one.
 
 Match both the application version and the wire protocol on the host and guest.
 A matching `Application.version` alone is insufficient. This revision uses
-protocol 13. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
+protocol 16. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
 
 The scripted entry point is
 `Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`.

@@ -441,26 +441,41 @@
   {
     "category": "icons",
     "id": "bedroll",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "bedroll",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/bedroll.png",
     "sprite_guid": "d5d6e747d5d6e747d5d6e747d5d6e747",
     "validation": "file verified",
-    "output_sha256": "b9e8c8e815ca2ab644372c652259c8831af1325fb9c9e39f1e0a8af40d6bb995"
+    "output_sha256": "66e71336fbddb5bc4efa817ac7c075eeed4bd94c19b470ea2eda6f2caa5223fa"
   },
   {
     "category": "icons",
     "id": "bellows_forge",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "bellows_forge",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/bellows_forge.png",
     "sprite_guid": "d4b8ee48d4b8ee48d4b8ee48d4b8ee48",
     "validation": "file verified",
-    "output_sha256": "bbc1e9f6ed81d82cb3a426a28618a172e087790c69c07f6c290f74aeec069997"
+    "output_sha256": "5561831e7f3c18ad2c7dffab1eec1b18e4bf303ba7ea2047bc267a19818e5561"
+  },
+  {
+    "category": "icons",
+    "id": "bench",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "bench",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bench.png",
+    "sprite_guid": "0df8bbbb91c769b4a87f60b969a63f69",
+    "validation": "file verified",
+    "output_sha256": "563d0a76952a89c4396489bf207b853f89a68a4e3f19f18f673c304bbc0916b5"
   },
   {
     "category": "icons",
@@ -512,7 +527,8 @@
   {
     "category": "icons",
     "id": "black_basalt",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "black_basalt",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -546,7 +562,8 @@
   {
     "category": "icons",
     "id": "branchwood_log",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "branchwood_log",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -781,14 +798,15 @@
   {
     "category": "icons",
     "id": "build_table",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "build_table",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/build_table.png",
     "sprite_guid": "d2fbacdbd2fbacdbd2fbacdbd2fbacdb",
     "validation": "file verified",
-    "output_sha256": "eb6ad1fe689b945f10bee1f4601d161ff92b6aaadc4fd68434d3d0e6012ab3eb"
+    "output_sha256": "02de0afcf0cdeff42af9ab928a2816edfbbf369f1e1e9b9931a7d2c915017c36"
   },
   {
     "category": "icons",
@@ -815,14 +833,15 @@
   {
     "category": "icons",
     "id": "campfire",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "campfire",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/campfire.png",
     "sprite_guid": "a706569ea706569ea706569ea706569e",
     "validation": "file verified",
-    "output_sha256": "2cd2c521fa0fc8c3ad85807a2389da22d94d5c27a7b25ce70def4d9ef4f422b6"
+    "output_sha256": "fbdbf8a2b99bfb6e63ef4999949dca0e90118667cc0cb4cb861161f65801c2b4"
   },
   {
     "category": "icons",
@@ -904,7 +923,8 @@
   {
     "category": "icons",
     "id": "charred_log",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "charred_log",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -915,8 +935,22 @@
   },
   {
     "category": "icons",
+    "id": "chimney",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "chimney",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/chimney.png",
+    "sprite_guid": "9c0a35699c0a35699c0a35699c0a3569",
+    "validation": "file verified",
+    "output_sha256": "d646b04e8edaa3eb8a6386db4ebc1d38dfabcec77e029b3f9b561747216659e6"
+  },
+  {
+    "category": "icons",
     "id": "clay_kiln",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "clay_kiln",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -940,7 +974,8 @@
   {
     "category": "icons",
     "id": "claybed",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "claybed",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -964,14 +999,15 @@
   {
     "category": "icons",
     "id": "clearpane_glass",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "clearpane_glass",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/clearpane_glass.png",
     "sprite_guid": "1ca659dc1ca659dc1ca659dc1ca659dc",
     "validation": "file verified",
-    "output_sha256": "5e876d96ae5f9af4f2693165a1f1451c18ab4711b043998838039f52a62ff421"
+    "output_sha256": "bd948206b18b7f0776d6b1221199fb2dc31f613bd7b3ec68054adfd5e845e890"
   },
   {
     "category": "icons",
@@ -1076,7 +1112,8 @@
   {
     "category": "icons",
     "id": "cutstone_block",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "cutstone_block",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1087,8 +1124,22 @@
   },
   {
     "category": "icons",
+    "id": "cutstone_stairs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "cutstone_stairs",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cutstone_stairs.png",
+    "sprite_guid": "d004b27c19dc7a845a47db243210f0eb",
+    "validation": "file verified",
+    "output_sha256": "c54f3d61cf0ac96a53938e0eebe3e246ff95e4f19d569de24d95b95b1ce7edf7"
+  },
+  {
+    "category": "icons",
     "id": "dark_slate",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "dark_slate",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1100,7 +1151,8 @@
   {
     "category": "icons",
     "id": "deep_locker",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "deep_locker",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1123,7 +1175,8 @@
   {
     "category": "icons",
     "id": "deepmantle",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "deepmantle",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1245,6 +1298,19 @@
   },
   {
     "category": "icons",
+    "id": "doorleaf",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "doorleaf",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/doorleaf.png",
+    "sprite_guid": "c158d2977e72dad4f9fcb3378805be10",
+    "validation": "file verified",
+    "output_sha256": "28f477058d257e5c70ea52c1b0373da3a63bbc0fd958bcdfdde1230fcc427364"
+  },
+  {
+    "category": "icons",
     "id": "dried_brine_lace",
     "source": "scripts/art/living_icons.py",
     "parameters": "scripts/art/generate-art-assets.py#ITEMS/dried_brine_lace",
@@ -1279,7 +1345,8 @@
   {
     "category": "icons",
     "id": "dry_turf",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "dry_turf",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1338,6 +1405,19 @@
   },
   {
     "category": "icons",
+    "id": "everlight_lantern",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "everlight_lantern",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/everlight_lantern.png",
+    "sprite_guid": "2c4c8eb02c4c8eb02c4c8eb02c4c8eb0",
+    "validation": "file verified",
+    "output_sha256": "3d2ffbd8baff92baa0a1661062e9b9e9bafb9f433f84f06154a6f3b52e8f3572"
+  },
+  {
+    "category": "icons",
     "id": "fiber_cord",
     "source": "inventory_icon/fiber_cord/Assets/Blockiverse/Art/Textures/Items/fiber_cord.png",
     "receipt": "inventory_icon/fiber_cord/approval.json",
@@ -1375,7 +1455,8 @@
   {
     "category": "icons",
     "id": "fired_brick_block",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "fired_brick_block",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1383,6 +1464,19 @@
     "sprite_guid": "1c27c12d4779458c8a1de2a50c69579a",
     "validation": "file verified",
     "output_sha256": "1974ae150e693cae1b1d028febf5c6558bf86c110f6eb3e240ddd130232538ed"
+  },
+  {
+    "category": "icons",
+    "id": "fireplace",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "fireplace",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/fireplace.png",
+    "sprite_guid": "25b0680425b0680425b0680425b06804",
+    "validation": "file verified",
+    "output_sha256": "32630dccc0e23b323025503297a29627a04ad8133b7771674ccaf9fd2a1e931f"
   },
   {
     "category": "icons",
@@ -1523,7 +1617,8 @@
   {
     "category": "icons",
     "id": "frostglass",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "frostglass",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1602,14 +1697,15 @@
   {
     "category": "icons",
     "id": "glowwick",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "glowwick",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/glowwick.png",
     "sprite_guid": "c8abc3f8c8abc3f8c8abc3f8c8abc3f8",
     "validation": "file verified",
-    "output_sha256": "1b0570816d02b96647c6dccb33696bbdf783c220885d660fb7b25ac8234ee16d"
+    "output_sha256": "ebadbdbf49bc3499c4df3fbebc99f65a0d7d9695aec001bb8d6ae3e689be0ca0"
   },
   {
     "category": "icons",
@@ -1647,8 +1743,20 @@
   },
   {
     "category": "icons",
+    "id": "gravel_path",
+    "source": "Assets/Blockiverse/Art/Textures/Items/gravel_path.png",
+    "source_commit": "d274a26ee2e29d693f50960693b7d74001c539f8",
+    "recipe": "committed inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/gravel_path.png",
+    "sprite_guid": "12f8c08ec2f94258a6b42e65f2698ad5",
+    "validation": "file verified",
+    "output_sha256": "c78fd256badc6c151412247296955e128e4e21b664d06528f2cb05fc6115fbfb"
+  },
+  {
+    "category": "icons",
     "id": "graystone",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "graystone",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1781,8 +1889,46 @@
   },
   {
     "category": "icons",
+    "id": "lantern",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "lantern",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/lantern.png",
+    "sprite_guid": "3a6680e73a6680e73a6680e73a6680e7",
+    "validation": "file verified",
+    "output_sha256": "ce7cf6aada47f4e736d86dedae860940a0b2eb6a351b57bed58db81683b29d9f"
+  },
+  {
+    "category": "icons",
+    "id": "lantern_oil",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/lantern_oil",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/lantern_oil.png",
+    "sprite_guid": "d97fd681d97fd681d97fd681d97fd681",
+    "validation": "file verified",
+    "output_sha256": "513fa88c9536f5604c3a746fddb862d30246484169ad560a38014c7bd12acafc"
+  },
+  {
+    "category": "icons",
+    "id": "lantern_post",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "lantern_post",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/lantern_post.png",
+    "sprite_guid": "3172eb2d3172eb2d3172eb2d3172eb2d",
+    "validation": "file verified",
+    "output_sha256": "8ba2951c6279da80e1747c3ea73e93f3838b03fbf1c3c4460b76316f6fcd7fd7"
+  },
+  {
+    "category": "icons",
     "id": "leafmoss",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "leafmoss",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1816,7 +1962,8 @@
   {
     "category": "icons",
     "id": "loose_loam",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "loose_loam",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1852,14 +1999,15 @@
   {
     "category": "icons",
     "id": "lumen_lamp",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "lumen_lamp",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/lumen_lamp.png",
     "sprite_guid": "3932875d73c94fdebcd1068178d0c204",
     "validation": "file verified",
-    "output_sha256": "c4aa253299b04cf8442d2900a1f377919efad41b72cb9ca88828712f61e879a4"
+    "output_sha256": "c3955e186a37e34c5ccfc5b2f5e6c8890af94e416818814ac8050ed67137a1b9"
   },
   {
     "category": "icons",
@@ -1876,7 +2024,8 @@
   {
     "category": "icons",
     "id": "meadow_turf",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "meadow_turf",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1888,14 +2037,15 @@
   {
     "category": "icons",
     "id": "mend_bench",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "mend_bench",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/mend_bench.png",
     "sprite_guid": "65c97d0f65c97d0f65c97d0f65c97d0f",
     "validation": "file verified",
-    "output_sha256": "dda5ee95be5f358081cbed222c859c1ae0868428669629069e30f95017535f02"
+    "output_sha256": "b42751c1291a9c5842c055d954e4b3f913478a0da374d45067ed7904c303978d"
   },
   {
     "category": "icons",
@@ -1933,7 +2083,8 @@
   {
     "category": "icons",
     "id": "mirror_pane",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "mirror_pane",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1967,7 +2118,8 @@
   {
     "category": "icons",
     "id": "pale_sand",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "pale_sand",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -1989,7 +2141,8 @@
   {
     "category": "icons",
     "id": "pantry_jar",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "pantry_jar",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2067,7 +2220,8 @@
   {
     "category": "icons",
     "id": "pond_basket",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "pond_basket",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2090,14 +2244,15 @@
   {
     "category": "icons",
     "id": "prep_board",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "prep_board",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/prep_board.png",
     "sprite_guid": "78bad2e378bad2e378bad2e378bad2e3",
     "validation": "file verified",
-    "output_sha256": "cba951140cb765145f61f1d4fe60de007073116e57269a291ee6e1f149cf42e7"
+    "output_sha256": "8f6c0ec5c0df542a0abd605b52569d533adc5f7e2ca2d963e0589887a9fa1a21"
   },
   {
     "category": "icons",
@@ -2174,7 +2329,8 @@
   {
     "category": "icons",
     "id": "reed_basket",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "reed_basket",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2354,7 +2510,8 @@
   {
     "category": "icons",
     "id": "river_silt",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "river_silt",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2399,7 +2556,8 @@
   {
     "category": "icons",
     "id": "rootsoil",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "rootsoil",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2533,14 +2691,15 @@
   {
     "category": "icons",
     "id": "sapling",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "sapling",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/sapling.png",
     "sprite_guid": "18225efdad1d4fa0b346c60e1605312d",
     "validation": "file verified",
-    "output_sha256": "6a935bbcd223485e396d15e7cf73861ae944cde4a00300eab97fbe562b615e02"
+    "output_sha256": "ce8ed2c3c7567f8470ef1ce917b2fe2e40622fc409e832ac26060bcbc2d40b38"
   },
   {
     "category": "icons",
@@ -2577,6 +2736,19 @@
   },
   {
     "category": "icons",
+    "id": "shelf",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "shelf",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/shelf.png",
+    "sprite_guid": "d593502593abc9d41a17a296b6e3bd5e",
+    "validation": "file verified",
+    "output_sha256": "bbddc5e787bfbfc900693ddf908d04902eeec477b2d9147fa0dbb80fb71add9b"
+  },
+  {
+    "category": "icons",
     "id": "shellgrit",
     "source": "inventory_icon/shellgrit/Assets/Blockiverse/Art/Textures/Items/shellgrit.png",
     "receipt": "inventory_icon/shellgrit/approval.json",
@@ -2590,7 +2762,8 @@
   {
     "category": "icons",
     "id": "shingle_gravel",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "shingle_gravel",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2624,7 +2797,8 @@
   {
     "category": "icons",
     "id": "smooth_branchwood",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "smooth_branchwood",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2636,7 +2810,8 @@
   {
     "category": "icons",
     "id": "snow_block",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "snow_block",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2648,7 +2823,8 @@
   {
     "category": "icons",
     "id": "snowcap_turf",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "snowcap_turf",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2660,7 +2836,8 @@
   {
     "category": "icons",
     "id": "snowpack",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "snowpack",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2672,7 +2849,8 @@
   {
     "category": "icons",
     "id": "spark_flare",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "spark_flare",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2807,6 +2985,17 @@
   },
   {
     "category": "icons",
+    "id": "stone_path",
+    "source": "Assets/Blockiverse/Art/Textures/Items/stone_path.png",
+    "source_commit": "d274a26ee2e29d693f50960693b7d74001c539f8",
+    "recipe": "committed inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/stone_path.png",
+    "sprite_guid": "d3229444883e44e0b0288de463603042",
+    "validation": "file verified",
+    "output_sha256": "3b20352ee09f0c3d80c1f4cc8f02ee44456c4dbfccc0fe9277d2909d11941aa0"
+  },
+  {
+    "category": "icons",
     "id": "stone_rubble",
     "source": "inventory_icon/stone_rubble/Assets/Blockiverse/Art/Textures/Items/stone_rubble.png",
     "receipt": "inventory_icon/stone_rubble/approval.json",
@@ -2819,15 +3008,29 @@
   },
   {
     "category": "icons",
+    "id": "stool",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "stool",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/stool.png",
+    "sprite_guid": "02e67f9e56f5d104b9d55fe1a94893dc",
+    "validation": "file verified",
+    "output_sha256": "6aed8b26a563f2ba16b28861675d4f823a470a7996c5c3609980dbeccb42a644"
+  },
+  {
+    "category": "icons",
     "id": "storage_crate",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "storage_crate",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/storage_crate.png",
     "sprite_guid": "7eb468fb7eb468fb7eb468fb7eb468fb",
     "validation": "file verified",
-    "output_sha256": "7c5f8f67fc6e9ec4db551181afb439e94f212061afa1fc961d3b2bf4191694b9"
+    "output_sha256": "878a331d80f037e2e84057ea75453b2a952c08466f8f33f8a326f25af5c8fbf3"
   },
   {
     "category": "icons",
@@ -2867,6 +3070,19 @@
   },
   {
     "category": "icons",
+    "id": "table",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "table",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/table.png",
+    "sprite_guid": "f2083f1e2b7cf3e43bd9589382f944ee",
+    "validation": "file verified",
+    "output_sha256": "b196725a2ef56ec25595ad86d5fddd2263d18069571c0483a883ca7cfb0077e7"
+  },
+  {
+    "category": "icons",
     "id": "tassel_trim",
     "source": "scripts/art/living_icons.py",
     "parameters": "scripts/art/generate-art-assets.py#ITEMS/tassel_trim",
@@ -2879,14 +3095,15 @@
   {
     "category": "icons",
     "id": "thornbrush",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "thornbrush",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/thornbrush.png",
     "sprite_guid": "a0a78721a0a78721a0a78721a0a78721",
     "validation": "file verified",
-    "output_sha256": "90302f9d0bddf06712dbcbb75a6bf36c0bede6be8da600db2f44415d3f67a3d7"
+    "output_sha256": "7051666ea97b44a56048e40aa5c851d1a4c22d42f6ebe8a26b3fc7328398eb69"
   },
   {
     "category": "icons",
@@ -2913,14 +3130,15 @@
   {
     "category": "icons",
     "id": "tool_rack",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "tool_rack",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/tool_rack.png",
     "sprite_guid": "a52816749abe4064bdedeb30fd013bae",
     "validation": "file verified",
-    "output_sha256": "49db7990de1cd1de65e68bf8d8cd29cf4f18a3893b54548ffdcbfec427396974"
+    "output_sha256": "1e724fad66a0ac5fe5154615d49228fcd39fc6627852cc602f63dd1c7e20d3d9"
   },
   {
     "category": "icons",
@@ -2936,6 +3154,19 @@
   },
   {
     "category": "icons",
+    "id": "trap_hatch",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "trap_hatch",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/trap_hatch.png",
+    "sprite_guid": "7ccdf9f5e3b0a2246907d428a9530675",
+    "validation": "file verified",
+    "output_sha256": "1d336b2b4e1c8c6013985b68bb4b9f45872d5787a1a8d78ffb52bce33fa146c5"
+  },
+  {
+    "category": "icons",
     "id": "violet_ink",
     "source": "scripts/art/living_icons.py",
     "parameters": "scripts/art/generate-art-assets.py#ITEMS/violet_ink",
@@ -2948,7 +3179,8 @@
   {
     "category": "icons",
     "id": "warm_granite",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "warm_granite",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -2971,19 +3203,9 @@
   },
   {
     "category": "icons",
-    "id": "waterproof_stake_lamp",
-    "source": "scripts/art/living_icons.py",
-    "parameters": "scripts/art/generate-art-assets.py#ITEMS/waterproof_stake_lamp",
-    "recipe": "generated inventory icon",
-    "destination": "Assets/Blockiverse/Art/Textures/Items/waterproof_stake_lamp.png",
-    "sprite_guid": "87f1dd2387f1dd2387f1dd2387f1dd23",
-    "validation": "file verified",
-    "output_sha256": "c4257b77fa62b5ed4c0510344428f64c21c691121e3578ac333889a0e7c52615"
-  },
-  {
-    "category": "icons",
     "id": "white_limestone",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "white_limestone",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",
@@ -3016,8 +3238,35 @@
   },
   {
     "category": "icons",
+    "id": "wooden_bed",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "wooden_bed",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/wooden_bed.png",
+    "sprite_guid": "7e51e256376e3524981ebe24dc5f680a",
+    "validation": "file verified",
+    "output_sha256": "f0b8675f7dc6b490ffd176774bbc97d152b7f91cf9c0f41b4e12910a0ada8e27"
+  },
+  {
+    "category": "icons",
+    "id": "wooden_stairs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "wooden_stairs",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/wooden_stairs.png",
+    "sprite_guid": "14175f6f190113c469d20826897d3549",
+    "validation": "file verified",
+    "output_sha256": "edaa2f4cc2d568f05529753a5fd36ff7bd8d693cd7233359afc4a05ac748fcaf"
+  },
+  {
+    "category": "icons",
     "id": "work_plank",
-    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+    "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "work_plank",
     "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
     "recipe": "block geometry render",

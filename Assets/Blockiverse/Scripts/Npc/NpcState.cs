@@ -191,6 +191,9 @@ namespace Blockiverse.Npc
         [NonSerialized] internal NpcNavigation.WalkRoute commute;
         [NonSerialized] internal BlockPosition lastCell, routeGoal;
         [NonSerialized] internal bool reversing;
+        [NonSerialized] internal BlockPosition refuge, avoidStep;
+        [NonSerialized] internal long avoidUntil;
+        [NonSerialized] internal int reversals;
 
         public BlockPosition Feet
         {
@@ -228,14 +231,35 @@ namespace Blockiverse.Npc
             actor.commute = null;
             actor.lastCell = actor.routeGoal = default;
             actor.reversing = false;
+            actor.refuge = actor.avoidStep = default;
+            actor.avoidUntil = actor.reversals = 0;
             actor.separatedSince = -1;
             return actor;
+        }
+    }
+
+    // Host-only obligation attached to a generated doorway. Keep the absolute
+    // world tick so reloading cannot restart the grace period or skip it.
+    [Serializable]
+    public struct NpcDoorClose
+    {
+        public int x, y, z;
+        public long due;
+        public BlockPosition Position => new(x, y, z);
+
+        public NpcDoorClose(BlockPosition lower, long due)
+        {
+            x = lower.X;
+            y = lower.Y;
+            z = lower.Z;
+            this.due = due;
         }
     }
 
     [Serializable]
     public sealed class NpcSave
     {
+        public NpcDoorClose[] pendingDoors = Array.Empty<NpcDoorClose>();
         public GardenPlot[] gardens = Array.Empty<GardenPlot>();
         public NpcActor[] actors = Array.Empty<NpcActor>();
         public NpcProfile[] players = Array.Empty<NpcProfile>();
@@ -247,6 +271,7 @@ namespace Blockiverse.Npc
         public NpcSave Copy()
         {
             var copy = (NpcSave)MemberwiseClone();
+            if (pendingDoors.Length != 0) copy.pendingDoors = (NpcDoorClose[])pendingDoors.Clone();
             copy.gardens = Array.ConvertAll(gardens, b => b.Copy());
             copy.actors = Array.ConvertAll(actors, a => a.Copy());
             copy.players = Array.ConvertAll(players, p => p.Copy());
@@ -268,6 +293,15 @@ namespace Blockiverse.Npc
             if (!GardenPlot.Valid(gardens, bounds) || actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > NpcSimulation.MaxProfiles ||
                 day < 0 || day > 10000000 || nextId <= 0 || nextId > int.MaxValue - NpcCatalog.MaxActors ||
                 !(phase >= 0 && phase < 1) || nextSpawn < 0) return Fail(out reason, "invalid header, caps or garden plots");
+            if (pendingDoors == null || pendingDoors.Length > NpcCatalog.MaxActors * 2)
+                return Fail(out reason, "invalid pending door count");
+            if (pendingDoors.Length != 0)
+            {
+                var doors = new HashSet<BlockPosition>();
+                foreach (var door in pendingDoors)
+                    if (door.due < 0 || !bounds.Contains(door.Position) || door.y >= bounds.Height - 1 ||
+                        !doors.Add(door.Position)) return Fail(out reason, "invalid pending door");
+            }
             var keys = new HashSet<string>(StringComparer.Ordinal);
             var mounts = new HashSet<BlockPosition>();
             bool reserved = false;

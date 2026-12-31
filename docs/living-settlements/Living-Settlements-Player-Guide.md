@@ -5,7 +5,7 @@
 ## Take your first walk
 
 1. Start a **new Survival world**. Use seed `6401` for a repeatable route. The world streams beyond the initial large region. Keep older, incompatible worlds separate.
-2. Look for a saffron scarf, round glasses and a lantern. Face Nell from within three blocks and press either Trigger. Her visit opens below her face. To browse the people and wildlife you have met, turn either wrist toward you or click the turn stick and choose **Journal**.
+2. In worlds with named characters and quests enabled, look for a saffron scarf, round glasses and a lantern. Face Nell from within three blocks and press either Trigger. Her visit opens below her face. To browse the people and wildlife you have met, press **Menu** or select the button on a turned wrist, then choose **Journal**.
 3. Choose **Accept task** for **Before the Sun Goes Down**. Exchange a resin knot with Nell for three glowwicks. In **Tasks**, check the coordinates and follow the gold diamonds. Place a light at each one, revisit the path at dusk, then return to Nell and choose **Turn in**.
 4. Follow the paths to Mossroot Village, Glassway Market and the kiln survey camp. The people working between the homes, stalls and brick piers are busy. Look for the named neighbors below for conversation, services and stories.
 
@@ -83,7 +83,7 @@ Point at a tuftback with grain or a sailbill with berries and choose **Feed**. R
 
 Find Tess at the landing. Trim a mature wild patch and plant a [Brook Ribbon Cutting](../field-guide/underwater-vegetation/brook_ribbon.md) in still freshwater on River Silt or Claybed. Aim for one to three blocks of water and good light. Harvest by hand for a Brook Ribbon Reed and another cutting. The roots remain in place. Check each [underwater species](../field-guide/underwater-vegetation/README.md) before moving to deeper water.
 
-Use the **Guide** tab to look up a recipe, follow its ingredient links, or find a mining depth and tool. Try **Spring Stew** or **Waterproof Stake Lamp**.
+Use the **Guide** tab to look up a recipe, follow its ingredient links, or find a mining depth and tool. Try **Spring Stew** or **Lantern Post**.
 
 ## For development
 

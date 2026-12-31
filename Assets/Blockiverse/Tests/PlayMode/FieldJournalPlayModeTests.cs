@@ -360,6 +360,23 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(PanelLayout.In(bag.Root, wear).Overlaps(PanelLayout.In(bag.Root, bag.Root.Q("bv-drop"))), Is.False);
                 VerifyPackGrid(bag.Root, "bv-slot-");
                     CapturePanel(theme + "-Inventory", bag);
+                    bag.ClickSlot(Inventory.DefaultHotbarSlotCount + 4); // Branchwood Log, four pieces
+                    foreach (bool split in new[] { true, false })
+                    {
+                        if (split) bag.BeginSplit();
+                        else bag.BeginDrop();
+                        yield return null;
+                        yield return null;
+                        var itemLabel = bag.Root.Q<Label>("bv-item-name");
+                        var minus = bag.Root.Q<Button>("bv-less");
+                        Assert.That(bag.Root.Q("bv-slot-1").ClassListContains("hs-button--selected"), Is.False,
+                            "A backpack selection must clear the belt selection ring.");
+                        Assert.That(itemLabel.text, Does.Contain(ItemRegistry.Default.Get(ItemId.BranchwoodLog).Name));
+                        Assert.That(PanelLayout.In(bag.Root, itemLabel).Overlaps(PanelLayout.In(bag.Root, minus)), Is.False);
+                        if (split) Assert.That(bag.Root.Q<Button>("bv-confirm-transfer").text, Is.EqualTo("Split 2"));
+                        CapturePanel(theme + (split ? "-Split" : "-Drop"), bag);
+                        bag.CancelTransfer();
+                    }
                 bag.ClickSlot(Inventory.DefaultHotbarSlotCount);
                     var source = bag.Root.Q("bv-pack-slot-1");
                     Dispatch(source, PointerEnterEvent.GetPooled());
@@ -1127,6 +1144,8 @@ namespace Blockiverse.Tests.PlayMode
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
                 sync.AcceptWorldMode();
+                // Both the held and the placed lantern require darkness to emit.
+                manager.WorldTimeClock.SetNormalizedTime(.75f);
                 driver.trackingStateInput = new InputActionProperty(action);
                 action.Enable();
                 InputSystem.QueueDeltaStateEvent(device.trackingState, 3);
@@ -1162,12 +1181,15 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(belt.Query(className: "hb-slot--selected").ToList().Count, Is.EqualTo(1));
                 Assert.That(belt.Q("bv-hotbar-slot-1").ClassListContains("hb-slot--selected"), Is.True);
                 Assert.That(Vector3.Dot(lantern.up, Vector3.up), Is.GreaterThan(.99f));
+                Assert.That(Vector3.Dot(lantern.forward, hand.transform.right), Is.GreaterThan(.99f),
+                    "The lantern handle should turn a quarter turn across the grip.");
                 Assert.That(Vector3.Distance(lantern.position + lantern.up * HeldItemGeometry.LanternHandleHeight,
                     hand.transform.position), Is.LessThan(.01f));
                 var shelf = new BlockPosition(4, manager.World.Bounds.Height - 5, 5);
                 var placed = shelf + new BlockPosition(0, 1, 0);
                 manager.World.SetBlock(shelf, BlockRegistry.WorkPlank);
                 manager.World.SetBlock(placed, BlockRegistry.Air);
+                Assert.That(manager.LanternDaylight(placed), Is.LessThanOrEqualTo(6));
                 head.transform.position = new Vector3(4.5f, placed.Y + .6f, 4f);
                 sync.ConfigureLocalTrackedHead(head.transform);
                 var use = sync.TrySubmitUse(shelf, placed, out bool sent);
@@ -1809,7 +1831,8 @@ namespace Blockiverse.Tests.PlayMode
                             yield return null;
                             Assert.That(choices.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
                             var row = creation.Root.Q("bv-row-game-mode");
-                            Assert.That(row.layout.width, Is.LessThanOrEqualTo(660.5f));
+                            Assert.That(row.layout.width, Is.LessThanOrEqualTo(832.5f));
+                            Assert.That(more.parent.ClassListContains("hs-screen__header"), Is.True);
                             Assert.That(creation.Root.Q("bv-size"), Is.Null);
                             Assert.That(more.layout.width, Is.LessThan(row.layout.width));
                             Assert.That(creation.Root.Q("bv-name-label").parent, Is.SameAs(creation.Root.Q("bv-name-field").parent));

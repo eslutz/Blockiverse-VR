@@ -29,6 +29,7 @@ namespace Blockiverse.Networking
         }
 
         public FreshWorldSpec FreshWorldOverride { get; set; }
+        public WorldCreationOptions NewWorldOptions { get; set; }
         public bool NewWorldPersonalEverlight { get; set; }
         const string DefaultWorldName = "Multiplayer World";
         const string DefaultWorldPreset = WorldPresetIds.SurvivalTerrain;
@@ -321,22 +322,22 @@ namespace Blockiverse.Networking
 
         // Hosted Survival uses the same core as the New World menu. The smaller
         // title world cannot fit Reedwater. Preserve saved sizes on the load path.
-        (string preset, int seed) FreshSettings()
+        (string preset, int seed, WorldCreationOptions options) FreshSettings()
         {
             FreshWorldSpec spec = FreshWorldOverride;
             string preset = WorldPresetIds.Normalize(spec?.Preset);
             // The default LAN seed is stable. Dedicated servers promise a random
             // seed on first creation unless the operator supplied world.seed.
             int seed = spec == null ? 6401 : spec.Seed ?? UnityEngine.Random.Range(int.MinValue, int.MaxValue);
-            return (preset, seed);
+            return (preset, seed, NewWorldOptions);
         }
 
-        static GeneratedCreativeWorld GenerateFreshWorld((string preset, int seed) settings)
+        static GeneratedCreativeWorld GenerateFreshWorld((string preset, int seed, WorldCreationOptions options) settings)
         {
-            var (preset, seed) = settings;
+            var (preset, seed, options) = settings;
             bool flat = preset == WorldPresetIds.FlatBuilder;
             (int width, int depth) = WorldSaveGeneration.SizeFor(flat ? "medium" : WorldPresetIds.StreamedCoreSize);
-            return WorldSaveGeneration.GenerateNewWorld(preset, seed, width, depth);
+            return WorldSaveGeneration.GenerateNewWorld(preset, seed, width, depth, options);
         }
 
         bool InitializeFreshMultiplayerWorldBeforeHostStart(string path, out string failureReason)
@@ -370,9 +371,10 @@ namespace Blockiverse.Networking
                     generated.GenerationPreset,
                     generated.ContainerLoot, generated.Sites, deferInitialRendererRebuild: Application.isPlaying);
                 worldManager.SetGameMode(FreshWorldOverride?.GameMode ?? WorldGameMode.Survival);
+                worldManager.WorldTimeClock?.SetNormalizedTime(generated.Settings.Options.InitialPhase);
                 if (survivalSync != null)
                 {
-                    survivalSync.ResetForNewWorld(NewWorldPersonalEverlight);
+                    survivalSync.ResetForNewWorld(NewWorldPersonalEverlight, localPlayer: FreshWorldOverride == null);
                     survivalSync.AcceptWorldMode();
                 }
             }

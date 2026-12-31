@@ -30,16 +30,8 @@ namespace Blockiverse.Npc
             quest == NpcQuest.Windows || quest == NpcQuest.Passage;
 
         // Generated lamps and carried light never substitute for the three placed path lights.
-        public static bool MarkerLit(VoxelWorld world, BlockPosition marker, int radius = 1,
-            System.Collections.Generic.IReadOnlyList<GardenView> visibleBeds = null)
+        public static bool MarkerLit(VoxelWorld world, BlockPosition marker, int radius = 1)
         {
-            if (visibleBeds != null)
-                for (int i = 0; i < visibleBeds.Count; i++)
-                {
-                    var bed = visibleBeds[i];
-                    if (bed.Kind == GardenKind.WaterproofStakeLamp && StakeAt(GardenCatalog.Up(bed.Floor), marker, radius))
-                        return true;
-                }
             for (int x = -radius; x <= radius; x++)
             for (int z = -radius; z <= radius; z++)
             for (int y = -1; y <= 2; y++)
@@ -58,9 +50,5 @@ namespace Blockiverse.Npc
             }
             return false;
         }
-
-        internal static bool StakeAt(BlockPosition p, BlockPosition marker, int radius) =>
-            Math.Abs(p.X - marker.X) <= radius && Math.Abs(p.Z - marker.Z) <= radius &&
-            p.Y >= marker.Y - 1 && p.Y <= marker.Y + 2;
     }
 }

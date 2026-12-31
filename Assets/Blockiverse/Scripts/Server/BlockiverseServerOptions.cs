@@ -37,6 +37,10 @@ namespace Blockiverse.Server
         public string WorldDirectory { get; set; } = "./world";
         public string WorldName { get; set; } = "Blockiverse World";
         public int? WorldSeed { get; set; }
+        public string StartingBiome { get; set; } = "automatic";
+        public string StartingTime { get; set; } = "morning";
+        public bool HungerAndThirstEnabled { get; set; } = true;
+        public bool StoryEnabled { get; set; } = true;
         public string WorldPreset { get; set; } = "survival_terrain";
         public string GameMode { get; set; } = "survival";
 

@@ -16,7 +16,7 @@ namespace Blockiverse.Tests.EditMode
             (BlockRegistry.StaropalGeode, 5, 15, 5), (BlockRegistry.LumenQuartzCluster, 7, 25, 7),
             (BlockRegistry.Glowwick, 8, 35, 8), (BlockRegistry.EmberflowFlow, 9, 40, 7),
             (BlockRegistry.Emberflow, 10, 50, 9), (BlockRegistry.Lantern, 12, 55, 12),
-            (BlockRegistry.Campfire, 12, 65, 10), (BlockRegistry.Air, 14, 60, 14),
+            (BlockRegistry.Campfire, 12, 65, 10), (BlockRegistry.Fireplace, 12, 65, 10),
             (BlockRegistry.SparkFlare, 15, 95, 15), (BlockRegistry.LumenLamp, 18, 80, 20),
             (BlockRegistry.EverlightLantern, 20, 90, 24)
         };
@@ -26,10 +26,10 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(LightSources.Maximum, Is.EqualTo(30));
             Assert.That(BlockRegistry.Default.All.Where(x => x.EmissiveLight > 0).Select(x => x.Id),
-                Is.EquivalentTo(Matrix.Where(x => x.id != BlockRegistry.Air).Select(x => x.id)));
+                Is.EquivalentTo(Matrix.Select(x => x.id)));
             foreach (var (id, level, percent, range) in Matrix)
             {
-                var p = id == BlockRegistry.Air ? LightSources.Stake : LightSources.Get(id);
+                var p = LightSources.Get(id);
                 Assert.That((p.Level, p.Percent, p.Radius), Is.EqualTo((level, percent, range)));
                 if (id != BlockRegistry.Air)
                     Assert.That(BlockRegistry.Default.Get(id).EmissiveLight, Is.EqualTo(level));
@@ -173,8 +173,8 @@ namespace Blockiverse.Tests.EditMode
                 var dark = Enumerable.Repeat(new Color(0,1,0,1), mesh.vertexCount).ToArray();
                 foreach (var (id, level, percent, range) in Matrix)
                 {
-                    var source = id == BlockRegistry.Air ? LightSources.Stake : LightSources.Get(id);
-                    string name = id == BlockRegistry.Air ? "waterproof_stake_lamp" : registry.Get(id).CanonicalId;
+                    var source = LightSources.Get(id);
+                    string name = registry.Get(id).CanonicalId;
                     lamp.range = range;
                     lamp.color = GlowwickLightManager.LightColorForBlock(id);
                     lamp.intensity = GlowwickLightManager.CalibratedIntensity(source, lamp.color);

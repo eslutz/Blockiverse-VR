@@ -17,6 +17,9 @@ if [[ "$1 $2 $3" == "-s TEST exec-out" ]]; then
     id=$(wc -l < "$CALLS.batch")
     echo "$id,digging,0,0.013879,8"
     if [ "$FIXTURE_MODE" = batch-trace ]; then echo "$id,underwater,0,0.014238,20"; fi
+  elif [[ "$FIXTURE_MODE" = batch-workloads* ]]; then
+    printf 'leg,interval\ndense-vegetation,14\nactive-drops,14\n'
+    if [ "$FIXTURE_MODE" = batch-workloads ]; then echo 'npc-navigation,14'; fi
   elif [[ "$FIXTURE_MODE" = batch-trace* ]]; then
     printf 'leg,elapsed,dummy\ndigging,0.014,0\nunderwater,0.014,0\n'
   else
@@ -244,6 +247,7 @@ else
   [[ "$*" = *" -App review "* ]] || exit 1
 fi
 if [[ "$FIXTURE_MODE" = batch-trace* && "$*" != *-TraceGraphics* ]]; then exit 1; fi
+if [[ "$FIXTURE_MODE" = batch-workloads* && ( "$*" != *-Workloads* || "$*" = *-Integrated* ) ]]; then exit 1; fi
 if [ "$4" = Start ]; then
   echo start >> "$CALLS.batch"
   touch "$CALLS.running"
@@ -283,6 +287,16 @@ for mode in batch-trace batch-trace-missing; do
   if [ "$mode" = batch-trace ]; then [ "$code" = 0 ] || exit 1; else [ "$code" = 6 ] || exit 1; fi
 done
 echo "Graphics trace flags, per-leg sample pairing, missing trace rejection and sensor restoration passed."
+
+for mode in batch-workloads batch-workloads-missing; do
+  code=0
+  FIXTURE_MODE=$mode bash quest-measure.sh --serial TEST --adb "$fixture/mock" --apk "$fixture/sample" \
+    --out "$fixture" --label "$mode" --mode workloads --desk approved || code=$?
+  [ -f "$CALLS.$mode.restored" ] && [ ! -f "$CALLS.desk" ] || exit 1
+  [ -s "$fixture/$mode.frames.csv" ] && [ ! -f "$fixture/$mode.performance.md" ] || exit 1
+  if [ "$mode" = batch-workloads ]; then [ "$code" = 0 ] || exit 1; else [ "$code" = 6 ] || exit 1; fi
+done
+echo "Workload mode, separate frames, missing navigation rejection and sensor restoration passed."
 
 # Selecting the comparison package is independent of the shadow comparison mode.
 before=$(wc -l < "$CALLS")

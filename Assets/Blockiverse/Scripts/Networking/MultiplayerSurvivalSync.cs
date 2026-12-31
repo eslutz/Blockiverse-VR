@@ -868,12 +868,15 @@ namespace Blockiverse.Networking
         // network still carries only a hand and a slot from guests.
         public void SetLocalToolHand(bool left, bool tracked, BlockId creativeSelection = default, bool otherTracked = false)
         {
+            bool newGrip = LocalToolHandIsLeft != left || !LocalToolHandTracked || localCreativeLight != "lantern";
             LocalToolHandIsLeft = left;
             LocalToolHandTracked = tracked;
             OtherHandTracked = otherTracked;
             localCreativeLight = CurrentMode == PlayerModeState.Creative &&
                 LightSources.Get(creativeSelection).Portable
                 ? BlockRegistry.Default.Get(creativeSelection).CanonicalId : null;
+            if (localCreativeLight != "lantern") catalogLanternState = 0;
+            else if (tracked && newGrip) SampleCatalogLantern();
         }
 
         public string HandTool(bool left) => ResolveEquippedToolId(ResolveLocalClientId(), HandSlot(left));
@@ -1015,20 +1018,40 @@ namespace Blockiverse.Networking
         // inventories, loose stacks, stations or visits belongs to the next world.
         public void ResetForNewWorld() => ResetForNewWorld(false);
 
-        public void ResetForNewWorld(bool personalEverlight)
+        public void ResetForNewWorld(bool personalEverlight, bool localPlayer = true)
         {
             if (IsActiveClientOnly())
                 return;
 
-            RestorePopulation(personalEverlight ? new Npc.NpcSave { everlightPerPlayer = true } : null);
+            RestorePopulation(personalEverlight && ResolveWorldOrNull()?.CreationOptions.StoryEnabled != false ? new Npc.NpcSave { everlightPerPlayer = true } : null);
             swings.Clear();
             BindProfile(Guid.NewGuid());
             ClearContainerViews();
             RestoreGroundItems(null);
             RestoreStationStates(null);
-            RestoreLocalInventory(CreatePlayerInventory(), selectedHotbarSlot: 0);
+            var initialBag = CreatePlayerInventory();
+            if (localPlayer && worldManager != null && worldManager.GameMode == WorldGameMode.Survival)
+                GrantStarterKit(ResolveWorldOrNull(), initialBag, "local_player");
+            RestoreLocalInventory(initialBag, selectedHotbarSlot: 0);
             RestoreSharedCrateInventory(null);
             RestorePersistedRemoteInventories(null);
+        }
+
+        public static bool GrantStarterKit(VoxelWorld world, Inventory bag, string identity)
+        {
+            if (world == null || bag == null || string.IsNullOrEmpty(identity) ||
+                world.StarterRecipients.Contains(identity)) return false;
+            int first = -1;
+            for (int slot = 0; slot < bag.HotbarSlotCount; slot++)
+            {
+                if (!bag.GetSlot(slot).IsEmpty) continue;
+                if (first < 0) { first = slot; continue; }
+                world.StarterRecipients.Add(identity);
+                bag.SetSlot(first, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade));
+                bag.SetSlot(slot, new ItemStack(ItemId.Glowwick, 1));
+                return true;
+            }
+            return false;
         }
 
         public void RestoreLocalInventory(Inventory loaded, int selectedHotbarSlot)
@@ -1233,6 +1256,12 @@ namespace Blockiverse.Networking
         void Update()
         {
             RefreshStationClockSubscription();
+            if (subscribedStationClock != null && subscribedStationClock.TimeScale == 0 &&
+                Time.unscaledTime >= nextFrozenLampCheck && worldManager.GameMode == WorldGameMode.Creative)
+            {
+                nextFrozenLampCheck = Time.unscaledTime + .25f;
+                TickHeldLanterns(1);
+            }
             RefreshGroundItems();
             RefreshPopulation();
             UpdateRest();
@@ -2700,6 +2729,8 @@ namespace Blockiverse.Networking
                 stashedIdentityOrder.Remove(identityKey);
                 if (stashedInventoriesByIdentityKey.Remove(identityKey, out Inventory stashed))
                     inventoriesByClientId[senderClientId] = stashed;
+                if (worldManager != null && worldManager.GameMode == WorldGameMode.Survival)
+                    GrantStarterKit(ResolveWorldOrNull(), GetInventory(senderClientId), identityKey);
             }
 
             inventoryReadyClients.Add(senderClientId);

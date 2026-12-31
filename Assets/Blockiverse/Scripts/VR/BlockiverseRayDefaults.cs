@@ -11,7 +11,8 @@ namespace Blockiverse.VR
     {
         public const float PointerLineWidthMeters = 0.01f;
         public const float PointerMinimumLineLengthMeters = 0.75f;
-        public const float TeleportSpeed = 8.5f;
+        const float OriginalTeleportSpeed = 8.5f;
+        public const float TeleportSpeed = OriginalTeleportSpeed * 1.5f;
         public const float TeleportAcceleration = 12f;
         public const int TeleportSamples = 32;
         public const int DefaultXriInteractionLayerMask = 1;
@@ -132,10 +133,11 @@ namespace Blockiverse.VR
 
             ConfigureCommonRay(ray, rayOrigin, raycastMask);
             ray.lineType = XRRayInteractor.LineType.ProjectileCurve;
-            // A level waist-high aim lands around 3.5 m out. A raised aim
+            // A level waist-high aim lands around 5.2 m out. A raised aim
             // reaches across a clearing without resembling the straight ray.
             ray.velocity = TeleportSpeed;
             ray.acceleration = TeleportAcceleration;
+            ray.additionalGroundHeight = 16f;
             ray.sampleFrequency = TeleportSamples;
             // The same stick enables this ray and selects. Its press edge can
             // precede the first valid hit. Track the current chunk while held.
@@ -143,6 +145,20 @@ namespace Blockiverse.VR
             ray.keepSelectedTargetValid = false;
             ray.enableUIInteraction = false;
             ray.manipulateAttachTransform = false;
+        }
+
+        // Stretch the existing trajectory horizontally. Scaling the full velocity
+        // would also change flight time and peak height whenever the hand tilts.
+        // A separate child keeps XRI's physical cast and line on the same arc
+        // without moving the shared OpenXR aim pose or the ordinary pointer.
+        public static void AlignTeleportRay(XRRayInteractor ray, Transform aim, Transform launch)
+        {
+            var forward = aim.forward;
+            var velocity = forward * TeleportSpeed;
+            velocity.y = forward.y * OriginalTeleportSpeed;
+            launch.rotation = Quaternion.FromToRotation(forward, velocity) * aim.rotation;
+            ray.velocity = velocity.magnitude;
+            ray.rayOriginTransform = launch;
         }
 
         public static void ConfigureLineVisual(

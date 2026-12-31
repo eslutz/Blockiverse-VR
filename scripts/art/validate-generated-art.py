@@ -38,7 +38,9 @@ class GeneratedArtAssetTests(unittest.TestCase):
         ui_names = [sprite[0] for sprite in self.generator.UI_SPRITES]
         vfx_names = [sprite[0] for sprite in self.generator.VFX_SPRITES]
 
-        self.assertEqual(len(block_names), 100)
+        self.assertEqual(len(block_names), 105)
+        self.assertIn("fireplace", block_names)
+        self.assertIn("chimney", block_names)
         self.assertIn("wooden_stairs", block_names)
         self.assertIn("cutstone_stairs", block_names)
         self.assertEqual(len(set(block_names)), len(block_names))
@@ -50,6 +52,8 @@ class GeneratedArtAssetTests(unittest.TestCase):
         self.assertNotIn("fired_brick", block_names)
 
         self.assertGreaterEqual(len(item_names), 55)
+        self.assertIn("fireplace", item_names)
+        self.assertIn("chimney", item_names)
         self.assertIn("fired_brick", item_names)
         self.assertIn("reedwood_pickaxe", item_names)
         self.assertIn("field_bandage", item_names)

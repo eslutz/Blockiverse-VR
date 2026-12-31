@@ -17,6 +17,7 @@ param(
     [switch] $Scenarios,
     [switch] $ShadowComparison,
     [switch] $Integrated,
+    [switch] $Workloads,
     [switch] $TraceGraphics,
     [ValidateSet('dry-walk','dry-sprint')] [string] $Pace,
     # Another world. The standard route is only comparable on 6401.
@@ -31,6 +32,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Workloads -and ($Pace -or $Probe -or $Scenarios -or $ShadowComparison -or $Integrated -or $ProfileStages -or $TraceGraphics)) {
+    throw 'Use Workloads only as a separate diagnostic.'
+}
 if ($TraceGraphics -and !($Scenarios -or $Integrated)) { throw 'Graphics tracing requires scenarios or integrated.' }
 if ($PresenceOverridden -and (!$AdbPath -or !$Serial)) { throw 'Desk runs require an explicit USB device.' }
 $presence = if ($PresenceOverridden) { 'overridden' } else { 'sensor' }
@@ -93,7 +97,7 @@ if ($Action -eq 'Start') {
     $null = New-Item -ItemType Directory -Force -Path $root
     $null = Invoke-ReviewShell @('run-as',$package,'mkdir','-p','files')
     $null = Invoke-ReviewShell @('run-as',$package,'touch','files/review-6401.once')
-    $profile = if ($Pace) { $Pace } elseif ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ShadowComparison) { 'comparison' } elseif ($Integrated) { 'integrated' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
+    $profile = if ($Pace) { $Pace } elseif ($Probe) { 'probe' } elseif ($Scenarios) { 'scenarios' } elseif ($ShadowComparison) { 'comparison' } elseif ($Integrated) { 'integrated' } elseif ($Workloads) { 'workloads' } elseif ($ProfileStages) { 'stages' } else { 'timing' }
     $extra = if ($Seed -ne 6401) { @('--es','blockiverse_review_seed',"$Seed") } else { @() }
     if ($CoarseChunks) { $extra += @('--es','blockiverse_review_coarse',"$CoarseChunks") }
     if ($FixedResolution) { $extra += @('--es','blockiverse_review_resolution','fixed') }
@@ -153,7 +157,22 @@ if ($receipt.status -ceq 'complete' -and $ShadowComparison) {
         }
     }
 }
-if ($receipt.status -ceq 'complete' -and -not $Probe -and -not $Scenarios -and -not $Pace -and -not $ShadowComparison -and -not $Integrated) {
+if ($receipt.status -ceq 'complete' -and $Workloads) {
+    if (($receipt.legs.name -join ',') -cne 'dense-vegetation,active-drops,npc-navigation' -or !$receipt.profileStages) {
+        throw 'Missing or reordered workload diagnostics.'
+    }
+    foreach ($leg in $receipt.legs) {
+        if ($leg.seconds -lt 20 -or $leg.frames -lt 1 -or $leg.intervalMs.samples -ne $leg.frames -or $leg.emptyColumnFrames -ne 0) {
+            throw "Incomplete workload $($leg.name)."
+        }
+    }
+    if ($receipt.vegetationCells -lt 24 -or $receipt.peakAwakeDrops -lt 6 -or $receipt.dropWaves -lt 2 -or
+        $receipt.awakeDropFrames -lt 1 -or $receipt.navigationSamples -lt 1 -or $receipt.decisions -lt 1 -or
+        $receipt.searches -lt 1 -or $receipt.nodes -lt 1) {
+        throw 'Missing workload activity evidence.'
+    }
+}
+if ($receipt.status -ceq 'complete' -and -not $Workloads -and -not $Probe -and -not $Scenarios -and -not $Pace -and -not $ShadowComparison -and -not $Integrated) {
     $expected = 'spawn','camp','uphill','recovery','return','frontier-arrival','cold','cold-return','repeat','repeat-return','settle'
     if (($receipt.legs.name -join ',') -cne ($expected -join ',')) { throw 'Missing or reordered route segments.' }
     foreach ($leg in $receipt.legs) {

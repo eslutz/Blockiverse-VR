@@ -153,6 +153,9 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.BellowsForge.Value,       0x2F },
             { BlockRegistry.PrepBoard.Value,          0x30 },
             { BlockRegistry.MendBench.Value,          0x31 },
+            { BlockRegistry.LanternPost.Value, 0x68 },
+            { BlockRegistry.Fireplace.Value, 0x69 },
+            { BlockRegistry.Chimney.Value, 0x6A },
             { BlockRegistry.Lantern.Value, 0x66 },
             { BlockRegistry.EverlightLantern.Value, 0x67 },
             { BlockRegistry.LumenLamp.Value,          0x32 },
@@ -245,6 +248,7 @@ namespace Blockiverse.Gameplay
         {
             // Turf: grass on top (the block's own tile), dirt-with-fringe on the sides, plain loam
             // underneath — reusing loose_loam's tile rather than authoring a fourth.
+            { BlockRegistry.Chimney.Value,      new BlockFaceTiles(side: 0x1F, bottom: 0x6A) },
             { BlockRegistry.MeadowTurf.Value,   new BlockFaceTiles(side: 0x5B, bottom: 0x01) },
             { BlockRegistry.DryTurf.Value,      new BlockFaceTiles(side: 0x5C, bottom: 0x01) },
             { BlockRegistry.SnowcapTurf.Value,  new BlockFaceTiles(side: 0x5D, bottom: 0x01) },

@@ -463,6 +463,17 @@ namespace Blockiverse.Tests.PlayMode
                     controller.enabled = false;
                     var built = new HashSet<ChunkCoordinate>();
                     Assert.That(preset.Sites.Trails.Count, Is.GreaterThanOrEqualTo(3));
+                    // Streets continue through occupied buildings. Open their
+                    // real entrance leaves before baking the static collision mesh.
+                    var host = BlockMutationAuthority.CreateHost(world, BlockRegistry.Default);
+                    foreach (var route in preset.Sites.Trails)
+                    foreach (var p in route)
+                    {
+                        if (world.GetBlock(p) != BlockRegistry.Doorleaf) continue;
+                        Assert.That(preset.Sites.IsPublicEntrance(p), Is.True);
+                        Assert.That(host.TryCommit(new BlockMutationRequest(0, p,
+                            BlockRegistry.DoorleafOpen, BlockRegistry.Doorleaf)).Accepted, Is.True);
+                    }
                     foreach (var route in preset.Sites.Trails)
                     foreach (var p in route)
                     for (int y = -1; y <= 2; y++)
@@ -1259,7 +1270,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Press(gamepad.leftStickButton);
                 yield return null;
-                Assert.That(inputRig.WristClick, Is.True);
+                Assert.That(inputRig.WristClick, Is.False);
                 Release(gamepad.leftStickButton);
                 yield return null;
             }

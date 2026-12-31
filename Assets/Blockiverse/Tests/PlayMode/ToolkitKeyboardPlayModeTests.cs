@@ -78,7 +78,10 @@ namespace Blockiverse.Tests.PlayMode
                     var viewport = field.GetFirstAncestorOfType<ScrollView>().contentViewport;
                     var box = PanelLayout.In(viewport, field);
                     Assert.That(box.width, Is.InRange(200f, 760.5f), field.name);
-                    Assert.That(box.height, Is.GreaterThanOrEqualTo(64f), field.name);
+                    // Check the exact layout floor locally. UI Toolkit's panel transform
+                    // can round 64 down by a few millionths on the return trip.
+                    Assert.That(field.layout.height, Is.GreaterThanOrEqualTo(64f), field.name);
+                    Assert.That(box.height, Is.GreaterThanOrEqualTo(64f - .0001f), field.name);
                     Assert.That(box.xMin, Is.GreaterThanOrEqualTo(-.5f), field.name);
                     Assert.That(box.xMax, Is.LessThanOrEqualTo(viewport.layout.width + .5f), field.name);
                 }

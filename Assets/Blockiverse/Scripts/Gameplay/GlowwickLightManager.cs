@@ -192,7 +192,6 @@ namespace Blockiverse.Gameplay
         {
             if (world == null || !bound) return;
             UnloadColumn(chunkX, chunkZ);
-            stakesCurrent = false;
             if (ownsIndex) emitterIndex.LoadColumn(chunkX, chunkZ);
             int x0 = chunkX * 16, z0 = chunkZ * 16;
             emitterIndex.CollectInRange(new BlockPosition(x0, 0, z0),
@@ -226,16 +225,6 @@ namespace Blockiverse.Gameplay
         void OnBlockChanged(BlockChange change)
         {
             if (ownsIndex) emitterIndex.ApplyChange(change);
-            if (nextStakes.Count != 0)
-            {
-                var above = change.Position + new BlockPosition(0, 1, 0);
-                if (nextStakes.Contains(change.Position) || nextStakes.Contains(above))
-                    stakesCurrent = false;
-                if (stakes.Contains(change.Position) && !OpenStakeCell(change.NewBlock))
-                    RemoveLight(change.Position);
-                if (stakes.Contains(above) && !blockRegistry.Get(change.NewBlock).IsSolid)
-                    RemoveLight(above);
-            }
             // Reposition active fittings if an adjacent face changes their support.
             // Only six potential neighbours, independent of the source radius.
             if (change.PreviousBlock != change.NewBlock && lightsByPosition.Count != 0)
@@ -351,9 +340,11 @@ namespace Blockiverse.Gameplay
         public static Vector3 CampfireSoundPosition(Vector3 flame) =>
             new Vector3(flame.x, Mathf.Floor(flame.y) + ChunkMeshBuilder.CampfireTop + .06f, flame.z);
 
-        public void FindHeatSources(Vector3 listener, out Vector3? campfire, out Vector3? torch, out Vector3? molten)
+        public void FindHeatSources(Vector3 listener, out Vector3? campfire, out Vector3? torch, out Vector3? molten,
+            List<BlockPosition> smokeSources = null)
         {
             campfire = torch = molten = null;
+            smokeSources?.Clear();
             if (emitters.Count == 0 || !isActiveAndEnabled)
                 return;
 
@@ -363,7 +354,8 @@ namespace Blockiverse.Gameplay
             float campDistance = fireRange * fireRange;
             float torchDistance = wickRange * wickRange;
             float moltenDistance = lavaRange * lavaRange;
-            Vector3 radius = Vector3.one * Mathf.Max(fireRange, Mathf.Max(wickRange, lavaRange));
+            float range = Mathf.Max(fireRange, Mathf.Max(wickRange, lavaRange));
+            Vector3 radius = Vector3.one * (smokeSources == null ? range : Mathf.Max(range, 20f));
             BlockPosition min = Cell(listener - FlameOffset - radius);
             BlockPosition max = Cell(listener - FlameOffset + radius);
             for (int x = min.X; x <= max.X; x++)
@@ -378,6 +370,23 @@ namespace Blockiverse.Gameplay
                     Vector3 point = FlamePosition(cell);
                     BlockId block = world.GetBlock(cell);
                     float distance = (point - listener).sqrMagnitude;
+                    bool fireplace = block == BlockRegistry.Fireplace;
+                    bool camp = fireplace || block == BlockRegistry.Campfire;
+                    if (camp && smokeSources != null && distance <= 400f &&
+                        !(cell.Y + 1 < world.Bounds.Height &&
+                          FluidBlocks.IsFluid(world.GetBlock(new BlockPosition(cell.X, cell.Y + 1, cell.Z)))))
+                    {
+                        // Retain the closest fires independently of the audible loop or shadow budget.
+                        int at = smokeSources.Count;
+                        while (at > 0 && (GetLightPosition(smokeSources[at - 1]) - listener).sqrMagnitude >
+                            (GetLightPosition(cell) - listener).sqrMagnitude) at--;
+                        if (at < HearthSmokeVolume.MaxSources)
+                        {
+                            if (smokeSources.Count == HearthSmokeVolume.MaxSources)
+                                smokeSources.RemoveAt(smokeSources.Count - 1);
+                            smokeSources.Insert(at, cell);
+                        }
+                    }
                     if (distance >= campDistance && distance >= torchDistance && distance >= moltenDistance)
                         continue;
 
@@ -385,8 +394,8 @@ namespace Blockiverse.Gameplay
                         (!world.HasFlowField || world.FlowLevel(cell) > 0));
                     if (!liquid && !IsFlame(block))
                         continue;
-                    bool camp = block == BlockRegistry.Campfire;
-                    if (distance >= (liquid ? moltenDistance : camp ? campDistance : torchDistance) || Covered(cell))
+                    if (distance >= (liquid ? moltenDistance : camp ? campDistance : torchDistance) ||
+                        Covered(cell, camp, fireplace))
                         continue;
 
                     if (liquid)
@@ -399,23 +408,25 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        bool Covered(BlockPosition cell)
+        bool Covered(BlockPosition cell, bool camp, bool fireplace)
         {
             var top = new BlockPosition(cell.X, cell.Y + 1, cell.Z);
             if (!world.Contains(top))
                 return false;
             BlockId cover = world.GetBlock(top);
-            return FluidBlocks.IsFluid(cover) ||
-                (blockRegistry.TryGet(cover, out var definition) && definition.HasGroundCollider);
+            if (FluidBlocks.IsFluid(cover)) return true;
+            // A fireplace opens to the side, and a flue above a campfire is hollow.
+            if (fireplace || (camp && cover == BlockRegistry.Chimney)) return false;
+            return blockRegistry.TryGet(cover, out var definition) && definition.HasGroundCollider;
         }
 
-        static bool IsFlame(BlockId block) => block == BlockRegistry.Campfire ||
+        static bool IsFlame(BlockId block) => block == BlockRegistry.Campfire || block == BlockRegistry.Fireplace ||
             block == BlockRegistry.Glowwick || block == BlockRegistry.SparkFlare;
 
         Vector3 FlamePosition(BlockPosition cell)
         {
             BlockId id = world.GetBlock(cell);
-            float height = id == BlockRegistry.Campfire ? .17f : id == BlockRegistry.Glowwick ? .77f :
+            float height = id == BlockRegistry.Fireplace ? .29f : id == BlockRegistry.Campfire ? .17f : id == BlockRegistry.Glowwick ? .77f :
                 id == BlockRegistry.SparkFlare ? .82f : FlameOffset.y;
             if (id == BlockRegistry.Glowwick && modelRenderer != null && modelRenderer.GroveModels)
             {
@@ -446,11 +457,6 @@ namespace Blockiverse.Gameplay
             var key = Cell(position);
             if (!emitters.TryGetValue(key, out var bucket) || !bucket.Remove(position))
                 return;
-            if (stakes.Remove(position))
-            {
-                SetStakeVisible(position, false);
-                stakesCurrent = false;
-            }
             ActiveEmitterCount--;
             if (bucket.Count == 0)
                 emitters.Remove(key);
@@ -465,7 +471,6 @@ namespace Blockiverse.Gameplay
 
         void ClearLights()
         {
-            ClearStakes();
             ClearCarriers();
             DestroyLight(CarriedLight);
             CarriedLight = null;
@@ -592,9 +597,8 @@ namespace Blockiverse.Gameplay
 
         Light AssignLight(BlockPosition position, Light light = null)
         {
-            bool stake = stakes.Contains(position);
             if (!blockRegistry.TryGet(world.GetBlock(position), out BlockDefinition definition) ||
-                !stake && definition.EmissiveLight <= 0)
+                definition.EmissiveLight <= 0)
             {
                 DestroyLight(light);
                 return null;
@@ -614,12 +618,11 @@ namespace Blockiverse.Gameplay
                 light.renderMode = LightRenderMode.ForcePixel;
             }
 
-            light.transform.position = stake ? GetLightPosition(position) :
-                new Vector3(position.X, position.Y, position.Z) +
+            light.transform.position = new Vector3(position.X, position.Y, position.Z) +
                 VoxelLightSampler.EmitterOffset(world, blockRegistry, position, definition.Id);
-            light.shadowNearPlane = !stake && LightSources.IsFixture(definition.Id) ? .09f : .6f;
-            var profile = stake ? LightSources.Stake : LightSources.Get(definition.Id);
-            light.color = LightColorForBlock(stake ? BlockRegistry.Air : definition.Id);
+            light.shadowNearPlane = LightSources.IsFixture(definition.Id) ? .09f : .6f;
+            var profile = LightSources.Get(definition.Id);
+            light.color = LightColorForBlock(definition.Id);
             light.range = profile.Radius;
             light.intensity = CalibratedIntensity(profile, light.color);
 
@@ -656,7 +659,7 @@ namespace Blockiverse.Gameplay
                 return new Color(0.74f, 0.94f, 1.0f);
             if (block == BlockRegistry.SparkFlare)
                 return new Color(1.0f, 0.72f, 0.28f);
-            if (block == BlockRegistry.Campfire || block == BlockRegistry.Emberflow || block == BlockRegistry.EmberflowFlow)
+            if (block == BlockRegistry.Campfire || block == BlockRegistry.Fireplace || block == BlockRegistry.Emberflow || block == BlockRegistry.EmberflowFlow)
                 return new Color(1.0f, 0.45f, 0.18f);
             if (block == BlockRegistry.LumenQuartzCluster)
                 return new Color(0.54f, 0.93f, 1.0f);

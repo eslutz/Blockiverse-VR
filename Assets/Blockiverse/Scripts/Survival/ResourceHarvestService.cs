@@ -13,7 +13,8 @@ namespace Blockiverse.Survival
         NoHarvestRule,
         InsufficientTool,
         InventoryFull,
-        KeeperFixture
+        KeeperFixture,
+        SupportingFixture
     }
 
     public readonly struct BlockHarvestResult
@@ -293,7 +294,7 @@ namespace Blockiverse.Survival
             foreach (ItemStack drop in result.Drops)
                 inventory.TryAddAll(drop);
 
-            world.SetBlock(position, BlockRegistry.Air);
+            world.SetBlock(position, BlockState.AfterHarvest(result.BlockId));
 
             if (equippedSlotIndex >= 0 && equippedItem.Durability > 0 && equippedItem.ItemId != ItemId.Lantern)
                 ApplyDurabilityCost(inventory, equippedSlotIndex, equippedItem, ComputeDurabilityCost(result, equippedItem));
@@ -322,7 +323,7 @@ namespace Blockiverse.Survival
                     result.BlockId, result.Drop, result.UsedTool, result.EffectiveTool, result.WorkRequired);
             }
 
-            world.SetBlock(position, BlockRegistry.Air);
+            world.SetBlock(position, BlockState.AfterHarvest(result.BlockId));
             groundItems.RefreshSupport(world);
 
             foreach (ItemStack drop in result.Drops)
@@ -460,12 +461,12 @@ namespace Blockiverse.Survival
                 (world.GetBlockState(at) & LightSources.Generated) != 0;
 
             if (block == BlockRegistry.LumenLamp) return Fixed(p);
-            if (block == BlockRegistry.BranchwoodLog && Fixed(p + new BlockPosition(0, 1, 0))) return true;
+            if (block == BlockRegistry.LanternPost && Fixed(p + new BlockPosition(0, 1, 0))) return true;
             if (block == BlockRegistry.CutstoneBlock && Fixed(p + new BlockPosition(0, 2, 0))) return true;
             // Lodge facades vary with the settlement seed. Post fixtures always
-            // have a log beneath them and never claim neighbouring player blocks.
+            // have a frame beneath them and never claim neighbouring player blocks.
             var mount = p + new BlockPosition(0, 0, -1);
-            return Fixed(mount) && world.GetBlock(mount + new BlockPosition(0, -1, 0)) != BlockRegistry.BranchwoodLog;
+            return Fixed(mount) && world.GetBlock(mount + new BlockPosition(0, -1, 0)) != BlockRegistry.LanternPost;
         }
 
         public BlockHarvestResult TryPreviewHarvest(
@@ -487,6 +488,8 @@ namespace Blockiverse.Survival
             BlockId blockId = world.GetBlock(position);
             if (KeeperFixture(world, position, blockId))
                 return BlockHarvestResult.Failure(BlockHarvestFailureReason.KeeperFixture, blockId);
+            if (!LightSources.ValidPostEdit(world, blockRegistry, position, BlockRegistry.Air))
+                return BlockHarvestResult.Failure(BlockHarvestFailureReason.SupportingFixture, blockId);
             if (blockId == BlockRegistry.Air)
                 return BlockHarvestResult.Failure(BlockHarvestFailureReason.AirBlock, blockId);
 

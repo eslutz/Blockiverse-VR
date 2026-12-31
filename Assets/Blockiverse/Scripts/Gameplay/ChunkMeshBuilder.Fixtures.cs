@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using Blockiverse.Voxel;
 using UnityEngine;
+using static Blockiverse.Voxel.HearthLayout;
 
 namespace Blockiverse.Gameplay
 {
@@ -26,9 +28,9 @@ namespace Blockiverse.Gameplay
             id.Value < FixtureIds.Table.Length ? FixtureIds.Table[id.Value] : IsFixture(id);
 
         static bool IsFixture(BlockId id) =>
-            SurfaceFind(id) || Furniture.IsDoor(id) || FurnitureGeometry.HasParts(id) ||
+            id == BlockRegistry.LanternPost || SurfaceFind(id) || Furniture.IsDoor(id) || FurnitureGeometry.HasParts(id) ||
             LightSources.IsFixture(id) ||
-            id == BlockRegistry.SparkFlare || id == BlockRegistry.Campfire ||
+            id == BlockRegistry.SparkFlare || id == BlockRegistry.Campfire || id == BlockRegistry.Fireplace ||
             id == BlockRegistry.PantryJar || id == BlockRegistry.ReedBasket || id == BlockRegistry.PondBasket;
 
         internal static bool HasShapedPreview(BlockId id) => HasFixtureMesh(id) || id == BlockRegistry.StorageCrate;
@@ -44,11 +46,10 @@ namespace Blockiverse.Gameplay
         // to another small fixture, a thin snow cap or an open patch of water.
         internal static BlockPosition LightSupport(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId light)
         {
-            if (BlockState.IsStair(light)) return BlockState.StairDirection(world.GetBlockState(cell));
+            if (BlockState.Directional(light)) return BlockState.StairDirection(world.GetBlockState(cell));
             if (light == BlockRegistry.Bench) return FurnitureGeometry.BenchFacing(world, cell);
             // Both panels take their alignment from the same pair of jambs.
-            if (Furniture.IsDoor(light) && !Furniture.IsHatch(light))
-                return Furniture.DoorHinge(world, registry, Furniture.Anchor(cell, light));
+            if (Furniture.IsDoor(light)) return Furniture.DoorMount(world, registry, cell, light);
             return LightSources.IsFixture(light) ? LightSources.Support(world, registry, cell) : default;
         }
 
@@ -99,10 +100,12 @@ namespace Blockiverse.Gameplay
             readonly List<Vector2> texCoords;
             readonly List<Color> colors;
             readonly Vector3 origin;
-            readonly Color light;
+            readonly Color light, edgeLight;
+            readonly int edgeSide;
 
             public FixtureMesh(List<Vector3> positions, List<int> indices, List<Vector2> texCoords,
-                List<Color> colors, BlockPosition cell, float sky, float reach, float pool = 0f, List<int> glass = null)
+                List<Color> colors, BlockPosition cell, float sky, float reach, float pool = 0f, List<int> glass = null,
+                int edgeSide = -1, Color edgeLight = default)
             {
                 this.positions = positions;
                 this.indices = indices;
@@ -111,15 +114,74 @@ namespace Blockiverse.Gameplay
                 this.colors = colors;
                 origin = new Vector3(cell.X, cell.Y, cell.Z);
                 light = VoxelLightSampler.ToVertexColor(sky, reach, 0, pool);
+                this.edgeSide = edgeSide;
+                this.edgeLight = edgeLight;
             }
 
-            public int Draw(BlockId id, float emission, BlockPosition support, VoxelWorld world = null, bool grove = false)
+            public int Draw(BlockId id, float emission, BlockPosition support, VoxelWorld world = null, bool grove = false,
+                int joins = 0, HearthSection section = default)
             {
                 int first = positions.Count;
                 var oak = BlockRegistry.BranchwoodLog;
                 var dark = BlockRegistry.CharredLog;
+                if (id == BlockRegistry.Fireplace)
+                {
+                    Hearth(emission, joins, section.Piece == HearthPiece.RaisedBase);
+                    return (positions.Count - first) / 4;
+                }
+                if (section.Piece is HearthPiece.Extension or HearthPiece.Hood)
+                    return RaisedHearth(world, section);
+                if (world != null && (id == BlockRegistry.LanternPost || id == BlockRegistry.LumenLamp))
+                {
+                    var at = new BlockPosition((int)origin.x, (int)origin.y, (int)origin.z);
+                    int state = world.GetBlockState(at);
+                    if ((state & LightSources.Generated) != 0)
+                    {
+                        if (id == BlockRegistry.LanternPost)
+                        {
+                            KeeperFrame(state & BlockState.StairMask);
+                            return (positions.Count - first) / 4;
+                        }
+                        if (support.Z > 0)
+                        {
+                            // Lodge wall arch. Keep the opening and door swing unobstructed.
+                            for (int x = 1; x < 16; x += 12)
+                            {
+                                Box(oak, x, 0, 13, 2, 14, 3);
+                                Box(dark, x, 2, 12.5f, 2, 1, 3.5f);
+                                Box(dark, x, 12, 12.5f, 2, 1, 3.5f);
+                            }
+                            Box(oak, 0, 14, 10, 16, 2, 6);
+                            Box(BlockRegistry.SunmetalFleck, 7, 13, 12, 2, 1, 2);
+                        }
+                    }
+                }
                 if ((grove && LightSources.IsFixture(id)) || id == BlockRegistry.Lantern || id == BlockRegistry.EverlightLantern)
-                    return FittedLight(id, emission, support);
+                {
+                    FittedLight(id, emission, support);
+                    return (positions.Count - first) / 4;
+                }
+                if (id == BlockRegistry.LanternPost)
+                {
+                    var metal = BlockRegistry.SunmetalFleck;
+                    Box(BlockRegistry.CutstoneBlock, 4, 0, 1, 8, 3, 7);
+                    Box(dark, 5.5f, 3, 2, 5, 2, 5);
+                    Box(id, 6.5f, 5, 3, 3, 26, 3);
+                    Box(metal, 6.25f, 6, 2.75f, 3.5f, 1, 3.5f);
+                    Box(metal, 6.25f, 26, 2.75f, 3.5f, 1, 3.5f);
+                    Box(dark, 6, 29, 2, 4, 2, 10);
+                    Box(oak, 6.5f, 31, 3, 3, 1, 3);
+                    Box(metal, 7.5f, 28, 7.5f, 1, 1, 1);
+                    Box(metal, 7.5f, 27.7f, 7, 1, .5f, 2);
+                    if (support == default) support = BlockState.StairDirection(0);
+                    for (int i = first; i < positions.Count; i++)
+                    {
+                        var p = positions[i] - origin - new Vector3(.5f, 0, .5f);
+                        positions[i] = origin + new Vector3(.5f + p.x * support.Z + p.z * support.X,
+                            p.y, .5f + p.z * support.Z - p.x * support.X);
+                    }
+                    return (positions.Count - first) / 4;
+                }
                 if (BlockState.IsStair(id)) return DrawStairs(id, support, world);
                 if (support != default && !Furniture.IsWoodwork(id)) Mount(id, support, dark);
                 if (Furniture.IsDoor(id)) DrawPanel(id, support);
@@ -137,11 +199,11 @@ namespace Blockiverse.Gameplay
                 }
                 else if (id == BlockRegistry.Campfire)
                 {
-                    Box(id, 1, 0, 1, 14, 2, 14, .38f);
-                    Box(dark, 1, 2, 3, 14, 2, 2, .16f);
-                    Box(dark, 1, 2, 11, 14, 2, 2, .16f);
-                    Box(oak, 3, 4, 1, 2, CampfireTop * 16 - 4, 14, .16f);
-                    Box(oak, 11, 4, 1, 2, CampfireTop * 16 - 4, 14, .16f);
+                    Box(id, 1, 0, 1, 14, 2, 14, .38f, joins);
+                    Box(dark, 1, 2, 3, 14, 2, 2, .16f, joins & (West | East));
+                    Box(dark, 1, 2, 11, 14, 2, 2, .16f, joins & (West | East));
+                    Box(oak, 3, 4, 1, 2, CampfireTop * 16 - 4, 14, .16f, joins & (South | North));
+                    Box(oak, 11, 4, 1, 2, CampfireTop * 16 - 4, 14, .16f, joins & (South | North));
                 }
                 else if (id == BlockRegistry.Glowwick)
                 {
@@ -215,25 +277,379 @@ namespace Blockiverse.Gameplay
                 return (positions.Count - first) / 4;
             }
 
+            // Generated foundations carry a civic frame instead of the player's
+            // hook. Keep it inside the protected column and leave the crystal
+            // between the uprights accessible from both sides.
+            void KeeperFrame(int style)
+            {
+                var stone = BlockRegistry.CutstoneBlock;
+                var oak = BlockRegistry.BranchwoodLog;
+                var iron = BlockRegistry.CharredLog;
+                var brass = BlockRegistry.SunmetalFleck;
+                bool well = style == 2, kiln = style == 4, dock = style == 6;
+                var beam = kiln ? iron : oak;
+                if (well)
+                {
+                    // Recessed well with a coursed rim and a turned spindle.
+                    Box(stone, 1, 0, 1, 14, 9, 14);
+                    Box(BlockRegistry.Frostglass, 2, 9, 2, 12, .5f, 12);
+                    for (int edge = 0; edge <= 13; edge += 13)
+                    {
+                        Box(stone, 0, 9, edge, 16, 2, 3);
+                        Box(stone, edge, 9, 3, 3, 2, 10);
+                    }
+                    Box(iron, 3, 14, 7, 10, 1, 1);
+                }
+                else if (dock)
+                {
+                    // Four banded piles and a raised platform.
+                    for (int x = 1; x <= 12; x += 11)
+                    for (int z = 1; z <= 12; z += 11)
+                    {
+                        Box(oak, x, 0, z, 3, 14, 3);
+                        Box(iron, x - .25f, 9, z - .25f, 3.5f, 2, 3.5f);
+                    }
+                    Box(BlockRegistry.WorkPlank, 0, 14, 0, 16, 2, 16);
+                    Box(brass, 4, 16, 4, 8, 2, 8);
+                }
+                else if (kiln)
+                {
+                    Box(BlockRegistry.FiredBrickBlock, 1, 0, 2, 14, 9, 12);
+                    Box(stone, 0, 9, 1, 16, 2, 14);
+                }
+                else
+                {
+                    // A warm market canopy with copper trim and two finials.
+                    Box(stone, 0, 0, 3, 16, 3, 10);
+                    Box(BlockRegistry.FiredBrickBlock, 1, 30, 2, 14, 1, 12);
+                    Box(oak, 2, 31, 5, 12, 1, 6);
+                }
+                int foot = well || kiln ? 11 : dock ? 16 : 3;
+                for (int x = 1; x <= 12; x += 11)
+                {
+                    Box(beam, x, foot, 6, 3, 29 - foot, 4);
+                    Box(brass, x - .25f, foot + 1, 5.75f, 3.5f, 1, 4.5f);
+                    Box(brass, x - .25f, 26, 5.75f, 3.5f, 1, 4.5f);
+                }
+                Box(beam, 0, 29, 5, 16, style == 0 ? 1 : 2, 6);
+                Box(brass, 6, 28.25f, 7, 4, .75f, 2);
+            }
+
+            // A four-sided hearth needs no facing state. The raised grate leaves a
+            // clear view through the piers and the full-width collar seats a flue.
+            void Hearth(float emission, int joins, bool raised)
+            {
+                var stone = BlockRegistry.CutstoneBlock;
+                var slate = BlockRegistry.DarkSlate;
+                var brick = BlockRegistry.FiredBrickBlock;
+                HearthCourse(stone, .125f, 0, 1.5f, joins, raised);
+                HearthCourse(slate, .375f, 1.5f, .5f, joins, raised);
+                for (int i = 0; i < 4; ++i)
+                {
+                    int corner = ((i & 1) == 0 ? West : East) | ((i & 2) == 0 ? South : North);
+                    if ((joins & corner) != 0) continue;
+                    float x = (i & 1) == 0 ? .625f : 12.125f;
+                    float z = (i & 2) == 0 ? .625f : 12.125f;
+                    if (raised)
+                    {
+                        Sleeve(stone, 0, x, z, 3.25f, 2, 1, .375f);
+                        Sleeve(brick, 0, x + .375f, z + .375f, 2.5f, 3, 13);
+                        continue;
+                    }
+                    Box(stone, x, 2, z, 3.25f, 1, 3.25f);
+                    Box(brick, x + .375f, 3, z + .375f, 2.5f, 7, 2.5f);
+                    Box(stone, x, 10, z, 3.25f, 1, 3.25f);
+                }
+                // A fixture does not receive its own dynamic light. Let the
+                // grate and logs pick up a little firelight while burning.
+                if (raised) HearthCourse(BlockRegistry.Fireplace, 4, 2, .5f, joins, true, emission * .25f);
+                else Box(BlockRegistry.Fireplace, 4, 2, 4, 8, .5f, 8, emission * .25f, joins);
+                for (int i = 0; i < 2; ++i)
+                {
+                    float offset = 5.5f + 3.75f * i;
+                    Box(BlockRegistry.CharredLog, 4.25f, 2.5f, offset, 7.5f, 1, 1.25f, emission * .2f, joins & (West | East));
+                    Box(BlockRegistry.BranchwoodLog, offset, 3.5f, 4.5f, 1.25f, 1.125f, 7, emission * .2f, joins & (South | North));
+                }
+
+                if (raised) return;
+                HearthCourse(stone, .125f, 11, 1.5f, joins);
+                if (joins == 0) Rim(7.875f, 12.5f, 7.125f, 13.25f, BlockVisualAtlas.GetTileRect(slate), 0);
+                else HearthCourse(slate, .5f, 12.5f, .75f, joins);
+                HearthCourse(brick, .875f, 13.25f, 2, joins);
+                HearthCourse(BlockRegistry.Chimney, 0, 15.25f, .75f, joins);
+            }
+
+            // One shared rectangular mantel carried by the outermost four piers.
+            // The open shaft sections never get caps between consecutive courses.
+            int RaisedHearth(VoxelWorld world, HearthSection section)
+            {
+                int first = positions.Count;
+                bool hood = section.Piece == HearthPiece.Hood;
+                var stone = BlockRegistry.CutstoneBlock;
+                for (int i = 0; i < 4; ++i)
+                {
+                    int corner = ((i & 1) == 0 ? West : East) | ((i & 2) == 0 ? South : North);
+                    if ((section.Joins & corner) != 0) continue;
+                    float x = (i & 1) == 0 ? 1 : 12.5f;
+                    float z = (i & 2) == 0 ? 1 : 12.5f;
+                    Sleeve(BlockRegistry.FiredBrickBlock, 0, x, z, 2.5f, 0, hood ? 3.75f : 16);
+                    if (hood) Sleeve(stone, 0, x, z, 2.5f, 3.75f, 1.25f, -.375f);
+                }
+                if (!hood) return (positions.Count - first) / 4;
+
+                Sleeve(stone, section.Joins, .5f, .5f, 15, 5, 1.25f, -.375f, underside: true);
+                Sleeve(BlockRegistry.DarkSlate, section.Joins, .125f, .125f, 15.75f, 6.25f, 1, -.125f);
+                if (section.Stack.X == section.Base.X && section.Stack.Z == section.Base.Z)
+                {
+                    // The brick hood meets the ordinary one-block flue
+                    // directly. Only the last open cell exposes a cap.
+                    var above = section.Stack + new BlockPosition(0, 1, 0);
+                    if (!world.TryGetLoadedBlock(above, out var cap) || !BlockRegistry.Default.Get(cap).OccludesFaces)
+                        BoxFace(default, Vector3.one * 16, TopFaceIndex,
+                            BlockVisualAtlas.GetTileRect(BlockRegistry.Chimney, TopFaceIndex), 0);
+                }
+                int faces = (positions.Count - first) / 4;
+                return faces + HoodSlope(section);
+            }
+
+            // Bevel only the exposed edges. Neighbouring blocks share the same
+            // endpoints across a joint, including joints on a chunk boundary.
+            void Sleeve(BlockId tile, int joins, float x, float z, float width, float y, float height,
+                float inset = 0, bool underside = false)
+            {
+                var offset = new Vector3((joins & West) == 0 ? x : 0, y, (joins & South) == 0 ? z : 0);
+                var size = new Vector3(((joins & East) == 0 ? x + width : 16) - offset.x, height,
+                    ((joins & North) == 0 ? z + width : 16) - offset.z);
+                if (underside)
+                    BoxFace(offset, size, BottomFaceIndex, BlockVisualAtlas.GetTileRect(tile, BottomFaceIndex), 0);
+                for (int side = 0; side < 6; ++side)
+                {
+                    int wall = WallMask(side);
+                    if (wall == 0 || (joins & wall) != 0) continue;
+                    var uv = Window(BlockVisualAtlas.GetTileRect(tile, side), 0, y / 16, width / 16, height / 16);
+                    int start = positions.Count;
+                    BoxFace(offset, size, side, uv, 0);
+                    if (inset == 0) continue;
+                    for (int k = 1; k <= 2; ++k)
+                    {
+                        var corner = FaceVertices[side, k];
+                        var point = positions[start + k];
+                        if ((joins & (corner.x == 0 ? West : East)) == 0)
+                            point.x += (corner.x == 0 ? inset : -inset) / 16;
+                        if ((joins & (corner.z == 0 ? South : North)) == 0)
+                            point.z += (corner.z == 0 ? inset : -inset) / 16;
+                        positions[start + k] = point;
+                    }
+                }
+            }
+
+            // Build the four hips of one frustum in the current cell's local
+            // coordinates. Clip each plane to its owning cell so an off-centre
+            // chimney can cross chunks without duplicated faces or collision.
+            int HoodSlope(HearthSection section)
+            {
+                float dx = (section.Stack.X - section.Base.X) * 16;
+                float dz = (section.Stack.Z - section.Base.Z) * 16;
+                Span<Vector3> points = stackalloc Vector3[8];
+                Span<Vector3> scratch = stackalloc Vector3[8];
+                var uv = BlockVisualAtlas.GetTileRect(BlockRegistry.FiredBrickBlock);
+                int faces = 0;
+                for (int side = 0; side < 6; ++side)
+                {
+                    if (side == TopFaceIndex || side == BottomFaceIndex) continue;
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        var c = FaceVertices[side, k];
+                        bool neck = c.y == 1;
+                        float left = neck ? 0 : -section.WestSpan * 16;
+                        float right = neck ? 16 : 16 + section.EastSpan * 16;
+                        float near = neck ? 0 : -section.SouthSpan * 16;
+                        float far = neck ? 16 : 16 + section.NorthSpan * 16;
+                        points[k] = new Vector3(dx + (c.x == 0 ? left : right), neck ? 16 : 7.25f,
+                            dz + (c.z == 0 ? near : far));
+                    }
+                    int count = Clip(points, 4, scratch, 0, 0);
+                    count = Clip(scratch, count, points, 0, 16);
+                    count = Clip(points, count, scratch, 2, 0);
+                    count = Clip(scratch, count, points, 2, 16);
+                    if (count < 3) continue;
+                    int start = positions.Count;
+                    int run = side switch
+                    {
+                        0 => section.EastSpan, 1 => section.WestSpan,
+                        4 => section.NorthSpan, _ => section.SouthSpan
+                    };
+                    for (int k = 0; k < count; ++k)
+                    {
+                        var p = points[k];
+                        float u = (side < 2 ? p.z : p.x) / 16;
+                        float v = run == 0 ? p.y / 16 : (side < 2 ? p.x : p.z) / 16;
+                        positions.Add(origin + p / 16);
+                        texCoords.Add(new Vector2(uv.x + uv.width * u, uv.y + uv.height * v));
+                        colors.Add(light);
+                    }
+                    for (int i = 1; i < count - 1; ++i)
+                    {
+                        indices.Add(start);
+                        indices.Add(start + i);
+                        indices.Add(start + i + 1);
+                    }
+                    ++faces;
+                }
+                return faces;
+            }
+
+            static int Clip(Span<Vector3> input, int count, Span<Vector3> output, int axis, float edge)
+            {
+                if (count < 3) return 0;
+                int written = 0;
+                var a = input[count - 1];
+                for (int i = 0; i < count; ++i)
+                {
+                    var b = input[i];
+                    float from = a[axis] - edge, to = b[axis] - edge;
+                    if (from * to < 0)
+                    {
+                        // Interpolate symmetrically. On a square hood the hip
+                        // can pass exactly through a cell corner, where rounding
+                        // t first would leave a zero-area sliver in the collider.
+                        var cut = (b * from - a * to) / (from - to);
+                        cut[axis] = edge;
+                        output[written++] = cut;
+                    }
+                    if (edge == 0 ? to >= 0 : to <= 0) output[written++] = b;
+                    a = b;
+                }
+                return written;
+            }
+
+            // Crop the thin courses vertically so a ledge never compresses an
+            // entire wall of masonry. Preserve the chimney tile's open top.
+            static int WallMask(int side) =>
+                side switch { 0 => East, 1 => West, 4 => North, 5 => South, _ => 0 };
+
+            void HearthCourse(BlockId tile, float inset, float y, float height, int joins,
+                bool rectangle = false, float emission = 0)
+            {
+                var offset = new Vector3(inset, y, inset);
+                var size = new Vector3(16 - 2 * inset, height, 16 - 2 * inset);
+                for (int side = 0; side < 6; ++side)
+                {
+                    // Complete rectangular footprints have no exposed inside corners.
+                    if (rectangle && (joins & WallMask(side)) != 0) continue;
+                    var uv = BlockVisualAtlas.GetTileRect(tile, side);
+                    if (side != TopFaceIndex && side != BottomFaceIndex)
+                        uv = Window(uv, 0, y / 16, 1, height / 16);
+                    JoinedFace(offset, size, side, uv, emission, -1, joins);
+                }
+            }
+
             // A persistent core below the particle tips survives VFX culling.
-            public int DrawFlame(float emission, List<Vector3> normals = null)
+            public int DrawFlame(float emission, List<Vector3> normals = null, bool hearth = false, int joins = 0, int rise = 0)
             {
                 int first = positions.Count;
                 var fire = BlockRegistry.SparkFlare;
-                Box(fire, 5, 2, 5, 6, 4, 6, emission);
-                Box(fire, 6, 6, 6.5f, 3, 2, 3, emission);
-                Box(fire, 7, 8, 7, 2, 2, 2, emission * .8f);
-                Box(fire, 9, 6, 5.5f, 1.5f, 1.5f, 2, emission * .8f);
+                if (joins != 0 || rise > 0)
+                {
+                    float bottom = hearth ? 4.625f : 2;
+                    float ledge = hearth ? 6.5f : 6;
+                    float scale = HearthLayout.Scale(joins);
+                    Box(fire, 4.75f, bottom, 4.75f, 6.5f, ledge - bottom, 6.5f, emission, joins);
+                    float peak = hearth ? Mathf.Min(10.65f, ledge + 2.8f * scale) : bottom + 8 * scale;
+                    // The first full chimney course opens the cavity. Further
+                    // courses allow longer tongues without filling the whole shaft.
+                    float extra = Mathf.Clamp(rise - 1, 0, 2) * 4;
+                    if (rise > 0) peak = 13.25f + scale * 1.75f + extra;
+                    FlameCrown(ledge, peak, -1);
+                    // Two cells own complementary halves of one taller flame at
+                    // the seam. Use a common height even at a T or a run end.
+                    float crest = rise > 0 ? 16.75f + extra : hearth ? 10.7f : 13.5f;
+                    if ((joins & West) != 0) FlameCrown(ledge, crest, 1);
+                    if ((joins & East) != 0) FlameCrown(ledge, crest, 0);
+                    if ((joins & South) != 0) FlameCrown(ledge, crest, 5);
+                    if ((joins & North) != 0) FlameCrown(ledge, crest, 4);
+                }
+                else if (hearth)
+                {
+                    // Keep the tips clear of the mantel even at full fuel.
+                    Box(fire, 5.5f, 4.625f, 5.5f, 5, 1.875f, 5, emission);
+                    Box(fire, 6, 6.5f, 6.5f, 2.75f, 2, 3, emission);
+                    Box(fire, 7, 8.5f, 7, 1.5f, 1.5f, 1.5f, emission * .8f);
+                    Box(fire, 9, 6.5f, 5.75f, 1, 1.5f, 2, emission * .8f);
+                }
+                else
+                {
+                    Box(fire, 5, 2, 5, 6, 4, 6, emission);
+                    Box(fire, 6, 6, 6.5f, 3, 2, 3, emission);
+                    Box(fire, 7, 8, 7, 2, 2, 2, emission * .8f);
+                    Box(fire, 9, 6, 5.5f, 1.5f, 1.5f, 2, emission * .8f);
+                }
                 int faces = (positions.Count - first) / 4;
-                // Passable geometry supplies explicit normals in Box face order.
+                // Passable geometry supplies explicit normals. Joined fires
+                // have sloped sides and omit internal faces.
                 if (normals != null)
                     for (int i = 0; i < faces; i++)
                     {
+                        int start = first + 4 * i;
                         var side = NeighborOffsets[i % 6];
-                        var normal = new Vector3(side.X, side.Y, side.Z);
+                        var normal = joins == 0 && rise == 0 ? new Vector3(side.X, side.Y, side.Z) :
+                            Vector3.Cross(positions[start + 1] - positions[start],
+                                positions[start + 2] - positions[start]).normalized;
                         for (int k = 0; k < 4; k++) normals.Add(normal);
                     }
                 return faces;
+            }
+
+            // Anchor the two halves of a seam to the same grid coordinate.
+            // Bend tips along the seam only so adjoining chunks stay watertight.
+            void FlameCrown(float bottom, float top, int seam)
+            {
+                var axis = seam < 0 ? default : NeighborOffsets[seam];
+                int seed = (((int)origin.x * 2 + axis.X) * 3 + 2 * (int)origin.z + axis.Z) & 7;
+                float lean = (seed & 2) == 0 ? 1 : -1;
+                float reach = (top - bottom) * (seam >= 0 ? 1f : .64f + .06f * seed);
+                var heat = BlockVisualAtlas.GetTileRect(BlockRegistry.Glowwick);
+                var tint = light;
+                tint.b = .988f;
+                // The wider, brighter tongue runs into a narrow wind-bent tip.
+                // Short orange tongues break up the spaces between high flames.
+                int tongues = seam < 0 ? 3 : 1;
+                for (int t = 0; t < tongues; ++t)
+                {
+                    bool core = t == 0;
+                    float offset = t == 1 ? -2.25f : 2.25f;
+                    float cx = 8 + axis.X * 8 + (core ? 0 : offset);
+                    float cz = 8 + axis.Z * 8 + (core ? 0 : -offset * lean * .65f);
+                    float height = core ? reach : reach * (offset * lean < 0 ? .6f : .9f);
+                    float radius = core ? 2.35f : .97f;
+                    float arc = core ? lean : -lean * .56f;
+                    for (int band = 0; band < 2; ++band)
+                    for (int side = 0; side < 6; ++side)
+                    {
+                        if (side == seam || side == BottomFaceIndex || (band == 0 && side == TopFaceIndex)) continue;
+                        int start = positions.Count;
+                        for (int k = 0; k < 4; ++k)
+                        {
+                            var corner = FaceVertices[side, k];
+                            float step = band + corner.y;
+                            float level = step == 0 ? 0 : step == 1 ? .46f : 1;
+                            float width = step == 0 ? radius : step == 1 ? radius * .71f : .15f;
+                            float bend = step == 0 ? 0 : step == 1 ? -.82f : 1.68f;
+                            float x = cx + (2 * corner.x - 1) * width + (axis.X == 0 ? arc * bend : 0);
+                            float z = cz + (2 * corner.z - 1) * width + (axis.Z == 0 ? arc * bend * .7f : 0);
+                            var point = new Vector3(Mathf.Clamp(x, 0, 16), bottom + level * height, Mathf.Clamp(z, 0, 16));
+                            positions.Add(origin + point / 16);
+                            // Sample from the hot centre at the base toward the amber rim.
+                            float u = core ? .47f + (corner.x - corner.z) * .014f : .413f;
+                            float rim = .018f * (corner.z + corner.x - 1);
+                            float v = Mathf.Lerp(.81f, core ? .93f : .956f, level) + rim;
+                            texCoords.Add(new Vector2(heat.xMin + heat.width * u, heat.yMin + heat.height * v));
+                            tint.a = level;
+                            colors.Add(tint);
+                        }
+                        Quad(start);
+                    }
+                }
             }
 
             // All packs share the portable fittings. Only Grove replaces the two legacy models.
@@ -353,6 +769,7 @@ namespace Blockiverse.Gameplay
             void Mount(BlockId id, BlockPosition support, BlockId metal)
             {
                 bool lantern = id == BlockRegistry.LumenLamp;
+                if (support.Y < 0) return;
                 if (support.Y == 1)
                 {
                     // The lantern bail already reaches the ceiling. Keep an
@@ -424,6 +841,9 @@ namespace Blockiverse.Gameplay
                         float radius = k < 2 ? outer : inner;
                         positions.Add(origin + new Vector3(8 + p.x * radius + (k < 2 ? 0 : tip), k < 2 ? y0 : y1, 8 + p.z * radius) / 16f);
                         texCoords.Add(TileCorner(band, k == 1 ? 3 : k == 3 ? 1 : k));
+                        // Only the wick uses this tag. Encode normalized height
+                        // in alpha, restored by the vertex shader before lighting.
+                        if (emission == .988f) tint.a = Mathf.InverseLerp(3.25f, 8.23f, k < 2 ? y0 : y1);
                         colors.Add(tint);
                     }
                     Quad(start);
@@ -556,7 +976,7 @@ namespace Blockiverse.Gameplay
                 new(tile.x + x * tile.width, tile.y + y * tile.height, w * tile.width, h * tile.height);
 
             void Box(BlockId tile, float x, float y, float z, float width, float height,
-                float depth, float emission = 0f)
+                float depth, float emission = 0f, int joins = 0)
             {
                 var offset = new Vector3(x, y, z);
                 var size = new Vector3(width, height, depth);
@@ -574,19 +994,48 @@ namespace Blockiverse.Gameplay
                         uv = cap ? BlockVisualAtlas.GetTileRect(BlockRegistry.CharredLog) : Window(uv, 0, .852f, 1, .14f);
                         glow = .04f;
                     }
+                    else if (tile == BlockRegistry.SparkFlare && joins != 0)
+                        uv = Window(BlockVisualAtlas.GetTileRect(BlockRegistry.Glowwick), .424f, .78f, .069f, .068f);
                     else if (tile == BlockRegistry.SparkFlare && height <= 2)
                     {
                         uv = cap ? Window(uv, .42f, .42f, .16f, .16f) : Window(uv, .25f, .38f, .5f, .24f);
                     }
                     else if (tile == BlockRegistry.ReedBasket || tile == BlockRegistry.PondBasket)
                         uv = Window(uv, .05f, .14f, Mathf.Min(.9f, width / 12), height / 12);
-                    BoxFace(offset, size, side, uv, glow, !cap && axis != 1 ? axis : -1);
+                    int grain = !cap && axis != 1 ? axis : -1;
+                    if (joins == 0) BoxFace(offset, size, side, uv, glow, grain);
+                    else JoinedFace(offset, size, side, uv, glow, grain, joins);
                 }
+            }
+
+            // Extend each course to the shared plane but never across it. At an
+            // elbow, close the short return beyond the width of the adjoining
+            // course. This keeps an L watertight without reading diagonal cells.
+            void JoinedFace(Vector3 offset, Vector3 size, int side, Rect uv, float emission, int grain, int joins)
+            {
+                int direction = WallMask(side);
+                var end = offset + size;
+                if ((joins & West) != 0) offset.x = 0;
+                if ((joins & East) != 0) end.x = 16;
+                if ((joins & South) != 0) offset.z = 0;
+                if ((joins & North) != 0) end.z = 16;
+                if ((joins & direction) == 0)
+                {
+                    BoxFace(offset, end - offset, side, uv, emission, grain);
+                    return;
+                }
+                int transverse = side < 2 ? 2 : 0;
+                float lip = (16 - size[transverse]) * .5f;
+                if (lip <= 0) return;
+                var strip = end - offset;
+                strip[transverse] = lip;
+                if (offset[transverse] == 0) BoxFace(offset, strip, side, uv, emission);
+                if (end[transverse] == 16) BoxFace(end - strip, strip, side, uv, emission);
             }
 
             void BoxFace(Vector3 offset, Vector3 size, int side, Rect uv, float emission, int grain = -1, bool pane = false)
             {
-                var tint = light;
+                var tint = side == edgeSide ? edgeLight : light;
                 tint.b = emission;
                 int start = positions.Count;
                 for (int k = 0; k < 4; k++)

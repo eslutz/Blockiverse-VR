@@ -38,6 +38,7 @@ namespace Blockiverse.WorldGen
 
         // Some stations are part of the original settlement baseline. Keep
         // them in this list so a trade never depends on a second phantom one.
+        public static readonly Post LodgeFire = Plan.Lodge.Post('F');
         public static readonly Post WickTable = Plan.Lodge.Post('W');
         public static readonly Post CampLamp = new(Camp, 2, -3, B.LumenLamp, 2);
         public static readonly Post WickRack = Plan.Lodge.Post('R');

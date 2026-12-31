@@ -16,7 +16,7 @@ ITEM_DIR = "Assets/Blockiverse/Art/Textures/Items"
 UI_DIR = "Assets/Blockiverse/Art/Sprites/UI"
 VFX_DIR = "Assets/Blockiverse/Art/Sprites/VFX"
 ATLAS_COLUMNS = 16
-# 16x10 = 160 slots for 102 source tiles and two dyed fabrics. Mirrored by BlockVisualAtlas in C#.
+# 16x10 = 160 slots for 105 source tiles and two dyed fabrics. Mirrored by BlockVisualAtlas in C#.
 #
 # COLUMNS IS 16 SO A TILE INDEX IS ITS OWN COORDINATE IN HEX: index = row << 4 | column, so
 # 0x63 is row 6, column 3. That is why the indices below are written as hex -- in decimal the
@@ -136,6 +136,9 @@ BLOCKS = [
     # 0x64 and 0x65 hold the dyed bed linens.
     ("lantern", 0x66, (151, 72, 36), (254, 193, 94), "copper_case", 661),
     ("everlight_lantern", 0x67, (30, 78, 98), (172, 232, 245), "everlight_case", 673),
+    ("lantern_post", 0x68, (102, 60, 31), (215, 148, 75), "hewn_post", 677),
+    ("fireplace", 0x69, (54, 51, 52), (143, 132, 113), "hearth_grate", 683),
+    ("chimney", 0x6A, (91, 95, 100), (174, 174, 167), "flue_cap", 691),
 ]
 
 FOLIAGE_TILE_NAMES = frozenset(
@@ -248,7 +251,9 @@ ITEMS = [
     ("brine_glaze", (59, 188, 165), (148, 230, 206), "field:flask"),
     ("windglass", (73, 155, 174), (137, 233, 214), "field:facets"),
     ("frost_dye", (145, 195, 238), (221, 251, 255), "field:flask"),
-    ("waterproof_stake_lamp", (50, 140, 139), (255, 194, 54), "field:lamp"),
+    ("lantern_post", (138, 80, 41), (235, 167, 79), "field:post"),
+    ("fireplace", (123, 65, 47), (163, 165, 168), "block"),
+    ("chimney", (91, 95, 100), (174, 174, 167), "block"),
     ("planting_peg", (135, 85, 52), (81, 209, 174), "field:peg"),
     ("spring_stew", (221, 148, 61), (135, 207, 71), "field:stew"),
     ("berry_cordial", (180, 60, 94), (241, 116, 161), "field:flask"),
@@ -421,6 +426,30 @@ def block_pixel(base, accent, pattern, seed, x, y):
     dx = x - mid
     dy = y - mid
     center = math.sqrt(dx * dx + dy * dy)
+    if pattern == "hearth_grate":
+        # The logs and fire are separate geometry. The grate stays cold when empty.
+        u, v = min(x, last - x), min(y, last - y)
+        if u in (2, 3) and v in (2, 3):
+            return with_alpha((183, 129, 76))
+        if min(u, v) < 5:
+            bevel = (0.54, 0.15, 0.08, 0.08, 0.0)[min(u, v)]
+        else:
+            bevel = (0.44, 0.17, 0.05, 0, 0, 0)[(x - 6) % 6]
+            if (x - 6) % 6 >= 3:
+                return with_alpha(shade(base, .32 + (h % 5) * .05))
+        return with_alpha(mix(base, accent, bevel + (h % 7) * .018))
+    if pattern == "flue_cap":
+        # Opaque soot-black throat surrounded by fitted stones, with recessed
+        # mortar joints and a worn bevel at the inner and outer edges.
+        u, v = min(x, last - x), min(y, last - y)
+        inset = min(u, v)
+        if inset >= 8:
+            return with_alpha(shade((59, 51, 49), max(.18, .85 - .19 * (inset - 8)) + (h % 4) * .02))
+        if (v < 8 and u == 7) or (u < 8 and y in (10, 21)):
+            return with_alpha(shade(base, .55))
+        stone = hash_pixel(x // 8 if v < 8 else x // 16, y // 8, seed)
+        bevel = (.69, .38, .28, .28, .24, .20, .36, .01)[inset]
+        return with_alpha(mix(base, accent, bevel + (stone % 5) * .04 + (h % 9) * .017))
     if pattern in ("copper_case", "everlight_case"):
         # The mesh supplies the glazing and emissive core. Rims, hammer marks
         # and rivets stay on the metal, even when the lamp runs out of oil.
@@ -525,6 +554,15 @@ def block_pixel(base, accent, pattern, seed, x, y):
     elif pattern == "planks":
         factor += 0.32 if y % 10 <= 1 or h % 19 == 0 else 0.0
         dark = y % 10 == 0 or x % 15 == 0
+    elif pattern == "hewn_post":
+        # Long grain bends around a small knot in the upright. The iron bands
+        # and stone foot are individual mesh parts and use their own tiles.
+        knot = (x - 11) ** 2 * 4 + (y - 19) ** 2
+        grain = x + (2 if knot < 36 else 1 if knot < 100 else 0)
+        factor += (hash_pixel(grain, 0, seed) % 11) / 42.0
+        if x in (1, last - 1) or 20 <= knot <= 36:
+            factor += 0.28
+        dark = x in (0, last) or knot < 12 or (grain % 7 == 0 and cell4 % 4 != 0)
     elif pattern == "wood_tread":
         # One board per quarter-block tread, with a worn edge and two inset pegs.
         factor += 0.42 if y % 8 == 1 else 0.12 if (x // 6 + y) % 3 == 0 else 0.0

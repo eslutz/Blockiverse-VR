@@ -78,7 +78,7 @@ namespace Blockiverse.Networking
             }
 
             BlockId block = def.BlockId.Value;
-            if (placementState != 0 && (!BlockState.IsStair(block) || (placementState & ~BlockState.StairMask) != 0))
+            if (placementState != 0 && (!BlockState.Directional(block) || (placementState & ~BlockState.StairMask) != 0))
             {
                 var invalid = SurvivalCommandResult.Reject(SurvivalCommandKind.PlaceBlock,
                     SurvivalCommandFailureReason.PlacementRejected, requestId);
@@ -87,12 +87,15 @@ namespace Blockiverse.Networking
             }
             // The client sends no fuel. Transfer only the host's authoritative charge.
             if (block == BlockRegistry.Lantern)
-                placementState = LanternFuel.PortableState(held.Durability);
+                placementState = LanternFuel.OperatingState(held.Durability, worldManager.LanternDaylight(position));
+            else if (block == BlockRegistry.Fireplace)
+                placementState = FireplaceFuel.EmptyState;
             if (Furniture.TryPartner(position, block, out var second, out _) &&
                 TryRejectPlacementOverlappingPlayer(clientId, requestId, second, requesterCrouching, sendResponse, out overlapFailure))
                 return overlapFailure;
             BlockMutationResult mutation = ResolveChunkAuthoritySync().TrySubmitMutation(
-                (BlockState.IsStair(block) || block == BlockRegistry.Lantern) && placementWorld != null && placementWorld.Contains(position)
+                (BlockState.Directional(block) || block == BlockRegistry.Lantern || block == BlockRegistry.Fireplace) &&
+                placementWorld != null && placementWorld.Contains(position)
                     ? new BlockMutationRequest(clientId, new BlockChange(position, existing, block,
                         placementWorld.GetBlockState(position), placementState))
                     : new BlockMutationRequest(clientId, position, block, existing),

@@ -145,11 +145,14 @@ namespace Blockiverse.UI
                 string stamp = $"{minutes / 60:00}:{minutes % 60:00}";
                 summary.text = UiText.Get("ui.menu.time", ("day", day), ("time", stamp));
                 var vitals = FindNetworkComponent<SurvivalVitalsRuntime>();
-                if (vitals != null && mode == "survival")
+                if (vitals != null && mode == "survival" && vitals.HungerAndThirstEnabled)
                     summary.text += "\n" + UiText.Get("ui.menu.vitals",
                         ("health", Mathf.CeilToInt(vitals.HealthView.CurrentHealth)),
                         ("food", Mathf.CeilToInt(vitals.SurvivalVitalsView.Hunger)),
                         ("water", Mathf.CeilToInt(vitals.SurvivalVitalsView.Thirst)));
+                else if (vitals != null && mode == "survival")
+                    summary.text += "\n" + UiText.Get("ui.screen.vitals.health") + " " +
+                        Mathf.CeilToInt(vitals.HealthView.CurrentHealth);
                 summary.style.display = DisplayStyle.Flex;
                 return;
             }

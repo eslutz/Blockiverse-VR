@@ -341,6 +341,41 @@ python -B scripts/diagnostics/quest_review.py "$OUT/delivery-comparison.json"
 python -B scripts/diagnostics/quest_review.py "$OUT/features.json" --prior "$OLD/scenarios3.json"
 ```
 
+### Supplemental Grove workloads
+
+Use a matching Grove Review build and the same approved desk safeguards above.
+This optional mode measures three 20-second legs in a separate launch. Keep
+its receipts separate from the integrated comparison. Check it against a
+previous workloads run with the same seed, patch, camera route and equipment.
+
+```bash
+bash scripts/diagnostics/quest-measure.sh "${common[@]}" --mode workloads --label workloads
+python -B scripts/diagnostics/quest_review.py "$OUT/workloads.json"
+```
+
+- **Dense vegetation** moves ten blocks through a naturally generated patch.
+  `vegetationCells` counts plant cells in a 15 by 16 block area ahead of the
+  start. It excludes ground finds. The count describes scene density, not
+  how many meshes were visible on each frame. Check triangles and GPU time.
+- **Active drops** supplies twelve resting stones and repeated waves of
+  twelve falling planks to the normal pooled presenter. Its synthetic views
+  never become loot, pickup targets or save entries. Compare `dropWaves`,
+  `awakeDropFrames`, `peakAwakeDrops` and the physics fixed-update samples.
+- **NPC navigation** follows a ten-block camp transect with the host AI active.
+  `navigationSamples` counts observed host updates. `decisions`, `searches`,
+  `nodes`, `deferred`, `blocked` and `failed` sum those decision samples.
+  Compare the NPC Advance marker and the per-frame search and node counts.
+  This exercises the local population as a whole, not a scripted villager.
+
+Reject missing activity or incomplete frame traces. The route requires at least
+24 plant cells, six simultaneously awake drop bodies and positive decision,
+search and expanded-node counts. Use the PlayMode filter
+`ReviewRouteProbePlayModeTests.OptionalWorkloadsExerciseFoliageRealBodiesAndNavigation`
+to verify the recording path on desktop. Its shortened timings cannot establish
+headset performance.
+
+### Comparison and integrated measurements
+
 The comparison fixes resolution only within that launch. It reverses the
 order of hard and soft shadows between views, with warm-up before each sample.
 Check the paired values by GPU clock and thermal state. Integrated mode adds

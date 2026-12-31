@@ -58,3 +58,7 @@
     border-radius: 14px;
     opacity: 0.9;
 }
+
+.inv-detail { min-width: 0; overflow: hidden; padding-right: 8px; }
+.inv-detail #bv-item-name { white-space: normal; font-size: 19px; overflow: hidden; }
+.inv-adjust .inv-action { min-width: 64px; }

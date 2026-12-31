@@ -32,6 +32,7 @@ namespace Blockiverse.Tests.EditMode
         void Load(NpcSave save = null)
         {
             sim = new NpcSimulation(world, B.Default, sites, spawn, this, save);
+            CommuteTests.EnableDoorPassage(sim, world);
             sim.DutyChanged += (at, actor, reason, goal) =>
             {
                 if (actor != K.Nell) return;

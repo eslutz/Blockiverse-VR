@@ -175,6 +175,7 @@ namespace Blockiverse.Npc
             }
             if (a.kind == K.Nell && job.Completed == 0 && !job.CheckedPath && !job.SkipInspection && phase < .18f)
                 return CheckPath(a);
+            bool activeStation = StationProximity.TryGetActiveStation(world, target, out var station);
             string blocker = StationInUse?.Invoke(target) == true || ResidentUsing(target) ? DutyReason.WorkstationOccupied :
                 world.GetBlock(target) != post.Block ||
                 a.kind == K.Clara && !HasFixture(S.CoolingShelf) ||
@@ -183,6 +184,7 @@ namespace Blockiverse.Npc
                 a.kind == K.Baker && !HasFixture(S.Mill) ||
                 a.kind == K.Porter && !HasFixture(S.LoadingTable) ||
                 a.kind == K.Nell && !HasFixture(S.WickRack) ? DutyReason.FixtureMissing :
+                post.Block == BlockRegistry.Fireplace && !activeStation ? DutyReason.SuppliesMissing :
                 !job.Equipped() ? DutyReason.SuppliesMissing : null;
             // Workers fall back to their rounds at once. A named resident walks to
             // the station first, so the wait reads clearly beside it.
@@ -253,7 +255,6 @@ namespace Blockiverse.Npc
             }
 
             if (blocker != null) return PauseJob(a, blocker, target);
-            StationProximity.TryGetStationForBlock(post.Block, out var station);
             int elapsed = a.action == NpcAction.Work && job.LastWork >= 0
                 ? (int)Math.Min(64L, now - job.LastWork) : 0;
             int before = job.Completed;

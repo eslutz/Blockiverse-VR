@@ -170,12 +170,6 @@ namespace Blockiverse.Gameplay
         public VoxelSkyLightMap SkyLight => skyLight;
         public VoxelEmitterIndex EmitterIndex => emitterIndex;
 
-        internal void SetStakeVisible(BlockPosition cell, bool visible)
-        {
-            if (emitterIndex != null && emitterIndex.SetVisualStake(cell, visible))
-                rebuildQueue?.MarkEmitterRange(cell, LightSources.Stake.Radius);
-        }
-
         // Colliders awaiting a (throttled) rebake. Visual meshes are always current.
         public int PendingColliderRebuildCount => QueuedColliders + baking.Count;
         public int PendingVisualRebuildCount => (rebuildQueue?.Count ?? 0) + building.Count;

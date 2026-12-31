@@ -374,6 +374,9 @@ namespace Blockiverse.Voxel
 
         public static readonly BlockId Lantern = new(113);
         public static readonly BlockId EverlightLantern = new(114);
+        public static readonly BlockId LanternPost = new(115);
+        public static readonly BlockId Fireplace = new(116);
+        public static readonly BlockId Chimney = new(117);
         public static int SnowDepth(BlockId block) =>
             block == SnowDust ? 1 : block == SnowCover ? 2 : block == SnowDrift ? 3 : 0;
 
@@ -483,12 +486,15 @@ namespace Blockiverse.Voxel
 
             // â”€â”€ Additional canonical stations (atlas tiles generated) â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(Campfire,     "campfire",      "Campfire",      BlockCategory.Station, isSolid: false, isRenderable: true, emissiveLight: LightSources.Fire.Level));
+            registry.Register(new BlockDefinition(Fireplace, "fireplace", "Fireplace", BlockCategory.Station, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, emissiveLight: LightSources.Fire.Level, occludesFaces: false, blocksLight: false));
+            registry.Register(new BlockDefinition(Chimney, "chimney", "Chimney", BlockCategory.Crafted, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(ClayKiln,     "clay_kiln",     "Clay Kiln",     BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(BellowsForge, "bellows_forge", "Bellows Forge", BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(PrepBoard,    "prep_board",    "Prep Board",    BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(MendBench,    "mend_bench",    "Mend Bench",    BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
 
             // â”€â”€ Light-emitting crafted blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            registry.Register(new BlockDefinition(LanternPost, "lantern_post", "Lantern Post", BlockCategory.Crafted, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(Lantern, "lantern", "Lantern", BlockCategory.Crafted, isSolid: false, isRenderable: true, emissiveLight: LightSources.Lantern.Level, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(EverlightLantern, "everlight_lantern", "Everlight Lantern", BlockCategory.Crafted, isSolid: false, isRenderable: true, emissiveLight: LightSources.Everlight.Level, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(LumenLamp,  "lumen_lamp",   "Lumen Lantern",  BlockCategory.Crafted, isSolid: true,  isRenderable: true, emissiveLight: LightSources.Lumen.Level, occludesFaces: false, blocksLight: false));

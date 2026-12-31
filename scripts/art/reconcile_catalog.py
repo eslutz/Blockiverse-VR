@@ -13,6 +13,20 @@ from ai_asset_catalog import build_catalog
 ROOT = Path(__file__).resolve().parents[2]
 STAGE = ROOT / ".blockiverse-art/approved"
 MODELS = Path("Assets/Blockiverse/Art/Models/Equipped")
+# These two standalone PNGs shipped directly in Git LFS. Pin their original
+# object IDs instead of treating them as generated icons or candidate approvals.
+PATH_ICON_COMMIT = "d274a26ee2e29d693f50960693b7d74001c539f8"
+PATH_ICON_DIGESTS = {
+    "gravel_path": "c78fd256badc6c151412247296955e128e4e21b664d06528f2cb05fc6115fbfb",
+    "stone_path": "3b20352ee09f0c3d80c1f4cc8f02ee44456c4dbfccc0fe9277d2909d11941aa0",
+}
+# The standalone receipt for the original Paletin Bar applies only to its old
+# sprite. Keep its replacement tied to the documented correction.
+PALETIN_CORRECTION = {
+    "source": "docs/art-direction/prompt-log.md#2026-12-13--paletin-bar-inventory-correction",
+    "previous_output_sha256": "5ffed1e043c4b6d4c3e5ea492393494059ffd6026cf70e8ea5cabe6244999732",
+}
+PALETIN_DIGEST = "c6328d4d6f07dfc59981d542cfecf04ad920260a6eaba1a4786138287e0e0f6e"
 
 
 def digest(path):
@@ -48,11 +62,37 @@ def tool_recipe(key, category):
     }
 
 
-def generated_icon_recipes():
+def committed_icon_recipe(asset):
+    key = asset["id"]
+    if digest(ROOT / asset["target"]) != PATH_ICON_DIGESTS[key]:
+        raise ValueError(f"Committed path icon differs from {PATH_ICON_COMMIT}: {key}")
+    return {
+        "source": asset["target"],
+        "source_commit": PATH_ICON_COMMIT,
+        "recipe": "committed inventory icon",
+    }
+
+
+def generated_icon_recipes(assets=None):
+    # BlockInventoryArt.Rebuild supersedes Python placeholder icons for all
+    # canonical block items, including the lanterns and pond basket.
+    if assets is None:
+        assets = build_catalog(ROOT)["assets"]
+    recipes = {
+        asset["id"]: {
+            "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
+            "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+            "block": asset["block_id"],
+            "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+            "recipe": "block geometry render",
+        }
+        for asset in assets if asset["category"] == "icons" and asset["render_from_block"]
+    }
     generator = "scripts/art/generate-art-assets.py"
-    recipes = {}
     for key, _, _, shape in runpy.run_path(str(ROOT / generator))["ITEMS"]:
-        if shape in ("guard", "striker") or (shape.startswith("field:") and key != "pond_basket"):
+        if key in recipes:
+            continue
+        if shape in ("guard", "striker") or shape.startswith("field:"):
             recipes[key] = {
                 "source": "scripts/art/living_icons.py" if shape.startswith("field:") else generator,
                 "parameters": f"{generator}#ITEMS/{key}",
@@ -62,10 +102,11 @@ def generated_icon_recipes():
 
 
 def reconcile():
-    recipes = generated_icon_recipes()
+    assets = build_catalog(ROOT)["assets"]
+    recipes = generated_icon_recipes(assets)
     candidates = {p.name: p for p in (STAGE.parent / "candidates").rglob("*.png")}
     rows, copies = [], []
-    for asset in build_catalog(ROOT)["assets"]:
+    for asset in assets:
         key, category = asset["id"], asset["category"]
         row = {"category": category, "id": key}
         source = None
@@ -78,17 +119,10 @@ def reconcile():
                 parameters=f"scripts/art/generate-art-assets.py#BLOCKS/{key}",
                 recipe="local environment tile",
             )
-        elif category == "icons" and key in recipes:
-            row.update(recipes[key])
-        elif category == "icons" and asset["render_from_block"]:
+        elif category == "icons" and (key in recipes or key in PATH_ICON_DIGESTS):
             if (STAGE / "inventory_icon" / key).exists():
-                raise ValueError(f"Conflicting standalone approval for block render: {key}")
-            row.update(
-                source="Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
-                block=asset["block_id"],
-                texture="Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
-                recipe="block geometry render",
-            )
+                raise ValueError(f"Conflicting standalone approval for inventory icon: {key}")
+            row.update(recipes[key] if key in recipes else committed_icon_recipe(asset))
         else:
             profile = "environment_cutout" if category == "environment" else "inventory_icon"
             receipt = STAGE / profile / key / "approval.json"
@@ -101,15 +135,20 @@ def reconcile():
             meta = source.with_suffix(".png.meta")
             verify(meta, data["meta_sha256"])
             dest = ROOT / asset["target"]
-            copies.append((category, source, dest))
-            if not dest.with_suffix(".png.meta").exists():
-                copies.append((category, meta, dest.with_suffix(".png.meta")))
-            row.update(
-                source=source.relative_to(STAGE).as_posix(),
-                receipt=receipt.relative_to(STAGE).as_posix(),
-                candidate_sha256=data["source_sha256"],
-                staged_sha256=data["asset_sha256"],
-            )
+            if category == "icons" and key == "paletin_bar":
+                verify(source, PALETIN_CORRECTION["previous_output_sha256"])
+                verify(dest, PALETIN_DIGEST)
+                row.update(PALETIN_CORRECTION)
+            else:
+                copies.append((category, source, dest))
+                if not dest.with_suffix(".png.meta").exists():
+                    copies.append((category, meta, dest.with_suffix(".png.meta")))
+                row.update(
+                    source=source.relative_to(STAGE).as_posix(),
+                    receipt=receipt.relative_to(STAGE).as_posix(),
+                    candidate_sha256=data["source_sha256"],
+                    staged_sha256=data["asset_sha256"],
+                )
         if category == "icons":
             row["destination"] = asset["target"]
             meta = (ROOT / asset["target"]).with_suffix(".png.meta").read_text()

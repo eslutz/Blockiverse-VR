@@ -4,6 +4,8 @@ Updated 2026-12-30 UTC. Keep durable decisions here and detailed checks in [test
 
 ## Quest interaction and Alpha 56 walkthrough
 
+The [December 30 remediation](docs/testing/alpha56-remediation.md) requires fresh worlds (schema 2 and approval protocol 16). Use the candidate register for pending gates. The older device receipts below cover earlier binaries only.
+
 Review `4d7f2aef` is the pre-lantern baseline. The [Quest results](docs/testing/walkthrough-offline.md#review-candidate-4d7f2aef)
 cover all 12 integrated scenarios and a separate completed graphics trace.
 The underwater hitch cleared in both. The shadow run met the application
@@ -184,8 +186,8 @@ play. An invitation expires on reload. Only completed milestones are persisted.
 Keep the in-game data, both printable guides and the review site in step.
 
 The [workday](docs/testing/resident-workday.md) begins at Wickkeeper Lodge.
-Use a fresh Survival world, seed 6401 (every new world now has the 384-block core). Clients and servers need matching versions
-and protocol 12. Use host voxel routing for residents.
+Use a fresh schema 2 Survival world with seed 6401 and the 384-block core.
+Clients and servers need matching builds with protocol 16. Use host voxel routing for residents.
 
 Ordinary Alpha uses recorded conversations. No microphone, learned notes or
 enrollment. The [recording workflow](scripts/npc_dialogue/README.md) tracks

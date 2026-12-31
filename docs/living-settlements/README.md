@@ -5,7 +5,7 @@
 ## Take your first walk
 
 1. Start a **new Survival world**. Use seed `6401` for a repeatable route. The world streams beyond the initial large region. Keep older, incompatible worlds separate.
-2. Look for a saffron scarf, round glasses and a lantern. Face Nell from within three blocks and press either Trigger. Her visit opens below her face. To browse the people and wildlife you have met, turn either wrist toward you or click the turn stick and choose **Journal**.
+2. In worlds with named characters and quests enabled, look for a saffron scarf, round glasses and a lantern. Face Nell from within three blocks and press either Trigger. Her visit opens below her face. To browse the people and wildlife you have met, press **Menu** or select the button on a turned wrist, then choose **Journal**.
 3. Choose **Accept task** for **Before the Sun Goes Down**. Exchange a resin knot with Nell for three glowwicks. In **Tasks**, check the coordinates and follow the gold diamonds. Place a light at each one, revisit the path at dusk, then return to Nell and choose **Turn in**.
 4. Follow the paths to Mossroot Village, Glassway Market and the kiln survey camp. The people working between the homes, stalls and brick piers are busy. Look for the named neighbors below for conversation, services and stories.
 
@@ -24,11 +24,11 @@
 
 ## Make a room
 
-You can try the furniture before crafting anything. Start a new Survival world with any seed, including a random one. Look for a door folded against the doorway at Wickkeeper Camp, Mossroot Village or Glassway Market. Villagers can reopen a closed settlement entrance when they need to pass. They leave doors elsewhere alone.
+You can try the furniture before crafting anything. Start a new Survival world with any seed, including a random one. Generated doors start closed and sit flush with the exterior wall. Villagers close the settlement doors they open once everyone has cleared the doorway. They remember to close them even if you save and reload while people are crossing. A door you open yourself stays open.
 
 On seed `6401` at 192 × 128 × 192, enter the lodge at (86, 65, 70). In Glassway, find Bram’s workshop at (149, 65, 47), the Copper Kettle Inn at (159, 65, 47) and Clara’s glass workshop at (169, 65, 31). Coordinates are in X, Y, Z order.
 
-At the inn, the tavern and kitchen are on the ground floor. Look for the stairs along the east side. From (162, 65, 48) climb toward the back for the bedrooms. From (162, 65, 52) descend toward the entrance for the cellar. Use a jump to climb each full block. Owen’s reserved bedroll stays by the downstairs back window. The two beds upstairs are available to anyone.
+At the inn, the tavern and kitchen are on the ground floor. Look for the stairs along the east side. From (162, 65, 48) climb toward the back for the bedrooms. From (162, 65, 52) descend toward the entrance for the cellar. Walk up or down the steps without jumping. Owen’s reserved bedroll stays by the downstairs back window. The two beds upstairs are available to anyone.
 
 Try compact worlds with seeds `6401`, `2` and `4` to compare the rooflines and dining areas. The small cottages have one room. Workshops have double doors with room to pass the person at the workbench. The garden house in Mossroot and the joinery in Glassway have upstairs living quarters.
 
@@ -67,7 +67,7 @@ The world keeps moving while you talk or read.
 
 When a creature stops to signal an attack, move or bring a light close. Brightness makes it recoil and run to shade. It keeps its health. A trapped creature can crouch until an exit opens. Darkness lets it recover, so check the next bend before putting away a lamp.
 
-A submerged glowwick goes out. Raise it above the water to relight it or bring a lumen lamp for wet passages. A solid wall can cut off either light. Listen for a chimehorn’s call and check the direction it faces. **Audio → Creatures** adjusts calls and warnings.
+A submerged glowwick goes out. Raise it above the water to relight it or bring a fueled standard lantern for dark, wet passages. A solid wall can cut off either light. Listen for a chimehorn’s call and check the direction it faces. **Audio → Creatures** adjusts calls and warnings.
 
 Craft Reedwood gear at a Build Table. Craft Bronze and Deepsteel at a Bellows Forge.
 Open **Pack**, select a guard and wear it. Moving the guard keeps it equipped.
@@ -75,7 +75,15 @@ Select a striker on the Belt and press Trigger at an enemy or make a short
 tracked strike with swing mining enabled. Light and movement can also keep
 you safe throughout the stories.
 
+## Residents at work and at rest
+
+Travelers prefer the roads connecting settlements. A blocked road can send them around the obstruction before they rejoin the route. Point at a resident to see their activity, including when your hand holds food. Between jobs you may see a worker inspect a tool, read or sweep.
+
+At night look for sleeping villagers under a quilt. Their shoulders and the upper edge of the quilt move with their breathing. Nell leaves her lantern upright beside the bed.
+
 ## Care for animals
+
+At night, daytime animals look for quieter, dimmer spots away from roads and lanterns. Look for a folded Tuftback, a crouching hare or a Sailbill with its beak tucked back. Approach quietly and back away to see the animal look up, then settle.
 
 Point at a tuftback with grain or a sailbill with berries and choose **Feed**. Return on another day to earn its trust. A fed adult yields supplies once that day. Choose **Follow**, **Stay** or **Set home**. Bring two fed adults of one kind home, keep them close and choose **Pair**. Leave room for the arrival at dawn. All players share eight animal places.
 
@@ -83,7 +91,7 @@ Point at a tuftback with grain or a sailbill with berries and choose **Feed**. R
 
 Find Tess at the landing. Trim a mature wild patch and plant a [Brook Ribbon Cutting](../field-guide/underwater-vegetation/brook_ribbon.md) in still freshwater on River Silt or Claybed. Aim for one to three blocks of water and good light. Harvest by hand for a Brook Ribbon Reed and another cutting. The roots remain in place. Check each [underwater species](../field-guide/underwater-vegetation/README.md) before moving to deeper water.
 
-Use the **Guide** tab to look up a recipe, follow its ingredient links, or find a mining depth and tool. Try **Spring Stew** or **Waterproof Stake Lamp**.
+Use the **Guide** tab to look up a recipe, follow its ingredient links, or find a mining depth and tool. Try **Spring Stew** or **Lantern Post**.
 
 ## For development
 

@@ -35,24 +35,6 @@ namespace Blockiverse.Gameplay
 
         public int Count { get; private set; }
 
-        // Garden lamps are not voxel blocks. Keep the small, replicated visual
-        // set separate from authoritative grid and column queries. A mesh job
-        // copies the nearby tail on the main thread before it leaves the queue.
-        readonly HashSet<BlockPosition> visualStakes = new();
-        public int VisualStakeCount => visualStakes.Count;
-        public bool SetVisualStake(BlockPosition p, bool on) =>
-            on ? visualStakes.Add(p) : visualStakes.Remove(p);
-
-        public int AppendVisualStakes(BlockPosition min, BlockPosition max, List<BlockPosition> results)
-        {
-            int start = results.Count;
-            foreach (var p in visualStakes)
-                if (p.X >= min.X && p.Y >= min.Y && p.Z >= min.Z &&
-                    p.X <= max.X && p.Y <= max.Y && p.Z <= max.Z)
-                    results.Add(p);
-            return results.Count - start;
-        }
-
         /// <summary>Chunk buckets currently allocated; for tests that unloading frees them.</summary>
         public int BucketCount => buckets.Count;
 
@@ -140,7 +122,8 @@ namespace Blockiverse.Gameplay
         // it, but rain, adjacent water and roofs do not. Derive this on load
         // and on both peers rather than storing a second state for the item.
         public static bool Active(VoxelWorld world, BlockPosition cell, BlockId id, int state) =>
-            !(id == BlockRegistry.Lantern && LanternFuel.IsEmpty(state)) && !WickUnderFluid(world, cell, id);
+            !(id == BlockRegistry.Lantern && !LanternFuel.Lit(state)) &&
+            !(id == BlockRegistry.Fireplace && !FireplaceFuel.Lit(state)) && !WickUnderFluid(world, cell, id);
 
         public static bool WickUnderFluid(VoxelWorld world, BlockPosition cell, BlockId id) =>
             id == BlockRegistry.Glowwick && cell.Y + 1 < world.Bounds.Height &&
@@ -194,15 +177,13 @@ namespace Blockiverse.Gameplay
         // Probe bounds already include any outward steps through a covered face.
         // Keep the sampler's one-cell allowance for offset wicks and surface
         // samples. The final spherical cutoff and occlusion stay in the sampler.
-        public int CollectVisualSources(BlockPosition firstProbe, BlockPosition lastProbe, List<BlockPosition> results)
+        public void CollectVisualSources(BlockPosition firstProbe, BlockPosition lastProbe, List<BlockPosition> results)
         {
             const int r = VoxelLightSampler.MaxEmitterReachDistance;
             var min = firstProbe + new BlockPosition(-r, -r, -r);
             var max = lastProbe + new BlockPosition(r, r, r);
             Collect(min, max, results, visual: true);
-            int stakeReach = r - LightSources.MaxRadius + LightSources.Stake.Radius;
-            return AppendVisualStakes(firstProbe + new BlockPosition(-stakeReach, -stakeReach, -stakeReach),
-                lastProbe + new BlockPosition(stakeReach, stakeReach, stakeReach), results);
+
         }
 
         // Gameplay and inventory queries ask for the whole box regardless of visual reach.

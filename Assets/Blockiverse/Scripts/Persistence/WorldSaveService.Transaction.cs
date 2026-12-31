@@ -16,9 +16,14 @@ namespace Blockiverse.Persistence
         static readonly string[] Parts = { "dimensions", "players", "registries", "manifest.json" };
         static readonly ProfilerMarker PublishMarker = new("Blockiverse.WorldSave.Publish");
         const string TransactionFolder = ".vxl-transaction";
+        static readonly object FailureStageKey = new();
+
+        // Fixed operation names only. Never expose filesystem exception messages or slot paths.
+        public static string FailureStage(Exception error) => error?.Data[FailureStageKey] as string;
 
 #if UNITY_EDITOR
         public Action<string> TransactionBoundary { get; set; }
+        public Action<string, string> TransactionRename { get; set; }
 #endif
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         void Boundary(string operation)
@@ -50,11 +55,13 @@ namespace Blockiverse.Persistence
 
         static bool Present(string path) => File.Exists(path) || Directory.Exists(path);
 
-        static void MovePart(string source, string target)
+        static void MovePart(string source, string target, Action<string, string> rename = null)
         {
             RejectLink(source);
-            if (Directory.Exists(source)) Directory.Move(source, target);
-            else File.Move(source, target);
+            bool directory = Directory.Exists(source);
+            if (rename == null)
+                rename = directory ? Directory.Move : File.Move;
+            RenameWithRetry(source, target, directory, rename);
         }
 
         // Decide under the same lock as publication. Before the first marker is
@@ -108,7 +115,7 @@ namespace Blockiverse.Persistence
                         MovePart(live, staged);
                     if (Present(old)) MovePart(old, live);
                 }
-                File.Move(ready, Path.Combine(tx, "rolled-back"));
+                MovePart(ready, Path.Combine(tx, "rolled-back"));
             }
             else if (writer != null && !discardStaging)
                 return; // An unpublished writer can re-enter through the picker.
@@ -119,14 +126,16 @@ namespace Blockiverse.Persistence
                 Directory.Delete(root, recursive: false);
         }
 
-        void PublishGeneration(WorldSaveSnapshot snapshot)
+        void PublishGeneration(WorldSaveSnapshot snapshot, ref string stage)
         {
             string root = snapshot.Path;
             RecoverGeneration(root, discardStaging: true);
+            stage = "open";
             bool initial = !Directory.Exists(root);
             Directory.CreateDirectory(root);
             if (initial) Boundary("create root");
             string createdAt = GetExistingCreatedAtUtc(root, snapshot.TerrainRevision, out var oldScope);
+            stage = "stage";
             string tx = Path.Combine(root, TransactionFolder);
             string next = Path.Combine(tx, "next");
             string prior = Path.Combine(tx, "prior");
@@ -160,9 +169,11 @@ namespace Blockiverse.Persistence
             if (!Directory.Exists(regions) && Directory.Exists(regions + ".bak"))
                 MovePart(regions + ".bak", regions);
 
+            stage = "write";
             writer = this;
             try { WriteGeneration(snapshot, next, createdAt, oldScope); }
             finally { writer = null; }
+            stage = "flush";
             using var scope = PublishMarker.Auto();
             var digests = new Dictionary<string, string>();
             using var hash = SHA256.Create();
@@ -176,6 +187,7 @@ namespace Blockiverse.Persistence
                 journal.Append(digest).Append(' ').AppendLine(relative);
                 Boundary("flush " + relative);
             }
+            stage = "journal";
             string draft = Path.Combine(tx, "draft");
             using (var data = File.Create(draft))
             {
@@ -184,6 +196,7 @@ namespace Blockiverse.Persistence
                 data.Flush(true);
             }
             Boundary("journal");
+            stage = "verify";
             foreach (var pair in digests)
             {
                 using var check = File.OpenRead(Path.Combine(next, pair.Key));
@@ -192,21 +205,30 @@ namespace Blockiverse.Persistence
             }
 
             string ready = Path.Combine(tx, "ready");
-            File.Move(draft, ready);
+            Action<string, string> rename = null;
+#if UNITY_EDITOR
+            rename = TransactionRename;
+#endif
+            stage = "prepare";
+            MovePart(draft, ready, rename);
             Boundary("prepared");
             foreach (string part in Parts)
             {
                 string live = Path.Combine(root, part);
                 if (Present(live))
                 {
-                    MovePart(live, Path.Combine(prior, part));
+                    stage = "backup-" + part;
+                    MovePart(live, Path.Combine(prior, part), rename);
                     Boundary("backup " + part);
                 }
-                MovePart(Path.Combine(next, part), live);
+                stage = "publish-" + part;
+                MovePart(Path.Combine(next, part), live, rename);
                 Boundary("publish " + part);
             }
-            File.Move(ready, Path.Combine(tx, "committed"));
+            stage = "commit";
+            MovePart(ready, Path.Combine(tx, "committed"), rename);
             Boundary("committed");
+            stage = "cleanup";
             Directory.Delete(tx, recursive: true);
             Boundary("cleanup");
         }

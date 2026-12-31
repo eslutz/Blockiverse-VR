@@ -200,7 +200,7 @@ Keep the listening indicator and captions readable with every slider at zero.
 | `torch_ignite` | `TorchIgnite` | Torchbud/glow light activates. | Spatial one-shot. | 0.53s | Medium | Light pulse optional |
 | `torch_loop` | `TorchLoop` | Nearest lit Glowwick or Spark Flare within 4 m. | Occasional gentle crackles over a faint flame. | 18.00s | Low | None |
 | `quench` | `Quench` | Nearby Emberflow turns into black basalt. | Spatial at the cooling block. | 0.91s | Medium | None |
-| `campfire_loop` | `CampfireLoop` | Nearest campfire within 10 m. | Spatial log fire with uneven wood snaps. | 28.00s | Low | None |
+| `campfire_loop` | `CampfireLoop` | Nearest Campfire or lit Fireplace within 10 m. | Spatial log fire with uneven wood snaps. | 28.00s | Low | None |
 | `rain_light_loop` | `RainLightLoop` | Light rain. | Weather loop. | 24.00s | Low | None |
 | `rain_heavy_loop` | `RainHeavyLoop` | Heavy rain. | Weather loop. | 28.00s | Low | None |
 | `thunder_near` | `ThunderNear` | Nearby lightning. Volume scales with strike distance. | Weather one-shot. | 3.20s | Medium | Optional reduced rumble |
@@ -300,7 +300,7 @@ None. `water_scoop` was the last deferred cue and now ships — see §5.
 | Wildlife | Play every take before reshuffling. Exclude the last two for five- and seven-take sets, or just the last for three terrapin huffs. The Frostpad has three howls among seven takes. The Tuftback rests silently. Activity changes and idle calls share the same set. Members of a species share a cooldown. Hostile calls only occur outside attack and recovery actions. Each hostile species has five ambient takes. |
 | Swimming and flight | Start nearby movement sounds on the corresponding stroke within 10 m. Birds can call separately. No flaps during glides. Allow a terrapin to huff ashore. |
 | Ambient reactions | Limit incidental playback to two emitters with at most one for movement. Human trials are on hold. Retain the normal conversation and work cues. |
-| Campfire/torch | Spatial loop or periodic one-shot with strict voice limits. |
+| Campfire/Fireplace/torch | Share one fire loop between Campfires and lit Fireplaces. Keep the torch loop separate. |
 
 Use the shared Unity 3D source configuration with zero Doppler. Preserve two of six field emitters for warnings. A warning can replace a lower-priority field sound when the pool fills. Prefer warnings at Unity priority 16, speech at 25, ordinary world sources at 128, field reactions at 155 and animal steps at 185.
 
@@ -481,6 +481,7 @@ enum BlockiverseVfxCue {
 | `lightning_flash` | Lightning strike. | 0–1 | 0.04 s attack | Distance-scaled ambient pulse with a decaying tail, as defined in [environment §10.5](voxel_world_environment_effects.md#105-bolt-flash-and-thunder). | Suppress with Reduced Flash. |
 | `torch_spark` | Torch/campfire active. | 1–3/sec/source | 0.40s | Tiny ember. | Only nearest sources. |
 | `campfire_ember` | Campfire active. | 3–8/sec | 0.60s | Rising embers. | Distance culled. |
+| Hearth smoke | Campfire or lit Fireplace. | 5 Hz volume updates | Clears gradually | [Local smoke and ventilation](voxel_world_environment_effects.md#22-audio-and-vfx-presentation-hooks) | Reduced Particles retains a lighter plume. |
 
 ---
 

@@ -9,18 +9,19 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class LamptenderPoseTests
     {
-        [TestCase(0, 0)]
-        [TestCase(1, 2)]
-        [TestCase(2, 4)]
-        [TestCase(2, 6)]
-        public void FlaskFollowsTheGraspReachesTheMountAndWithdraws(int height, int facing)
+        [TestCase(0, 0, false)]
+        [TestCase(1, 2, false)]
+        [TestCase(2, 4, false)]
+        [TestCase(2, 6, false)]
+        [TestCase(1, 0, true)]
+        public void FlaskFollowsTheGraspReachesTheMountAndWithdraws(int height, int facing, bool post)
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
             var stand = new BlockPosition(7, 2, 7);
             NpcView View(byte tick) => new(11, NpcKind.Lamptender, stand, NpcAction.Work, (byte)facing,
                 0, 0, 64, refuelHeight: (byte)height, refuelTicks: tick);
             var lamp = View(0).RefuelTarget;
-            world.SetBlock(lamp + new BlockPosition(0, -1, 0), BlockRegistry.CutstoneBlock);
+            world.SetBlock(lamp + new BlockPosition(0, -1, 0), post ? BlockRegistry.LanternPost : BlockRegistry.CutstoneBlock);
             world.SetBlock(lamp, BlockRegistry.Lantern);
             var host = new GameObject("Lamptender");
             var actor = new NpcRig(host.transform);
@@ -61,10 +62,10 @@ namespace Blockiverse.Tests.EditMode
                 var points = oil.GetComponent<MeshFilter>().sharedMesh.vertices;
                 var startOil = oil.TransformPoint(points[0]);
                 var endOil = oil.TransformPoint(points[points.Length - 1]);
-                Assert.That(startOil.y, Is.GreaterThan(endOil.y + .04f));
-                Assert.That(Vector3.Distance(endOil, new Vector3(lamp.X + .5f, lamp.Y + .23f, lamp.Z + .5f)),
+                Assert.That(startOil.y, Is.GreaterThan(endOil.y + (post ? .02f : .04f)));
+                Assert.That(Vector3.Distance(endOil, new Vector3(lamp.X + .5f, lamp.Y + (post ? .67f : .23f), lamp.Z + .5f)),
                     Is.LessThan(.077f), "The spout must pour into the cap.");
-                if (height == 2)
+                if (height == 2 || post)
                     Assert.That(actor.Root.Find("Lamptender brass pump").GetComponent<MeshRenderer>().enabled);
                 else
                     Assert.That(Vector3.Distance(startOil, flask.transform.TransformPoint(new Vector3(0,.074f,.18f))),

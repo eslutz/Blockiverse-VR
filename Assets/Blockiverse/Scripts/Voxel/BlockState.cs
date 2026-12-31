@@ -47,6 +47,7 @@ namespace Blockiverse.Voxel
 
         // Clockwise quarter turns from +Z. Keep bit zero exclusive to leaf persistence.
         public const int StairMask = 3 << 1;
+        public static bool Directional(BlockId block) => IsStair(block) || block == BlockRegistry.LanternPost;
         public static bool IsStair(BlockId block) =>
             block == BlockRegistry.WoodenStairs || block == BlockRegistry.CutstoneStairs;
 
@@ -74,16 +75,32 @@ namespace Blockiverse.Voxel
         // identities live outside this value and are never part of a clipboard.
         public static int ForPlacement(BlockId block, BlockRegistry registry, int source = Default)
         {
+            // Creative catalog placement is supplied. Survival explicitly submits an empty hearth.
+            if (block == BlockRegistry.Fireplace) return FireplaceFuel.FullState;
             if (CanSurface(block)) return source == ClearedPath ? ClearedPath : source & PathMask;
-            if (IsStair(block)) return source & StairMask;
+            if (Directional(block)) return source & StairMask;
             if (registry.TryGet(block, out var definition) && definition.DecaysWithoutSupport)
                 return Persistent;
             return block == BlockRegistry.SparkFlare ? BurnFlare(source, 0, false) : Default;
         }
 
+        // Each productive stage stores its completed growth periods. No random
+        // growth rolls or per-frame writes are needed to survive a snapshot.
+        public static int BerryCount(BlockId block) =>
+            block == BlockRegistry.Berrybush_S5 ? 5 : block == BlockRegistry.Berrybush_S4 ? 4 :
+            block == BlockRegistry.Berrybush_S3 ? 3 : block == BlockRegistry.Berrybush_S2 ? 2 :
+            block == BlockRegistry.Berrybush_S1 ? 1 : 0;
+
+        public static BlockId AfterHarvest(BlockId block) =>
+            BerryCount(block) > 0 ? BlockRegistry.Berrybush : BlockRegistry.Air;
+
         public static bool ValidForReplay(BlockId block, int state, BlockRegistry registry) =>
+            (block == BlockRegistry.Berrybush || BerryCount(block) is > 0 and < 5) &&
+                state >= 0 && state < SimulationTime.GrowthPeriodsPerDay ||
             state == Default || state == ForPlacement(block, registry, state) ||
             block == BlockRegistry.Lantern && LanternFuel.IsValid(state) ||
+            block == BlockRegistry.Fireplace && FireplaceFuel.IsValid(state) ||
+            block == BlockRegistry.LanternPost && (state & ~StairMask) == LightSources.Generated ||
             state == LightSources.Generated && (block == BlockRegistry.LumenLamp || block == BlockRegistry.Glowwick);
 
         public static bool IsPersistent(int state) => (state & Persistent) != 0;

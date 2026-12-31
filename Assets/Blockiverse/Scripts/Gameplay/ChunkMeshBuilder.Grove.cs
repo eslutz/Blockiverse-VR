@@ -118,6 +118,29 @@ namespace Blockiverse.Gameplay
                     Tri(indices, i + 1, i + 3, i);
                 }
 
+                // A paired spray shares a raised midrib. Six vertices keep even
+                // the five-fruit bush inside the near-mesh budget of 96 vertices.
+                public void Spray(Vector3 root, Vector3 outward, float size, Vector2 paint)
+                {
+                    int i = Points.Count;
+                    Vector3 side = Vector3.Cross(Up, outward);
+                    Points.Add(new Point(root, Up, paint));
+                    Points.Add(new Point(root + (outward * .42f + Up * .49f) * size, Up, paint));
+                    for (int n = 0; n < 2; n++)
+                    {
+                        Vector3 d = side * (n == 0 ? -1 : 1);
+                        Points.Add(new Point(root + (outward * .18f + d * .65f + Up * .16f) * size, Up + d, paint));
+                        Points.Add(new Point(root + (outward * .81f + d * .92f + Up * (n == 0 ? .23f : .68f)) * size,
+                            Up + outward * .7f + d * .32f, paint));
+                        int a = i + 2 + n * 2, b = a + 1;
+                        if (n == 0) (a, b) = (b, a);
+                        Tri(Detail, i, i + 1, a);
+                        Tri(Detail, i, a, b);
+                        Tri(Detail, i, b, i + 1);
+                        Tri(Detail, i + 1, b, a);
+                    }
+                }
+
                 public void Stem(Vector3 root, Vector3 tip, float width, Vector2 paint, bool detail = false)
                 {
                     int i = Points.Count;
@@ -162,12 +185,14 @@ namespace Blockiverse.Gameplay
             static Shape Tuft(bool dry)
             {
                 var s = new Shape();
-                for (int k = 0; k < 5; k++)
+                for (int k = 0; k < 9; k++)
                 {
                     Vector3 d = Radial(137 * k);
-                    Vector2 paint = dry ? (k % 2 == 0 ? straw : strawTip) : (k == 1 ? lime : k % 2 == 0 ? leaf : dark);
-                    s.Blade(d * .08f, d * (.15f + .065f * k) + Up * ((dry ? .62f : .52f) - k * .066f),
-                        .058f, paint, k >= 2);
+                    bool fringe = k >= 4;
+                    Vector2 paint = dry ? (k % 2 == 0 ? straw : strawTip) : (k % 3 == 1 ? lime : k % 2 == 0 ? leaf : dark);
+                    float height = (dry ? .62f : .5f) - (fringe ? .16f : 0) - (k % 4) * .046f;
+                    var root = Radial(120 * (k % 3)) * .055f;
+                    s.Blade(root, root + d * (fringe ? .27f : .13f) + Up * height, fringe ? .031f : .039f, paint, fringe);
                 }
                 return s;
             }
@@ -179,11 +204,16 @@ namespace Blockiverse.Gameplay
                 {
                     var basePoint = Radial(180 * i) * .11f;
                     var head = basePoint * 1.3f + Up * (.56f - i * .14f);
-                    s.Stem(basePoint, head, .022f, dark, i != 0);
+                    s.Stem(basePoint, head, .014f, dark, i != 0);
+                    var fork = Vector3.Lerp(basePoint, head, .56f);
+                    var bud = fork + Radial(i * 180 + 91) * .118f + Up * .112f;
+                    s.Stem(fork, bud, .009f, leaf, true);
+                    s.Bud(bud, .036f, .048f, i == 0 ? strawTip : cream, true);
                     s.Blade(basePoint + Up * .05f, basePoint + Radial(i * 180 + 58) * .19f + Up * .29f, .062f, leaf, i != 0);
-                    s.Bud(head + Up * .03f, .075f, .06f, golden, i != 0);
+                    s.Bud(head + Up * .025f, .049f, .04f, golden, i != 0);
                     for (int j = 0; j < 5; j++)
-                        s.Blade(head, head + Radial(72 * j) * .144f + Up * .035f, .072f, i == 0 ? cream : strawTip, true);
+                        s.Blade(head + Radial(72 * j) * .135f + Up * (.033f + .012f * (j % 2)),
+                            head, .047f, i == 0 ? cream : strawTip, i != 0);
                 }
                 return s;
             }
@@ -248,12 +278,15 @@ namespace Blockiverse.Gameplay
                 for (int i = 0; i <= stage; i++)
                 {
                     var d = Radial(140 * i);
-                    var foot = d * .096f;
+                    var foot = d * (salt ? .145f : .096f);
                     var end = foot * 1.53f + Up * ((salt ? .249f : .22f) + .207f * stage - .062f * i);
-                    s.Stem(foot, end, .034f, salt ? sage : dark, i >= 2);
+                    s.Stem(foot, end, salt ? .022f : .017f, salt ? sage : dark, i >= 2);
+                    var node = Vector3.Lerp(foot, end, .42f);
+                    s.Blade(node, node + Radial(140 * i + 75) * (salt ? .19f : .105f) +
+                        Up * (salt ? .081f : .135f), .032f, salt ? cold : leaf, true);
                     s.Blade(foot, end * .74f + d * .20f, .06f, salt ? dark : lime, i > 0);
                     if (stage == 3)
-                        s.Bud(end, .066f, .13f, salt ? cream : strawTip, i > 0);
+                        s.Bud(end, salt ? .063f : .039f, salt ? .074f : .128f, salt ? cream : strawTip, i > 0);
                 }
                 return s;
             }
@@ -305,16 +338,23 @@ namespace Blockiverse.Gameplay
             static Shape Bush(int stage)
             {
                 var s = new Shape();
-                var trunk = Up * (.124f + stage * .09f);
-                s.Stem(Vector3.zero, trunk, .041f, bark);
-                s.Bud(trunk, .138f + stage * .036f, .109f + stage * .027f, dark);
-                for (int i = 0; i <= stage; i++)
+                var trunk = Up * (.208f + stage * .089f);
+                s.Stem(Vector3.zero, trunk, .03f, bark);
+                s.Bud(trunk, .125f + stage * .024f, .098f + stage * .016f, leaf);
+                for (int i = 0; i < 3; i++)
                 {
-                    var axis = Radial(137 * i);
-                    var end = trunk * (.74f + .08f * (i % 3)) + axis * (.087f + stage * .034f);
-                    s.Bud(end, .085f + stage * .022f, .075f + stage * .018f, i % 2 == 0 ? leaf : sage, true);
-                    if (stage >= 3)
-                        s.Bud(end + axis * .11f + Up * .086f, .056f, .058f, stage == 3 ? cream : stage == 4 ? lime : berry, true);
+                    var axis = Radial(120 * i);
+                    var tip = trunk * (.74f + .08f * i) + axis * (.126f + stage * .033f);
+                    s.Stem(trunk * .31f, tip, .018f, wood, true);
+                    s.Bud(tip, .124f + stage * .012f, .09f + stage * .014f, i == 1 ? sage : dark);
+                    s.Spray(tip + Up * (.042f + .007f * stage), axis, .142f + .012f * stage, i == 2 ? leaf : lime);
+                }
+                for (int i = 0; i < stage; i++)
+                {
+                    var axis = Radial(120 * (i % 3));
+                    var point = trunk * (.74f + .08f * (i % 3)) + axis * (.126f + stage * .033f);
+                    s.Bud(point + Radial(120 * (i % 3) + (i < 3 ? -32 : 32)) *
+                        (.107f + stage * .011f) + Up * (i < 3 ? .056f : -.035f), .061f, .066f, berry, true);
                 }
                 return s;
             }

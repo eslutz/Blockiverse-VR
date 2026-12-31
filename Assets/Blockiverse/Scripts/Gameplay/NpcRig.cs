@@ -356,13 +356,28 @@ namespace Blockiverse.Gameplay
         public void Pose(NpcKind kind, NpcAction action, float time, float age, bool walking)
         {
             UndoCall();
+            if (rig.Sleeping != null)
+            {
+                joints[(int)Joint.Back].localPosition = BindOffset(Joint.Back);
+                joints[(int)Joint.Head].localPosition = BindOffset(Joint.Head);
+                bool covered = initialized && (bedTransition ? bedProgress >= .89f : reclined && action == NpcAction.Sleep);
+                var mesh = covered ? rig.Sleeping : rig.Mesh;
+                if (Skin.sharedMesh != mesh)
+                {
+                    var bounds = Skin.localBounds;
+                    Skin.sharedMesh = mesh;
+                    Skin.localBounds = bounds;
+                    facialControls = mesh.blendShapeCount == FaceControls;
+                    ResetExpression(true);
+                }
+            }
             ResetExpression();
             PoseFieldModel(kind, action, time, age, walking);
             if (action is NpcAction.Rest or NpcAction.Recover) Stroke(AmbientGesture.None, false, 0);
             if (kind.Animal() || kind.Hostile()) return;
             if ((action == NpcAction.Sleep && (!initialized || reclined)) || bedTransition)
             {
-                PoseReclining(bedTransition ? bedProgress : 1);
+                PoseReclining(bedTransition ? bedProgress : 1, time);
                 return;
             }
             if (action == NpcAction.Sit)

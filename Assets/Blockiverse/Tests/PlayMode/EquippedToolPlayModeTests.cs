@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
@@ -21,21 +22,34 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class EquippedToolPlayModeTests : BlockiverseInputPlayModeFixture
     {
-        [Test]
-        public void ABlockFallsToContactTurnsOverTheEdgeAndOnlyDescendsWhenClear()
+        [UnityTest]
+        public IEnumerator DropsUseBoundedPhysicsThenRestAtTheHostPoint()
         {
-            Vector3 start = Vector3.up * .4f, end = Vector3.right * .334f;
-            const float half = GroundItemStore.CenterHeight;
-            for (int frame = 0; frame <= 100; frame++)
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            var root = new GameObject("Pile observer");
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = Object.FindAnyObjectByType<BlockiverseInputRig>().GetComponent<BlockiverseGroundItemPresenter>();
+            try
             {
-                var point = BlockiverseGroundItemPresenter.Tumble(start, end, 2 * half, true, frame / 100f, out float turn);
-                float angle = -turn * Mathf.Deg2Rad;
-                float extent = half * (Mathf.Sin(angle) + Mathf.Cos(angle));
-                Assert.That(point.x >= half + extent || point.y >= half + extent - .0001f, Is.True, $"Contact {frame}");
-                if (frame == 38) Assert.That(point.y, Is.EqualTo(2 * half).Within(.0001f));
-                if (frame == 55) Assert.That(turn, Is.EqualTo(-45f).Within(.001f));
-                if (frame == 100) Assert.That(point, Is.EqualTo(end));
+                var at = Vector3.up * GroundItemStore.CenterHeight;
+                root.transform.position = at + Vector3.back;
+                var drops = new List<GroundItemView> { new(1, ItemId.Graystone.Value, at) };
+                view.ShowNearby(drops, root.transform, 0);
+                drops.Add(new GroundItemView(2, ItemId.WorkPlank.Value, at + Vector3.right * .334f));
+                view.ShowNearby(drops, root.transform, 0);
+                var body = System.Array.Find(Object.FindObjectsByType<Rigidbody>(),
+                    b => b.name == "Drop contact" && !b.isKinematic);
+                Assert.That(body, Is.Not.Null);
+                Assert.That(body.angularVelocity.sqrMagnitude, Is.GreaterThan(0));
+                Assert.That(1 << body.gameObject.layer & BlockiverseProject.PointerRaycastLayerMask, Is.Zero);
+                yield return new WaitForSecondsRealtime(.9f);
+                view.ShowNearby(drops, root.transform, 0);
+                Assert.That(body.isKinematic, Is.True);
+                Assert.That(body.position, Is.EqualTo(drops[1].Position));
+                view.Hide();
+                Assert.That(body.gameObject.activeSelf, Is.False);
             }
+            finally { Object.Destroy(root); }
         }
 
         [UnityTest]
@@ -151,7 +165,8 @@ namespace Blockiverse.Tests.PlayMode
         public void GripSocketsSurviveHandRotationAndMirrorWithoutMovingTheTrackedGrip()
         {
             var bounds = new Bounds(Vector3.zero, new Vector3(.14f, .14f, .03f));
-            foreach (string item in new[] { "berry_cluster", "resin_knot", "branchwood_log", "glowwick", "lumen_lamp", "flint_pickaxe" })
+            foreach (string item in new[] { "berry_cluster", "resin_knot", "branchwood_log", "glowwick", "lumen_lamp",
+                         "flint_pickaxe", "lantern", "everlight_lantern" })
             foreach (bool left in new[] { false, true })
             foreach (var rotation in new[] { Quaternion.identity, Quaternion.Euler(20, 89, -58), Quaternion.Euler(145, -8, 123) })
             {
@@ -159,6 +174,13 @@ namespace Blockiverse.Tests.PlayMode
                 var contact = rotation * (profile.Local.position + profile.Local.rotation * (profile.Socket * profile.Scale));
                 Assert.That(contact.magnitude, Is.LessThan(.035f), item);
                 Assert.That(profile.Bite.HasValue, Is.EqualTo(item == "berry_cluster"), item);
+                if (item is "lantern" or "everlight_lantern")
+                {
+                    var model = rotation * profile.Local.rotation;
+                    Assert.That(Vector3.Dot(model * Vector3.forward, rotation * Vector3.right), Is.GreaterThan(.999f), item);
+                    Assert.That(Vector3.Dot(model * Vector3.up, rotation * Vector3.up), Is.GreaterThan(.999f), item);
+                    Assert.That(profile.Local.position.y, Is.EqualTo(-HeldItemGeometry.HandleOffset(true)).Within(.0001f), item);
+                }
             }
         }
 
@@ -261,6 +283,31 @@ namespace Blockiverse.Tests.PlayMode
                 inventory.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.LumenLamp));
                 yield return Until(() => left.Find("lumen_lamp") != null, "held lamp", CurrentState);
                 yield return CycleVisibility(left.Find("lumen_lamp"));
+                inventory.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.Lantern));
+                yield return Until(() => left.Find("lantern") != null, "standard lantern in left hand", CurrentState);
+                var heldLamp = left.Find("lantern");
+                var originalPose = new Pose(left.localPosition, left.localRotation);
+                try
+                {
+                    // Rotate the tracked parent in a single frame to avoid writing to
+                    // the device. Keep the camera and the grip centre fixed.
+                    // Synthetic tracked controllers otherwise start at the rig's feet.
+                    // Lift the grip clear of both the floor and the other held tool.
+                    left.position += Vector3.up * 1.25f + Vector3.left * .46f;
+                    var cameraRotation = Quaternion.Euler(14, -32, 0);
+                    var focus = left.position - Vector3.up * .14f + Vector3.right * .094f;
+                    var observer = focus - cameraRotation * Vector3.forward * .42f;
+                    foreach (int degrees in new[] { 0, 60 })
+                    {
+                        left.rotation = Quaternion.Euler(0, 0, degrees);
+                        Assert.That(Vector3.Dot(heldLamp.up, left.up), Is.GreaterThan(.999f));
+                        Assert.That(Vector3.Dot(heldLamp.forward, left.right), Is.GreaterThan(.999f));
+                        Assert.That(Vector3.Distance(heldLamp.position + heldLamp.up * HeldItemGeometry.LanternHandleHeight,
+                            left.position), Is.LessThan(.005f));
+                        PlayModePreview.Held("Lantern-Tilt-" + degrees, observer, cameraRotation);
+                    }
+                }
+                finally { left.SetLocalPositionAndRotation(originalPose.position, originalPose.rotation); }
                 inventory.SetSlot(2, new ItemStack(ItemId.BranchwoodLog, 1));
                 yield return Until(() => left.Find("flint_sickle") == null, "cleared after selecting a block", CurrentState);
                 yield return Until(() => left.Find("branchwood_log") != null, "held block", CurrentState);
@@ -277,10 +324,20 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(artwork.parent.Cast<Transform>().Count(child => child.name == artwork.name), Is.EqualTo(1));
                 }
                 CheckSocket(block, true);
+                BlockiverseRuntimeState.SetRouterState(true, false);
+                yield return null;
+                Assert.That(block.gameObject.activeInHierarchy, Is.False);
+                var pack = new BlockiverseRuntimeState.Publisher();
+                pack.Publish(isGamePaused: true, allowWorldInput: false, inTitleWorld: false, inPack: true);
+                yield return null;
+                Assert.That(left.Find("branchwood_log"), Is.SameAs(block.transform));
+                Assert.That(block.gameObject.activeInHierarchy, Is.True);
                 inventory.SetSlot(2, new ItemStack(ItemId.FieldBandage, 1));
                 yield return Until(() => left.Find("field_bandage") != null, "held consumable", CurrentState);
                 var bandage = left.Find("field_bandage").GetComponent<MeshFilter>();
                 Assert.That(bandage, Is.Not.Null);
+                Assert.That(bandage.gameObject.activeInHierarchy, Is.True, "The new item must appear while Pack is open.");
+                BlockiverseRuntimeState.SetRouterState(false, true);
                 Assert.That(bandage.sharedMesh.bounds.size.z, Is.GreaterThan(0.01f));
                 CheckSocket(bandage, true);
                 Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Negative);

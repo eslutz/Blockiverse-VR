@@ -73,19 +73,8 @@ namespace Blockiverse.Tests.PlayMode
                     $"gate={right.Sync.CanEatHeldFood(leftHand)}, panel={right.Rig.PanelOwnsInput}, " +
                     $"belt={right.Rig.BeltAvailable}, slot={right.Sync.HandSlot(leftHand)}");
                 yield return null;
-                UIDocument hint = null;
                 foreach (var doc in Object.FindObjectsByType<UIDocument>())
-                {
-                    var label = doc.rootVisualElement?.Q<Label>("bv-held-food");
-                    if (label == null || label.parent.style.display.value != DisplayStyle.Flex) continue;
-                    Assert.That(label.pickingMode, Is.EqualTo(PickingMode.Ignore));
-                    Assert.That(label.text, Is.Not.Empty);
-                    hint = doc;
-                    break;
-                }
-                Assert.That(hint, Is.Not.Null);
-                Assert.That(hint.GetComponent<Collider>(), Is.Null);
-                Assert.That(Vector3.Dot(hint.transform.position - Food().Value, right.Head.forward), Is.EqualTo(0).Within(.003f));
+                    Assert.That(doc.rootVisualElement?.Q<Label>("bv-held-food"), Is.Null);
                 Reach(true);
                 yield return null;
                 Reach(false);
@@ -106,6 +95,7 @@ namespace Blockiverse.Tests.PlayMode
                 Reach(false);
                 yield return null;
                 yield return null;
+                yield return AcquirePointer(holding);
                 Reach(true);
                 Press(holding.Trigger);
                 yield return null;
@@ -126,6 +116,7 @@ namespace Blockiverse.Tests.PlayMode
                 Reach(false);
                 yield return null;
                 yield return null;
+                yield return AcquirePointer(right);
                 right.Menu.OpenInventoryScreen();
                 yield return Until(() => Find<InventoryScreenController>().AcceptsInput, () => "Pack to suppress a gesture");
                 Reach(true);
@@ -169,13 +160,17 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 yield return null;
                 yield return null;
-                Assert.That(sync.LocalInventory.GetSlot(0).Count, Is.EqualTo(3), "Eat exactly once.");
-                Assert.That(vitals.Hunger, Is.GreaterThan(1));
-                Assert.That(rig.PointerHand, Is.EqualTo(active.PressingHand));
-                Assert.That(active.Ray.isActiveAndEnabled, Is.True);
-                Assert.That(holding.Ray.isActiveAndEnabled, Is.False);
+                Assert.That(sync.LocalInventory.GetSlot(0).Count, Is.EqualTo(4), "Handoff never eats.");
+                Assert.That(rig.PointerHand, Is.EqualTo(holding.PressingHand));
                 Release(holding.Trigger);
+                yield return AcquirePointer(holding);
+                Press(holding.Trigger);
                 yield return null;
+                yield return null;
+                Release(holding.Trigger);
+                yield return Until(() => sync.LocalInventory.GetSlot(0).Count == 3, () => "one active-hand bite");
+                Assert.That(vitals.Hunger, Is.GreaterThan(1));
+                yield return AcquirePointer(active);
 
                 var grip = holding.Device.GetChildControl<ButtonControl>("gripPressed");
                 Press(grip);
@@ -220,9 +215,6 @@ namespace Blockiverse.Tests.PlayMode
             IEnumerator Move(CardVisit user, string source, string target)
             {
                 yield return PointAt(user, bag, bag.Root.Q(source));
-                Press(user.Trigger);
-                yield return null;
-                yield return null;
                 if (source == "bv-slot-2")
                 {
                     int grabs = 0;
@@ -233,13 +225,23 @@ namespace Blockiverse.Tests.PlayMode
                     user.Rig.RightControllerHaptics.ImpulseRequested += OnPulse;
                     try
                     {
+                        Press(user.Trigger);
+                        yield return null;
+                        yield return null;
+                        Assert.That(grabs, Is.EqualTo(1), "Grab feedback must precede the first drag motion.");
                         var label = bag.Root.Q("bv-hotbar-label");
                         yield return Sweep(user, user.Ray.rayOriginTransform ?? user.Ray.transform, CentreInWorld(bag, label));
-                        Assert.That(grabs, Is.EqualTo(1), "First drag movement must confirm the grab once.");
+                        Assert.That(grabs, Is.EqualTo(1), "Crossing the drag threshold must not repeat the grab.");
                         Assert.That(Vector3.Distance(CentreInWorld(bag, bag.Root.Q("bv-dragged")), CentreInWorld(bag, label)),
                             Is.LessThan(.025f), "Drag preview must cross the non-interactive Belt label.");
                     }
                     finally { user.Rig.RightControllerHaptics.ImpulseRequested -= OnPulse; }
+                }
+                else
+                {
+                    Press(user.Trigger);
+                    yield return null;
+                    yield return null;
                 }
                 yield return Sweep(user, user.Ray.rayOriginTransform ?? user.Ray.transform, CentreInWorld(bag, bag.Root.Q(target)));
                 Assert.That(bag.Root.Q("bv-dragged").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
@@ -342,10 +344,10 @@ namespace Blockiverse.Tests.PlayMode
                 rig.LeftControllerHaptics.ImpulseRequested -= LeftPulse;
                 rig.RightControllerHaptics.ImpulseRequested -= RightPulse;
             }
-            Assert.That(Hands(), Is.EqualTo((0, 1)));
+            Assert.That(Hands(), Is.EqualTo((2, 3)));
             Assert.That(rig.PointerHand, Is.EqualTo(Role.Right));
             yield return Tap(left, "bv-confirm-transfer");
-            Assert.That(Hands(), Is.EqualTo((0, 1)), "Only the owner can click Done.");
+            Assert.That(Hands(), Is.EqualTo((2, 3)), "Only the owner can click Done.");
             // Park the spare on its preview slot. Two overlaid identical
             // discs at Done cannot be separated by the per-eye pixel test.
             yield return PointAt(left, bag, bag.Root.Q("bv-slot-3"), dualEquip: true);
@@ -376,7 +378,7 @@ namespace Blockiverse.Tests.PlayMode
             Release(left.Trigger);
             yield return Until(() => rig.CanPoint(Role.Right) && rig.CanUseHand(Role.Left), () => "rearmed after release");
             Assert.That(rig.CanPoint(Role.Left), Is.False);
-            Assert.That(Hands(), Is.EqualTo((2, 3)));
+            Assert.That(Hands(), Is.EqualTo((0, 3)));
             yield return PointAndClick(right, bag, "bv-close");
         }
 
@@ -405,8 +407,8 @@ namespace Blockiverse.Tests.PlayMode
             var rig = first.Rig;
             var head = first.Head;
             var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
-            var turn = rig.ActiveTurnHand == first.PressingHand ? first.Device : other;
-            var stick = turn.GetChildControl<ButtonControl>("thumbstickClicked");
+            var turn = first.PressingHand == Role.Left ? first.Device : other;
+            var stick = turn.GetChildControl<ButtonControl>("menuButton");
             int steps = 0;
             void Begin()
             {
@@ -440,7 +442,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 yield return null;
                 Release(stick);
-                yield return Until(() => wrist.IsWristMenuOpen, () => "launcher after turn-stick click");
+                yield return Until(() => wrist.IsWristMenuOpen, () => "launcher after menu click");
             }
             IEnumerator Close(CardVisit hand, UiToolkitScreenController panel, string control = "bv-close")
             {
@@ -500,10 +502,29 @@ namespace Blockiverse.Tests.PlayMode
             yield return Launch();
             yield return Click(first, wrist, "bv-tile-0");
             yield return Click(first, bag, "bv-pack-slot-34");
-            yield return Click(first, bag, first.PressingHand == Role.Left ? "bv-equip-left" : "bv-equip-right");
+            yield return Click(first, bag, "bv-equip");
+            // Equip enables both rays, but a cursor only appears at a real hit.
+            // Park the spare on a separate belt slot while the owner selects
+            // the backpack stack and clicks Done. Aiming adds no trigger press.
+            yield return PointAt(second, bag, bag.Root.Q("bv-slot-3"), dualEquip: true);
+            Assert.That(rig.PointerHand, Is.EqualTo(first.PressingHand));
+            IEnumerator DualTap(string name)
+            {
+                yield return PointAt(first, bag, bag.Root.Q(name), dualEquip: true);
+                ++steps;
+                Press(first.Trigger);
+                yield return null;
+                yield return null;
+                Release(first.Trigger);
+                for (int i = 0; i < 3; i++) yield return null;
+            }
+            yield return DualTap("bv-pack-slot-34");
             Assert.That(sync.EquippedItem, Is.EqualTo(new ItemStack(ItemId.ClayLump, 3)));
             Assert.That(sync.LocalInventory.GetSlot(43).IsEmpty, Is.True);
-            Count("Hold backpack item", 4);
+            Count("Hold backpack item", 5);
+            yield return DualTap("bv-confirm-transfer");
+            Assert.That(rig.CanPoint(first.PressingHand), Is.True, "Done must leave the owner active.");
+            Assert.That(rig.CanPoint(second.PressingHand), Is.False, "Done must exit dual Equip mode.");
             yield return Close(second, bag);
 
             Supply((43, ItemId.ClayLump, 3));

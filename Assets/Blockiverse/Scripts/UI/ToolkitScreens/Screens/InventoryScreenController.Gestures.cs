@@ -113,6 +113,7 @@ namespace Blockiverse.UI
             }
             if (slot < 0 || inventory.GetSlot(slot).IsEmpty) return;
             pointer = e.pointerId;
+            if (editing == Edit.None) QueueContact(true, hand);
             pressedSlot = slot;
             pressedHand = hand;
             down = TryPoint(out var at) ? at : (Vector2)e.localPosition;
@@ -147,6 +148,18 @@ namespace Blockiverse.UI
         // even though the original XRI contact continues to move.
         void LateUpdate()
         {
+            if (editing == Edit.Carry)
+            {
+                if (!ValidSource || !AcceptsInput) { CancelTransfer(); return; }
+                bool visible = TryPoint(out var position);
+                ghost.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                if (visible)
+                {
+                    ghost.style.left = position.x - 37;
+                    ghost.style.top = position.y - 37;
+                }
+                return;
+            }
             if (pointer < 0 || editing == Edit.Equip) return;
             if (!CurrentPress(out bool held)) { CancelGesture(); return; }
             if (held) FollowPointer();
@@ -175,7 +188,6 @@ namespace Blockiverse.UI
                 dragging = true;
                 ignoredClicks |= 1u << pointer;
                 Root.CapturePointer(pointer);
-                QueueContact(true, pressedHand);
                 slots.HighlightMoves(inventory, sourceSlot, quantity);
                 JournalItemArt.Apply(ghost, JournalItemArt.Resolve(iconLibrary, Selected.ItemId));
             }
@@ -248,7 +260,7 @@ namespace Blockiverse.UI
         void CancelGesture()
         {
             if (pointer >= 0) ignoredClicks |= 1u << pointer;
-            bool discard = dragging || editing == Edit.Equip;
+            bool discard = dragging || editing is Edit.Equip or Edit.Carry;
             ClearPress();
             if (discard) CancelTransfer();
         }
@@ -267,7 +279,7 @@ namespace Blockiverse.UI
 
         public void BeginEquip()
         {
-            if (!CanAct || editing != Edit.None || Selected.IsEmpty || SelectedSlotIndex >= inventory.HotbarSlotCount)
+            if (!CanAct || editing != Edit.None || Selected.IsEmpty || inspectedRevision != inventory.Revision)
                 return;
             previousLeft = previewLeft = survivalSync.HandSlot(true);
             previousRight = previewRight = survivalSync.HandSlot(false);
@@ -280,31 +292,43 @@ namespace Blockiverse.UI
         bool SameHands => IsLiveInventory && previousLeft == survivalSync.HandSlot(true) &&
             previousRight == survivalSync.HandSlot(false);
 
+        bool committingHands;
         public void PreviewHand(bool left, int slot)
         {
             if (editing != Edit.Equip || !CanAct || !ValidSource || slot < 0 ||
-                slot >= inventory.HotbarSlotCount || inventory.GetSlot(slot).IsEmpty) return;
-            if (left) previewLeft = slot;
-            else previewRight = slot;
-            // Preview the transfer too. A slot cannot be claimed twice.
-            if (previewLeft == previewRight)
+                slot >= inventory.SlotCount || inventory.GetSlot(slot).IsEmpty) return;
+            if (slot >= inventory.HotbarSlotCount)
             {
-                if (left) previewRight = -1;
-                else previewLeft = -1;
+                int inspected = backpackSelection;
+                backpackSelection = slot;
+                if (DestinationForEquip(left) < 0)
+                {
+                    backpackSelection = inspected;
+                    ReportStatus("ui.status.inventory.failed");
+                    PlayUiFeedback(BlockiverseAudioCue.ToolWrong);
+                    return;
+                }
+                // The inventory revision changes while moving a stack to the belt.
+                // Bind the dual rays to the resulting hand pair only after acceptance.
+                ResetTransfer();
+                resumeEquipAfterMove = true;
+                Equip(left);
+                return;
             }
-            Refresh();
-        }
-
-        void ApplyEquip()
-        {
-            // UI dispatch can precede Update on the disconnection frame.
-            CheckGesture();
-            if (editing != Edit.Equip) return;
-            int left = previewLeft, right = previewRight;
-            ulong revision = sourceRevision;
-            ResetTransfer();
-            if (survivalSync.TryEquipPair(revision, previousLeft, previousRight, left, right))
+            int l = left ? slot : previousLeft == slot ? -1 : previousLeft;
+            int r = !left ? slot : previousRight == slot ? -1 : previousRight;
+            if (l == previousLeft && r == previousRight) return;
+            bool applied;
+            committingHands = true;
+            try { applied = survivalSync.TryEquipPair(sourceRevision, previousLeft, previousRight, l, r); }
+            finally { committingHands = false; }
+            if (applied)
+            {
+                previousLeft = previewLeft = l;
+                previousRight = previewRight = r;
+                sourceRevision = inventory.Revision;
                 PlayUiFeedback(BlockiverseAudioCue.UiSwap);
+            }
             else ReportStatus("ui.status.inventory.failed");
             Refresh();
         }

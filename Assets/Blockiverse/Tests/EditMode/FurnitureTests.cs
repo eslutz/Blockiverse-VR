@@ -58,6 +58,30 @@ namespace Blockiverse.Tests.EditMode
 
         [TestCase(true)]
         [TestCase(false)]
+        public void BedCannotExtendAcrossAChunkBoundaryIntoAnEmptyLanternHook(bool headFirst)
+        {
+            var world = World();
+            var host = BlockMutationAuthority.CreateHost(world, B.Default);
+            var head = new BlockPosition(3, 3, 3);
+            var foot = new BlockPosition(3, 3, 4);
+            var anchor = headFirst ? head : foot;
+            var bed = headFirst ? B.WoodenBed : B.WoodenBedFoot;
+            var hook = headFirst ? foot : head;
+            var post = hook + new BlockPosition(0, -1, 0);
+            world.SetBlock(post + new BlockPosition(0, -1, 0), B.WorkPlank, false);
+            Assert.That(host.TryCommit(new BlockMutationRequest(0, post, B.LanternPost)).Accepted);
+            var placement = new BlockMutationRequest(0, anchor, bed, B.Air);
+            Assert.That(LightSources.ValidPostEdit(world, B.Default, anchor, bed), Is.False);
+            Assert.That(host.TryCommit(placement).Accepted, Is.False);
+            Assert.That(world.GetBlock(anchor), Is.EqualTo(B.Air));
+            Assert.That(world.GetBlock(hook), Is.EqualTo(B.Air));
+            Assert.That(host.TryCommit(new BlockMutationRequest(0, post, B.Air)).Accepted);
+            Assert.That(LightSources.ValidPostEdit(world, B.Default, anchor, bed), Is.True);
+            Assert.That(host.TryCommit(placement).Accepted);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
         public void InvalidSecondCellCannotDestroyOrPartiallyPlace(bool door)
         {
             var world = World();

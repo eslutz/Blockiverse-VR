@@ -113,7 +113,11 @@ namespace Blockiverse.Gameplay
             Vector3 flat = new Vector3(aim.x, 0, aim.z);
             bool seated = view.Action is NpcAction.Sit or NpcAction.Sleep;
             posingTravel = distanceDriven;
-            Pose(kind, seated ? view.Action : gesture == "still" ? view.Action : NpcAction.Talk, time, age, moveWalking);
+            var action = seated || gesture == "still" ? view.Action : NpcAction.Talk;
+            // Listening time belongs to the nod/glance layer. It must not
+            // also start an idle tool inspection in the middle of a greeting.
+            float poseAge = action is NpcAction.Idle or NpcAction.Watch ? 0 : age;
+            Pose(kind, action, time, poseAge, moveWalking);
             posingTravel = false;
             if (view.Action == NpcAction.Sleep || bedTransition) return;
             var local = Root.InverseTransformDirection(aim);

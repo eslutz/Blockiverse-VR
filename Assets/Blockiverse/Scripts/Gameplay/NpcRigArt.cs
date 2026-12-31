@@ -22,7 +22,8 @@ namespace Blockiverse.Gameplay
         };
 
         internal readonly NpcKind Kind;
-        public readonly Mesh Mesh;
+        public const float HeadSupport = .083f;
+        public readonly Mesh Mesh, Sleeping;
         public readonly Mesh LeftGrip, RightGrip;
         public readonly Vector3[] Pivots;
         public readonly Material Surface;
@@ -42,6 +43,11 @@ namespace Blockiverse.Gameplay
             if (!source || !source.surface || source.levels == null || source.levels.Length != 3)
                 throw new System.InvalidOperationException($"Missing field model {id} style {style}.");
             Mesh = source.levels[Mathf.Clamp(lod, 0, 2)];
+            if (source.sleeping?.Length == 3)
+            {
+                Sleeping = source.sleeping[Mathf.Clamp(lod, 0, 2)];
+                if (!Application.isEditor && Sleeping.isReadable) Sleeping.UploadMeshData(true);
+            }
             if (source.grips?.Length == 6)
             {
                 int first = Mathf.Clamp(lod, 0, 2) * 2;

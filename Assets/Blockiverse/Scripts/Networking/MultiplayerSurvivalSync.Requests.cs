@@ -90,7 +90,7 @@ namespace Blockiverse.Networking
                 {
                     case SurvivalCommandKind.Refuel:
                         reader.ReadValueSafe(out SecondSlot);
-                        return SecondSlot >= -1 && SecondSlot < Inventory.MaxSlotCount &&
+                        return SecondSlot >= LanternSupplies.PlacedFireplace && SecondSlot < Inventory.MaxSlotCount &&
                             SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out Slot, out Expected) &&
                             (SecondSlot < 0 || SurvivalSyncWireCodec.TryReadItemStack(ref reader, out SecondExpected));
                     case SurvivalCommandKind.SurfacePath:

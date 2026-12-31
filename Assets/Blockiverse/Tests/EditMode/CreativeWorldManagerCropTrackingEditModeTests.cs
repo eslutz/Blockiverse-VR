@@ -347,9 +347,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(savedWild.CanonicalId, Is.EqualTo("reedgrass"));
                 Assert.That(new BlockPosition(savedWild.X, savedWild.Y, savedWild.Z), Is.EqualTo(WildPlantPos));
                 Assert.That(savedWild.RegrowAfterTick, Is.GreaterThan(0L));
-                VxlwBerrybushRegrowth savedBerrybush = extras.BerrybushRegrowth.Single();
-                Assert.That(new BlockPosition(savedBerrybush.X, savedBerrybush.Y, savedBerrybush.Z), Is.EqualTo(BerrybushPos));
-                Assert.That(savedBerrybush.AccumulatedTicks, Is.EqualTo(45));
+                Assert.That(world.GetBlock(BerrybushPos), Is.EqualTo(BlockRegistry.Air));
 
                 CreativeWorldManager restored = restoredObject.AddComponent<CreativeWorldManager>();
                 restoredBlockMaterial = CreateBlockAtlasMaterial(out restoredAtlasTexture);
@@ -365,8 +363,7 @@ namespace Blockiverse.Tests.EditMode
                     WeatherTicksInState = extras.WeatherTicksInState,
                     WeatherRngState = extras.WeatherRngState,
                     Saplings = extras.Saplings,
-                    WildRegrowth = extras.WildRegrowth,
-                    BerrybushRegrowth = extras.BerrybushRegrowth
+                    WildRegrowth = extras.WildRegrowth
                 });
 
                 WeatherSyncState restoredWeather = restored.GetWeatherSyncState();
@@ -379,7 +376,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(restoredExtras.Saplings.Single().AccumulatedTicks, Is.EqualTo(savedSapling.AccumulatedTicks));
                 Assert.That(restoredExtras.WildRegrowth.Single().CanonicalId, Is.EqualTo(savedWild.CanonicalId));
                 Assert.That(restoredExtras.WildRegrowth.Single().RegrowAfterTick, Is.EqualTo(savedWild.RegrowAfterTick));
-                Assert.That(restoredExtras.BerrybushRegrowth.Single().AccumulatedTicks, Is.EqualTo(savedBerrybush.AccumulatedTicks));
             }
             finally
             {

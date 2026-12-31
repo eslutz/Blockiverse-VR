@@ -206,7 +206,7 @@ namespace Blockiverse.VR
             if (hasUse && fluid && !useSurface) trace.FollowSurface(useHit);
             // The same resolved cell and facing drive the preview and transaction.
             var selected = survival ? survivalSync.EquippedPlacementBlock : interactionController.SelectedBlock;
-            bool stair = selected.HasValue && BlockState.IsStair(selected.Value);
+            bool stair = selected.HasValue && BlockState.Directional(selected.Value);
             if (stair)
                 hand.StairFacing = BlockState.StairFacing(path.direction.x, path.direction.z, hand.StairFacing);
             int placementState = stair ? hand.StairFacing : 0;

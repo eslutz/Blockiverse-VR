@@ -133,6 +133,93 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator JoinedFlamesAndSmokeScaleAndSeparateAtAChunkBoundary()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 8, 6401);
+            var first = new BlockPosition(7, 1, 5);
+            var middle = new BlockPosition(8, 1, 5);
+            var last = new BlockPosition(9, 1, 5);
+            foreach (var cell in new[] { first, middle, last })
+                world.SetBlock(cell, BlockRegistry.Campfire);
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            var volume = new HearthSmokeVolume();
+            var fires = new System.Collections.Generic.List<BlockPosition> { first, middle, last };
+            viewer.transform.position = new Vector3(7.5f, 2.5f, 3.5f);
+            volume.Step(world, sky, fires);
+            Assert.That(volume.SameHearth(0, 2), Is.True);
+            Assert.That(volume.FireScale(1), Is.GreaterThan(volume.FireScale(0)));
+            var nearest = new Vector3(7.5f, 1.17f, 5.5f);
+            air.SetSources(viewer.transform, material, nearest, null, ThermalEffect.None, 0, false);
+            air.RenderSmoke(volume, material, false);
+            int wide = air.SmokeParticles;
+            for (int i = 0; i < 10; ++i) yield return null;
+            var flames = host.GetComponentsInChildren<ParticleSystem>().Single(p => p.name == "Campfire plume");
+            var particles = new ParticleSystem.Particle[flames.main.maxParticles];
+            var count = flames.GetParticles(particles);
+            foreach (var x in new[] { 7, 8, 9 })
+                Assert.That(particles.Take(count).Any(p => Mathf.FloorToInt(p.position.x) == x), Is.True,
+                    $"Missing animated flames in section {x}.");
+            world.SetBlock(middle, BlockRegistry.Air);
+            fires.Remove(middle);
+            volume.Step(world, sky, fires);
+            Assert.That(volume.SameHearth(0, 1), Is.False);
+            Assert.That(volume.FireScale(0), Is.EqualTo(1f));
+            air.StopImmediately();
+            fires.Remove(last);
+            world.SetBlock(last, BlockRegistry.Air);
+            for (int i = 0; i < 30; ++i) volume.Step(world, sky, fires);
+            air.SetSources(viewer.transform, material, nearest, null, ThermalEffect.None, 0, false);
+            air.RenderSmoke(volume, material, false);
+            Assert.That(air.SmokeParticles, Is.Positive.And.LessThan(wide));
+        }
+
+        [UnityTest]
+        public IEnumerator FireplaceSmokeTracksFuelAlongsideOutdoorCampfires()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 8, 6401);
+            var hearth = new BlockPosition(5, 1, 5);
+            var camp = new BlockPosition(9, 1, 5);
+            var stack = new BlockPosition(5, 2, 5);
+            world.SetBlock(hearth, BlockRegistry.Fireplace, false, FireplaceFuel.EmptyState);
+            world.SetBlock(stack, BlockRegistry.Chimney);
+            world.SetBlock(camp, BlockRegistry.Campfire);
+            var sky = new VoxelSkyLightMap(world, BlockRegistry.Default);
+            var manager = host.AddComponent<GlowwickLightManager>();
+            manager.Configure(world, BlockRegistry.Default);
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            var volume = new HearthSmokeVolume();
+            var fires = new System.Collections.Generic.List<BlockPosition>();
+            var eye = viewer.transform.position = new Vector3(5.5f, 2.5f, 3.5f);
+            manager.FindHeatSources(eye, out _, out _, out _, fires);
+            Assert.That(fires, Is.EqualTo(new[] { camp }));
+            world.SetBlock(hearth, BlockRegistry.Fireplace, true, FireplaceFuel.FullState);
+            manager.FindHeatSources(eye, out var fire, out _, out _, fires);
+            Assert.That(fires, Is.EqualTo(new[] { hearth, camp }));
+            Assert.That(fire.Value.y, Is.EqualTo(1.29f).Within(.001f));
+            volume.Step(world, sky, fires);
+            Assert.That(volume.Outlet(0), Is.EqualTo(new BlockPosition(5, 3, 5)));
+            air.SetSources(viewer.transform, material, fire, null, ThermalEffect.None, 0, false);
+            air.RenderSmoke(volume, material, true);
+            yield return null;
+            Assert.That(air.SmokeParticles, Is.GreaterThan(0));
+            var smoke = host.GetComponentsInChildren<ParticleSystem>().Single(p => p.name == "Hearth smoke");
+            Assert.That(smoke.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+            var particles = new ParticleSystem.Particle[smoke.main.maxParticles];
+            var count = smoke.GetParticles(particles);
+            Assert.That(particles.Take(count).Any(p => p.position.y > 3 && p.position.x < 6), Is.True);
+            world.SetBlock(hearth, BlockRegistry.Fireplace, true, FireplaceFuel.EmptyState);
+            world.SetBlock(camp, BlockRegistry.Air);
+            manager.FindHeatSources(eye, out fire, out _, out _, fires);
+            Assert.That(fire, Is.Null);
+            Assert.That(fires, Is.Empty);
+            for (int i = 0; i < 32; ++i) volume.Step(world, sky, fires);
+            Assert.That(volume.Count, Is.Zero);
+            air.StopImmediately();
+            Assert.That(air.SmokeParticles, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator RainAndSnowStayOutsideThroughRoofEditsAndListenerMovement()
         {
             var settings = new WorldGenerationSettings(16, 16, 16, 4, 6401, 1, new BlockPosition(4, 2, 4));
@@ -771,8 +858,15 @@ namespace Blockiverse.Tests.PlayMode
                 wall.enabled = step == 2;
                 Physics.SyncTransforms();
                 yield return new WaitForSecondsRealtime(.65f);
-                // Allow for an empty first buffer and the mixer's asynchronous startup.
+                // Prime listener history on cold starts. The first nonzero read may
+                // contain only one DSP buffer of the 4096-sample analysis window.
+                AudioListener.GetOutputData(data, 0);
+                double fullWindow = AudioSettings.dspTime + (double)size / rate;
                 float deadline = Time.realtimeSinceStartup + 2;
+                while (AudioSettings.dspTime < fullWindow && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(AudioSettings.dspTime, Is.GreaterThanOrEqualTo(fullWindow),
+                    $"The audio mixer stalled at step {step}.");
                 do
                 {
                     yield return null;

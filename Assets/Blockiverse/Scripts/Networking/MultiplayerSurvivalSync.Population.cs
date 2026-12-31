@@ -52,6 +52,9 @@ namespace Blockiverse.Networking
         NpcProfile journal;
         long nextPredictedStrike;
 
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+        public NpcDecisionSample ReviewDecision => population?.LastDecision ?? default;
+#endif
         public IReadOnlyList<NpcView> VisibleNpcs => visibleNpcs;
         public long ActorSample => lastNpcSnapshot >= 0 ? lastNpcSnapshot : populationTick;
         // A journal interaction can republish the local actor list at the same
@@ -103,6 +106,7 @@ namespace Blockiverse.Networking
             population.SharedEverlightExists = SharedEverlightExists;
             population.RestoreKiln = RestoreKiln;
             population.OpenEntrance = OpenSettlementEntrance;
+            population.CloseEntrance = CloseSettlementEntrance;
             population.StationInUse = PlayerStationInUse;
         }
 
@@ -363,7 +367,7 @@ namespace Blockiverse.Networking
                 bool wick = stack.ItemId == ItemId.Glowwick;
                 if (!wick) wetWicks.Remove((id, left));
                 if (!wick && stack.ItemId != ItemId.EverlightLantern &&
-                    (stack.ItemId != ItemId.Lantern || LanternFuel.IsEmpty(stack.Durability))) continue;
+                    (stack.ItemId != ItemId.Lantern || !LanternFuel.Lit(stack.Durability))) continue;
                 if (local)
                 {
                     var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, left);
@@ -372,7 +376,7 @@ namespace Blockiverse.Networking
                 }
                 var block = wick ? BlockRegistry.Glowwick : stack.ItemId == ItemId.Lantern ?
                     BlockRegistry.Lantern : BlockRegistry.EverlightLantern;
-                Vector3 point = grip.position + (wick ? grip.forward : Vector3.up) * LightSources.GripOffset(block);
+                Vector3 point = grip.position + (wick ? grip.forward : grip.up) * LightSources.GripOffset(block);
                 var at = ToBlockPosition(point);
                 if (!populationWorld.Contains(at) || (point - head.position).sqrMagnitude > 3.24f ||
                     BlockRegistry.Default.Get(populationWorld.GetBlock(at)).BlocksLight ||
@@ -496,6 +500,17 @@ namespace Blockiverse.Networking
             chunkAuthoritySync.TrySubmitMutation(new BlockMutationRequest(ResolveLocalClientId(), at,
                 BlockRegistry.DoorleafOpen, BlockRegistry.Doorleaf), out _, out _,
                 BlockMutationSubmissionKind.SurvivalCommand).Accepted;
+
+        bool CloseSettlementEntrance(BlockPosition at)
+        {
+            ulong client = ResolveLocalClientId();
+            var upper = at + new BlockPosition(0, 1, 0);
+            return !IsActiveClientOnly() && !IsBlockOccupiedByPlayer(at, client, false) &&
+                !IsBlockOccupiedByPlayer(upper, client, false) && ResolveChunkAuthoritySync() != null &&
+                chunkAuthoritySync.TrySubmitMutation(new BlockMutationRequest(client, at,
+                    BlockRegistry.Doorleaf, BlockRegistry.DoorleafOpen), out _, out _,
+                    BlockMutationSubmissionKind.SurvivalCommand).Accepted;
+        }
 
         bool RestoreKiln(NpcPlayer player, BlockPosition at) =>
             populationClients.TryGetValue(player.Key, out ulong client) && ResolveChunkAuthoritySync() != null &&

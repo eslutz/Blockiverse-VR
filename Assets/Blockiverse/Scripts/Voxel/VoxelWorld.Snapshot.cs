@@ -26,7 +26,7 @@ namespace Blockiverse.Voxel
             public Snapshot(VoxelWorld source)
             {
                 this.source = source ?? throw new ArgumentNullException(nameof(source));
-                World = new VoxelWorld(source.Bounds, source.ChunkSize, source.Seed, source.TerrainRevision);
+                World = new VoxelWorld(source.Bounds, source.ChunkSize, source.Seed, source.TerrainRevision) { doorFrames = source.doorFrames };
             }
 
             /// <summary>Read only. Editing it would reach into the live world's blocks.</summary>
@@ -40,6 +40,7 @@ namespace Blockiverse.Voxel
             {
                 if (Taken) throw new InvalidOperationException("Release the snapshot first.");
                 Taken = true;
+                World.hearthOpenings = source.Openings;
                 World.levels = source.levels == null ? null : flows;
                 for (int cz = minZ >> Shift; cz <= maxZ >> Shift; cz++)
                 for (int cx = minX >> Shift; cx <= maxX >> Shift; cx++)
@@ -108,6 +109,7 @@ namespace Blockiverse.Voxel
                 loaded.Clear();
                 flows.Clear();
                 World.blockStates.Clear();
+                World.hearthOpenings = null;
                 World.lastKey = long.MinValue;
                 World.lastColumn = null;
             }

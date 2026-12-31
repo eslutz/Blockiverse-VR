@@ -525,40 +525,39 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void GardenStakesShareThePunctualBudgetAndBakeWithoutChangingTheVoxel()
+        public void HangingLanternSharesThePunctualBudgetAndLeavesADarkPost()
         {
             var registry = BlockRegistry.Default;
             var world = new VoxelWorld(new WorldBounds(48, 32, 48), 16, 42);
             var cell = new BlockPosition(3, 3, 3);
             var floor = new BlockPosition(3, 2, 3);
-            world.SetBlock(floor, BlockRegistry.WorkPlank);
-            world.SetBlock(cell, BlockRegistry.Freshwater);
+            world.SetBlock(floor, BlockRegistry.LanternPost);
+            world.SetBlock(cell, BlockRegistry.Lantern);
             for (int x = 0; x < 30; x++)
                 world.SetBlock(new BlockPosition(x, 26, 42), BlockRegistry.Glowwick);
             var index = new VoxelEmitterIndex(world, registry);
-            var host = new GameObject("Stake lighting");
+            var host = new GameObject("Post lighting");
             try
             {
                 var lights = host.AddComponent<GlowwickLightManager>();
                 lights.Configure(world, registry, sharedEmitters: index);
-                var view = new GardenView(floor, GardenKind.WaterproofStakeLamp, GardenCatalog.Mature, 1, 0, 0);
-                lights.RefreshStakes(7, new[] { view });
-                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Freshwater));
+                Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Lantern));
                 Assert.That(lights.TryGetLight(cell, out var light));
-                Assert.That(light.range, Is.EqualTo(LightSources.Stake.Radius));
+                Assert.That(light.range, Is.EqualTo(LightSources.Lantern.Radius));
                 Assert.That(light.intensity, Is.EqualTo(GlowwickLightManager.CalibratedIntensity(
-                    LightSources.Stake, GlowwickLightManager.LightColorForBlock(BlockRegistry.Air))).Within(.001f));
+                    LightSources.Lantern, GlowwickLightManager.LightColorForBlock(BlockRegistry.Lantern))).Within(.001f));
                 Assert.That(lights.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
-                Assert.That(index.Count, Is.EqualTo(30));
+                Assert.That(index.Count, Is.EqualTo(31));
                 var scratch = new List<BlockPosition>();
-                Assert.That(index.AppendVisualStakes(cell, cell, scratch), Is.EqualTo(1));
+                index.CollectVisualSources(cell, cell, scratch);
+                CollectionAssert.AreEqual(new[] { cell }, scratch);
                 var probe = new BlockPosition(5, 3, 3);
                 Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, probe, default, scratch,
-                    out float pool, 1), Is.EqualTo(1f));
+                    out float pool), Is.EqualTo(1f));
                 Assert.That(pool, Is.Positive);
-                lights.RefreshStakes(8, System.Array.Empty<GardenView>());
+                world.SetBlock(cell, BlockRegistry.Air);
                 Assert.That(lights.IsTrackingEmitter(cell), Is.False);
-                Assert.That(index.VisualStakeCount, Is.Zero);
+                Assert.That(world.GetBlock(floor), Is.EqualTo(BlockRegistry.LanternPost));
             }
             finally { Object.DestroyImmediate(host); }
         }
@@ -815,6 +814,118 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Sample(5), Is.Zero);
             world.SetBlock(new BlockPosition(6, 2, 2), BlockRegistry.Air);
             Assert.That(Sample(5), Is.GreaterThan(0f));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void OnlyTheDoorFaceTowardTheSourceReceivesTheLightPool(bool highEdge, bool outside)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
+            var registry = BlockRegistry.Default;
+            var sill = new BlockPosition(8, 1, 8);
+            world.RegisterDoorFrame(sill, true, highEdge);
+            world.SetBlock(sill, BlockRegistry.Doorleaf, false);
+            world.SetBlock(new BlockPosition(8, 2, 8), BlockRegistry.DoorleafUpper, false);
+            world.SetBlock(new BlockPosition(8, 1, outside ? 10 : 6), BlockRegistry.LumenLamp, false);
+            var mesh = ChunkMeshBuilder.Build(world, registry, default, out _, out _,
+                emitters: new VoxelEmitterIndex(world, registry));
+            int lit = 0, unlit = 0;
+            for (int i = 0; i < mesh.Triangles.Count; i += 3)
+            {
+                Vector3 a = mesh.Vertices[mesh.Triangles[i]];
+                Vector3 b = mesh.Vertices[mesh.Triangles[i + 1]];
+                Vector3 c = mesh.Vertices[mesh.Triangles[i + 2]];
+                if (a.z < 8 || a.z > 9 || a.z != b.z || a.z != c.z) continue;
+                bool facesSource = (Vector3.Cross(b - a, c - a).z > 0) == outside;
+                if (facesSource) lit++;
+                else unlit++;
+                for (int n = 0; n < 3; n++)
+                {
+                    int j = mesh.Triangles[i + n];
+                    Assert.That(mesh.Colors[j].g, Is.EqualTo(facesSource ? 1f : 0f));
+                    Assert.That(mesh.Colors[j].a < .5f, Is.EqualTo(facesSource), "Cool light pool");
+                }
+            }
+            Assert.That(lit, Is.Positive);
+            Assert.That(unlit, Is.EqualTo(lit));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ClosedDoorSeparatesExteriorLumenFromInteriorCampfireAtAChunkSeam(bool positive)
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 32), 16, 6401);
+            var registry = BlockRegistry.Default;
+            var sill = new BlockPosition(8, 1, 16);
+            var upper = new BlockPosition(8, 2, 16);
+            var fire = new BlockPosition(9, 1, 14);
+            var lumen = new BlockPosition(8, 1, 18);
+            var floor = new BlockPosition(8, 1, 13);
+            var normal = new BlockPosition(0, 1, 0);
+            for (int x = 0; x < 16; x++)
+            {
+                for (int y = 1; y <= 3; y++)
+                    world.SetBlock(new BlockPosition(x, y, 16),
+                        x == 4 && y == 2 ? BlockRegistry.ClearpaneGlass : BlockRegistry.WorkPlank, false);
+                for (int z = 12; z < 20; z++)
+                {
+                    world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.Graystone, false);
+                    world.SetBlock(new BlockPosition(x, 4, z), BlockRegistry.WorkPlank, false);
+                }
+            }
+            world.RegisterDoorFrame(sill, true, positive);
+            world.SetBlock(sill, BlockRegistry.Doorleaf, false);
+            world.SetBlock(upper, BlockRegistry.DoorleafUpper, false);
+            world.SetBlock(lumen, BlockRegistry.LumenLamp, false);
+            world.SetBlock(fire, BlockRegistry.Campfire, false);
+            var sky = new VoxelSkyLightMap(world, registry);
+            var index = new VoxelEmitterIndex(world, registry);
+            var queue = new ChunkRebuildQueue(world, sky, index);
+            var host = new GameObject("Door, window and opposing light sources");
+            try
+            {
+                var camera = host.AddComponent<Camera>();
+                camera.transform.position = new Vector3(8.5f, 2, 13.5f);
+                var lights = host.AddComponent<GlowwickLightManager>();
+                lights.Configure(world, registry, camera);
+                Assert.That(lights.TryGetLight(fire, out var warm));
+                Assert.That(lights.TryGetLight(lumen, out var cool));
+                Assert.That(warm.shadows, Is.Not.EqualTo(LightShadows.None));
+                Assert.That(cool.shadows, Is.EqualTo(LightShadows.None));
+
+                float Direct(BlockPosition at, params BlockPosition[] sources) =>
+                    VoxelLightSampler.SampleEmitterReach(world, registry, at, normal, sources);
+                Assert.That(Direct(floor, lumen), Is.Zero);
+                Assert.That(Direct(floor, fire), Is.EqualTo(1f));
+                Assert.That(Direct(sill, lumen), Is.EqualTo(positive ? 0f : 1f));
+                Assert.That(Direct(sill, fire), Is.EqualTo(positive ? 1f : 0f));
+                Assert.That(VoxelLightSampler.DoorSky(world, registry, sill, BlockRegistry.Doorleaf, sky, null),
+                    Is.Positive, "The doorway retains room-side ambient fill.");
+                foreach (var pair in new[] { new[] { fire, lumen }, new[] { lumen, fire } })
+                {
+                    Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, floor, normal, pair, out var pool),
+                        Is.Zero, "The fire cannot grant unshadowed direct light to the Lumen behind the door.");
+                    Assert.That(pool, Is.Positive, "The visible warm source still lights the room.");
+                }
+
+                foreach (bool open in new[] { true, false })
+                {
+                    world.SetBlock(sill, open ? BlockRegistry.DoorleafOpen : BlockRegistry.Doorleaf);
+                    world.SetBlock(upper, open ? BlockRegistry.DoorleafUpperOpen : BlockRegistry.DoorleafUpper);
+                    var dirty = queue.DrainDirtyChunks();
+                    Assert.That(dirty, Does.Contain(new ChunkCoordinate(0, 0, 0)));
+                    Assert.That(dirty, Does.Contain(new ChunkCoordinate(0, 0, 1)));
+                    Assert.That(Direct(floor, lumen), Is.EqualTo(open ? 1f : 0f));
+                    Assert.That(Direct(floor, fire, lumen), Is.EqualTo(open ? 1f : 0f));
+                }
+            }
+            finally
+            {
+                queue.Detach();
+                Object.DestroyImmediate(host);
+            }
         }
 
         [Test]

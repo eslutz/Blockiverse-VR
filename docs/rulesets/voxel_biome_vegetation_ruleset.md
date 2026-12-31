@@ -455,7 +455,7 @@ New worlds use terrain revision 1 with these chunk budgets, staggered conifer
 tiers, a local spawn surface and the original subsoil for that biome. The same
 terrain pass places the [settlements and paths](voxel_living_settlements_ruleset.md)
 before adding starter supplies. Start a fresh world with a population record
-and keep the host and clients on protocol 14.
+and keep the host and clients on protocol 16.
 
 | Biome | Trees / Chunk | Shrubs / Chunk | Ground Cover Chance | Primary Tree Variants | Signature Plants |
 |---|---:|---:|---:|---|---|
@@ -689,14 +689,14 @@ Biome resin modifiers:
 |---|---|---|---|---:|---:|---|
 | Berrybush | `berrybush` | `meadow_turf`, `rootsoil`, `snowcap_turf` | Meadow, Pinewild, Tundra sparse | 2–5 | 1–4 | Avoids direct water; prefers partial shade in Pinewild |
 | Grain Stalk | `grain_stalk` | `meadow_turf`, `river_silt`, `tended_soil` | Meadow, Wetland edge | 1–4 | 2–6 | Requires sky light ≥ 10 |
-| Reedgrass | `reedgrass` | `river_silt`, `claybed`, `tended_soil` | Wetland, river edges | 4–10 | 3–9 | Requires freshwater within 3 blocks |
+| Reedgrass | `reedgrass` | `river_silt`, `claybed`, `tended_soil` | Wetland, river edges | 4–10 | 3–9 | Wild plants require connected freshwater within 2 horizontal blocks |
 | Thornbrush | `thornbrush` | `rootsoil`, `dry_turf`, `loose_loam` | Pinewild, Drybrush, overgrown structures | 2–8 | 1–5 | Avoids spawn starter zone paths |
 | Drygrass Tuft | `drygrass_tuft` | `dry_turf`, `pale_sand`, `loose_loam` | Drybrush, Dunes edge, Highlands dry slopes | 4–12 | 2–7 | Common fiber source in dry regions |
 | Meadow Tuft | `meadow_tuft` | `meadow_turf`, `rootsoil`, `loose_loam` | Meadow, Pinewild clearings, Wetland banks, Highlands lower slopes | 10–24 | 4–14 | The default temperate ground layer. Highest density of any plant — it should read as continuous grass a player walks through, not as scattered decoration. Suppressed under Snowpack depth ≥ 1 |
 | Moss Carpet | `moss_carpet` | `rootsoil`, `graystone`, `white_limestone` | Pinewild, Wetland, cave mouths | 6–16 | 2–12 | Requires moisture or shade |
 | Wildflower Cluster | `wildflower_cluster` | `meadow_turf`, `loose_loam` | Meadow | 3–10 | 2–8 | Decorative; light ≥ 11 |
 | Dune Sage | `dune_sage` | `pale_sand`, `dry_turf` | Dunes, Drybrush | 2–7 | 1–3 | Sparse; cannot be adjacent to another Dune Sage |
-| Salt Reed | `salt_reed` | `pale_sand`, `river_silt`, `claybed` | Dunes shore, Wetland brine edge | 2–6 | 2–6 | Requires brine within 4 blocks |
+| Salt Reed | `salt_reed` | `pale_sand`, `river_silt`, `claybed` | Dunes shore, Wetland brine edge | 2–6 | 2–6 | Wild plants require connected brine within 2 horizontal blocks |
 | Snow Lichen | `snow_lichen` | `snowcap_turf`, `graystone`, `warm_granite` | Tundra, Highlands cold | 3–9 | 1–5 | Survives under Snowpack depth ≤ 2 |
 | Frost Fern | `frost_fern` | `snowcap_turf`, `rootsoil` | Tundra, cold Pinewild, Highlands | 1–5 | 1–4 | Temperature must be ≤ 2°C |
 | Windroot Shrub | `windroot_shrub` | `warm_granite`, `graystone`, `meadow_turf` | Highlands | 2–7 | 1–3 | Prefers slopes and exposed columns |
@@ -813,7 +813,11 @@ if localCanopyCover > 0.65:
 
 ### 13.3 Wetland
 
-Wetland vegetation should cluster around water and clay/silt, with lots of Reedgrass and Leanbranch trees.
+Natural reed beds form spaced clusters along exposed banks. Reedgrass needs freshwater
+and Salt Reed needs brine. The water surface must be at bank height or one block lower,
+reachable in at most two horizontal steps without a wall. The same conditions apply at
+spawn and in streamed terrain. Player farming uses its own crop rules. River Silt occurs
+at freshwater margins and pond beds. Inland wetlands retain Claybed and Rootsoil.
 
 | Rule | Value |
 |---|---|
@@ -985,7 +989,7 @@ Regrowth delays:
 
 | Plant | Regrowth Delay |
 |---|---:|
-| Berrybush | 2 game days |
+| Berrybush | Picking leaves S0 in place. Each eligible game day adds one visible and harvestable berry, up to five. |
 | Grain Stalk | 3 game days |
 | Reedgrass | 1 game day if near water |
 | Thornbrush | 4 game days |

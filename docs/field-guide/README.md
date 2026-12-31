@@ -32,4 +32,4 @@ Print editions · [People and wildlife](../living-settlements/People-of-Blockive
 - [Harvests and ingredients](harvests/README.md) · 38
 
 ## Crafting
-- [Recipes](crafting/README.md) · 147
+- [Recipes](crafting/README.md) · 149

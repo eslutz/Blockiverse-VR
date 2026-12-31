@@ -193,12 +193,12 @@ namespace Blockiverse.Tests.PlayMode
 
             // The pose-free shortcut uses the same panel, collider, actions and dot.
             yield return Aim(player, idle, Vector3.back);
-            var stick = turn.GetChildControl<ButtonControl>("thumbstickClicked");
+            var stick = (player.PressingHand == Role.Left ? player.Device : other).GetChildControl<ButtonControl>("menuButton");
             Press(stick);
             yield return null;
             yield return null;
             Release(stick);
-            yield return Until(() => wrist.IsWristMenuOpen, () => "the wrist menu from a turn-stick click");
+            yield return Until(() => wrist.IsWristMenuOpen, () => "the wrist menu from Menu");
             Assert.That(Vector3.Distance(head.position, wrist.transform.position), Is.EqualTo(1f).Within(.01f));
             var originalControl = wrist.Root.Q("bv-hotbar-slot-" + originalSlot);
             yield return PointAt(player, wrist, originalControl);

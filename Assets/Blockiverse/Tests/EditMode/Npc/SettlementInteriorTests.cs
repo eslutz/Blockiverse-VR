@@ -35,7 +35,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(RestPlace.TryStand(world, B.Default, seat, approach, 3, null, out feet), Is.True);
                 Assert.That(feet, Is.EqualTo(fallback), "A tall player must not stand through the ceiling.");
                 Assert.That(RestPlace.TryStand(world, B.Default, seat, approach, 3, p => p == fallback, out _), Is.False);
-                foreach (var obstacle in new[] { B.Bench, B.Stool, B.Table, B.Campfire, B.Graystone })
+                foreach (var obstacle in new[] { B.Bench, B.Stool, B.Table, B.Campfire, B.Fireplace, B.Graystone })
                 {
                     world.SetBlock(approach, obstacle);
                     Assert.That(RestPlace.TryStand(world, B.Default, seat, approach, 2, p => p == fallback, out _),
@@ -104,7 +104,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(world.GetBlock(Offset(market, 0, 6, 10)), Is.EqualTo(B.WorkPlank));
             Assert.That(world.GetBlock(Offset(market, -1, 6, 10)), Is.EqualTo(B.Lantern));
             foreach (var post in new[] {
-                S.WickTable, S.WickRack, S.CampLamp, S.Gardens, S.Nursery, S.Mill, S.Oven,
+                S.LodgeFire, S.WickTable, S.WickRack, S.CampLamp, S.Gardens, S.Nursery, S.Mill, S.Oven,
                 S.Landing, S.Fishery, S.Workshop, S.Repairs, S.Joinery, S.Furnace, S.CoolingShelf,
                 S.Kitchen, S.Pantry, S.Hearth, S.Checkpoint, S.Freight, S.LoadingTable, S.DockTable, S.Nets
             })
@@ -203,6 +203,21 @@ namespace Blockiverse.Tests.EditMode
                 bool upstairs = center == market || center == Offset(village, -6, 0, 6) ||
                     center == Offset(market, 10, 0, 10);
                 Assert.That(sites.IsPublicEntrance(door));
+                // Generated doors start closed. Check both panels and the exterior
+                // mount before opening them for the existing aisle and stair checks.
+                for (int x = left; x <= right; x++)
+                foreach (int z in new[] { back - 1, front + 1 })
+                {
+                    var p = Offset(center, x, 0, z);
+                    if (!sites.IsPublicEntrance(p)) continue;
+                    var upper = Offset(p, 0, 1, 0);
+                    Assert.That(world.GetBlock(p), Is.EqualTo(B.Doorleaf));
+                    Assert.That(world.GetBlock(upper), Is.EqualTo(B.DoorleafUpper));
+                    Assert.That(world.DoorFrame(p).Y, Is.EqualTo(z < back ? 0 : 1));
+                    Assert.That(nav.Walkable(p), Is.False);
+                    world.SetBlock(p, B.DoorleafOpen);
+                    world.SetBlock(upper, B.DoorleafUpperOpen);
+                }
                 Assert.That(world.GetBlock(door), Is.EqualTo(B.DoorleafOpen), door.ToString());
                 Assert.That(world.GetBlock(Offset(door, 0, 1, 0)), Is.EqualTo(B.DoorleafUpperOpen));
                 Assert.That(nav.Walkable(door));
@@ -248,7 +263,7 @@ namespace Blockiverse.Tests.EditMode
                         Assert.That(reached.Contains(p), Is.True, $"Two-person aisle at {p}");
                     }
                 }
-                int doors = 0;
+                int doors = 0, hearths = 0, lamps = 0;
                 // Inspect the actual structure independently of the plan's symbol checks.
                 for (int x = left - 1; x <= right + 1; x++)
                 for (int z = back - 1; z <= front + 1; z++)
@@ -257,9 +272,30 @@ namespace Blockiverse.Tests.EditMode
                     if (center != market || x != 3 || z < back || z > front)
                         Assert.That(world.GetBlock(Offset(p, 0, -1, 0)), Is.EqualTo(B.WorkPlank), $"Floor at {p}");
                     int roof = upstairs ? 7 : 3;
-                    Assert.That(Enumerable.Range(roof, 3).Any(y => world.Bounds.Contains(Offset(p, 0, y, 0)) &&
-                        (world.GetBlock(Offset(p, 0, y, 0)) == B.DarkSlate ||
-                        world.GetBlock(Offset(p, 0, y, 0)) == B.WorkPlank)), Is.True, $"Roof at {p}");
+                    for (int h = center == market ? -4 : 0; h < roof; h++)
+                    {
+                        var block = world.GetBlock(Offset(p, 0, h, 0));
+                        if (block == B.Campfire) Assert.Fail($"Open fire in building at {p}");
+                        if (block == B.Lantern && h == 2) lamps++;
+                    }
+                    if (world.GetBlock(p) == B.Fireplace)
+                    {
+                        hearths++;
+                        Assert.That(world.GetBlockState(p), Is.EqualTo(FireplaceFuel.FullState));
+                        Assert.That(StationProximity.TryGetActiveStation(world, p, out var cooking), Is.True);
+                        Assert.That(cooking, Is.EqualTo(CraftingStation.Campfire));
+                        Assert.That(reached.Any(q => Distance2(q, p) == 1), Is.True, $"Access to fireplace at {p}");
+                        int cap = StructureService.FindSurfaceY(world, p.X, p.Z);
+                        Assert.That(cap - p.Y, Is.InRange(roof + 1, roof + 3), $"Chimney outlet at {p}");
+                        for (int y = p.Y + 1; y <= cap; y++)
+                            Assert.That(world.GetBlock(new BlockPosition(p.X, y, p.Z)), Is.EqualTo(B.Chimney));
+                        Assert.That(world.GetBlock(new BlockPosition(p.X, cap + 1, p.Z)), Is.EqualTo(B.Air));
+                        Assert.That(Blockiverse.Gameplay.WeatherExposure.Sample(world, p).IsOpen, Is.False);
+                    }
+                    else
+                        Assert.That(Enumerable.Range(roof, 3).Any(y => world.Bounds.Contains(Offset(p, 0, y, 0)) &&
+                            (world.GetBlock(Offset(p, 0, y, 0)) == B.DarkSlate ||
+                            world.GetBlock(Offset(p, 0, y, 0)) == B.WorkPlank)), Is.True, $"Roof at {p}");
                     if (x >= left && x <= right && z >= back && z <= front) continue;
                     if (sites.IsPublicEntrance(p))
                     {
@@ -277,6 +313,9 @@ namespace Blockiverse.Tests.EditMode
                         Assert.That(B.Default.Get(world.GetBlock(Offset(p, 0, h, 0))).HasGroundCollider, Is.True, $"Wall at {p}");
                 }
                 Assert.That(doors, Is.EqualTo(center == market ? 6 : center == camp ? 4 : shared ? 2 : 1));
+                bool kitchen = center == market || center == camp || center == Offset(village, -6, 0, -6);
+                Assert.That(hearths, Is.EqualTo(kitchen ? 1 : 0), $"Kitchen at {center}");
+                Assert.That(lamps, Is.Positive, $"Indoor lighting at {center}");
                 if (upstairs)
                 {
                     int stair = center == market ? 3 : 2;
@@ -335,7 +374,7 @@ namespace Blockiverse.Tests.EditMode
 
         static BlockPosition WorkshopFixture(VoxelWorld world, BlockPosition center, System.Func<BlockId, bool> match) =>
             (from x in Enumerable.Range(-2, 5)
-             from z in Enumerable.Range(world.GetBlock(Offset(center, 0, 0, 2)) == B.DoorleafOpen ? -3 : -1, 5)
+             from z in Enumerable.Range(Furniture.IsDoor(world.GetBlock(Offset(center, 0, 0, 2))) ? -3 : -1, 5)
              let p = Offset(center, x, 0, z)
              where match(world.GetBlock(p))
              select p).Single();
@@ -404,6 +443,9 @@ namespace Blockiverse.Tests.EditMode
                 Feet = Offset(center, 0, 0, -3), hp = NpcCatalog.Get(NpcKind.Bram).Health };
             var sim = new NpcSimulation(world, B.Default, preset.Sites, settings.SpawnPosition, this,
                 new NpcSave { actors = new[] { bram }, nextId = 2, populated = true, nextSpawn = 90000 });
+            var host = BlockMutationAuthority.CreateHost(world, B.Default);
+            sim.OpenEntrance = p => host.TryCommit(new BlockMutationRequest(0, p, B.DoorleafOpen, B.Doorleaf)).Accepted;
+            sim.CloseEntrance = p => host.TryCommit(new BlockMutationRequest(0, p, B.Doorleaf, B.DoorleafOpen)).Accepted;
             var visitor = new[] { new NpcPlayer("observer", Offset(center, 1, 0, -3), new Inventory()) };
             for (int t = 0; t < 160; t += NpcSimulation.Period) sim.Advance(t, meal, visitor);
             Assert.That(sim.Actors[0].action, Is.EqualTo(NpcAction.Sit));
@@ -486,6 +528,88 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Actors[0].Feet.Y, Is.EqualTo(home.Y));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReloadPreservesOnlyResidentDoorClosuresAcrossBlockedExits(bool playerOpened)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            var world = preset.GenerateNewWorld();
+            Assert.That(preset.Sites.TryFind(WorldSites.Market, out var market));
+            var center = Offset(market, -10, 0, 10);
+            var door = Offset(center, 0, 0, -2);
+            var upper = Offset(door, 0, 1, 0);
+            var outside = Offset(door, 0, 0, -1);
+            var host = BlockMutationAuthority.CreateHost(world, B.Default);
+            bool Edit(BlockPosition p, BlockId from, BlockId to) =>
+                host.TryCommit(new BlockMutationRequest(0, p, to, from)).Accepted;
+            if (playerOpened) Assert.That(Edit(door, B.Doorleaf, B.DoorleafOpen));
+            bool blocked = false;
+            int attempts = 0;
+            NpcSimulation Restore(NpcSave snapshot)
+            {
+                var restored = new NpcSimulation(world, B.Default, preset.Sites, settings.SpawnPosition, this, snapshot);
+                restored.OpenEntrance = p => Edit(p, B.Doorleaf, B.DoorleafOpen);
+                restored.CloseEntrance = p =>
+                {
+                    attempts++;
+                    return !blocked && Edit(p, B.DoorleafOpen, B.Doorleaf);
+                };
+                return restored;
+            }
+            var bram = new NpcActor { id = 1, kind = NpcKind.Bram, Home = center, Feet = outside,
+                hp = NpcCatalog.Get(NpcKind.Bram).Health };
+            var sim = Restore(new NpcSave { actors = new[] { bram }, nextId = 2, populated = true, nextSpawn = 90000 });
+            var visitor = new[] { new NpcPlayer("observer", Offset(outside, 1, 0, 0), new Inventory()) };
+            int tick = 0;
+            void Advance()
+            {
+                sim.Advance(tick, .12f, visitor);
+                tick += NpcSimulation.Period;
+            }
+            while (tick < 160 && sim.Actors[0].Feet.Z <= door.Z) Advance();
+            Assert.That(sim.Actors[0].Feet.Z, Is.GreaterThan(door.Z));
+            Assert.That(world.GetBlock(door), Is.EqualTo(B.DoorleafOpen));
+            var saved = sim.Save();
+            sim = Restore(saved.Copy());
+            if (playerOpened)
+            {
+                Assert.That(saved.pendingDoors, Is.Empty);
+                while (tick < 240) Advance();
+                Assert.That(attempts, Is.Zero);
+                Assert.That(world.GetBlock(upper), Is.EqualTo(B.DoorleafUpperOpen));
+                return;
+            }
+
+            var entry = saved.pendingDoors.Single();
+            Assert.That(entry.Position, Is.EqualTo(door));
+            Assert.That(entry.due, Is.GreaterThan(tick));
+            while (tick < entry.due) Advance();
+            Assert.That(attempts, Is.Zero);
+            blocked = true;
+            Advance();
+            Assert.That(attempts, Is.EqualTo(1));
+            sim = Restore(sim.Save().Copy());
+            Advance();
+            Assert.That(attempts, Is.EqualTo(2));
+            Assert.That(world.GetBlock(upper), Is.EqualTo(B.DoorleafUpperOpen));
+            blocked = false;
+            Advance();
+            Assert.That(world.GetBlock(door), Is.EqualTo(B.Doorleaf));
+            Assert.That(world.GetBlock(upper), Is.EqualTo(B.DoorleafUpper));
+            Assert.That(sim.Save().pendingDoors, Is.Empty);
+
+            // A stale obligation cannot claim a replacement or a manual reopening.
+            sim = Restore(saved);
+            Assert.That(sim.Save().pendingDoors, Is.Empty);
+            Assert.That(Edit(door, B.Doorleaf, B.DoorleafOpen));
+            sim = Restore(saved);
+            Assert.That(Edit(upper, B.DoorleafUpperOpen, B.DoorleafUpper));
+            sim.PlayerToggledDoor(Furniture.Anchor(upper, B.DoorleafUpperOpen));
+            Assert.That(Edit(door, B.Doorleaf, B.DoorleafOpen));
+            Assert.That(sim.Save().pendingDoors, Is.Empty);
+        }
+
         [Test]
         public void ClosedWorkshopReopensForBramThroughAuthorityAndReplaysChanges()
         {
@@ -500,7 +624,7 @@ namespace Blockiverse.Tests.EditMode
             var host = BlockMutationAuthority.CreateHost(world, B.Default);
             bool Edit(BlockPosition p, BlockId from, BlockId to) =>
                 host.TryCommit(new BlockMutationRequest(0, p, to, from)).Accepted;
-            Assert.That(Edit(door, B.DoorleafOpen, B.Doorleaf));
+            Assert.That(world.GetBlock(door), Is.EqualTo(B.Doorleaf));
             Assert.That(Edit(seat, world.GetBlock(seat), B.Air));
             Assert.That(new NpcNavigation(world, B.Default).Walkable(door), Is.False);
             var edits = world.GetChangedBlocks().ToArray();
@@ -521,12 +645,19 @@ namespace Blockiverse.Tests.EditMode
                 calls++;
                 return Edit(p, B.Doorleaf, B.DoorleafOpen);
             };
+            bool blocked = true;
+            sim.CloseEntrance = p => !blocked && Edit(p, B.DoorleafOpen, B.Doorleaf);
             var visitor = new[] { new NpcPlayer("observer", Offset(outside, 1, 0, 0), new Inventory()) };
             for (int t = 0; t < 160 && sim.Actors[0].Feet != center; t += NpcSimulation.Period)
                 sim.Advance(t, .12f, visitor);
             Assert.That(calls, Is.EqualTo(1));
             Assert.That(sim.Actors[0].Feet, Is.EqualTo(center));
+            for (int t = 160; t < 240; t += NpcSimulation.Period) sim.Advance(t, .12f, visitor);
             Assert.That(world.GetBlock(Offset(door, 0, 1, 0)), Is.EqualTo(B.DoorleafUpperOpen));
+            blocked = false;
+            for (int t = 240; t < 280; t += NpcSimulation.Period) sim.Advance(t, .12f, visitor);
+            Assert.That(world.GetBlock(door), Is.EqualTo(B.Doorleaf));
+            Assert.That(world.GetBlock(Offset(door, 0, 1, 0)), Is.EqualTo(B.DoorleafUpper));
         }
     }
 }

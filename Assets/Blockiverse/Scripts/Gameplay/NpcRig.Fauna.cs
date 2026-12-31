@@ -19,6 +19,9 @@ namespace Blockiverse.Gameplay
             float fear = action is NpcAction.Cower or NpcAction.Recoil ? ease : 0;
             float flee = action == NpcAction.Retreat ? 1 : 0;
             float rest = action is NpcAction.Rest or NpcAction.Recover ? ease : 0;
+            // Ground sleepers crouch through their own foot constraints.
+            // Lowering the pelvis after Plant buries short, bent paws.
+            float settle = action == NpcAction.Rest && !walking ? Mathf.SmoothStep(0, 1, age / .74f) : 0;
             float feed = action is NpcAction.Graze or NpcAction.Dig ? Mathf.SmoothStep(0, 1, age * 2.1f) : 0;
             float startle = action is NpcAction.Hesitate or NpcAction.Watch ? ease : 0;
             if (kind is not (NpcKind.Sailbill or NpcKind.Chimehorn or NpcKind.Siftfoot or NpcKind.Reedcaller
@@ -52,6 +55,7 @@ namespace Blockiverse.Gameplay
             switch (kind)
             {
                 case NpcKind.Sailbill:
+                    if (ashore) delta.y -= .074f * settle;
                     pitch += 22 * feed;
                     head += 31 * feed + 6 * feed * Mathf.Sin(7.2f * time) + 5 * swing;
                     yaw += 114 * rest;
@@ -71,6 +75,7 @@ namespace Blockiverse.Gameplay
                     Rotate(Joint.Tail, -7 * breath, 7 * swing);
                     break;
                 case NpcKind.Siftfoot:
+                    delta.y -= .018f * settle;
                     float digging = action == NpcAction.Dig ? ease : 0;
                     scratch = digging * Mathf.Sin(time * 22);
                     head += 31 * feed + 6 * scratch + 16 * rest;
@@ -82,6 +87,7 @@ namespace Blockiverse.Gameplay
                     Rotate(Joint.Tail, 6 * breath + swing * 9);
                     break;
                 case NpcKind.Chimehorn:
+                    delta.y -= .07f * settle;
                     pitch += 12 * feed - 3 * warn;
                     head += 57 * feed - 18 * warn + 11 * rest;
                     yaw += 14 * warn * Mathf.Sin(9 * time);

@@ -82,6 +82,7 @@ namespace Blockiverse.Networking
     {
         VoxelWorld World { get; }
         WorldSites Sites { get; }
+        int LanternDaylight(BlockPosition cell);
         BlockRegistry Registry { get; }
         WorldGenerationSettings Settings { get; }
         WorldTimeClock WorldTimeClock { get; }

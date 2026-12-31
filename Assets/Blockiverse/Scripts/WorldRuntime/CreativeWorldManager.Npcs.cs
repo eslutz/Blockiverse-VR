@@ -25,8 +25,8 @@ namespace Blockiverse.Gameplay
 
             float sky = VoxelLightSampler.SampleSkyExposure(World, Registry, cell, skyLight: SkyLight);
             npcLightSources.Clear();
-            int stakes = Emitters.CollectVisualSources(cell, cell, npcLightSources);
-            VoxelLightSampler.SampleEmitterReach(World, Registry, cell, default, npcLightSources, out float pool, stakes);
+            Emitters.CollectVisualSources(cell, cell, npcLightSources);
+            VoxelLightSampler.SampleEmitterReach(World, Registry, cell, default, npcLightSources, out float pool);
             return new UnityEngine.Vector2(sky, pool);
         }
 
@@ -38,6 +38,24 @@ namespace Blockiverse.Gameplay
         WeatherState? ambientWeather;
         int ambientLevel;
 
+        // Natural light only. Artificial emitters must never turn one another off.
+        public int LanternDaylight(BlockPosition cell)
+        {
+            if (World == null || !World.Contains(cell)) return 7;
+            AmbientForNpcs();
+            if (naturalLevel <= 6) return naturalLevel;
+            float sky = VoxelLightSampler.SampleSkyExposure(World, Registry, cell, skyLight: SkyLight, simulation: true);
+            int value = (int)Math.Round(naturalLevel * sky);
+            for (int depth = 1; value > 6 && depth <= 6; depth++)
+            {
+                var p = Offset(cell, 0, depth, 0);
+                if (!World.Contains(p) || !FluidBlocks.TryGetFamily(World.GetBlock(p), out var family) ||
+                    !FluidBlocks.IsWater(family)) break;
+                value -= 2;
+            }
+            return value;
+        }
+        int naturalLevel;
         int AmbientForNpcs()
         {
             float time = worldTimeClock != null ? worldTimeClock.NormalizedTime : 0.25f;
@@ -48,6 +66,7 @@ namespace Blockiverse.Gameplay
             TryEvaluateEnvironment(WorldConstants.SeaLevel, out var weather);
             int level = EnvironmentLightComputer.GetAmbientLight(time, EnvironmentLightComputer.MoonPhaseIndexForDay(day),
                 weather.CloudCoverage, weather.PrecipitationIntensity, weather.StormIntensity);
+            naturalLevel = level;
             ambientTime = time;
             ambientDay = day;
             ambientWeather = state;

@@ -10,31 +10,29 @@ namespace Blockiverse.Tests.EditMode
     public sealed class ChunkLightingInvalidationEditModeTests
     {
         [Test]
-        public void AShortLightReplacedInPlaceKeepsTheNewRadiusAndStakeOrder()
+        public void AShortLightReplacedInPlaceKeepsTheNewRadius()
         {
             var world = new VoxelWorld(new WorldBounds(64, 64, 64), 16, 17);
             var cell = new BlockPosition(20, 20, 20);
             var source = new BlockPosition(43, 20, 20);
-            var stake = new BlockPosition(20, 20, 33);
             world.SetBlock(source, BlockRegistry.StaropalGeode);
             var index = new VoxelEmitterIndex(world, BlockRegistry.Default);
             var queue = new ChunkRebuildQueue(world, null, index);
-            index.SetVisualStake(stake, true);
             var sources = new List<BlockPosition>();
-            Assert.That(index.CollectVisualSources(cell, cell, sources), Is.EqualTo(1));
-            CollectionAssert.AreEqual(new[] { stake }, sources);
+            index.CollectVisualSources(cell, cell, sources);
+            Assert.That(sources, Is.Empty);
             sources.Clear();
             index.CollectInRange(cell, source, sources);
             CollectionAssert.AreEqual(new[] { source }, sources, "Raw queries still include distant minerals");
 
             world.SetBlock(source, BlockRegistry.EverlightLantern);
             sources.Clear();
-            Assert.That(index.CollectVisualSources(cell, cell, sources), Is.EqualTo(1));
-            CollectionAssert.AreEqual(new[] { source, stake }, sources, "Visual stakes stay at the tail");
+            index.CollectVisualSources(cell, cell, sources);
+            CollectionAssert.AreEqual(new[] { source }, sources);
             world.SetBlock(source, BlockRegistry.Glowwick);
             sources.Clear();
-            Assert.That(index.CollectVisualSources(cell, cell, sources), Is.EqualTo(1));
-            CollectionAssert.AreEqual(new[] { stake }, sources);
+            index.CollectVisualSources(cell, cell, sources);
+            Assert.That(sources, Is.Empty);
             Assert.That(index.Count, Is.EqualTo(1));
             queue.Detach();
         }

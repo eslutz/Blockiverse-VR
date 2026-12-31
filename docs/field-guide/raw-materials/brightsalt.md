@@ -18,7 +18,7 @@ Trail Rations and other salt recipes.
 
 <!-- Game registry -->
 
-Recipe · [Brightsalt](../crafting/brightsalt.md) at Campfire.
+Recipe · [Brightsalt](../crafting/brightsalt.md) at Campfire or lit Fireplace.
 
 ## Used to make
 

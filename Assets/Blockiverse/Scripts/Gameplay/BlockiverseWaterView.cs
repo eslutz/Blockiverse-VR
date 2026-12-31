@@ -167,7 +167,7 @@ namespace Blockiverse.Gameplay
 
         // Return true even for molten or sheltered cells. A drop is spent
         // when it hits fluid and must never make a second splash on the bed.
-        public bool EmitSurfaceContact(Vector3 contact, bool rain = false)
+        public bool EmitSurfaceContact(Vector3 contact, bool rain = false, ParticleSystem spray = null)
         {
             if (!isActiveAndEnabled || !HasWorld() || !worldManager.TryGetFluidFamilyAt(contact, out var family))
                 return false;
@@ -195,7 +195,7 @@ namespace Blockiverse.Gameplay
             var top = new BlockPosition(cell.X, y, cell.Z);
             float exposure = worldManager.SkyLight?.SkyTransmittance(air) ?? 1f;
             ripples.Emit(contact, FluidSurface.WorldY(world, top, contact.x, contact.z),
-                environment.SurfaceTint(family, exposure, rain), rain);
+                environment.SurfaceTint(family, exposure, rain), rain, spray);
             return true;
         }
 

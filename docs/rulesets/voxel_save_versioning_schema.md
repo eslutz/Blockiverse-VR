@@ -1,8 +1,10 @@
 # Voxel Unified Save and Versioning Schema
 
+The Alpha 56 remediation candidate uses schema 2 and protocol 16. Create a fresh world. Preserve incompatible slots untouched. There is no conversion of the removed stake lamp. Persist the world options, first-join starter grants, berry growth progress and pending resident door closures across reloads.
+
 Version: 2.0
 
-> **Addendum L · Proposed hybrid freshwater amendment.** The alpha v1 writer is the baseline. The new required water records and compatibility checks below apply when hybrid water ships. The examples describe logical fields, without fixing a new shipped format or version.
+> **Addendum L · Proposed hybrid freshwater amendment.** The current writer uses schema 2. The proposed water records and compatibility checks below apply when hybrid water ships. The examples describe logical fields without fixing a future format or version.
 
 Companion documents: `voxel_survival_ruleset.md`, `voxel_creative_ruleset.md`, `voxel_survival_menus.md`, `voxel_world_environment_effects.md`, `voxel_structure_generation_ruleset.md`, `voxel_biome_vegetation_ruleset.md`, `voxel_multiplayer_networking_ruleset.md`, and `voxel_audio_vfx_ruleset.md`
 
@@ -35,18 +37,18 @@ The save uses a single canonical integer schema version, required gameplay marke
 
 | Version Field | Example | Meaning |
 |---|---|---|
-| `schemaVersion` | `1` | The single canonical on-disk save schema version. Must match the engine's `CurrentSchemaVersion` exactly. |
+| `schemaVersion` | `2` | The single canonical on-disk save schema version. Must match the engine's `CurrentSchemaVersion` exactly. |
 | `waterRulesId` and `unitsPerCell` | Exact water rules and integer resolution | Required in the hybrid format even when the world is dry. |
 | `engineVersion` | `0.1.0` | Game executable or engine build version (informational only). |
 | `contentPackVersion` | `pack-id@1.0.0` | Optional external content pack version (informational only). |
 
-The engine defines one supported schema version, `CurrentSchemaVersion` (currently `1`). The manifest stores a single integer `schemaVersion`.
+The engine defines one supported schema version, `CurrentSchemaVersion` (currently `2`). The manifest stores a single integer `schemaVersion`.
 
-### 2.0 Alpha version freeze
+### 2.0 Alpha 56 compatibility
 
-**`CurrentSchemaVersion` is frozen at `1` for the whole of alpha. Do not bump it when the save format changes.**
+Alpha 56 supersedes the earlier schema 1 freeze. Start a fresh world with schema 2. Reject older saves without modifying or migrating them. All clients and the host must use matching builds with approval protocol 16.
 
-Format changes can land inside v1. A matching number alone does not establish compatibility. Keep the population, terrain and registry checks, then verify the freshwater rules and encoding before loading. Preserve incompatible slots. An operator or player may choose a separate fresh world. Multiplayer also checks its required protocol and rules before admission.
+A matching schema number alone does not establish compatibility. Keep the population, terrain and registry checks. When hybrid water ships, also verify the freshwater rules and encoding before loading.
 
 ### 2.1 Single-schema load policy
 
@@ -93,12 +95,12 @@ Alpha 52 may already have rewritten an older save with current markers. There is
 no reliable way to identify that history from the rewritten manifest. If buildings
 or resident homes moved after an update, keep a backup and start fresh.
 
-### Alpha v1 on disk
+### Schema 2 on disk
 
 The current writer keeps the manifest at the root. Dimension, environment, container,
 simulation and region files live in `dimensions/main/`. Player files live in `players/`.
-The wider target layout below includes optional and future files. The v1 reader does
-not require every proposed directory.
+The wider target layout below includes optional and future files. The current reader
+requires only the directories used by the shipped format.
 
 The manifest requires a `Population` marker. An `empty` world has no saved actors.
 For `active`, validate the [population](voxel_living_settlements_ruleset.md)
@@ -116,9 +118,10 @@ their own protection. Other recent drops remain reserved until the short interva
 Never persist a network client number as proof of ownership.
 
 For remote inventories, the current identifier is the public local GUID, `_h1_`, and
-a truncated HMAC derived from the reconnect token. Older v1 GUID/token records can be
-read, and the writer uses the derived identifier on subsequent saves. Treat old files and
-backups as sensitive. The private per-device derivation key stays on the joining device.
+a truncated HMAC derived from the reconnect token. The reader can normalize a legacy
+GUID/token identifier within a compatible save. It still rejects schema 1 worlds.
+Treat old files and backups as sensitive. The private per-device derivation key stays
+on the joining device.
 
 The reader and writer bound UTF-8 file sizes by role. Small metadata is limited to
 1 MiB, world data to 64 MiB and individual region files to 512 MiB. Save-slot operations
@@ -211,7 +214,7 @@ ore#1               // punctuation-heavy unstable ID
 
 ```ts
 type SaveManifest = {
-  schemaVersion: number;            // single canonical integer; must equal CurrentSchemaVersion (1)
+  schemaVersion: number;            // single canonical integer; must equal CurrentSchemaVersion (2)
   waterRulesId: string;             // required for hybrid worlds
   unitsPerCell: number;             // exact positive integer Q divisible by four
   engineVersion: string;            // informational only
@@ -261,7 +264,7 @@ Example:
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "waterRulesId": "example-hybrid-rules",
   "unitsPerCell": 16,
   "engineVersion": "0.1.0",
@@ -568,9 +571,8 @@ Nibble arrays for light
 Binary region file with chunk index
 ```
 
-**Implemented shape (schema v1).** The engine does not store whole sections. Regions store only
-blocks that differ from terrain regenerated from the seed, so a section carries a delta list rather
-than a full `blockData` array:
+**Implemented shape (schema 2).** Each section stores a list of changes to blocks
+relative to the terrain regenerated from the seed.
 
 ```ts
 type VxlwSectionData = {
@@ -647,6 +649,11 @@ Block state rules:
 | State defaults come from registry | Missing state keys use default values from the block registry. |
 | Large state is not allowed | Inventories, station progress, and custom names belong in block entities. |
 
+Save the exact remaining Fireplace charge in the placed `fireplace` cell.
+The explicit spent state (`2`) keeps a generated hearth cold after reload.
+A recovered Fireplace carries no charge. Neither `chimney` blocks nor local
+smoke require a separate inventory or simulation record.
+
 ---
 
 ## 11. Block entity schema
@@ -710,7 +717,7 @@ type StationBlockEntityData = {
 
 ### 12.1 Item stack
 
-Alpha v1 writes canonical item IDs, count, durability and optional `ContentId`. The
+Schema 2 writes canonical item IDs, count, durability and optional `ContentId`. The
 last field distinguishes otherwise identical stacks with different contents. Missing
 values mean empty contents. Keep the discriminator when transferring a stack between
 the backpack, hotbar, ground, placed storage and station slots. Reject incompatible
@@ -780,6 +787,9 @@ canStack = same itemId
 ---
 
 ## 13. Player save schema
+
+This proposed player record has its own format identifier. The current loader checks
+the integer schema version in the world manifest.
 
 ```ts
 type PlayerSave = {
@@ -1100,11 +1110,18 @@ Save transaction sequence:
 The current region writer stages the entire `regions.tmp` directory, moves the
 last complete `regions` to `regions.bak`, then promotes the staged directory.
 If Windows briefly denies a rename, the writer retries only that move while
-the source exists and the destination remains vacant. The five waits total
-31 ms. A failed promotion restores the previous region directory where
-possible and reports a failed save. Loading recovers a lone backup after an
-interruption. The picker sees a new world only once `manifest.json` exists.
-The region swap protects terrain edits. Other files are replaced individually.
+the original kind of source exists and the destination remains vacant. The
+five waits total 31 ms per affected move. This applies to region swaps,
+transaction parts and journal markers during publication and recovery.
+Disk-full errors, missing sources and occupied targets fail immediately.
+The synchronous save diagnostic includes the operation and hexadecimal
+error code without including the filesystem path.
+
+The writer stages the complete generation in `.vxl-transaction/next`, checks
+the flushed files, then moves the previous parts to `prior` and publishes
+the replacements with `manifest.json` last. If interrupted before the commit
+marker, the next recovery restores the previous generation. After commit,
+recovery keeps the new generation and removes staging.
 
 **Hybrid transaction requirement.** A scoop or pour can change several regions and one inventory. Capture them together with pending water work and the same world tick. Stage all participants as one recoverable generation. Publish the generation only after validation and retain the previous complete one until success. A region swap by itself is insufficient. After an interrupted save, restore the previous complete generation or the complete new one. Never recover half a transfer.
 
@@ -1275,6 +1292,9 @@ Optimize to generated-delta storage later.
 ---
 
 ## 26. Example player save
+
+This example illustrates the proposed player record in section 13. The world
+manifest must still specify schema 2.
 
 ```json
 {

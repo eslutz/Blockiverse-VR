@@ -301,6 +301,9 @@ namespace Blockiverse.Voxel
                     $"Block ID is not registered: {request.NewBlock}");
             }
 
+            if (!BlockPlacement.Supported(world, registry, request.Position, request.NewBlock))
+                return BlockMutationResult.Reject(BlockMutationRejectionReason.ExpectedBlockMismatch,
+                    chunk, "Ground items require a solid top surface.");
             BlockId previousBlock = world.GetBlock(request.Position);
 
             int previousState = world.GetBlockState(request.Position);
@@ -327,6 +330,9 @@ namespace Blockiverse.Voxel
             int state = request.HasExpectedCurrentBlock && request.ExpectedState >= 0
                 ? request.NewState : BlockState.ForPlacement(request.NewBlock, registry);
             var change = new BlockChange(request.Position, previousBlock, request.NewBlock, previousState, state);
+            if (!LightSources.ValidPostEdit(world, registry, request.Position, request.NewBlock, state))
+                return BlockMutationResult.Reject(BlockMutationRejectionReason.ExpectedBlockMismatch, chunk,
+                    "A lantern post needs solid footing and a clear hook. Recover the lantern first.");
             if (!Furniture.ValidFootprint(world, change))
                 return BlockMutationResult.Reject(BlockMutationRejectionReason.ExpectedBlockMismatch, chunk,
                     "The second cell is occupied, outside the world or no longer matches the fixture.");

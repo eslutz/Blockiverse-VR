@@ -36,7 +36,7 @@
 ## Tracking & input
 
 - [ ] Uses standard Quest Touch controller bindings.
-- [ ] Reach both wrist poses, the stick-click fallback and every action from
+- [ ] Reach both wrist buttons, Menu and the one-handed stick fallback and every action from
       either selected controller. Check the same dot across gameplay and UI.
 - [ ] Grip picks up and mines. Trigger uses and selects. Verify matching
       haptics, both-hand use and zero unintended edits through a panel.

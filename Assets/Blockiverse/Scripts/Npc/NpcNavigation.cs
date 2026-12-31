@@ -275,7 +275,7 @@ namespace Blockiverse.Npc
         // that is the only exit. A partial search still makes progress on long routes.
         public bool Next(BlockPosition start, BlockPosition goal, out BlockPosition step,
             HashSet<BlockPosition> occupied = null, Func<BlockPosition, int> light = null, int budget = 96,
-            BlockPosition? danger = null, NpcMotion motion = NpcMotion.Walk)
+            BlockPosition? danger = null, NpcMotion motion = NpcMotion.Walk, BlockPosition? avoidFirst = null)
         {
             step = start;
             Continuation = default;
@@ -345,7 +345,7 @@ namespace Blockiverse.Npc
                         known = Visited(at, out old);
                     }
                     if (known && nodes[old].slot < 0) continue;
-                    if (n.previous < 0 && occupied != null && occupied.Contains(at)) continue;
+                    if (n.previous < 0 && (occupied != null && occupied.Contains(at) || avoidFirst == at)) continue;
                     int cost = n.cost + 10 + Math.Abs(n.cell.Y - at.Y) * 3;
                     int value = light == null ? 0 : known ? nodes[old].light : light(at);
                     if (light != null) cost += Math.Max(0, value - NpcCatalog.Dark) * 2;

@@ -154,6 +154,7 @@ namespace Blockiverse.Gameplay
 
                 // Lighting
                 new(BlockRegistry.Glowwick,         CreativeCatalogCategory.Lighting),
+                new(BlockRegistry.LanternPost, CreativeCatalogCategory.Lighting),
                 new(BlockRegistry.Lantern, CreativeCatalogCategory.Lighting),
                 new(BlockRegistry.EverlightLantern, CreativeCatalogCategory.Lighting),
                 new(BlockRegistry.LumenLamp,        CreativeCatalogCategory.Lighting),
@@ -178,6 +179,8 @@ namespace Blockiverse.Gameplay
                 // Stations
                 new(BlockRegistry.BuildTable,       CreativeCatalogCategory.Stations),
                 new(BlockRegistry.Campfire,         CreativeCatalogCategory.Stations),
+                new(BlockRegistry.Fireplace,        CreativeCatalogCategory.Stations),
+                new(BlockRegistry.Chimney,          CreativeCatalogCategory.Stations),
                 new(BlockRegistry.ClayKiln,         CreativeCatalogCategory.Stations),
                 new(BlockRegistry.BellowsForge,     CreativeCatalogCategory.Stations),
                 new(BlockRegistry.PrepBoard,        CreativeCatalogCategory.Stations),

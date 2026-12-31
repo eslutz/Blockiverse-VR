@@ -79,7 +79,8 @@ namespace Blockiverse.VR
 
         void UpdateWristShortcut()
         {
-            if (WristUnavailable || !CanUseHand(UiHand)) return;
+            // Keep a reachable fallback when only one controller is in use.
+            if (!SingleControllerEnabled || WristUnavailable || !CanUseHand(UiHand)) return;
             var buttons = UiHand == Role.Left ? leftButtons : rightButtons;
             if (buttons.Click?.WasPressedThisFrame() != true) return;
             if (SingleControllerEnabled && (buttons.Stick?.ReadValue<Vector2>() ?? default).sqrMagnitude >

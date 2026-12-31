@@ -145,6 +145,12 @@ namespace Blockiverse.Editor
         }
 
         [MenuItem("Blockiverse/Review/Field Guide registry")]
+        public static void BootstrapAndExport()
+        {
+            BlockiverseProjectBootstrapper.Run();
+            Export();
+        }
+
         public static void Export()
         {
             const string folder = "TestResults/Unity/FieldGuide";

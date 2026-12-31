@@ -99,7 +99,7 @@ namespace Blockiverse.Networking
         const int MutationDeltaMessageBytes = 160;
         const int MutationResultMessageBytes = 128;
         const int ResyncRequestMessageBytes = 16;
-        public const int WorldSnapshotHeaderBytes = 16 * sizeof(int) + EnvironmentSnapshotBytes;
+        public const int WorldSnapshotHeaderBytes = 17 * sizeof(int) + EnvironmentSnapshotBytes;
         public const int EnvironmentSnapshotBytes = 28 + 2 * sizeof(int) + sizeof(double);
         public const float EnvironmentResyncIntervalSeconds = 5.0f;
         const int SnapshotHeaderBytes = WorldSnapshotHeaderBytes;
@@ -290,8 +290,9 @@ namespace Blockiverse.Networking
                 int batchCount = 0,
                 WorldGameMode gameMode = WorldGameMode.Survival,
                 int markerCount = 0,
-                EnvironmentSnapshotState environment = default)
+                EnvironmentSnapshotState environment = default, WorldCreationOptions options = default)
             {
+                Options = options;
                 MarkerCount = markerCount;
                 Environment = environment;
                 GameMode = gameMode;
@@ -312,6 +313,7 @@ namespace Blockiverse.Networking
             public WorldGameMode GameMode { get; }
             public int MarkerCount { get; }
             public EnvironmentSnapshotState Environment { get; }
+            public WorldCreationOptions Options { get; }
             public CreativeWorldGenerationPreset GenerationPreset { get; }
             public int Width { get; }
             public int Height { get; }
@@ -850,6 +852,8 @@ namespace Blockiverse.Networking
 
             ChunkDelta delta = ReadMutationDelta(ref reader, out ulong requestingClientId, out uint requestId);
 
+            if (delta.Change.NewBlock == BlockRegistry.Fireplace && !FireplaceFuel.IsValid(delta.NewBlockState))
+                return;
             if (!hasHostGenerationSnapshotForSession)
             {
                 BufferChunkDeltaMessage(new PendingChunkDeltaMessage(requestingClientId, requestId, delta));
@@ -886,7 +890,7 @@ namespace Blockiverse.Networking
                 header.ChunkSize,
                 header.Seed,
                 header.GroundHeight,
-                header.SpawnPosition);
+                header.SpawnPosition, header.Options);
             StartSnapshotGeneration(header, settings);
         }
 
@@ -954,7 +958,8 @@ namespace Blockiverse.Networking
                 reader.ReadValueSafe(out int blockId);
                 reader.ReadValueSafe(out int blockState);
                 if (!snapshot.Settings.Bounds.WithinLimit(position) ||
-                    blockId < 0 || !BlockRegistry.Default.TryGet(new BlockId(blockId), out _))
+                    blockId < 0 || !BlockRegistry.Default.TryGet(new BlockId(blockId), out _) ||
+                    blockId == BlockRegistry.Fireplace.Value && !FireplaceFuel.IsValid(blockState))
                 {
                     snapshot.Blocks.RemoveRange(beforeBatch, snapshot.Blocks.Count - beforeBatch);
                     return false;
@@ -1182,7 +1187,8 @@ namespace Blockiverse.Networking
                 !pendingMutationRequests.TryGetValue(requestId, out PendingMutationRequest waiting) ||
                 waiting.Request.Position != position ||
                 hasAuthoritativeBlock && (authoritativeBlock < 0 ||
-                    !worldManager.Registry.TryGet(new BlockId(authoritativeBlock), out _)))
+                    !worldManager.Registry.TryGet(new BlockId(authoritativeBlock), out _) ||
+                    authoritativeBlock == BlockRegistry.Fireplace.Value && !FireplaceFuel.IsValid(authoritativeBlockState)))
                 return;
 
             ChunkCoordinate chunk = ChunkCoordinate.FromBlockPosition(position, ResolveWorld().ChunkSize);
@@ -1253,8 +1259,8 @@ namespace Blockiverse.Networking
 
         public void BroadcastLanternState(BlockChange change)
         {
-            if (!committingPlayerEdit && change.NewBlock == BlockRegistry.Lantern &&
-                change.PreviousBlock == change.NewBlock)
+            if (!committingPlayerEdit && change.PreviousBlock == change.NewBlock &&
+                (change.NewBlock == BlockRegistry.Lantern || change.NewBlock == BlockRegistry.Fireplace))
                 BroadcastDelta(change);
         }
 
@@ -1931,7 +1937,8 @@ namespace Blockiverse.Networking
 
             if (liveEdit.HasValue)
                 world.ApplyPlayerEdit(liveEdit.Value, trackChange);
-            else if (BlockState.IsStair(block) || BlockState.CanSurface(block) || block == BlockRegistry.Lantern)
+            else if (BlockState.Directional(block) || BlockState.CanSurface(block) ||
+                block == BlockRegistry.Lantern || block == BlockRegistry.Fireplace)
                 world.SetBlock(position, block, trackChange, blockState);
             else
             {
@@ -2408,7 +2415,7 @@ namespace Blockiverse.Networking
                     batchCount,
                     worldManager.GameMode,
                     markerCount,
-                    BuildEnvironmentSnapshot()));
+                    BuildEnvironmentSnapshot(), world.CreationOptions));
         }
 
         public static void WriteWorldSnapshotHeader(ref FastBufferWriter writer, WorldSnapshotHeader header)
@@ -2427,6 +2434,7 @@ namespace Blockiverse.Networking
             writer.WriteValueSafe(header.BatchCount);
             writer.WriteValueSafe((int)header.GameMode);
             writer.WriteValueSafe(header.MarkerCount);
+            writer.WriteValueSafe(header.Options.Packed);
             WriteEnvironmentSnapshot(ref writer, header.Environment);
         }
 
@@ -2452,6 +2460,8 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out int batchCount);
             reader.ReadValueSafe(out int gameMode);
             reader.ReadValueSafe(out int markerCount);
+            reader.ReadValueSafe(out int packed);
+            if (!WorldCreationOptions.TryDecode(packed, out var options)) return false;
             if (!TryReadEnvironmentSnapshot(ref reader, out var environment))
                 return false;
 
@@ -2489,7 +2499,7 @@ namespace Blockiverse.Networking
                 batchCount,
                 (WorldGameMode)gameMode,
                 markerCount,
-                environment);
+                environment, options);
             return true;
         }
 

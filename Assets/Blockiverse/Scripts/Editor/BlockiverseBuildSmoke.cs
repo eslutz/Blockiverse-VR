@@ -9,7 +9,9 @@ using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.XR.Management;
+using UnityEngine.Rendering;
 using UnityEngine.XR.Management;
+using QualitySettings = UnityEngine.QualitySettings;
 
 namespace Blockiverse.Editor
 {
@@ -304,6 +306,36 @@ namespace Blockiverse.Editor
         // switches the active build target to Android and would churn the Library mid-build.
         public static void BuildLinuxServer() => RunLocalBuild(BuildLinuxServerPlayer);
 
+        // Even a headless build serializes the default pipeline and quality overrides.
+        // The Android renderer includes WorldUiRenderObjects from the client-only UI assembly.
+        public static IDisposable SuspendServerRendering()
+        {
+            var pipelines = new UnityEngine.Object[QualitySettings.names.Length + 1];
+            pipelines[0] = GraphicsSettings.defaultRenderPipeline;
+            QualitySettings.ForEach((index, _) => pipelines[index + 1] = QualitySettings.renderPipeline);
+            var ids = new GlobalObjectId[pipelines.Length];
+            GlobalObjectId.GetGlobalObjectIdsSlow(pipelines, ids);
+            var restore = new DisposableAction(() =>
+            {
+                // Unity can unload unused assets when it switches to the build scene.
+                GlobalObjectId.GlobalObjectIdentifiersToObjectsSlow(ids, pipelines);
+                GraphicsSettings.defaultRenderPipeline = (RenderPipelineAsset)pipelines[0];
+                QualitySettings.ForEach((index, _) =>
+                    QualitySettings.renderPipeline = (RenderPipelineAsset)pipelines[index + 1]);
+            });
+            try
+            {
+                QualitySettings.ForEach(() => QualitySettings.renderPipeline = null);
+                GraphicsSettings.defaultRenderPipeline = null;
+                return restore;
+            }
+            catch
+            {
+                restore.Dispose();
+                throw;
+            }
+        }
+
         static void BuildLinuxServerPlayer()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultLinuxServerOutputPath;
@@ -315,6 +347,7 @@ namespace Blockiverse.Editor
             BlockiverseProjectBootstrapper.RunServer();
             using var playerSettings = PreservePlayerBuildSettings(BuildTarget.StandaloneLinux64);
             ConfigureServerVersion();
+            using var rendering = SuspendServerRendering();
 
             StandaloneBuildSubtarget previousSubtarget = EditorUserBuildSettings.standaloneBuildSubtarget;
             // The simulator and headless Linux share Standalone settings. Leaving the

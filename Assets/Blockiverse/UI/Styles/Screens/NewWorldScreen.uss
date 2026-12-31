@@ -11,7 +11,7 @@
 .nw-screen .nw-actions,
 .nw-screen .hs-screen__footer {
     width: 100%;
-    max-width: 660px;
+    max-width: 832px;
     align-self: center;
 }
 
@@ -25,7 +25,7 @@
 
 /* Fixed name column so the selector values line up as one scannable column. */
 .nw-row__name {
-    width: 212px;
+    width: 290px;
     white-space: normal;
     flex-shrink: 0;
 }
@@ -37,14 +37,18 @@
     -unity-text-align: middle-center;
 }
 
+.nw-screen .hs-screen__header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
 .nw-toggle {
-    width: 300px;
-    max-width: 100%;
-    align-self: flex-start;
-    margin-left: 212px;
-    -unity-text-align: middle-left;
-    margin-top: var(--hs-space-2);
-    margin-bottom: var(--hs-space-2);
+    width: 320px;
+    flex-shrink: 0;
+    -unity-text-align: middle-center;
+}
+.nw-screen #bv-options {
+    flex-shrink: 0;
 }
 
 .nw-row__field {

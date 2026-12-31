@@ -45,7 +45,7 @@ namespace Blockiverse.Survival
             return default;
         }
 
-        public static bool WouldBenefit(ItemId itemId, PlayerVitals health, SurvivalVitals vitals)
+        public static bool WouldBenefit(ItemId itemId, PlayerVitals health, SurvivalVitals vitals, bool hungerAndThirstEnabled = true)
         {
             if (health.IsDead)
                 return false;
@@ -53,6 +53,7 @@ namespace Blockiverse.Survival
                 return health.CurrentHealth < health.MaxHealth;
 
             var effect = Restores(itemId);
+            if (!hungerAndThirstEnabled && (effect.hunger > 0 || effect.thirst > 0)) return true;
             return (effect.hunger > 0 && vitals.Hunger < vitals.Max) ||
                    (effect.thirst > 0 && vitals.Thirst < vitals.Max) ||
                    (effect.stamina > 0 && vitals.Stamina < vitals.Max);

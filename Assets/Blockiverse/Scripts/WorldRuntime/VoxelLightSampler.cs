@@ -107,6 +107,7 @@ namespace Blockiverse.Gameplay
 
         public static Vector3 EmitterOffset(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId id)
         {
+            if (id == BlockRegistry.Fireplace) return new Vector3(.5f, .45f, .5f);
             if (!LightSources.IsFixture(id)) return EmitterLightOffset;
             var side = LightSources.Support(world, registry, cell);
             float head = id == BlockRegistry.Glowwick ? LightSources.Torch.Height :
@@ -267,9 +268,8 @@ namespace Blockiverse.Gameplay
         // avoids overexposure around a lake of Emberflow or a dense row of lamps.
         public static float SampleEmitterReach(VoxelWorld world, BlockRegistry registry,
             BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
-            out float pool, int visualStakes = 0) =>
-            SampleEmitterReachCore(world, registry, airPosition, faceNormal, emitters, null, out pool,
-                visualStakes: visualStakes);
+            out float pool) =>
+            SampleEmitterReachCore(world, registry, airPosition, faceNormal, emitters, null, out pool);
 
         // A mesh build freezes its inputs. Resolve each source's material once for
         // all faces in that build, with the same ray and falloff rules as live reads.
@@ -290,9 +290,8 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        static MeshEmitter ResolveEmitter(VoxelWorld world, BlockRegistry registry, BlockPosition p, bool stake)
+        static MeshEmitter ResolveEmitter(VoxelWorld world, BlockRegistry registry, BlockPosition p)
         {
-            if (stake) return new MeshEmitter(p, EmitterLightOffset, LightSources.Stake);
             var id = world.GetBlock(p);
             return new MeshEmitter(p, EmitterOffset(world, registry, p, id), LightSources.Get(id));
         }
@@ -308,6 +307,7 @@ namespace Blockiverse.Gameplay
                 public BlockPosition Position;
                 public int Stamp;
                 public bool Open;
+                public sbyte Panel;
             }
             readonly Cell[] cells = new Cell[Size];
             int stamp = 1;
@@ -320,33 +320,37 @@ namespace Blockiverse.Gameplay
             }
 
             internal bool TryPassage(VoxelWorld world, BlockRegistry registry, BlockDefinition[] defs,
-                BlockPosition p, MeshLightReads reads, out bool open)
+                BlockPosition p, MeshLightReads reads, out bool open, out sbyte panel)
             {
                 int hash = (p.X & 15) | ((p.Z & 15) << 4) | ((p.Y & 15) << 8);
                 ref Cell cell = ref cells[hash];
                 if (cell.Stamp == stamp && cell.Position == p)
                 {
                     open = cell.Open;
+                    panel = cell.Panel;
                     return true;
                 }
                 reads?.Cell(p);
                 open = true;
+                panel = 0;
                 if (!world.TryGetLoadedBlock(p, out var id)) return false;
                 cell.Stamp = stamp;
                 cell.Position = p;
-                open = cell.Open = IsLightPassable(GetDefinition(registry, defs, id));
+                panel = cell.Panel = Furniture.IsDoor(id) ? DoorPanel(world, registry, p, id, reads) : (sbyte)0;
+                open = cell.Open = panel != 0 || IsLightPassable(world, p, GetDefinition(registry, defs, id));
                 return true;
             }
         }
 
         public static float SampleMeshEmitters(VoxelWorld world, BlockRegistry registry, BlockPosition airPosition,
             BlockPosition faceNormal, List<MeshEmitter> sources, out float pool, MeshLightReads reads = null,
-            RayCells rays = null) =>
-            SampleEmitterReachCore(world, registry, airPosition, faceNormal, null, sources, out pool, reads, rays: rays);
+            RayCells rays = null, bool panelEdge = false) =>
+            SampleEmitterReachCore(world, registry, airPosition, faceNormal, null, sources, out pool, reads, rays, panelEdge);
 
         static float SampleEmitterReachCore(VoxelWorld world, BlockRegistry registry,
             BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
-            List<MeshEmitter> prepared, out float pool, MeshLightReads reads = null, int visualStakes = 0, RayCells rays = null)
+            List<MeshEmitter> prepared, out float pool, MeshLightReads reads = null, RayCells rays = null,
+            bool panelEdge = false)
         {
             using (s_SampleEmitterReachMarker.Auto())
             {
@@ -362,18 +366,34 @@ namespace Blockiverse.Gameplay
                                  - normal * (.5f - FaceRayEpsilon);
                 bool directional = faceNormal != default;
                 float reach = 0f;
+                int directCandidates = 0;
+                bool mixed = false;
                 float best = 0f;
+                sbyte panel = world.TryGetLoadedBlock(airPosition, out var start) && Furniture.IsDoor(start)
+                    ? DoorPanel(world, registry, airPosition, start, reads) : (sbyte)0;
+                // The cell centre and the thin strip behind a door are separated by
+                // the leaf. Trace from inside that strip so the first ray segment
+                // still tests the panel, including on a chunk boundary.
+                if (panelEdge && panel != 0)
+                    sample[Mathf.Abs(panel) - 1] += (panel > 0 ? 1f : -1f) * (.5f - FaceRayEpsilon);
                 float cutoff = MaxEmitterReachDistance * MaxEmitterReachDistance;
                 for (int i = 0; i < count; i++)
                 {
                     var source = prepared != null ? prepared[i] :
-                        ResolveEmitter(world, registry, emitters[i], i >= count - visualStakes);
+                        ResolveEmitter(world, registry, emitters[i]);
                     Vector3 point = source.Point;
                     Vector3 delta = point - sample;
                     float d2 = delta.sqrMagnitude;
-                    if (d2 > cutoff || d2 >= source.RadiusSquared) continue;
+                    if (d2 >= source.RadiusSquared) continue;
                     bool facing = !directional || Vector3.Dot(delta, normal) > 0f;
-                    if (!facing && d2 > 36f) continue;
+                    // Vertex green is shared by every unshadowed light. It is only safe
+                    // when all front-facing candidates are visible. Resolve two exactly
+                    // per terrain face, then use the strongest occlusion-tested pool in
+                    // crowded cells. Foliage and props sample once per object and face
+                    // all directions, so verify all sources until the first obstruction.
+                    if (directional && facing && ++directCandidates > 2) mixed = true;
+                    bool verifyDirect = facing && !mixed;
+                    if (!verifyDirect && (d2 > cutoff || (!facing && d2 > 36f))) continue;
 
                     var emitter = source.Position;
                     const float falloff = .10f;
@@ -381,24 +401,25 @@ namespace Blockiverse.Gameplay
                     float strength = Mathf.Abs(source.SignedBrightness) * attenuation * attenuation / (1f + falloff * d2);
                     bool cool = source.SignedBrightness < 0f;
                     // Equal brightness uses warm first, independent of index insertion order.
-                    if (reach != 0f && strength < best) continue;
-                    if (facing && HasLineOfSight(world, registry, defs, sample, point, emitter, reads, rays))
+                    if (!verifyDirect && reach != 0f && strength < best) continue;
+                    if (facing && HasLineOfSight(world, registry, defs, sample, point, emitter, reads, rays, panel))
                         reach = 1f;
                     else
                     {
+                        if (facing) mixed = true;
                         // A lip can shade the face while the adjacent air is lit.
                         // Allow a weak indirect pool without unlocking realtime lights.
                         if (d2 > 36f || strength * .3f <= best ||
-                            !IsLightPassable(world, registry, defs, airPosition)) continue;
+                            panel == 0 && !IsLightPassable(world, registry, defs, airPosition)) continue;
                         var center = sample + normal * (.5f - FaceRayEpsilon);
-                        if (directional && HasLineOfSight(world, registry, defs, center, point, emitter, reads, rays))
+                        if (directional && HasLineOfSight(world, registry, defs, center, point, emitter, reads, rays, panel))
                             strength *= .3f;
                         else
                         {
                             // A recessed fixture illuminates the air just outside its
                             // opening. Both legs must stay clear. This contributes only
                             // diffuse colour, never direct light through a solid wall.
-                            if (strength * .18f <= best || !HasBounce(world, registry, defs, center, emitter, reads, rays)) continue;
+                            if (panel != 0 || strength * .18f <= best || !HasBounce(world, registry, defs, center, emitter, reads, rays)) continue;
                             strength *= .18f;
                         }
                     }
@@ -410,7 +431,7 @@ namespace Blockiverse.Gameplay
                     if (reach != 0f && best > 0f)
                         cutoff = Mathf.Min(cutoff, (1f / best - 1f) / falloff);
                 }
-                return reach;
+                return mixed ? 0f : reach;
             }
         }
 
@@ -426,12 +447,61 @@ namespace Blockiverse.Gameplay
                 var opening = new BlockPosition(source.X + (axis == 0 ? step : 0),
                     source.Y + (axis == 1 ? step : 0), source.Z + (axis == 2 ? step : 0));
                 reads?.Cell(opening);
-                if (!world.TryGetLoadedBlock(opening, out var block) ||
-                    !IsLightPassable(GetDefinition(registry, defs, block))) continue;
+                if (!world.TryGetLoadedBlock(opening, out var block) || Furniture.IsDoor(block) ||
+                    !IsLightPassable(world, opening, GetDefinition(registry, defs, block))) continue;
                 var bounce = new Vector3(opening.X + .5f, opening.Y + .5f, opening.Z + .5f);
                 if (HasLineOfSight(world, registry, defs, sample, bounce, opening, reads, rays)) return true;
             }
             return false;
+        }
+
+        static sbyte DoorPanel(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId id, MeshLightReads reads)
+        {
+            if (reads != null && !Furniture.IsHatch(id))
+            {
+                var lower = Furniture.Anchor(cell, id);
+                reads.Cell(lower);
+                if (world.DoorFrame(lower) == default)
+                {
+                    // Player-built doors infer their hinge from the surrounding jambs.
+                    reads.Cell(lower + new BlockPosition(-1, 0, 0));
+                    reads.Cell(lower + new BlockPosition(1, 0, 0));
+                    reads.Cell(lower + new BlockPosition(0, 0, -1));
+                    reads.Cell(lower + new BlockPosition(0, 0, 1));
+                }
+            }
+            return Furniture.PanelAxis(id, Furniture.DoorMount(world, registry, cell, id));
+        }
+
+        // Only test the ray segment inside this cell. An oblique ray through the
+        // unused space beside a closed panel can light the sill on the same side.
+        static bool HitsPanel(sbyte panel, BlockPosition cell, Vector3 from, Vector3 dir, float enter, float leave)
+        {
+            int axis = Mathf.Abs(panel) - 1;
+            float local = from[axis] - (axis == 0 ? cell.X : axis == 1 ? cell.Y : cell.Z);
+            float a = local + dir[axis] * enter, b = local + dir[axis] * leave;
+            const float edge = Furniture.DoorStileInset / 16f;
+            const float thickness = Furniture.DoorStileDepth / 16f;
+            float lo = panel > 0 ? 1f - edge - thickness : edge;
+            return Mathf.Min(a, b) <= lo + thickness && Mathf.Max(a, b) >= lo;
+        }
+
+        public static float DoorSky(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId id,
+            VoxelSkyLightMap sky, MeshLightReads reads)
+        {
+            reads?.Cell(cell);
+            sbyte panel = DoorPanel(world, registry, cell, id, reads);
+            int step = panel > 0 ? -1 : 1;
+            var intoRoom = Mathf.Abs(panel) switch
+            {
+                1 => new BlockPosition(step, 0, 0),
+                2 => new BlockPosition(0, step, 0),
+                _ => new BlockPosition(0, 0, step)
+            };
+            // The unobstructed portion of the doorway receives diffuse sky from
+            // its own side. Do not walk through a closed door to sample outdoors.
+            return .8f * SampleSkyExposure(world, registry, cell + intoRoom,
+                maxProbeDistance: DefaultProbeDistance - 1, skyLight: sky, reads: reads);
         }
 
         // Amanatides–Woo traversal. Every intermediate cell must transmit light.
@@ -441,7 +511,7 @@ namespace Blockiverse.Gameplay
             BlockDefinition[] defs,
             Vector3 from,
             Vector3 to,
-            BlockPosition endCell, MeshLightReads reads, RayCells rays)
+            BlockPosition endCell, MeshLightReads reads, RayCells rays, sbyte initialPanel = 0)
         {
             Vector3 delta = to - from;
             float length = delta.magnitude;
@@ -465,6 +535,9 @@ namespace Blockiverse.Gameplay
             float tMaxX = stepX > 0 ? (x + 1 - from.x) / dir.x : stepX < 0 ? (x - from.x) / dir.x : float.PositiveInfinity;
             float tMaxY = stepY > 0 ? (y + 1 - from.y) / dir.y : stepY < 0 ? (y - from.y) / dir.y : float.PositiveInfinity;
             float tMaxZ = stepZ > 0 ? (z + 1 - from.z) / dir.z : stepZ < 0 ? (z - from.z) / dir.z : float.PositiveInfinity;
+
+            if (initialPanel != 0 && HitsPanel(initialPanel, new BlockPosition(x, y, z), from, dir,
+                0f, Mathf.Min(length, Mathf.Min(tMaxX, Mathf.Min(tMaxY, tMaxZ))))) return false;
 
             // Bounded by the longest possible traversal so a degenerate direction can never spin.
             int maxSteps = 3 * (MaxEmitterReachDistance + 2);
@@ -491,18 +564,21 @@ namespace Blockiverse.Gameplay
                     return true;
 
                 var cell = new BlockPosition(x, y, z);
+                sbyte panel;
                 if (rays != null)
                 {
-                    if (!rays.TryPassage(world, registry, defs, cell, reads, out bool open)) return true;
+                    if (!rays.TryPassage(world, registry, defs, cell, reads, out bool open, out panel)) return true;
                     if (!open) return false;
-                    continue;
                 }
-                reads?.Cell(cell);
-                if (!world.TryGetLoadedBlock(cell, out var block))
-                    return true;
-
-                if (!IsLightPassable(GetDefinition(registry, defs, block)))
-                    return false;
+                else
+                {
+                    reads?.Cell(cell);
+                    if (!world.TryGetLoadedBlock(cell, out var block)) return true;
+                    panel = Furniture.IsDoor(block) ? DoorPanel(world, registry, cell, block, reads) : (sbyte)0;
+                    if (panel == 0 && !IsLightPassable(world, cell, GetDefinition(registry, defs, block))) return false;
+                }
+                if (panel != 0 && HitsPanel(panel, cell, from, dir, t,
+                    Mathf.Min(length, Mathf.Min(tMaxX, Mathf.Min(tMaxY, tMaxZ))))) return false;
             }
 
             return true;
@@ -567,7 +643,7 @@ namespace Blockiverse.Gameplay
                         if (value == LightSources.GameplayMax) return 1f;
                     }
 
-                    if (!IsLightPassable(definition))
+                    if (!IsLightPassable(world, probe, definition))
                         break;
                 }
             }
@@ -579,8 +655,11 @@ namespace Blockiverse.Gameplay
         {
             // Past the loaded world (an unloaded frontier column, or beyond the core) is open air.
             return !world.TryGetLoadedBlock(position, out var block) ||
-                IsLightPassable(GetDefinition(registry, defs, block));
+                IsLightPassable(world, position, GetDefinition(registry, defs, block));
         }
+
+        public static bool IsLightPassable(VoxelWorld world, BlockPosition position, BlockDefinition definition) =>
+            IsLightPassable(definition) || definition.Id == BlockRegistry.Chimney && world.Openings.Contains(position);
 
         public static bool IsLightPassable(BlockDefinition definition) =>
             !definition.IsRenderable || !definition.BlocksLight;

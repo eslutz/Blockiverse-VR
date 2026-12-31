@@ -171,12 +171,12 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(foliage.sharedMaterial.GetTexture("_BaseMap"), Is.SameAs(atlas));
                 var mesh = filter.sharedMesh;
                 Assert.That(mesh.lodCount, Is.EqualTo(2));
-                Assert.That(mesh.GetLod(0, 0).indexCount, Is.EqualTo(60u));
-                Assert.That(mesh.GetLod(0, 1).indexCount, Is.EqualTo(24u));
+                Assert.That(mesh.GetLod(0, 0).indexCount, Is.EqualTo(108u));
+                Assert.That(mesh.GetLod(0, 1).indexCount, Is.EqualTo(48u));
 
                 Swap(BlockTextureSetIds.Enhanced, 1, 12);
                 Swap("pack:community", 0, 12);
-                Swap(BlockTextureSetIds.Grove, 1, 20);
+                Swap(BlockTextureSetIds.Grove, 1, 36);
 
                 void Swap(string token, int queued, int vertices)
                 {
@@ -295,7 +295,7 @@ namespace Blockiverse.Tests.EditMode
                     Assert.That(work.Foliage.Normals, Is.EqualTo(live.Normals));
                     Assert.That(live.Colors.Select(v => v.r).Distinct().Count(), Is.EqualTo(1));
                     Assert.That(live.Colors[0].r, Is.LessThan(1f));
-                    Assert.That(live.Vertices.Count, Is.EqualTo(grove ? 72 : 12));
+                    Assert.That(live.Vertices.Count, Is.EqualTo(grove ? 96 : 12));
                 }
                 finally { work.Release(); }
             }

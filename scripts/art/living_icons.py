@@ -338,15 +338,20 @@ def draw(key, base, light, style):
             oval(16 + i * 6, 29 + i * 7 % 8 - 3, 3.6, 2.8, light if i % 2 else pale)
         line([(15, 45), (25, 49), (39, 49), (46, 45)], bright, 1)
         line([(21, 19), (18, 14), (21, 8)], pale, 1.5)
-    elif style == "lamp":
-        line([(31, 30), (31, 56)], wood, 4)
-        box(16, 15, 31, 24, base)
-        oval(31, 26, 11, 12, light)
-        oval(31, 28, 6, 7, pale)
-        frame(15, 11, 32, 6)
-        frame(15, 36, 32, 6)
-        line([(23, 11), (32, 5), (40, 11)], gold, 2)
-        line([(16, 27), (46, 27)], base, 1)
+    elif style == "post":
+        # A reinforced post and an empty hook. Players supply the light.
+        box(14, 6, 9, 50, base)
+        box(15, 6, 3, 46, light)
+        line([(21, 23), (34, 11)], wood, 3)
+        box(12, 9, 42, 6, wood)
+        box(12, 9, 42, 2, bright)
+        for y in (15, 43):
+            box(13, y, 11, 3, silver)
+            oval(16, y + 1, 1, 1, pale)
+        box(11, 50, 15, 4, silver)
+        box(8, 54, 21, 5, shade(silver, 0.7))
+        line([(46, 14), (46, 25), (42, 29), (38, 28), (37, 24)], dark, 2)
+        line([(46, 14), (46, 24), (42, 28), (38, 27)], gold, 1)
     elif style == "board":
         line([(31, 10), (31, 55)], wood, 4)
         for i in (0, 1):

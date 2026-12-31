@@ -7,7 +7,7 @@
 # It never dismisses a headset message and never retries after one.
 #
 # Usage: quest-measure.sh --serial <serial> --adb <adb> --apk <review.apk> --out <folder> --label <name>
-#                         [--mode timing|stages|probe|scenarios|dry-walk|dry-sprint|comparison|integrated] [--seed 6401]
+#                         [--mode timing|stages|probe|scenarios|dry-walk|dry-sprint|comparison|integrated|workloads] [--seed 6401]
 #                         [--coarse <chunks>] [--resolution fixed] [--desk approved [--startup-wait approved]]
 #                         [--app review|comparison] [--graphics trace] (scenarios or integrated only, diagnostic runs only)
 # Exit codes: 2 usage, 3 wrong package or build, 4 headset in use, 5 no start, 6 route incomplete,
@@ -41,7 +41,7 @@ if (( ${#modes[@]} > 1 )); then
   [ "$(printf '%s\n' "${modes[@]}" | sort -u | wc -l)" -eq "${#modes[@]}" ] || exit 2
 fi
 for MODE in "${modes[@]}"; do
-case "$MODE" in timing|stages|probe|scenarios|dry-walk|dry-sprint|comparison|integrated) ;; *) echo "Unknown mode $MODE" >&2; exit 2 ;; esac
+case "$MODE" in timing|stages|probe|scenarios|dry-walk|dry-sprint|comparison|integrated|workloads) ;; *) echo "Unknown mode $MODE" >&2; exit 2 ;; esac
 done
 case "$RESOLUTION" in ''|fixed) ;; *) echo "Unknown resolution $RESOLUTION" >&2; exit 2 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -271,6 +271,7 @@ ARGS=()
 [ "$MODE" = stages ] && ARGS+=(-ProfileStages); [ "$MODE" = probe ] && ARGS+=(-Probe); [ "$MODE" = scenarios ] && ARGS+=(-Scenarios)
 [ "$MODE" = comparison ] && ARGS+=(-ShadowComparison)
 [ "$MODE" = integrated ] && ARGS+=(-Integrated)
+[ "$MODE" = workloads ] && ARGS+=(-Workloads)
 [ "$GRAPHICS" = trace ] && ARGS+=(-TraceGraphics)
 [ "$SEED" = 6401 ] || ARGS+=(-Seed "$SEED")
 [ -n "$COARSE" ] && ARGS+=(-CoarseChunks "$COARSE")
@@ -313,7 +314,13 @@ sleep 2
 JSON=$(q run-as $P cat files/review-6401.json)
 [ "$(echo "$JSON" | run)" = "$WAS" ] && { echo "STOP: the receipt is from an earlier run."; exit 6; }
 printf '%s' "$JSON" > "$OUT/$LABEL.json"
-[[ "$MODE" = stages || "$MODE" = scenarios || "$MODE" = integrated || "$MODE" = comparison || "$MODE" = dry-* ]] && "$ADB" -s "$SERIAL" exec-out run-as $P cat files/review-6401.frames.csv </dev/null > "$OUT/$LABEL.frames.csv"
+[[ "$MODE" = stages || "$MODE" = scenarios || "$MODE" = integrated || "$MODE" = comparison || "$MODE" = workloads || "$MODE" = dry-* ]] && "$ADB" -s "$SERIAL" exec-out run-as $P cat files/review-6401.frames.csv </dev/null > "$OUT/$LABEL.frames.csv"
+if [ "$MODE" = workloads ]; then
+  # The JSON alone cannot establish per-frame physics and navigation costs.
+  for leg in dense-vegetation active-drops npc-navigation; do
+    grep -aq "^$leg," "$OUT/$LABEL.frames.csv" || { echo "STOP: missing workload frames for $leg."; exit 6; }
+  done
+fi
 q dumpsys meminfo $P | grep -E 'TOTAL PSS|Native Heap:|Graphics:' > "$OUT/$LABEL.mem.txt"
 state after >> "$OUT/$LABEL.device.txt"
 echo "$JSON" | grep -q '"status":"complete"' || { echo "STOP: $(echo "$JSON" | grep -oE '"status":"[^"]*"' | head -1)"; exit 6; }

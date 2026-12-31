@@ -19,7 +19,8 @@ namespace Blockiverse.Networking
         None, PanelOpen, MoveCloser, Retreating, NeedsStriker, Recovering, Working,
         HostileNear, EmptyHandDrinks, NoBenefit, NeedsWater, CannotPlace,
         StandFirst, Growing, NeedsTool, RestoreWater, Occupied, AlreadyFed,
-        Sleeping, Sitting, Resting, Walking, Carrying, Watching, Speaking, Idle
+        Sleeping, Sitting, Resting, Walking, Carrying, Watching, Speaking, Idle,
+        Eating, Reading, Fishing, Sweeping, Waving, Pointing, Playing, Celebrating, NeedsFuel
     }
 
     // The caller snapshots one hand, including occlusion and reach. No scene
@@ -60,6 +61,27 @@ namespace Blockiverse.Networking
 
     public static class UseVerbResolver
     {
+        public static UseHint Activity(NpcView actor) => actor.Action switch
+        {
+            NpcAction.Sleep => UseHint.Sleeping,
+            NpcAction.Sit => UseHint.Sitting,
+            NpcAction.Rest => UseHint.Resting,
+            NpcAction.Walk or NpcAction.Guide or NpcAction.Follow => UseHint.Walking,
+            NpcAction.Carry => UseHint.Carrying,
+            NpcAction.Watch or NpcAction.Guard or NpcAction.Warn => UseHint.Watching,
+            NpcAction.Talk => UseHint.Speaking,
+            NpcAction.Work or NpcAction.Dig => UseHint.Working,
+            NpcAction.Eat => UseHint.Eating,
+            NpcAction.Read => UseHint.Reading,
+            NpcAction.Fish => UseHint.Fishing,
+            NpcAction.Sweep => UseHint.Sweeping,
+            NpcAction.Wave => UseHint.Waving,
+            NpcAction.Point => UseHint.Pointing,
+            NpcAction.Play => UseHint.Playing,
+            NpcAction.Celebrate => UseHint.Celebrating,
+            _ => UseHint.Idle
+        };
+
         public static UseDecision Resolve(in UseContext c)
         {
             if (c.Suspended) return default;
@@ -94,18 +116,7 @@ namespace Blockiverse.Networking
                 var kind = actor.Kind;
                 if (c.OutsideReach || c.DistanceSquared > 9)
                     hint = UseHint.MoveCloser;
-                else if (kind.Worker()) hint = actor.Action switch
-                {
-                    NpcAction.Sleep => UseHint.Sleeping,
-                    NpcAction.Sit => UseHint.Sitting,
-                    NpcAction.Rest => UseHint.Resting,
-                    NpcAction.Walk or NpcAction.Guide or NpcAction.Follow => UseHint.Walking,
-                    NpcAction.Carry => UseHint.Carrying,
-                    NpcAction.Watch or NpcAction.Guard or NpcAction.Warn => UseHint.Watching,
-                    NpcAction.Talk => UseHint.Speaking,
-                    NpcAction.Work or NpcAction.Sweep or NpcAction.Fish or NpcAction.Dig => UseHint.Working,
-                    _ => UseHint.Idle
-                };
+                else if (kind.Worker()) hint = Activity(actor);
                 else if (kind.Hostile())
                 {
                     switch (StrikeRules.Check(true, c.Fleeing, actor.Action, actor.Light,
@@ -147,8 +158,15 @@ namespace Blockiverse.Networking
                 if (Furniture.IsDoor(block))
                     return Furniture.IsOpen(block) ? UseVerb.CloseDoor : UseVerb.OpenDoor;
                 if (c.Creative) return Placement(c, ref hint);
-                if (block == BlockRegistry.Lantern && LanternSupplies.Charge(id) > 0)
+                if ((block == BlockRegistry.Lantern && LanternSupplies.Charge(id) > 0) ||
+                    (block == BlockRegistry.Fireplace &&
+                        FireplaceFuel.TryAdd(c.GroundState, LanternSupplies.FireplaceCharge(id), out _)))
                     return UseVerb.Refuel;
+                if (block == BlockRegistry.Fireplace && !FireplaceFuel.Lit(c.GroundState))
+                {
+                    hint = UseHint.NeedsFuel;
+                    return UseVerb.None;
+                }
 
                 if (c.HostileNear && FieldGear.Power(id) > 0)
                 {

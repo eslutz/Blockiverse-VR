@@ -1124,6 +1124,29 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        [TestCase(NpcAction.Idle)]
+        [TestCase(NpcAction.Watch)]
+        public void ListeningSuppressesInspectionOnlyDuringTheConversation(NpcAction action)
+        {
+            var rig = new NpcRig(null);
+            try
+            {
+                const NpcKind kind = NpcKind.Nell;
+                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                rig.UpdateView(new NpcView(1, kind, default, action, 0, 0, 10, 0), 0);
+                var head = rig.Skin.bones[(int)NpcRigArt.Joint.Head];
+                var listener = rig.HeadPosition + Vector3.forward;
+                void Listen(float age) => rig.Attend(kind, listener, 1.4f, age, NpcMood.Grateful, false, false, .02f);
+                Listen(0);
+                var neutral = head.localRotation;
+                Listen(2);
+                Assert.That(Quaternion.Angle(head.localRotation, neutral), Is.LessThan(.2f));
+                rig.Pose(kind, action, 1.4f, 2, false);
+                Assert.That(Quaternion.Angle(head.localRotation, neutral), Is.GreaterThan(5));
+            }
+            finally { Object.Destroy(rig.Root.gameObject); }
+        }
+
         [TestCase(NpcKind.Nell, true, false)]
         [TestCase(NpcKind.Bram, true, false)]
         [TestCase(NpcKind.Iri, true, false)]

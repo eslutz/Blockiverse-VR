@@ -99,6 +99,53 @@ namespace Blockiverse.Tests.PlayMode
             finally { Object.Destroy(route.gameObject); }
         }
 
+        [UnityTest, Timeout(240000)]
+        public IEnumerator OptionalWorkloadsExerciseFoliageRealBodiesAndNavigation()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            var route = new GameObject("Supplemental workloads").AddComponent<BlockiverseReviewRoute>();
+            string path = System.IO.Path.Combine(Application.temporaryCachePath, "workloads.json");
+            typeof(BlockiverseReviewRoute).GetMethod("SelectWorkloads", Private).Invoke(route, null);
+            typeof(BlockiverseReviewRoute).GetField("bench", Private).SetValue(route, true);
+            typeof(BlockiverseReviewRoute).GetField("receiptPath", Private).SetValue(route, path);
+            object Get(object x, string k) => x.GetType().GetField(k, Private | BindingFlags.Public).GetValue(x);
+            try
+            {
+                var report = Get(route, "report");
+                float deadline = Time.realtimeSinceStartup + 210;
+                while (Time.realtimeSinceStartup < deadline && (string)Get(report, "status") != "complete")
+                {
+                    if (((string)Get(report, "status"))?.StartsWith("failed") == true) break;
+                    if (Get(route, "active") != null) System.Threading.Thread.Sleep(10);
+                    yield return null;
+                }
+                Assert.That(Get(report, "status"), Is.EqualTo("complete"));
+                var names = new[] { "dense-vegetation", "active-drops", "npc-navigation" };
+                var legs = ((IList)Get(report, "legs")).Cast<object>().ToArray();
+                CollectionAssert.AreEqual(names, legs.Select(x => (string)Get(x, "name")));
+                Assert.That(names.Intersect(BlockiverseReviewRoute.Scenarios), Is.Empty);
+                var written = JsonUtility.FromJson(System.IO.File.ReadAllText(path), report.GetType());
+                Assert.That((int)Get(written, "vegetationCells"), Is.GreaterThanOrEqualTo(24));
+                Assert.That((int)Get(written, "peakAwakeDrops"), Is.InRange(6, 12));
+                Assert.That((int)Get(written, "dropWaves"), Is.GreaterThanOrEqualTo(2));
+                foreach (string key in new[] { "awakeDropFrames", "navigationSamples", "decisions", "searches", "nodes" })
+                    Assert.That((int)Get(written, key), Is.Positive, key);
+                var rig = (XROrigin)Get(route, "origin");
+                var presenter = rig.GetComponent<Blockiverse.Networking.IReviewGroundItemPresentation>();
+                Assert.That(presenter.ReviewDrops, Is.Null);
+                using var csv = System.IO.File.OpenText(System.IO.Path.ChangeExtension(path, ".frames.csv"));
+                Assert.That(csv.ReadLine(), Does.Contain("localSearches,localNodes"));
+                foreach (var leg in legs)
+                {
+                    Assert.That(Get(leg, "emptyColumnFrames"), Is.Zero);
+                    for (int i = 0; i < (int)Get(leg, "frames"); i++)
+                        Assert.That(csv.ReadLine(), Does.StartWith((string)Get(leg, "name") + ","));
+                }
+                Assert.That(csv.ReadLine(), Is.Null);
+            }
+            finally { Object.Destroy(route.gameObject); }
+        }
+
         // Six 30-second legs already fill Unity's default timeout before either world loads.
         [UnityTest, Timeout(420000)]
         public IEnumerator DryPairUsesTheSameUnbrokenRoute()
@@ -286,6 +333,40 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That((float)peak.GetType().GetField("ms").GetValue(peak), Is.EqualTo(times[sample]).Within(.001f));
         }
 
+        [Test]
+        public void DiggingBackfillAndInterruptedCleanupRestorePathAndStairStates()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 6401);
+            var bank = new BlockPosition(3, 3, 3);
+            var stair = new BlockPosition(3, 4, 4);
+            int gravel = BlockState.PathState(PathSurface.Gravel);
+            world.SetBlock(bank, BlockRegistry.MeadowTurf, false, gravel);
+            world.SetBlock(stair, BlockRegistry.CutstoneStairs, false, 6);
+            var sample = new BlockiverseReviewRoute.DigSample(world);
+            int restored = 0;
+            world.BlockChanged += change =>
+            {
+                if (change.NewBlock == BlockRegistry.Air) return;
+                Assert.That(change.NewState, Is.EqualTo(change.Position == bank ? gravel : 6));
+                Assert.That(world.GetBlockState(change.Position), Is.EqualTo(change.NewState));
+                restored++;
+            };
+            sample.Apply(bank, false);
+            sample.Apply(stair, false);
+            Assert.That(world.GetBlockState(bank), Is.Zero);
+            Assert.That(world.GetBlockState(stair), Is.Zero);
+            sample.Apply(bank, true);
+            Assert.That(world.GetBlock(bank), Is.EqualTo(BlockRegistry.MeadowTurf));
+            Assert.That(world.GetBlockState(bank), Is.EqualTo(gravel));
+            sample.Apply(bank, false);
+            sample.Restore();
+            Assert.That(restored, Is.EqualTo(3));
+            Assert.That(world.GetBlock(bank), Is.EqualTo(BlockRegistry.MeadowTurf));
+            Assert.That(world.GetBlockState(bank), Is.EqualTo(gravel));
+            Assert.That(world.GetBlock(stair), Is.EqualTo(BlockRegistry.CutstoneStairs));
+            Assert.That(world.GetBlockState(stair), Is.EqualTo(6));
+        }
+
         // The whole scenario route on the desktop, in a second world, so a headset session is not the first try.
         [UnityTest, Timeout(600000)]
         public IEnumerator EveryScenarioRunsInTheConditionsItNames([Values(6401, 2718)] int seed)
@@ -305,6 +386,8 @@ namespace Blockiverse.Tests.PlayMode
             string running = null;
             float facing = 0;
             int edits = 0;
+            var digging = new List<BlockChange>();
+            Vector2 digFrom = default;
             bool immersed = false, surfacedAfterSwim = false;
             void Read(string text, string stack, LogType type)
             {
@@ -312,7 +395,15 @@ namespace Blockiverse.Tests.PlayMode
                 if (m.Success) (running, edits) = (m.Groups[1].Value, 0);
                 else if (text.StartsWith("[ReviewRoute] settling")) running = null;
             }
-            void Count(BlockChange change) => edits++;
+            void Count(BlockChange change)
+            {
+                edits++;
+                // Ignore setup and cleanup outside the measured leg. Keep the
+                // original world-wide event count for diagnostics in held.
+                if (running != "digging" || Get(route, "active") is not { } leg) return;
+                if (digging.Count == 0) digFrom = (Vector2)Get(leg, "from");
+                digging.Add(change);
+            }
             Application.logMessageReceived += Read;
             VoxelWorld watched = null;
             try
@@ -378,7 +469,24 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(now.eye < Blockiverse.WorldGen.WorldConstants.SeaLevel, Is.EqualTo(name == "underwater"), name);
                 Assert.That(now.turned, name == "turn-heavy-view" ? Is.GreaterThan(90) : Is.LessThan(5), name);
             }
-            Assert.That(held["digging"].edits, Is.InRange(9, 16));
+            // The simulation continues publishing door, fixture and terrain
+            // edits. Only cuts and backfills in the three-by-three face two
+            // blocks ahead demonstrate that the measured digging actually ran.
+            bool Excavation(BlockChange edit)
+            {
+                var at = edit.Position;
+                if (at.Z != Mathf.RoundToInt(digFrom.y) + 2 ||
+                    Mathf.Abs(at.X - Mathf.RoundToInt(digFrom.x)) > 1) return false;
+                int depth = world.Sites.SurfaceY(at.X, at.Z) - at.Y;
+                return depth is >= 0 and < 3 &&
+                    (edit.PreviousBlock == BlockRegistry.Air) != (edit.NewBlock == BlockRegistry.Air);
+            }
+            int cuts = digging.Count(edit => Excavation(edit) && edit.NewBlock == BlockRegistry.Air);
+            int fills = digging.Count(edit => Excavation(edit) && edit.PreviousBlock == BlockRegistry.Air);
+            TestContext.WriteLine($"Digging: {cuts} cuts, {fills} backfills, {digging.Count - cuts - fills} other world updates.");
+            Assert.That(cuts, Is.Positive);
+            Assert.That(fills, Is.Positive);
+            Assert.That(cuts + fills, Is.InRange(9, 16));
             Assert.That(immersed, Is.True, "The eye must enter actual water, not just be below sea level.");
             Assert.That(surfacedAfterSwim, Is.True, "The post-swim leg must leave the water effect.");
 

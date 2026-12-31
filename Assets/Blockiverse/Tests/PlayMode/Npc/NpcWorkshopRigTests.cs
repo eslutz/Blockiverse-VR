@@ -26,6 +26,32 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [Test]
+        public void SleepingClothesAreAvailableForEveryResidentAndHairStyle()
+        {
+            foreach (NpcKind kind in System.Enum.GetValues(typeof(NpcKind)))
+            {
+                if (!kind.Worker() && !kind.Named()) continue;
+                for (int style = 0; style < kind.AppearanceCount(); ++style)
+                for (int lod = 0; lod < 3; ++lod)
+                {
+                    var art = new NpcRigArt(kind, style, lod);
+                    Assert.That(art.Sleeping, Is.Not.Null, $"{kind} {style} LOD {lod}");
+                    Assert.That(art.Sleeping.bindposeCount, Is.EqualTo(art.Mesh.bindposeCount));
+                    Assert.That(art.Sleeping.vertexCount, Is.LessThan(art.Mesh.vertexCount));
+                    if (kind != NpcKind.Nell || !art.Mesh.isReadable) continue;
+                    foreach (var mesh in new[] { art.Mesh, art.Sleeping })
+                    {
+                        var faces = mesh.triangles;
+                        int ring = faces[0], caps = 0;
+                        for (int i = 0; i < faces.Length; i += 3)
+                            if (faces[i] < ring && faces[i + 1] < ring && faces[i + 2] < ring) caps++;
+                        Assert.That(caps, Is.EqualTo(ring - 3), $"Nell's chin at LOD {lod}");
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void WalkingAnimalClearanceEnclosesAllAuthoredLongitudinalBounds()
         {
             foreach (NpcKind kind in System.Enum.GetValues(typeof(NpcKind)))
@@ -124,7 +150,8 @@ namespace Blockiverse.Tests.PlayMode
             var actor = new NpcRig(null);
             try
             {
-                actor.SetModel(new NpcRigArt(kind, 0, 0));
+                var art = new NpcRigArt(kind, 0, 0);
+                actor.SetModel(art);
                 var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 77);
                 var approach = new BlockPosition(2, 1, 3);
                 world.SetBlock(new BlockPosition(3, 1, 3), BlockRegistry.WoodenBed);
@@ -147,11 +174,22 @@ namespace Blockiverse.Tests.PlayMode
                 var prop = actor.Root.GetComponentInChildren<MeshRenderer>();
                 Assert.That(prop, Is.Not.Null);
                 Assert.That(prop.bounds.min.y, Is.EqualTo(1.01f).Within(.01f));
-                if (kind == NpcKind.Lamptender)
-                    Assert.That(prop.bounds.size.y, Is.LessThan(Mathf.Max(prop.bounds.size.x, prop.bounds.size.z)));
+                Assert.That(actor.Skin.sharedMesh, Is.SameAs(art.Sleeping));
+                Assert.That(prop.enabled, Is.EqualTo(kind == NpcKind.Nell));
+                if (kind == NpcKind.Nell)
+                    Assert.That(Vector3.Dot(prop.transform.up, Vector3.up), Is.GreaterThan(.999f));
+                var chest = bones[(int)NpcRigArt.Joint.Back];
+                float before = chest.position.y;
+                var skull = bones[(int)NpcRigArt.Joint.Head];
+                var contact = new Vector3(0, .1f, -NpcRigArt.HeadSupport - art.Pivots[(int)NpcRigArt.Joint.Head].z);
+                float pillow = 1 + (FurnitureGeometry.MattressTop + FurnitureGeometry.PillowRise) / 16;
+                Assert.That(skull.TransformPoint(contact).y, Is.EqualTo(pillow).Within(.002f));
+                actor.Animate(2.86f, .86f);
+                Assert.That(Mathf.Abs(chest.position.y - before), Is.GreaterThan(.0001f));
+                Assert.That(skull.TransformPoint(contact).y, Is.EqualTo(pillow).Within(.002f));
                 var point = prop.bounds.center;
                 var head = actor.HeadPosition;
-                actor.Attend(kind, actor.Root.position + Vector3.right, 2.1f, .5f, NpcMood.Angry, true, true, .02f);
+                actor.Attend(kind, actor.Root.position + Vector3.right, 2.9f, .5f, NpcMood.Angry, true, true, .02f);
                 Assert.That(actor.HeadPosition, Is.EqualTo(head));
                 Assert.That(prop.bounds.center, Is.EqualTo(point));
                 actor.UpdateView(awake, 3, world, 60);
@@ -161,6 +199,8 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(actor.Root.up.y, Is.GreaterThan(.99f));
                 Assert.That(actor.Root.position.x, Is.EqualTo(2.5f).Within(.01f));
                 Assert.That(prop.transform.localPosition.sqrMagnitude, Is.LessThan(.00001f));
+                Assert.That(prop.enabled, Is.True);
+                Assert.That(actor.Skin.sharedMesh, Is.SameAs(art.Mesh));
             }
             finally { Object.Destroy(actor.Root.gameObject); }
         }

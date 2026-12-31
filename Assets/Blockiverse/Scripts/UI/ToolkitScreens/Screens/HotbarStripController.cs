@@ -98,6 +98,11 @@ namespace Blockiverse.UI
             // Double modulo: C# % keeps the sign of the dividend, so decrementing past zero would
             // otherwise land on a negative index.
             int next = ((SelectedSlotIndex + delta) % count + count) % count;
+            if (survivalSync != null && next == survivalSync.OtherHandSlot)
+            {
+                next = (next + delta + count) % count;
+                if (next == survivalSync.OtherHandSlot || next == SelectedSlotIndex) return;
+            }
             SelectSlot(next);
             PlayFeedback(BlockiverseAudioCue.UiSlot);
         }
@@ -169,6 +174,7 @@ namespace Blockiverse.UI
         {
             GameTextTable.Ready += RefreshWristLocale;
             launchButton.RegisterCallback<PointerDownEvent>(ArmButton, TrickleDown.TrickleDown);
+            temperature.clicked += ToggleUnit;
             launchButton.clicked += SelectButton;
             showPins.clicked += OpenPins;
             backFromPins.clicked += ClosePins;
@@ -196,6 +202,7 @@ namespace Blockiverse.UI
         {
             GameTextTable.Ready -= RefreshWristLocale;
             launchButton.UnregisterCallback<PointerDownEvent>(ArmButton, TrickleDown.TrickleDown);
+            temperature.clicked -= ToggleUnit;
             launchButton.clicked -= SelectButton;
             if (showPins != null) showPins.clicked -= OpenPins;
             if (backFromPins != null) backFromPins.clicked -= ClosePins;

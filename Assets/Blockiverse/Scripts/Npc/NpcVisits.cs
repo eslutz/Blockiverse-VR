@@ -236,6 +236,10 @@ namespace Blockiverse.Npc
                         }
                     return false;
                 }
+                // Yielding follows the same door rules as walking. A guest in
+                // one leaf of a paired entrance can open its neighbour to
+                // let a group pass. Grazers still need an open route.
+                var passage = grazing ? nav : residentNav;
                 int dx = at.X - from.X, dz = at.Z - from.Z;
                 // Prefer an empty verge. The second pass can ask the next
                 // walker to yield, including around a bend on a narrow bridge.
@@ -244,7 +248,7 @@ namespace Blockiverse.Npc
                 {
                     int x = turn == 0 ? -dz : turn == 1 ? dz : dx;
                     int z = turn == 0 ? dx : turn == 1 ? -dx : dz;
-                    if (!nav.Step(at, x, z, out var side) || (visit.Active && side == visit.At)) continue;
+                    if (!passage.Step(at, x, z, out var side) || (visit.Active && side == visit.At)) continue;
                     // A guest who has arrived may shuffle along the table
                     // without losing sight of the host or leaving speech range.
                     if (seated && !AtTable(side, visit)) continue;

@@ -15,6 +15,111 @@ MonoBehaviour:
   m_TableCollectionName: UI
   m_TableCollectionNameGuidString: 17e1064f8074e4aeca0f44bd0a7ee472
   m_Entries:
+  - m_Id: 46152000006660009
+    m_Key: ui.hint.celebrating
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628500
+  - m_Id: 46152000006660008
+    m_Key: ui.hint.playing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628499
+  - m_Id: 46152000006660007
+    m_Key: ui.hint.pointing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628498
+  - m_Id: 46152000006660006
+    m_Key: ui.hint.waving
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628497
+  - m_Id: 46152000006660005
+    m_Key: ui.hint.sweeping
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628496
+  - m_Id: 46152000006660004
+    m_Key: ui.hint.fishing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628495
+  - m_Id: 46152000006660003
+    m_Key: ui.hint.reading
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628494
+  - m_Id: 46152000006660002
+    m_Key: ui.hint.eating
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628493
+  - m_Id: 46152000006660001
+    m_Key: ui.hint.refueling
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628480
+  - m_Id: 46152000006000011
+    m_Key: ui.value.canonical.off
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628481
+  - m_Id: 46152000006000010
+    m_Key: ui.value.canonical.on
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628482
+  - m_Id: 46152000006000009
+    m_Key: ui.value.canonical.night
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628483
+  - m_Id: 46152000006000008
+    m_Key: ui.value.canonical.sunset
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628484
+  - m_Id: 46152000006000007
+    m_Key: ui.value.canonical.midday
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628485
+  - m_Id: 46152000006000006
+    m_Key: ui.value.canonical.sunrise
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628486
+  - m_Id: 46152000006000005
+    m_Key: ui.value.canonical.morning
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628487
+  - m_Id: 46152000006000004
+    m_Key: ui.value.canonical.automatic
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628488
+  - m_Id: 46152000006000003
+    m_Key: ui.generated.new_world.story
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628489
+  - m_Id: 46152000006000002
+    m_Key: ui.generated.new_world.needs
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628490
+  - m_Id: 46152000006000001
+    m_Key: ui.generated.new_world.time
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628491
+  - m_Id: 46152000006000000
+    m_Key: ui.generated.new_world.biome
+    m_Metadata:
+      m_Items:
+      - rid: 7453110634884628492
   - m_Id: 4562345984
     m_Key: ui.action.confirm.accept
     m_Metadata:
@@ -4130,11 +4235,26 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110494721736732
+  - m_Id: 44751443360301073
+    m_Key: ui.wrist.cold
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721737834
+  - m_Id: 44751443360301074
+    m_Key: ui.wrist.hot
+    m_Metadata:
+      m_Items:
+      - rid: 7453110494721737835
   - m_Id: 44751443360301072
     m_Key: ui.wrist.night
     m_Metadata:
       m_Items:
       - rid: 7453110494721736733
+  - m_Id: 47051922069078016
+    m_Key: ui.hint.needs_fuel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110638501691392
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -7374,14 +7494,22 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Pack instruction to aim each controller at the Belt item for that hand
-    - rid: 7453110494721736821
+    - rid: 7453110494721736740
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Guest view of a fueled lantern
-    - rid: 7453110494721736822
+        m_CommentText: Ground path action
+    - rid: 7453110494721736741
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Guest view of a lantern running low
+        m_CommentText: Ground path action
+    - rid: 7453110494721736742
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Ground path action
+    - rid: 7453110494721736743
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Ground path action
     - rid: 7453110494721736800
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -7426,19 +7554,107 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Choose personal or shared story reward on a new multiplayer world
-    - rid: 7453110494721736740
+    - rid: 7453110494721736821
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Ground path action
-    - rid: 7453110494721736741
+        m_CommentText: Guest view of a fueled lantern
+    - rid: 7453110494721736822
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Ground path action
-    - rid: 7453110494721736742
+        m_CommentText: Guest view of a lantern running low
+    - rid: 7453110494721737834
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Ground path action
-    - rid: 7453110494721736743
+        m_CommentText: Wrist warning for cold exposure
+    - rid: 7453110494721737835
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Ground path action
+        m_CommentText: Wrist warning for heat exposure
+    - rid: 7453110634884628480
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Lamptender activity while refilling a lantern
+    - rid: 7453110634884628481
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628482
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628483
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628484
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628485
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628486
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628487
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628488
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628489
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628490
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628491
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628492
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World creation
+    - rid: 7453110634884628493
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Resident activity
+    - rid: 7453110634884628494
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Resident activity
+    - rid: 7453110634884628495
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Resident activity
+    - rid: 7453110634884628496
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Resident activity
+    - rid: 7453110634884628497
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Resident activity
+    - rid: 7453110634884628498
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Resident activity
+    - rid: 7453110634884628499
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Resident activity
+    - rid: 7453110634884628500
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Resident activity
+    - rid: 7453110638501691392
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Unlit fireplace fuel hint

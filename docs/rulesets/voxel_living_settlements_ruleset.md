@@ -102,12 +102,12 @@ Fresh Survival worlds furnish ten occupied buildings. The seed and site coordina
 | West and central cottages | 5×5 or 6×5 | One room with a bed and a dining pair. The wide version uses the eastern overhang. |
 | Bakery, nursery, repair and glass workshops | 7×7 | Double doors, a two-wide aisle, a work wall, a dining area and a bed. |
 | Garden house and joinery | 7×7 | A workshop downstairs and a bedroom and desk on the upper floor. |
-| Wickkeeper lodge | 9×7 | Two beds and shared dining around a hearth. A pair of doors at each end serves the lamp walk and the settlement trail. The level landing carries side approaches around the lodge. |
+| Wickkeeper lodge | 9×7 | Two beds and shared dining around a Fireplace. A pair of doors at each end serves the lamp walk and the settlement trail. The level landing carries side approaches around the lodge. |
 | Copper Kettle Inn | 11×7 | A tavern with a serving counter, kitchen, three seats and Owen’s reserved bedroll. Two upstairs sleeping areas share a landing. A cellar holds shelves, a crate and supplies. The two public paths through the market pass through the inn at X offsets ±4. |
 
 [Building exteriors](../../Assets/Blockiverse/Scripts/WorldGen/SettlementBuilding.Architecture.cs) vary the roof, window placement, panels, sills and beams. The inn retains the marked windows for Owen’s quest. Market awnings and sleeping porches get separate seed rolls. Upper floors and the cellar are spaced four blocks apart. Wooden stairs serve the upper rooms. Both cellars have cutstone stairs. Keep three open cells above each step, stack the inn flights on the same axis and leave a level turn into the survey cellar. Each metre of rise uses four quarter-metre treads. Walkers can enter from a landing and must follow the uphill axis to change elevation. A new design never rebuilds saved furniture or a demolished wall.
 
-Doors start open. Site generation records public thresholds separately from block edits. Only residents and workers can plan to reopen a closed doorway at those coordinates. They request a normal paired door edit from the host when they reach it. A missing panel, blocked opening or rejected edit stops the step. The host saves furniture and door changes as ordinary edits so reloading or joining never resets a room.
+Generated doors start closed. Residents open them on approach and close them once the doorway is clear. Site generation records public thresholds separately from block edits. Only residents and workers can plan to reopen a closed doorway at those coordinates. They request a normal paired door edit from the host when they reach it. A missing panel, blocked opening or rejected edit stops the step. The host saves furniture and door changes as ordinary edits so reloading or joining never resets a room.
 
 Terrain revision 2 puts the rise beyond the lodge threshold and restores the lintel above each entrance. Revisions 0 and 1 retain the original grade, trail endpoints and side-door registrations. On all revisions the lower door cell reads neighboring leaves and jambs to determine the hinge. Two neighboring leaves fold to their outer edges. Interior leaves in a longer run use coordinate parity, limiting the effect of a removed neighbor to the adjacent leaves. The hinge directs the door mesh, its collider and the edge a walker cannot cross.
 
@@ -176,12 +176,16 @@ Each person carries [a private kit and materials](../../Assets/Blockiverse/Scrip
 | Iri and the Archivist | Draw Route Boards at the survey worktables. Iri carries a survey map, pencil, lamp and flares. The Archivist keeps a journal and pencil by lamplight. |
 | Della and the Caretaker | Make Garden Compost and Garden Kits on separate Prep Boards. Their kits include sickles, baskets, a tiller, seed and water. The Caretaker brings grain to the Baker. |
 | Kate | Patrols and interrupts attacks with a Bronze Striker and Guard. Carries a Field Bandage and Glowwick. |
-| Mara and Owen | Mara prepares Berry Cordials at the inn Prep Board. Owen bakes Flatbread at the hearth. Both need the pantry in place. |
+| Mara and Owen | Mara prepares Berry Cordials at the inn Prep Board. Owen bakes Flatbread at the lit Fireplace. Both need the pantry in place. |
 | Tess and the Pondkeeper | Tess turns Brook Ribbon Reeds into cuttings and fiber. The Pondkeeper builds Pond Baskets next to the landing. |
 | Ben and the Netmender | Ben brings a map, mallet and pole to the dock Build Table to make Route Boards. The Netmender makes Net Floats at the dock Prep Board with a frame and needle. |
 | Artisan and Porter | The Porter picks up planks at the freight crate and hands them to the Artisan, who builds Tool Racks. |
-| Baker | Uses two Grain Bundles per Flatbread at the village Campfire beside the Prep Board. |
+| Baker | Uses two Grain Bundles per Flatbread at the lit village Fireplace beside the Prep Board. |
 | Mason and Salvager | The Mason cuts blocks at the yard Build Table. The Salvager sorts Graystone into rubble and brings an Inkroot Stem to the Archivist. |
+
+The Baker and Owen pause baking with `SuppliesMissing` when their Fireplace
+goes cold and resume once a player [refuels it](voxel_survival_ruleset.md#122-campfires-and-fireplaces).
+Lamptenders service standard Lanterns only.
 
 The three midday transfers require the pair to meet within speaking range and sight. Each transfer occurs at most once per day. The staff-only IDs `glass_tongs`, `survey_map`, `field_journal`, `graphite_pencil`, `net_frame` and `net_needle` identify reusable equipment. Clara's tongs and Bram's mallet appear during physical work. Clara lifts a pane when the final firing finishes.
 

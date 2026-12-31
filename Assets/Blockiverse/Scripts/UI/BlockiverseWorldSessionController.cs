@@ -395,11 +395,14 @@ namespace Blockiverse.UI
             // not once per frame.
             lastSaveTime = Time.unscaledTime;
 
+            string stage = "capture";
             try
             {
                 WorldSaveService.WorldSaveSnapshot snapshot = CaptureCurrentWorldSaveSnapshot(respawnDeadPlayer);
+                stage = "save";
                 new WorldSaveService().Save(snapshot);
 
+                stage = "refresh";
                 RefreshSaveList();
                 return true;
             }
@@ -407,7 +410,8 @@ namespace Blockiverse.UI
             {
                 BlockiverseLog.Error(
                     BlockiverseLogCategory.Persistence,
-                    $"Failed to save world session name={currentWorldName} exception={exception.GetType().Name}",
+                    $"Failed to save world session name={currentWorldName} exception={exception.GetType().Name} " +
+                    $"stage={WorldSaveService.FailureStage(exception) ?? stage} hresult=0x{exception.HResult:X8}",
                     context: this);
                 return false;
             }
@@ -588,7 +592,7 @@ namespace Blockiverse.UI
                 GeneratedCreativeWorld generated = WorldSaveGeneration.GenerateNewWorld(
                     config.WorldPreset,
                     config.Seed,
-                    config.WorldSize);
+                    config.WorldSize, config.Options);
 
                 EnterGeneratedNewWorld(config, generated, deferRendererRebuild);
             }
@@ -613,11 +617,12 @@ namespace Blockiverse.UI
             string textures = config.TextureSet;
             string size = config.WorldSize;
             ulong seed = config.Seed;
+            var options = config.Options;
             string root = SavesRoot;
             bool entered = false;
             yield return transition.Run(autoSaveTask, token =>
             {
-                var generated = WorldSaveGeneration.GenerateNewWorld(preset, seed, size);
+                var generated = WorldSaveGeneration.GenerateNewWorld(preset, seed, size, options);
                 token.ThrowIfCancellationRequested();
                 return (generated, slot: WorldSaveSlotService.AllocateSavePath(root, name));
             }, prepared =>
@@ -660,6 +665,7 @@ namespace Blockiverse.UI
                 chunkAuthoritySync,
                 deferInitialRendererRebuild: deferRendererRebuild);
             worldManager.SetGameMode(CreativeWorldManager.ParseGameMode(gameMode));
+            worldManager.WorldTimeClock?.SetNormalizedTime(generated.Settings.Options.InitialPhase);
             if (survivalSync != null)
                 survivalSync.ResetForNewWorld();
             if (vitalsRuntime != null)

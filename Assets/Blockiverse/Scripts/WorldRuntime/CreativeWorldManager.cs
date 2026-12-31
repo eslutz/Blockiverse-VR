@@ -277,7 +277,7 @@ namespace Blockiverse.Gameplay
         // ── World-simulation persistence ─────────────────────────────────────
 
         // Fills the world-owned portion of the save extras: the full weather-machine position
-        // plus the vegetation/farming simulation queues. Player state and stations belong to
+        // plus the vegetation queues. Player state and stations belong to
         // other components and are appended by the caller.
         public void FillSaveExtras(WorldSaveExtras extras)
         {
@@ -323,27 +323,10 @@ namespace Blockiverse.Gameplay
                 }
                 extras.WildRegrowth = wildOut.ToArray();
             }
-
-            if (farmingService != null)
-            {
-                IReadOnlyList<(BlockPosition position, int accumulatedTicks)> regrowth =
-                    farmingService.ExportBerrybushRegrowth();
-                var regrowthOut = new VxlwBerrybushRegrowth[regrowth.Count];
-                for (int i = 0; i < regrowth.Count; i++)
-                {
-                    (BlockPosition position, int accumulatedTicks) = regrowth[i];
-                    regrowthOut[i] = new VxlwBerrybushRegrowth
-                    {
-                        X = position.X, Y = position.Y, Z = position.Z,
-                        AccumulatedTicks = accumulatedTicks
-                    };
-                }
-                extras.BerrybushRegrowth = regrowthOut;
-            }
         }
 
         // Restores the world-owned simulation state from a loaded save: weather machine position
-        // (state + ticks + RNG) and the vegetation/farming queues. Call after the world has been
+        // (state + ticks + RNG) and the vegetation queues. Call after the world has been
         // initialized and saved block deltas applied — the queues validate against world blocks.
         public void RestoreSimulationState(WorldSaveData data)
         {
@@ -391,14 +374,6 @@ namespace Blockiverse.Gameplay
                     }
                     vegetationService.RestoreWildRegrowth(markers);
                 }
-            }
-
-            if (farmingService != null && data.BerrybushRegrowth != null)
-            {
-                var regrowth = new List<(BlockPosition, int)>(data.BerrybushRegrowth.Length);
-                foreach (VxlwBerrybushRegrowth entry in data.BerrybushRegrowth)
-                    regrowth.Add((new BlockPosition(entry.X, entry.Y, entry.Z), entry.AccumulatedTicks));
-                farmingService.RestoreBerrybushRegrowth(regrowth);
             }
         }
 
@@ -579,7 +554,7 @@ namespace Blockiverse.Gameplay
             // cleared at the top of this method and fall back to the temperate default.
             if (settings != null && World != null && GenerationPreset != CreativeWorldGenerationPreset.FlatCreative)
             {
-                biomeResolver = new SurvivalBiomeResolver(settings.Seed, World.Bounds.Height);
+                biomeResolver = new SurvivalBiomeResolver(settings.Seed, World.Bounds.Height, settings.SpawnPosition, World.CreationOptions.Biome);
                 // The seed rides along because Windbranch bends downwind and the wind is
                 // seed-derived: a sapling maturing on a highland ridge has to bend the same way as
                 // the wild trees generated around it.
@@ -623,8 +598,8 @@ namespace Blockiverse.Gameplay
             // Unity's != null, not ?.: a sync destroyed with its session must not be called.
             if (!World.Bounds.Contains(change.Position) && authoritySync != null)
                 authoritySync.BroadcastFrontierChange(change);
-            else if (authoritySync != null && change.PreviousBlock == BlockRegistry.Lantern &&
-                change.NewBlock == BlockRegistry.Lantern)
+            else if (authoritySync != null && change.PreviousBlock == change.NewBlock &&
+                (change.NewBlock == BlockRegistry.Lantern || change.NewBlock == BlockRegistry.Fireplace))
                 authoritySync.BroadcastLanternState(change);
 
             BlockId b = change.NewBlock;
@@ -638,7 +613,7 @@ namespace Blockiverse.Gameplay
             // Only a crop NEWLY appearing at a position re-anchors growth (planting/replanting).
             // A crop→crop change is FarmingService's own stage advance; re-anchoring there would
             // reset the interval anchor and silently skip the next growth roll after each advance.
-            if (FarmingService.IsCropBlock(b) && !FarmingService.IsCropBlock(change.PreviousBlock))
+            if (FarmingService.IsCropBlock(b) && (!FarmingService.IsCropBlock(change.PreviousBlock) || b == BlockRegistry.Berrybush))
                 farmingService?.TrackCrop(change.Position);
 
             // Keep the leaf-decay candidate set current: newly placed Leafmoss must be checked,
@@ -648,13 +623,8 @@ namespace Blockiverse.Gameplay
             if (VegetationService.IsLeafSupportBlock(change.PreviousBlock) && !VegetationService.IsLeafSupportBlock(b))
                 vegetationService?.MarkLeafDecayCandidates(World, change.Position);
 
-            // Harvesting a berrybush (cleared to air) queues it to regrow after two game days (§3).
-            // Berrybush is owned by FarmingService (it replants a fresh stage-0 bush and tracks its
-            // growth); the wild-regrowth queue below handles the other wild plants so the two paths
-            // never both fire for the same block.
-            if (b == BlockRegistry.Air && FarmingService.IsBerrybushStage(change.PreviousBlock))
-                farmingService?.OnBlockHarvested(change.PreviousBlock, change.Position);
-            else if (b == BlockRegistry.Air && IsWildRegrowthPlant(change.PreviousBlock))
+            // Picking returns a bush to S0. Removing the entire plant clears it permanently.
+            if (b == BlockRegistry.Air && IsWildRegrowthPlant(change.PreviousBlock))
                 vegetationService?.MarkWildHarvest(change.PreviousBlock, change.Position, CurrentWorldTick, World.Calendar);
 
             // A container block that is removed (broken, or replaced by a loaded save delta): deposit
@@ -684,9 +654,7 @@ namespace Blockiverse.Gameplay
             var top = new BlockPosition(hole.X, hole.Y + 1, hole.Z);
             if (!World.Contains(top)) return;
             BlockId id = World.GetBlock(top);
-            if (id != BlockRegistry.SurfacePebbles && id != BlockRegistry.FlintyShingle &&
-                id != BlockRegistry.ResinKnot && id != BlockRegistry.BrightsaltCrust &&
-                id != BlockRegistry.ShellgritBed) return;
+            if (!BlockPlacement.IsGroundFind(id)) return;
 
             var landing = hole;
             while (landing.Y > 0)
@@ -701,7 +669,7 @@ namespace Blockiverse.Gameplay
         }
 
         // Wild (non-cultivated) plants that the vegetation service restores after a regrow delay.
-        // Berrybush is intentionally excluded — FarmingService owns its regrowth.
+        // Berry progress is tracked in the voxel state.
         static bool IsWildRegrowthPlant(BlockId block) =>
             block == BlockRegistry.GrainStalk || block == BlockRegistry.Reedgrass || block == BlockRegistry.Thornbrush;
 
@@ -849,7 +817,6 @@ namespace Blockiverse.Gameplay
                     vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
                     using (CropGrowthMarker.Auto())
                         farmingService?.TickGrowth(World, CurrentWorldTick, cropLightReader ??= ResolveCropLight);
-                    farmingService?.TickRegrowth(World, ticks);
                     fluidFlowService?.Tick(World, CurrentWorldTick);
                 }
                 finally { Presentation?.SetSimulating(false); }

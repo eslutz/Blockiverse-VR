@@ -56,7 +56,6 @@ namespace Blockiverse.Gameplay
             speaker == 0 && audioField != null ? audioField.AmbientCaption : Speech;
         NpcWaymarks marks;
         GardenPresentation gardens;
-        GlowwickLightManager lights;
         NpcContactShadows shadows;
         // Rank only on replicated samples, never per eye or per rendered frame.
         // Keep close ties stable when a crowd is moving around the viewer.
@@ -92,7 +91,6 @@ namespace Blockiverse.Gameplay
             last = -1;
             viewer = null;
             RecycleAll();
-            lights = GetComponent<GlowwickLightManager>();
         }
 
         bool SyncViews()
@@ -115,7 +113,6 @@ namespace Blockiverse.Gameplay
             if (viewer == null) viewer = BlockiverseWorldPresentation.ResolveLocalViewer(world);
             if (viewer == null) return false;
 
-            if (lights != null) lights.RefreshStakes(sync.GardenRevision, sync.VisibleBeds);
             long sample = sync.ActorSample;
             if (sample != last || lastViewRevision != sync.LocalViewRevision || ModelCompleted())
             {
@@ -188,7 +185,7 @@ namespace Blockiverse.Gameplay
                     float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
                     float poseDelta = Mathf.Max(clock - actor.posedAt, Time.deltaTime);
                     actor.posedAt = clock;
-                    if (actor.state.Kind == NpcKind.Tuftback && actor.state.Action == NpcAction.Rest)
+                    if (actor.state.Kind.Animal() && actor.state.Action == NpcAction.Rest)
                         actor.rig.ObserveWhileResting(eye, poseDelta);
                     NpcMood? mood = actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null &&
                         actor.state.Action != NpcAction.Sleep ? sync.Journal.Feelings(actor.state.Kind).mood : null;
@@ -483,7 +480,6 @@ namespace Blockiverse.Gameplay
             PrepareSpeech(null);
             marks?.Hide();
             gardens?.Hide();
-            if (lights != null) lights.ClearStakes();
             gardens?.Sway(clock);
             shadows?.Draw();
             foreach (var pair in actors) Recycle(pair.Value);

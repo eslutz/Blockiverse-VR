@@ -51,7 +51,6 @@ namespace Blockiverse.VR
                 $"{{\"flags\":{flags},\"hand\":\"{PointerHand}\",\"reason\":\"{reason}\"}}");
         }
 #endif
-        internal System.Func<Role, bool> UseHeldFood { get; set; }
         internal event System.Action<Role> PointerChanged;
         public Role PointerHand => SingleControllerEnabled ? UiHand : actingHand;
 
@@ -118,8 +117,6 @@ namespace Blockiverse.VR
                 return;
             bool use = spare.Use?.WasPressedThisFrame() == true;
             if (!use && spare.Take?.WasPressedThisFrame() != true) return;
-            if (use && CanInteract(other) && !BeltAvailable && !allowLeftPanel && !allowRightPanel &&
-                UseHeldFood?.Invoke(other) == true) return;
             if (!owner.Working) Focus(other, true);
         }
 

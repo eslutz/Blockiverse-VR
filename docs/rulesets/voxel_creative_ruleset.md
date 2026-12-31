@@ -3,7 +3,7 @@
 Version: 1.0
 Companion documents: `voxel_survival_ruleset.md`, `voxel_survival_menus.md`, `voxel_save_versioning_schema.md`, `voxel_multiplayer_networking_ruleset.md`, and `voxel_audio_vfx_ruleset.md`
 
-The [protocol 14 capability table](../architecture/player-capabilities.md)
+The [protocol 16 capability table](../architecture/player-capabilities.md)
 and sections 0, 2 and 17–20 identify supported Quest behavior. Other design
 examples describe possible extensions. They grant no additional permissions.
 Creative and Survival share world, content and feedback registries.
@@ -25,7 +25,7 @@ These behaviors are implementation requirements for Creative mode because they a
 | Movement | Use local XR locomotion that never waits on network round trips: continuous movement, snap or continuous turn, height reset, and target-based teleport where enabled. |
 | Block targeting | Use each tracked controller's own interaction ray for the target, highlight, preview and action. Trigger places or uses. Grip breaks. |
 | UI safety | The active panel owns input. A wrist control consumes only the eligible ray. Releasing a press never edits through a control. |
-| Reaching tools | Select the button on a turned wrist with the other hand or click the turn stick. Open Blocks, Tools or Menu. An armed tool owns the next eligible Trigger press. Menu cancels it. |
+| Reaching tools | Select the button on a turned wrist with the other hand or press Menu. Open Blocks, Tools or Menu. An armed tool owns the next eligible Trigger press. Menu cancels it. |
 | Paths | In Creative Tools, select Dirt Path, Gravel Path, Stone Path or Remove Path. Aim at exposed terrain and pull the trigger. The edit changes only its upper surface and supports undo and redo. |
 | Stairs | Choose Wooden Stairs or Cutstone Stairs in Crafted. Aim uphill to rotate by quarter turns. A vertical ray keeps the last facing. Continue uphill from the top or high end, downhill from the front riser or underside, or widen a flight from its side. Undo, redo and clipboard copies preserve the uphill direction. |
 | Player collision | Check every occupied player capsule for placement, replay and region editing. |
@@ -234,8 +234,8 @@ type CreativeCatalogCategory =
 | Tools | Every tool material and tool class |
 | Materials | Raw ore, bars, crystals, fibers, fuel, food ingredients |
 | Food | Berry Mash, Trail Rations, Flatbread, cooked items |
-| Lighting | Glowwicks, Lanterns, Lumen Lanterns, Everlight Lanterns, Campfires, Spark Flares |
-| Stations | Build Table, Clay Kiln, Bellows Forge, Prep Board, Mend Bench |
+| Lighting | Glowwicks, Lantern Posts, Lanterns, Lumen Lanterns, Everlight Lanterns, Spark Flares |
+| Stations | Build Table, Clay Kiln, Bellows Forge, Prep Board, Mend Bench, Campfire, Fireplace, Chimney |
 | Containers | Reed Basket, Storage Crate, Deep Locker, Tool Rack, Pantry Jar |
 | Fluids | Water, Spring, Brine bucket, optional Emberflow container if enabled |
 | Utility | Wayflags, ladders, buckets, flasks, bandages |
@@ -719,8 +719,10 @@ Metadata copy examples:
 | Crop | Growth stage, hydration state |
 | Doorleaf | Facing direction, open/closed state |
 | Storage Crate | Contents only if permission allows |
+| Lantern | Catalog and mounted lanterns follow natural daylight and darkness without spending fuel. A frozen clock still allows changes to weather and shelter to affect them. |
 | Lumen Lantern | Permanent fixed installation |
 | Everlight Lantern | Unlimited placement and handheld use in Creative. No Survival reward credit. |
+| Fireplace | Each Creative placement starts fully charged and burns without spending fuel. Stack Chimney blocks directly above it to vent smoke. |
 | Freshwater or bore | Select Water or Spring. Do not copy live volume, cap state, origin or bore identity. |
 | Brine | Existing fluid level and source state |
 | Sign/label block, if added | Text only if permission allows |

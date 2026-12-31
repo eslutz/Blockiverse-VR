@@ -51,7 +51,7 @@ state, store submission and physical devices. Issues #337, #316, #320 and #340 w
 
 1. Open **Settings → Play**. Try Light and Dark at each end of the UI scale.
    Change the time of day and restart. Verify the choice stays put.
-2. Raise either wrist or click the turn stick. Point at each Belt row and
+2. Select the button on a turned wrist or press Menu. Point at each Belt row and
    open Pack. Inspect a name and move a stack. Aim either controller at a
    block. Grip mines, Trigger uses or places and physical Swing is optional.
 3. Call a drop with Grip or walk near it for automatic collection. The latter
@@ -661,7 +661,7 @@ uses the same action writer, locomotion readers and XR UI module configuration.
 | Both hand maps | Primary Button, Secondary Button | Belt navigation, jump, stand and wrist gesture eligibility |
 | Both hand maps | Crouch | Turn-hand crouch and held descent while swimming or flying |
 | Both hand maps | Move | Shared stick vector for movement, turning and scrolling the hovered list |
-| Both hand maps | Sprint | Movement stick sprint and turn stick wrist invocation |
+| Both hand maps | Sprint | Movement stick sprint and single-controller wrist shortcut |
 | Both hand maps | Teleport Mode, Teleport Select | The ray mediator arms the arc and XRI selection commits on release |
 | Blockiverse Gameplay | Menu | Left controller menu button and recovery release gate |
 
@@ -924,7 +924,7 @@ specific boundaries exercised in this checkout.
   store access lock. Revisit that product decision against the
   [recommended ownership check](https://developers.meta.com/vr/resources/vrc-quest-security-1/)
   before distribution.
-- Use matching protocol 13 builds for the client and server. The host checks
+- Use matching protocol 16 builds for the client and server. The host checks
   admission, reach, slots, stacks, operation limits and world state. The save
   reader bounds input before restoring it. Reconnect files use derived keys
   and migrate legacy identities. Treat old saves and bookmarks as private.

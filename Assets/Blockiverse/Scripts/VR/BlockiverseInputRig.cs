@@ -517,7 +517,10 @@ namespace Blockiverse.VR
                 !CanUseHand(BlockiverseControllerRole.Left))
                 return;
             if (cachedMenuAction != null && cachedMenuAction.WasPressedThisFrame())
-                menuPressed?.Invoke();
+            {
+                if (!WristUnavailable) lastWristClick = Time.frameCount;
+                else menuPressed?.Invoke();
+            }
         }
 
         void UpdateHotbar()

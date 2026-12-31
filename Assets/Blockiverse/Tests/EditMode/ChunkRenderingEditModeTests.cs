@@ -1654,7 +1654,7 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [TestCase(BlockTextureSetIds.Grove, 64)]
+        [TestCase(BlockTextureSetIds.Grove, 80)]
         [TestCase(BlockTextureSetIds.Enhanced, 4 * ChunkMeshBuilder.CrossQuadsPerBlock)]
         public void PlantTargetsAcceptEveryApproachWithoutBlockingMovement(string pack, int expectedVertices)
         {
@@ -1735,9 +1735,9 @@ namespace Blockiverse.Tests.EditMode
                 bool grove = pack == BlockTextureSetIds.Grove;
                 ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0), out _, out ChunkMeshData data,
                     grovePlants: grove);
-                // Grove emits 12 reed triangles and five eight-sided mounds.
+                // Grove emits 16 reed triangles and five eight-sided mounds.
                 // Enhanced emits three reed quads and a flat carpet.
-                Assert.That(data.FaceCount, Is.EqualTo(grove ? 12 + 5 * 8 : 4));
+                Assert.That(data.FaceCount, Is.EqualTo(grove ? 16 + 5 * 8 : 4));
                 Assert.That(data.TriangleCount, Is.EqualTo(grove ? data.FaceCount : 2 * data.FaceCount));
                 material = CreateBlockAtlasMaterial(out atlas);
                 var renderer = root.AddComponent<VoxelWorldRenderer>();

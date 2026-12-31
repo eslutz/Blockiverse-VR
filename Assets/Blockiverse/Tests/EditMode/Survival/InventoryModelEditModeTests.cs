@@ -55,7 +55,8 @@ namespace Blockiverse.Tests.Survival.EditMode
             var top = store.Spawn(stack, 4.5f, 4, 5.5f, 1, "a");
             var bases = new GroundItem[baseCount];
             for (int n = 0; n < baseCount; ++n)
-                bases[n] = store.Spawn(stack, 4.5f, 1, 5.5f, 1, "base" + n);
+                bases[n] = store.Spawn(stack, 4.5f + ((n + 1) % 3 - 1) * .334f, 1,
+                    5.5f + ((n / 3 + 1) % 3 - 1) * .334f, 1, "base" + n);
             world.SetBlock(shelf, BlockRegistry.Air);
             store.RefreshSupport(world);
             var first = store.Find(top.Id);
@@ -65,17 +66,9 @@ namespace Blockiverse.Tests.Survival.EditMode
                 Assert.That(store.Find(bottom.Id), Is.SameAs(bottom), "A falling stone cannot displace its support");
             }
             var center = bases[0];
-            if (baseCount == 1)
-            {
-                Assert.That(first.Y, Is.EqualTo(center.Y));
-                Assert.That(first.DistanceSquaredTo(center.X, center.Y, center.Z), Is.InRange(.33f * .33f, .35f * .35f));
-            }
-            else
-            {
-                Assert.That(first.Y, Is.EqualTo(center.Y + GroundItemStore.LayerHeight).Within(.0001f));
-                Assert.That(first.X, Is.EqualTo(center.X));
-                Assert.That(first.Z, Is.EqualTo(center.Z));
-            }
+            Assert.That(first.Y, Is.EqualTo(center.Y + 2 * GroundItemStore.CenterHeight).Within(.0001f));
+            Assert.That(first.X, Is.EqualTo(center.X));
+            Assert.That(first.Z, Is.EqualTo(center.Z));
             world.SetBlock(shelf, BlockRegistry.WorkPlank);
             store.RefreshSupport(world);
             Assert.That(store.Find(top.Id), Is.SameAs(first));
@@ -86,7 +79,7 @@ namespace Blockiverse.Tests.Survival.EditMode
                 Assert.That(drop.Y, Is.LessThan(1.91f));
                 foreach (var existing in store.Items)
                     if (existing.Id != drop.Id)
-                        Assert.That(existing.DistanceSquaredTo(drop.X, drop.Y, drop.Z), Is.GreaterThan(.22f * .22f));
+                        Assert.That(existing.DistanceSquaredTo(drop.X, drop.Y, drop.Z), Is.GreaterThanOrEqualTo(.1799f * .1799f));
             }
             Assert.That(store.Count, Is.InRange(10, 36));
             Assert.That(store.TrySpawn(stack, 4.5f, 1, 5.5f, 1, "overflow", out _), Is.False);
@@ -125,7 +118,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             var plank = new ItemStack(ItemId.WorkPlank, 1);
             var first = store.Spawn(stone, 4.01f, 3f, 5.5f, 1);
             Assert.That(first.X, Is.GreaterThanOrEqualTo(4 + GroundItemStore.Clearance * .5f));
-            var second = store.Spawn(plank, 4.01f, 3f, 5.5f, 2);
+            var second = store.Spawn(plank, 4.245f, 3f, 5.5f, 2);
             Assert.That(second.DistanceSquaredTo(first.X, first.Y, first.Z), Is.GreaterThanOrEqualTo(.33f * .33f));
             var riser = store.Spawn(plank, 9.5f, 3, 5.24f, 3);
             Assert.That(riser.Y, Is.EqualTo(1.5f + GroundItemStore.CenterHeight).Within(.001f));

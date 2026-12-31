@@ -161,6 +161,8 @@ namespace Blockiverse.Gameplay
         // Side faces widen the same flight. Other supports use the hand bearing.
         public BlockPosition ResolveStairPlacement(BlockPosition target, Vector3 normal, BlockId stair, ref int facing)
         {
+            if (stair == BlockRegistry.Lantern && TryGetBlock(target, out var hook) && hook == BlockRegistry.LanternPost)
+                return target + new BlockPosition(0, 1, 0);
             if (!BlockState.IsStair(stair) || !TryGetBlock(target, out var support) || !BlockState.IsStair(support))
                 return ResolvePlacementPosition(target, normal);
             facing = world.GetBlockState(target);
@@ -218,7 +220,9 @@ namespace Blockiverse.Gameplay
 
             // Fluids and passable vegetation are replaceable, not solid. Requiring Air here is what
             // stopped the player building into a lake at all -- see BlockPlacement.
-            if (!BlockPlacement.IsReplaceable(world.GetBlock(position), registry))
+            if (!LightSources.ValidPostEdit(world, registry, position, block)) return false;
+            if (!BlockPlacement.Supported(world, registry, position, block) ||
+                !BlockPlacement.IsReplaceable(world.GetBlock(position), registry))
                 return false;
 
             if (Edits.History.IsOccupied(position, block, placementState))
@@ -348,7 +352,7 @@ namespace Blockiverse.Gameplay
             int facing = 0;
             var placement = ResolveStairPlacement(targetPosition, faceNormal, id, ref facing);
             bool valid = CanPlaceBlock(placement, id, facing);
-            BlockPosition support = BlockState.IsStair(id) ? BlockState.StairDirection(facing) :
+            BlockPosition support = BlockState.Directional(id) ? BlockState.StairDirection(facing) :
                 valid ? ChunkMeshBuilder.LightSupport(world, registry, placement, id) : default;
             placementPreview.ShowAt(placement, valid, id, support);
         }
@@ -437,7 +441,7 @@ namespace Blockiverse.Gameplay
 
             if (world.Contains(position))
             {
-                if (BlockState.IsStair(newBlock) || BlockState.IsStair(world.GetBlock(position)) ||
+                if (BlockState.Directional(newBlock) || BlockState.Directional(world.GetBlock(position)) ||
                     (BlockState.CanSurface(newBlock) && placementState != 0) ||
                     (BlockState.CanSurface(world.GetBlock(position)) && world.GetBlockState(position) != 0))
                     return new BlockMutationRequest(boundary.LocalClientId, new BlockChange(position,

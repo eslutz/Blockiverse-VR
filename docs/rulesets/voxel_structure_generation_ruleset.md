@@ -415,7 +415,7 @@ through two fields on its definition (§5):
 | Field | Purpose | Default when unset |
 |---|---|---|
 | `PrimaryBlock` | Walls, body, and primary mass | `graystone` |
-| `StationBlock` | The station placed when `HasStation` is set | `campfire` |
+| `StationBlock` | Required when `HasStation` is set | No station (`air`) |
 
 **Biome adaptation is achieved by authoring separate catalog entries per biome family**, not by
 overriding a shared palette. The cairn pair is the canonical example — both run the same
@@ -733,8 +733,17 @@ Station rules:
 | `clay_kiln` | Kiln yards, desert camps | Empty, 25% chance to contain 1–2 `embercoal` as fuel |
 | `prep_board` | Lean-tos, huts, shelters | Empty |
 | `mend_bench` | Watchposts, miner rooms | Empty, rare in early structures |
-| `campfire` | Shelters and camps | Unlit unless weather preset or structure flag says lit |
+| `campfire` | Open-sky Frost Shelter | Lit. Substitute a standard Lantern if the site is covered. |
+| `fireplace` | Wickkeeper lodge, Mossroot bakery and Copper Kettle Inn | Fully charged, with a clear vertical chimney |
 | `storage_crate` | Loot containers | Lazy-generated loot |
+
+Never generate a Campfire indoors. Use standard Lanterns for room lighting,
+including underground rooms. Where a building needs cooking, add a Fireplace.
+Run a continuous column of solid `chimney` blocks from the cell immediately
+above it through the roof. End one block above the roof and leave the next
+cell open to the sky. The internal channel vents smoke and keeps rain out.
+Keep the stack clear of stairs, doors and working positions. Maintained
+entrances and paths must stay lit even after the Fireplace runs out of fuel.
 
 ---
 
@@ -923,9 +932,9 @@ new("deep_locker_room",
     maxPlacementY: 28),
 ```
 
-Every unset parameter falls back to the defaults listed in §5 — `graystone` for
-`primaryBlock`, `campfire` for `stationBlock`, `Ruined` for `maxDegradation`, and the common
-supply table for loot.
+The defaults are `graystone` for `primaryBlock`, `Ruined` for `maxDegradation`
+and the common supply table for loot. Set `stationBlock` explicitly whenever
+`hasStation` is true. A room template alone never adds a cooking station.
 
 ---
 

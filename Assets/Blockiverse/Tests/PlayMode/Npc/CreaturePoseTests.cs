@@ -110,6 +110,22 @@ namespace Blockiverse.Tests.PlayMode
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
+        public void SiftfootPawsRemainGroundedWhileSettlingAndLookingUp(int lod)
+        {
+            rig.SetModel(new NpcRigArt(NpcKind.Siftfoot, 0, lod));
+            rig.UpdateView(new NpcView(1, NpcKind.Siftfoot, cell, NpcAction.Rest, 0, 0, 8, 0), 0, world);
+            for (int i = 0; i <= 60; ++i)
+            {
+                bool observing = i >= 20 && i <= 35;
+                rig.ObserveWhileResting(rig.Root.position + Vector3.forward * (observing ? 2 : 8), .05f);
+                rig.Animate(i * .05f, .05f);
+                Assert.That(Sample().min.y, Is.InRange(-.008f, .02f), $"LOD {lod}, frame {i}");
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
         public void TuftbackGrazesWithinItsReservedLengthAtEveryDetail(int lod)
         {
             rig.SetModel(new NpcRigArt(NpcKind.Tuftback, 0, lod));

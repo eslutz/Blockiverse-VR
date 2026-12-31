@@ -894,7 +894,7 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
 
             // Low PCF for the shared directional map. Local lights remain hard.
             SetSerializedBool(serializedAsset, "m_SoftShadowsSupported", true);
-            SetSerializedInt(serializedAsset, "m_SoftShadowQuality", 1);
+            SetSerializedInt(serializedAsset, "m_SoftShadowQuality", 2);
 
             // Nothing in the project sets Light.cookie or uses reflection probes, so these only
             // reserved atlas memory and extra shader variants.

@@ -186,6 +186,9 @@ namespace Blockiverse.WorldGen
                 BlockPosition start = settings.SpawnPosition;
                 var feet = start;
                 int edge = radius + 4;
+                // The two-storey inn needs its roof, a projecting chimney and
+                // clear air above its outlet. Other hearths have one storey.
+                int headroom = name == WorldSites.Market ? 12 : 8;
                 // On compact maps, old ruins can leave a buildable strip narrower
                 // than the sample spacing. Check every cell before giving up. Both
                 // two-block grading rims and the spawn supply circle stay clear.
@@ -202,7 +205,7 @@ namespace Blockiverse.WorldGen
                         if (Math.Max(Math.Abs(x - start.X), Math.Abs(z - start.Z)) < radius + clearance ||
                             distance > preferred + 55 || name == WorldSites.Shelter && distance > 28) continue;
                         int y = Math.Max(WorldConstants.SeaLevel, sites.SurfaceY(x, z));
-                        if (y + 8 >= world.Bounds.Height || !Fits(sites, x, y + 1, z, radius, margin)) continue;
+                        if (y + headroom >= world.Bounds.Height || !Fits(sites, x, y + 1, z, radius, margin)) continue;
 
                         // Prefer a short walk across dry, even ground. A low island is still
                         // usable on wet seeds, with a stone footing down to the original bed.
@@ -226,7 +229,7 @@ namespace Blockiverse.WorldGen
                 foreach (var plan in SettlementBuilding.All)
                 {
                     if (plan.Site != name) continue;
-                    plan.Register(sites, feet, radius, world.TerrainRevision);
+                    plan.Register(sites, feet, radius, world);
                     if (plan.IsHouse) stamp.House(plan);
                     if (plan.Kind == SettlementBuilding.Structure.Inn) stamp.Inn();
                 }
@@ -250,9 +253,7 @@ namespace Blockiverse.WorldGen
                 else if (name == WorldSites.Shelter)
                 {
                     stamp.Awning(0, 2, B.WorkPlank);
-                    stamp.Put(-2, 0, -1, B.Campfire);
                     stamp.Put(2, 0, 2, B.BuildTable);
-                    stamp.Post(3, -2);
                 }
                 else if (name == WorldSites.Reedwater)
                 {
@@ -265,7 +266,7 @@ namespace Blockiverse.WorldGen
                 {
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        stamp.Post(2 * side, -2);
+                        if (side == -1) stamp.Post(-2, -2);
                         for (int x = 4; x <= 8; x++)
                         {
                             stamp.Put(x * side, -1, -1, B.Rootsoil);
@@ -276,11 +277,7 @@ namespace Blockiverse.WorldGen
                 }
                 else
                 {
-                    for (int column = -1; column <= 1; column++)
-                    {
-                        stamp.Post(column * 10 - 2, -5);
-                        stamp.Post(column * 10 + 2, 5);
-                    }
+                    stamp.Post(2, 5);
                     stamp.Awning(-7, 0, B.DarkSlate);
                     stamp.Awning(7, 0, B.FiredBrickBlock);
                     stamp.Basin(11, -6, 4, 4, true);
@@ -626,13 +623,10 @@ namespace Blockiverse.WorldGen
                     }
                 }
                 Put(-2, 0, 12, B.PrepBoard);
-                Put(-2, 0, 13, B.Campfire);
                 Put(WorldSites.InnBedX, 0, WorldSites.InnBedZ, B.Bedroll);
                 Put(2, 0, 10, B.WorkPlank);
                 Put(-2, 0, 10, B.WorkPlank);
                 Put(0, 3, 11, B.Lantern);
-                Put(2, 3, 7, B.FiredBrickBlock);
-                Put(2, 2, 7, B.Lantern);
             }
 
             public void Landing()

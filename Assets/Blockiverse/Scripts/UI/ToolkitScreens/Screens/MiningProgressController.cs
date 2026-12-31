@@ -29,8 +29,6 @@ namespace Blockiverse.UI
         bool refresh;
         string panel;
         bool visiting;
-        UIDocument heldHint, sourceDocument;
-        Label heldText;
 
         protected override bool OnAttach(VisualElement root)
         {
@@ -65,15 +63,11 @@ namespace Blockiverse.UI
         protected override void OnHidden()
         {
             Clear();
-            HideHeldHint();
         }
 
         protected override void OnDetach()
         {
             Clear();
-            if (heldHint != null) Destroy(heldHint.gameObject);
-            heldHint = null;
-            heldText = null;
             box = verbs = trigger = grip = progress = ring = null;
             title = use = take = reason = percent = instruction = null;
         }
@@ -91,67 +85,13 @@ namespace Blockiverse.UI
         {
             if (!IsVisible || !IsBound || placement == null || Host?.PointerSource == null)
             {
-                HideHeldHint();
                 return;
             }
             var source = Host.PointerSource;
             var aim = source.ReadAim(Hand);
-            PresentHeldHint(aim.FoodContact);
             var other = source.ReadAim(ControllerScheme.Opposite(Hand));
             Present(aim, other, Time.unscaledTime, MenuController?.Router?.ActiveScreen.ScreenId,
                 MenuController != null && MenuController.VisitActive);
-        }
-
-        void HideHeldHint()
-        {
-            if (heldText?.parent != null) heldText.parent.style.display = DisplayStyle.None;
-        }
-
-        // A passive world-space label needs its own transform because the
-        // target may be several metres away. Reuse the existing panel, styles
-        // and hand lifecycle. No collider, ray, input callbacks or screen.
-        void PresentHeldHint(Vector3? point)
-        {
-            if (!point.HasValue)
-            {
-                HideHeldHint();
-                return;
-            }
-            if (sourceDocument == null) sourceDocument = GetComponent<UIDocument>();
-            if (heldHint == null)
-            {
-                var view = new GameObject("Held food hint") { layer = gameObject.layer };
-                view.SetActive(false);
-                view.transform.SetParent(transform.parent, false);
-                heldHint = view.AddComponent<UIDocument>();
-                heldHint.panelSettings = sourceDocument.panelSettings;
-                heldHint.worldSpaceSizeMode = WorldSpaceSizeMode.Fixed;
-                heldHint.worldSpaceSize = new Vector2(420, 60);
-                heldHint.pivotReferenceSize = PivotReferenceSize.Layout;
-                heldHint.pivot = Pivot.Center;
-                view.SetActive(true);
-            }
-            var root = heldHint.rootVisualElement;
-            if (root == null) return;
-            if (heldText == null || heldText.parent != root)
-            {
-                var sheets = sourceDocument.rootVisualElement.styleSheets;
-                for (int i = 0; i < sheets.count; i++) root.styleSheets.Add(sheets[i]);
-                root.pickingMode = PickingMode.Ignore;
-                root.AddToClassList("mp-target");
-                heldText = new Label { name = "bv-held-food", pickingMode = PickingMode.Ignore };
-                heldText.AddToClassList("mp-small");
-                root.Add(heldText);
-                HideHeldHint();
-            }
-            float alpha = placement.PlaceHeldHint(heldHint.transform, point.Value);
-            if (alpha <= 0) { HideHeldHint(); return; }
-            if (root.style.display.value != DisplayStyle.Flex)
-            {
-                heldText.text = UiText.Get("ui.held.food", ("action", UiText.Get(ControllerScheme.Trigger.LabelKey)));
-                root.style.display = DisplayStyle.Flex;
-            }
-            root.style.opacity = alpha;
         }
 
         internal void Present(in InteractionAim aim, in InteractionAim other, float now,
@@ -186,6 +126,7 @@ namespace Blockiverse.UI
                 previous.Tool != aim.Tool || previous.Decision.Trigger != aim.Decision.Trigger || previous.Decision.Grip != aim.Decision.Grip ||
                 previous.Decision.Hint != aim.Decision.Hint || c.SelectedBlock != old.SelectedBlock ||
                 c.Held.ItemId != old.Held.ItemId || c.Actor?.Hp != old.Actor?.Hp ||
+                c.Block == BlockRegistry.Fireplace && FireplaceFuel.Percent(c.GroundState) != FireplaceFuel.Percent(old.GroundState) ||
                 c.Block == BlockRegistry.Lantern && LanternFuel.Percent(c.GroundState) != LanternFuel.Percent(old.GroundState) ||
                 c.Garden?.Destination != old.Garden?.Destination || c.Garden?.Kind != old.Garden?.Kind ||
                 c.Solid != old.Solid || c.Resting != old.Resting || c.Rest != old.Rest || previous.Pickup != aim.Pickup;

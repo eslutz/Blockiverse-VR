@@ -2,7 +2,7 @@
 
 [Field guide](../README.md) / [Recipes](README.md)
 
-**Campfire**
+**Campfire or lit Fireplace**
 
 Drink to restore hydration or use to till dry ground.
 
@@ -12,7 +12,7 @@ Drink to restore hydration or use to till dry ground.
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Clean Water Flask ×1 | Instant | [Water Flask](../crafting/water_flask.md) ×1, [Freshwater Bucket](../harvests/freshwater_bucket.md) ×1 |
+| Campfire or lit Fireplace | Clean Water Flask ×1 | Instant | [Water Flask](../crafting/water_flask.md) ×1, [Freshwater Bucket](../harvests/freshwater_bucket.md) ×1 |
 
 Also returns [Empty Bucket](../crafting/empty_bucket.md) ×1.
 

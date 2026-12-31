@@ -42,6 +42,8 @@ namespace Blockiverse.Voxel
         // parity so one edit cannot rehinge distant doors in another chunk.
         public static BlockPosition DoorHinge(VoxelWorld world, BlockRegistry registry, BlockPosition lower)
         {
+            var mount = world.DoorFrame(lower);
+            if (mount.X != 0) return new BlockPosition(mount.X, 0, 0);
             BlockId Neighbor(int x, int z)
             {
                 var cell = lower + new BlockPosition(x, 0, z);
@@ -63,6 +65,28 @@ namespace Blockiverse.Voxel
                 _ => Jamb(high) > Jamb(low) ? 1 : -1
             };
             return alongZ ? new BlockPosition(0, 0, sign) : new BlockPosition(sign, 0, 0);
+        }
+
+        // Signed face axis of the timber panel. Magnitude 1/2/3 denotes X/Y/Z,
+        // sign denotes the low or high edge. Both mesh rails and baked rays use this frame.
+        public const float DoorStileInset = .75f;
+        public const float DoorStileDepth = 2f;
+
+        public static BlockPosition DoorMount(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId leaf)
+        {
+            if (IsHatch(leaf)) return default;
+            var lower = Anchor(cell, leaf);
+            var frame = world.DoorFrame(lower);
+            return frame.X == 0 ? DoorHinge(world, registry, lower) : frame;
+        }
+
+        public static sbyte PanelAxis(BlockId leaf, BlockPosition hinge)
+        {
+            bool open = IsOpen(leaf);
+            if (IsHatch(leaf) && !open) return 2;
+            int axis = (hinge.Z != 0) != open ? 1 : 3;
+            bool high = open ? hinge.X > 0 || hinge.Z > 0 : hinge.Y > 0;
+            return (sbyte)(high ? axis : -axis);
         }
 
         // Block definitions are immutable. Classify once when the registry

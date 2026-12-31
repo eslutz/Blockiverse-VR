@@ -181,6 +181,12 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(NpcAction.Read, UseHint.Reading)]
+        [TestCase(NpcAction.Eat, UseHint.Eating)]
+        [TestCase(NpcAction.Fish, UseHint.Fishing)]
+        [TestCase(NpcAction.Sweep, UseHint.Sweeping)]
+        [TestCase(NpcAction.Wave, UseHint.Waving)]
+        [TestCase(NpcAction.Idle, UseHint.Idle)]
         [TestCase(NpcAction.Sleep, UseHint.Sleeping)]
         [TestCase(NpcAction.Sit, UseHint.Sitting)]
         [TestCase(NpcAction.Rest, UseHint.Resting)]
@@ -195,6 +201,9 @@ namespace Blockiverse.Tests.EditMode
                 Actor = new NpcView(1, NpcKind.Lamptender, default, action, 0, 0, 10, 0)
             };
             Check(c, UseVerb.None, TakeVerb.None, hint);
+            c.Held = Holding(I.BerryCluster);
+            UseVerbResolver.Resolve(c);
+            Assert.That(UseVerbResolver.Activity(c.Actor.Value), Is.EqualTo(hint));
         }
 
         [Test]

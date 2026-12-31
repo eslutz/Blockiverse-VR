@@ -182,6 +182,26 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void FireplaceSpendsFuelInFullDaylightOnlyInSurvival()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var pos = new BlockPosition(3, 4, 5);
+            fixture.Manager.SetWeather(WeatherState.Clear);
+            fixture.Manager.SetGameMode(WorldGameMode.Creative);
+            fixture.World.SetBlock(pos, BlockRegistry.Fireplace, false, FireplaceFuel.FullState);
+            fixture.Dynamics.TickDynamics(20);
+            Assert.That(fixture.World.GetBlockState(pos), Is.EqualTo(FireplaceFuel.FullState));
+            fixture.Manager.SetGameMode(WorldGameMode.Survival);
+            fixture.Dynamics.TickDynamics(20);
+            Assert.That(fixture.World.GetBlockState(pos), Is.EqualTo(FireplaceFuel.Burn(
+                FireplaceFuel.FullState, 20, fixture.World.Difficulty, fixture.World.DayTicks)));
+            fixture.World.SetBlock(pos, BlockRegistry.Campfire);
+            fixture.Dynamics.TickDynamics(20);
+            Assert.That(fixture.World.GetBlockState(pos), Is.Zero);
+            Assert.That(fixture.World.Fireplaces().MoveNext(), Is.False);
+        }
+
+        [Test]
         public void LitFlareExpiresAfterFortyFiveSecondsAndDoesNotExpireAReplacement()
         {
             using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);

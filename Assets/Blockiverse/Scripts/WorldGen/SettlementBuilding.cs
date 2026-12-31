@@ -128,11 +128,11 @@ namespace Blockiverse.WorldGen
 
         static BlockId Fixture(char key) => key switch
         {
-            '.' => B.Air, '+' => B.DoorleafOpen,
+            '.' => B.Air, '+' => B.Doorleaf,
             'T' => B.Table, 'b' => B.Bench, 's' => B.Stool,
             'P' => B.WoodenBed, 'f' => B.WoodenBedFoot, 'G' => B.Bedroll,
             'W' => B.BuildTable, 'w' => B.PrepBoard, 'M' => B.MendBench,
-            'K' => B.ClayKiln, 'F' => B.Campfire,
+            'K' => B.ClayKiln, 'F' => B.Fireplace,
             'J' => B.PantryJar, 'c' => B.ReedBasket, 'R' => B.ToolRack, 'S' => B.Shelf,
             _ => throw new ArgumentException($"Unknown building symbol '{key}'")
         };
@@ -150,7 +150,7 @@ namespace Blockiverse.WorldGen
             throw Invalid($"missing job fixture {key}");
         }
 
-        public void Register(WorldSites sites, BlockPosition origin, int radius, TerrainRevision revision)
+        public void Register(WorldSites sites, BlockPosition origin, int radius, VoxelWorld world)
         {
             // The site search guarantees a level, clear square. No seed
             // can clip an interior once its lot fits inside that square.
@@ -165,10 +165,17 @@ namespace Blockiverse.WorldGen
             }
             for (int z = 0; z < Depth; z++)
             for (int x = 0; x < Primary[z].Length; x++)
-                if (Primary[z][x] == '+') sites.AddEntrance(origin + new BlockPosition(X + x, 0, Z + z));
+            {
+                if (Primary[z][x] != '+') continue;
+                var p = origin + new BlockPosition(X + x, 0, Z + z);
+                sites.AddEntrance(p);
+                // Both long walls face outwards. A pair opens against its outer jambs.
+                bool right = x > 0 && Primary[z][x - 1] == '+';
+                world.RegisterDoorFrame(p, right, z == Depth - 1);
+            }
             // Pre-grade worlds replay their own tracked furnishings, including
             // the former east/west public doors. Never refurnish a loaded slot.
-            if (Kind == Structure.Lodge && revision != TerrainRevision.GradedSettlements)
+            if (Kind == Structure.Lodge && world.TerrainRevision != TerrainRevision.GradedSettlements)
             {
                 sites.AddEntrance(origin + new BlockPosition(X, 0, 0));
                 sites.AddEntrance(origin + new BlockPosition(X + Width - 1, 0, 0));
@@ -189,6 +196,7 @@ namespace Blockiverse.WorldGen
         {
             var rows = layouts[variant];
             BuildShell(world, origin, variant, rows);
+            BlockPosition? hearth = null;
             for (int z = 0; z < Depth; z++)
             for (int x = 0; x < rows[z].Length; x++)
             {
@@ -197,10 +205,12 @@ namespace Blockiverse.WorldGen
                 var p = origin + new BlockPosition(X + x, 0, Z + z);
                 // The plot has been leveled. Enforce the full two-block
                 // clearance even if an earlier decoration pass used this cell.
-                world.SetBlock(p, Fixture(key));
-                world.SetBlock(p + new BlockPosition(0, 1, 0), key == '+' ? B.DoorleafUpperOpen : B.Air);
+                if (key == 'F') hearth = p;
+                world.SetBlock(p, Fixture(key), true, key == 'F' ? FireplaceFuel.FullState : 0);
+                world.SetBlock(p + new BlockPosition(0, 1, 0), key == '+' ? B.DoorleafUpper : B.Air);
             }
             if (Upstairs) BuildLevels(world, origin, variant);
+            if (hearth.HasValue) BuildChimney(world, hearth.Value);
         }
 
         // Fresh worlds only. Verify after the last outdoor addition so a
@@ -215,7 +225,7 @@ namespace Blockiverse.WorldGen
                 if (key == '#' || key == '.') continue;
                 var p = origin + new BlockPosition(X + x, 0, Z + z);
                 Require(p, Fixture(key));
-                if (key == '+') Require(p + new BlockPosition(0, 1, 0), B.DoorleafUpperOpen);
+                if (key == '+') Require(p + new BlockPosition(0, 1, 0), B.DoorleafUpper);
                 if (key == 'P' || key == 'f' || key == 'G') Require(p + new BlockPosition(0, 1, 0), B.Air);
                 if (key == 'G')
                     for (int h = 0; h < 2; h++) Require(p + new BlockPosition(0, h, -1), B.Air);

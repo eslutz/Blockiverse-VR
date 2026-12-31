@@ -181,6 +181,19 @@ namespace Blockiverse.Npc
             {
                 if (task.Action == NpcAction.Watch && !fleeing && !Pastime(a, goal))
                 {
+                    // Stagger short upkeep between shifts, without forging a
+                    // production batch or taking a worker away from a real job.
+                    if (!Wet && now - a.lastMoved >= 30 * SimulationTime.TicksPerSecond &&
+                        (now / SimulationTime.TicksPerSecond + a.id * 13L) % 60 < 7 && !sites.IsPublicEntrance(a.Feet))
+                    {
+                        if (a.kind is K.Pondkeeper or K.Netmender && FindWater(a.Feet, out var pool))
+                        {
+                            a.action = NpcAction.Fish;
+                            a.facing = (byte)Facing(a.Feet, pool, a.facing);
+                        }
+                        else a.action = a.kind is K.Archivist or K.Salvager or K.Porter ? NpcAction.Read : NpcAction.Sweep;
+                        return;
+                    }
                     // Between batches a worker may have neither a partner nor
                     // supplies. Keep the real idle interval distinct from a
                     // lookout or an active, ingredient-backed workshop task.

@@ -119,6 +119,8 @@ namespace Blockiverse.Survival
             registry.RegisterDropAlias(BlockRegistry.DoorleafUpperOpen, ItemId.Doorleaf);
             registry.RegisterDropAlias(BlockRegistry.TrapHatchOpen, ItemId.TrapHatch);
             registry.Register(new ItemDefinition(ItemId.Campfire, "Campfire", ItemKind.Placeable, StationStackSize, BlockRegistry.Campfire));
+            registry.Register(new ItemDefinition(ItemId.Fireplace, "Fireplace", ItemKind.Placeable, StationStackSize, BlockRegistry.Fireplace));
+            registry.Register(new ItemDefinition(ItemId.Chimney, "Chimney", ItemKind.Placeable, BlockStackSize, BlockRegistry.Chimney));
             registry.Register(new ItemDefinition(ItemId.ClayKiln, "Clay Kiln", ItemKind.Placeable, StationStackSize, BlockRegistry.ClayKiln));
             registry.Register(new ItemDefinition(ItemId.BellowsForge, "Bellows Forge", ItemKind.Placeable, StationStackSize, BlockRegistry.BellowsForge));
             registry.Register(new ItemDefinition(ItemId.PrepBoard, "Prep Board", ItemKind.Placeable, StationStackSize, BlockRegistry.PrepBoard));
@@ -205,7 +207,7 @@ namespace Blockiverse.Survival
             registry.RegisterDropAlias(BlockRegistry.GrainStalk_S2, ItemId.GrainBundle);
             registry.RegisterDropAlias(BlockRegistry.GrainStalk_S3, ItemId.GrainBundle);
             registry.RegisterDropAlias(BlockRegistry.GrainStalk_S4, ItemId.GrainBundle);
-            registry.RegisterDropAlias(BlockRegistry.Berrybush,     ItemId.BerryCluster);
+            registry.RegisterDropAlias(BlockRegistry.Berrybush,     ItemId.BerrySeed);
             registry.RegisterDropAlias(BlockRegistry.Berrybush_S1,  ItemId.BerryCluster);
             registry.RegisterDropAlias(BlockRegistry.Berrybush_S2,  ItemId.BerryCluster);
             registry.RegisterDropAlias(BlockRegistry.Berrybush_S3,  ItemId.BerryCluster);
@@ -278,7 +280,7 @@ namespace Blockiverse.Survival
             registry.Register(new ItemDefinition(ItemId.BrineGlaze, "Brine Glaze", ItemKind.Resource, OreStackSize));
             registry.Register(new ItemDefinition(ItemId.Windglass, "Windglass", ItemKind.Resource, OreStackSize));
             registry.Register(new ItemDefinition(ItemId.FrostDye, "Frost Dye", ItemKind.Resource, OreStackSize));
-            registry.Register(new ItemDefinition(ItemId.WaterproofStakeLamp, "Waterproof Stake Lamp", ItemKind.Resource, OreStackSize));
+            registry.Register(new ItemDefinition(ItemId.LanternPost, "Lantern Post", ItemKind.Placeable, BlockStackSize, BlockRegistry.LanternPost));
             registry.Register(new ItemDefinition(ItemId.PlantingPeg, "Planting Peg", ItemKind.Resource, OreStackSize));
             registry.Register(new ItemDefinition(ItemId.SpringStew, "Spring Stew", ItemKind.Consumable, FluidContainerStackSize));
             registry.Register(new ItemDefinition(ItemId.BerryCordial, "Berry Cordial", ItemKind.Consumable, FluidContainerStackSize));

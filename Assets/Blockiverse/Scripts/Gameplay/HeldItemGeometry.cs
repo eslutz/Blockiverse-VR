@@ -34,7 +34,7 @@ namespace Blockiverse.Gameplay
         public static Vector3 LightSocket(Transform model, BlockId id)
         {
             // Match MultiplayerSurvivalSync.TryObserve. The model's up axis
-            // follows grip forward on a torch and world up on a hanging lamp.
+            // follows grip forward on a torch and grip up on a lantern.
             // Recover the grip before applying the pack-independent offset.
             float handle = id == BlockRegistry.Glowwick ? -TorchGripOffset : 7.5f / 16f;
             Vector3 grip = model.TransformPoint(Vector3.up * (BlockWidth * handle));
@@ -91,8 +91,10 @@ namespace Blockiverse.Gameplay
             if (id == "glowwick")
                 return new Grip(Vector3.down * (BlockWidth * TorchGripOffset), default, ToolGripRotation(id), GripScale(BlockRegistry.Glowwick, grove));
             if (id is "lantern" or "everlight_lantern")
+                // Orient the bail across the palm once. Local and remote hand
+                // anchors then carry the entire pose through pitch and roll.
                 return new Grip(Vector3.up * (BlockWidth * 7.5f / 16f), default,
-                    Quaternion.identity, GripScale(BlockRegistry.Lantern, grove));
+                    Quaternion.Euler(0f, 90f, 0f), GripScale(BlockRegistry.Lantern, grove));
 
             ItemRegistry.Default.TryGetByCanonicalId(id, out var item);
             bool block = item != null && UsesBlockGeometry(item);

@@ -12,7 +12,7 @@ namespace Blockiverse.Networking
             if (world == null || !world.Contains(position)) return false;
             var block = world.GetBlock(position);
             return ContainerInventoryStore.IsContainerBlock(block) ||
-                StationProximity.TryGetStationForBlock(block, out _);
+                StationProximity.TryGetActiveStation(world, position, out _);
         }
 
         public UseContext DescribeUse(BlockPosition? target, BlockPosition placement, NpcView? actor = null, bool? leftHand = null)
@@ -43,7 +43,7 @@ namespace Blockiverse.Networking
             c.PathPreview = held.ItemId == ItemId.GravelPath || held.ItemId == ItemId.StonePath ||
                 BlockState.CanSurface(block) && itemRegistry.TryGet(held.ItemId, out var brush) &&
                 brush.ToolClass == HarvestToolKind.Spade;
-            if (block == BlockRegistry.Lantern)
+            if (block == BlockRegistry.Lantern || block == BlockRegistry.Fireplace)
             {
                 c.GroundState = world.GetBlockState(at);
                 // Like flares, fixtures receive authoritative state transitions
@@ -154,7 +154,8 @@ namespace Blockiverse.Networking
                 case UseVerb.Strip:
                     return TrySubmitStripLog(cell, out requestSentToHost, slot);
                 case UseVerb.Refuel:
-                    return TryRefuelLantern(cell, -1, slot, out requestSentToHost);
+                    return TryRefuelLantern(cell, c.Block == BlockRegistry.Fireplace
+                        ? LanternSupplies.PlacedFireplace : LanternSupplies.PlacedLantern, slot, out requestSentToHost);
                 case UseVerb.DirtPath:
                 case UseVerb.GravelPath:
                 case UseVerb.StonePath:
@@ -206,7 +207,7 @@ namespace Blockiverse.Networking
             }
             if (ContainerInventoryStore.IsContainerBlock(block))
                 return SubmitContainerCommand(SurvivalCommandKind.ContainerOpen, targetBlock, -1, default, out requestSentToHost);
-            if (StationProximity.TryGetStationForBlock(block, out CraftingStation type) &&
+            if (StationProximity.TryGetActiveStation(ResolveWorldOrNull(), targetBlock, out CraftingStation type) &&
                 !SmeltingStationModel.IsTimedStation(type))
             {
                 // Browsing instant recipes is local. The host rechecks proximity, inputs

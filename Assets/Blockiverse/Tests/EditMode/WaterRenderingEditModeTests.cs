@@ -167,7 +167,7 @@ namespace Blockiverse.Tests.EditMode
             Color shade = day.SurfaceTint(family, .25f, true);
             Color moon = night.SurfaceTint(family, 1f, true);
             Color wake = day.SurfaceTint(family, 1f, false);
-            Assert.That(sun.a, Is.InRange(.41f, .48f));
+            Assert.That(sun.a, Is.InRange(.5f, .52f));
             Assert.That(wake.a, Is.GreaterThan(sun.a));
             Assert.That(shade.grayscale, Is.LessThan(.5f * sun.grayscale));
             Assert.That(moon.grayscale, Is.InRange(.05f, .5f * sun.grayscale));

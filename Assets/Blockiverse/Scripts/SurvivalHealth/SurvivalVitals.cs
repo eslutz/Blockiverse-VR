@@ -82,7 +82,7 @@ namespace Blockiverse.Survival
 
         // Advances vitals by the given number of ticks. Returns the health damage to apply this
         // step from starvation/dehydration (0 when both are above zero).
-        public int Tick(int ticks, SurvivalDifficultyProfile difficulty, bool acceleratedSleep = false)
+        public int Tick(int ticks, SurvivalDifficultyProfile difficulty, bool acceleratedSleep = false, bool hungerAndThirstEnabled = true)
         {
             if (ticks <= 0)
                 return 0;
@@ -90,6 +90,12 @@ namespace Blockiverse.Survival
             if (!difficulty.IsValid)
                 difficulty = SurvivalDifficultyProfile.Normal;
 
+            if (!hungerAndThirstEnabled)
+            {
+                SuppressNeeds();
+                Stamina = RegenWithAccumulator(Stamina, ref staminaAccumulator, ticks, difficulty.StaminaRegenTicksPerPoint, Max);
+                return 0;
+            }
             int rate = acceleratedSleep ? 1 : 4;
             Hunger = Deplete(Hunger, ref hungerAccumulator, ticks, difficulty.HungerTicksPerPoint, rate, out int starving);
             Thirst = Deplete(Thirst, ref thirstAccumulator, ticks, difficulty.ThirstTicksPerPoint, rate, out int dehydrated);
@@ -98,6 +104,12 @@ namespace Blockiverse.Survival
                        difficulty.StarvationDamagePerInterval)
                  + PeriodicDamage(dehydrated, ref dehydrationAccumulator, difficulty.StarvationDamageIntervalTicks,
                        difficulty.StarvationDamagePerInterval);
+        }
+
+        public void SuppressNeeds()
+        {
+            Hunger = Thirst = Max;
+            hungerAccumulator = thirstAccumulator = starvationAccumulator = dehydrationAccumulator = 0;
         }
 
         public void ConfigureAir(SurvivalDifficultyProfile difficulty)

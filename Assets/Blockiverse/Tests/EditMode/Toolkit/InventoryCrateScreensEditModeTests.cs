@@ -221,7 +221,7 @@ namespace Blockiverse.Tests.EditMode
                 "Choosing a source only previews it.");
             controller.ClickSlot(10);
             Assert.That(inventory.GetSlot(0).ItemId, Is.EqualTo(ItemId.BranchwoodLog));
-            Assert.That(root.Q<Button>("bv-equip-left").enabledSelf, Is.False, "No empty belt slot.");
+            Assert.That(root.Q<Button>("bv-equip").enabledSelf, Is.False, "No empty belt slot.");
             var confirm = root.Q<Button>("bv-confirm-transfer");
             controller.BeginMove();
             controller.ClickSlot(0);
@@ -235,11 +235,11 @@ namespace Blockiverse.Tests.EditMode
                 Is.EqualTo("x1"),
                 "The visible slot must repaint the swapped-in stack.");
             controller.BeginSplit();
-            controller.ClickSlot(1);
-            Assert.That(confirm.enabledSelf, Is.False, "Cannot split into another item.");
-            controller.ClickSlot(43);
-            Assert.That(confirm.text, Is.EqualTo("Split"));
+            Assert.That(confirm.text, Is.EqualTo("Split 1"));
             controller.ConfirmTransfer();
+            controller.ClickSlot(1);
+            Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(2), "Cannot split into another item.");
+            controller.ClickSlot(43);
             Assert.That(inventory.GetSlot(43).Count, Is.EqualTo(1));
             controller.BeginMove();
             controller.ClickSlot(0);
@@ -336,7 +336,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sync.HandSlot(!left), Is.EqualTo(3));
             Assert.That(sync.HandSlot(left), Is.EqualTo(1));
             controller.ClickSlot(3);
-            Assert.That(root.Q<Button>(left ? "bv-equip-right" : "bv-equip-left").enabledSelf, Is.False);
+            Assert.That(root.Q<Button>(left ? "bv-equip-right" : "bv-equip-left"), Is.Null);
             sync.LocalInventory.SetSlot(3, new ItemStack(ItemId.BerryCluster, 1));
             controller.Equip(left);
             Assert.That(sync.HandSlot(left), Is.EqualTo(1), "A stale inspection cannot equip a changed stack");
@@ -348,7 +348,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void EquipPreviewsBothHandsAndPublishesOnePairOnlyOnDone()
+        public void EquipPublishesEachSelectionAndDoneOnlyEndsPicking()
         {
             var sync = CreateSurvivalSync();
             var bag = sync.LocalInventory;
@@ -365,31 +365,22 @@ namespace Blockiverse.Tests.EditMode
             controller.PreviewHand(true, 2);
             controller.PreviewHand(false, 3);
             Assert.That(root.Q<Label>("bv-left-choice").text, Does.Contain("Work Plank"));
-            Assert.That(sync.HandSlot(true), Is.EqualTo(0));
-            Assert.That(sync.HandSlot(false), Is.EqualTo(1));
-            Assert.That(changed, Is.Zero);
-            controller.CancelTransfer();
-            Assert.That(changed, Is.Zero);
-
-            controller.BeginEquip();
-            controller.PreviewHand(true, 2);
+            Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((2, 3)));
+            Assert.That(changed, Is.EqualTo(2));
             controller.ConfirmTransfer();
-            Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((2, 1)));
-            Assert.That(changed, Is.EqualTo(1));
+            Assert.That(changed, Is.EqualTo(2), "Done must not replay a selection.");
             controller.BeginEquip();
             controller.PreviewHand(true, 1);
             controller.PreviewHand(false, 2);
-            controller.ConfirmTransfer();
+            controller.CancelTransfer();
             Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((1, 2)));
-            Assert.That(changed, Is.EqualTo(2));
             Assert.That(sync.TryEquipPair(bag.Revision, 1, 2, 0, 0), Is.False);
             Assert.That(sync.TryEquipPair(bag.Revision, 1, 2, 3, 10), Is.False);
             controller.BeginEquip();
-            controller.PreviewHand(false, 3);
             bag.ClearSlot(3);
+            controller.PreviewHand(false, 3);
             controller.ConfirmTransfer();
             Assert.That((sync.HandSlot(true), sync.HandSlot(false)), Is.EqualTo((1, 2)));
-            Assert.That(changed, Is.EqualTo(2));
         }
 
         [TestCase(1, 0)]
@@ -446,7 +437,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(confirm.text, Is.Empty);
             Assert.That(root.Q<Label>("bv-quantity").text, Is.Empty);
             Assert.That(root.Q("bv-move"), Is.Null, "Whole stacks move by direct drag.");
-            foreach (var name in new[] { "bv-drop", "bv-split", "bv-equip", "bv-equip-left", "bv-equip-right" })
+            foreach (var name in new[] { "bv-drop", "bv-split", "bv-equip" })
                 Assert.That(root.Q<Button>(name).enabledSelf, Is.False, name);
         }
 

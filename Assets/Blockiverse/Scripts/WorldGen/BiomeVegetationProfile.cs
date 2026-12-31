@@ -44,7 +44,7 @@ namespace Blockiverse.WorldGen
     ///
     /// Three separate scatter passes read this, and they are deliberately distinct:
     ///   TreeDensityPercent  — original saves only, one roll per column. New terrain uses BiomeTreePlacement.
-    ///   WildPlants          — sparse feature plants (berrybush, reedgrass…) that feed the
+    ///   WildPlants          — sparse feature plants (berrybush, grain…) that feed the
     ///                         harvest/regrowth loop. One roll per column.
     ///   GroundCover         — the dense decorative layer (§12), sampled per chunk rather than
     ///                         per column, because it is far denser and a per-column roll at these
@@ -100,7 +100,6 @@ namespace Blockiverse.WorldGen
         static readonly BlockId[] Meadowy = { BlockRegistry.MeadowTurf, BlockRegistry.LooseLoam };
         static readonly BlockId[] Dry = { BlockRegistry.DryTurf, BlockRegistry.PaleSand, BlockRegistry.LooseLoam };
         static readonly BlockId[] DampShade = { BlockRegistry.Rootsoil, BlockRegistry.Graystone, BlockRegistry.WhiteLimestone };
-        static readonly BlockId[] Brine = { BlockRegistry.PaleSand, BlockRegistry.RiverSilt, BlockRegistry.Claybed };
         static readonly BlockId[] Cold = { BlockRegistry.SnowcapTurf, BlockRegistry.Graystone, BlockRegistry.WarmGranite };
         static readonly BlockId[] ColdSoil = { BlockRegistry.SnowcapTurf, BlockRegistry.Rootsoil };
         static readonly BlockId[] Exposed = { BlockRegistry.WarmGranite, BlockRegistry.Graystone, BlockRegistry.MeadowTurf };
@@ -133,11 +132,11 @@ namespace Blockiverse.WorldGen
 
             new(TerrainBiome.Wetland, treeDensityPercent: 10, wildPlantDensityPermille: 45,
                 groundCoverChancePermille: 420,
-                wildPlants: new[] { new VegetationPlant(BlockRegistry.Reedgrass, 1) },
+                // Dry wetland fibre. The shoreline pass handles both reed varieties after ponds exist.
+                wildPlants: new[] { new VegetationPlant(BlockRegistry.MeadowTuft, 1, Temperate) },
                 groundCover: new[]
                 {
                     new VegetationPlant(BlockRegistry.MossCarpet, 50, DampShade),
-                    new VegetationPlant(BlockRegistry.SaltReed, 25, Brine),
                     new VegetationPlant(BlockRegistry.MeadowTuft, 25, Temperate),
                 }),
 
@@ -157,7 +156,6 @@ namespace Blockiverse.WorldGen
                 {
                     new VegetationPlant(BlockRegistry.DuneSage, 55, Sandy),
                     new VegetationPlant(BlockRegistry.DrygrassTuft, 30, Dry),
-                    new VegetationPlant(BlockRegistry.SaltReed, 15, Brine),
                 }),
 
             // Tundra previously fell through WildPlantForBiome's default and shipped ZERO wild

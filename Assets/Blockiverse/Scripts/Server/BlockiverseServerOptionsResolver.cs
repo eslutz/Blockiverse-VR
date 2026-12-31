@@ -56,6 +56,10 @@ namespace Blockiverse.Server
 
                 ["world.dir"] = (o, v, p) => o.WorldDirectory = v,
                 ["world.name"] = (o, v, p) => o.WorldName = v,
+                ["world.starting_biome"] = (o, v, p) => { if (TryEnumLike(v, p, "world.starting_biome", new[] { "automatic", "meadow", "pinewild", "wetland", "drybrush", "dunes", "tundra", "highlands" }, out string x)) o.StartingBiome = x; },
+                ["world.starting_time"] = (o, v, p) => { if (TryEnumLike(v, p, "world.starting_time", new[] { "sunrise", "morning", "midday", "sunset", "night" }, out string x)) o.StartingTime = x; },
+                ["world.hunger_and_thirst"] = (o, v, p) => { if (TryBool(v, p, "world.hunger_and_thirst", out bool x)) o.HungerAndThirstEnabled = x; },
+                ["world.story"] = (o, v, p) => { if (TryBool(v, p, "world.story", out bool x)) o.StoryEnabled = x; },
                 ["world.seed"] = (o, v, p) => { if (TryInt(v, p, "world.seed", int.MinValue, int.MaxValue, out int x)) o.WorldSeed = x; },
                 ["world.preset"] = (o, v, p) => { if (TryEnumLike(v, p, "world.preset", WorldPresets, out string x)) o.WorldPreset = x; },
                 ["world.gamemode"] = (o, v, p) => { if (TryEnumLike(v, p, "world.gamemode", GameModes, out string x)) o.GameMode = x; },

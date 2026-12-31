@@ -20,15 +20,14 @@ namespace Blockiverse.UI
         readonly JournalTransferSlots slots = new();
         Label hotbarLabel, needs, itemCount, hint, selectedName;
         VisualElement itemPreview;
-        Button consume, wear, equipLeft, equipRight, close;
+        Button consume, wear, close;
         Button split, drop, less, more, all, cancel, confirm;
         Label amount;
-        enum Edit { None, Move, Split, Drop, Equip, Refuel }
+        enum Edit { None, Move, Split, Carry, Drop, Equip, Refuel }
         Edit editing;
         int quantity, sourceSlot, destination = -1;
         ulong sourceRevision;
         UiBoundAction<(Edit, int, int, int, ulong, int, int)> confirmAction;
-        UiBoundAction<(int, ItemStack, ulong)> equipLeftAction, equipRightAction;
         SurvivalVitalsRuntime vitals;
         BlockiverseItemIconLibrary iconLibrary;
         MultiplayerSurvivalSync survivalSync;
@@ -41,6 +40,7 @@ namespace Blockiverse.UI
         int lastHunger = -1, lastThirst = -1;
         float nextNeedsRefresh, clearStatusAt, guardDeadline;
         uint pendingRequest;
+        bool resumeEquipAfterMove;
         bool guardPending;
         string statusKey;
 
@@ -76,6 +76,7 @@ namespace Blockiverse.UI
             if (survivalSync != sync)
             {
                 pendingRequest = 0;
+                resumeEquipAfterMove = false;
                 swapDestination = -1;
                 guardPending = false;
                 statusKey = null;
@@ -122,7 +123,7 @@ namespace Blockiverse.UI
 
         void OnBeltChanged()
         {
-            if (!IsLiveInventory) return;
+            if (!IsLiveInventory || committingHands) return;
             // Pointing with the other hand changes which Belt slot is held. It is not
             // a choice in Pack, so keep the inspected item and any transfer in progress.
             bool pointerChanged = pointerLeft != survivalSync.FocusIsLeft;
@@ -150,9 +151,9 @@ namespace Blockiverse.UI
 
         public void Refresh()
         {
-            if (hotbarLabel == null || inventory == null) return;
+            if (committingHands || hotbarLabel == null || inventory == null) return;
             if (editing != Edit.None && !ValidSource) ResetTransfer();
-            slots.DrawPack(inventory, itemRegistry, iconLibrary, !Busy, selectedHotbarSlotIndex, backpackSelection, Worn,
+            slots.DrawPack(inventory, itemRegistry, iconLibrary, !Busy, SelectedSlotIndex, -1, Worn,
                 destination);
             SlotNames.Refresh();
             SetTextIfChanged(hotbarLabel, UiText.Get("ui.pack.belt", ("slot", selectedHotbarSlotIndex + 1),
@@ -162,7 +163,7 @@ namespace Blockiverse.UI
         }
 
         string Intent(int slot, ItemStack stack) => UiText.Get(
-            editing is Edit.Move or Edit.Split && slot != sourceSlot ? "ui.pack.destination" : "ui.pack.select");
+            editing is Edit.Move or Edit.Carry && slot != sourceSlot ? "ui.pack.destination" : "ui.pack.select");
 
         string PreviewQuantity(ItemStack stack)
         {
@@ -174,9 +175,11 @@ namespace Blockiverse.UI
             return UiText.Format("ui.common.stack_count", stack.Count);
         }
 
+        ulong inspectedRevision;
         void RefreshDetail()
         {
             if (consume == null || wear == null || itemPreview == null) return;
+            inspectedRevision = inventory.Revision;
             var stack = Selected;
             bool valid = !stack.IsEmpty && itemRegistry.TryGet(stack.ItemId, out _);
             var item = valid ? itemRegistry.Get(stack.ItemId) : null;
@@ -197,17 +200,10 @@ namespace Blockiverse.UI
             wear.style.display = guard > 0 && editing == Edit.None ? DisplayStyle.Flex : DisplayStyle.None;
             wear.text = UiText.Get(worn ? "ui.pack.remove" : "ui.pack.wear");
             wear.SetEnabled(CanAct && guard > 0 && (worn || stack.Durability > 0));
-            var key = (SelectedSlotIndex, stack, inventory.Revision);
-            equipLeftAction?.Bind(key);
-            equipRightAction?.Bind(key);
             bool idle = editing == Edit.None;
             bool choosing = editing == Edit.Equip;
-            bool backpack = inventory != null && SelectedSlotIndex >= inventory.HotbarSlotCount;
-            Apply(equip, idle && !backpack, valid);
-            // Retain direct backpack-to-hand transfer. The pair editor works
-            // on belt references and never moves a stack in order to preview it.
-            Apply(equipLeft, choosing || idle && backpack, valid && (choosing || DestinationForEquip(true) >= 0));
-            Apply(equipRight, choosing || idle && backpack, valid && (choosing || DestinationForEquip(false) >= 0));
+            Apply(equip, idle, valid && (SelectedSlotIndex < inventory.HotbarSlotCount ||
+                DestinationForEquip(true) >= 0 || DestinationForEquip(false) >= 0));
             handChoices.style.display = choosing ? DisplayStyle.Flex : DisplayStyle.None;
             if (choosing)
             {
@@ -228,14 +224,20 @@ namespace Blockiverse.UI
             less.tooltip = UiText.Get("ui.pack.decrease");
             more.tooltip = UiText.Get("ui.pack.increase");
             bool explicitConfirmation = !idle && !(editing == Edit.Move && pointer >= 0);
-            Apply(cancel, explicitConfirmation, true);
+            Apply(cancel, explicitConfirmation && !choosing, true);
             var action = inventory.PreviewMove(SelectedSlotIndex, destination, quantity);
             bool dropping = editing == Edit.Drop;
-            Apply(confirm, explicitConfirmation, choosing ? previewLeft != previousLeft || previewRight != previousRight
-                : dropping || action != InventoryMove.Refused);
+            Apply(confirm, explicitConfirmation && editing != Edit.Carry,
+                choosing || editing == Edit.Split || dropping || action != InventoryMove.Refused);
             confirmAction?.Bind(TransferIdentity);
             confirm.text = string.Empty;
             if (idle) return;
+            if (editing == Edit.Split || editing == Edit.Carry)
+            {
+                confirm.text = $"{UiText.Get("ui.pack.split")} {quantity}";
+                hint.text = UiText.Get(editing == Edit.Carry ? "ui.pack.choose" : "ui.pack.choose_count");
+                return;
+            }
             if (editing == Edit.Refuel)
             {
                 var fuel = Fuels[quantity - 1];
@@ -307,6 +309,11 @@ namespace Blockiverse.UI
 
         void ResetTransfer()
         {
+            if (editing == Edit.Carry)
+            {
+                ghost.style.display = DisplayStyle.None;
+                slots.HighlightMoves(null, -1, 0);
+            }
             if (editing == Edit.Equip) EquipPointers?.SetEquipPointers(false);
             if (pointer >= 0) ignoredClicks |= 1u << pointer;
             ClearPress();
@@ -359,7 +366,17 @@ namespace Blockiverse.UI
                 Refresh();
                 return;
             }
-            if (editing == Edit.Equip) { ApplyEquip(); return; }
+            if (editing == Edit.Equip) { CancelTransfer(); return; }
+            if (editing == Edit.Carry) return;
+            if (editing == Edit.Split)
+            {
+                editing = Edit.Carry;
+                pressedHand = pointerLeft ? Blockiverse.Core.BlockiverseControllerRole.Left : Blockiverse.Core.BlockiverseControllerRole.Right;
+                JournalItemArt.Apply(ghost, JournalItemArt.Resolve(iconLibrary, Selected.ItemId));
+                Refresh();
+                slots.HighlightMoves(inventory, sourceSlot, quantity);
+                return;
+            }
             if (editing == Edit.Refuel)
             {
                 int lamp = sourceSlot, fuel = inventory.FindFirstSlot(Fuels[quantity - 1]);
@@ -386,6 +403,7 @@ namespace Blockiverse.UI
                 (guardPending && Time.unscaledTime >= guardDeadline))
             {
                 pendingRequest = 0;
+                resumeEquipAfterMove = false;
                 swapDestination = -1;
                 guardPending = false;
                 ReportStatus("ui.status.inventory.unconfirmed");
@@ -407,7 +425,7 @@ namespace Blockiverse.UI
         {
             if (needs == null)
                 return;
-            if (vitals == null || !vitals.IsSurvivalModeActive)
+            if (vitals == null || !vitals.IsSurvivalModeActive || !vitals.HungerAndThirstEnabled)
             {
                 needs.text = string.Empty;
                 lastHunger = lastThirst = -1;
@@ -437,9 +455,19 @@ namespace Blockiverse.UI
                 CancelTransfer();
                 return;
             }
+            if (editing == Edit.Carry)
+            {
+                if (!CanAct || inventory.PreviewMove(sourceSlot, slot, quantity) is InventoryMove.Refused or InventoryMove.Swap)
+                    return;
+                int source = sourceSlot, count = quantity;
+                ResetTransfer();
+                swapDestination = slot;
+                ReportAction(survivalSync.TrySubmitMove(source, slot, count, out _));
+                return;
+            }
             if (editing is Edit.Split or Edit.Drop && slot == sourceSlot)
                 Increase();
-            else if (editing is Edit.Move or Edit.Split)
+            else if (editing == Edit.Move)
             {
                 destination = slot;
                 Refresh();
@@ -489,18 +517,10 @@ namespace Blockiverse.UI
                 ReportAction(survivalSync.TrySubmitUseConsumable(out _, SelectedSlotIndex));
         }
 
-        void EquipLeft() => ChooseHand(true);
-        void EquipRight() => ChooseHand(false);
-        void ChooseHand(bool left)
-        {
-            if (editing == Edit.Equip) PreviewHand(left, SelectedSlotIndex);
-            else Equip(left);
-        }
-
         public void Equip(bool left)
         {
-            if (editing != Edit.None || !CanAct || Selected.IsEmpty ||
-                !(left ? equipLeftAction : equipRightAction).Matches((SelectedSlotIndex, Selected, inventory.Revision))) return;
+            if (editing != Edit.None || !CanAct || Selected.IsEmpty) return;
+            if (inspectedRevision != inventory.Revision) return;
             int target = DestinationForEquip(left);
             if (target < 0) return;
             if (target == SelectedSlotIndex) survivalSync.EquipHand(left, target);
@@ -543,10 +563,14 @@ namespace Blockiverse.UI
 
         void ReportAction(SurvivalCommandResult result)
         {
+            bool resume = false;
             pendingRequest = result.PendingHostValidation ? result.RequestId : 0;
             statusKey = null;
             if (pendingRequest == 0)
             {
+                resume = resumeEquipAfterMove && result.Accepted &&
+                    result.CommandKind == SurvivalCommandKind.SwapSlots && swapDestination >= 0;
+                resumeEquipAfterMove = false;
                 if (result.Accepted && result.CommandKind == SurvivalCommandKind.SwapSlots && swapDestination >= 0)
                     FinishSwap();
                 else if (!result.Accepted)
@@ -558,6 +582,7 @@ namespace Blockiverse.UI
                 }
             }
             Refresh();
+            if (resume && AcceptsInput) BeginEquip();
         }
 
         void ReportStatus(string key)
@@ -583,8 +608,6 @@ namespace Blockiverse.UI
             leftChoice = Require<Label>(root, "bv-left-choice", ref found);
             rightChoice = Require<Label>(root, "bv-right-choice", ref found);
             equip = Require<Button>(root, "bv-equip", ref found);
-            equipLeft = Require<Button>(root, "bv-equip-left", ref found);
-            equipRight = Require<Button>(root, "bv-equip-right", ref found);
             split = Require<Button>(root, "bv-split", ref found);
             drop = Require<Button>(root, "bv-drop", ref found);
             less = Require<Button>(root, "bv-less", ref found);
@@ -606,8 +629,6 @@ namespace Blockiverse.UI
             BindDirectInput();
             if (consume != null) consume.clicked += UseSelected;
             if (wear != null) wear.clicked += ToggleGuard;
-            if (equipLeft != null) equipLeftAction = new(equipLeft, EquipLeft);
-            if (equipRight != null) equipRightAction = new(equipRight, EquipRight);
             if (inventory != null) RefreshDetail();
             if (split != null) split.clicked += BeginSplit;
             if (drop != null) drop.clicked += BeginDrop;
@@ -627,9 +648,6 @@ namespace Blockiverse.UI
             slots.Unregister();
             if (consume != null) consume.clicked -= UseSelected;
             if (wear != null) wear.clicked -= ToggleGuard;
-            equipLeftAction?.Unbind();
-            equipRightAction?.Unbind();
-            equipLeftAction = equipRightAction = null;
             if (split != null) split.clicked -= BeginSplit;
             if (drop != null) drop.clicked -= BeginDrop;
             if (less != null) less.clicked -= Decrease;
@@ -656,7 +674,7 @@ namespace Blockiverse.UI
             slots.Detach();
             hotbarLabel = needs = itemCount = hint = selectedName = null;
             itemPreview = null;
-            consume = wear = equipLeft = equipRight = close = null;
+            consume = wear = close = null;
             split = drop = less = more = all = cancel = confirm = null;
             amount = null;
             ResetTransfer();
@@ -679,6 +697,7 @@ namespace Blockiverse.UI
 
         protected override void OnHidden()
         {
+            resumeEquipAfterMove = false;
             ResetTransfer();
             backpackSelection = -1;
             statusKey = null;

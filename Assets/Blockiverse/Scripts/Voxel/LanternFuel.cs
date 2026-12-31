@@ -12,14 +12,21 @@ namespace Blockiverse.Voxel
         public const int Wood = Capacity / 6;
         public const int Coal = Capacity / 2;
         public const int Oil = Capacity;
+        // This flag follows held stacks and placed cells across save and replication.
+        // Fuel values and status percentages always mask it out.
+        public const int DaylightStandby = 1 << 23;
+        const int Flags = LightSources.Generated | DaylightStandby;
+        public static bool Lit(int state) => (state & DaylightStandby) == 0 && !IsEmpty(state);
+        public static int OperatingState(int state, int daylight) =>
+            daylight <= 6 ? state & ~DaylightStandby : daylight >= 8 ? state | DaylightStandby : state;
         public const int StarterState = Capacity - Wood;
 
         public static int FullState(WorldDifficulty difficulty) => 0;
         public static bool IsValid(int state) =>
-            (state & 1) == 0 && (uint)(state & ~LightSources.Generated) <= Capacity;
+            (state & 1) == 0 && (uint)(state & ~Flags) <= Capacity;
 
         public static int PortableState(int state) =>
-            IsValid(state) ? state & ~LightSources.Generated : Capacity;
+            IsValid(state) ? state & ~Flags : Capacity;
 
         public static bool IsEmpty(int state) => PortableState(state) >= Capacity;
         public static bool IsLow(int state) => PortableState(state) >= Capacity * 4 / 5;
@@ -42,7 +49,7 @@ namespace Blockiverse.Voxel
         public static int Burn(int state, int ticks, WorldDifficulty difficulty, int dayTicks)
         {
             long consumed = (long)Math.Max(ticks, 0) * Rate(difficulty, dayTicks);
-            return (state & LightSources.Generated) | (int)Math.Min(Capacity, PortableState(state) + consumed);
+            return (state & Flags) | (int)Math.Min(Capacity, PortableState(state) + consumed);
         }
 
         public static bool TryAdd(int state, int charge, out int next)
@@ -59,18 +66,19 @@ namespace Blockiverse.Voxel
                 return false;
             int state = world.GetBlockState(lamp);
             if (PortableState(state) == 0) return false;
-            world.SetBlock(lamp, BlockRegistry.Lantern, true, state & LightSources.Generated);
+            world.SetBlock(lamp, BlockRegistry.Lantern, true, state & Flags);
             return true;
         }
 
-        public static void Advance(VoxelWorld world, BlockPosition lamp, int ticks)
+        public static void Advance(VoxelWorld world, BlockPosition lamp, int ticks, int daylight = 7)
         {
             int before = world.GetBlockState(lamp);
-            if (IsEmpty(before)) return;
-            int after = Burn(before, ticks, world.Difficulty, world.DayTicks);
+            int after = OperatingState(before, daylight);
+            if (Lit(after)) after = Burn(after, ticks, world.Difficulty, world.DayTicks);
+            if (after == before) return;
             // Only publish meaningful transitions. Sending a mesh rebuild and
             // world delta for every simulation tick would swamp large villages.
-            if (IsLow(before) != IsLow(after) || IsEmpty(after))
+            if (IsLow(before) != IsLow(after) || Lit(before) != Lit(after))
                 world.SetBlock(lamp, BlockRegistry.Lantern, true, after);
             else
                 world.SetBlockState(lamp, after);

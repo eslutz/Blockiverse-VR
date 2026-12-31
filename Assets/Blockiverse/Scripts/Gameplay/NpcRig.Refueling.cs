@@ -33,7 +33,8 @@ namespace Blockiverse.Gameplay
             filler = new Vector3(lamp.X + .5f, lamp.Y + top, lamp.Z + .5f) + axis * LightSources.WallOffset;
             // Keep the oil off the bail across the middle of the cap.
             filler += new Vector3(.032f, 0, next.Feet.Z > lamp.Z ? .048f : -.048f);
-            hanging = support.Y == 1;
+            // Both a ceiling and a post leave limited room above the bail.
+            hanging = support.Y != 0;
             raisedPost = support == default && lamp.Y - next.Feet.Y == 2;
             serviceSpout = top + lamp.Y - next.Feet.Y > 1.48f || support != default;
             // Rebinding a model or refreshing local discovery can repeat the
@@ -105,7 +106,7 @@ namespace Blockiverse.Gameplay
             hand.rotation = wristAim;
             flask.rotation = upright;
             Vector3 outlet = flask.TransformPoint(OilSpout);
-            // Only nine centimetres separate a hanging cap from the ceiling.
+            // Keep the nozzle below the crossarm and clear of the bail.
             var nozzle = filler + Vector3.up * (hanging ? .055f : .14f);
             float extend = serviceSpout ? Ramp(t, .18f, .42f) * (1 - Ramp(t, .74f, .88f)) : 0;
             OilNozzle(outlet, nozzle, extend);

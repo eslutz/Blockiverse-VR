@@ -87,7 +87,7 @@ namespace Blockiverse.Gameplay
             bool highlightTarget = false)
         {
             bool shaped = meshFilter != null && ChunkMeshBuilder.HasShapedPreview(id);
-            if (meshFilter != null && originalMesh != null && ((highlightTarget && !BlockState.IsStair(id)) || !canPlace))
+            if (meshFilter != null && originalMesh != null && (highlightTarget || !canPlace))
             {
                 var mesh = canPlace ? (frameMesh ??= BuildFrame(false)) : (crossedMesh ??= BuildFrame(true));
                 if (meshFilter.sharedMesh != mesh) meshFilter.sharedMesh = mesh;
@@ -117,7 +117,6 @@ namespace Blockiverse.Gameplay
                 propertyBlock ??= new MaterialPropertyBlock();
                 targetRenderer.GetPropertyBlock(propertyBlock);
                 Color color = canPlace ? (highlightTarget ? FrameColor : PlaceableColor) : BlockedColor;
-                if (highlightTarget && BlockState.IsStair(id)) color.a = .2f;
                 propertyBlock.SetColor(BaseColorProperty, color);
                 propertyBlock.SetColor(ColorProperty, color);
                 targetRenderer.SetPropertyBlock(propertyBlock);

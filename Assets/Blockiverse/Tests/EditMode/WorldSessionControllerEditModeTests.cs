@@ -80,6 +80,23 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void FailedSuspendKeepsTheWorldActiveAndLogsTheSaveStepWithoutAPath()
+        {
+            tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-session-controller-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempRoot);
+            string path = Path.Combine(tempRoot, "private-slot.vxlworld");
+            File.WriteAllText(path, "occupied");
+            var controller = CreateSessionController(CreateWorldManager());
+            InvokePrivateMethod(controller, "BindSaveTarget", path, "Airborne");
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(
+                @"^\[Blockiverse\]\[Persistence\] Failed to save world session name=Airborne exception=IOException stage=open hresult=0x[0-9A-F]{8}$"));
+            Assert.That(controller.TrySuspendActiveSessionForMultiplayer(out _), Is.False);
+            Assert.That(controller.HasActiveSession, Is.True);
+            Assert.That(controller.CurrentSavePath, Is.EqualTo(path));
+            Assert.That(File.ReadAllText(path), Is.EqualTo("occupied"));
+        }
+
+        [Test]
         public void ApplicationPauseSavesActiveSinglePlayerSession()
         {
             tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-session-controller-" + System.Guid.NewGuid().ToString("N"));

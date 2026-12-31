@@ -163,6 +163,84 @@ namespace Blockiverse.Tests.PlayMode
         static bool Purple(Color32 a) => a.r > a.g + 25 && a.b > a.g + 25;
         static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b;
 
+        // Measure identical receivers with temporary URP copies. Never edit the
+        // project asset, or let the trial bias or shadow range leak into a build.
+        [UnityTest, Timeout(180000)]
+        public IEnumerator CompareMovingShadowEdgesOnIdenticalReceivers()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null ||
+                Environment.GetEnvironmentVariable("BLOCKIVERSE_SHADOW_PREVIEWS") != "1") yield break;
+            using var view = new TerrainPictures(192, 256);
+            view.AddShadowReference();
+            var sun = view.Directional;
+            var hearth = view.WickkeeperFire();
+            var original = QualitySettings.renderPipeline;
+            var source = GraphicsSettings.currentRenderPipeline;
+            var folder = Path.Combine("TestResults", "Unity", "FloorShadows");
+            Directory.CreateDirectory(folder);
+            using var report = new StreamWriter(Path.Combine(folder, "Motion.csv"));
+            report.WriteLine("setting,receiver,condition,frame,meanDelta,peakDelta,pixelsOver8");
+            foreach (var (label, quality, range, bias) in new[] {
+                ("low", 1, 30f, 1.4f), ("medium", 2, 30f, 1.4f),
+                ("near", 2, 22f, 1.4f), ("bias", 2, 30f, 1f) })
+            {
+                var copy = Object.Instantiate(source);
+                try
+                {
+                    using (var serialized = new SerializedObject(copy))
+                    {
+                        serialized.FindProperty("m_SoftShadowQuality").intValue = quality;
+                        serialized.FindProperty("m_ShadowDistance").floatValue = range;
+                        serialized.FindProperty("m_ShadowDepthBias").floatValue = bias;
+                        serialized.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                    QualitySettings.renderPipeline = copy;
+                    yield return null;
+                    foreach (var (name, eye) in view.Receivers())
+                    {
+                        yield return view.Look(eye, Quaternion.Euler(name == "lodge" ? 57 : name == "reference" ? 83 : 65, 0, 0));
+                        RenderSettings.sun = sun;
+                        sun.shadows = LightShadows.Soft;
+                        foreach (string condition in new[] { "still", "moving", "head", "hearth" })
+                        {
+                            if (condition == "hearth" && name != "lodge") continue;
+                            hearth.enabled = condition == "hearth";
+                            Color32[] previous = null;
+                            for (int i = 0; i <= 8; i++)
+                            {
+                                float time = .16f + (condition is "moving" or "hearth" ? i * .00008f : 0);
+                                sun.transform.rotation = LightingCycleEvaluator.Evaluate(time).PrimaryRotation;
+                                var frame = view.Render(-.034f + (condition == "head" ? i * .003f : 0));
+                                if (i == 0 || i == 8)
+                                    view.Save(Path.Combine(folder, $"{label}-{name}-{condition}-{i}.png"));
+                                if (previous != null)
+                                {
+                                    int sum = 0, peak = 0, over = 0;
+                                    for (int k = 0; k < frame.Length; k++)
+                                    {
+                                        int step = Math.Abs(frame[k].g - previous[k].g);
+                                        sum += step;
+                                        peak = Math.Max(peak, step);
+                                        if (step > 8) over++;
+                                    }
+                                    report.WriteLine(FormattableString.Invariant(
+                                        $"{label},{name},{condition},{i},{(double)sum/frame.Length:F6},{peak},{over}"));
+                                    if (condition == "still") Assert.That(peak, Is.LessThanOrEqualTo(1));
+                                }
+                                previous = frame;
+                            }
+                            yield return null;
+                        }
+                    }
+                }
+                finally
+                {
+                    QualitySettings.renderPipeline = original;
+                    Object.Destroy(copy);
+                }
+            }
+        }
+
         // R32 / R40. Keep every A/B pair inside one rendered frame to hold shader
         // time constant as well as the world clock. No camera or shadow smoothing.
         [UnityTest]
@@ -341,6 +419,7 @@ namespace Blockiverse.Tests.PlayMode
                 pixels = new Texture2D(size, size, TextureFormat.RGB24, false);
                 var light = sun.AddComponent<Light>();
                 light.type = LightType.Directional;
+                BlockiverseLightingRuntime.ApplySunShadowSettings(light);
                 light.shadows = LightShadows.Soft;
                 sun.transform.rotation = Quaternion.Euler(18, 35, 0);
                 Shader.SetGlobalVector("_BlockiverseFreshwater", WorldMediumSample.Daylight.WaterParameters(FluidFamily.Freshwater));
@@ -506,17 +585,19 @@ namespace Blockiverse.Tests.PlayMode
             {
                 Assert.That(preset.Sites.TryFind(WorldSites.Shelter, out var camp));
                 var fire = camp + new BlockPosition(-2, 0, -1);
-                Assert.That(world.GetBlock(fire), Is.EqualTo(BlockRegistry.Campfire));
-                Assert.That(BlockRegistry.Default.TryGet(BlockRegistry.Campfire, out var block));
+                Assert.That(world.GetBlock(fire), Is.EqualTo(BlockRegistry.Fireplace));
+                Assert.That(FireplaceFuel.Lit(world.GetBlockState(fire)), Is.True);
+                Assert.That(BlockRegistry.Default.TryGet(BlockRegistry.Fireplace, out var block));
                 var light = new GameObject("Static hearth").AddComponent<Light>();
                 light.transform.SetParent(root.transform);
-                light.transform.position = GlowwickLightManager.GetLightPosition(fire);
+                light.transform.position = new Vector3(fire.X, fire.Y, fire.Z) +
+                    VoxelLightSampler.EmitterOffset(world, BlockRegistry.Default, fire, block.Id);
                 light.type = LightType.Point;
                 light.shadowNearPlane = .6f;
                 light.shadows = LightShadows.Hard;
                 light.range = GlowwickLightManager.GetLightRange(block.Id);
                 light.intensity = GlowwickLightManager.GetLightIntensity(block.Id);
-                light.color = GlowwickLightManager.LightColorForBlock(BlockRegistry.Campfire);
+                light.color = GlowwickLightManager.LightColorForBlock(block.Id);
                 return light;
             }
 

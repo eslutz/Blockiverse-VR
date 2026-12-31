@@ -39,6 +39,7 @@ namespace Blockiverse.VR
         int previewFrame = -1, releaseFrame = -1;
         RaycastHit preview;
         XRInteractorLineVisual arc;
+        Transform launch;
         LineRenderer guide;
         MaterialPropertyBlock tint;
         bool? allowed;
@@ -130,6 +131,12 @@ namespace Blockiverse.VR
                 previewFrame = releaseFrame = -1;
                 Trace("aim");
             }
+            var aim = teleportRay.rayOriginTransform;
+            if (launch == null) launch = new GameObject("Teleport launch").transform;
+            if (aim == launch) aim = launch.parent;
+            if (aim == null) aim = teleportRay.transform;
+            if (launch.parent != aim) launch.SetParent(aim, false);
+            BlockiverseRayDefaults.AlignTeleportRay(teleportRay, aim, launch);
             if (!held) releaseFrame = Time.frameCount;
             SetTeleportActive(held);
         }
@@ -276,6 +283,12 @@ namespace Blockiverse.VR
 
             if (teleportRay != null && teleportRay.gameObject.activeSelf != showTeleportRay)
                 teleportRay.gameObject.SetActive(showTeleportRay);
+
+            if (!showTeleportRay && launch != null && teleportRay != null && teleportRay.rayOriginTransform == launch)
+            {
+                teleportRay.rayOriginTransform = launch.parent;
+                teleportRay.velocity = BlockiverseRayDefaults.TeleportSpeed;
+            }
 
             if (interactionRay != null && interactionRay.gameObject.activeSelf != showInteractionRay)
                 interactionRay.gameObject.SetActive(showInteractionRay);

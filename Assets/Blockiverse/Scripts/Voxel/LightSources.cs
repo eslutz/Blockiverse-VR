@@ -38,7 +38,6 @@ namespace Blockiverse.Voxel
         public static readonly LightSourceDefinition Ember = new(10, 50, 9);
         public static readonly LightSourceDefinition Lantern = new(12, 55, 12, portable: true, flame: true, height: .32f, min: 10, max: 14);
         public static readonly LightSourceDefinition Fire = new(12, 65, 10, flame: true);
-        public static readonly LightSourceDefinition Stake = new(14, 60, 14, min: 12, max: 16);
         public static readonly LightSourceDefinition Flare = new(15, 95, 15, flame: true);
         public static readonly LightSourceDefinition Lumen = new(18, 80, 20, true, height: .65f, min: 20, max: 24);
         public static readonly LightSourceDefinition Everlight = new(20, 90, 24, true, true, height: .32f);
@@ -49,7 +48,7 @@ namespace Blockiverse.Voxel
             if (id == BlockRegistry.Lantern) return Lantern;
             if (id == BlockRegistry.LumenLamp) return Lumen;
             if (id == BlockRegistry.EverlightLantern) return Everlight;
-            if (id == BlockRegistry.Campfire) return Fire;
+            if (id == BlockRegistry.Campfire || id == BlockRegistry.Fireplace) return Fire;
             if (id == BlockRegistry.SparkFlare) return Flare;
             if (id == BlockRegistry.Emberflow) return Ember;
             if (id == BlockRegistry.EmberflowFlow) return Flow;
@@ -68,7 +67,39 @@ namespace Blockiverse.Voxel
             return def.IsSolid && def.HasGroundCollider && !IsFixture(block) &&
                 !FurnitureGeometry.HasParts(block) && !Furniture.IsDoor(block) &&
                 block != BlockRegistry.PantryJar && block != BlockRegistry.ReedBasket &&
-                block != BlockRegistry.PondBasket && block != BlockRegistry.Campfire;
+                block != BlockRegistry.PondBasket && block != BlockRegistry.Campfire && block != BlockRegistry.Fireplace;
+        }
+
+        // The two halves remain ordinary items. Removing the lamp first preserves
+        // its charge through the same harvest transaction as a loose fixture.
+        public static bool ValidPostEdit(VoxelWorld world, BlockRegistry registry, BlockPosition p, BlockId next, int nextState = 0)
+        {
+            // An empty hook occupies an air cell. Check the unseen half of beds
+            // and doors here so the placement preview and host reject the same edit.
+            if (!ValidPostCell(world, registry, p, next, nextState)) return false;
+            return !Furniture.TryPartner(p, next, out var partner, out var other) ||
+                world.Contains(partner) && ValidPostCell(world, registry, partner, other, BlockState.Default);
+        }
+
+        static bool ValidPostCell(VoxelWorld world, BlockRegistry registry, BlockPosition p, BlockId next, int nextState)
+        {
+            var below = p + new BlockPosition(0, -1, 0);
+            var above = p + new BlockPosition(0, 1, 0);
+            bool hasAbove = world.Contains(above);
+            if (next == BlockRegistry.LanternPost)
+                return hasAbove && world.GetBlock(above) == BlockRegistry.Air &&
+                    world.Contains(below) && CanSupport(registry.Get(world.GetBlock(below))) &&
+                    world.GetBlock(below) != BlockRegistry.LanternPost;
+            if (world.GetBlock(p) == BlockRegistry.LanternPost && hasAbove &&
+                IsFixture(world.GetBlock(above))) return false;
+            if (hasAbove && world.GetBlock(above) == BlockRegistry.LanternPost && !CanSupport(registry.Get(next)))
+                return false;
+            if (!world.Contains(below) || world.GetBlock(below) != BlockRegistry.LanternPost ||
+                next == BlockRegistry.Lantern || next == BlockRegistry.Air) return true;
+            // Creative undo can restore a removed civic beacon, but ordinary
+            // empty hooks only take portable fuel-burning Lanterns.
+            return next == BlockRegistry.LumenLamp && nextState == Generated &&
+                (world.GetBlockState(below) & Generated) != 0;
         }
 
         public static BlockPosition Support(VoxelWorld world, BlockRegistry registry, BlockPosition cell,
@@ -82,6 +113,10 @@ namespace Blockiverse.Voxel
                     ? edit.PreviousBlock : world.GetBlock(test);
                 return CanSupport(registry.Get(block));
             }
+            var below = cell + new BlockPosition(0, -1, 0);
+            if (world.Contains(below) && (beforeEdit is BlockChange prior && prior.Position == below ?
+                prior.PreviousBlock : world.GetBlock(below)) == BlockRegistry.LanternPost)
+                return new BlockPosition(0, -1, 0);
             if (Solid(new BlockPosition(0, -1, 0))) return default;
             foreach (var direction in Walls) if (Solid(direction)) return direction;
             var above = new BlockPosition(0, 1, 0);
@@ -91,6 +126,7 @@ namespace Blockiverse.Voxel
         public static float Bottom(BlockId id, BlockPosition support)
         {
             if (support == default) return 0f;
+            if (support.Y < 0) return id == BlockRegistry.LumenLamp ? .125f : .44f;
             if (support.Y == 1) return id == BlockRegistry.Glowwick ? .25f : 1f - Get(id).Height;
             return id == BlockRegistry.Glowwick ? .25f : id == BlockRegistry.LumenLamp ? .175f : .5f;
         }
@@ -118,7 +154,8 @@ namespace Blockiverse.Voxel
                     // ADR 0013: a ray can pass through a column that is not loaded; it sees nothing.
                     if (!world.Contains(test)) return false;
                     var block = registry.Get(world.GetBlock(test));
-                    if (light ? block.BlocksLight && block.LightTransmission <= 0 : block.HasGroundCollider) return false;
+                    if (light ? block.BlocksLight && block.LightTransmission <= 0 &&
+                        !(block.Id == BlockRegistry.Chimney && world.Openings.Contains(test)) : block.HasGroundCollider) return false;
                 }
                 if ((mask & 1) != 0) { from = from + new BlockPosition( sx, 0, 0); x += 2; }
                 if ((mask & 2) != 0) { from = from + new BlockPosition( 0, sy, 0); y += 2; }

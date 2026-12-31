@@ -20,6 +20,7 @@ namespace Blockiverse.Core
         public readonly bool Tracked, Busy, Working;
         public readonly Pose Grip;
         public readonly Ray Aim;
+        public static System.Func<bool, Vector3?> LocalJoint;
 
         public WristHand(Pose grip, Ray aim, bool busy, bool working)
         {
@@ -140,7 +141,10 @@ namespace Blockiverse.Core
             ButtonVisible = true;
             InFront = false;
             var grip = Summoner == Role.Left ? left.Grip : right.Grip;
-            var position = grip.position - grip.forward * .085f - grip.up * .035f;
+            var joint = WristHand.LocalJoint?.Invoke(Summoner == Role.Left);
+            var wrist = joint.HasValue && (joint.Value - grip.position).sqrMagnitude < .04f
+                ? joint.Value : grip.position - grip.up * .105f - grip.forward * .035f;
+            var position = wrist + (head.position - wrist).normalized * .039f;
             Anchor = new Pose(position, Quaternion.LookRotation(position - head.position, head.up));
             Size = Mathf.Clamp(scale, .85f, 1.35f);
             return false;

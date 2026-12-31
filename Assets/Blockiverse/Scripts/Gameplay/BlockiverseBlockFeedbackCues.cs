@@ -88,6 +88,8 @@ namespace Blockiverse.Gameplay
             ["mend_bench"] = BlockiverseMaterialFamily.Wood,
             ["deep_locker"] = BlockiverseMaterialFamily.Wood,
             ["campfire"] = BlockiverseMaterialFamily.Wood,
+            ["fireplace"] = BlockiverseMaterialFamily.Stone,
+            ["chimney"] = BlockiverseMaterialFamily.Stone,
 
             // Leaf and soft plant matter — rustle, no impact
             ["leafmoss"] = BlockiverseMaterialFamily.Leaf,

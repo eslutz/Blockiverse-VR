@@ -214,6 +214,11 @@ namespace Blockiverse.Gameplay
 
                 default:
                     bool spring = kind == NpcKind.MossbackHare;
+                    // The hare's belly clears the grass by just 37 mm in
+                    // the bind pose. The tall ibex can crouch much farther.
+                    // The remaining ground species already crouch in delta.
+                    if (!moving && (spring || kind == NpcKind.IroncrestIbex))
+                        delta.y -= (spring ? .008f : .028f) * rest;
                     bool lunge = kind is NpcKind.Shadehorn or NpcKind.RimeProwler;
                     bool crawl = kind is NpcKind.SlateRattler or NpcKind.Rootlurker;
                     float bounce = spring ? .128f * Mathf.Max(0, stride) : .016f * Mathf.Abs(stride);

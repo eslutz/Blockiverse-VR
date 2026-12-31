@@ -17,6 +17,146 @@ namespace Blockiverse.Tests.EditMode
     public sealed class WorldSaveEditModeTests
     {
         [Test]
+        public void CreationRulesAndFirstJoinReceiptsSurviveEvenWithoutInventories()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var options = new WorldCreationOptions(StartingBiome.Highlands, StartingTime.Sunset,
+                    hungerAndThirstEnabled: false, storyEnabled: false);
+                var world = WorldSaveGeneration.GenerateNewWorld(WorldPresetIds.SurvivalTerrain, 6401, 192, 192, options).World;
+                var bag = new Inventory();
+                bag.SetSlot(0, new ItemStack(ItemId.Graystone, 3));
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, bag, "local_player"));
+                Assert.That(bag.GetSlot(0).Count, Is.EqualTo(3));
+                Assert.That(bag.GetSlot(1), Is.EqualTo(ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade)));
+                Assert.That(bag.GetSlot(2), Is.EqualTo(new ItemStack(ItemId.Glowwick, 1)));
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, new Inventory(), "guest"));
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, new Inventory(), "guest"), Is.False);
+                service.Save(path, "Rules", world, gameMode: "survival", worldPreset: WorldPresetIds.SurvivalTerrain);
+                var loaded = service.Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                Assert.That(loaded.Data.CreationOptions.Packed, Is.EqualTo(world.CreationOptions.Packed));
+                Assert.That(loaded.Data.StarterRecipients, Is.EquivalentTo(new[] { "local_player", "guest" }));
+                var restored = WorldSaveGeneration.Regenerate(loaded.Data).World;
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(restored, new Inventory(), "guest"), Is.False);
+                Assert.That(MultiplayerSurvivalSync.GrantStarterKit(restored, new Inventory(), "late"));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
+        public void LanternPostFacingAndDormantFuelSurviveReload()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var world = CreateDefaultWorld();
+                var service = new WorldSaveService();
+                var post = new BlockPosition(5, world.Bounds.Height - 6, 6);
+                var lamp = post + new BlockPosition(0, 1, 0);
+                world.SetBlock(post + new BlockPosition(0, -1, 0), BlockRegistry.WorkPlank);
+                world.SetBlock(post, BlockRegistry.LanternPost, true, 6);
+                world.SetBlock(lamp, BlockRegistry.Lantern, true, LanternFuel.StarterState);
+                LanternFuel.Advance(world, lamp, 300, 8);
+                service.Save(path, "Lanterns", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = CreateDefaultWorld();
+                var save = service.Load(path);
+                Assert.That(save.Success, Is.True, save.Error);
+                save.ApplyTo(loaded);
+                Assert.That(loaded.GetBlock(post), Is.EqualTo(BlockRegistry.LanternPost));
+                Assert.That(loaded.GetBlockState(post), Is.EqualTo(6));
+                Assert.That(loaded.GetBlock(lamp), Is.EqualTo(BlockRegistry.Lantern));
+                Assert.That(loaded.GetBlockState(lamp), Is.EqualTo(LanternFuel.StarterState | LanternFuel.DaylightStandby));
+                LanternFuel.Advance(loaded, lamp, 1, 6);
+                Assert.That(loaded.GetBlockState(lamp), Is.EqualTo(
+                    LanternFuel.Burn(LanternFuel.StarterState, 1, loaded.Difficulty, loaded.DayTicks)));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
+        public void FireplaceSaveRestoresExactFuelAndDoesNotRelightSpentGeneratedHearths()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                var lit = new BlockPosition(5, world.Bounds.Height - 6, 6);
+                var spent = lit + new BlockPosition(2, 0, 0);
+                var chimney = lit + new BlockPosition(0, 1, 0);
+                world.SetBlock(lit, BlockRegistry.Fireplace, true, FireplaceFuel.FullState);
+                world.SetBlock(chimney, BlockRegistry.Chimney);
+                world.SetBlock(spent, BlockRegistry.Fireplace, false, FireplaceFuel.FullState);
+                FireplaceFuel.Advance(world, lit, 123);
+                FireplaceFuel.Advance(world, spent, int.MaxValue);
+                service.Save(path, "Hearth", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = CreateDefaultWorld();
+                loaded.SetBlock(spent, BlockRegistry.Fireplace, false, FireplaceFuel.FullState);
+                var emitters = new VoxelEmitterIndex(loaded, BlockRegistry.Default);
+                loaded.BlockChanged += edit => emitters.ApplyChange(edit);
+                var save = service.Load(path);
+                Assert.That(save.Success, Is.True, save.Error);
+                save.ApplyTo(loaded);
+                Assert.That(loaded.GetBlockState(lit), Is.EqualTo(world.GetBlockState(lit)));
+                Assert.That(loaded.GetBlock(chimney), Is.EqualTo(BlockRegistry.Chimney));
+                Assert.That(loaded.GetBlockState(spent), Is.EqualTo(FireplaceFuel.EmptyState));
+                Assert.That(emitters.Contains(lit), Is.True);
+                Assert.That(emitters.Contains(spent), Is.False);
+            }
+            finally { DeleteIfExists(path); }
+        }
+
+        [Test]
+        public void BerryGrowthResumesFromTheSavedPartialDay()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                var bush = new BlockPosition(5, world.Bounds.Height - 6, 6);
+                // A naturally generated bush has no block-change record.
+                // Its partial interval state alone must survive the snapshot.
+                world.SetBlock(bush, BlockRegistry.Berrybush_S2, trackChange: false);
+                var farming = new FarmingService();
+                farming.ConfigureDeterministicGrowth(world.Seed);
+                farming.TrackCrop(bush);
+                farming.TickGrowth(world, 0L);
+                const int partialDay = SimulationTime.GrowthPeriodsPerDay - 1;
+                long elapsed = partialDay * world.GrowthIntervalTicks;
+                farming.TickGrowth(world, elapsed);
+                Assert.That(world.GetBlockState(bush), Is.EqualTo(partialDay));
+                service.Save(path, "Berries", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = CreateDefaultWorld();
+                var save = service.Load(path);
+                Assert.That(save.Success);
+                save.ApplyTo(loaded);
+                Assert.That(loaded.GetBlock(bush), Is.EqualTo(BlockRegistry.Berrybush_S2));
+                Assert.That(loaded.GetBlockState(bush), Is.EqualTo(partialDay));
+                var resumed = new FarmingService();
+                resumed.ConfigureDeterministicGrowth(loaded.Seed);
+                resumed.ScanAndTrackCrops(loaded);
+                resumed.TickGrowth(loaded, elapsed);
+                resumed.TickGrowth(loaded, elapsed + loaded.GrowthIntervalTicks);
+                Assert.That(loaded.GetBlock(bush), Is.EqualTo(BlockRegistry.Berrybush_S3));
+                Assert.That(loaded.GetBlockState(bush), Is.Zero);
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
         public void StairFacingAndRemovedMiddlePieceSurviveReload()
         {
             string path = CreateTempSavePath();
@@ -2247,7 +2387,6 @@ namespace Blockiverse.Tests.EditMode
                 },
                 Saplings = new[] { new VxlwSaplingProgress { X = 1, Y = 2, Z = 3, AccumulatedTicks = 600 } },
                 WildRegrowth = new[] { new VxlwWildRegrowthMarker { CanonicalId = "thornbrush", X = 4, Y = 5, Z = 6, RegrowAfterTick = 48000, AttemptsLeft = 3 } },
-                BerrybushRegrowth = new[] { new VxlwBerrybushRegrowth { X = 7, Y = 8, Z = 9, AccumulatedTicks = 24000 } },
                 Stations = new[]
                 {
                     new VxlwStation
@@ -2294,10 +2433,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(data.WildRegrowth[0].CanonicalId, Is.EqualTo("thornbrush"));
                 Assert.That(data.WildRegrowth[0].RegrowAfterTick, Is.EqualTo(48000L));
                 Assert.That(data.WildRegrowth[0].AttemptsLeft, Is.EqualTo(3));
-
-                Assert.That(data.BerrybushRegrowth, Has.Length.EqualTo(1));
-                Assert.That(data.BerrybushRegrowth[0].Z, Is.EqualTo(9));
-                Assert.That(data.BerrybushRegrowth[0].AccumulatedTicks, Is.EqualTo(24000));
 
                 Assert.That(data.Stations, Has.Length.EqualTo(1));
                 Assert.That(data.Stations[0].StationType, Is.EqualTo("ClayKiln"));
@@ -2481,6 +2616,95 @@ namespace Blockiverse.Tests.EditMode
             {
                 DeleteIfExists(path);
             }
+        }
+
+        [TestCase("players", unchecked((int)0x80070005))]
+        [TestCase("manifest.json", unchecked((int)0x80070020))]
+        [TestCase("committed", unchecked((int)0x80070021))]
+        public void TransactionRetriesOnlyTheBusyPublicationRename(string part, int code)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                service.Save(path, "Before", world);
+                string target = part == "committed" ? Path.Combine(path, ".vxl-transaction", part) : Path.Combine(path, part);
+                int attempts = 0, prepared = 0;
+                service.TransactionBoundary = step => { if (step == "prepared") ++prepared; };
+                service.TransactionRename = (source, destination) =>
+                {
+                    if (destination == target && ++attempts < 3) throw new IOException("Busy", code);
+                    if (Directory.Exists(source)) Directory.Move(source, destination);
+                    else File.Move(source, destination);
+                };
+                service.Save(path, "After", world);
+                Assert.That(attempts, Is.EqualTo(3));
+                Assert.That(prepared, Is.EqualTo(1), "Do not restart the transaction.");
+                Assert.That(Directory.Exists(Path.Combine(path, ".vxl-transaction")), Is.False);
+                Assert.That(service.Load(path).Data.WorldName, Is.EqualTo("After"));
+            }
+            finally { DeleteIfExists(path); }
+        }
+
+        [TestCase(unchecked((int)0x80070020), 6)]
+        [TestCase(unchecked((int)0x80070070), 1)] // Disk full
+        public void TransactionFailureIdentifiesTheStepAndRecoversTheWholePreviousSave(int code, int limit)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var world = CreateDefaultWorld();
+                var position = new BlockPosition(2, 2, 2);
+                var service = new WorldSaveService();
+                world.SetBlock(position, BlockRegistry.Glowwick);
+                service.Save(path, "Before", world);
+                world.SetBlock(position, BlockRegistry.LumenLamp);
+                int attempts = 0;
+                service.TransactionRename = (source, target) =>
+                {
+                    if (target == Path.Combine(path, "players"))
+                    {
+                        ++attempts;
+                        throw new IOException("Sensitive location: " + source, code);
+                    }
+                    if (Directory.Exists(source)) Directory.Move(source, target);
+                    else File.Move(source, target);
+                };
+                var error = Assert.Throws<IOException>(() => service.Save(path, "After", world));
+                Assert.That(attempts, Is.EqualTo(limit));
+                Assert.That(error.HResult, Is.EqualTo(code));
+                Assert.That(WorldSaveService.FailureStage(error), Is.EqualTo("publish-players"));
+                var loaded = new WorldSaveService().Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                Assert.That(loaded.Data.WorldName, Is.EqualTo("Before"));
+                Assert.That(loaded.Data.ChangedBlocks.Single().CanonicalId, Is.EqualTo("glowwick"));
+                Assert.That(Directory.Exists(Path.Combine(path, ".vxl-transaction")), Is.False);
+            }
+            finally { DeleteIfExists(path); }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TransactionNeverRetriesAChangedRenameTargetOrMissingSource(bool occupiedTarget)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                int attempts = 0;
+                service.TransactionRename = (source, target) =>
+                {
+                    ++attempts;
+                    if (occupiedTarget) Directory.CreateDirectory(target);
+                    else File.Delete(source);
+                    throw new IOException("Busy", unchecked((int)0x80070020));
+                };
+                var error = Assert.Throws<IOException>(() => service.Save(path, "New", CreateDefaultWorld()));
+                Assert.That(attempts, Is.EqualTo(1));
+                Assert.That(WorldSaveService.FailureStage(error), Is.EqualTo("prepare"));
+            }
+            finally { DeleteIfExists(path); }
         }
 
         [TestCase("create root")]

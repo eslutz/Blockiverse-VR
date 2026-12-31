@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.UI;
+using Blockiverse.Voxel;
 using Blockiverse.UI.Toolkit;
 using NUnit.Framework;
 using UnityEditor;
@@ -160,6 +161,31 @@ namespace Blockiverse.Tests.EditMode
             controller.CycleSelector(3, forward: true);
             Assert.That(controller.Config.TextureSet, Is.EqualTo("enhanced"));
             Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Enhanced"));
+        }
+
+        [Test]
+        public void AdvancedCreationSelectorsChangeOnlyTheirWorldRules()
+        {
+            var controller = CreateAttachedController(out VisualElement root);
+            controller.ResetForNewWorld();
+            var config = controller.Config;
+            ulong seed = config.Seed;
+            Assert.That(config.Options.Packed, Is.Zero);
+            controller.CycleSelector(4, true);
+            controller.CycleSelector(5, true);
+            controller.CycleSelector(6, true);
+            controller.CycleSelector(7, true);
+            Assert.That(config.Options.Biome, Is.EqualTo(StartingBiome.Meadow));
+            Assert.That(config.Options.Time, Is.EqualTo(StartingTime.Midday));
+            controller.CycleSelector(5, false);
+            controller.CycleSelector(5, false);
+            Assert.That(config.Options.Time, Is.EqualTo(StartingTime.Sunrise));
+            Assert.That(config.Options.HungerAndThirstEnabled, Is.False);
+            Assert.That(config.Options.StoryEnabled, Is.False);
+            Assert.That(config.Seed, Is.EqualTo(seed));
+            Assert.That(config.Difficulty, Is.EqualTo("normal"));
+            controller.ResetForNewWorld();
+            Assert.That(controller.Config.Options.Packed, Is.Zero);
         }
 
         [Test]

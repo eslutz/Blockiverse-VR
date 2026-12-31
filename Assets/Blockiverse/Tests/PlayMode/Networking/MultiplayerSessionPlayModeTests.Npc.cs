@@ -138,7 +138,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(client.VisibleNpcs.Count, Is.EqualTo(2), "Guest did not receive nearby people.");
                 Assert.That(client.VisibleNpcs.Single(a => a.Id == 1).Kind, Is.EqualTo(NpcKind.Nell));
                 var bag = server.GetInventory(id);
-                bag.SetSlot(0, new ItemStack(ItemId.ResinKnot, 1));
+                int torchesBeforeTrade = bag.CountOf(ItemId.Glowwick);
+                Assert.That(torchesBeforeTrade, Is.EqualTo(1));
+                Assert.That(bag.GetSlot(2).IsEmpty, Is.True);
+                bag.SetSlot(2, new ItemStack(ItemId.ResinKnot, 1));
                 var answers = new List<NpcResult>();
                 client.NpcFeedback += answers.Add;
                 Assert.That(client.TryInteractNpc(2, NpcRequest.Trade), Is.True);
@@ -156,9 +159,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(server.Journal == null || !server.Journal.Feelings(NpcKind.Nell).met, Is.True);
                 Assert.That(client.TryInteractNpc(1, NpcRequest.Trade), Is.True);
                 yield return WaitFor(() => answers.Count == 3 &&
-                    client.LocalInventory.CountOf(ItemId.Glowwick) == 3, "Missing trade receipt or inventory.");
+                    client.LocalInventory.CountOf(ItemId.Glowwick) == torchesBeforeTrade + 3, "Missing trade receipt or inventory.");
                 Assert.That(answers[2].Accepted, Is.True);
-                Assert.That(bag.CountOf(ItemId.Glowwick), Is.EqualTo(3));
+                Assert.That(bag.CountOf(ItemId.Glowwick), Is.EqualTo(torchesBeforeTrade + 3));
                 Assert.That(bag.CountOf(ItemId.ResinKnot), Is.Zero);
                 Assert.That(server.ExportPopulation().players.Count(p => p.Feelings(NpcKind.Nell).met), Is.EqualTo(1));
                 Assert.That(client.ExportPopulation(), Is.Null);
@@ -191,8 +194,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(server.ExportPopulation().players.Any(p => p.stayingAtInn), Is.False);
                 Assert.That(client.Journal.Done(NpcQuest.Windows), Is.True);
 
-                // Walk beyond spawn protection holding a wick from the trade.
-                // Reloading the same encounter without it must play out differently.
+                // Traded torches stack with the starter torch. Explicitly equip that stack
+                // before walking beyond spawn protection, then repeat with the spade.
+                int wickSlot = client.LocalInventory.FindFirstSlot(ItemId.Glowwick);
+                Assert.That(wickSlot, Is.InRange(0, client.LocalInventory.HotbarSlotCount - 1));
+                client.EquipHand(false, wickSlot);
+                yield return WaitFor(() => bag.RightSlot == wickSlot && bag.GetSlot(wickSlot).ItemId == ItemId.Glowwick,
+                    "Host did not see the guest equip the traded glowwicks.");
                 source.transform.position = new Vector3(24, 4, 24);
                 yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out var remote) &&
                     IsClose(remote, eye.position), "Host did not see the walk out of camp.");
@@ -218,7 +226,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                         (a.Action == NpcAction.Recoil || a.Action == NpcAction.Retreat));
                 }, "A remote player's held glowwick did not drive off the Veilpaw.");
                 Assert.That(damage, Is.Zero);
-                Assert.That(bag.Remove(ItemId.Glowwick, 3), Is.True);
+                int spadeSlot = client.LocalInventory.FindFirstSlot(ItemId.ReedwoodSpade);
+                Assert.That(spadeSlot, Is.InRange(0, client.LocalInventory.HotbarSlotCount - 1));
+                client.EquipHand(false, spadeSlot);
+                yield return WaitFor(() => bag.RightSlot == spadeSlot && bag.LeftSlot == -1,
+                    "Host did not see the guest put away the glowwicks.");
+                Assert.That(bag.CountOf(ItemId.Glowwick), Is.EqualTo(torchesBeforeTrade + 3));
                 server.RestorePopulation(dusk);
                 yield return WaitFor(() =>
                 {

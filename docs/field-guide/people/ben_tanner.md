@@ -24,7 +24,7 @@ Barters net floats and shows where to mark an exit before entering deep water.
 
 Mark the dry exit at Glassway dock with one stout pole. Place lights at three points along the bank.
 
-**Reward** · Three waterproof stake lamps
+**Reward** · Three fueled Lanterns
 
 ## Connections
 

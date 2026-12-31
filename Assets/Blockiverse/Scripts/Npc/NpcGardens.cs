@@ -12,7 +12,6 @@ namespace Blockiverse.Npc
     public sealed partial class NpcSimulation
     {
         readonly Dictionary<BlockPosition, GardenPlot> beds = new();
-        readonly HashSet<BlockPosition> stakes = new();
         readonly List<BlockPosition> uprooted = new();
         long nextBedTick;
         public IReadOnlyCollection<GardenPlot> Gardens => beds.Values;
@@ -31,31 +30,9 @@ namespace Blockiverse.Npc
         void Insert(GardenPlot bed)
         {
             beds.Add(bed.Floor, bed);
-            if (bed.kind != K.WaterproofStakeLamp) return;
-            stakes.Add(Up(bed.Floor));
-            lightCache.Clear();
         }
 
-        void RemoveBed(BlockPosition floor)
-        {
-            if (beds.Remove(floor, out var bed) && bed.kind == K.WaterproofStakeLamp)
-            {
-                stakes.Remove(Up(floor));
-                lightCache.Clear();
-            }
-        }
-
-        int StakeLight(BlockPosition cell, int light)
-        {
-            foreach (BlockPosition source in stakes)
-            {
-                int d = Distance2(source, cell);
-                if (d >= LightSources.Stake.Radius * LightSources.Stake.Radius) continue;
-                int value = LightSources.Stake.Gameplay((float)Math.Sqrt(d));
-                if (value > light && nav.Clear(source, cell, true)) light = value;
-            }
-            return light;
-        }
+        void RemoveBed(BlockPosition floor) => beds.Remove(floor);
 
         bool RoomForFruit(BlockPosition p)
         {

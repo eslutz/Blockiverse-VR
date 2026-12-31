@@ -10,7 +10,23 @@ namespace Blockiverse.VR
 {
     [DisallowMultipleComponent]
     public sealed class BlockiverseGroundItemPresenter : MonoBehaviour
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+        , IReviewGroundItemPresentation
+#endif
     {
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+        public IReadOnlyList<GroundItemView> ReviewDrops { get; set; }
+        public int AwakeDropBodies
+        {
+            get
+            {
+                int count = 0;
+                foreach (var view in active.Values)
+                    if (view.AwakeBody) ++count;
+                return count;
+            }
+        }
+#endif
         // No colliders, physics bodies, per-item Updates, or UI canvases in the voxel ray mask.
         const int MaxVisible = 24;
         const float DrawDistance = 10f;
@@ -71,6 +87,9 @@ namespace Blockiverse.VR
 
         public void ShowNearby(IReadOnlyList<GroundItemView> items, Transform head, long target, long other = 0)
         {
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+            if (ReviewDrops != null) items = ReviewDrops;
+#endif
             if (!isActiveAndEnabled || items == null || head == null ||
                 !BlockiverseRuntimeState.WorldRunning || (icons == null && !TryGetComponent(out icons)))
             {
@@ -131,8 +150,8 @@ namespace Blockiverse.VR
             initialized = true;
         }
 
-        // Host snapshots carry resting points. Reconstruct the short deflection
-        // at spawn only, without running a competing simulation on each client.
+        // Host snapshots carry resting points. Find the likely support
+        // for the visual impact only. Physics can never move the pickup target.
         static GroundItemView Contact(IReadOnlyList<GroundItemView> items, GroundItemView drop)
         {
             var end = drop.Position;
@@ -165,32 +184,6 @@ namespace Blockiverse.VR
             return nearest;
         }
 
-        // At impact the cube touches the previous top face. Pivot to the
-        // adjacent face with the contact edge on that plane, then free-fall
-        // after clearing the support. The host's point stays authoritative.
-        public static Vector3 Tumble(Vector3 start, Vector3 end, float support, bool cube, float t, out float turn)
-        {
-            const float impact = .38f, clear = .72f;
-            float roll = Mathf.InverseLerp(impact, clear, t);
-            turn = cube ? 90f * (roll - 1f) : 34f * Mathf.Sin(Mathf.PI * roll);
-            if (t < impact)
-            {
-                float fall = t / impact;
-                return start + Vector3.up * ((end.y + support - start.y) * fall * fall);
-            }
-            if (t >= clear)
-            {
-                float fall = Mathf.InverseLerp(clear, 1f, t);
-                return end + Vector3.up * (support * (1f - fall * fall));
-            }
-            float angle = Mathf.Abs(turn) * Mathf.Deg2Rad;
-            float rise = cube ? GroundItemStore.CenterHeight * (Mathf.Sin(angle) + Mathf.Cos(angle) - 1f) :
-                GroundItemStore.Clearance * .5f * Mathf.Sin(angle);
-            Vector3 center = Vector3.Lerp(start, end, roll);
-            center.y = end.y + support + rise;
-            return center;
-        }
-
         // Drop roots are stable in world space. The shared catalog owns meshes
         // and materials. Only dedicated tool prefabs need an Addressables lease.
         sealed class Model
@@ -203,12 +196,12 @@ namespace Blockiverse.VR
             string id;
             Renderer surface;
             bool marked;
-            Vector3 start, end;
-            float began, duration;
+            Vector3 end;
             Quaternion restingRotation;
-            Vector3 rollAxis;
-            bool deflected, cube, groveLight;
-            float supportHeight;
+            bool groveLight;
+            Rigidbody body;
+            float deadline;
+            bool falling;
 
             public void Bind(string item, BlockiverseItemIconLibrary catalog, Transform parent = null)
             {
@@ -274,89 +267,93 @@ namespace Blockiverse.VR
                         properties ??= new MaterialPropertyBlock());
             }
 
-            public Vector3 DisplayPosition
+#if UNITY_EDITOR || (UNITY_ANDROID && DEBUG && BLOCKIVERSE_REVIEW_ROUTE)
+            public bool AwakeBody => falling && body != null && !body.isKinematic && !body.IsSleeping();
+#endif
+            public Vector3 DisplayPosition => falling && body != null ? Root.position : end;
+
+            // Keep simulation proxies out of the interaction, player and teleport masks.
+            // There is at most one per pooled visible drop. Collected flights never bind one.
+            void EnsureProxy()
             {
-                get
+                if (body != null)
                 {
-                    if (duration <= 0) return end;
-                    float t = Mathf.Clamp01((Time.unscaledTime - began) / duration);
-                    if (!deflected) return Vector3.LerpUnclamped(start, end, t * t);
-                    return Tumble(start, end, supportHeight, cube, t, out _);
+                    body.gameObject.SetActive(true);
+                    return;
                 }
+                var proxy = new GameObject("Drop contact") { layer = 2 };
+                var shape = proxy.AddComponent<BoxCollider>();
+                shape.size = Vector3.one * (2 * GroundItemStore.CenterHeight);
+                shape.contactOffset = .002f;
+                shape.excludeLayers = ~(BlockiverseProject.VoxelGroundLayerMask | Physics.IgnoreRaycastLayer);
+                body = proxy.AddComponent<Rigidbody>();
+                body.isKinematic = true;
+                body.angularDamping = 1.5f;
+                body.sleepThreshold = .02f;
+            }
+
+            void Rest()
+            {
+                if (!body.isKinematic)
+                {
+                    body.linearVelocity = body.angularVelocity = Vector3.zero;
+                    body.Sleep();
+                    body.isKinematic = true;
+                }
+                body.position = end;
+                body.rotation = restingRotation;
+                Root.SetPositionAndRotation(end, restingRotation);
+                falling = false;
             }
 
             public void Place(GroundItemView item, bool existing, bool spawned, IReadOnlyList<GroundItemView> items)
             {
                 if (!existing || item.Position != end)
                 {
-                    var previous = existing ? DisplayPosition : item.Position;
+                    Vector3 start = existing ? DisplayPosition : item.Position;
                     end = item.Position;
-                    start = end;
-                    // Spawn and loss of support both finish at the host point.
-                    // Streamed or restored stacks appear already settled.
-                    deflected = false;
-                    if (existing && previous.y > end.y)
-                    {
-                        start = previous;
-                        if (previous.y > end.y + GroundItemStore.LayerHeight)
-                        {
-                            for (int i = 0; i < items.Count; i++)
-                            {
-                                var below = items[i];
-                                if (below.Id == item.Id || Mathf.Abs(below.Position.y - end.y) > .001f) continue;
-                                Vector3 delta = previous - below.Position;
-                                if (delta.x * delta.x + delta.z * delta.z >= GroundItemStore.Clearance * GroundItemStore.Clearance)
-                                    continue;
-                                deflected = true;
-                                supportHeight = BlockiverseItemIconLibrary.IsHeldBlock(below.ItemId) ?
-                                    2f * GroundItemStore.CenterHeight : GroundItemStore.LayerHeight;
-                                break;
-                            }
-                        }
-                    }
-                    else if (spawned && !Physics.Raycast(end, Vector3.up, .5f,
+                    restingRotation = Quaternion.Euler(0, 90 * (item.Id % 4), 0);
+                    EnsureProxy();
+                    if (spawned && !Physics.Raycast(end, Vector3.up, .5f,
                         BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore))
                     {
                         var contact = Contact(items, item);
-                        start = contact.Position + Vector3.up * .4f;
-                        deflected = contact.Id != item.Id;
-                        supportHeight = BlockiverseItemIconLibrary.IsHeldBlock(contact.ItemId) ?
-                            2f * GroundItemStore.CenterHeight : GroundItemStore.LayerHeight;
+                        Vector3 toward = (end - contact.Position).normalized;
+                        start = contact.Position + Vector3.up * .4f + toward * .10f;
                     }
-                    restingRotation = Quaternion.Euler(0, (item.Id * 137L) % 360, 0);
-                    if (deflected)
+                    float drop = start.y - end.y;
+                    if (drop <= .01f || !Application.isPlaying)
                     {
-                        cube = BlockiverseItemIconLibrary.IsHeldBlock(item.ItemId);
-                        rollAxis = Vector3.Cross(Vector3.up, end - start).normalized;
-                        if (cube)
-                        {
-                            Vector3 axis = Quaternion.Inverse(restingRotation) * rollAxis;
-                            rollAxis = restingRotation * (Mathf.Abs(axis.x) > Mathf.Abs(axis.z) ?
-                                Vector3.right * Mathf.Sign(axis.x) : Vector3.forward * Mathf.Sign(axis.z));
-                        }
+                        Rest();
+                        return;
                     }
-                    began = Time.unscaledTime;
-                    duration = deflected ? .41f : Mathf.Min(.42f, Mathf.Sqrt((start.y - end.y) / 8f));
-                    Root.rotation = restingRotation;
+                    body.position = start;
+                    body.rotation = restingRotation;
+                    body.isKinematic = false;
+                    body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                    Vector3 drift = Vector3.ProjectOnPlane(end - start, Vector3.up);
+                    float seconds = Mathf.Sqrt(2 * drop / Mathf.Max(.1f, -Physics.gravity.y));
+                    body.linearVelocity = Vector3.ClampMagnitude(drift / (seconds + .15f), .65f);
+                    body.angularVelocity = Vector3.Cross(Vector3.up, drift.normalized) * 1.8f;
+                    body.WakeUp();
+                    deadline = Time.unscaledTime + Mathf.Min(1.8f, seconds + .45f);
+                    falling = true;
                 }
-                Vector3 point;
-                if (deflected)
-                {
-                    float t = Mathf.Clamp01((Time.unscaledTime - began) / duration);
-                    point = Tumble(start, end, supportHeight, cube, t, out float turn);
-                    Root.rotation = Quaternion.AngleAxis(turn, rollAxis) * restingRotation;
-                    if (t >= 1f)
-                    {
-                        deflected = false;
-                        Root.rotation = restingRotation;
-                    }
-                }
-                else point = DisplayPosition;
-                if (!Root.position.Equals(point)) Root.position = point;
+                if (!falling) return;
+                // Bound the transient if a terrain collider hasn't caught up to
+                // a voxel edit. Always resolve back to the replicated contact.
+                float left = deadline - Time.unscaledTime;
+                if (left <= 0 || body.position.y < end.y - .04f) { Rest(); return; }
+                if (body.IsSleeping()) deadline = Mathf.Min(deadline, Time.unscaledTime + .09f);
+                float blend = Mathf.SmoothStep(0, 1, 1 - left / .1f);
+                Root.SetPositionAndRotation(Vector3.Lerp(body.position, end, blend),
+                    Quaternion.Slerp(body.rotation, restingRotation, blend));
             }
 
             public void Hide()
             {
+                if (body != null) body.gameObject.SetActive(false);
+                falling = false;
                 if (Root != null && Root.gameObject.activeSelf) Root.gameObject.SetActive(false);
                 // A pooled root may outlive a world. Release pending loads and
                 // active leases immediately. Catalog meshes remain shared.
@@ -381,6 +378,7 @@ namespace Blockiverse.VR
             public void Dispose()
             {
                 Clear();
+                if (body != null) Destroy(body.gameObject);
                 if (Root != null) Destroy(Root.gameObject);
             }
         }

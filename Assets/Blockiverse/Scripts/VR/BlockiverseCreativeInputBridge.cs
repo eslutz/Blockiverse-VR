@@ -90,7 +90,6 @@ namespace Blockiverse.VR
                 inputRig.TryGetComponent(out equippedPresenter);
                 inputRig.WorldEntered += OnWorldEntered;
                 inputRig.PointerChanged += FocusChanged;
-                inputRig.UseHeldFood = UseHeldFood;
             }
             if (survivalSync != null)
             {
@@ -127,7 +126,6 @@ namespace Blockiverse.VR
             {
                 inputRig.WorldEntered -= OnWorldEntered;
                 inputRig.PointerChanged -= FocusChanged;
-                inputRig.UseHeldFood = null;
             }
             if (survivalSync != null)
             {

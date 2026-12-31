@@ -6,7 +6,7 @@
 **Engine/runtime target:** Unity 6, C#, URP, OpenXR, Meta XR SDK, Netcode for GameObjects, Unity Transport
 **Primary multiplayer scope:** Local LAN co-op and self-hosted dedicated servers; paid hosted worlds later
 
-> **Addendum L · Proposed hybrid freshwater amendment.** The existing wire sizes and protocol 14 describe the baseline. Hybrid water requires coordinated changes to admission, world snapshots, simulation and inventories. Use the same water rules for solo authority, LAN hosts and private dedicated servers.
+> **Addendum L · Proposed hybrid freshwater amendment.** The current wire sizes and protocol 16 describe the baseline. Hybrid water requires coordinated changes to admission, world snapshots, simulation and inventories. Use the same water rules for solo authority, LAN hosts and private dedicated servers.
 
 > **Amendment 2026-08-21 — dedicated server mode.** This ruleset originally described two session
 > modes (host and client) on a LAN. It now also covers a **self-hosted dedicated server**: a headless
@@ -376,7 +376,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 14. Version 14 adds surfaced paths and the new settlement layout. Version 13 added stair facing. Version 12 added two independent belt references, inventory revisions and confirmed seat exits. Retain body height, stateful edits and simulation markers. Reject version 13 and earlier before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 16. Hosts validate packed world creation options before applying a snapshot. Version 14 added surfaced paths and the new settlement layout. Version 13 added stair facing. Version 12 added two independent belt references, inventory revisions and confirmed seat exits. Retain body height, stateful edits and simulation markers. Reject peers with any other protocol before joining. New worlds require save schema 2. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
 | `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
@@ -391,7 +391,7 @@ to report one from.
 
 ### Hybrid admission
 
-When adopting Addendum L, revise the required protocol on client and server together. Include `waterRulesId` and `unitsPerCell` in the validated approval data. Match the [save contract](voxel_save_versioning_schema.md) and shared rules for integer precision, ocean tagging, bore output, transfer order, step budgets and boundary behavior. Reject older protocol layouts or mismatched rules before world transfer, even if both advertise alpha save schema 1. Do not silently fall back to source blocks. Keep normal registry and version checks.
+When adopting Addendum L, revise the required protocol on client and server together. Include `waterRulesId` and `unitsPerCell` in the validated approval data. Match the [save contract](voxel_save_versioning_schema.md) and shared rules for integer precision, ocean tagging, bore output, transfer order, step budgets and boundary behavior. Reject older protocol layouts or mismatched rules before world transfer, even if both advertise the same save schema. Do not silently fall back to source blocks. Keep normal registry and version checks.
 
 ### Handshake validation
 
@@ -475,13 +475,13 @@ Canonical world presets:
 
 ### Host world metadata (wire header)
 
-The baseline fixed 108-byte header includes the world's `spawnPosition`, a `snapshotId`, the
+The fixed 112-byte header includes the world's `spawnPosition`, a `snapshotId`, the
 `batchCount` and a separate `gameMode` (0 Creative, 1 Survival). A preset supplies terrain.
 Only the accepted generation sets the guest's mode, so a cancelled or stale generation
 cannot change permissions. Reject unsupported modes and headers of the wrong length.
 The host captures the effective tick, normalized day phase, scale (zero freezes), weather, time in weather, weather random
 generator state and simulation marker count with the same block sequence. The save
-format remains at schema 1. The protocol 12 environment payload occupies 44 bytes.
+format is schema 2. In protocol 16 a packed 32-bit world options word follows the marker count and precedes the environment. Reject invalid values before changing local state. The protocol 12 environment payload occupies 44 bytes.
 It adds a 32-bit calendar (0 legacy, 1 dawn), a double-precision fractional tick in
 `[0, 1)` and a 32-bit difficulty (0 normal, 1 easy, 2 hard). Reject unknown values.
 Host clock edits send these fields on the next update. Loading a world restores
@@ -790,7 +790,7 @@ quarter turns uphill from +Z. Wooden and cutstone stairs accept 0, 2, 4 or 6.
 Every other item requires zero. The host checks the held slot before applying
 the edit and owns leaf persistence and flare fuel. Creative uses the existing
 expected and requested state fields. A new save keeps stair state in the
-schema 1 per-cell state array. There is no conversion of old stair layouts.
+schema 2 per-cell state array. There is no conversion of old stair layouts.
 
 Protocol 14 uses a separate `SurfacePath` request. Validate the selected
 stack and inventory revision, target, reach, surface exposure and expected
@@ -801,6 +801,14 @@ the changed state even when the ID stays the same. Clients reject worlds made
 with the previous settlement layout. There is no migration.
 
 Survival commands use host-authoritative validation just like block edits.
+
+The host places Survival Fireplaces cold and validates each `Refuel` request
+against the target cell, reach, belt stack and available capacity. Accept
+one Work Plank or one Embercoal per use. The host advances fuel in simulated
+cells and publishes each percentage change through burnout. It also sends an
+update as soon as another plank fits, even if the percentage stays the same.
+Late joiners receive the exact cell state. Each client renders its own smoke
+from nearby fires and openings.
 
 ### Message names
 
@@ -966,7 +974,7 @@ snapshot acknowledges the accepted generation with the resulting slot references
 and inventory.
 
 The private inventory snapshot starts with an opaque 16-byte world identifier.
-This same identifier persists in the optional schema 1 manifest field ProfileScope.
+This same identifier persists in the optional schema 2 manifest field ProfileScope.
 A rename retains it and a duplicate gets a fresh identifier. Only the local profile
 holds pinned output IDs, keyed by player and world. No peer receives another
 player's recipe list.
@@ -1152,7 +1160,7 @@ These are baseline estimates. For hybrid worlds, measure a sustained spill beyon
 | Client mutation request | 128 bytes |
 | Host mutation delta broadcast | 160 bytes |
 | Host rejection/result response | 128 bytes |
-| Late-join snapshot header | 108 bytes |
+| Late-join snapshot header | 112 bytes |
 | Late-join snapshot batch | 16-byte header and up to 4,000 bytes of block or simulation records |
 | Fallback avatar pose | ~50 bytes per player per send (30 Hz), plus tracking byte and 4-byte height on owner submissions |
 | LAN discovery beacon | <512 bytes, once per second while hosting |

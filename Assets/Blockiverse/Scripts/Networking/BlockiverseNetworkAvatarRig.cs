@@ -310,8 +310,11 @@ namespace Blockiverse.Networking
                 ulong revision = survivalSync.EquipmentRevision;
                 ulong generation = survivalSync.SelectionGeneration;
                 bool left = survivalSync.LocalToolHandIsLeft;
-                int slot = survivalSync.HandSlot(left);
-                int other = survivalSync.HandSlot(!left);
+                // All of the host's portable catalog lights follow the acting
+                // hand, even if Survival belt focus was on the opposite hand.
+                bool catalog = IsServer && survivalSync.CurrentMode == PlayerModeState.Creative;
+                int slot = catalog ? survivalSync.SelectedHotbarSlotIndex : survivalSync.HandSlot(left);
+                int other = catalog ? -1 : survivalSync.HandSlot(!left);
                 bool hidden = !survivalSync.LocalToolHandTracked;
                 bool otherHidden = !survivalSync.OtherHandTracked;
                 if (slot != lastSentToolSlot || left != lastSentToolLeft || hidden != lastSentToolHidden ||

@@ -21,7 +21,7 @@ namespace Blockiverse.Tests.EditMode
             var library = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Blockiverse/Prefabs/BlockiverseXRRig.prefab")
                 .GetComponent<BlockiverseItemIconLibrary>();
             var items = ItemRegistry.Default.All.Where(i => !i.Id.IsNone).ToArray();
-            Assert.That(items.Length, Is.EqualTo(243));
+            Assert.That(items.Length, Is.EqualTo(245));
             CollectionAssert.IsSubsetOf(new[] { ItemId.GravelPath, ItemId.StonePath, ItemId.Lantern, ItemId.LanternOil, ItemId.EverlightLantern }, items.Select(item => item.Id));
             foreach (var item in items)
             {
@@ -123,8 +123,8 @@ namespace Blockiverse.Tests.EditMode
         public void GeometrySpritesReproduceFromTheShippingMesher()
         {
             var solids = ItemRegistry.Default.All.Where(BlockInventoryArt.UsesBlockGeometry).Select(item => item.Id).ToArray();
-            Assert.That(solids.Length, Is.EqualTo(56));
-            CollectionAssert.IsSubsetOf(new[] { ItemId.Lantern, ItemId.EverlightLantern }, solids);
+            Assert.That(solids.Length, Is.EqualTo(59));
+            CollectionAssert.IsSubsetOf(new[] { ItemId.Lantern, ItemId.EverlightLantern, ItemId.LanternPost, ItemId.Fireplace, ItemId.Chimney }, solids);
             BlockInventoryArt.Verify();
         }
 

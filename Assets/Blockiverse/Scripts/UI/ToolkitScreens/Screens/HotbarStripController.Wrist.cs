@@ -34,6 +34,31 @@ namespace Blockiverse.UI
         VisualElement popup, vitalsBand;
         Label clock, pin, flight;
         Label phase, weather;
+        Button temperature;
+        bool fahrenheit;
+        int lastTemperature = int.MinValue, lastWarning;
+        const string UnitPreference = "Blockiverse.Fahrenheit";
+        void ToggleUnit()
+        {
+            fahrenheit = !fahrenheit;
+            PlayerPrefs.SetInt(UnitPreference, fahrenheit ? 1 : 0);
+            lastTemperature = int.MinValue;
+            refreshAt = 0;
+        }
+
+        void ShowTemperature(float celsius, bool night, bool exposed)
+        {
+            int value = Mathf.RoundToInt(fahrenheit ? celsius * 1.8f + 32 : celsius);
+            int warning = BlockiverseLocalAtmosphere.ExposureAdvisory(celsius, night, exposed);
+            if (lastTemperature == value && lastWarning == warning) return;
+            lastTemperature = value;
+            lastWarning = warning;
+            string advisory = warning < 0 ? " ↓ " + UiText.Get("ui.wrist.cold") :
+                warning > 0 ? " ↑ " + UiText.Get("ui.wrist.hot") : string.Empty;
+            temperature.text = $"{value}°{(fahrenheit ? "F" : "C")}{advisory}";
+            temperature.EnableInClassList("hb-low", warning != 0);
+        }
+
         WeatherState? lastWeather;
         bool? lastDaylight;
         int lastAirPercent = -1;
@@ -67,6 +92,12 @@ namespace Blockiverse.UI
             flight = Require<Label>(root, "bv-flight", ref found);
             clock = Require<Label>(root, "bv-day-time", ref found);
             phase = Require<Label>(root, "bv-day-phase", ref found);
+            temperature = Require<Button>(root, "bv-temperature", ref found);
+            bool metric = true;
+            try { metric = System.Globalization.RegionInfo.CurrentRegion.IsMetric; }
+            catch (System.ArgumentException) { }
+            fahrenheit = PlayerPrefs.GetInt(UnitPreference, metric ? 0 : 1) != 0;
+            lastTemperature = int.MinValue;
             weather = Require<Label>(root, "bv-local-weather", ref found);
             lastWeather = null;
             lastDaylight = null;
@@ -235,7 +266,8 @@ namespace Blockiverse.UI
             WorldTimeClock time = world != null ? world.WorldTimeClock : null;
             if (time == null || world.World == null)
             {
-                clock.text = phase.text = weather.text = string.Empty;
+                clock.text = phase.text = weather.text = temperature.text = string.Empty;
+                lastTemperature = int.MinValue;
                 lastDaylight = null;
                 lastWeather = null;
                 lastMinute = -1;
@@ -243,9 +275,15 @@ namespace Blockiverse.UI
             }
             var position = CreativeInteractionController.ToBlockPosition(head.position);
             if (world.TryEvaluateEnvironment(position, out var local))
+            {
                 SetConditions(local);
+                ShowTemperature(local.Temperature, !WorldTimeClock.IsDay(time.NormalizedTime),
+                    WeatherExposure.Sample(world.World, position, head.position).IsOpen);
+            }
             else
             {
+                temperature.text = string.Empty;
+                lastTemperature = int.MinValue;
                 weather.text = string.Empty;
                 lastWeather = null;
             }
@@ -267,6 +305,7 @@ namespace Blockiverse.UI
         public void SetReading(long elapsed, float normalized, string location, EnvironmentState local = default)
         {
             SetConditions(local);
+            ShowTemperature(local.Temperature, !WorldTimeClock.IsDay(normalized), true);
             SetDayReading(elapsed / WorldConstants.TicksPerDay + 1, normalized, location);
         }
 
@@ -304,6 +343,12 @@ namespace Blockiverse.UI
 
         void Meter(int index, int current, int maximum)
         {
+            if ((index == 1 || index == 2) && vitals != null && !vitals.HungerAndThirstEnabled)
+            {
+                meters[index].style.display = DisplayStyle.None;
+                readings[index] = -1;
+                return;
+            }
             if (readings[index] == current) return;
             readings[index] = current;
             float level = maximum > 0 ? Mathf.Clamp01((float)current / maximum) : 0;

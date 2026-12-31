@@ -318,10 +318,10 @@ namespace Blockiverse.Tests.PlayMode
             var clock = UnityEngine.Object.FindAnyObjectByType<WorldTimeClock>();
             Assert.That(WorldTimeClock.ClockMinutes(clock.NormalizedTime), Is.EqualTo(12 * 60));
 
-            // 1. A fresh world starts at dawn. Leave it at midnight so a leaked
+            // 1. A fresh world defaults to 09:00. Leave it at midnight so a leaked
             // title offset is also distinguishable from a fresh start on reload.
             yield return Flow_Title_NewWorld_Gameplay();
-            Assert.That(clock.NormalizedTime, Is.EqualTo(WorldTimeClock.DefaultStartNormalizedTime).Within(.005f));
+            Assert.That(WorldTimeClock.ClockMinutes(clock.NormalizedTime), Is.InRange(9 * 60, 9 * 60 + 7));
             string path = session.CurrentSavePath;
             Assert.That(path, Is.Not.Null.And.Not.Empty);
             clock.SetNormalizedTime(.75f);

@@ -6,6 +6,19 @@ namespace Blockiverse.WorldGen
 {
     partial class SettlementBuilding
     {
+        // The lot is graded clear to the sky. Read the roof actually built for
+        // this variant, including the upper storey of the inn. A continuous
+        // masonry flue seals both slabs against weather and water, with the
+        // outlet one full block above the local roof.
+        void BuildChimney(VoxelWorld world, BlockPosition hearth)
+        {
+            int roof = StructureService.FindSurfaceY(world, hearth.X, hearth.Z);
+            if (roof < hearth.Y + (Upstairs ? 7 : 3) || roof + 2 >= world.Bounds.Height)
+                throw Invalid($"no clear chimney outlet at {hearth}");
+            for (int y = hearth.Y + 1; y <= roof + 1; y++)
+                world.SetBlock(new BlockPosition(hearth.X, y, hearth.Z), B.Chimney);
+        }
+
         // Each storey is four blocks high. The inn has two stacked
         // stair flights. A traveler can reach the cellar from the far
         // end of the same staircase, without crossing a sleeping space.
@@ -162,7 +175,8 @@ namespace Blockiverse.WorldGen
                     // Clear old walls under the eave and obsolete awning posts.
                     // Attach to the inner wall, clear of the furniture below and
                     // independent of the roof height. BuildLevels adds the inn lights.
-                    bool lamp = (house && x == 2 || lodge && x == 4) && z == Depth - 2;
+                    bool lamp = (house && x == 2 || lodge && x == 4) && z == Depth - 2 ||
+                        Kind == Structure.Workshop && x == width / 2 && z == (facesPositiveZ ? 1 : Depth - 2);
                     Put(2, lamp ? B.Lantern : B.Air);
                     if (Kind == Structure.Inn) Put(3, B.Air);
                     continue;

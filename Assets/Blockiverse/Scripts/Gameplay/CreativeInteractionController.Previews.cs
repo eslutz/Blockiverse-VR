@@ -80,7 +80,7 @@ namespace Blockiverse.Gameplay
                 preview.transform.localScale = new Vector3(.98f, .012f, .98f);
                 return;
             }
-            var support = BlockState.IsStair(id) ? BlockState.StairDirection(aim.PlacementState) :
+            var support = BlockState.Directional(id) ? BlockState.StairDirection(aim.PlacementState) :
                 valid ? ChunkMeshBuilder.LightSupport(world, registry, cell, id) : default;
             preview.ShowAt(cell, valid, id, support);
         }

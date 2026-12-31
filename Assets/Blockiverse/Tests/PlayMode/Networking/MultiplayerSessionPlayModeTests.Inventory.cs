@@ -146,6 +146,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             var guest = CreateClientSession(host);
             var hostWorld = CreateSurvivalWorldManager("Host storage");
             var guestWorld = CreateSurvivalWorldManager("Guest storage");
+            hostWorld.World.CreationOptions = new WorldCreationOptions(time: StartingTime.Night,
+                hungerAndThirstEnabled: false, storyEnabled: false);
             var target = new BlockPosition(6, 4, 5);
             hostWorld.World.SetBlock(target, BlockRegistry.DeepLocker);
             var server = ConfigureSurvivalSync(host, ConfigureChunkSync(host, hostWorld), hostWorld);
@@ -160,6 +162,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 guest.GetComponent<MultiplayerChunkAuthoritySync>().HasHostGenerationSnapshotForSession,
                 "Storage client did not complete the handshake.");
             ulong id = guest.LocalClientId;
+            Assert.That(guestWorld.World.CreationOptions.Packed, Is.EqualTo(hostWorld.World.CreationOptions.Packed));
             var avatar = GetPlayerObject(guest.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
             var head = CreateTrackingSource("Container tracking", new Vector3(6.5f, 5f, 6.5f), Quaternion.identity);
             try
@@ -227,14 +230,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(() => client.PendingCommandRequestCount == 0 && mirror.GetSlot(last).IsEmpty,
                     "The guest view did not reflect the host withdrawal.");
                 Assert.That(server.GetInventory(id).CountOf(stack.ItemId), Is.Zero);
-                Assert.That(server.LocalInventory.GetSlot(0), Is.EqualTo(stack));
-                Assert.That(server.TrySubmitContainerDeposit(target, 0, stack, out _).Accepted, Is.True);
+                int hostSlot = server.LocalInventory.FindFirstSlot(stack.ItemId);
+                Assert.That(hostSlot, Is.InRange(0, server.LocalInventory.HotbarSlotCount - 1));
+                Assert.That(server.LocalInventory.GetSlot(hostSlot), Is.EqualTo(stack));
+                Assert.That(server.TrySubmitContainerDeposit(target, hostSlot, stack, out _).Accepted, Is.True);
                 yield return WaitFor(() => mirror.GetSlot(0).Equals(stack), "Live deposit did not update the other viewer.");
                 client.TrySubmitContainerWithdraw(target, 0, stack, out _);
                 yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
-                    client.LocalInventory.GetSlot(0).Equals(stack) && mirror.GetSlot(0).IsEmpty,
+                    client.LocalInventory.CountOf(stack.ItemId) == stack.Count && mirror.GetSlot(0).IsEmpty,
                     "The guest could not withdraw a stack with metadata.");
-                client.TrySubmitSwapSlots(0, 43, out _);
+                int guestSlot = client.LocalInventory.FindFirstSlot(stack.ItemId);
+                Assert.That(guestSlot, Is.InRange(0, client.LocalInventory.HotbarSlotCount - 1));
+                Assert.That(client.LocalInventory.GetSlot(guestSlot), Is.EqualTo(stack));
+                client.TrySubmitSwapSlots(guestSlot, 43, out _);
                 yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
                     client.LocalInventory.GetSlot(43).Equals(stack), "The guest could not put the stack in the last backpack slot.");
                 client.TrySubmitContainerDeposit(target, 43, stack, out _);
@@ -322,6 +330,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 var stack = new ItemStack(ItemId.WorkPlank, 1, ItemId.ClayLump);
                 Inventory inventory = server.GetInventory(guestId);
+                Assert.That(inventory.GetSlot(0), Is.EqualTo(ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade)));
+                Assert.That(inventory.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.Glowwick, 1)));
+                // This scenario specifically exercises pickups with two free hands.
+                inventory.ClearSlot(0);
+                inventory.ClearSlot(1);
                 inventory.SetSlot(12, stack);
                 player.LocalInventory.SetSlot(12, new ItemStack(ItemId.Graystone, 7));
                 player.SetSelectedHotbarSlot(3);

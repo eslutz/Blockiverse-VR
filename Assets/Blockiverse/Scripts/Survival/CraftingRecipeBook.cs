@@ -60,6 +60,10 @@ namespace Blockiverse.Survival
                 new ItemStack(ItemId.ClayLump, 6), new ItemStack(ItemId.GlassShard, 2), new ItemStack(ItemId.ResinKnot, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.DeepLocker, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.CutstoneBlock, 4), new ItemStack(ItemId.IronrootBar, 2), new ItemStack(ItemId.FiberCord, 2)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Fireplace, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.CutstoneBlock, 4), new ItemStack(ItemId.Campfire, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Chimney, 2), CraftingStation.BuildTable,
+                new ItemStack(ItemId.CutstoneBlock, 2)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.ClayKiln, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.ClayLump, 12), new ItemStack(ItemId.StoneRubble, 8), new ItemStack(ItemId.Embercoal, 2)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.PrepBoard, 1), CraftingStation.BuildTable,
@@ -176,8 +180,8 @@ namespace Blockiverse.Survival
             // Wetland and hillside harvests. A filled flask returns on consumption, never twice.
             book.Register(new CraftingRecipe(new ItemStack(ItemId.SnowBlock, 1), CraftingStation.None,
                 new ItemStack(ItemId.Snowpack, 4)));
-            book.Register(new CraftingRecipe(new ItemStack(ItemId.WaterproofStakeLamp, 1), CraftingStation.BuildTable,
-                new ItemStack(ItemId.Lantern, 1), new ItemStack(ItemId.ResinKnot, 1), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.LanternPost, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.WorkPlank, 2), new ItemStack(ItemId.FiberCord, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.PlantingPeg, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.WorkPlank, 1), new ItemStack(ItemId.FiberCord, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.SpringStew, 1), CraftingStation.Campfire,

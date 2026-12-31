@@ -301,6 +301,7 @@ namespace Blockiverse.Npc
             {
                 if (light <= NpcCatalog.Dark)
                 {
+                    a.refuge = default;
                     if (a.darkSince < 0) a.darkSince = now;
                     if (now - a.darkSince < NpcCatalog.DarkRecovery)
                     {
@@ -318,11 +319,12 @@ namespace Blockiverse.Npc
                 else
                 {
                     a.darkSince = -1;
+                    if (now >= a.nextMove && a.refuge != default && FollowRefuge(a)) return;
                     if (now >= a.nextMove && !Move(a, a.Home, NpcAction.Retreat, 4, true))
                     {
                         // In full daylight a local search may be entirely bright.
                         // Move toward a known opening rather than oscillating.
-                        if (!TryDistantRefuge(a)) a.action = NpcAction.Cower;
+                        if (now < a.avoidUntil || !TryDistantRefuge(a)) a.action = NpcAction.Cower;
                     }
                     return;
                 }
@@ -501,8 +503,23 @@ namespace Blockiverse.Npc
                 best = d;
                 target = p;
             }
-            if (target == default || !nav.Next(a.Feet, target, out var step, occupied)) return false;
-            return StepTo(a, step, NpcAction.Retreat, 6);
+            a.refuge = target;
+            return target != default && FollowRefuge(a);
+        }
+
+        bool FollowRefuge(NpcActor a)
+        {
+            var target = a.refuge;
+            if (world.Contains(target) && nav.Walkable(target) && LightAt(target) <= NpcCatalog.Dark)
+            {
+                bool found = nav.Next(a.Feet, target, out var step, occupied,
+                    avoidFirst: now < a.avoidUntil ? a.avoidStep : null);
+                sample.LocalSearches++;
+                sample.LocalNodes += nav.Expanded;
+                if (found && StepTo(a, step, NpcAction.Retreat, 6)) return true;
+            }
+            a.refuge = default;
+            return false;
         }
 
         // Acquisition and the full warning use the same territory and sanctuary

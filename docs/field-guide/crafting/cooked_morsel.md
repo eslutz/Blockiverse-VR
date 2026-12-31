@@ -2,9 +2,9 @@
 
 [Field guide](../README.md) / [Recipes](README.md)
 
-**Campfire**
+**Campfire or lit Fireplace**
 
-Cook a portion from your Prep Board or Owen’s provisions over a Campfire.
+Cook a portion from your Prep Board or Owen’s provisions over a Campfire or a lit Fireplace.
 
 <!-- Game registry -->
 
@@ -12,4 +12,4 @@ Cook a portion from your Prep Board or Owen’s provisions over a Campfire.
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Cooked Morsel ×1 | Instant | [Raw Morsel](../raw-materials/raw_morsel.md) ×1 |
+| Campfire or lit Fireplace | Cooked Morsel ×1 | Instant | [Raw Morsel](../raw-materials/raw_morsel.md) ×1 |

@@ -16,7 +16,7 @@ namespace Blockiverse.Tests.PlayMode
     // swapped away from the skybox, and both restored on surfacing. These run on real frame timing
     // because the 0.25 s cross-fade and the clear-flag restore are frame-ordering behaviour that a
     // pure function test cannot reach.
-    public sealed class WaterRenderingPlayModeTests
+    public sealed partial class WaterRenderingPlayModeTests
     {
         const int MaxBlendFrames = 60;
 
@@ -732,6 +732,8 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(view.RippleCount, Is.EqualTo(1), "A real sampled drop must land at the fluid surface.");
                 Assert.That(sampler.particleCount, Is.Zero, "The drop must not splash again on the bed.");
+                var spray = sampler.transform.GetChild(0).GetComponent<ParticleSystem>();
+                Assert.That(spray.particleCount, Is.GreaterThanOrEqualTo(2), "The exposed surface should throw spray.");
                 volume.StopImmediately();
                 Assert.That(view.EmitSurfaceContact(brine, rain: true), Is.True);
                 Assert.That(view.EmitSurfaceContact(EmberflowCellCentre(), rain: true), Is.True);
@@ -1163,7 +1165,10 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(count, Is.InRange(1, system.main.maxParticles));
                     var baseline = new Color32[2][];
                     renderer.enabled = false;
-                    ReadStereoPair(camera, head, null, (eye, rgb, _) => baseline[eye == "Left" ? 0 : 1] = rgb, resolution);
+                    // Save the same-frame water control for the stationary rain
+                    // view. Waves, shelter, light and camera are unchanged.
+                    string controlName = !dive && sample == 0 ? pose + "-NoRings" : null;
+                    ReadStereoPair(camera, head, controlName, (eye, rgb, _) => baseline[eye == "Left" ? 0 : 1] = rgb, resolution);
                     renderer.enabled = true;
                     ReadStereoPair(camera, head, pose, (eye, rgb, _) =>
                     {
@@ -1196,7 +1201,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         static void ReadStereoPair(Camera camera, Vector3 head, string saveName, System.Action<string, Color32[], int> read,
-            int size = 256)
+            int size = 256, string folder = "Water")
         {
             var previous = RenderTexture.active;
             var target = RenderTexture.GetTemporary(size, size, 24);
@@ -1205,7 +1210,7 @@ namespace Blockiverse.Tests.PlayMode
             var stereo = camera.stereoTargetEye;
             try
             {
-                var directory = System.IO.Path.Combine("TestResults", "Unity", "Water");
+                var directory = System.IO.Path.Combine("TestResults", "Unity", folder);
                 if (saveName != null) System.IO.Directory.CreateDirectory(directory);
                 camera.stereoTargetEye = StereoTargetEyeMask.None;
                 camera.targetTexture = target;

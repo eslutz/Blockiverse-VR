@@ -59,7 +59,8 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             var wrist = sheet.Root.Q("bv-wrist");
             var status = wrist.Q("bv-status-band");
             Assert.That(status.pickingMode, Is.EqualTo(PickingMode.Ignore));
-            Assert.That(status.Query<Button>().ToList(), Is.Empty);
+            Assert.That(status.Query<Button>().ToList(), Is.EqualTo(new[] { status.Q<Button>("bv-temperature") }),
+                "The unit selector is the only interactive control in the status band.");
             Assert.That(status.Q("bv-vitals").pickingMode, Is.EqualTo(PickingMode.Ignore));
             Assert.That(status.Q("bv-pin").pickingMode, Is.EqualTo(PickingMode.Ignore));
             var tiles = wrist.Q("bv-tiles");
@@ -92,6 +93,14 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             menu.SetReading(9600, .25f, "meadow", local);
             Assert.That(phase.text, Is.EqualTo("Daytime"));
             Assert.That(weather.text, Is.EqualTo("Light Snow"));
+            var temperature = menu.Root.Q<Button>("bv-temperature");
+            local.Temperature = 30f;
+            menu.SetReading(9600, .25f, "meadow", local);
+            Assert.That(temperature.text, Does.EndWith("Hot"));
+            local.Temperature = -10f;
+            menu.SetReading(9600, .25f, "meadow", local);
+            Assert.That(temperature.text, Does.EndWith("Cold"));
+            local.Temperature = 20f;
             local.Precipitation = PrecipitationKind.Rain;
             menu.SetReading(9600, .25f, "meadow", local);
             Assert.That(phase.text, Is.EqualTo("Daytime"));

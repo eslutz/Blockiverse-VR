@@ -21,12 +21,12 @@ to gather materials. For an open building space with flight, choose
 1. **Collect a log.** Point at a Branchwood trunk and hold Grip. If you like
    to swing, turn on Swing mining in Settings. Step near a loose drop to pick
    it up or point at it and squeeze Grip.
-2. **Make six planks.** Turn your wrist toward you and look at it briefly, or
-   click the turn stick. Choose **Pack → Craft**. Work Planks take one
+2. **Make six planks.** Select the button on a turned wrist or
+   press Menu. Choose **Pack → Craft**. Work Planks take one
    Branchwood Log and need no bench. Pin the recipe to track it on your wrist.
-3. **Equip a stack.** In **Pack → Items**, select a Belt slot. For a stack
-   in your backpack, press it twice to put it on your Belt. If the Belt is
-   full, it swaps with the item you’re holding.
+3. **Equip a stack.** In **Pack → Items**, select a stack, choose
+   **Equip** and use the controller for the hand you want. The item
+   appears in that hand with Pack still open.
 4. **Come back later.** Open Menu and check that your save finishes before
    returning to the title screen. **Continue** reopens your latest world.
    Find Teleport and snap turning in **Settings → Play**.

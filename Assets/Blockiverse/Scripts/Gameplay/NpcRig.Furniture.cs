@@ -146,7 +146,7 @@ namespace Blockiverse.Gameplay
             if (t >= 1) bedTransition = false;
         }
 
-        void PoseReclining(float progress)
+        void PoseReclining(float progress, float time)
         {
             float sit = Mathf.SmoothStep(0, 1, progress / .46f);
             float lie = Mathf.SmoothStep(0, 1, (progress - .46f) / .54f);
@@ -157,11 +157,23 @@ namespace Blockiverse.Gameplay
             RestLeg(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, 3 * sit, bend, tuck * .9f, lie);
             // In the reclined frame local +Z is up. Lift the shoulder girdle
             // toward the pillow so the neck supports the skull without stretching.
-            float spine = Mathf.Max(.25f, BindOffset(Joint.Head).y);
-            float incline = lie * Mathf.Atan2(pillowRise, spine) * Mathf.Rad2Deg;
+            var back = rig.Pivots[(int)Joint.Back];
+            var neck = BindOffset(Joint.Head);
+            // Hair support is measured in mesh space, while the neck
+            // rotation moves the head pivot. Include that authored offset.
+            float rise = pillowRise - HipSupport + NpcRigArt.HeadSupport +
+                rig.Pivots[(int)Joint.Head].z - back.z;
+            float radius = Mathf.Max(.2f, new Vector2(neck.y, neck.z).magnitude);
+            float incline = lie * (Mathf.Asin(Mathf.Clamp(rise / radius, -.9f, .9f)) -
+                Mathf.Atan2(neck.z, neck.y)) * Mathf.Rad2Deg;
+            // Let the chest and its weighted blanket rise together. Keep
+            // the skull still at the pillow as the shoulders move.
+            float breath = .008f * lie * (.5f + .5f * Mathf.Sin(time * 1.39f));
             Rotate(Joint.Back, incline);
+            joints[(int)Joint.Back].localPosition = BindOffset(Joint.Back) + Vector3.forward * breath;
+            joints[(int)Joint.Head].localPosition = neck - Quaternion.Euler(-incline, 0, 0) * Vector3.forward * breath;
             Rotate(Joint.Trim, (rig.Pivots[(int)Joint.Trim].z < 0 ? 3 : -2) * lie);
-            Rotate(Joint.Head, 6 * lie, 6 * lie);
+            Rotate(Joint.Head, -incline, 0, 4 * lie);
             RelaxArm(true, 0, sit);
             RelaxArm(false, 0, sit);
             if (lie > 0)
@@ -254,11 +266,16 @@ namespace Blockiverse.Gameplay
             for (int i = 0; i < grips.Length; i++)
             {
                 var g = grips[i];
-                if (g == null || !g.renderer.enabled || !setDown && g.placed == 0) continue;
+                if (g == null || !g.filter.sharedMesh) continue;
+                bool lantern = rig.Kind == NpcKind.Nell && i == 0;
+                // Only the lantern is left out while sleeping. Keep the
+                // placement transform current on hidden props for waking.
+                g.renderer.enabled = !view.Refueling && (lantern || bedProgress < .89f);
+                if (!setDown && g.placed == 0) continue;
                 if (setDown)
                 {
                     var bounds = g.filter.sharedMesh.bounds;
-                    bool longTool = bounds.size.y > 1.8f * Mathf.Max(bounds.size.x, bounds.size.z);
+                    bool longTool = !lantern && bounds.size.y > 1.8f * Mathf.Max(bounds.size.x, bounds.size.z);
                     g.resting = longTool ? Quaternion.Euler(0, 0, 90) : Quaternion.identity;
                     float support = longTool ? bounds.extents.x : bounds.extents.y;
                     g.ground = surface + new Vector3(longTool ? 0 : i == 0 ? .16f : -.16f, support,

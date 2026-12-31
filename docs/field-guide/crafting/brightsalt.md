@@ -2,7 +2,7 @@
 
 [Field guide](../README.md) / [Recipes](README.md)
 
-**Campfire**
+**Campfire or lit Fireplace**
 
 Cooking and crafting salt, also collected from natural crusts.
 
@@ -12,7 +12,7 @@ Cooking and crafting salt, also collected from natural crusts.
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Brightsalt ×3 | Instant | [Brine Bucket](../harvests/brine_bucket.md) ×1 |
+| Campfire or lit Fireplace | Brightsalt ×3 | Instant | [Brine Bucket](../harvests/brine_bucket.md) ×1 |
 
 Also returns [Empty Bucket](../crafting/empty_bucket.md) ×1.
 

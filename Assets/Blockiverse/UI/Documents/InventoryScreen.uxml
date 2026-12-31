@@ -32,12 +32,6 @@
             <engine:Button name="bv-equip" class="hs-button inv-hand">
                 <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.equip" /></Bindings>
             </engine:Button>
-            <engine:Button name="bv-equip-left" class="hs-button inv-hand">
-                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.left" /></Bindings>
-            </engine:Button>
-            <engine:Button name="bv-equip-right" class="hs-button inv-hand">
-                <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.right" /></Bindings>
-            </engine:Button>
             <engine:Button name="bv-split" class="hs-button inv-action">
                 <Bindings><UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.pack.split" /></Bindings>
             </engine:Button>

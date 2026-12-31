@@ -81,6 +81,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 clock.SetValue(owner, poseTime);
                 clock.SetValue(copy, poseTime);
                 var eye = BindSwingHands(client, origin.transform, out var left, out var right);
+                // Test bare-hand work without replacing the starter spade or torch.
+                const int bareSlot = 2;
+                Assert.That(client.LocalInventory.GetSlot(bareSlot).IsEmpty, Is.True);
+                client.SetSelectedHotbarSlot(bareSlot);
                 yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out var head) &&
                     IsClose(head, eye.position), "Missing tracked guest head.");
                 var progress = new List<(BlockPosition, uint, int, int)>();
@@ -88,8 +92,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 client.SwingProgress += (p, g, earned, total) => progress.Add((p, g, earned, total));
                 client.CommandFeedback += (r, p) => results.Add((r, p));
                 var inventory = server.GetInventory(id);
-                yield return WaitFor(() => inventory.HasHandSelection && inventory.RightSlot == 0 &&
+                yield return WaitFor(() => inventory.HasHandSelection && inventory.RightSlot == bareSlot &&
                     inventory.LeftSlot == -1, "Host did not receive the guest's separate hand bindings.");
+                Assert.That(inventory.GetSlot(bareSlot).IsEmpty, Is.True);
                 int before = server.Diagnostics.ReceivedHarvestRequestCount;
                 IEnumerator Hit(bool useLeft, int earned, double step = .201, uint group = 5)
                 {
@@ -100,7 +105,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     yield return WaitFor(() => progress.Count > count, "Missing swing reply at " + now);
                     Assert.That(progress[count], Is.EqualTo((SwingLog, group, earned, earned == 0 ? 0 : 256)),
                         $"Unexpected work at {now}. Pose age at reply {poseTime() - copy.LastRemotePoseTime:F3}s, " +
-                        $"guest {client.EquippedItem}, host {inventory.GetSlot(0)}, left {useLeft}.");
+                        $"guest {client.EquippedItem}, host {inventory.GetSlot(bareSlot)}, left {useLeft}.");
                 }
 
                 yield return Hit(false, 64);
@@ -134,15 +139,15 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(() => copy.HasFreshRemotePose, "Pose did not resume.");
 
                 // The player's expected equipment must still match the server's stack.
-                inventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+                inventory.SetSlot(bareSlot, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
                 yield return Hit(false, 0);
-                inventory.SetSlot(0, default);
+                inventory.SetSlot(bareSlot, default);
                 // Both slots are empty. A stale request still cannot borrow the other hand.
-                inventory.RestoreHands(0, -1);
+                inventory.RestoreHands(bareSlot, -1);
                 yield return null; // Let the host avatar observe the changed bindings.
                 yield return Hit(false, 0);
                 yield return Hit(true, 0);
-                inventory.RestoreHands(-1, 0);
+                inventory.RestoreHands(-1, bareSlot);
                 yield return null;
                 yield return Hit(false, 64);
                 yield return Hit(true, 64);

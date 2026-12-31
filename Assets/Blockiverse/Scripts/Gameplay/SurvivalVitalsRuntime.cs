@@ -65,6 +65,7 @@ namespace Blockiverse.Gameplay
         SurvivalDifficultyProfile difficulty = SurvivalDifficultyProfile.Normal;
 
         public PlayerVitals Vitals { get; } = new PlayerVitals();
+        public bool HungerAndThirstEnabled => worldManager == null || worldManager.World?.CreationOptions.HungerAndThirstEnabled != false;
         public SurvivalVitals SurvivalVitals { get; } = new SurvivalVitals();
 
         // Core read-model seams (IPlayerVitalsView / ISurvivalVitalsView) so UI binds vitals
@@ -294,7 +295,7 @@ namespace Blockiverse.Gameplay
                 if (SurvivalVitals.AirCapacity != difficulty.AirTicks) SurvivalVitals.ConfigureAir(difficulty);
             }
             int starvationDamage = SurvivalVitals.Tick(ticks, difficulty,
-                worldTimeClock != null && worldTimeClock.AdvancingSleep);
+                worldTimeClock != null && worldTimeClock.AdvancingSleep, HungerAndThirstEnabled);
             if (starvationDamage > 0)
                 Vitals.ApplyDamage(starvationDamage);
 
@@ -618,7 +619,7 @@ namespace Blockiverse.Gameplay
             cachedHeadTransform = camera != null ? camera.transform : null;
         }
 
-        bool WouldBenefitFrom(ItemId item) => ConsumableEffects.WouldBenefit(item, Vitals, SurvivalVitals);
+        bool WouldBenefitFrom(ItemId item) => ConsumableEffects.WouldBenefit(item, Vitals, SurvivalVitals, HungerAndThirstEnabled);
 
         void OnConsumableConsumed(ItemStack consumed)
         {
@@ -717,6 +718,7 @@ namespace Blockiverse.Gameplay
         {
             Vitals.RestoreHealth(state.Health);
             SurvivalVitals.RestoreFrom(state.Hunger, state.Thirst, state.Stamina, state.Progress);
+            if (!HungerAndThirstEnabled) SurvivalVitals.SuppressNeeds();
         }
 
         // Full health/hunger/thirst/stamina without moving the rig.

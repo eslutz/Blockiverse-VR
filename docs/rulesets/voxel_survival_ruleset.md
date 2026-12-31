@@ -254,7 +254,7 @@ Resource nodes are blocks placed during generation. Most require a `Pickaxe`.
 | Brightsalt Crust | `brightsalt_crust` | `brightsalt` | Salt deposit for food preservation and recipes. | 0.5 | Spade / 0 | 2–5 |
 | Shellgrit Bed | `shellgrit_bed` | `shellgrit` | Crushed shell mineral for glass, lime, and fertilizer. | 0.6 | Spade / 0 | 2–4 |
 | Resin Knot | `resin_knot` | `resin_blob` | Sticky tree resin for torches, glue, and bandages. | 0.4 | Knife / 0 | 1–2 |
-| Berrybush | `berrybush` | `berry_cluster` | Early food source. Regrows after 2 game days. | 0.2 | Hand / 0 | 1–3 |
+| Berrybush | `berrybush` | `berry_cluster` | Picking fruit resets the bush to the initial shoot. | 0.2 | Hand / 0 | 1–5 |
 | Grain Stalk | `grain_stalk` | `grain_bundle` | Farm crop used for rations. | 0.2 | Sickle / 0 | 1–2 |
 | Umbralite Node | `umbralite_node` | `raw_umbralite` | Deep ore used to make Deepsteel. | 6.5 | Pickaxe / 5 | 1 |
 | Staropal Geode | `staropal_geode` | `staropal_shard` | Very rare endgame crystal. | 8.0 | Pickaxe / 6 | 1 |
@@ -812,12 +812,14 @@ in the hand-authored spring valley before fixing production values.
 |---|---|---|---:|
 | Handcraft | `handcraft` | Basic recipes available anywhere | None |
 | Build Table | `build_table` | Main 3×3-style crafting station | None |
+| Campfire | `campfire` | Outdoor cooking | None |
+| Fireplace | `fireplace` | Campfire recipes while lit | Fuel stored in the placed block (§12.2) |
 | Clay Kiln | `clay_kiln` | Clay, glass, copper, tin and mirror panes | Input 2, Fuel 1, Output 1 |
 | Bellows Forge | `bellows_forge` | Alloys, iron, advanced tools | Input 3, Fuel 1, Output 1 |
 | Prep Board | `prep_board` | Food, bandages, small utility items | Input 3, Output 1 |
 | Mend Bench | `mend_bench` | Repair tools | Tool 1, Material 1, Output 1 |
 
-### 8.2 Fuel Values
+### 8.2 Kiln and Forge Fuel Values
 
 | Fuel Item | ID | Burn Time |
 |---|---|---:|
@@ -873,6 +875,8 @@ both directions without jumping.
 |---|---|---|---|
 | `build_table ×1` | Handcraft | `work_plank ×8`, `fiber_cord ×2` | Unlocks advanced crafting |
 | `storage_crate ×1` | Build Table | `work_plank ×12`, `stout_pole ×2` | 24-slot storage |
+| `fireplace ×1` | Build Table | `cutstone_block ×4`, `campfire ×1` | Cooking and light while fueled |
+| `chimney ×2` | Build Table | `cutstone_block ×2` | Vertical smoke channel through a roof |
 | `clay_kiln ×1` | Build Table | `clay_lump ×12`, `stone_rubble ×8`, `embercoal ×2` | Smelting station |
 | `prep_board ×1` | Build Table | `work_plank ×4`, `flint_shard ×1` | Food and bandage station |
 | `mend_bench ×1` | Build Table | `work_plank ×10`, `stone_rubble ×6`, `resin_blob ×2` | Repairs tools |
@@ -972,6 +976,7 @@ deepsteel_bar
 | Output | Station | Ingredients | Use |
 |---|---|---|---|
 | `lantern ×1` | Build Table | `rosycopper_bar ×1`, `glass_shard ×2`, `glowwick ×1` | Waterproof flame |
+| `lantern_post ×1` | Build Table | `stout_pole ×2`, `work_plank ×2`, `fiber_cord ×1` | Empty roadside or bridge hook |
 | `lantern_oil ×1` | Build Table | `loomflax_seed ×2`, `resin_knot ×1` | Full lantern charge |
 | `lumen_lamp ×1` | Build Table | `lumen_crystal ×3`, `clearpane_glass ×2`, `sunmetal_bar ×2`, `staropal_shard ×1` | Permanent fixture |
 | `clean_water_flask ×1` | Campfire | `water_flask ×1`, one full `freshwater_bucket` | Restores thirst and stamina. Returns `empty_bucket`. |
@@ -1228,7 +1233,7 @@ if random() < growthChance:
 | Meadow Grain | `meadow_seed` | 5 | 0.35 | `grain_bundle ×1–3` |
 | Drygrass Grain | `drygrass_seed` | 5 | 0.28 | `grain_bundle ×1–2`, 20% `brightsalt ×1` in Dunes |
 | Reedgrass | `reed_cutting` | 4 | 0.40 near water | `reed_fiber ×2–5` |
-| Berrybush | `berry_seed` | 6 | 0.22 | `berry_cluster ×2–4` |
+| Berrybush | `berry_seed` | 6 | One stage per day of light 7+ | `berry_cluster ×1–5`, matching S1–S5 |
 
 ---
 
@@ -1244,8 +1249,7 @@ if random() < growthChance:
 | Flowing Emberflow | 9 | 40% | 7 |
 | Emberflow | 10 | 50% | 9 |
 | Lantern | 12 | 55% | 12 |
-| Campfire | 12 | 65% | 10 |
-| Waterproof Stake Lamp | 14 | 60% | 14 |
+| Campfire or lit Fireplace | 12 | 65% | 10 |
 | Spark Flare | 15 | 95% | 15 |
 | Lumen Lantern | 18 | 80% | 20 |
 | Everlight Lantern | 20 | 90% | 24 |
@@ -1257,9 +1261,17 @@ remains on the 0–15 scale after distance and obstruction. Maintained entrances
 and settlement paths aim for effective light 6 or higher. Wilderness routes vary.
 
 A Glowwick lights the acting hand or a fixed mount. A wet wick goes out until
-dry. The standard Lantern keeps burning in rain and underwater. It starts with
-one wood charge and uses fuel only while lit. Add a full charge that fits in the
-remaining space. Lamptenders use their own supplies near settlements.
+dry. Standard Lanterns work in rain and underwater. Held and mounted Lanterns
+light at natural illumination 6 or below, shut off at 8 or above and retain
+their state at 7. Artificial light does not affect this decision. Each starts
+with one wood charge and uses fuel only while lit. Add a charge that fits in
+the remaining space. Lamptenders use their own supplies near settlements.
+
+Craft an empty Lantern Post at the Build Table with two Stout Poles, two Work
+Planks and one Fiber Cord. Place it on a solid surface beside a path or on a
+plank deck. Hang a standard Lantern from the hook. Recover the Lantern before
+removing the post to retain both components and the remaining fuel. The empty
+post supplies no light. Safe Passage awards three fueled Lanterns.
 
 | Fuel | Hard days | Normal days | Easy days |
 |---|---:|---:|---:|
@@ -1283,29 +1295,73 @@ another use. Its normal lifetime is 900 simulation ticks. Exposed blizzard
 ticks consume fuel at 4/3 speed, for a lifetime of 33.75 seconds in uninterrupted
 exposure. Shelter restores the normal rate. Saves retain the fuel already spent.
 
-### 12.2 Campfire Rules
+### 12.2 Campfires and Fireplaces
 
-Campfire has:
+A lit Fireplace supports every Campfire recipe, including boiling water
+and brine. Cooking is immediate. A cold Fireplace provides neither cooking
+nor light. Ordinary indoor lighting comes from standard Lanterns.
 
-```ts
-fuelSlot: 1
-cookSlot: 1
-outputSlot: 1
-```
+In Survival, a player places a Fireplace cold. Generated Fireplaces start
+fully charged. Aim at the placed Fireplace with fuel in hand to add one
+item. A full charge equals one Embercoal. A Work Plank adds three sevenths
+of that capacity. The whole item must fit or it stays in the player's belt.
+Fireplaces accept no Lantern Oil. Residents never refill them automatically.
 
-Campfire actions:
+| Fuel added in one use | Hard | Normal | Easy |
+|---|---:|---:|---:|
+| 1 Work Plank | 3 days | 4.5 days | 6 days |
+| 1 Embercoal | 7 days | 10.5 days | 14 days |
+
+Durations are full in-game days. The fire burns continuously while the
+cell is simulated, including daylight and time between meals. Mining the
+Fireplace returns a cold item and discards any remaining charge.
+
+Place Fireplaces side by side to form one wider hearth. Campfires join
+other Campfires the same way. Only edge neighbours on the same floor
+connect. A corner touch, a different type or a vertical stack stays
+separate. Fuel belongs to each Fireplace section. Lighting more sections
+spreads the flames and increases the volume of smoke. An unlit section
+still connects the masonry and carries smoke to a common flue. Removing
+a section breaks that connection without changing the fuel in the rest.
+
+To raise the opening, cover a straight or rectangular Fireplace base
+with a complete layer of Chimney blocks. Its top forms a sloped hood.
+Complete another layer to move the hood up and extend the supports.
+The brick hood ends in a full-block square. Build a single matching
+brick column above it, through the roof and one block above it. The hood funnels smoke to the column you choose, including a
+column on the edge. Leave the outlet clear. A blocked flue can fill the
+room with smoke.
+
+| Example | Fireplace base | Complete Chimney layers | Stack | Total Chimney blocks |
+|---|---|---|---|---|
+| Cottage | 1 | 1 | 2 high | 3 |
+| Common room | 3 in a row | 1 | 2 high in the centre | 5 |
+| Beside a beam | 4 in a row | 1 | 2 high on the right | 6 |
+| Great hall | 3 in a row | 3 | 2 high in the centre | 11 |
+
+The example stacks assume that the roof is one block above the hood.
+Continue the stack as needed to clear a higher roof. A single Fireplace
+uses its first Chimney as the hood and any additional blocks as its
+stack. Larger rectangular bases support up to six complete layers.
+Incomplete bases and Campfires keep their low profile. The first
+partial layer above the hood picks one outlet, nearest the centre when
+there are multiple columns. Use a single column for a predictable exit.
+See
+[smoke and ventilation](voxel_world_environment_effects.md#22-audio-and-vfx-presentation-hooks).
+
+The following recipes use the indicated food stations.
 
 | Input | Output | Time |
 |---|---|---:|
-| `berry_cluster ×3` | `berry_mash ×1` | 6 sec |
-| `grain_bundle ×2` | `flatbread ×1` | 10 sec |
+| `berry_cluster ×3` at a Prep Board | `berry_mash ×1` | Instant |
+| `grain_bundle ×2` at a Campfire or lit Fireplace | `flatbread ×1` | Instant |
 | `brushbean ×1` + `copperroot ×1` at a Prep Board | `raw_morsel ×1` | Instant |
-| `raw_morsel ×1` at a Campfire | `cooked_morsel ×1` | Instant |
+| `raw_morsel ×1` at a Campfire or lit Fireplace | `cooked_morsel ×1` | Instant |
 
 Owen also trades two uncooked portions for Berry Clusters. The [current recipe index](../field-guide/crafting/README.md) lists every station, batch and ingredient.
 
-Clean water comes from the §9.6 Campfire craft (`water_flask` + full `freshwater_bucket`, one flask
-per craft with the bucket returned) — there is no batch purification recipe.
+The §9.6 clean water recipe uses a Campfire or lit Fireplace. Each craft
+fills one `water_flask` from a full `freshwater_bucket` and returns the empty bucket.
 
 ---
 

@@ -29,6 +29,61 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void MountedAndHeldLampsShareDaylightHysteresisAndOnlySpendLitTime()
+        {
+            var bag = new Inventory();
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 8);
+            world.SetBlock(Cell, BlockRegistry.Lantern, false, LightSources.Generated);
+            bag.SetSlot(0, new ItemStack(ItemId.Lantern, 1));
+            var index = new VoxelEmitterIndex(world, BlockRegistry.Default);
+            world.BlockChanged += change => index.ApplyChange(change);
+            int litTicks = 0;
+            foreach (var (daylight, lit) in new[] { (8, false), (15, false), (7, false), (6, true),
+                (7, true), (8, false), (0, true) })
+            {
+                LanternFuel.Advance(world, Cell, 40, daylight);
+                bag.BurnLantern(0, 40, world.Difficulty, world.DayTicks, daylight);
+                if (lit) litTicks += 40;
+                int state = world.GetBlockState(Cell);
+                Assert.That(state, Is.EqualTo(bag.GetSlot(0).Durability | LightSources.Generated));
+                Assert.That(index.Count, Is.EqualTo(lit ? 1 : 0));
+                Assert.That(LanternSupplies.Valid(bag.GetSlot(0)), Is.True);
+                Assert.That(LanternFuel.PortableState(state),
+                    Is.EqualTo(LanternFuel.Burn(0, litTicks, world.Difficulty, world.DayTicks)));
+            }
+        }
+
+        [Test]
+        public void APostRequiresFootingAndAnEmptyHookAndTheLampCanBeRemovedFirst()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 8);
+            var registry = BlockRegistry.Default;
+            var floor = Cell + new BlockPosition(0, -1, 0);
+            var hook = Cell + new BlockPosition(0, 1, 0);
+            bool Valid(BlockPosition p, BlockId id) => LightSources.ValidPostEdit(world, registry, p, id);
+            Assert.That(Valid(Cell, BlockRegistry.LanternPost), Is.False);
+            world.SetBlock(floor, BlockRegistry.WorkPlank);
+            Assert.That(Valid(Cell, BlockRegistry.LanternPost), Is.True);
+            world.SetBlock(Cell, BlockRegistry.LanternPost, true, 6);
+            Assert.That(BlockState.ForPlacement(BlockRegistry.LanternPost, registry, 6), Is.EqualTo(6));
+            Assert.That(Valid(floor, BlockRegistry.Air), Is.False);
+            Assert.That(Valid(hook, BlockRegistry.CutstoneBlock), Is.False);
+            Assert.That(Valid(hook, BlockRegistry.Lantern), Is.True);
+            world.SetBlock(hook, BlockRegistry.Lantern, true, LanternFuel.StarterState);
+            Assert.That(LightSources.Support(world, registry, hook).Y, Is.EqualTo(-1));
+            Assert.That(Valid(Cell, BlockRegistry.Air), Is.False);
+            Assert.That(Valid(hook, BlockRegistry.Air), Is.True);
+            world.SetBlock(hook, BlockRegistry.Air);
+            Assert.That(Valid(Cell, BlockRegistry.Air), Is.True);
+            Assert.That(Valid(hook, BlockRegistry.LumenLamp), Is.False);
+            Assert.That(LightSources.ValidPostEdit(world, registry, hook, BlockRegistry.LumenLamp, LightSources.Generated), Is.False);
+            world.SetBlock(Cell, BlockRegistry.LanternPost, true, LightSources.Generated | 6);
+            Assert.That(LightSources.ValidPostEdit(world, registry, hook, BlockRegistry.LumenLamp, LightSources.Generated), Is.True);
+            world.SetBlock(hook, BlockRegistry.LumenLamp, true, LightSources.Generated);
+            Assert.That(Valid(Cell, BlockRegistry.Air), Is.False);
+        }
+
+        [Test]
         public void GeneratedLanternBurnsUnderwaterWithoutLosingProvenanceAndCanRelight()
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 8);

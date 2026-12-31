@@ -159,7 +159,7 @@ namespace Blockiverse.Gameplay
             for (int i = 0; i < count; i++)
             {
                 Vector3 p = buffer[i].position;
-                if ((sample && water != null && water.EmitSurfaceContact(p, rain: true)) ||
+                if ((sample && water != null && water.EmitSurfaceContact(p, rain: true, spray: splashParticles)) ||
                     (!impact && columns != null && columns.StopsPrecipitation(p.x, p.y, p.z)))
                 {
                     buffer[i].remainingLifetime = -1f;
@@ -596,7 +596,7 @@ namespace Blockiverse.Gameplay
         }
 
         // What a landing looks like. Emission is driven entirely by the parent's collision event,
-        // so the rate is zero and the burst is what fires.
+        // except for fluid contacts, which use explicit emission at the water surface.
         void ConfigureSplash(Material particleMaterial)
         {
             ParticleSystem.MainModule main = splashParticles.main;

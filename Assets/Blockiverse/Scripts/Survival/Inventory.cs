@@ -68,14 +68,15 @@ namespace Blockiverse.Survival
         // A burning lamp keeps the same identity. Invalidating every in-flight
         // slot operation at 20 Hz would make it impossible to put one away.
         // A refill is a real inventory transaction, and does advance Revision.
-        public bool BurnLantern(int slot, int ticks, WorldDifficulty difficulty, int dayTicks)
+        public bool BurnLantern(int slot, int ticks, WorldDifficulty difficulty, int dayTicks, int daylight = 7)
         {
             if ((uint)slot >= HotbarSlotCount || slots[slot].ItemId != ItemId.Lantern) return false;
             int before = slots[slot].Durability;
-            if (LanternFuel.IsEmpty(before)) return false;
-            int next = LanternFuel.Burn(before, ticks, difficulty, dayTicks);
+            int next = LanternFuel.OperatingState(before, daylight);
+            if (LanternFuel.Lit(next)) next = LanternFuel.Burn(next, ticks, difficulty, dayTicks);
+            if (before == next) return false;
             slots[slot] = slots[slot].WithDurability(next);
-            return LanternFuel.Percent(next) != LanternFuel.Percent(before);
+            return LanternFuel.Lit(next) != LanternFuel.Lit(before) || LanternFuel.Percent(next) != LanternFuel.Percent(before);
         }
 
         public void SetSlot(int slotIndex, ItemStack stack)

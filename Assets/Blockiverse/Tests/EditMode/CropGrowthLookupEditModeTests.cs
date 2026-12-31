@@ -36,6 +36,7 @@ namespace Blockiverse.Tests.EditMode
             public readonly List<BlockChange> Grown = new();
             readonly VoxelSkyLightMap sky;
             public int LightAsked;
+            public HashSet<BlockPosition> BushSamples;
 
             public Peer(int seed, IEnumerable<(int x, int z)> columns)
             {
@@ -52,7 +53,9 @@ namespace Blockiverse.Tests.EditMode
 
             public int Light(BlockPosition at)
             {
-                LightAsked++;
+                if (BushSamples != null && FarmingService.IsBerrybushStage(World.GetBlock(at)))
+                    Assert.That(BushSamples.Add(at), Is.True, $"Repeated berry light sample at {at}");
+                else LightAsked++;
                 return Mathf.RoundToInt(Mathf.Clamp01(VoxelLightSampler.SampleAirLight(World, BlockRegistry.Default, at,
                     skyLight: sky, simulation: true)) * 15);
             }
@@ -104,10 +107,16 @@ namespace Blockiverse.Tests.EditMode
             {
                 int before = plain.Grown.Count;
                 plain.LightAsked = quick.LightAsked = 0;
+                plain.BushSamples = new();
+                quick.BushSamples = new();
                 plain.Farm.TickGrowth(plain.World, (long)check * plain.World.GrowthIntervalTicks, plain.Both);
                 quick.Farm.TickGrowth(quick.World, (long)check * quick.World.GrowthIntervalTicks, quick.Light);
                 Assert.That(quick.Grown, Is.EqualTo(plain.Grown), $"check {check}");
                 Assert.That(plain.Grown.Count - before, Is.GreaterThan(60), $"crops that grew in check {check}");
+                // Only probabilistic crops can skip a light check on the strength of a roll.
+                // Every productive bush must check daylight even for the first partial day.
+                Assert.That(quick.BushSamples.Count, Is.GreaterThan(100));
+                Assert.That(quick.BushSamples.SetEquals(plain.BushSamples), Is.True);
                 Assert.That(quick.LightAsked, Is.LessThan(plain.LightAsked / 2), $"check {check}");
             }
             Assert.That(quick.Farm.TrackedCropCount, Is.EqualTo(plain.Farm.TrackedCropCount));

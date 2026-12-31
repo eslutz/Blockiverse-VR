@@ -92,7 +92,9 @@ namespace Blockiverse.WorldGen
             LootTableId = lootTableId ?? StructureLootTable.CommonSupply.Id;
             PlacementKind = placementKind;
             PrimaryBlock = primaryBlock ?? BlockRegistry.Graystone;
-            StationBlock = stationBlock ?? BlockRegistry.Campfire;
+            if (hasStation && !stationBlock.HasValue)
+                throw new ArgumentException("A structure station needs an explicit block.", nameof(stationBlock));
+            StationBlock = stationBlock ?? BlockRegistry.Air;
             MinPlacementY = minPlacementY;
             MaxPlacementY = maxPlacementY;
         }
@@ -141,7 +143,7 @@ namespace Blockiverse.WorldGen
             new("resin_tap_grove",       new[]{ TerrainBiome.Pinewild, TerrainBiome.Meadow }, 35, hasLoot: true, lootTableId: StructureLootTable.BuilderCacheId, primaryBlock: BlockRegistry.BranchwoodLog),
             new("wetland_stilt_cache",   new[]{ TerrainBiome.Wetland }, 35, minDistanceFromSpawn: 64, hasLoot: true, lootTableId: StructureLootTable.ForagerFoodId, primaryBlock: BlockRegistry.WorkPlank),
             new("drybrush_niter_pit",    new[]{ TerrainBiome.Drybrush, TerrainBiome.Dunes }, 30, hasLoot: true, lootTableId: StructureLootTable.MinerCacheId, primaryBlock: BlockRegistry.ShingleGravel),
-            new("frost_shelter",         new[]{ TerrainBiome.Tundra, TerrainBiome.Highlands }, 30, hasLoot: true, hasStation: true, lootTableId: StructureLootTable.ForagerFoodId, primaryBlock: BlockRegistry.DarkSlate),
+            new("frost_shelter",         new[]{ TerrainBiome.Tundra, TerrainBiome.Highlands }, 30, hasLoot: true, hasStation: true, lootTableId: StructureLootTable.ForagerFoodId, primaryBlock: BlockRegistry.DarkSlate, stationBlock: BlockRegistry.Campfire),
             new("bridge_segment",        new[]{ TerrainBiome.Meadow, TerrainBiome.Wetland, TerrainBiome.Pinewild }, 35, minDistanceFromSpawn: 28, maxDegradation: StructureDegradation.Weathered),
 
             new("weathered_watchpost",   new[]{ TerrainBiome.Meadow, TerrainBiome.Drybrush, TerrainBiome.Highlands }, 20, minDistanceFromSpawn: 56, hasLoot: true, hasStation: true, lootTableId: StructureLootTable.BuilderCacheId, primaryBlock: BlockRegistry.CutstoneBlock, stationBlock: BlockRegistry.MendBench),
@@ -346,23 +348,39 @@ namespace Blockiverse.WorldGen
                     PlaceLootCrate(world, lootPos, BlockRegistry.StorageCrate, seed, baseX, baseY, baseZ, def, degradation, lootSink, trackChange);
             }
 
+            bool shelterLantern = false;
             if (def != null && def.HasStation)
             {
                 var stationPos = new BlockPosition(baseX + 1, baseY, baseZ + 1);
                 if (world.Contains(stationPos) && world.GetBlock(stationPos) == BlockRegistry.Air)
-                    world.SetBlock(stationPos, def.StationBlock, trackChange);
+                {
+                    // The frost shelter is an open ruin. A player can also
+                    // stamp it under an existing roof or a terrain overhang.
+                    if (def.StationBlock == BlockRegistry.Campfire &&
+                        FindSurfaceY(world, stationPos.X, stationPos.Z) > stationPos.Y)
+                    {
+                        world.SetBlock(stationPos, BlockRegistry.Lantern, trackChange, LightSources.Generated);
+                        shelterLantern = true;
+                    }
+                    else
+                        world.SetBlock(stationPos, def.StationBlock, trackChange);
+                }
             }
 
-            // Place a glowwick inside intact or weathered structures
-            if (def != null && degradation <= StructureDegradation.Weathered)
+            // Open ruins keep their torches. Use a standard lantern under cover.
+            if (!shelterLantern && def != null && degradation <= StructureDegradation.Weathered)
             {
                 var lightPos = new BlockPosition(baseX + 2, baseY + 1, baseZ + 2);
                 if (world.Contains(lightPos) && world.GetBlock(lightPos) == BlockRegistry.Air)
-                    world.SetBlock(lightPos, BlockRegistry.Glowwick, trackChange, LightSources.Generated);
+                {
+                    bool covered = FindSurfaceY(world, lightPos.X, lightPos.Z) > lightPos.Y;
+                    world.SetBlock(lightPos, covered ? BlockRegistry.Lantern : BlockRegistry.Glowwick,
+                        trackChange, LightSources.Generated);
+                }
             }
         }
 
-        // Small shrine: 3×3 cutstone base with four corner pillars and a torch, set into the
+        // Small shrine: 3×3 cutstone base with four corner pillars and a lamp, set into the
         // first cave pocket beneath the column (the surface when the column has no cave). The
         // loot crate sits beside the lamp.
         static void PlaceCaveShrine(VoxelWorld world, int centerX, int surfaceY, int centerZ, int seed, StructureDefinition def, StructureDegradation degradation, List<StructureContainerLoot> lootSink, WorldSites sites = null)
@@ -399,7 +417,8 @@ namespace Blockiverse.WorldGen
 
             var lamp = new BlockPosition(centerX, baseY, centerZ);
             if (world.Contains(lamp))
-                world.SetBlock(lamp, BlockRegistry.Glowwick, false, LightSources.Generated);
+                world.SetBlock(lamp, baseY < surfaceY ? BlockRegistry.Lantern : BlockRegistry.Glowwick,
+                    false, LightSources.Generated);
 
             // The crate sits beside the lamp on the cleared interior, so a shrine always yields
             // loot (it is the reliable all-biome loot source now that ruins skip flooded columns).
@@ -586,7 +605,7 @@ namespace Blockiverse.WorldGen
             // Common light source
             var lamp = new BlockPosition(centerX, baseY + roomHeight - 1, centerZ);
             if (world.Contains(lamp))
-                world.SetBlock(lamp, BlockRegistry.Glowwick, false, LightSources.Generated);
+                world.SetBlock(lamp, BlockRegistry.Lantern, false, LightSources.Generated);
 
             if (roomType == 0) // Dormitory
             {
@@ -599,7 +618,9 @@ namespace Blockiverse.WorldGen
             else if (roomType == 1) // Laboratory
             {
                 var station = new BlockPosition(centerX - 1, baseY, centerZ + 1);
-                if (world.Contains(station)) world.SetBlock(station, def.StationBlock, trackChange: false);
+                // A laboratory layout alone does not imply a cooking station.
+                if (def.HasStation && world.Contains(station))
+                    world.SetBlock(station, def.StationBlock, trackChange: false);
                 
                 if (def.HasLoot)
                     PlaceLootCrate(world, new BlockPosition(centerX + 1, baseY, centerZ - 1), BlockRegistry.ToolRack, seed, centerX, baseY, centerZ, def, degradation, lootSink);

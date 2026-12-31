@@ -19,6 +19,9 @@ namespace Blockiverse.Gameplay
         readonly VoxelWorld.Snapshot blocks;
         readonly VoxelSkyLightMap sky;
         readonly List<BlockPosition> lamps = new();
+        static readonly Predicate<BlockId> HearthPiece = id => id == BlockRegistry.Fireplace || id == BlockRegistry.Chimney;
+        static readonly HashSet<BlockId> HearthBase = new() { BlockRegistry.Fireplace };
+        List<BlockPosition> hearthBases, footprint;
         readonly ChunkMeshBuilder.Buffers buffers = new();
         readonly ChunkSightlines.Scratch sight = new();
         ChunkMeshData fluid, foliage;
@@ -62,13 +65,44 @@ namespace Blockiverse.Gameplay
             this.grovePlants = grovePlants;
             DistantReady = false;
             if (prepareDistant) Distant ??= new DistantChunkMesh();
-            blocks.Take(x - reach, z - reach, x + size - 1 + reach, z + size - 1 + reach,
+            int minX = x - reach, minZ = z - reach, maxX = x + size - 1 + reach, maxZ = z + size - 1 + reach;
+            if (world.ChunkPaletteMatches(chunk, HearthPiece))
+                IncludeHearths(chunk, y, ref minX, ref minZ, ref maxX, ref maxZ);
+            blocks.Take(minX, minZ, maxX, maxZ,
                 new BlockPosition(x - fluid, y - fluid, z - fluid),
                 // The light in water depends on how high its surface is.
                 new BlockPosition(x + size - 1 + fluid, y + size - 1 + fluid + depth, z + size - 1 + fluid));
             sky.CopyWindow(light, x - probe, z - probe, size + 2 * probe);
             lamps.Clear();
-            buffers.VisualStakes = ChunkMeshBuilder.CollectEmitters(world, chunk, emitters, lamps);
+            ChunkMeshBuilder.CollectEmitters(world, chunk, emitters, lamps);
+        }
+
+        // A hood can span more columns than a light. Freeze only the extra
+        // extent of assemblies drawn here, leaving light and fluid probes alone.
+        void IncludeHearths(ChunkCoordinate chunk, int bottom, ref int minX, ref int minZ, ref int maxX, ref int maxZ)
+        {
+            hearthBases ??= new List<BlockPosition>();
+            footprint ??= new List<BlockPosition>(HearthLayout.MaxSections);
+            hearthBases.Clear();
+            footprint.Clear();
+            for (int y = (bottom - HearthLayout.MaxRise) >> 4; y <= chunk.Y; ++y)
+                world.CollectSectionBlockPositions(chunk.X, y, chunk.Z, HearthBase, hearthBases);
+            foreach (var floor in hearthBases)
+            {
+                if (floor.Y + HearthLayout.MaxRise < bottom || footprint.Contains(floor)) continue;
+                if (floor.Y < bottom && world.GetBlock(new BlockPosition(floor.X, bottom, floor.Z)) != BlockRegistry.Chimney)
+                    continue;
+                // Retain a one-cell border so oversized assemblies remain
+                // oversized when resolved against a frozen world.
+                HearthLayout.Collect(world, floor, BlockRegistry.Fireplace, footprint);
+                foreach (var p in footprint)
+                {
+                    minX = Math.Min(minX, p.X - 1);
+                    minZ = Math.Min(minZ, p.Z - 1);
+                    maxX = Math.Max(maxX, p.X + 1);
+                    maxZ = Math.Max(maxZ, p.Z + 1);
+                }
+            }
         }
 
         /// <summary>On any one thread.</summary>

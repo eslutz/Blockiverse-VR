@@ -21,7 +21,7 @@ reporting inbox and support mailbox. No response time is promised.
 - Swing mining is also available. Bring an empty hand or the selected tool into
   contact and draw back before the next strike. Small, controlled motions are enough.
   Turn Swing off under **Settings → Play** if you prefer Grip alone.
-- Raise either wrist and turn it toward you, or click the turn stick. Read the
+- Select the button on a turned wrist or press Menu. Read the
   status band and point at the Belt with the other controller. For one-handed use
   click the stick and aim at the menu in front of you. Open **How to play** for
   the current mapping. A lost controller can be replaced in Settings.

@@ -650,6 +650,7 @@ namespace Blockiverse.Editor
             // BlockiverseLightingCycleController re-applies style and strength every frame.
             light.shadows = LightShadows.Soft;
             light.shadowStrength = 0.8f;
+            BlockiverseLightingRuntime.ApplySunShadowSettings(light);
             // Deliberately no per-light shadowBias here: UniversalAdditionalLightData defaults
             // usePipelineSettings = true, so URP reads m_ShadowDepthBias / m_ShadowNormalBias off
             // the pipeline asset and per-light values never reach the GPU. They are tuned in

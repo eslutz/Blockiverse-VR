@@ -10,7 +10,7 @@ Meadow and Pinewild, with sparse plants in cold regions. Look near the roots on 
 
 ## How to collect or grow it
 
-Plant Berry Seed in Tended Soil with air above. Favor nearby freshwater and light 7+. Six stages. A harvested mature bush regrows after two game days.
+Plant Berry Seed in Tended Soil with air above. Keep the bush at light 7 or higher. Each full game day of suitable light adds one stage. An unripe shoot has no fruit. Pick one cluster at S1, two at S2, three at S3, four at S4 or five at S5. Picking fruit leaves the bush to grow again.
 
 ## Uses and field notes
 
@@ -20,8 +20,8 @@ See also [Sailbill](../water-animals/sailbill.md).
 
 <!-- Game registry -->
 
-## Harvest data
+## Harvest data at S5
 
 Tool · Hand or Sickle (faster)
 
-Drops · [Berry Cluster](../harvests/berry_cluster.md) ×1–3
+Drops · [Berry Cluster](../harvests/berry_cluster.md) ×5, [Berry Seed](../planting-stock/berry_seed.md) ×1

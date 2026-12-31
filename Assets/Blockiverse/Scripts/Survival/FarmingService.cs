@@ -113,9 +113,7 @@ namespace Blockiverse.Survival
             { ItemId.ReedCutting,  BlockRegistry.Reedgrass },
         };
 
-        // Berrybush regrows two game days after harvest (§3).
         public const int TicksPerGameDay = SimulationTime.TicksPerDay;
-        public const int BerrybushRegrowTicks = 2 * TicksPerGameDay;
 
         static readonly HashSet<BlockId> BerrybushStages = new()
         {
@@ -124,11 +122,9 @@ namespace Blockiverse.Survival
         };
 
         public static bool IsBerrybushStage(BlockId blockId) => BerrybushStages.Contains(blockId);
-        public static bool IsMatureBerrybushStage(BlockId blockId) => blockId == BlockRegistry.Berrybush_S5;
 
-        // Crops currently tracked for growth, and pending berrybush regrow delays (delta ticks).
+        // Active bushes retain growth progress on the cell itself.
         readonly HashSet<BlockPosition> trackedCrops = new();
-        readonly Dictionary<BlockPosition, int> berrybushRegrowAccumulator = new();
 
         // Scratch list reused across tick calls so iterating a mutating collection does not
         // allocate a fresh list every world tick.
@@ -289,7 +285,7 @@ namespace Blockiverse.Survival
             block == BlockRegistry.LooseLoam || block == BlockRegistry.Rootsoil || block == BlockRegistry.RiverSilt;
 
         // Deterministic growth driven by the absolute world tick (§11.2, multiplayer ruleset).
-        // Each elapsed growth interval rolls one probabilistic stage advance: favorable
+        // Berrybushes count eligible intervals directly. Other crops roll once per interval. Favorable
         // light+moisture uses the crop's base chance (× biome modifier); otherwise 25% of it.
         // Conditions default to favorable until a light/moisture source is wired.
         // Each crop processes the growth-interval boundaries it has crossed since it was last
@@ -368,12 +364,31 @@ namespace Blockiverse.Survival
                     continue;
                 }
 
+                // One light sample per bush per sweep, including sleep and frontier catch-up.
+                // Neither elapsed intervals nor the current fruit count change the light probe.
+                bool berry = IsBerrybushStage(current);
+                if (berry && (lightLevel?.Invoke(pos) ?? conditions?.Invoke(pos).LightLevel ?? 15) < BerryProfile.MinLight)
+                {
+                    lastProcessedInterval[pos] = currentInterval;
+                    continue;
+                }
                 for (long interval = lastInterval + 1; interval <= currentInterval; interval++)
                 {
                     if (!NextGrowthStage.TryGetValue(current, out BlockId next))
                         break;
 
-                    if (Grows(pos, ProfilesByStage[current], DeterministicRoll(pos, current, interval)))
+                    if (berry)
+                    {
+                        int progress = world.GetBlockState(pos) + 1;
+                        if (progress < SimulationTime.GrowthPeriodsPerDay)
+                        {
+                            world.SetBlockState(pos, progress);
+                            continue;
+                        }
+                        current = next;
+                        world.SetBlock(pos, current);
+                    }
+                    else if (Grows(pos, ProfilesByStage[current], DeterministicRoll(pos, current, interval)))
                     {
                         current = next;
                         world.SetBlock(pos, current);
@@ -422,70 +437,6 @@ namespace Blockiverse.Survival
         double DeterministicRoll(BlockPosition pos, BlockId stage, long interval)
         {
             return DeterministicHash.UnitRoll(deterministicSeed, pos.X, pos.Y, pos.Z, stage.Value, interval);
-        }
-
-        // Call after a block is harvested; queues a berrybush to regrow two game days later (§3).
-        // Non-berrybush blocks are ignored.
-        public void OnBlockHarvested(BlockId harvestedBlock, BlockPosition position)
-        {
-            if (IsMatureBerrybushStage(harvestedBlock))
-                berrybushRegrowAccumulator[position] = 0;
-        }
-
-        public bool HasPendingRegrowth(BlockPosition position) => berrybushRegrowAccumulator.ContainsKey(position);
-
-        // Advances queued berrybush regrowth. When the regrow delay elapses and the spot is clear,
-        // a fresh berrybush (stage 0) is planted and tracked for growth; if the spot is occupied the
-        // pending regrow is dropped.
-        public void TickRegrowth(VoxelWorld world, int ticks)
-        {
-            if (ticks <= 0 || berrybushRegrowAccumulator.Count == 0)
-                return;
-
-            foreach (BlockPosition pos in SnapshotKeys(berrybushRegrowAccumulator.Keys))
-            {
-                // ADR 0013: paused where this peer does not simulate; the host broadcasts the result.
-                if (!world.Simulates(pos) && !world.Bounds.Contains(pos)) continue;
-                long accumulated = (long)berrybushRegrowAccumulator[pos] + ticks;
-                if (accumulated < 2 * world.DayTicks)
-                {
-                    berrybushRegrowAccumulator[pos] = (int)Math.Min(accumulated, int.MaxValue);
-                    continue;
-                }
-
-                berrybushRegrowAccumulator.Remove(pos);
-
-                if (world.Contains(pos) && world.GetBlock(pos) == BlockRegistry.Air)
-                {
-                    world.SetBlock(pos, BlockRegistry.Berrybush);
-                    trackedCrops.Add(pos);
-                    lastProcessedInterval.Remove(pos);
-                    pendingGrowthAnchors.Add(pos);
-                }
-            }
-        }
-
-        // ── Save/load (world persistence) ────────────────────────────────────
-
-        // Snapshot of pending berrybush regrowth (accumulated ticks toward the two-day delay).
-        public IReadOnlyList<(BlockPosition position, int accumulatedTicks)> ExportBerrybushRegrowth()
-        {
-            var result = new List<(BlockPosition, int)>(berrybushRegrowAccumulator.Count);
-            foreach (KeyValuePair<BlockPosition, int> entry in berrybushRegrowAccumulator)
-                result.Add((entry.Key, entry.Value));
-            return result;
-        }
-
-        // Replaces the pending berrybush regrowth set with saved progress. TickRegrowth drops any
-        // entry whose spot turns out to be occupied, so stale positions self-heal.
-        public void RestoreBerrybushRegrowth(IEnumerable<(BlockPosition position, int accumulatedTicks)> entries)
-        {
-            berrybushRegrowAccumulator.Clear();
-            if (entries == null)
-                return;
-
-            foreach ((BlockPosition position, int accumulatedTicks) in entries)
-                berrybushRegrowAccumulator[position] = Math.Max(0, accumulatedTicks);
         }
     }
 }

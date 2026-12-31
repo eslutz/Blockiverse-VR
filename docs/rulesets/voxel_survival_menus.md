@@ -30,8 +30,9 @@ reader's place between tabs during a visit. A placed crate has no Shared tab.
 Keep focus, hover and press within a fixed four-pixel edge so label origins and
 hit areas stay put. Give every ScrollView a 36-pixel gutter with a 26-pixel
 thumb. Stick scrolling continues over the gutter. Use a centred form up to
-660 pixels wide for New World, with semibold labels and More Options aligned
-to the input column. Keep the keyboard at full width.
+832 pixels wide for New World, with semibold labels, aligned input columns
+and Advanced Options in the fixed panel header. Scroll the expanded form
+when needed. Keep the keyboard at full width.
 
 ## 2. Global UI Input Rules
 
@@ -48,18 +49,16 @@ sticks. Trigger and Grip always work the same way on either tracked Touch contro
 | Left stick | Walk relative to head direction or aim a teleport. In Walk, click during movement to run until the stick centres. |
 | X and Y | Step backward and forward through the Belt or recent Creative blocks. |
 | Right stick | Turn left or right, or push back to turn around. Scroll the control under the active pointer when the stick belongs to that control. |
-| Right stick click | Open the wrist menu at one metre. Click again to dismiss it. |
 | A | Jump, stand from a seat or bed, or rise in water or flight. In Creative press again while airborne to start flight. |
 | B | Toggle crouch on land, sink while swimming, descend in flight. Landing while descending ends flight. |
 | Either wrist | Turn your wrist toward you and select its menu button with the other hand. |
-| Left Menu | Open Menu from play, cancel an armed tool, cancel the top dialog, or return to the root of the current stack. |
+| Left Menu | Toggle the wrist menu from play, cancel an armed tool, cancel the top dialog, or return to the root of the current stack. |
 | Meta button | Reserved for the system. |
 
 Start with the preferred controller pointing. Each hand can hold a separate belt
-item. Equipment stays in place when focus moves. Trigger uses food directly in
-either hand. With the active pointer on a domestic animal and its food equipped,
-resolve Feed or Care. The other hand can eat independently. A UI press takes
-priority. A simultaneous transfer cannot interrupt an active press.
+item. Equipment stays in place when focus moves. Pressing Trigger on the other hand first transfers focus. Release it before
+using that item. The active hand can eat or feed an eligible animal. UI presses
+take priority. A simultaneous transfer cannot interrupt an active press.
 Replicate both held items for other players. Haptics belong to the initiating hand.
 
 In one-controller mode either selected controller has both world actions and the
@@ -177,8 +176,32 @@ Load World when saves exist and Quit on platforms that support it.
 ### 6.3 New World Menu
 
 Offer Survival and Creative, a name and a generated seed. Default to Survival,
-Normal difficulty and the first available World N name. More options exposes
-the seed, difficulty, preset and textures. Preserve the draft on return.
+Normal difficulty and the first available World N name. Advanced Options exposes
+the seed, difficulty, preset, textures and applicable world rules. Preserve the draft on return.
+
+| Rule | Choices | Default |
+|---|---|---|
+| Starting biome on Survival Terrain | Automatic, Meadow, Pinewild, Wetland, Drybrush, Dunes, Tundra, Highlands | Automatic |
+| Starting time | Sunrise (05:40), Morning (09:00), Midday (12:00), Sunset (17:40), Night (21:00) | Morning |
+| Hunger & Thirst | On or Off together | On |
+| Named Characters & Quests | On or Off together | On |
+
+The biome choice blends into the terrain around the same spawn for that seed.
+Solar phase is independent of simulation age. Sunrise and Sunset begin twenty game
+minutes before the horizon crossing. LAN hosts choose the same rules for new worlds.
+Saved worlds restore their own rules. Joining players inherit the host's rules.
+
+With needs off, both meters stay full and hidden. Hunger and dehydration cause no
+damage. Eating, drinking, stamina, exposure and other difficulty effects still work.
+With story off, named characters, quests and the Survival Everlight reward are absent.
+Workers, Lamptenders, wildlife and hostiles remain. Creative keeps its catalog.
+
+Each new Survival player receives a full-durability Reedwood Spade and one
+Glowwick Torch in the first two free belt slots. The world records each grant once,
+including on a guest's first join. Emptying an inventory, dying or reconnecting
+cannot grant a replacement.
+
+
 Reject blank names and the Creative-only Flat Builder preset in Survival.
 Use an unsigned numeric seed directly or hash the trimmed text deterministically
 with the game's existing 64-bit FNV-1a rule. The world streams beyond its Large
@@ -188,7 +211,7 @@ core. See [world generation](voxel_survival_ruleset.md) for supported presets.
 
 Put all saves in one scrollable list. Show name and day in each row, with details for the selection.
 Check the selected save's compatibility. Require a fresh world for an incompatible
-Survival generation or population. Leave the old save untouched.
+schema, generation layout or population. Leave the old save untouched.
 
 ### 6.5 World Details Menu
 
@@ -205,41 +228,34 @@ release, then press again to select. One-controller mode uses the stick shortcut
 The raised hand's stick must be centred and its
 buttons released. Suppress glances during mining, a recent swing or other active
 hand work. Suppress both summons during a teleport, loading, a routed panel,
-keyboard entry or suspended input. A turn-stick click needs no wrist gesture.
+keyboard entry or suspended input. The controller Menu button needs no wrist gesture.
 
 Place the menu beside the raised wrist and hold it still in the world. Use the
-other hand to point. With one controller, or after a turn-stick click, use the
+other hand to point. With one controller, or after pressing Menu, use the
 one-metre pose. Scale the same document by distance and UI scale. It is 445 by
 410 mm at one metre at normal scale. A visible control accepts hover immediately.
 Require release if that hand is already working or holding a press. Dismiss after looking more than 55°
-away for 0.15 s. Clicking the turn stick closes either visible menu. Require
+away for 0.15 s. Pressing Menu dismisses either pose. Require
 a fresh glance to reopen. Show the current hand’s actions at the target once.
 Do not add an either-hand banner or a separate floating menu-close tutorial.
 
-The passive band shows the day, time and two separate readings for daylight and
+The status band shows day, time, local temperature, daylight and
 local weather. The sun means daytime even in snow. Read the local precipitation
 type at head height, so the same rainstorm can show snow on a cold ridge.
-Survival adds biome (or remaining air), vitals and a compact pin summary.
+Select temperature to switch between °F and °C. The initial unit follows device
+locale. Cold and heat warnings apply to exposed players. Heat is advisory at
+30 °C or above. Survival adds biome (or remaining air), vitals and a compact pin summary.
 Creative adds flight status. Ten slots occupy two rows. Selecting an
 item leaves the menu open. The three tiles open Pack, Journal and Menu in Survival
 or Blocks, Tools and Menu in Creative. Give the summoning hand a short pulse and cue.
 
 Keep two distinct optional belt slots. A belt selection equips the pointing hand.
-The Pack’s Equip preview lets each controller choose its own Belt item. Only
-the starting pointer operates shared controls. Selecting the same item for
-another hand previews the transfer. Done commits the pair together. Cancel,
-a changed inventory or a lost controller discards pending choices. The original
-Equip Left and Equip Right controls remain available for single-controller
-assignment and direct backpack transfer in this Review prototype.
-Switching focus preserves both grips. In gameplay, pressing the right trigger with
-berries in that hand eats one while the left pointer stays on dirt. Mirror this
-for left-hand food. In Pack outside Equip, the same trigger only transfers pointer focus.
-Use Grip to transfer focus without consuming food. A physical tool uses its own
-hand and contact.
+Choose Equip in Pack to use both pointers. Each selection places the item in
+that hand immediately. Deliberately choosing the other hand’s item transfers
+it. Cycling with X or Y skips it, including at the end of the Belt. Done returns
+to one pointer. Keep held models visible in Pack and suppress world actions.
 
-Each equipped stack has one model bound to a tracked grip. A food hint sits
-beside the edible contact point at that depth. It has no collider or input
-target. Either hand can bring edible food from at least 23 cm away to within
+Each equipped stack has one model bound to a tracked grip. Either hand can bring edible food from at least 23 cm away to within
 12 cm of the mouth for 350 ms. Withdraw before another bite. Menu ownership,
 tracking loss, changing equipment, a pending use or pressing Trigger cancels
 the approach. Trigger and gesture use the same inventory and vitals command.
@@ -264,14 +280,17 @@ overlay or panel switch cancels drag capture. Require a fresh trigger press
 before dragging again. Thumbstick scrolling remains available over lists.
 
 Show all 44 player slots together, including ten Belt positions. Choose a stack
-to inspect it. Equip Left or Equip Right moves a backpack stack to an empty
+to inspect it. Selecting a backpack stack during Equip moves it to an empty
 Belt position, respecting the other hand. A full Belt requires a deliberate swap.
 Hold Trigger on a stack and drag to another slot. The grabbing hand pulses
-when dragging starts. Follow the same ray as the visible cursor, including
+on the initial press, before the drag threshold. Follow the same ray as the visible cursor, including
 across labels and gaps. Release over a valid destination to complete one
 move, merge or swap. Releasing elsewhere cancels. There is no Move button.
 Choose Split to start at half rounded down, leaving the extra item in the
-source. Choose a destination, inspect the proposed transfer and confirm.
+source. Adjust the count and press the green Split N button, then click a
+destination for the portion on the pointer. Choosing a different item before
+confirmation resets the action row. Cancel, closing Pack or an inventory
+revision change cancels the pending transfer without changing quantities.
 A partial stack cannot displace another item. During two-pointer Equip,
 each controller receives feedback for its own hovering and selection.
 Hands follow stacks reordered on the Belt and release stacks moved to the
@@ -344,7 +363,15 @@ does not affect these transfers. Keep the player
 grid visible. Scroll the storage area for larger inventories. Close a placed
 visit when access ends and leave the host in charge of transfers.
 
-### 6.12 Campfire Menu
+### 6.12 Campfire and Fireplace
+
+Open Craft for Campfire recipes at either a Campfire or a lit Fireplace.
+Show the remaining fuel percentage when aiming at a lit Fireplace. Show
+the fuel requirement when it is cold. With a Work Plank or Embercoal in
+hand, use the placed Fireplace to add one item if the full charge fits.
+Keep fuel handling separate from the immediate cooking recipes.
+
+### 6.13 Clay Kiln Menu
 
 For timed stations show input, fuel, output, progress, transfer amount and the
 whole player grid. Choose All, 10 or 1. Send the selected stack directly to
@@ -352,10 +379,8 @@ the only valid well. When both wells accept it, light both and let the player
 choose. Press a populated well to take its contents. Recheck the chosen slot
 and quantity on the host. Processing continues with the panel closed.
 
-### 6.13 Clay Kiln Menu
-
-Use the timed-station controls. Resin Knot can go to either well when both
-destinations are valid. A full output must not discard the result.
+Resin Knot can go to either well when both destinations are valid. A full
+output must not discard the result.
 
 ### 6.14 Bellows Forge Menu
 

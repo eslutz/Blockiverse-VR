@@ -274,7 +274,7 @@ namespace Blockiverse.Tests.EditMode
 
             // Directional edges use URP's lowest filtered tier.
             AssertUrpValue(asset, "m_SoftShadowsSupported", "1");
-            AssertUrpValue(asset, "m_SoftShadowQuality", "1");
+            AssertUrpValue(asset, "m_SoftShadowQuality", "2");
 
             // Unused atlases that only cost memory and shader variants.
             AssertUrpValue(asset, "m_SupportsLightCookies", "0");
@@ -477,6 +477,33 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(asset != null, Is.True, "A preloaded asset no longer exists.");
                 Assert.That(AssetDatabase.GetAssetPath(asset), Does.Not.StartWith("Assets/netcode-build-assets-temp/"));
             }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DedicatedBuildExcludesClientRendererAndRestoresAllLevels(bool interrupt)
+        {
+            var pipeline = GraphicsSettings.defaultRenderPipeline;
+            int level = QualitySettings.GetQualityLevel();
+            var overrides = Enumerable.Range(0, QualitySettings.names.Length)
+                .Select(QualitySettings.GetRenderPipelineAssetAt).ToArray();
+            Assert.That(pipeline, Is.Not.Null);
+
+            void SimulateBuild()
+            {
+                using var scope = BlockiverseBuildSmoke.SuspendServerRendering();
+                Assert.That(GraphicsSettings.defaultRenderPipeline, Is.Null);
+                for (int i = 0; i < overrides.Length; i++)
+                    Assert.That(QualitySettings.GetRenderPipelineAssetAt(i), Is.Null);
+                if (interrupt) throw new OperationCanceledException();
+            }
+
+            if (interrupt) Assert.Throws<OperationCanceledException>(SimulateBuild);
+            else SimulateBuild();
+            Assert.That(GraphicsSettings.defaultRenderPipeline, Is.SameAs(pipeline));
+            Assert.That(QualitySettings.GetQualityLevel(), Is.EqualTo(level));
+            for (int i = 0; i < overrides.Length; i++)
+                Assert.That(QualitySettings.GetRenderPipelineAssetAt(i), Is.SameAs(overrides[i]));
         }
 
         [TestCase(BuildTarget.Android, false)]
