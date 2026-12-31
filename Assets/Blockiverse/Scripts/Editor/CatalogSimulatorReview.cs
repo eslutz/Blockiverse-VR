@@ -76,7 +76,9 @@ namespace Blockiverse.Editor
                 for (int z = 0; z < 8; z++)
                 for (int x = 0; x < 8; x++)
                     world.SetBlock(new BlockPosition(x, 0, z), plants[(x+z)%plants.Length], false);
-                ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var data);
+                // This comparison swaps two Enhanced atlases. Grove geometry uses
+                // palette coordinates that cannot sample either of those atlases.
+                ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var data, grovePlants: false);
                 var mesh = new Mesh();
                 mesh.SetVertices(data.Vertices);
                 mesh.SetTriangles(data.Triangles, 0);
@@ -89,7 +91,7 @@ namespace Blockiverse.Editor
                 patch.transform.position = camera.position + patch.transform.rotation * new Vector3(-2.8f, -.78f, 1.45f);
                 patch.transform.localScale = Vector3.one * .7f;
                 patch.AddComponent<MeshFilter>().sharedMesh = mesh;
-                material = BlockVisualAtlas.CreateCutoutMaterial(null, CurrentAtlas(), "enhanced");
+                material = BlockVisualAtlas.CreateCutoutMaterial(null, CurrentAtlas(), BlockTextureSetIds.Enhanced);
                 patch.AddComponent<MeshRenderer>().sharedMaterial = material;
             }
             if (original && baseline == null)
@@ -111,7 +113,8 @@ namespace Blockiverse.Editor
             return sampling;
         }
 
-        static Texture2D CurrentAtlas() => AssetDatabase.LoadAssetAtPath<Texture2D>(BlockVisualAtlas.AuthoredAtlasPath);
+        static Texture2D CurrentAtlas() => AssetDatabase.LoadAssetAtPath<Texture2D>(
+            BlockVisualAtlas.AtlasPathForTextureSet(BlockTextureSetIds.Enhanced));
 
         static void Sample()
         {

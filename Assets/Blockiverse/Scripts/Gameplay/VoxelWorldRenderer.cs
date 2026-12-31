@@ -4,6 +4,7 @@ using Blockiverse.Core;
 using Blockiverse.Voxel;
 using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Blockiverse.Gameplay
 {
@@ -67,6 +68,8 @@ namespace Blockiverse.Gameplay
         internal struct TerrainSlots
         {
             public bool Cutout, Glass, Wet, WetCutout, WetGlass;
+            // Foliage meshes only. Weather is snow and flames, which use the atlas.
+            public bool Plants, Weather;
         }
 
         VoxelWorld world;
@@ -82,12 +85,16 @@ namespace Blockiverse.Gameplay
         // Alpha-cutout clone of the same authored atlas material, shared by leaf canopies
         // (submesh 1 of the chunk mesh) and the foliage child's cross quads.
         Material cutoutMaterial;
+        // Grove plants use one palette. Other packs and the weather layer use the cutout atlas.
+        Material plantMaterial;
+        Material[] plantSlots, weatherSlots, mixedSlots;
         Material glassMaterial;
         Material submergedMaterial, submergedCutoutMaterial, submergedGlassMaterial;
         Material distantMaterial, distantFluidMaterial;
         internal Material GlassMaterial => glassMaterial;
         internal Material SolidMaterial => chunkMaterial;
         internal Material CutoutMaterial => cutoutMaterial;
+        internal Material PlantMaterial => plantMaterial;
         /// <summary>
         /// Repaints every chunk with a different atlas WITHOUT re-meshing.
         ///
@@ -219,6 +226,7 @@ namespace Blockiverse.Gameplay
             DestroyGeneratedObject(fluidMaterial);
             DestroyGeneratedObject(fluidDepthPrimeMaterial);
             DestroyGeneratedObject(cutoutMaterial);
+            DestroyGeneratedObject(plantMaterial);
             DestroyGeneratedObject(glassMaterial);
             DestroyGeneratedObject(submergedMaterial);
             DestroyGeneratedObject(submergedCutoutMaterial);
@@ -242,6 +250,11 @@ namespace Blockiverse.Gameplay
             fluidMaterial = BlockVisualAtlas.CreateFluidMaterial(material, selectedAtlas, textureSetId);
             fluidDepthPrimeMaterial = BlockVisualAtlas.CreateFluidDepthPrimeMaterial(material, selectedAtlas, textureSetId);
             cutoutMaterial = BlockVisualAtlas.CreateCutoutMaterial(material, selectedAtlas, textureSetId);
+            PlantModels.EnsureLoaded();
+            plantMaterial = BlockVisualAtlas.CreatePlantMaterial(material, selectedAtlas, textureSetId);
+            plantSlots = new[] { plantMaterial };
+            weatherSlots = new[] { cutoutMaterial };
+            mixedSlots = new[] { cutoutMaterial, plantMaterial };
             glassMaterial = BlockVisualAtlas.CreateGlassMaterial(material, selectedAtlas, textureSetId);
             // Configure these first so the wet and distant copies inherit the same fade.
             ConfigureHorizon(viewChunks);
@@ -647,7 +660,7 @@ namespace Blockiverse.Gameplay
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData, dropped);
             var target = chunkObject.GetComponent<VoxelChunkTarget>();
             target.HasPackGeometry = foliageData.HasPackGeometry;
-            target.HasFoliageLod = foliageData.ReducedFoliageIndices > 0;
+            target.HasFoliageLod = foliageData.PlantTriangleCount > 0;
             UpdateDistantMesh(chunk, target, source, meshData, fluidData, prepared);
             ShowOrHide(chunk, target, force: true);
 
@@ -657,7 +670,7 @@ namespace Blockiverse.Gameplay
 
             int triangleCount =
                 meshData.TriangleCount + meshData.CutoutTriangleCount + meshData.GlassTriangleCount +
-                fluidData.TriangleCount + foliageData.TriangleCount;
+                fluidData.TriangleCount + foliageData.TriangleCount + foliageData.PlantTriangleCount;
             chunkTriangleCounts[chunk] = triangleCount;
             totalTriangleCount += triangleCount - previousTriangleCount;
             rebuildQueue.Published(chunk, needsCook, read);
@@ -672,7 +685,12 @@ namespace Blockiverse.Gameplay
             // A reused terrain mesh can go from wet to dry. Drop its old UV1
             // layout on that transition instead of retaining stale optical data.
             mesh.Clear(keepVertexLayout: medium != null ||
-                !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord1));
+                !mesh.HasVertexAttribute(VertexAttribute.TexCoord1));
+            // A chunk whose last plant is gone goes back to a single level.
+            if (mesh.lodCount > 1) mesh.lodCount = 1;
+            // A field of plants can pass what 16-bit indices reach.
+            mesh.indexFormat = data.Vertices.Count >= ushort.MaxValue
+                ? IndexFormat.UInt32 : IndexFormat.UInt16;
             mesh.SetVertices(data.Vertices);
 
             // Keep one solid collider. A chunk only pays for the extra
@@ -687,13 +705,22 @@ namespace Blockiverse.Gameplay
                 slots.WetCutout = slots.Cutout && AnyWet(data.CutoutTriangles, data.WaterContact);
                 slots.WetGlass = slots.Glass && AnyWet(data.GlassTriangles, data.WaterContact);
             }
-            int slot = 1;
-            mesh.subMeshCount = 1 + (slots.Cutout ? 1 : 0) + (slots.Glass ? 1 : 0) + (slots.Wet ? 1 : 0);
-            // RecalculateBounds below covers every submesh and the fluid padding in one pass.
-            mesh.SetTriangles(solid, 0, calculateBounds: false);
-            if (slots.Cutout) mesh.SetTriangles(data.CutoutTriangles, slot++, calculateBounds: false);
-            if (slots.Glass) mesh.SetTriangles(data.GlassTriangles, slot++, calculateBounds: false);
-            if (slots.Wet) mesh.SetTriangles(wetTriangleScratch, slot, calculateBounds: false);
+            if (data.PlantTriangleCount > 0)
+            {
+                SetPlantTriangles(mesh, data);
+                slots.Plants = true;
+                slots.Weather = solid.Count > 0;
+            }
+            else
+            {
+                int slot = 1;
+                mesh.subMeshCount = 1 + (slots.Cutout ? 1 : 0) + (slots.Glass ? 1 : 0) + (slots.Wet ? 1 : 0);
+                // RecalculateBounds below covers every submesh and the fluid padding in one pass.
+                mesh.SetTriangles(solid, 0, calculateBounds: false);
+                if (slots.Cutout) mesh.SetTriangles(data.CutoutTriangles, slot++, calculateBounds: false);
+                if (slots.Glass) mesh.SetTriangles(data.GlassTriangles, slot++, calculateBounds: false);
+                if (slots.Wet) mesh.SetTriangles(wetTriangleScratch, slot, calculateBounds: false);
+            }
 
             mesh.SetUVs(0, data.Uvs);
             if (medium != null && medium.Count > 0)
@@ -724,6 +751,44 @@ namespace Blockiverse.Gameplay
             mesh.bounds = bounds;
             return slots;
         }
+
+        // Snow and flames first, if there are any, then the plants. A second Mesh LOD leaves out the
+        // plants' fine parts. It repeats the indices it keeps, so no level refers into another.
+        internal const int FullPlants = 0, SparePlants = 1;
+        static void SetPlantTriangles(Mesh mesh, ChunkMeshData data)
+        {
+            int weather = data.Triangles.Count, core = data.PlantTriangles.Count, full = core + data.PlantDetail.Count;
+            plantTriangleScratch.Clear();
+            for (int copy = 0; copy < 2 && weather > 0; copy++) plantTriangleScratch.AddRange(data.Triangles);
+            plantTriangleScratch.AddRange(data.PlantTriangles);
+            plantTriangleScratch.AddRange(data.PlantDetail);
+            plantTriangleScratch.AddRange(data.PlantTriangles);
+            const MeshUpdateFlags quiet = MeshUpdateFlags.DontRecalculateBounds;
+            mesh.SetIndexBufferParams(plantTriangleScratch.Count, mesh.indexFormat);
+            if (mesh.indexFormat == IndexFormat.UInt32)
+                mesh.SetIndexBufferData(plantTriangleScratch, 0, 0, plantTriangleScratch.Count, quiet);
+            else
+            {
+                shortTriangleScratch.Clear();
+                foreach (int index in plantTriangleScratch) shortTriangleScratch.Add((ushort)index);
+                mesh.SetIndexBufferData(shortTriangleScratch, 0, 0, shortTriangleScratch.Count, quiet);
+            }
+            int part = 0;
+            mesh.subMeshCount = weather > 0 ? 2 : 1;
+            if (weather > 0) mesh.SetSubMesh(part++, new SubMeshDescriptor(0, 2 * weather) { vertexCount = data.Vertices.Count }, quiet);
+            mesh.SetSubMesh(part, new SubMeshDescriptor(2 * weather, full + core) { vertexCount = data.Vertices.Count }, quiet);
+            mesh.lodCount = 2;
+            if (weather > 0)
+            {
+                mesh.SetLod(0, FullPlants, new MeshLodRange(0, (uint)weather), quiet);
+                mesh.SetLod(0, SparePlants, new MeshLodRange((uint)weather, (uint)weather), quiet);
+            }
+            mesh.SetLod(part, FullPlants, new MeshLodRange(0, (uint)full), quiet);
+            mesh.SetLod(part, SparePlants, new MeshLodRange((uint)full, (uint)core), quiet);
+        }
+
+        static readonly List<int> plantTriangleScratch = new();
+        static readonly List<ushort> shortTriangleScratch = new();
 
         // Every vertex of a face carries the same water contact, so its first corner decides.
         static void SplitWetTriangles(List<int> triangles, List<Vector2> contact)
@@ -843,18 +908,9 @@ namespace Blockiverse.Gameplay
                 filter.sharedMesh = mesh;
             }
 
-            if (mesh.lodCount > 1) mesh.lodCount = 1;
-            if (foliageData.Vertices.Count >= ushort.MaxValue)
-                mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            FillMesh(mesh, foliageData);
-            // No second mesh or per-plant renderers. LOD 1 uses a prefix of
-            // the same index buffer, keeping snow and all primary silhouettes.
-            if (foliageData.ReducedFoliageIndices > 0)
-            {
-                mesh.lodCount = 2;
-                mesh.SetLod(0, 0, new MeshLodRange(0, (uint)foliageData.Triangles.Count));
-                mesh.SetLod(0, 1, new MeshLodRange(0, (uint)foliageData.ReducedFoliageIndices));
-            }
+            var slots = FillMesh(mesh, foliageData);
+            foliageObject.GetComponent<MeshRenderer>().sharedMaterials =
+                !slots.Plants ? weatherSlots : slots.Weather ? mixedSlots : plantSlots;
             // Copy pooled targeting data before the next Build. The existing per-frame
             // collider budget still controls when PhysX cooks the updated mesh.
             var shape = foliageData.FoliageTargets;
@@ -875,18 +931,12 @@ namespace Blockiverse.Gameplay
 
             foliageObject.AddComponent<MeshFilter>();
             MeshRenderer renderer = foliageObject.AddComponent<MeshRenderer>();
-            // Chunks created before the first visibility walk start with
-            // ReducedPlants == false. Match that explicit near level from
-            // creation so a forced refresh cannot change Unity's LOD policy.
-            renderer.forceMeshLod = 0;
-            // Grass does not cast. An alpha-tested shadow caster is the most expensive kind on a
-            // tile GPU, and the 30 m shadow band is exactly where foliage is densest on screen.
-            // Leaf canopies DO cast — they live in the chunk mesh, not here.
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // The canopy casts shadows in the solid chunk. Ground cover never casts.
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = true;
 
-            if (cutoutMaterial != null)
-                renderer.sharedMaterial = cutoutMaterial;
+            // Distance picks the level (ShowOrHide), never the renderer's own screen-size guess.
+            renderer.forceMeshLod = FullPlants;
 
             // Contact-excluded, exactly like fluid: rays still hit it, so plants stay targetable
             // and harvestable, but nothing ever stands on or is stopped by it. The passable LAYER
@@ -917,7 +967,7 @@ namespace Blockiverse.Gameplay
             // skipping the cast keeps the shadow pass cheaper. (receiveShadows is set for intent
             // only — URP gates shadow receipt on the _RECEIVE_SHADOWS_OFF material keyword, which
             // the voxel shader never declares, so everything using it receives regardless.)
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = true;
 
             // Two materials over a single-submesh mesh: Unity draws the mesh once per material, and
@@ -1215,7 +1265,7 @@ namespace Blockiverse.Gameplay
             // maps for the sun/moon and for placed emitters to read as light sources. The cost is
             // bounded by the short shadow distance in the Quest URP asset rather than by disabling
             // the passes outright.
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            renderer.shadowCastingMode = ShadowCastingMode.On;
             renderer.receiveShadows = true;
 
             if (chunkMaterial != null)
@@ -1267,6 +1317,7 @@ namespace Blockiverse.Gameplay
             DestroyGeneratedObject(fluidMaterial);
             DestroyGeneratedObject(fluidDepthPrimeMaterial);
             DestroyGeneratedObject(cutoutMaterial);
+            DestroyGeneratedObject(plantMaterial);
             DestroyGeneratedObject(glassMaterial);
             DestroyGeneratedObject(submergedMaterial);
             DestroyGeneratedObject(submergedCutoutMaterial);

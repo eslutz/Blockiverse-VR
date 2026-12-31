@@ -225,7 +225,7 @@ namespace Blockiverse.VR
                 UpdateLightGrip();
             }
 
-            bool groveLight, lanternEmpty;
+            bool packDependent, groveModel, lanternEmpty;
 
             public void Show(string id, Transform target, bool show = false, bool empty = false)
             {
@@ -235,8 +235,8 @@ namespace Blockiverse.VR
 
                 bool moved = grip != target;
                 grip = target;
-                bool profileChanged = lanternEmpty != empty || attached && (portable != BlockRegistry.Air || id is "lumen_lamp" or "lantern") &&
-                    owner.icons != null && groveLight != owner.icons.GroveModels;
+                bool profileChanged = lanternEmpty != empty || attached && packDependent &&
+                    owner.icons != null && groveModel != owner.icons.GroveModels;
                 if (!profileChanged && id == selectedId && (!attached || instance != null))
                 {
                     if (instance != null && instance.activeSelf != visible)
@@ -328,8 +328,9 @@ namespace Blockiverse.VR
                         artworkScale = instance.transform.localScale.x;
                     }
                 }
-                groveLight = selectedId is "glowwick" or "lumen_lamp" or "lantern" or "everlight_lantern" && owner.icons != null && owner.icons.GroveModels;
-                var profile = HeldItemGeometry.GripFor(selectedId, LeftGrip, bounds, loadedToolPrefab, artworkScale, groveLight);
+                packDependent = owner.icons != null && BlockiverseItemIconLibrary.HasModelVariants(selectedId);
+                groveModel = packDependent && owner.icons.GroveModels;
+                var profile = HeldItemGeometry.GripFor(selectedId, LeftGrip, bounds, loadedToolPrefab, artworkScale, groveModel);
                 bite = profile.Bite;
                 instance.transform.localScale = Vector3.one * profile.Scale;
                 instance.transform.SetLocalPositionAndRotation(profile.Local.position, profile.Local.rotation);

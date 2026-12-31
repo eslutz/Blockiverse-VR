@@ -24,7 +24,7 @@ class GroveTileTests(unittest.TestCase):
         names = {row[0] for row in (*art["BLOCKS"], *art["BLOCK_SOURCE_ALIASES"])}
         self.assertEqual(len(names), 108)
         self.assertTrue({"lantern", "everlight_lantern", "lantern_post", "fireplace", "chimney"} <= names)
-        self.assertEqual(len(GROVE_TILES), 20)
+        self.assertEqual(len(GROVE_TILES), 22)
         self.assertEqual({file.stem for file in (ROOT / grove / "Source").glob("*.png")}, names)
         summary = json.loads((ROOT / sets / "texture-set-summary.json").read_text())
         self.assertCountEqual(summary["sets"], art["BLOCK_TEXTURE_SET_IDS"])

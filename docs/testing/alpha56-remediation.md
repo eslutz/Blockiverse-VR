@@ -12,7 +12,7 @@ This register follows the December 30 walkthrough and its combined implementatio
 | D11–D12, N12–N20 | Removed the stake light. Safe Passage awards three fueled Lanterns. Craft and place posts, attach and retrieve lamps. Town centrepieces, shared spacing, darkness control, flame and service. | Post and fixture placement tests, seed coverage, fuel cases and Lamptender presentation. Inspect hanging heights, flask contact and daylight transitions. |
 | R09–R11, D08, D20, N21–N22 | Shadow filtering and leaf caster changes, door and exterior light separation, clear solar and lunar disks, rain on exposed water. | Shadow motion comparisons, daylight and isolated emitter tests, moon and water rendering cases. Check stereo edges, color bleed, overcast glow and ring visibility. |
 | R12–R13, R15, D04–D05, D07, D13–D15, N23–N33 | Closed and consistently mounted doors, crossings, travel and work, activity labels, sleeping poses, gear, wildlife rest and hostile retreat. | Streets, doors, population, navigation, rest and hostile cases. Check gear on waking, pillow contact, stationary labels and hostile movement on shore. |
-| R14, D18–D19, N34–N37 | Shore-aware silt and reeds, daily berry progression and in-place harvest. Grove art is a separate handoff. | Habitat, vegetation, geometry and crop tests. Check fresh water and brine separately. Review S0 through S5 against actual yield. |
+| R14, D18–D19, N34–N37 | Shore-aware silt and reeds, daily berry progression and in-place harvest. Grove draws the authored wild and garden models. | Habitat, vegetation, geometry and crop tests. Check fresh water and brine separately. Review S0 through S5 against actual yield. |
 | Indoor fire and smoke | Standard Lanterns provide indoor light. The lodge, bakery and inn get charged Fireplaces with masonry Chimneys. A spent Fireplace cannot cook, light the room or emit smoke. | Probe the fire, the vent and the cold room separately. Check the current station hint, lighting and fuel on both peers. |
 
 ## Indoor fire checks
@@ -35,7 +35,7 @@ This register follows the December 30 walkthrough and its combined implementatio
 
 ### Partially validated
 
-The desktop views exercise sky clarity, rain, the sleeping and refueling poses, held-item tilt, drop behavior, fixtures and moving shadows. Verify the thin highlights around the door hardware in the headset. Inspect the wrist, pointer, thumb and menu depth with real hand poses. Check haptic timing and comfort during travel. The independent model handoff below covers visual approval of the plants.
+The desktop views exercise sky clarity, rain, the sleeping and refueling poses, held-item tilt, drop behavior, fixtures and moving shadows. Verify the thin highlights around the door hardware in the headset. Inspect the wrist, pointer, thumb and menu depth with real hand poses. Check haptic timing and comfort during travel. Include close and distant views of the Grove models in the physical review.
 
 ### Implemented and awaiting verification
 
@@ -43,15 +43,13 @@ The Review build contains the interactions, world creation, town generation, sur
 
 ### Remaining work
 
-Keep Grove model revisions with the owner. A fresh approved desk comparison is required before a worn walkthrough. No performance result from an earlier APK transfers to this one.
+A fresh approved desk comparison is required before a worn walkthrough. No performance result from an earlier APK transfers to this one.
 
-## Model handoff
+## Grove model review
 
-The lantern post, Surface Pebbles and Resin Knot were accepted. The owner is taking over the remaining Grove artwork. Keep these assets open for visual sign-off even when generation, harvest and lighting tests pass.
-
-- [Wild shapes](../../Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.Grove.cs) define Berrybush S0–S5, Wildflower Cluster, Meadow Tuft, Reedgrass S0–S3 and Salt Reed.
-- [Gardens](../../Assets/Blockiverse/Scripts/Gameplay/GardenPresentation.cs) define Loomflax S0–S3 and Potter’s Ochre. The deposit draft is wired. The draft Flax routine is separate from the current generic growth renderer.
-- Run the Editor method `Blockiverse.Editor.GroveReviewExport.Export` for a snapshot of the 44 nondecorative plant, ground cover and deposit families. Its 130 samples in `TestResults/Unity/GroveReview.json` preserve mesh vertices, triangle winding and vertex colors. Exported references are derivatives. The generator scripts remain the editable sources.
+- [Model sources](../../scripts/art/flora/README.md) include 30 wild meshes and four stages of each of 24 garden plants. Check the shipped data against the OBJ files with `python -B scripts/art/flora/build.py --check`.
+- Check the visible berry count, Loomflax, reeds, wet roots, lily depth and dormant gardens. Review Potter’s Ochre separately. The owner accepted the lantern post, Surface Pebbles and Resin Knot.
+- Walk across the detail boundary, change from Grove to Enhanced and back, then check held, dropped, planted and world forms. Confirm that interaction and harvest stay consistent and that all 108 texture sources contribute to the atlas, including the two Grove snow changes.
 
 ## Rendering investigation
 

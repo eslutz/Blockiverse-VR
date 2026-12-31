@@ -135,7 +135,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 yield return Begin(left);
                 yield return Until(() => !LiveIcon(), () => "recording to stop after 12 seconds");
-                Assert.That(Get("Release"), Is.Not.Null);
+                Assert.That(Get("Release"), Is.Not.Null, () => "The recording was cancelled: " + root.Q<Label>("bv-visit-status")?.text);
                 Assert.That(journal.SyntheticSubmissions, Is.EqualTo(1));
                 yield return End(left);
                 yield return Until(() => journal.SyntheticSubmissions == 2, () => "capped turn after release");

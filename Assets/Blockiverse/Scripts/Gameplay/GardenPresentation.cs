@@ -22,6 +22,8 @@ namespace Blockiverse.Gameplay
         int nextLight;
         readonly List<Color32> paint = new(9000);
         readonly List<int> indices = new(27000);
+        readonly List<(int at, Vector3 normal)> leafNormals = new(9000);
+        readonly List<Vector3> normals = new(9000);
         // Only the aquatic portions of the shared mesh can bend. Keep their
         // original vertices for regrowth and for the next animal to pass.
         struct Fronds
@@ -91,6 +93,7 @@ namespace Blockiverse.Gameplay
             vertices.Clear();
             paint.Clear();
             indices.Clear();
+            leafNormals.Clear();
             for (int i = 0; i < beds.Count; i++)
             {
                 var v = beds[i];
@@ -122,7 +125,7 @@ namespace Blockiverse.Gameplay
             mesh.SetColors(paint);
             mesh.SetUVs(1, shade);
             mesh.SetTriangles(indices, 0);
-            mesh.RecalculateNormals();
+            ApplyNormals(mesh);
             if (fronds.Count > 0)
             {
                 current.AddRange(vertices);
@@ -131,6 +134,25 @@ namespace Blockiverse.Gameplay
                 mesh.bounds = bounds;
             }
             root.SetActive(true);
+        }
+
+        // Two-sided triangles sharing vertices cancel out in RecalculateNormals.
+        // Keep the authored plant normals and compute only what the fixtures need.
+        void ApplyNormals(Mesh target)
+        {
+            if (leafNormals.Count == vertices.Count)
+            {
+                normals.Clear();
+                foreach (var leaf in leafNormals) normals.Add(leaf.normal);
+            }
+            else
+            {
+                target.RecalculateNormals();
+                if (leafNormals.Count == 0) return;
+                target.GetNormals(normals);
+                foreach (var (at, normal) in leafNormals) normals[at] = normal;
+            }
+            target.SetNormals(normals);
         }
 
         static Vector2 Sample(BlockPosition floor, CreativeWorldManager world)
@@ -210,7 +232,6 @@ namespace Blockiverse.Gameplay
             if (root != null) UnityEngine.Object.Destroy(root);
         }
 
-
 #if UNITY_EDITOR
         // Export exactly the Grove geometry used by the bed renderer. No scene
         // object or preview-only geometry. The caller owns the returned mesh.
@@ -228,7 +249,7 @@ namespace Blockiverse.Gameplay
             result.SetVertices(shape.vertices);
             result.SetColors(shape.paint);
             result.SetTriangles(shape.indices, 0);
-            result.RecalculateNormals();
+            shape.ApplyNormals(result);
             return result;
         }
 #endif
@@ -264,46 +285,6 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        void Shoot(Vector3 a, Vector3 b, float foot, float tip, uint low, uint high)
-        {
-            var d = (b - a).normalized;
-            var x = Vector3.Cross(d, Mathf.Abs(d.y) > .9f ? Z : Up).normalized;
-            var z = Vector3.Cross(x, d);
-            Ring(a, x * foot, z * foot, 4, low, low);
-            Ring(b, x * tip, z * tip, 4, high, high, true);
-        }
-
-        // A folded, closed leaf. Two pairs of shoulders distinguish a rounded
-        // petal, an ovate leaf and a narrow lance without changing the vertex cost.
-        void Leaf(Vector3 a, Vector3 tip, Vector3 width, Vector3 fold,
-            uint baseColor, uint sideColor, uint vein, float endWidth = .51f)
-        {
-            var v = tip - a;
-            if (Vector3.Dot(Vector3.Cross(width, v), fold) < 0) width = -width;
-            var neck = a + v * .36f + fold * .25f;
-            var lip = a + v * .78f + fold * .52f;
-            int n = vertices.Count;
-            Vertex(a, baseColor);
-            Vertex(neck + width, sideColor);
-            Vertex(lip + width * endWidth, sideColor);
-            Vertex(tip, vein);
-            Vertex(lip - width * endWidth, sideColor);
-            Vertex(neck - width, sideColor);
-            var mid = (a + tip) * .5f;
-            Cap(n, 6, mid - fold * .12f, baseColor);
-            Cap(n, 6, mid + fold, vein, true);
-        }
-
-        void Sprout(Vector3 p, Vector3 dir, float reach, float height, float width,
-            uint stem, uint edge, uint vein, float endWidth = .51f)
-        {
-            var side = Vector3.Cross(dir, Up);
-            var delta = dir * reach + Up * height;
-            Leaf(p, p + delta, side * width, Vector3.Cross(side, delta).normalized * (width * .56f),
-                stem, edge, vein, endWidth);
-        }
-
-        // Offset the equator to taper seed capsules, unopened flowers and fruit.
         void Kernel(Vector3 c, float radius, float h, uint dark, uint mid, uint bright, int sides = 6)
         {
             int first = vertices.Count;
@@ -311,120 +292,6 @@ namespace Blockiverse.Gameplay
             Ring(c + Up * (h * .52f), X * (radius * .78f), Z * (radius * .78f), sides, mid, bright, true);
             Cap(first, sides, c - Up * h, dark, true);
             Cap(first + sides, sides, c + Up * h, bright);
-        }
-
-        void Flower(Vector3 c, Vector3 face, float r, int petals, uint throat, uint petal, uint rim)
-        {
-            var u = Vector3.Cross(face, Z).normalized;
-            var v = Vector3.Cross(u, face);
-            for (int i = 0; i < petals; i++)
-            {
-                var d = Out(360f * i / petals);
-                var outwards = (d.x * u + d.z * v) * r;
-                var side = Vector3.Cross(outwards, face);
-                Leaf(c, c + outwards + face * (r * .29f) + side * .12f,
-                    side * (1.65f / petals), (face * .14f - outwards.normalized * .045f) * r,
-                    throat, petal, rim, 1.13f);
-            }
-            Kernel(c + face * (.13f * r), r * .226f, r * .165f, 0xbc5f17, 0xffb61e, 0xffec82);
-        }
-
-        // A trio of arching, uneven flax stems. The lateral branch carries
-        // either an opening bud or a dry capsule with a pinched brass crown.
-        void Flax(Vector3 p, float s, float angle, int stage)
-        {
-            const uint baseGreen = 0x295943, olive = 0x679549, lime = 0xbcda77;
-            for (int i = 0; i <= Mathf.Min(stage, 2); i++)
-            {
-                var d = Out(angle + 120 * i);
-                var bend = p + (d * .074f + Up * .48f) * s;
-                var head = p + (d * (.167f + .025f * i) + Up * (.914f - .124f * i)) * s;
-                Shoot(p, bend, .021f * s, .014f * s, baseGreen, olive);
-                Shoot(bend, head, .014f * s, .012f * s, olive, lime);
-                for (int j = 0; j < 5; j++)
-                {
-                    var node = j < 3 ? Vector3.Lerp(p, bend, .18f + .29f * j) :
-                        Vector3.Lerp(bend, head, .14f + .38f * (j - 3));
-                    Sprout(node, Out(angle + i * 73 + 142 * j), (.175f - .015f * j) * s,
-                        .173f * s, .028f * s, baseGreen, i % 2 == 0 ? olive : 0x519064, lime);
-                }
-                if (stage >= 2 && (i == 0 || stage == 3))
-                {
-                    var normal = (Up + d * (.47f + .31f * i)).normalized;
-                    Flower(head, normal, (.16f - i * .014f) * s, 5, 0xe1eeff, 0x4264d5, 0x99bfff);
-                    for (int j = 0; j < 5; ++j)
-                    {
-                        var end = head + (normal * .046f + Out(i * 31 + j * 72) * .033f) * s;
-                        Shoot(head, end, .006f * s, .008f * s, 0xe18e21, 0xffec90);
-                    }
-                }
-                else Kernel(head, .037f * s, .059f * s, baseGreen, olive, stage == 2 ? 0x84acffu : lime);
-                if (stage < 2) continue;
-                var pod = head + (Out(angle + i * 120 - 76) * .138f - Up * .107f) * s;
-                Shoot(Vector3.Lerp(bend, head, .26f), pod, .011f * s, .009f * s, olive, lime);
-                Kernel(pod, .044f * s, .068f * s, 0x75492c, stage == 3 ? 0xb27a37u : olive, 0xf0c573);
-            }
-        }
-
-        void RootCrop(Vector3 p, float s, float angle, bool turnip, int stage)
-        {
-            uint dark = turnip ? 0xc4a3bfu : 0x9f3821u;
-            uint warm = turnip ? 0xebdfd6u : 0xdc6634u;
-            uint bright = turnip ? 0xfff9edu : 0xffb654u;
-            float r = (turnip ? .21f : .137f) * s;
-            var crown = p + Up * (.218f * s);
-            if (stage > 0)
-            {
-                Ring(p, X * (.77f * r), Z * (.77f * r), 10, turnip ? 0xd2c7b0u : dark, turnip ? 0xfff2dcu : warm);
-                Ring(p + Up * (.094f * s), X * r, Z * r, 10, warm, bright, true, .048f);
-                Ring(p + Up * (.181f * s), X * (.83f * r), Z * (.83f * r), 10, dark, warm, true, .09f);
-                Cap(vertices.Count - 10, 10, crown, dark);
-            }
-            else crown = p;
-            for (int i = 0; i < stage + 4; i++)
-            {
-                var dir = Out(angle + 137 * i);
-                var side = Vector3.Cross(dir, Up);
-                float h = (.52f - (i % 4) * .087f) * s;
-                float reach = (.109f + (i % 4) * .075f) * s;
-                var node = crown + (Up * h + dir * reach) * .31f;
-                Shoot(crown, node, .019f * s, .011f * s, dark, turnip ? 0x883879u : 0x809536u);
-                Sprout(node, dir, reach * .69f, h * .69f, (turnip ? .096f : .046f) * s,
-                    turnip ? 0x432052u : 0x215442u, turnip ? 0x823978u : 0x76a743u, turnip ? 0xd68cc2u : 0xb7dc68u, turnip ? 1 : .45f);
-                if (turnip) continue;
-                for (int j = 0; j < 4; j++)
-                {
-                    var origin = node + (Up * h + dir * reach) * (.05f + .098f * j);
-                    Sprout(origin, (dir + side * (j % 2 == 0 ? -2 : 2)).normalized,
-                        (.098f - .012f * j) * s, .115f * s, .026f * s, 0x397140, 0x65a439, 0xd8e86f);
-                }
-            }
-        }
-
-        void Squash(Vector3 p, float s, float a, int stage)
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                var d = Out(a + i * 97);
-                var basePoint = p + (Up * .089f + d * .253f) * s;
-                Shoot(p, basePoint, .026f * s, .014f * s, 0x314d1e, 0x9ba533);
-                for (int j = -1; j <= 1; j++)
-                    Sprout(basePoint, Out(a + i * 97 + j * 48), .167f * s, (j == 0 ? .15f : .078f) * s,
-                        .065f * s, 0x365b33, 0x5e8534, 0x99ba48, .93f);
-            }
-            if (stage == 0) return;
-            bool sweet = stage == GardenCatalog.Mature;
-            uint groove = sweet ? 0xb45415u : 0x49612bu;
-            Ring(p, X * .14f * s, Z * .14f * s, 20, groove, 0xeabc36);
-            Ring(p + Up * .115f * s, X * .292f * s, Z * .292f * s, 20, groove, sweet ? 0xff951bu : 0x82ae38u, true, .154f);
-            Ring(p + Up * .283f * s, X * .3f * s, Z * .3f * s, 20, groove, sweet ? 0xffb324u : 0x9cb843u, true, .166f);
-            Ring(p + Up * .415f * s, X * .166f * s, Z * .166f * s, 20, sweet ? 0xe78b13u : groove, sweet ? 0xffdc4fu : 0xc3d951u, true, .18f);
-            var tuft = p + Up * .358f * s;
-            Cap(vertices.Count - 20, 20, tuft, groove);
-            var twist = tuft + (Up * .132f + X * .034f) * s;
-            Shoot(tuft, twist, .048f * s, .032f * s, 0x4d6222, 0x98953b);
-            Shoot(twist, twist + (.068f * X + .074f * Up) * s, .032f * s, .022f * s, 0x87852f, 0xb69d42);
-            Sprout(twist, Out(147), .145f * s, .068f * s, .064f * s, 0x37501c, 0x648731, 0x9ac52b);
         }
 
         // Hard cleavages use separate vertices for each plane. Small differences
@@ -574,99 +441,68 @@ namespace Blockiverse.Gameplay
             else Crystals(p, kind == K.RidgeMica);
         }
 
-        void Brushbean(Vector3 p, float s, float a, int stage)
-        {
-            var top = p + (Up * .791f + Out(a) * .048f) * s;
-            Shoot(p, top, .028f * s, .014f * s, 0x57381d, 0x7db442);
-            for (int j = 0; j < 4 + stage; j++)
-            {
-                float yaw = a + j * 137;
-                var dir = Out(yaw);
-                var node = Vector3.Lerp(p, top, .22f + .124f * j);
-                var branch = node + (dir * (.211f - j * .014f) + Up * .066f) * s;
-                Shoot(node, branch, .015f * s, .01f * s, 0x64522b, 0xa6c552);
-                for (int k = -1; k <= 1; ++k)
-                    Sprout(branch, Out(yaw + k * 68), .176f * s, (.127f - .063f * Mathf.Abs(k)) * s,
-                        .073f * s, 0x244025, j % 2 == 0 ? 0x508638u : 0x679336u, 0xcddc6a, .68f);
+        // Kelp and lily stems are modelled for this much water and reach for the surface.
+        const float KelpHeight = 2.66f, LilyPad = .88f;
 
-                if (stage < 2 || j <= 1 || j > 2 * stage) continue;
-                if (stage == 2 || j == 6)
+        void Grow(Vector3 p, GardenView view, GardenDefinition definition)
+        {
+            var model = grove ? PlantModels.ForGarden(view.Kind, view.Stage) : null;
+            if (model == null)
+            {
+                GrowOriginal(p, view, definition);
+                return;
+            }
+            // The last stage is a hair short of its full size, as the models are.
+            float scale = .26f + view.Stage * .24f;
+            float stretch = 1, lift = 0, knee = float.MaxValue;
+            if (view.Kind == K.TideKelp)
+                stretch = Mathf.Clamp((view.Depth - .14f) / KelpHeight, .2f, 1);
+            else if (view.Kind == K.ButtonLily)
+            {
+                // Only the stem grows. The pads and the flower keep their shape on the water.
+                knee = (LilyPad - .05f) * scale;
+                lift = (Mathf.Max(.2f, view.Depth - .12f) - LilyPad) * scale;
+                stretch = Mathf.Max(.1f, (knee + lift) / knee);
+                lift = knee * (stretch - 1);
+            }
+
+            float turn = (view.Floor.X * 11 + view.Floor.Z * 5) % 12 * (Mathf.PI / 6);
+            float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
+            int first = vertices.Count;
+            for (int i = 0; i < model.Vertices.Length; i++)
+            {
+                Vector3 q = model.Vertices[i], n = model.Normals[i];
+                if (q.y < knee)
                 {
-                    Flower(branch + Up * .021f * s, (Up + dir).normalized, .087f * s, 4, 0xcf75a1, 0xffc7c3, 0xfff5de);
-                    continue;
+                    q.y *= stretch;
+                    if (stretch != 1f)
+                    {
+                        n.y /= stretch;
+                        n.Normalize();
+                    }
                 }
-                // Four pale swells down each pod, tapering into a hooked tip.
-                var x = Vector3.Cross(dir, Up);
-                for (int i = 0; i <= 8; ++i)
-                {
-                    float radius = i == 0 ? .014f : i % 2 == 0 ? .028f : .04f;
-                    var c = branch + (dir * (.027f * i - .0022f * i * i) - Up * (.032f * i)) * s;
-                    Ring(c, x * (radius * s), dir * (radius * .7f * s), 6,
-                        i % 2 == 0 ? 0x4b8026u : 0x7da838u, 0xbad947, i != 0);
-                }
-                Cap(vertices.Count - 6, 6, branch + (dir * .051f - Up * .296f) * s, 0x789333);
+                else q.y += lift;
+                vertices.Add(p + new Vector3(q.x * cos + q.z * sin, q.y, q.z * cos - q.x * sin));
+                leafNormals.Add((first + i, new Vector3(n.x * cos + n.z * sin, n.y, n.z * cos - n.x * sin)));
+                paint.Add(view.Dormant ? Dry(model.Colors[i]) : model.Colors[i]);
+            }
+            // This shader draws front faces only and a leaf is a single sheet, so list both sides.
+            for (int i = 0; i < model.Indices.Length; i += 3)
+            {
+                int a = first + model.Indices[i], b = first + model.Indices[i + 1], c = first + model.Indices[i + 2];
+                Tri(a, b, c);
+                Tri(a, c, b);
             }
         }
 
-        void Mushrooms(Vector3 p, float s, float a, int stage)
+        // A resting plant keeps its shading in the colours of straw.
+        static Color32 Dry(Color32 c)
         {
-            for (int i = 0; i <= Mathf.Min(stage, 2); i++)
-            {
-                var d = Out(a + i * 124);
-                var foot = p + d * (.126f * s);
-                float t = (1 - .20f * i) * s;
-                var neck = foot + (Up * .397f + d * .10f) * t;
-                var x = Vector3.Cross(d, Up);
-                var z = (-d + Up * .17f).normalized;
-                Ring(foot, x * .099f * t, -d * .099f * t, 8, 0x80442f, 0xc18c56);
-                Ring(foot + Up * .157f * t, x * .061f * t, -d * .061f * t, 8, 0xe8be86, 0xfde5b3, true);
-                Ring(neck, x * .044f * t, z * .044f * t, 8, 0x944328, 0xe69346, true);
-                // The lip curves down past the orange gills.
-                Ring(neck, x * .045f * t, z * .045f * t, 24, 0x9b3519, 0xfb7532);
-                var brim = neck - Up * .044f * t;
-                Ring(brim, x * .208f * t, z * .208f * t, 24, 0xc54719, 0xffb139, true, .067f);
-                Ring(neck, x * .225f * t, z * .225f * t, 24, 0xffcc8a, 0xffe4ac, true, .029f);
-                Ring(neck + Up * .108f * t, x * .158f * t, z * .158f * t, 24, 0xf6dca9, 0xffe7b6, true);
-                Cap(vertices.Count - 24, 24, neck + Up * .151f * t, 0xda853d);
-                for (int j = 0; j < 5; ++j)
-                {
-                    var axis = Out(j * 72 + i * 39);
-                    var dot = neck + (Up * .118f + (x * axis.x + z * axis.z) * .121f) * t;
-                    Kernel(dot, .028f * t, .016f * t, 0xde9b5c, 0xffefbc, 0xfff7da, 4);
-                }
-            }
+            float light = (c.r * .3f + c.g * .59f + c.b * .11f) / 255f;
+            return Color32.Lerp(new Color32(0x4a, 0x3d, 0x2b, 255), new Color32(0xb4, 0xa3, 0x80, 255), light);
         }
 
-        void Lily(Vector3 p, float s, float a, int stage, int depth)
-        {
-            var tip = p + Up * (Mathf.Max(.2f, depth - .116f) * s);
-            Shoot(p, tip, .025f * s, .017f * s, 0x452d33, 0x578135);
-            for (int i = 0; i < (stage == 0 ? 1 : 3); i++)
-            {
-                float r = i == 0 ? .241f : .144f;
-                float yaw = a + i * 122;
-                var center = tip + (Out(yaw) * (i == 0 ? .152f : .212f) - Up * (.025f * i)) * s;
-                Shoot(Vector3.Lerp(p, tip, .72f), center, .012f * s, .011f * s, 0x753546, 0x58723e);
-                int start = vertices.Count;
-                // A deep notch at the stalk, with raised veins radiating to a scalloped rim.
-                for (int j = 0; j < 18; j++)
-                {
-                    var ray = Out(yaw + 180f + j * 20);
-                    float width = j == 0 ? .15f : j % 2 == 0 ? 1 : .965f;
-                    Vertex(center + (ray * (r * width) + Up * (j % 2 == 0 ? .017f : .008f)) * s,
-                        j % 2 == 0 ? 0xa4ca56u : 0x408948u);
-                }
-                Cap(start, 18, center, 0x176557);
-                Cap(start, 18, center - Up * .018f * s, 0x812743, true);
-            }
-            if (stage < 3) Kernel(tip + Up * .061f * s, .051f * s, .067f * s, 0x588029, 0xc6cd63, 0xffdd72);
-            else
-            {
-                Flower(tip, Up, .166f * s, 9, 0xffab32, 0xffeee1, 0xfff8dc);
-                Flower(tip + Up * .032f * s, Up, .096f * s, 6, 0xff9132, 0xffcc50, 0xffe486);
-            }
-        }
-        void Grow(Vector3 p, GardenView view, GardenDefinition d)
+        void GrowOriginal(Vector3 p, GardenView view, GardenDefinition d)
         {
             K k = view.Kind;
             uint tip = view.Dormant ? 0x928369 : d.Tint;

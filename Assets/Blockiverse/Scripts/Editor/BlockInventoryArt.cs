@@ -64,14 +64,37 @@ namespace Blockiverse.Editor
                     if (furnitureOnly && !Furnishing(item.BlockId.Value)) continue;
                     byte[] png = Render(item.BlockId.Value, texels, atlas.width, atlas.height);
                     string path = $"Assets/Blockiverse/Art/Textures/Items/{item.CanonicalId}.png";
-                    if (verify && !png.SequenceEqual(File.ReadAllBytes(path)))
-                        throw new InvalidDataException($"Block render changed: {path}");
-                    if (!verify) File.WriteAllBytes(path, png);
+                    if (File.Exists(path) && SamePicture(png, File.ReadAllBytes(path))) continue;
+                    if (verify) throw new InvalidDataException($"Block render changed: {path}");
+                    File.WriteAllBytes(path, png);
                 }
             }
             finally { UnityEngine.Object.DestroyImmediate(atlas); }
             if (!verify) AssetDatabase.Refresh();
         }
+
+        // Compares pixels, because PNG compression can differ between editor versions and platforms.
+        // One step of rounding per channel is not a different picture.
+        static bool SamePicture(byte[] first, byte[] second)
+        {
+            if (first.SequenceEqual(second)) return true;
+            var a = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            var b = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                if (!a.LoadImage(first) || !b.LoadImage(second) || a.width != b.width || a.height != b.height) return false;
+                return a.GetPixels32().Zip(b.GetPixels32(), (p, q) => p.a == 0 && q.a == 0 ||
+                    Math.Abs(p.r - q.r) <= 1 && Math.Abs(p.g - q.g) <= 1 &&
+                    Math.Abs(p.b - q.b) <= 1 && Math.Abs(p.a - q.a) <= 1).All(same => same);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(a);
+                UnityEngine.Object.DestroyImmediate(b);
+            }
+        }
+
+        const string PlantPalette = "Assets/Blockiverse/Art/Resources/Flora/flora_palette.png";
 
         static byte[] Render(BlockId id, Color32[] texels, int width, int height)
         {
@@ -80,6 +103,18 @@ namespace Blockiverse.Editor
             var solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage,
                 combineFixtureVisuals: true);
             var mesh = solid.Vertices.Count > 0 ? solid : foliage;
+            if (mesh.PlantTriangleCount > 0)
+            {
+                // Plants are coloured by their own palette, not by the block atlas.
+                var palette = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                try
+                {
+                    if (!palette.LoadImage(File.ReadAllBytes(PlantPalette)))
+                        throw new InvalidDataException("Could not decode the plant palette.");
+                    (texels, width, height) = (palette.GetPixels32(), palette.width, palette.height);
+                }
+                finally { UnityEngine.Object.DestroyImmediate(palette); }
+            }
             var projected = mesh.Vertices.Select(p =>
                 new Vector3(Vector3.Dot(p, Right), Vector3.Dot(p, Up), Vector3.Dot(p, Eye))).ToArray();
             var bounds = new Bounds(projected[0], Vector3.zero);
@@ -139,6 +174,8 @@ namespace Blockiverse.Editor
             Draw(mesh.Triangles);
             Draw(mesh.CutoutTriangles);
             Draw(mesh.GlassTriangles);
+            Draw(mesh.PlantTriangles);
+            Draw(mesh.PlantDetail);
             // Frame the visible plant, including early growth stages with blank space above
             // them in the atlas. Its in-world scale remains part of the terrain tile.
             if (mesh == foliage)

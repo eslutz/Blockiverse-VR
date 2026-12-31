@@ -112,6 +112,8 @@ namespace Blockiverse.Tests.EditMode
                 Add("water contact", data.WaterContact);
                 Add("cutout", data.CutoutTriangles);
                 Add("glass", data.GlassTriangles);
+                Add("plants", data.PlantTriangles);
+                Add("plant detail", data.PlantDetail);
                 Add("normals", data.Normals);
                 kept.Lists.Add(($"{name} faces", new[] { data.FaceCount }));
             }

@@ -198,7 +198,7 @@ namespace Blockiverse.VR
             bool marked;
             Vector3 end;
             Quaternion restingRotation;
-            bool groveLight;
+            bool packDependent, groveModel;
             Rigidbody body;
             float deadline;
             bool falling;
@@ -212,13 +212,14 @@ namespace Blockiverse.VR
                     Root.SetParent(parent, false);
                 }
                 if (!Root.gameObject.activeSelf) Root.gameObject.SetActive(true);
-                bool compact = item is "glowwick" or "lumen_lamp" && catalog != null && catalog.GroveModels;
-                if (id == item && icons == catalog && compact == groveLight) return;
-                groveLight = compact;
+                if (id == item && icons == catalog &&
+                    (!packDependent || catalog != null && groveModel == catalog.GroveModels)) return;
                 Root.localScale = Vector3.one;
                 Clear();
                 id = item;
                 icons = catalog;
+                packDependent = icons != null && BlockiverseItemIconLibrary.HasModelVariants(item);
+                groveModel = packDependent && icons.GroveModels;
                 if (BlockiverseItemIconLibrary.IsTool(item)) tool.Request(item, Load);
                 else Load(null);
             }

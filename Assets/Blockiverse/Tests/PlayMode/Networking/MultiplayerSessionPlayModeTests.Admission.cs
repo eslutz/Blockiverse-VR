@@ -4,6 +4,8 @@ using Blockiverse.Networking;
 using Blockiverse.Persistence;
 using Blockiverse.Survival;
 using Blockiverse.UI;
+using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -240,6 +242,43 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(admissions, Is.EqualTo(1));
             Assert.That(checks, Is.EqualTo(2));
             Assert.That(authority.Diagnostics.SentLateJoinSnapshotCount, Is.EqualTo(1));
+        }
+
+        // The frontier keeps changing while a slow device builds its world. Throwing those
+        // changes away and asking for the world again would only start the same work over.
+        [UnityTest]
+        public IEnumerator ManyBlockChangesDuringAJoinDoNotRestartIt()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var hostWorld = CreateCreativeWorldManager("Busy host",
+                new WorldGenerationSettings(width: 64, height: 32, depth: 64, chunkSize: 16, seed: 1230, groundHeight: 2));
+            var guestWorld = CreateCreativeWorldManager("Joining guest");
+            var authority = ConfigureChunkSync(host, hostWorld);
+            var receiver = ConfigureChunkSync(guest, guestWorld);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => authority.Diagnostics.SentLateJoinSnapshotCount > 0, "The guest was never sent a world.");
+            Assert.That(receiver.HasHostGenerationSnapshotForSession, Is.False, "Setup: the guest must still be joining.");
+
+            var cell = new BlockPosition(3, 5, 3);
+            int changes = MultiplayerChunkAuthoritySync.MaxBufferedChunkDeltas + 45;
+            for (int i = 0; i < changes; i++)
+            {
+                var block = i % 2 == 0 ? BlockRegistry.WorkPlank : BlockRegistry.Graystone;
+                Assert.That(authority.TrySubmitMutation(cell, block, out _, out _,
+                    BlockMutationSubmissionKind.WorldSimulation).Accepted, Is.True);
+            }
+
+            yield return WaitFor(() => receiver.HasHostGenerationSnapshotForSession &&
+                receiver.Diagnostics.AppliedChunkDeltaCount >= changes, "The guest lost changes made while it joined.");
+            Assert.That(receiver.Diagnostics.SentResyncRequestCount, Is.Zero);
+            Assert.That(authority.Diagnostics.SentLateJoinSnapshotCount, Is.EqualTo(1));
+            Assert.That(guestWorld.World.GetBlock(cell), Is.EqualTo(hostWorld.World.GetBlock(cell)));
         }
     }
 }

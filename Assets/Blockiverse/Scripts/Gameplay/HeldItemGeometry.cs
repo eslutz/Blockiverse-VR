@@ -137,7 +137,13 @@ namespace Blockiverse.Gameplay
             return mask;
         }
 
-        internal static Mesh BuildBlock(BlockId id, out bool cutout, bool wetWick = false, bool grove = true, bool empty = false)
+        internal static Mesh BuildBlock(BlockId id, out bool cutout, bool wetWick = false, bool grove = true, bool empty = false) =>
+            BuildCatalogBlock(id, out cutout, out _, wetWick, grove, empty);
+
+        // Read the material choice from the emitted triangles. Grove plants use
+        // palette UVs, while the same block in an older pack samples the atlas.
+        internal static Mesh BuildCatalogBlock(BlockId id, out bool cutout, out bool plant,
+            bool wetWick = false, bool grove = true, bool empty = false)
         {
             var world = new VoxelWorld(new WorldBounds(4, 4, 4), 4, 1);
             world.ApplyPlayerEdit(new BlockChange(new BlockPosition(1, 1, 1), BlockRegistry.Air, id), false);
@@ -150,7 +156,8 @@ namespace Blockiverse.Gameplay
             ChunkMeshData solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage,
                 combineFixtureVisuals: true, grovePlants: grove);
             ChunkMeshData data = solid.Vertices.Count != 0 ? solid : foliage;
-            cutout = data == foliage || data.CutoutTriangleCount != 0;
+            plant = data.PlantTriangleCount != 0;
+            cutout = !plant && (data == foliage || data.CutoutTriangleCount != 0);
             if (data.Vertices.Count == 0)
                 return null;
 

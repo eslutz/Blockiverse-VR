@@ -3,6 +3,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Npc;
+using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEditor;
@@ -25,14 +27,14 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void EveryPlantAndGroundCoverHasSolidGeometryWithOpaqueGrovePaintAndOriginalPackArt()
+        public void EveryPlantAndGroundCoverHasAuthoredGeometryWithOpaqueGrovePaintAndOriginalPackArt()
         {
             var world = World();
             var catalog = B.Default.All.Where(d => d.RenderShape is BlockRenderShape.Cross or BlockRenderShape.Decal);
-            var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, false, linear: true);
             try
             {
-                Assert.That(atlas.LoadImage(File.ReadAllBytes(BlockVisualAtlas.AuthoredAtlasPath)), Is.True);
+                Assert.That(atlas.LoadImage(File.ReadAllBytes(AssetDatabase.GetAssetPath(PlantModels.Palette))), Is.True);
                 int count = 0;
                 foreach (var def in catalog)
                 {
@@ -40,33 +42,39 @@ namespace Blockiverse.Tests.EditMode
                     var label = def.CanonicalId;
                     var plant = Plant(world, def.Id);
                     int vertices = plant.Vertices.Count;
-                    TestContext.WriteLine($"{label}    {vertices} vertices, {plant.TriangleCount} triangles");
-                    Assert.That(vertices, Is.InRange(10, 96), label);
-                    Assert.That(plant.TriangleCount, Is.InRange(12, 128), label);
+                    var model = PlantModels.For(def.Id);
+                    Assert.That(model, Is.Not.Null, label);
+                    TestContext.WriteLine($"{label}    {vertices} vertices, {plant.PlantTriangleCount} triangles");
+                    Assert.That(vertices, Is.EqualTo(model.Vertices.Length).And.GreaterThan(12), label);
+                    Assert.That(plant.TriangleCount, Is.Zero, label);
+                    Assert.That(plant.PlantTriangleCount, Is.EqualTo(model.Indices.Length / 3), label);
                     Assert.That(plant.Normals.Count, Is.EqualTo(vertices), label);
                     Assert.That(plant.Colors.Count, Is.EqualTo(vertices), label);
                     Assert.That(plant.Uvs.Count, Is.EqualTo(vertices), label);
                     Assert.That(plant.Normals.All(n => n.y > 0 && Mathf.Abs(n.magnitude - 1) < .001f), Is.True, label);
                     Assert.That(plant.Vertices.All(p => p.y >= Cell.Y && p.y <= Cell.Y + 1.001f), Is.True, label);
                     Assert.That(plant.Vertices.Max(p => p.y) - plant.Vertices.Min(p => p.y), Is.GreaterThan(.01f), label);
-                    foreach (var uv in plant.Uvs.Distinct())
+                    for (int i = 0; i < vertices; ++i)
                     {
-                        var paint = atlas.GetPixel((int)(uv.x * atlas.width), (int)(uv.y * atlas.height));
-                        Assert.That(paint.a, Is.GreaterThan(.9f), label);
+                        var uv = plant.Uvs[i];
+                        Color32 paint = atlas.GetPixel((int)(uv.x * atlas.width), (int)(uv.y * atlas.height));
+                        if (paint.a != 255 || !paint.Equals(model.Colors[i]))
+                            Assert.Fail($"{label} vertex {i} must use its packed opaque palette pigment.");
                     }
-                    // Every component encloses volume. A pair of crossed sheets fails this check.
-                    double volume = 0;
-                    var origin = new Vector3(Cell.X + .5f, Cell.Y, Cell.Z + .5f);
-                    for (int t = 0; t < plant.Triangles.Count; t += 3)
+                    // Fine leaves can be individual sheets. Check the complete
+                    // authored topology and reject any collapsed triangles.
+                    var indices = plant.PlantTriangles.Concat(plant.PlantDetail).ToArray();
+                    Assert.That(indices.SequenceEqual(model.Indices.Select(i => (int)i)), Is.True, label);
+                    for (int t = 0; t < indices.Length; t += 3)
                     {
-                        Vector3 a = plant.Vertices[plant.Triangles[t]] - origin;
-                        Vector3 b = plant.Vertices[plant.Triangles[t + 1]] - origin;
-                        Vector3 c = plant.Vertices[plant.Triangles[t + 2]] - origin;
-                        Assert.That(Vector3.Cross(b - a, c - a).sqrMagnitude, Is.GreaterThan(1e-14f), label);
-                        volume += Vector3.Dot(a, Vector3.Cross(b, c)) / 6;
+                        Vector3 a = plant.Vertices[indices[t]];
+                        Vector3 b = plant.Vertices[indices[t + 1]];
+                        Vector3 c = plant.Vertices[indices[t + 2]];
+                        if (Vector3.Cross(b - a, c - a).sqrMagnitude <= 1e-14f)
+                            Assert.Fail($"{label} triangle {t / 3} collapsed.");
                     }
-                    Assert.That(volume, Is.GreaterThan(1e-6), label);
                     var original = Plant(world, def.Id, false);
+                    Assert.That(original.PlantTriangleCount, Is.Zero, label);
                     int faces = def.RenderShape == BlockRenderShape.Decal ? 1 : ChunkMeshBuilder.CrossQuadsPerBlock;
                     Assert.That(original.Vertices.Count, Is.EqualTo(faces * 4), label);
                     Assert.That(original.TriangleCount, Is.EqualTo(faces * 2), label);
@@ -90,15 +98,26 @@ namespace Blockiverse.Tests.EditMode
             void Check(params BlockId[] chain)
             {
                 float previous = Cell.Y;
-                Vector3? root = null;
+                uint hash = DeterministicHash.Hash(0, Cell.X, Cell.Y, Cell.Z, salt: 7717);
+                float size = ((hash >> 10) & 255u) / 255f;
+                float yaw = (hash & 1023u) / 1024f * 2f * Mathf.PI;
+                float wide = Mathf.Lerp(.9f, 1f, size);
+                var root = new Vector3(Cell.X + .5f + (((hash >> 18) & 63u) / 63f - .5f) * .24f,
+                    Cell.Y, Cell.Z + .5f + (((hash >> 24) & 63u) / 63f - .5f) * .24f);
                 foreach (var id in chain)
                 {
                     var mesh = Plant(world, id);
                     float current = mesh.Vertices.Max(p => p.y);
                     Assert.That(current, Is.GreaterThan(previous), B.Default.Get(id).CanonicalId);
-                    var foot = (mesh.Vertices[0] + mesh.Vertices[2] + mesh.Vertices[4]) / 3f;
-                    if (root.HasValue) Assert.That(Vector3.Distance(root.Value, foot), Is.LessThan(.00001f));
-                    root = foot;
+                    var model = PlantModels.For(id);
+                    for (int i = 0; i < model.Vertices.Length; i++)
+                    {
+                        Vector3 q = model.Vertices[i];
+                        var delta = new Vector3((q.x * Mathf.Cos(yaw) + q.z * Mathf.Sin(yaw)) * wide,
+                            q.y * Mathf.Lerp(.8f, 1f, size), (q.z * Mathf.Cos(yaw) - q.x * Mathf.Sin(yaw)) * wide);
+                        if (Vector3.Distance(mesh.Vertices[i] - delta, root) >= .00001f)
+                            Assert.Fail($"{model.Id} vertex {i} moved away from the common root.");
+                    }
                     previous = current;
                 }
             }
@@ -167,24 +186,27 @@ namespace Blockiverse.Tests.EditMode
                 var foliage = filter.GetComponent<MeshRenderer>();
                 Assert.That(foliage.receiveShadows, Is.True);
                 Assert.That(foliage.sharedMaterial.shader.name, Is.EqualTo(BlockVisualAtlas.VoxelLitShaderName));
-                Assert.That(foliage.sharedMaterial.IsKeywordEnabled(BlockVisualAtlas.CutoutShaderKeyword), Is.True);
-                Assert.That(foliage.sharedMaterial.GetTexture("_BaseMap"), Is.SameAs(atlas));
+                Assert.That(foliage.sharedMaterial.IsKeywordEnabled(BlockVisualAtlas.CutoutShaderKeyword), Is.False);
+                Assert.That(foliage.sharedMaterial.GetTexture("_BaseMap"), Is.SameAs(PlantModels.Palette));
+                var tuft = PlantModels.For(B.MeadowTuft);
                 var mesh = filter.sharedMesh;
                 Assert.That(mesh.lodCount, Is.EqualTo(2));
-                Assert.That(mesh.GetLod(0, 0).indexCount, Is.EqualTo(108u));
-                Assert.That(mesh.GetLod(0, 1).indexCount, Is.EqualTo(48u));
+                Assert.That(mesh.GetLod(0, 0).indexCount, Is.EqualTo(tuft.Indices.Length));
+                Assert.That(mesh.GetLod(0, 1).indexCount, Is.EqualTo(tuft.CoreCount));
 
                 Swap(BlockTextureSetIds.Enhanced, 1, 12);
                 Swap("pack:community", 0, 12);
-                Swap(BlockTextureSetIds.Grove, 1, 36);
+                Swap(BlockTextureSetIds.Grove, 1, tuft.Vertices.Length);
 
                 void Swap(string token, int queued, int vertices)
                 {
                     var next = token == BlockTextureSetIds.Grove ? atlas : enhanced;
                     Assert.That(renderer.RebindAtlas(next, token), Is.True);
-                    Assert.That(foliage.sharedMaterial.GetTexture("_BaseMap"), Is.SameAs(next));
                     Assert.That(renderer.PendingVisualRebuildCount, Is.EqualTo(includeLamp ? 2 * queued : queued), token);
                     renderer.RebuildDirty();
+                    bool isGrove = token == BlockTextureSetIds.Grove;
+                    Assert.That(foliage.sharedMaterial.GetTexture("_BaseMap"), Is.SameAs(isGrove ? PlantModels.Palette : next));
+                    Assert.That(foliage.sharedMaterial.IsKeywordEnabled(BlockVisualAtlas.CutoutShaderKeyword), Is.EqualTo(!isGrove));
                     Assert.That(filter.sharedMesh, Is.SameAs(mesh), token);
                     Assert.That(mesh.vertexCount, Is.EqualTo(vertices), token);
                     Assert.That(mesh.lodCount, Is.EqualTo(token == BlockTextureSetIds.Grove ? 2 : 1), token);
@@ -248,17 +270,14 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(mesh.lodCount, Is.EqualTo(2));
                 var vertices = mesh.vertices;
                 var colors = mesh.colors;
-                var indices = mesh.GetIndices(0);
                 Assert.That(colors.Length, Is.EqualTo(vertices.Length));
                 for (int lod = 0; lod < 2; ++lod)
                 {
-                    // Both draw ranges begin at zero. The reduced range must
-                    // retain a lit primary silhouette for every individual model.
-                    int count = (int)mesh.GetLod(0, lod).indexCount;
-                    Assert.That(count, Is.InRange(3, indices.Length));
+                    var indices = mesh.GetIndices(0, lod, true);
+                    Assert.That(indices.Length, Is.EqualTo(mesh.GetLod(0, lod).indexCount).And.GreaterThan(0));
                     for (int i = 0; i < centres.Length; ++i)
                     {
-                        bool visible = indices.Take(count).Any(index =>
+                        bool visible = indices.Any(index =>
                         {
                             var p = vertices[index];
                             return (new Vector2(p.x, p.z) - centres[i]).sqrMagnitude < .75f * .75f;
@@ -270,6 +289,119 @@ namespace Blockiverse.Tests.EditMode
                     "Every vertex must retain direct reach and the correct warm or cool light pool.");
             }
             finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
+        public void EveryGardenStageUsesItsOwnPigmentAndNormalsWhileDepositsKeepTheirModels()
+        {
+            foreach (var bed in GardenCatalog.All.Where(d => !d.Decoration))
+            {
+                int first = bed.Plant ? 0 : GardenCatalog.Mature;
+                for (int stage = first; stage <= GardenCatalog.Mature; ++stage)
+                {
+                    var mesh = GardenPresentation.GroveReviewMesh(bed.Kind, stage);
+                    try
+                    {
+                        var model = PlantModels.ForGarden(bed.Kind, stage);
+                        if (!bed.Plant)
+                        {
+                            Assert.That(model, Is.Null);
+                            Assert.That(mesh.vertexCount, Is.GreaterThan(40), bed.Kind.ToString());
+                            Assert.That(mesh.colors32.Distinct().Count(), Is.GreaterThan(3), bed.Kind.ToString());
+                            continue;
+                        }
+                        Assert.That(model, Is.Not.Null, bed.Kind.ToString());
+                        Assert.That(mesh.vertexCount, Is.EqualTo(model.Vertices.Length), model.Id);
+                        Assert.That(mesh.colors32.SequenceEqual(model.Colors), Is.True, model.Id);
+                        Assert.That(mesh.normals.All(n => n.y > 0 && Mathf.Abs(n.magnitude - 1) < .001f),
+                            Is.True, model.Id);
+                        var indices = mesh.triangles;
+                        Assert.That(indices.Length, Is.EqualTo(2 * model.Indices.Length), model.Id);
+                        for (int i = 0; i < indices.Length; i += 6)
+                            if (indices[i] != indices[i + 3] || indices[i + 1] != indices[i + 5] ||
+                                indices[i + 2] != indices[i + 4]) Assert.Fail($"Missing back face on {model.Id}.");
+                    }
+                    finally { Object.DestroyImmediate(mesh); }
+                }
+            }
+        }
+
+        [Test]
+        public void ATextureChangeRebuildsExistingGardensWithoutAdvancingGrowth()
+        {
+            var owner = new GameObject("Garden pack switch");
+            Mesh mesh = null;
+            try
+            {
+                var renderer = owner.AddComponent<VoxelWorldRenderer>();
+                var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(BlockVisualAtlas.AuthoredAtlasPath);
+                var enhanced = AssetDatabase.LoadAssetAtPath<Texture2D>(
+                    BlockVisualAtlas.AtlasPathForTextureSet(BlockTextureSetIds.Enhanced));
+                var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Blockiverse/Materials/BlockiverseChunkAtlas.mat");
+                renderer.Configure(World(), B.Default, material, -1, atlas, BlockTextureSetIds.Grove);
+                var garden = new GardenPresentation(owner.transform, material);
+                mesh = owner.transform.Find("Shore gardens").GetComponent<MeshFilter>().sharedMesh;
+                var beds = new[] { new GardenView(Cell, GardenKind.Loomflax, 2, 0, 0, 0) };
+                garden.Refresh(7, beds, null);
+                var original = mesh.vertices;
+                var paint = mesh.colors32;
+                Assert.That(paint.SequenceEqual(PlantModels.ForGarden(GardenKind.Loomflax, 2).Colors), Is.True);
+                Assert.That(renderer.RebindAtlas(enhanced, BlockTextureSetIds.Enhanced), Is.True);
+                garden.Refresh(7, beds, null);
+                Assert.That(mesh.vertexCount, Is.GreaterThan(0).And.LessThan(original.Length));
+                Assert.That(renderer.RebindAtlas(atlas, BlockTextureSetIds.Grove), Is.True);
+                garden.Refresh(7, beds, null);
+                Assert.That(mesh.vertices, Is.EqualTo(original));
+                Assert.That(mesh.colors32, Is.EqualTo(paint));
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [TestCase(GardenKind.ButtonLily)]
+        [TestCase(GardenKind.TideKelp)]
+        public void WaterDepthAndPassingWildlifeMoveGardenTipsWithoutLiftingRoots(GardenKind kind)
+        {
+            var owner = new GameObject("Submerged garden");
+            Mesh mesh = null;
+            try
+            {
+                var garden = new GardenPresentation(owner.transform, null);
+                mesh = owner.GetComponentInChildren<MeshFilter>().sharedMesh;
+                var d = GardenCatalog.Get(kind);
+                void Refresh(uint revision, int depth, byte flags = 0) =>
+                    garden.Refresh(revision, new[] { new GardenView(Cell, kind, GardenCatalog.Mature, (byte)depth, 0, flags) }, null);
+                Refresh(1, d.MinDepth);
+                float shallow = mesh.vertices.Max(v => v.y);
+                Refresh(2, d.MaxDepth);
+                var upright = mesh.vertices;
+                var paint = mesh.colors32;
+                float top = upright.Max(v => v.y);
+                Assert.That(top, Is.GreaterThan(shallow + .5f));
+                Assert.That(top, Is.LessThan(Cell.Y + 1 + d.MaxDepth + .1f));
+                float rootHeight = upright.Min(v => v.y);
+                Assert.That(rootHeight, Is.EqualTo(Cell.Y + 1.008f).Within(.00001f));
+                int foot = System.Array.FindIndex(upright, p => p.y == rootHeight);
+                Assert.That(foot, Is.GreaterThanOrEqualTo(0));
+                owner.transform.position = new Vector3(Cell.X + .5f, Cell.Y + 1.3f, Cell.Z + .5f);
+                garden.Pass(owner.transform, NpcKind.KelpbackRay, 1);
+                garden.Sway(1);
+                Assert.That(mesh.vertices[foot], Is.EqualTo(upright[foot]));
+                Assert.That(mesh.vertices.Max(v => v.y), Is.LessThan(top));
+                for (int i = 2; i < 10; ++i) garden.Sway(i);
+                Assert.That(mesh.vertices, Is.EqualTo(upright));
+                Refresh(3, d.MaxDepth, 8);
+                Assert.That(mesh.vertices, Is.EqualTo(upright));
+                Assert.That(mesh.colors32.SequenceEqual(paint), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(owner);
+            }
         }
 
         [Test]
@@ -290,12 +422,14 @@ namespace Blockiverse.Tests.EditMode
                     Task.Run(work.Run).GetAwaiter().GetResult();
                     Assert.That(work.Foliage.Vertices, Is.EqualTo(live.Vertices));
                     Assert.That(work.Foliage.Triangles, Is.EqualTo(live.Triangles));
+                    Assert.That(work.Foliage.PlantTriangles, Is.EqualTo(live.PlantTriangles));
+                    Assert.That(work.Foliage.PlantDetail, Is.EqualTo(live.PlantDetail));
                     Assert.That(work.Foliage.Colors, Is.EqualTo(live.Colors));
                     Assert.That(work.Foliage.Uvs, Is.EqualTo(live.Uvs));
                     Assert.That(work.Foliage.Normals, Is.EqualTo(live.Normals));
                     Assert.That(live.Colors.Select(v => v.r).Distinct().Count(), Is.EqualTo(1));
                     Assert.That(live.Colors[0].r, Is.LessThan(1f));
-                    Assert.That(live.Vertices.Count, Is.EqualTo(grove ? 96 : 12));
+                    Assert.That(live.Vertices.Count, Is.EqualTo(grove ? PlantModels.For(B.WildflowerCluster).Vertices.Length : 12));
                 }
                 finally { work.Release(); }
             }

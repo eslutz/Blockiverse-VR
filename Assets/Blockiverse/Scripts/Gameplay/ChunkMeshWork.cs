@@ -33,6 +33,8 @@ namespace Blockiverse.Gameplay
             this.light = light ?? throw new ArgumentNullException(nameof(light));
             this.emitters = emitters ?? throw new ArgumentNullException(nameof(emitters));
             if (world.ChunkSize != 16) throw new ArgumentException("Needs 16-block chunks.", nameof(world));
+            // Workers cannot open assets.
+            PlantModels.EnsureLoaded();
             blocks = new VoxelWorld.Snapshot(world);
             sky = VoxelSkyLightMap.CreateWindow(light, blocks.World);
         }

@@ -83,7 +83,9 @@ def generated_icon_recipes(assets=None):
             "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
             "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
             "block": asset["block_id"],
-            "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+            "texture": ("Assets/Blockiverse/Art/Resources/Flora/flora_palette.png"
+                        if asset["block_id"] in {"sapling", "thornbrush"} else
+                        "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png"),
             "recipe": "block geometry render",
         }
         for asset in assets if asset["category"] == "icons" and asset["render_from_block"]

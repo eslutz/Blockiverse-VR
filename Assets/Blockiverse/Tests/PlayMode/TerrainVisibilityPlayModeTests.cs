@@ -41,6 +41,11 @@ namespace Blockiverse.Tests.PlayMode
             eyes.AddRange(view.Pockets());
             Assert.That(eyes.Count, Is.GreaterThanOrEqualTo(10), "Setup: the world needs caves and water.");
             yield return null;
+            // The Editor draws a new shader without its textures the first time after compiling it.
+            for (var look = view.Look(eyes[0], Quaternion.identity); look.MoveNext();) yield return null;
+            view.Render(0);
+            view.With(_ => true, () => view.Render(0));
+            do yield return null; while (ShaderUtil.anythingCompiling);
             int hidden = 0, compared = 0;
             foreach (var eye in eyes)
             {
@@ -56,8 +61,10 @@ namespace Blockiverse.Tests.PlayMode
                         // Near and far pictures stay as they are: only hiding is on trial here.
                         view.With(r => r.name == "Foliage" || view.IsDistant(r) == (r.name == "Distant"), () => all = view.Render(side));
                         int different = 0;
-                        for (int i = 0; i < all.Length; i++) if (!Same(all[i], left[i])) different++;
-                        Assert.That(different, Is.Zero, $"Eye {eye} yaw {yaw} side {side}");
+                        string first = null;
+                        for (int i = 0; i < all.Length; i++)
+                            if (!Same(all[i], left[i]) && different++ == 0) first = $"pixel {i}: {left[i]}, with everything drawn {all[i]}";
+                        Assert.That(different, Is.Zero, $"Eye {eye} yaw {yaw} side {side}, {first}");
                         compared++;
                     }
                 }
@@ -161,7 +168,10 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         static bool Purple(Color32 a) => a.r > a.g + 25 && a.b > a.g + 25;
-        static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b;
+        // Two draws of the same water can round a channel differently (seen on Metal). A chunk that was
+        // wrongly hidden shows the magenta background or other terrain, which is far more than one step.
+        static bool Same(Color32 a, Color32 b) =>
+            Math.Abs(a.r - b.r) <= 1 && Math.Abs(a.g - b.g) <= 1 && Math.Abs(a.b - b.b) <= 1;
 
         // Measure identical receivers with temporary URP copies. Never edit the
         // project asset, or let the trial bias or shadow range leak into a build.

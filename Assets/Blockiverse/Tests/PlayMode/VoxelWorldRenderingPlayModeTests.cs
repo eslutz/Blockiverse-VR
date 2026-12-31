@@ -71,11 +71,15 @@ namespace Blockiverse.Tests.PlayMode
                 MeshRenderer meshRenderer = filter.GetComponent<MeshRenderer>();
                 Assert.That(meshRenderer.sharedMaterial, Is.Not.Null, $"Material in {presetId} should not be null.");
                 
-                Texture texture = null;
-                BlockVisualAtlas.TryGetBaseTexture(meshRenderer.sharedMaterial, out texture);
-                Assert.That(texture, Is.Not.Null, $"Atlas texture should be bound in {presetId}.");
-                Assert.That(texture.name, Is.EqualTo(BlockVisualAtlas.AuthoredAtlasName));
-                
+                // Wild plants have their own palette. Everything else draws from the block atlas.
+                foreach (Material material in meshRenderer.sharedMaterials)
+                {
+                    BlockVisualAtlas.TryGetBaseTexture(material, out Texture texture);
+                    Assert.That(texture, Is.Not.Null, $"{filter.name} should have a texture in {presetId}.");
+                    if (filter.name != "Foliage" || texture != PlantModels.Palette)
+                        Assert.That(texture.name, Is.EqualTo(BlockVisualAtlas.AuthoredAtlasName), filter.name);
+                }
+
                 // Check for fallback surfaces (magenta/missing). 
                 // URP uses "Hidden/InternalErrorShader" for missing materials.
                 Assert.That(meshRenderer.sharedMaterial.shader.name, Is.Not.EqualTo("Hidden/InternalErrorShader"), 

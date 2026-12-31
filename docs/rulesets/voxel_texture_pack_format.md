@@ -12,6 +12,8 @@ Related: [ADR 0012](../adr/0012-user-supplied-texture-packs.md) for why the form
 
 A texture pack replaces **block textures**. It does not change models, sounds, UI, item icons, shaders, or game rules.
 
+Grove draws wild plants, their growth stages, groundcover and garden plants with authored models and a dedicated palette. Other packs retain the previous shapes and atlas tiles such as `meadow_tuft` and `moss_carpet`. Switching packs changes presentation without changing collision, growth or harvest.
+
 Grove is the default for new worlds. Enhanced remains in the texture menu. A world
 saved with `original`, `ai` or `ai_simplified` keeps that choice. The client looks
 for the corresponding installed pack named `archive_original`, `archive_ai` or

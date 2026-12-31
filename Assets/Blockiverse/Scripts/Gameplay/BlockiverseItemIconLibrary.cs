@@ -20,10 +20,10 @@ namespace Blockiverse.Gameplay
         [SerializeField] Silhouette[] silhouettes = Array.Empty<Silhouette>();
 
         Dictionary<string, Sprite> lookup;
-        readonly Dictionary<(string id, bool compact), (Mesh mesh, bool cutout)> heldMeshes = new();
+        readonly Dictionary<(string id, bool grove, bool empty), (Mesh mesh, bool cutout, bool plant)> heldMeshes = new();
         VoxelWorldRenderer worldRenderer;
         Material fallbackSolid;
-        Material fallbackCutout;
+        Material fallbackCutout, fallbackPlant;
         Material fallbackGlass;
         Material iconMaterial;
         MaterialPropertyBlock properties;
@@ -93,6 +93,13 @@ namespace Blockiverse.Gameplay
         public static bool IsHeldBlock(string id) =>
             ItemRegistry.Default.TryGetByCanonicalId(id, out ItemDefinition item) && HeldItemGeometry.UsesBlockGeometry(item);
 
+        public static bool HasModelVariants(string id) =>
+            ItemRegistry.Default.TryGetByCanonicalId(id, out var item) && HeldItemGeometry.UsesBlockGeometry(item) &&
+            HasModelVariants(item.BlockId.Value);
+
+        static bool HasModelVariants(BlockId id) =>
+            ChunkMeshBuilder.PortableLight(id) || PlantModels.IsPlant(BlockRegistry.Default.Get(id));
+
         public bool GroveModels
         {
             get
@@ -111,13 +118,13 @@ namespace Blockiverse.Gameplay
                 return false;
 
             bool block = HeldItemGeometry.UsesBlockGeometry(item);
-            bool portable = block && ChunkMeshBuilder.PortableLight(item.BlockId.Value);
-            bool useGrove = !portable || GroveModels;
-            var key = (empty ? art.SourceId + "-empty" : art.SourceId, portable && useGrove);
+            bool useGrove = !block || !HasModelVariants(item.BlockId.Value) || GroveModels;
+            var key = (art.SourceId, useGrove, empty && item.BlockId == BlockRegistry.Lantern);
             if (!heldMeshes.TryGetValue(key, out var held))
             {
                 if (block)
-                    held.mesh = HeldItemGeometry.BuildBlock(item.BlockId.Value, out held.cutout, grove: useGrove, empty: empty);
+                    held.mesh = HeldItemGeometry.BuildCatalogBlock(item.BlockId.Value, out held.cutout, out held.plant,
+                        grove: useGrove, empty: empty);
                 else
                 {
                     foreach (Silhouette shape in silhouettes)
@@ -165,6 +172,13 @@ namespace Blockiverse.Gameplay
                     if (glass == null) glass = fallbackGlass ??= BlockVisualAtlas.CreateGlassMaterial(atlasMaterial, null, null);
                     renderer.sharedMaterials = new[] { solid, glass };
                 }
+                else if (held.plant)
+                {
+                    Material plants = worldRenderer != null ? worldRenderer.PlantMaterial : null;
+                    if (plants == null) plants = fallbackPlant ??= BlockVisualAtlas.CreatePlantMaterial(atlasMaterial);
+                    renderer.sharedMaterial = plants;
+                    renderer.forceMeshLod = VoxelWorldRenderer.FullPlants;
+                }
                 else if (held.cutout)
                 {
                     Material cutout = worldRenderer != null ? worldRenderer.CutoutMaterial : null;
@@ -200,6 +214,7 @@ namespace Blockiverse.Gameplay
                 Release(held.mesh);
             Release(fallbackSolid);
             Release(fallbackCutout);
+            Release(fallbackPlant);
             Release(fallbackGlass);
             Release(iconMaterial);
         }

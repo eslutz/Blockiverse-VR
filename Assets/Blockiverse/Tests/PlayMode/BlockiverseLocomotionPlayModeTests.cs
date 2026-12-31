@@ -1954,6 +1954,8 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
 
                 var start = origin.transform.position;
+                // With no simulated HMD the pose driver would overwrite the pose set here.
+                rig.HeadPoseDriver.enabled = false;
                 origin.Camera.transform.position = start + Vector3.up * 1.6f;
                 origin.Camera.fieldOfView = 95f;
                 var aim = rays.TeleportRay.rayOriginTransform;

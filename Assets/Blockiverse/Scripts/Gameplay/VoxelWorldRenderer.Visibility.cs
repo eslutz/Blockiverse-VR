@@ -16,6 +16,8 @@ namespace Blockiverse.Gameplay
         // keeps someone walking along a chunk border from flipping it back and forth.
         const int DistantChunks = 7, NearAgainChunks = 6;
         const int SkipDistantChunks = 3;
+        // From about 32 blocks a plant's fine parts are a pixel or two wide and are left out.
+        const int SparePlantChunks = 3, FullPlantChunks = 2;
         // From about 288 blocks a block is some three pixels wide, so two are drawn as one, without
         // plants. Only the start area is ever that far away: streamed columns stay within view range.
         public const int DefaultCoarseChunks = 18;
@@ -69,6 +71,7 @@ namespace Blockiverse.Gameplay
             chunkMaterial.SetVector(HorizonId, fade);
             fluidMaterial.SetVector(HorizonId, fade);
             cutoutMaterial.SetVector(HorizonId, fade);
+            plantMaterial.SetVector(HorizonId, fade);
             glassMaterial.SetVector(HorizonId, fade);
         }
 
@@ -162,9 +165,13 @@ namespace Blockiverse.Gameplay
             int coarseLimit = target.Coarse ? coarseChunks - 1 : coarseChunks;
             bool coarse = distant && target.HasCoarse && distance >= coarseLimit * coarseLimit;
             plantsHidden |= coarse;
-            bool reducedPlants = target.HasFoliageLod && distance >= 3 * 3;
+            // Only Grove models have two levels. Return to the full mesh within
+            // two chunks, leaving a small buffer before shedding detail again.
+            bool reducedPlants = target.HasFoliageLod && (target.ReducedPlants
+                ? distance > FullPlantChunks * FullPlantChunks
+                : distance >= SparePlantChunks * SparePlantChunks);
             if ((force || reducedPlants != target.ReducedPlants) && target.FoliageRenderer != null)
-                target.FoliageRenderer.forceMeshLod = (short)(reducedPlants ? 1 : 0);
+                target.FoliageRenderer.forceMeshLod = (short)(reducedPlants ? SparePlants : FullPlants);
             target.ReducedPlants = reducedPlants;
             if ((force || coarse != target.Coarse) && target.DistantRenderer != null)
                 target.DistantRenderer.forceMeshLod = (short)(coarse ? DistantChunkMesh.Coarse : DistantChunkMesh.Fine);

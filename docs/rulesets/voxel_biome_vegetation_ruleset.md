@@ -125,7 +125,7 @@ physics. Each axis below is read only by the system that means it:
 
 | Property | Values | Governs |
 |---|---|---|
-| `renderShape` | `cube`, `cutout_cube`, `cross`, `decal` | The geometry emitted for the block |
+| `renderShape` | `cube`, `cutout_cube`, `model` | The geometry emitted for the block |
 | `collision` | `solid`, `passable` | Whether an entity is stopped by the block |
 | `heightClass` | `short`, `tall` | Path/mask rules and snow burial |
 | `occludesFaces` | `true`, `false` | Whether the block hides a neighbour's face (mesher only) |
@@ -151,16 +151,18 @@ travelled — interior leaves read darker than the canopy surface, never black.
 |---|---|---|
 | `cube` | Six full faces, opaque | Terrain, logs, built blocks |
 | `cutout_cube` | Six faces sampling an alpha-cut texture | Leafmoss canopies |
-| `cross` | Three intersecting vertical quads, alpha-cut | Grasses, flowers, shrubs, reeds, saplings |
-| `decal` | One quad laid just above the ground surface, opaque | Flat groundcover |
+| `model` | An authored 3D model, opaque | Grove wild plants, growth stages and groundcover |
+| `cross` | Intersecting textured planes | Upright plants in other packs |
+| `decal` | Single horizontal textured plane | Flat groundcover in other packs |
 
-`cross` uses three fixed planes at 60° intervals. A position hash varies their yaw, height and
-centre to keep nearby plants distinct. Both eyes see the same geometry in stereo.
+Each Grove plant and growth stage has a model file named after its canonical ID. A position
+hash varies yaw, height and centre to keep nearby plants distinct. Both eyes see the same geometry in
+stereo. The [model sources](../../scripts/art/flora/README.md) describe how to change one.
 
-`decal` exists so flat groundcover (`moss_carpet`, `snow_lichen`, `fallen_leaves`) does not pay
-alpha-test cost. These read as ground texture rather than as blades, so a single opaque quad is
-both cheaper and more accurate. Alpha test disables early-Z on tile GPUs and is the dominant cost
-of dense foliage, so it is spent only where silhouette actually matters.
+The Grove meshes share a palette. They omit fine details at three chunks
+and restore them within two. The assignments below show Grove presentation.
+The registry retains `cross` and `decal` for the other packs. Selection volumes,
+collision and harvest rules apply across all packs.
 
 ### 4a.3 Assignments
 
@@ -168,22 +170,22 @@ of dense foliage, so it is spent only where silhouette actually matters.
 |---|---|---|---|---|---|
 | `branchwood_log` | `cube` | solid | tall | yes | yes |
 | `leafmoss` | `cutout_cube` | solid | tall | **no** | **yes** |
-| `sapling` | `cross` | passable | short | no | no |
-| `drygrass_tuft` | `cross` | passable | short | no | no |
-| `meadow_tuft` | `cross` | passable | short | no | no |
-| `wildflower_cluster` | `cross` | passable | short | no | no |
-| `dune_sage` | `cross` | passable | short | no | no |
-| `frost_fern` | `cross` | passable | short | no | no |
-| `windroot_shrub` | `cross` | passable | short | no | no |
-| `salt_reed` | `cross` | passable | tall | no | no |
-| `hanging_reed` | `cross` | passable | tall | no | no |
-| `reedgrass` | `cross` | passable | tall | no | no |
-| `grain_stalk` | `cross` | passable | tall | no | no |
-| `berrybush` | `cross` | passable | short | no | no |
-| `thornbrush` | `cross` | passable | short | no | no |
-| `moss_carpet` | `decal` | passable | short | no | no |
-| `snow_lichen` | `decal` | passable | short | no | no |
-| `fallen_leaves` | `decal` | passable | short | no | no |
+| `sapling` | `model` | passable | short | no | no |
+| `drygrass_tuft` | `model` | passable | short | no | no |
+| `meadow_tuft` | `model` | passable | short | no | no |
+| `wildflower_cluster` | `model` | passable | short | no | no |
+| `dune_sage` | `model` | passable | short | no | no |
+| `frost_fern` | `model` | passable | short | no | no |
+| `windroot_shrub` | `model` | passable | short | no | no |
+| `salt_reed` | `model` | passable | tall | no | no |
+| `hanging_reed` | `model` | passable | tall | no | no |
+| `reedgrass` | `model` | passable | tall | no | no |
+| `grain_stalk` | `model` | passable | tall | no | no |
+| `berrybush` | `model` | passable | short | no | no |
+| `thornbrush` | `model` | passable | short | no | no |
+| `moss_carpet` | `model` | passable | short | no | no |
+| `snow_lichen` | `model` | passable | short | no | no |
+| `fallen_leaves` | `model` | passable | short | no | no |
 
 **Leafmoss stays occluding and solid.** This is deliberate and load-bearing:
 

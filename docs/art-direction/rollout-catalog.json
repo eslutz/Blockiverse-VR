@@ -1898,7 +1898,7 @@
     "destination": "Assets/Blockiverse/Art/Textures/Items/lantern.png",
     "sprite_guid": "3a6680e73a6680e73a6680e73a6680e7",
     "validation": "file verified",
-    "output_sha256": "ce7cf6aada47f4e736d86dedae860940a0b2eb6a351b57bed58db81683b29d9f"
+    "output_sha256": "b1fd96e7bd4f92ef08af5b7e373071c8bf8fd2de8347fcde69ad010a1b89ad8c"
   },
   {
     "category": "icons",
@@ -2694,12 +2694,12 @@
     "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
     "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "sapling",
-    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "texture": "Assets/Blockiverse/Art/Resources/Flora/flora_palette.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/sapling.png",
     "sprite_guid": "18225efdad1d4fa0b346c60e1605312d",
     "validation": "file verified",
-    "output_sha256": "ce8ed2c3c7567f8470ef1ce917b2fe2e40622fc409e832ac26060bcbc2d40b38"
+    "output_sha256": "1a26a5b7dcdbdef0666f34143a9dfe4b0708eafd7054de0543ab563195d79057"
   },
   {
     "category": "icons",
@@ -2818,7 +2818,7 @@
     "destination": "Assets/Blockiverse/Art/Textures/Items/snow_block.png",
     "sprite_guid": "7d002faa7d002faa7d002faa7d002faa",
     "validation": "file verified",
-    "output_sha256": "643cde33fae30a346e4272968b94f1c4a11ca5ccdbdb1cedb2f56fcce03dbddb"
+    "output_sha256": "bcf465538cc5347672aeeff2faca2addc08878fd8ad8856703634d43334d4531"
   },
   {
     "category": "icons",
@@ -2831,7 +2831,7 @@
     "destination": "Assets/Blockiverse/Art/Textures/Items/snowcap_turf.png",
     "sprite_guid": "5a2490e05a2490e05a2490e05a2490e0",
     "validation": "file verified",
-    "output_sha256": "66197c8c8c95f11617b888a02c143ba5e58bf4ea7fe997ba52106555872a772b"
+    "output_sha256": "1b493db3eea360b6c496db2135ac43df5916d63a8edc1dae5e47cdfecd8f893c"
   },
   {
     "category": "icons",
@@ -3098,12 +3098,12 @@
     "source": "Assets/Blockiverse/Scripts/Editor/BlockInventoryArt.cs",
     "mesher": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "thornbrush",
-    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "texture": "Assets/Blockiverse/Art/Resources/Flora/flora_palette.png",
     "recipe": "block geometry render",
     "destination": "Assets/Blockiverse/Art/Textures/Items/thornbrush.png",
     "sprite_guid": "a0a78721a0a78721a0a78721a0a78721",
     "validation": "file verified",
-    "output_sha256": "7051666ea97b44a56048e40aa5c851d1a4c22d42f6ebe8a26b3fc7328398eb69"
+    "output_sha256": "b925234903996c33f2ba1bcbf5f45fa4fe07ce403f9352dd950c55f4ad73dee1"
   },
   {
     "category": "icons",

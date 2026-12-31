@@ -37,14 +37,8 @@ namespace Blockiverse.Editor
         public static void Export()
         {
             var catalog = new Catalog();
-            var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, false, linear: true);
-            try
-            {
-                if (!atlas.LoadImage(File.ReadAllBytes(BlockVisualAtlas.AuthoredAtlasPath)))
-                    throw new InvalidDataException("Could not decode the Grove atlas.");
-                ExportFoliage(catalog, atlas);
-            }
-            finally { UnityEngine.Object.DestroyImmediate(atlas); }
+            PlantModels.EnsureLoaded();
+            ExportFoliage(catalog);
 
             foreach (var definition in GardenCatalog.All)
             {
@@ -81,13 +75,13 @@ namespace Blockiverse.Editor
             return (id, 0);
         }
 
-        static void ExportFoliage(Catalog catalog, Texture2D atlas)
+        static void ExportFoliage(Catalog catalog)
         {
             var cell = new BlockPosition(6, 3, 5);
             var origin = new Vector3(cell.X + .5f, cell.Y, cell.Z + .5f);
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 6401);
             var families = BlockRegistry.Default.All
-                .Where(b => b.RenderShape is BlockRenderShape.Cross or BlockRenderShape.Decal)
+                .Where(PlantModels.IsPlant)
                 .GroupBy(b => Family(b.CanonicalId).id);
             foreach (var family in families)
             {
@@ -101,16 +95,13 @@ namespace Blockiverse.Editor
                 {
                     world.SetBlock(cell, block.Id, trackChange: false);
                     ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var plants, grovePlants: true);
-                    // Voxel vertex colors encode lighting. The actual paint is
-                    // the sRGB texel selected by each vertex in the Grove atlas.
-                    var paint = new Color32[plants.Uvs.Count];
-                    for (int i = 0; i < paint.Length; i++)
-                    {
-                        Vector2 uv = plants.Uvs[i];
-                        paint[i] = atlas.GetPixel((int)(uv.x * atlas.width), (int)(uv.y * atlas.height));
-                    }
+                    // Chunk vertex colors encode lighting. The packed palette
+                    // supplies the pigment for the same vertices at full detail.
+                    var model = PlantModels.For(block.Id);
+                    if (model == null || plants.PlantTriangleCount == 0 || !plants.Uvs.SequenceEqual(model.Uvs))
+                        throw new InvalidDataException($"Missing Grove model or palette data for {block.CanonicalId}.");
                     AddShape(item, Family(block.CanonicalId).stage, plants.Vertices, origin,
-                        plants.Triangles.ToArray(), paint);
+                        plants.PlantTriangles.Concat(plants.PlantDetail).ToArray(), model.Colors);
                 }
                 catalog.items.Add(item);
             }

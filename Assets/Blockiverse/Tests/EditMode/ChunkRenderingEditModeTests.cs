@@ -1654,9 +1654,9 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [TestCase(BlockTextureSetIds.Grove, 80)]
-        [TestCase(BlockTextureSetIds.Enhanced, 4 * ChunkMeshBuilder.CrossQuadsPerBlock)]
-        public void PlantTargetsAcceptEveryApproachWithoutBlockingMovement(string pack, int expectedVertices)
+        [TestCase(BlockTextureSetIds.Grove)]
+        [TestCase(BlockTextureSetIds.Enhanced)]
+        public void PlantTargetsAcceptEveryApproachWithoutBlockingMovement(string pack)
         {
             var world = new VoxelWorld(new WorldBounds(112, 80, 112), chunkSize: 16, seed: 101652131);
             BlockRegistry registry = BlockRegistry.CreateDefault();
@@ -1677,6 +1677,9 @@ namespace Blockiverse.Tests.EditMode
                 var plant = root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage");
                 var target = plant.GetComponentInParent<VoxelChunkTarget>();
                 var visual = plant.GetComponent<MeshFilter>().sharedMesh;
+                int expectedVertices = pack == BlockTextureSetIds.Grove
+                    ? PlantModels.For(BlockRegistry.SaltReed).Vertices.Length
+                    : 4 * ChunkMeshBuilder.CrossQuadsPerBlock;
                 Assert.That(visual.vertexCount, Is.EqualTo(expectedVertices));
                 Assert.That(plant.sharedMesh, Is.Not.SameAs(visual));
                 Assert.That(plant.gameObject.layer, Is.EqualTo(BlockiverseProject.PassableLayerIndex));
@@ -1735,10 +1738,20 @@ namespace Blockiverse.Tests.EditMode
                 bool grove = pack == BlockTextureSetIds.Grove;
                 ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0), out _, out ChunkMeshData data,
                     grovePlants: grove);
-                // Grove emits 16 reed triangles and five eight-sided mounds.
-                // Enhanced emits three reed quads and a flat carpet.
-                Assert.That(data.FaceCount, Is.EqualTo(grove ? 16 + 5 * 8 : 4));
-                Assert.That(data.TriangleCount, Is.EqualTo(grove ? data.FaceCount : 2 * data.FaceCount));
+                if (grove)
+                {
+                    Assert.That(data.FaceCount, Is.EqualTo(2), "One per model.");
+                    Assert.That(data.TriangleCount, Is.Zero, "Only snow and flames use the Grove block atlas here.");
+                    Assert.That(data.PlantTriangleCount, Is.EqualTo(
+                        (PlantModels.For(BlockRegistry.Reedgrass).Indices.Length +
+                         PlantModels.For(BlockRegistry.MossCarpet).Indices.Length) / 3));
+                }
+                else
+                {
+                    Assert.That(data.FaceCount, Is.EqualTo(4), "Three reed quads and one carpet.");
+                    Assert.That(data.TriangleCount, Is.EqualTo(2 * data.FaceCount));
+                    Assert.That(data.PlantTriangleCount, Is.Zero);
+                }
                 material = CreateBlockAtlasMaterial(out atlas);
                 var renderer = root.AddComponent<VoxelWorldRenderer>();
                 renderer.Configure(world, registry, material, -1, textureSetId: pack);
@@ -1883,7 +1896,7 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        static Material CreateBlockAtlasMaterial(out Texture2D atlasTexture)
+        internal static Material CreateBlockAtlasMaterial(out Texture2D atlasTexture)
         {
             atlasTexture = new Texture2D(
                 BlockVisualAtlas.AtlasWidthPixels,

@@ -61,15 +61,19 @@ namespace Blockiverse.Gameplay
         public List<int> GlassTriangles { get; }
         public int GlassTriangleCount => (GlassTriangles?.Count ?? 0) / 3;
 
-        // Explicit per-vertex normals. Only the foliage mesh supplies these: Mesh.RecalculateNormals
-        // on intersecting vertical quads yields horizontal normals, which lights grass as a set
-        // of vertical planes and reads near-black from above. Null on meshes that are happy to be
+        // Explicit per-vertex normals. Only the foliage mesh supplies these: recalculated normals
+        // would light upright leaves as a set of walls that read near-black from above. Null on meshes that are happy to be
         // recalculated (cube faces are).
         public List<Vector3> Normals { get; }
 
         internal FoliageTargetGeometry FoliageTargets { get; set; }
         internal bool HasPackGeometry { get; set; }
-        internal int ReducedFoliageIndices { get; set; }
+
+        // Foliage meshes only: plant models, drawn with the plant palette instead of the atlas that
+        // Triangles use for snow and flames. Detail holds the fine parts that distant chunks leave out.
+        public List<int> PlantTriangles { get; internal set; }
+        public List<int> PlantDetail { get; internal set; }
+        public int PlantTriangleCount => ((PlantTriangles?.Count ?? 0) + (PlantDetail?.Count ?? 0)) / 3;
 
         public int TriangleCount => Triangles.Count / 3;
         public int CutoutTriangleCount => CutoutTriangles == null ? 0 : CutoutTriangles.Count / 3;
@@ -104,10 +108,10 @@ namespace Blockiverse.Gameplay
             public readonly FoliageTargetGeometry FoliageTargets = new();
             public readonly List<Vector3> FoliageVertices = new();
             public readonly List<int> FoliageTriangles = new();
-            public readonly List<int> FoliageDetail = new();
             public readonly List<Vector2> FoliageUvs = new();
             public readonly List<Color> FoliageColors = new();
             public readonly List<Vector3> FoliageNormals = new();
+            public readonly List<int> PlantTriangles = new(), PlantDetail = new();
         }
 
         // The emitter index also includes minerals buried several chunks away.
@@ -282,8 +286,7 @@ namespace Blockiverse.Gameplay
 
         public const int CrossQuadsPerBlock = 3;
 
-        // How far a ground decal floats above the cell floor: enough to beat depth precision at
-        // Quest's far plane, little enough that it never reads as hovering.
+        // How far above the cell floor the interaction target of ground cover lies.
         public const float DecalGroundOffset = 0.02f;
 
         static readonly Vector3[,] FaceVertices =
@@ -340,6 +343,7 @@ namespace Blockiverse.Gameplay
             if (registry == null)
                 throw new ArgumentNullException(nameof(registry));
 
+            if (grovePlants) PlantModels.EnsureLoaded();
             Buffers buffers = pooled ??= new();
             buffers.Emitters.Clear();
             if (emitters != null) CollectEmitters(world, chunk, emitters, buffers.Emitters);
@@ -424,7 +428,8 @@ namespace Blockiverse.Gameplay
             foliageUvs.Clear();
             foliageColors.Clear();
             foliageNormals.Clear();
-            buffers.FoliageDetail.Clear();
+            buffers.PlantTriangles.Clear();
+            buffers.PlantDetail.Clear();
             bool packGeometry = false;
             int foliageFaceCount = 0;
 
@@ -560,10 +565,12 @@ namespace Blockiverse.Gameplay
                                     foliageFaceCount++;
                                 }
                             }
-                            else if (grovePlants && GrovePlants.Draw(buffers, position, definition.Id, foliageColor,
-                                shape == BlockRenderShape.Decal, out int modelFaces))
+                            else if (grovePlants)
                             {
-                                foliageFaceCount += modelFaces;
+                                PlantModel model = PlantModels.For(definition.Id) ??
+                                    throw new InvalidOperationException($"No plant model for {definition.CanonicalId}.");
+                                AddPlant(buffers, model, position, shape, foliageColor);
+                                foliageFaceCount++;
                             }
                             else if (shape == BlockRenderShape.Cross)
                             {
@@ -738,12 +745,13 @@ namespace Blockiverse.Gameplay
 
             fluidMesh = new ChunkMeshData(
                 fluidVertices, fluidTriangles, fluidUvs, fluidColors, fluidFaceCount, fluidVertexData);
-            int reduced = buffers.FoliageDetail.Count == 0 ? 0 : foliageTriangles.Count;
-            foliageTriangles.AddRange(buffers.FoliageDetail);
             foliageMesh = new ChunkMeshData(
                 foliageVertices, foliageTriangles, foliageUvs, foliageColors, foliageFaceCount,
                 normals: foliageNormals)
-                { FoliageTargets = targets, ReducedFoliageIndices = reduced, HasPackGeometry = packGeometry };
+            {
+                FoliageTargets = targets, HasPackGeometry = packGeometry,
+                PlantTriangles = buffers.PlantTriangles, PlantDetail = buffers.PlantDetail
+            };
 
             // FaceCount is the terrain face total and drives the renderer's "is this chunk empty"
             // check, so a chunk holding ONLY leaves must not report zero — it would be released and
@@ -944,7 +952,7 @@ namespace Blockiverse.Gameplay
             return falloff;
         }
 
-        // Three fixed planes retain depth in stereo (vegetation ruleset §4a.2).
+        // Original, Enhanced and user packs retain their atlas-based cards.
         static void AddCrossQuads(
             FoliageTargetGeometry targets,
             List<Vector3> vertices,
@@ -957,7 +965,8 @@ namespace Blockiverse.Gameplay
             Color vertexColor)
         {
             Rect uvRect = BlockVisualAtlas.GetTileRect(blockId);
-            float yaw = PlacePlantTarget(targets, position, false, out var centre, out float height);
+            uint variant = PlacePlantTarget(targets, position, false, out var centre, out float height);
+            float yaw = (variant & 1023u) / 1024f * Mathf.PI;
             for (int plane = 0; plane < CrossQuadsPerBlock; plane++)
             {
                 float angle = yaw + plane * (Mathf.PI / CrossQuadsPerBlock);
@@ -975,7 +984,7 @@ namespace Blockiverse.Gameplay
         // The ray target belongs to the voxel. A different art pack or a shorter
         // growth stage must never move its top across a player's ground ray.
         // Each model can scale its visible silhouette within this same envelope.
-        static float PlacePlantTarget(FoliageTargetGeometry targets, BlockPosition position, bool decal,
+        static uint PlacePlantTarget(FoliageTargetGeometry targets, BlockPosition position, bool decal,
             out Vector3 centre, out float height)
         {
             uint h = DeterministicHash.Hash(0, position.X, position.Y, position.Z, salt: CrossVariantSalt);
@@ -985,7 +994,7 @@ namespace Blockiverse.Gameplay
             centre = new Vector3(position.X, position.Y, position.Z) + new Vector3(.5f + dx, 0f, .5f + dz);
             if (decal) targets.AddDecal(centre + Vector3.up * DecalGroundOffset);
             else targets.AddPlant(centre, height);
-            return (h & 1023u) / 1024f * Mathf.PI;
+            return h;
         }
 
         // Distinct from the placement salts so orientation and placement cannot correlate.

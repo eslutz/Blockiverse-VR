@@ -167,6 +167,12 @@ namespace Blockiverse.Networking
         /// <summary>Buffered out-of-order deltas retained before the client gives up and resyncs.</summary>
         public const int MaxBufferedChunkDeltas = 256;
 
+        /// <summary>
+        /// Deltas kept while the joining client still builds its world. They are in order and will be
+        /// applied when it is ready. A resync here would only start the same slow work again.
+        /// </summary>
+        public const int MaxJoiningChunkDeltas = 8192;
+
         static readonly ProfilerMarker TrySubmitMutationMarker = new("Blockiverse.ChunkAuthority.TrySubmitMutation");
         static readonly ProfilerMarker HandleMutationRequestMarker = new("Blockiverse.ChunkAuthority.HandleMutationRequest");
         static readonly ProfilerMarker HandleMutationDeltaMarker = new("Blockiverse.ChunkAuthority.HandleMutationDelta");
@@ -2065,7 +2071,8 @@ namespace Blockiverse.Networking
 
             // A buffer this deep means the missing sequence is never going to arrive on its own.
             // Drop the backlog and go straight to a resync rather than growing without bound.
-            if (bufferedChunkDeltas.Count >= MaxBufferedChunkDeltas)
+            int limit = hasHostGenerationSnapshotForSession ? MaxBufferedChunkDeltas : MaxJoiningChunkDeltas;
+            if (bufferedChunkDeltas.Count >= limit)
             {
                 RequestWorldResync();
                 return;
