@@ -22,4 +22,9 @@ Only explicitly encoded fields cross this boundary. A save snapshot can contain 
 
 ## Verification
 
-See [BV-01, BV-09, BV-15, BV-16 and BV-19](../alpha55-remediation.md). Exercise every publication boundary and recover twice. Join during a growth transition, change the clock, force resynchronization and compare the next transition as well as the restored cells.
+Retain the following publication checks from Alpha 55.
+
+- **BV-01** Inject disk-full and interruption failures at each write, rename and cleanup. Recover twice. Inventory, stations, population and regions must all come from one generation.
+- **BV-09 and BV-19** Join just before regrowth, change the Creative clock and resynchronize. Compare elapsed ticks, cells and the next growth transition through unload, reload and sleep.
+- **BV-15** Mix corrupt, incompatible and valid Flat and Survival saves. Continue must consistently select a compatible world and leave rejected saves untouched.
+- **BV-16** Check first loading feedback, interruption and retry during an autosave on slow storage. Require one active world, working movement and observed task errors.

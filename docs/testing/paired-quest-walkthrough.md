@@ -51,7 +51,7 @@ Use the [streamed-world route](streamed-worlds-alpha.md) on current builds.
 The map below predates Alpha 52. Its Small setting and coordinates apply only
 to the December 16 review.
 
-The [interactive test map](../../TestResults/Unity/QuestReview-20261216/After/Map.html) is a local review artifact. The coordinates below work without it. They use X and Z in a new **Small** Survival world. The letters show the walking order. The numbers below refer to the original reports.
+Use X and Z in a new **Small** Survival world. The letters show the walking order. The numbers below refer to the original reports.
 
 | Stop | X, Z | Landmark |
 | --- | --- | --- |

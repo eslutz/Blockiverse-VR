@@ -1,9 +1,6 @@
 # Alpha 56 walkthrough remediation
 
-See [Review 4d7f2aef](testing/walkthrough-offline.md#review-candidate-4d7f2aef)
-for current device results. Earlier sections describe their named builds.
-A56-67 now has a moon rendering fix and automated coverage. Appearance
-through the headset lenses still needs confirmation.
+This is the original Alpha 56 finding register. Use the [current remediation checklist](testing/alpha56-remediation.md) for review. [Review 4d7f2aef](testing/walkthrough-offline.md#review-candidate-4d7f2aef) records an earlier device build.
 
 The source baseline is 554f11a3. Each row retains the walkthrough ID and implementation order. The unrelated controller hardware incident is excluded.
 

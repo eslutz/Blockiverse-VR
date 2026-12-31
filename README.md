@@ -2,7 +2,7 @@
 
 Blockiverse is a voxel sandbox for Meta Quest 3 and Quest 3S. Build in Creative, gather materials in Survival or host a world for another player on the same network. The project uses Unity 6.7, C#, URP, OpenXR, Meta XR SDK and Netcode for GameObjects.
 
-See the [private beta review](docs/store-submission/beta-readiness-2026-12-13.md), [release checklist](docs/store-submission/checklist.md) and [validation guide](docs/testing/README.md).
+See the [documentation index](docs/README.md), [private beta review](docs/store-submission/beta-readiness-2026-12-13.md), [release checklist](docs/store-submission/checklist.md) and [validation guide](docs/testing/README.md).
 
 Check [player capabilities by session and build](docs/architecture/player-capabilities.md)
 before testing a new release or connecting to a server.

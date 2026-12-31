@@ -147,7 +147,11 @@ from `XRManagerSettings.OnDisable()` if the editor had no active loader. Keep
 Android OpenXR automatic loading and running enabled. Investigate a repeat
 in player logs or an actual failure to initialize the loader.
 
-Historical multiplayer editor-network validation, simulated latency and packet-loss checks, and active block-editing bandwidth estimates are documented in [M5 Multiplayer Validation](multiplayer-m5-validation.md). New multiplayer validation should follow [Voxel Multiplayer and Networking Ruleset](../rulesets/voxel_multiplayer_networking_ruleset.md).
+Use the [multiplayer ruleset](../rulesets/voxel_multiplayer_networking_ruleset.md) for host and guest validation. Record game and protocol versions, join and resync results, simulated latency and packet loss, active edit bandwidth and device type. Editor results do not establish headset acceptance.
+
+### Startup and rendering regression checks
+
+On a fresh launch verify that the title UI is visible in both eyes, the camera renders the world, no loading fade remains and input works on the first interactive frame. Check the log for startup errors. For streamed worlds, measure first render, mesh and collider work, light updates and allocations. For multiplayer, include avatar stream sizing, stale pose recovery and session end behavior. Verify comfort settings and locomotion on hardware before signoff.
 
 ### Multiplayer Play Mode (two virtual players in one editor)
 
