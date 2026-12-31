@@ -272,7 +272,9 @@ namespace Blockiverse.Gameplay
 
             // Path finishes change the walking surface without replacing its host.
             // The same sampler serves local, remote and resident footsteps.
-            surface = BlockState.Surface(world.GetBlockState(ground)) switch
+            // Other blocks keep unrelated state in these bits, such as a fireplace's fuel.
+            var finish = BlockState.CanSurface(block) ? BlockState.Surface(world.GetBlockState(ground)) : PathSurface.None;
+            surface = finish switch
             {
                 PathSurface.Dirt => BlockiverseSurfaceFamily.PackedEarth,
                 PathSurface.Gravel => BlockiverseSurfaceFamily.GravelSand,

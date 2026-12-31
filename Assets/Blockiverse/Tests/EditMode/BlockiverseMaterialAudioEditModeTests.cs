@@ -153,6 +153,23 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void BurningFuelNeverChangesTheSoundOfAFireplaceUnderfoot()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 2);
+            var floor = new BlockPosition(6, 3, 5);
+            var expected = BlockiverseBlockFeedbackCues.SurfaceForBlock(BlockRegistry.Default, BlockRegistry.Fireplace);
+            var decoded = new System.Collections.Generic.HashSet<PathSurface>();
+            for (int ticks = 0; ticks < 8; ticks++)
+            {
+                int fuel = FireplaceFuel.Burn(FireplaceFuel.FullState, ticks, WorldDifficulty.Normal, SimulationTime.TicksPerDay);
+                decoded.Add(BlockState.Surface(fuel));
+                world.SetBlock(floor, BlockRegistry.Fireplace, false, fuel);
+                AssertContact(world, 6.5f, 5.5f, expected);
+            }
+            Assert.That(decoded.Count, Is.EqualTo(4), "The fuel must pass through every path finish's bits.");
+        }
+
+        [Test]
         public void GroundCoverAndWadingChangeTheFirstStepAndClearWithoutCaching()
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 2);

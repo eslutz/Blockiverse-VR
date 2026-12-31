@@ -12,9 +12,9 @@ namespace Blockiverse.Gameplay
 {
     public static class BlockVisualAtlas
     {
-        // 16x10 = 160 slots for 102 used. Mirrors ATLAS_COLUMNS/ATLAS_ROWS in
-        // scripts/art/generate-art-assets.py; the two must agree or every UV rect addresses the
-        // wrong pixels.
+        // 16x10 = 160 slots, 107 used: 105 named tiles and two dyed bedding tiles.
+        // Mirrors ATLAS_COLUMNS/ATLAS_ROWS in scripts/art/generate-art-assets.py; the two must
+        // agree or every UV rect addresses the wrong pixels.
         //
         // COLUMNS IS 16 SO A TILE INDEX IS ITS OWN COORDINATE IN HEX: index = row << 4 | column,
         // so 0x63 is row 6, column 3. That is why the tables below are written as hex -- in

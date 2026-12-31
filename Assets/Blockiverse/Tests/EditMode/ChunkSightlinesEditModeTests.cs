@@ -119,6 +119,31 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(lines.Reached(cave), Is.False);
         }
 
+        // The fires sit in the chunk below, so only their open chimney frames join the two rooms.
+        [TestCase(23, 24, TestName = "ARaisedHearthInATunnelDoesNotHideTheRoomBehindIt")]
+        [TestCase(16, 31, TestName = "ARaisedHearthFillingATunnelDoesNotHideTheRoomBehindIt")]
+        public void RaisedHearthsStayOpen(int first, int last)
+        {
+            var world = new VoxelWorld(new WorldBounds(48, 32, 16), 16, 6401);
+            Fill(world, new Vector3Int(16, 0, 0), new Vector3Int(31, 31, 15), BlockRegistry.Graystone);
+            if (first > 16) Fill(world, new Vector3Int(16, 16, 8), new Vector3Int(31, 16, 8), BlockRegistry.Air);
+            var eye = new Vector3(8, 16.5f, 8.5f);
+            var room = new ChunkCoordinate(2, 1, 0);
+
+            Fill(world, new Vector3Int(first, 16, 8), new Vector3Int(last, 16, 8), BlockRegistry.Graystone);
+            var lines = Link(world);
+            lines.Walk(eye);
+            Assert.That(lines.Reached(room), Is.False, "Rock in place of the hearth closes the tunnel.");
+
+            Fill(world, new Vector3Int(first, 15, 8), new Vector3Int(last, 15, 8), BlockRegistry.Fireplace);
+            Fill(world, new Vector3Int(first, 16, 8), new Vector3Int(last, 17, 8), BlockRegistry.Chimney);
+            for (int x = first; x <= last; x++)
+                Assert.That(HearthLayout.Describe(world, new BlockPosition(x, 16, 8)).Piece, Is.EqualTo(HearthPiece.Extension));
+            lines = Link(world);
+            lines.Walk(eye);
+            Assert.That(lines.Reached(room), Is.True);
+        }
+
         [Test]
         public void UnknownChunksAndAViewerOutsideTheWorldNeverHideTerrain()
         {

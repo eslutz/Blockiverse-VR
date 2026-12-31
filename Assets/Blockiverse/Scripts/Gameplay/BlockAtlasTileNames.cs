@@ -23,7 +23,7 @@ namespace Blockiverse.Gameplay
     /// </summary>
     public static class BlockAtlasTileNames
     {
-        // The 102 tiles the art generator composes into the atlas, in its own order.
+        // The 105 tiles the art generator composes into the atlas, in its own order.
         static readonly Dictionary<string, int> TileIndexByTextureNameMap = new(StringComparer.OrdinalIgnoreCase)
         {
             { "meadow_turf", 0x00 },

@@ -42,6 +42,15 @@ namespace Blockiverse.Gameplay
         {
             internal readonly bool[] Open = new bool[Cells];
             internal readonly int[] Stack = new int[Cells];
+            // Kept here so a rebuild does not allocate them again.
+            internal readonly Predicate<BlockId> Hides, Passes;
+            internal BlockRegistry Registry;
+
+            public Scratch()
+            {
+                Hides = id => HidesBehind(Registry.Get(id));
+                Passes = id => !HidesBehind(Registry.Get(id));
+            }
         }
 
         public ChunkSightlines(int worldHeight, int chunkSize)
@@ -50,6 +59,10 @@ namespace Blockiverse.Gameplay
             this.chunkSize = chunkSize;
             layers = (worldHeight + chunkSize - 1) / chunkSize;
         }
+
+        // A chimney over a hearth is an open frame or a hood, and the mesher draws what is behind it.
+        // Its shape depends on blocks in other chunks, so every chimney counts as open here.
+        static bool HidesBehind(BlockDefinition block) => block.OccludesFaces && block.Id != BlockRegistry.Chimney;
 
         /// <summary>Which faces of a chunk are joined by cells that hide nothing behind them.</summary>
         public ulong Openings(VoxelWorld world, BlockRegistry registry, ChunkCoordinate chunk) =>
@@ -60,16 +73,17 @@ namespace Blockiverse.Gameplay
             const int chunkSize = 16;
             bool[] open = scratch.Open;
             int[] stack = scratch.Stack;
-            if (!world.ChunkPaletteMatches(chunk, id => registry.Get(id).OccludesFaces)) return Open;
+            scratch.Registry = registry;
+            if (!world.ChunkPaletteMatches(chunk, scratch.Hides)) return Open;
             int x0 = chunk.X * chunkSize, y0 = chunk.Y * chunkSize, z0 = chunk.Z * chunkSize;
             // Solid ground is the most common chunk of all, and its palette already says so.
             if (world.Contains(new BlockPosition(x0, y0, z0)) && world.Contains(new BlockPosition(x0 + 15, y0 + 15, z0 + 15)) &&
-                !world.ChunkPaletteMatches(chunk, id => !registry.Get(id).OccludesFaces)) return 0;
+                !world.ChunkPaletteMatches(chunk, scratch.Passes)) return 0;
             int free = 0;
             for (int i = 0; i < Cells; i++)
             {
                 var cell = new BlockPosition(x0 + (i & 15), y0 + (i >> 8), z0 + (i >> 4 & 15));
-                if (open[i] = !world.Contains(cell) || !registry.Get(world.GetBlock(cell)).OccludesFaces) free++;
+                if (open[i] = !world.Contains(cell) || !HidesBehind(registry.Get(world.GetBlock(cell)))) free++;
             }
             if (free == 0) return 0;
             ulong links = 0;

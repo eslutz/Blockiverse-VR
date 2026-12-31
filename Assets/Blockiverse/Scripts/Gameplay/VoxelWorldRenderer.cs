@@ -547,11 +547,10 @@ namespace Blockiverse.Gameplay
                 finally { ReleaseBuild(prepared); }
             }
             long read = rebuildQueue.NextRevision();
-            ulong openings = sightlines?.Openings(world, registry, chunk) ?? 0;
 
             if (world.IsChunkEmpty(chunk))
             {
-                RecordOpenings(chunk, openings);
+                RecordOpenings(chunk, sightlines?.Openings(world, registry, chunk) ?? 0);
                 ReleaseChunkObject(chunk);
                 rebuildQueue.Published(chunk, false, read);
                 return 0;
@@ -564,6 +563,8 @@ namespace Blockiverse.Gameplay
                 grovePlants: grovePlants, reads: lightingOnly || trackEdit ? rebuildQueue.BeginRelight(chunk, read) : null);
             if (lightingOnly && TryRelight(chunk, meshData, fluidData, foliageData, read))
                 return chunkTriangleCounts[chunk];
+            // Light alone never changes the openings, so a relight does not need them.
+            ulong openings = sightlines?.Openings(world, registry, chunk) ?? 0;
             return Publish(chunk, world, openings, meshData, fluidData, foliageData, read);
         }
 
