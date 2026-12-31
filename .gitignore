@@ -561,6 +561,7 @@ docs/superpowers/
 
 # Meta XR Operator project-level agent skills are local developer tooling.
 /.claude/skills/
+/.agents/
 
 # Meta SDK generates per-machine telemetry identifiers during Editor startup.
 /Assets/#Meta/
