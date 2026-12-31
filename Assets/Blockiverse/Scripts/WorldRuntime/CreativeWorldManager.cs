@@ -647,6 +647,7 @@ namespace Blockiverse.Gameplay
 
         // Replay the same support edit on every base-world replica. Frontier
         // changes come from the host, including both endpoints of the fall.
+        Action<BlockPosition> settleAfterCommit;
         void SettleFinds(BlockPosition hole)
         {
             if (!World.Bounds.Contains(hole) && authoritySync != null && !authoritySync.CurrentBoundary.CanCommitMutations)
@@ -655,6 +656,9 @@ namespace Blockiverse.Gameplay
             if (!World.Contains(top)) return;
             BlockId id = World.GetBlock(top);
             if (!BlockPlacement.IsGroundFind(id)) return;
+            if (!World.Bounds.Contains(hole) && authoritySync != null &&
+                authoritySync.DeferFrontierFall(hole, settleAfterCommit ??= SettleFinds))
+                return;
 
             var landing = hole;
             while (landing.Y > 0)

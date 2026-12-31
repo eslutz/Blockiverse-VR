@@ -544,6 +544,7 @@ namespace Blockiverse.Networking
             finally
             {
                 committingPlayerEdit = false;
+                FlushFrontierFalls();
             }
 
             return result;
@@ -833,6 +834,7 @@ namespace Blockiverse.Networking
             finally
             {
                 committingPlayerEdit = false;
+                FlushFrontierFalls();
             }
 
             if (!result.Accepted)
@@ -1251,6 +1253,25 @@ namespace Blockiverse.Networking
         }
 
         bool committingPlayerEdit;
+        readonly Queue<(BlockPosition Hole, Action<BlockPosition> Settle)> frontierFalls = new();
+
+        // A find can land in the cell the player just mined. Finish recording
+        // the removal (including its state) before either settlement write.
+        public bool DeferFrontierFall(BlockPosition hole, Action<BlockPosition> settle)
+        {
+            if (!committingPlayerEdit) return false;
+            frontierFalls.Enqueue((hole, settle));
+            return true;
+        }
+
+        void FlushFrontierFalls()
+        {
+            while (frontierFalls.Count > 0)
+            {
+                var fall = frontierFalls.Dequeue();
+                fall.Settle(fall.Hole);
+            }
+        }
 
         /// <summary>ADR 0013: on a host, sends any change in a frontier column that a player edit
         /// did not already send, so clients (which do not simulate the frontier) mirror the host's

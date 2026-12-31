@@ -14,6 +14,51 @@ namespace Blockiverse.Tests.Networking.PlayMode
     public sealed partial class MultiplayerSessionPlayModeTests
     {
         [UnityTest]
+        public IEnumerator FrontierFindFallsReachConnectedGuest()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var home = CreateCreativeWorldManager("Host finds");
+            var away = CreateCreativeWorldManager("Guest finds");
+            var authority = ConfigureChunkSync(host, home);
+            var receiver = ConfigureChunkSync(guest, away);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            yield return WaitFor(() => host.NetworkManager.IsHost, "Find host did not start.");
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => receiver.HasHostGenerationSnapshotForSession, "Find guest did not join.");
+
+            home.World.LoadFrontierColumn(0, 1);
+            away.World.LoadFrontierColumn(0, 1);
+            foreach (int gap in new[] { 0, 2 })
+            {
+                var floor = new BlockPosition(5 + gap, 1, 18);
+                var landing = new BlockPosition(floor.X, 2, 18);
+                var support = new BlockPosition(floor.X, 2 + gap, 18);
+                var top = new BlockPosition(floor.X, support.Y + 1, 18);
+                home.World.SetBlock(floor, BlockRegistry.Graystone);
+                home.World.SetBlock(support, BlockRegistry.Graystone);
+                home.World.SetBlock(top, BlockRegistry.SurfacePebbles);
+                yield return WaitFor(() => away.World.GetBlock(top) == BlockRegistry.SurfacePebbles,
+                    "Guest missed the supported find.");
+                int before = authority.Diagnostics.BroadcastDeltaCount;
+                var result = authority.TrySubmitMutation(support, BlockRegistry.Air, out _, out _,
+                    BlockMutationSubmissionKind.WorldSimulation);
+                Assert.That(result.Accepted, Is.True);
+                Assert.That(authority.Diagnostics.BroadcastDeltaCount - before, Is.EqualTo(3));
+                yield return WaitFor(() => away.World.GetBlock(landing) == BlockRegistry.SurfacePebbles &&
+                    away.World.GetBlock(top) == BlockRegistry.Air, "Guest missed a frontier fall endpoint.");
+                foreach (var pos in new[] { support, top, landing })
+                    Assert.That(away.World.GetBlock(pos), Is.EqualTo(home.World.GetBlock(pos)));
+            }
+            guest.StopSession();
+            host.StopSession();
+        }
+
+        [UnityTest]
         public IEnumerator CrossBoundaryBedsSurviveLivePlacementReturnAndLateJoin()
         {
             yield return LoadMultiplayerTestScene();
