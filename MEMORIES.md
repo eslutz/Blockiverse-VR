@@ -45,7 +45,8 @@ Submission left 7.19 ms for a completion signal taking 10.32 ms at the
 median. Use ordinary runs for rates and traces for frame IDs and deadlines.
 
 Use a fresh world for the lighting review. Check the lodge entrance, stairs,
-cellar, refueling and the multiplayer Everlight rule. Lanterns burn their
+cellar, refueling and the Everlight reward. Every player who finishes all
+eleven stories earns one, and it is then an ordinary item. Lanterns burn their
 charge underwater. Keep the Keeper Lumen installations fixed. Creative has
 unlimited Everlights independent of the story reward.
 
@@ -53,7 +54,7 @@ The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
 (`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
 authority-validated belt references. Protocol 13 introduced directional stairs.
 Protocol 14 added surfaced paths and connected settlements. Protocol 15 carries
-lantern fuel and Everlight state. Use a fresh
+lantern fuel and the story reward state. Use a fresh
 world and keep incompatible worlds untouched. See the [final walkthrough register](docs/testing/walkthrough-final.md)
 for Grove, wildlife, sound and controls. A glance reveals a wrist button. Only
 selection opens the anchored menu. The stick shortcut remains. The [December

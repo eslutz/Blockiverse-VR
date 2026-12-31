@@ -166,8 +166,6 @@ namespace Blockiverse.Networking
                 CheckEquipment(client, bag, selection) != SelectionState.Current))
                 return SurvivalCommandFailureReason.InvalidTransfer;
 
-            if (expected.ItemId == ItemId.EverlightLantern && population?.EverlightPerPlayer == true)
-                return SurvivalCommandFailureReason.InvalidTransfer;
             var result = InventoryTransfer.Move(ResolveItemRegistry(), bag, storage, deposit, slot, expected,
                 allowHeldBurn: remote && (slot == selection.Left || slot == selection.Right));
             if (result != SurvivalCommandFailureReason.None) return result;

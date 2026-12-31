@@ -3420,11 +3420,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110494721736809
-  - m_Id: 44851443360301110
-    m_Key: ui.lantern.personal
-    m_Metadata:
-      m_Items:
-      - rid: 7453110494721736810
   - m_Id: 44851443360301060
     m_Key: ui.path.dirt
     m_Metadata:
@@ -7550,10 +7545,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Fuel selection, owned units and resulting burn time
-    - rid: 7453110494721736810
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Choose personal or shared story reward on a new multiplayer world
     - rid: 7453110494721736821
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:

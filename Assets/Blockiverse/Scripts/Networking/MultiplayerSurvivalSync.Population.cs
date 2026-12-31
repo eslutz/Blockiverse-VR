@@ -98,30 +98,15 @@ namespace Blockiverse.Networking
             population.IsConnected = IsProfileConnected;
             population.Damage += OnHostEncounterDamage;
             population.ProfileChanged += OnHostJournalChanged;
-            // Every one of the 128 profiles is connected or holds an Everlight, so this player
-            // gets no journal until another player leaves. Rare enough to be worth a line in the host log.
+            // Every one of the 128 profiles belongs to someone connected right now, so this player
+            // gets no journal until someone leaves. Rare enough to be worth a line in the host log.
             population.ProfileRefused += key => Core.BlockiverseLog.Warning(Core.BlockiverseLogCategory.Networking,
-                $"Resident profiles are full ({NpcSimulation.MaxProfiles}, all connected or holding an Everlight); {key} has no journal until another player leaves.");
+                $"Resident profiles are full ({NpcSimulation.MaxProfiles}, all connected); {key} has no journal until a player leaves.");
             population.Drop += OnHostEncounterDrop;
-            population.SharedEverlightExists = SharedEverlightExists;
             population.RestoreKiln = RestoreKiln;
             population.OpenEntrance = OpenSettlementEntrance;
             population.CloseEntrance = CloseSettlementEntrance;
             population.StationInUse = PlayerStationInUse;
-        }
-
-        bool SharedEverlightExists()
-        {
-            static bool Has(Inventory bag) => bag?.CountOf(ItemId.EverlightLantern) > 0;
-            if (Has(BuildPersistedInventory()) || Has(SharedCrateInventory)) return true;
-            foreach (var bag in inventoriesByClientId.Values) if (Has(bag)) return true;
-            foreach (var bag in stashedInventoriesByIdentityKey.Values) if (Has(bag)) return true;
-            foreach (var drop in GroundItems.Items) if (drop.Stack.ItemId == ItemId.EverlightLantern) return true;
-            var containers = worldManager.ContainerStore;
-            if (containers != null)
-                foreach (var at in containers.Positions)
-                    if (Has(containers.GetOrNull(at))) return true;
-            return false;
         }
 
         bool PlayerStationInUse(BlockPosition position)

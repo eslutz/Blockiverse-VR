@@ -170,11 +170,9 @@ namespace Blockiverse.Tests.EditMode
                 s.affection = -44;
                 Inspect(Rows(active, kind));
             }
-            foreach (var award in new[] { StoryAward.Everlight, StoryAward.Lumen })
             {
                 var story = Build(K.Nell, Scenario.Friend);
                 story.Profile.completed = NpcProfile.StoryMask;
-                story.Profile.award = award;
                 var offers = Rows(story, K.Nell);
                 Assert.That(offers.Count(row => row.Request == R.Everlight), Is.EqualTo(1));
                 Inspect(offers);

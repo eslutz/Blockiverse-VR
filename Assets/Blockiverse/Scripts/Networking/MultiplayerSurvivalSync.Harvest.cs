@@ -35,8 +35,7 @@ namespace Blockiverse.Networking
                 authoritativeItem,
                 allowGroundDrops: true);
 
-            bool everlight = harvest.BlockId == BlockRegistry.EverlightLantern;
-            if (!harvest.Succeeded || (everlight && population?.CanRetrieveEverlight(PopulationKey(clientId), position) != true))
+            if (!harvest.Succeeded)
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.HarvestResource,
@@ -75,8 +74,7 @@ namespace Blockiverse.Networking
 
             // A remote action may overflow only while this peer can receive the shared
             // ground snapshot. Otherwise the block must stay in the world.
-            bool allowOverflow = (!everlight || !population.EverlightPerPlayer) &&
-                (!sendResponse || (CanProcessHostRequests() && CanShareInventoryWith(clientId)));
+            bool allowOverflow = !sendResponse || (CanProcessHostRequests() && CanShareInventoryWith(clientId));
             BlockPosition? mate = Furniture.TryPartner(position, harvest.BlockId, out var companion, out _)
                 ? companion : null;
             if (!GroundItems.CanAcceptDrops(inventory, pendingDrops, position.X + 0.5f, position.Y + 0.5f,
@@ -126,7 +124,6 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            if (everlight) population.RecordEverlightMount(PopulationKey(clientId), position, installed: false);
             population?.Heard(PopulationKey(clientId), position);
             bool grantedContainerLoot = false;
             if (containerDrops != null)

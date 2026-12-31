@@ -19,7 +19,7 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Protocol 15 adds light IDs, refueling, Everlight world rules and empty-lantern hand flags.
+        // Protocol 15 adds light IDs, refueling and empty-lantern hand flags.
         public const int ApprovalPayloadProtocolVersion = 16;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";

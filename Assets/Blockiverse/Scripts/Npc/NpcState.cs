@@ -54,13 +54,11 @@ namespace Blockiverse.Npc
         public int gardenProgress;
         public bool stayingAtInn;
 
-        // Only the host's save carries the mount coordinates. A remote journal
-        // needs the award state to offer the right conversation with Nell.
-        public StoryAward award;
-        public int lightX, lightY, lightZ;
-        public BlockPosition EverlightMount => new(lightX, lightY, lightZ);
+        // Everyone who finishes the story collects one Everlight from Nell. After
+        // that it is an ordinary item with no owner on record.
+        public bool everlightClaimed;
         public bool FinishedStory => (completed & StoryMask) == StoryMask;
-        public bool AwardPending => award is StoryAward.Everlight or StoryAward.Lumen;
+        public bool AwardPending => FinishedStory && !everlightClaimed;
         // The release story is fixed even if a later update adds side quests.
         public const int StoryMask = (1 << ((int)NpcQuest.Lanterns + 1)) - 1;
         public static int ResidentMask => (1 << NpcCatalog.PeopleCount) - 1;
@@ -269,7 +267,7 @@ namespace Blockiverse.Npc
         public int nextId = 1, day;
         public float phase;
         public long nextSpawn;
-        public bool populated, everlightPerPlayer;
+        public bool populated;
 
         public NpcSave Copy()
         {
@@ -306,8 +304,6 @@ namespace Blockiverse.Npc
                         !doors.Add(door.Position)) return Fail(out reason, "invalid pending door");
             }
             var keys = new HashSet<string>(StringComparer.Ordinal);
-            var mounts = new HashSet<BlockPosition>();
-            bool reserved = false;
             foreach (var p in players)
             {
                 if (p == null || string.IsNullOrWhiteSpace(p.key) || p.key.Length > 128 || !keys.Add(p.key) ||
@@ -317,13 +313,7 @@ namespace Blockiverse.Npc
                     !NpcCatalog.ValidDiscovery(p.seen) || ((p.accepted | p.objectives) & ~NpcCatalog.QuestMask) != 0 ||
                     (p.completed & ~p.accepted) != 0 || !bounds.WithinLimit(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
                     p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || p.lastSeenTick < 0 || (p.trailProgress & ~3) != 0) return Fail(out reason, $"invalid player profile {p?.key}");
-                if (p.award == StoryAward.None) continue;
-                bool consolation = p.award is StoryAward.Lumen or StoryAward.LumenClaimed;
-                if (!p.FinishedStory || p.award > StoryAward.LumenClaimed ||
-                    (consolation ? everlightPerPlayer : reserved && !everlightPerPlayer) ||
-                    (p.award == StoryAward.Mounted && (!bounds.WithinLimit(p.EverlightMount) || !mounts.Add(p.EverlightMount))))
-                    return Fail(out reason, "invalid story lantern entitlement");
-                if (!consolation) reserved = true;
+                if (p.everlightClaimed && !p.FinishedStory) return Fail(out reason, "a story reward was claimed before the story ended");
             }
             foreach (var bed in gardens)
             {

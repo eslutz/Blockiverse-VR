@@ -851,9 +851,7 @@ namespace Blockiverse.UI
                 }
             }
             if (Record.AwardPending)
-                text += Record.award == StoryAward.Everlight
-                    ? "\n\nAll stories complete. Collect your Everlight Lantern from Nell."
-                    : "\n\nAll stories complete. Collect your Lumen Lantern from Nell.";
+                text += "\n\nAll stories complete. Collect your Everlight Lantern from Nell.";
             body.text = text;
         }
 

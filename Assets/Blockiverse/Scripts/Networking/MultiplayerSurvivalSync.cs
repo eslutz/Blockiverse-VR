@@ -1025,14 +1025,12 @@ namespace Blockiverse.Networking
 
         // Fresh solo and hosted worlds share the same isolation boundary. None of these
         // inventories, loose stacks, stations or visits belongs to the next world.
-        public void ResetForNewWorld() => ResetForNewWorld(false);
-
-        public void ResetForNewWorld(bool personalEverlight, bool localPlayer = true)
+        public void ResetForNewWorld(bool localPlayer = true)
         {
             if (IsActiveClientOnly())
                 return;
 
-            RestorePopulation(personalEverlight && ResolveWorldOrNull()?.CreationOptions.StoryEnabled != false ? new Npc.NpcSave { everlightPerPlayer = true } : null);
+            RestorePopulation(null);
             swings.Clear();
             BindProfile(Guid.NewGuid());
             ClearContainerViews();

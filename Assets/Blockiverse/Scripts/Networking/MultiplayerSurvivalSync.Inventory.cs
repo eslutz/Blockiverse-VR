@@ -208,8 +208,7 @@ namespace Blockiverse.Networking
 
                 if (kind == SurvivalCommandKind.DropItem)
                 {
-                    if ((inventory.GetSlot(slot).ItemId == ItemId.EverlightLantern && population?.EverlightPerPlayer == true) ||
-                        count < 1 || inventory.GetSlot(slot).Count < count)
+                    if (count < 1 || inventory.GetSlot(slot).Count < count)
                         return Reject(SurvivalCommandFailureReason.InvalidTransfer);
 
                     // Stay in reach for a seated player and never spawn on the far side of a wall.

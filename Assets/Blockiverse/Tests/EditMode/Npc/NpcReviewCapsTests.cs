@@ -217,15 +217,14 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void ATableOfFinishersEvictsLumenOwnersButNeverTheEverlightHolder()
+        public void ATableOfFinishersStillAdmitsNewcomers()
         {
             var save = FullSave();
             foreach (var p in save.players)
             {
                 p.accepted = p.objectives = p.completed = NpcProfile.StoryMask;
-                p.award = p.key == Key(1) ? StoryAward.LumenClaimed : StoryAward.Lumen;
+                p.everlightClaimed = p.key != Key(1);
             }
-            save.players[0].award = StoryAward.Issued;
             Assert.That(save.TryValidate(world.Bounds, out var why), Is.True, why);
             var sim = new NpcSimulation(world, BlockRegistry.Default, sites, new BlockPosition(2, 1, 2), new Dark(), save)
             {
@@ -233,12 +232,11 @@ namespace Blockiverse.Tests.EditMode
             };
 
             Assert.That(sim.Profile("newcomer"), Is.Not.Null, "Finishing the story must not lock the table for good.");
-            Assert.That(sim.ExistingProfile(Key(1)), Is.Null, "A claimed Lumen Lantern needs no record.");
+            Assert.That(sim.ExistingProfile(PetOwner), Is.Null, "A claimed Everlight needs no record.");
             Assert.That(sim.Profile("another"), Is.Not.Null);
-            Assert.That(sim.ExistingProfile(Key(2)), Is.Null, "An unclaimed Lumen Lantern cannot pin the table.");
-            Assert.That(sim.ExistingProfile(PetOwner)?.award, Is.EqualTo(StoryAward.Issued),
-                "The oldest record holds the only Everlight.");
-            Assert.That(sim.Forget(PetOwner), Is.False);
+            Assert.That(sim.ExistingProfile(Key(1)), Is.Null, "An uncollected Everlight cannot pin the table.");
+            Assert.That(sim.Forget(Key(2)), Is.True);
+            Assert.That(sim.Profile(Key(2)).FinishedStory, Is.False, "A forgotten finisher starts the stories again.");
             Assert.That(sim.Save().TryValidate(world.Bounds, out why), Is.True, why);
         }
 

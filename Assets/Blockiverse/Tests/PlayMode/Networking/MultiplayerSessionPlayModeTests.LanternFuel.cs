@@ -1,7 +1,9 @@
 using System.Collections;
+using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using NUnit.Framework;
@@ -228,6 +230,61 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
             finally
             {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(manager.gameObject);
+            }
+        }
+
+        [Test]
+        public void EverlightMountsStoresDropsAndEntersADeathCrateLikeAnyItem()
+        {
+            var root = new GameObject("Ordinary Everlight");
+            var head = new GameObject("Everlight carrier");
+            var manager = CreateSurvivalWorldManager("Ordinary Everlight world");
+            try
+            {
+                BlockPosition cell = new(6, 4, 6), crate = new(7, 4, 6);
+                for (int x = 4; x < 9; x++)
+                    for (int z = 4; z < 9; z++) manager.World.SetBlock(new BlockPosition(x, 3, z), BlockRegistry.Graystone);
+                manager.World.SetBlock(crate, BlockRegistry.StorageCrate);
+                var storage = manager.ContainerStore.GetOrCreate(crate, BlockRegistry.StorageCrate);
+                var sync = ConfigureOfflineSurvivalSync(root, manager);
+                head.transform.position = new Vector3(5.5f, 5.4f, 5.5f);
+                sync.ConfigureLocalTrackedHead(head.transform);
+                sync.RestorePopulation(new NpcSave { populated = true, nextSpawn = 100000 });
+                var lamp = new ItemStack(ItemId.EverlightLantern, 1);
+                int Carried() => sync.LocalInventory.CountOf(ItemId.EverlightLantern);
+                int Slot() => sync.LocalInventory.FindFirstSlot(ItemId.EverlightLantern);
+                void Accept(SurvivalCommandResult result, string step) =>
+                    Assert.That(result.Accepted, Is.True, step + ": " + result.FailureReason);
+
+                sync.LocalInventory.SetSlot(0, lamp);
+                Accept(sync.TrySubmitPlace(cell, out _, 0), "mount");
+                Assert.That(manager.World.GetBlock(cell), Is.EqualTo(BlockRegistry.EverlightLantern));
+                Assert.That(Carried(), Is.Zero);
+                Accept(sync.TrySubmitHarvest(cell, out _), "take down");
+                Assert.That(Carried(), Is.EqualTo(1));
+
+                Accept(sync.TrySubmitUse(crate, default, out _), "open crate");
+                Accept(sync.TrySubmitContainerDeposit(crate, Slot(), lamp, out _), "store");
+                Assert.That(Carried(), Is.Zero);
+                Assert.That(storage.CountOf(ItemId.EverlightLantern), Is.EqualTo(1));
+                Accept(sync.TrySubmitContainerWithdraw(crate, storage.FindFirstSlot(ItemId.EverlightLantern), lamp, out _), "withdraw");
+
+                Accept(sync.TrySubmitDrop(Slot(), 1, out _), "drop");
+                Assert.That(Carried(), Is.Zero);
+                var dropped = sync.GroundItems.Items.Single(item => item.Stack.ItemId == ItemId.EverlightLantern);
+                Accept(sync.TrySubmitPickup(dropped.Id, out _), "pick up");
+                Assert.That(Carried(), Is.EqualTo(1));
+
+                Accept(sync.TrySubmitDeathDrop(cell, out _), "death");
+                Assert.That(Carried(), Is.Zero);
+                Assert.That(manager.ContainerStore.Positions.Sum(at =>
+                    manager.ContainerStore.GetOrNull(at).CountOf(ItemId.EverlightLantern)), Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(head);
                 Object.DestroyImmediate(root);
                 Object.DestroyImmediate(manager.gameObject);
             }

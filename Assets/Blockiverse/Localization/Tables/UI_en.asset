@@ -2837,10 +2837,6 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
-  - m_Id: 44851443360301110
-    m_Localized: "New world only \xB7 One Everlight per player (off = shared)"
-    m_Metadata:
-      m_Items: []
   - m_Id: 44851443360301060
     m_Localized: Dirt Path
     m_Metadata:

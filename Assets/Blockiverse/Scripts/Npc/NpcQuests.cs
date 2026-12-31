@@ -201,12 +201,19 @@ namespace Blockiverse.Npc
             return NpcResult.No("Move closer and keep a clear line of sight.");
         }
 
+        static NpcResult ClaimStoryAward(NpcKind kind, NpcProfile p, Inventory bag)
+        {
+            if (kind != NpcKind.Nell || !p.AwardPending)
+                return NpcResult.No(NpcLines.DoneAlready(kind), "No story reward is waiting.");
+            if (!bag.TryAddAll(new ItemStack(ItemId.EverlightLantern, 1))) return NpcResult.No(NpcLines.RewardSpace(kind));
+            p.everlightClaimed = true;
+            return NpcResult.Yes(NpcLines.Celebration(kind), true, detail: "Received the Everlight Lantern.");
+        }
+
         NpcResult Talk(NpcActor a, NpcPlayer player, NpcProfile p, NpcRequest request)
         {
             var state = p.Feelings(a.kind);
             var resident = ResidentProfile.For(a.kind);
-            if (a.kind == NpcKind.Nell && request == NpcRequest.Talk)
-                CheckForLostEverlight(p, player.Bag);
             if (request == NpcRequest.Everlight) return ClaimStoryAward(a.kind, p, player.Bag);
             if (request == NpcRequest.Quest) return Quest(a.kind, p, resident.Quest, player);
             if (request == NpcRequest.Together && (a.kind == NpcKind.Della || a.kind == NpcKind.Clara))
@@ -365,7 +372,6 @@ namespace Blockiverse.Npc
                     return NpcResult.No(NpcLines.RewardSpace(kind));
             player.Bag.RestoreFrom(staged);
             p.completed |= 1 << (int)quest;
-            ReserveStoryAward(p);
             if (quest == NpcQuest.Lanterns)
             {
                 p.Feelings(NpcKind.Clara).Apply(NpcKind.Clara, Deed.Lanterns, day);

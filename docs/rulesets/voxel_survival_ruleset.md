@@ -1288,7 +1288,7 @@ post supplies no light. Safe Passage awards three fueled Lanterns.
 The Lumen Lantern is a permanent, fixed light. Players can recover their own
 installations. Keeper fixtures are protected. Clara and the garden walk each
 reward one. Complete all eleven stories to earn the handheld or mounted
-Everlight Lantern from Nell under the [world reward rule](voxel_living_settlements_ruleset.md).
+Everlight Lantern from Nell under the [story reward rule](voxel_living_settlements_ruleset.md).
 It shines permanently, even underwater. Creative catalog use is unlimited.
 
 Grove uses a narrow torch and a large handleless Lumen Lantern. Original and

@@ -82,8 +82,7 @@ namespace Blockiverse.Survival
         // empty slot. Returns false when no slot can receive it; the stack is untouched then.
         public bool TryDepositInput(ItemStack stack)
         {
-            // Inputs are public, withdrawable storage. A story entitlement
-            // must never be hidden here to bypass custody or claim it twice.
+            // No recipe takes the Everlight, and Nell does not replace a lost one.
             if (stack.IsEmpty || stack.ItemId == ItemId.EverlightLantern)
                 return false;
 

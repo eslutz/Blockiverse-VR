@@ -319,7 +319,6 @@ namespace Blockiverse.Editor
             ("ui.lantern.no_room", "Not enough room for a full {name} charge", "Lantern cannot take all of this unit yet"),
             ("ui.lantern.missing", "Need one {name}", "Pack has no matching lantern fuel"),
             ("ui.lantern.preview", "{name} ({count}) → {status}", "Fuel selection, owned units and resulting burn time"),
-            ("ui.lantern.personal", "New world only · One Everlight per player (off = shared)", "Choose personal or shared story reward on a new multiplayer world"),
             ("ui.path.dirt", "Dirt Path", "Ground path action"),
             ("ui.path.gravel", "Gravel Path", "Ground path action"),
             ("ui.path.stone", "Stone Path", "Ground path action"),

@@ -405,73 +405,89 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Save().IsValid(world.Bounds), Is.True);
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void EverlightReservesOnLastStoryAndSurvivesReloadAndTransfer(bool personal)
+        [Test]
+        public void EveryFinisherCollectsOneOrdinaryEverlight()
         {
             var settings = WorldGenerationSettings.CreateSurvivalTerrain(192, 128, 192, 16, 6401);
             var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
             var world = preset.GenerateNewWorld();
             NpcSimulation Restore(NpcSave data) => new NpcSimulation(world, BlockRegistry.Default,
                 preset.Sites, settings.SpawnPosition, new Daylight(), data);
-            var sim = Restore(new NpcSave { everlightPerPlayer = personal });
-            var bag = new Inventory();
-            sim.Advance(0, .30f, new[] { new NpcPlayer("first", settings.SpawnPosition, bag) });
+            var sim = Restore(new NpcSave());
+            sim.Advance(0, .30f, new[] { new NpcPlayer("first", settings.SpawnPosition, new Inventory()) });
             NpcActor Nell() => sim.Actors.Single(a => a.kind == NpcKind.Nell);
             NpcResult Ask(string key, Inventory pack, NpcRequest action = NpcRequest.Everlight) =>
                 sim.Request(new NpcPlayer(key, Nell().Feet, pack), Nell().id, action);
-            void Finish(string key, Inventory pack)
+            int Offers(string key)
+            {
+                var rows = new System.Collections.Generic.List<NpcMenuItem>();
+                NpcMenu.Resident(NpcKind.Nell, sim.Profile(key), false, false, default, rows);
+                return rows.Count(row => row.Request == NpcRequest.Everlight);
+            }
+            // Finishing first, finishing later and playing as a guest all earn the same reward.
+            var bags = new[] { "first", "second", "guest-7" }.ToDictionary(key => key, _ => new Inventory());
+            foreach (var (key, bag) in bags)
             {
                 var p = sim.Profile(key);
                 p.accepted = p.objectives = NpcProfile.StoryMask;
                 p.completed = p.accepted & ~(1 << (int)NpcQuest.Sundown);
-                Assert.That(Ask(key, pack).Accepted, Is.False);
-                Assert.That(Ask(key, pack, NpcRequest.Quest).Accepted, Is.True);
-                Assert.That(p.AwardPending, Is.True);
-                var rows = new System.Collections.Generic.List<NpcMenuItem>();
-                NpcMenu.Resident(NpcKind.Nell, p, false, false, default, rows);
-                Assert.That(rows.Count(row => row.Request == NpcRequest.Everlight), Is.EqualTo(1));
+                Assert.That(Ask(key, bag).Accepted, Is.False, "The last story is still open.");
+                Assert.That(Offers(key), Is.Zero);
+                Assert.That(Ask(key, bag, NpcRequest.Quest).Accepted, Is.True);
+                Assert.That(Offers(key), Is.EqualTo(1));
             }
-            var second = new Inventory();
-            Finish("first", bag);
-            Finish("second", second);
-            var saved = sim.Save();
-            Assert.That(saved.everlightPerPlayer, Is.EqualTo(personal));
-            Assert.That(saved.TryValidate(world.Bounds, out var reason), Is.True, reason);
-            sim = Restore(saved.Copy());
-            Assert.That(Ask("second", second).InventoryChanged, Is.True);
-            Assert.That(second.CountOf(personal ? ItemId.EverlightLantern : ItemId.LumenLamp), Is.EqualTo(1));
-            Assert.That(Ask("second", second).Accepted, Is.False);
-
             var full = new Inventory(slotCount: 1, hotbarSlotCount: 1);
             full.SetSlot(0, new ItemStack(ItemId.GrainBundle, 1));
             Assert.That(Ask("first", full).Accepted, Is.False);
-            Assert.That(Ask("first", bag).InventoryChanged, Is.True);
-            Assert.That(Ask("first", bag).Accepted, Is.False);
-            Assert.That(sim.Forget("first"), Is.False);
-            Assert.That(bag.Remove(ItemId.EverlightLantern, 1), Is.True);
-            Assert.That(sim.CanMountEverlight("first"), Is.True);
-            var mount = Offset(Nell().Feet, 2, 2, 0);
-            world.SetBlock(mount, BlockRegistry.EverlightLantern);
-            sim.RecordEverlightMount("first", mount, true);
-            sim = Restore(sim.Save());
-            Assert.That(sim.CanRetrieveEverlight("second", mount), Is.EqualTo(!personal));
-            Assert.That(sim.CanRetrieveEverlight("first", mount), Is.True);
-            Assert.That(sim.CanMountEverlight("first"), Is.False);
 
-            // A loaded mount prevents recovery. A confirmed missing mount can be recovered once.
-            sim.SharedEverlightExists = () => false;
-            Assert.That(Ask("first", bag, NpcRequest.Talk).Accepted, Is.True);
-            Assert.That(Ask("first", bag).Accepted, Is.False);
-            world.SetBlock(mount, BlockRegistry.Air);
-            Assert.That(Ask("first", bag, NpcRequest.Talk).Accepted, Is.True);
-            Assert.That(Ask("first", bag).InventoryChanged, Is.True);
-            Assert.That(Ask("first", bag).Accepted, Is.False);
-            Assert.That(bag.CountOf(ItemId.EverlightLantern), Is.EqualTo(1));
+            NpcSave Reload()
+            {
+                var data = UnityEngine.JsonUtility.FromJson<NpcSave>(UnityEngine.JsonUtility.ToJson(sim.Save()));
+                Assert.That(data.TryValidate(world.Bounds, out var why), Is.True, why);
+                return data;
+            }
+            sim = Restore(Reload());
+            foreach (var (key, bag) in bags)
+            {
+                int lamps = bag.CountOf(ItemId.LumenLamp);
+                Assert.That(Ask(key, bag).InventoryChanged, Is.True, key);
+                Assert.That(bag.CountOf(ItemId.EverlightLantern), Is.EqualTo(1), key);
+                Assert.That(bag.CountOf(ItemId.LumenLamp), Is.EqualTo(lamps), key);
+            }
+            sim = Restore(Reload());
+            foreach (var (key, bag) in bags)
+            {
+                // It can leave the pack for good. Nell neither tracks nor replaces it.
+                Assert.That(bag.Remove(ItemId.EverlightLantern, 1), Is.True);
+                Assert.That(Ask(key, bag, NpcRequest.Talk).Accepted, Is.True);
+                Assert.That(Offers(key), Is.Zero, key);
+                Assert.That(Ask(key, bag).Accepted, Is.False, key);
+                Assert.That(bag.CountOf(ItemId.EverlightLantern), Is.Zero, key);
+            }
+            var forged = sim.Save();
+            forged.players[0].completed = 0;
+            Assert.That(forged.TryValidate(world.Bounds, out _), Is.False);
         }
 
         [Test]
-        public void EverlightSharedDropCannotExpire()
+        public void AnAlphaSaveWithRetiredEverlightOwnershipStillLoads()
+        {
+            var bounds = new WorldBounds(192, 128, 192);
+            var done = new NpcProfile
+            {
+                key = "keeper", accepted = NpcProfile.StoryMask, objectives = NpcProfile.StoryMask, completed = NpcProfile.StoryMask
+            };
+            string json = UnityEngine.JsonUtility.ToJson(new NpcSave { players = new[] { done } });
+            Assert.That(json, Does.Contain("\"everlightClaimed\":false").And.Contain("\"populated\":false"));
+            json = json.Replace("\"everlightClaimed\":false", "\"award\":3,\"lightX\":4,\"lightY\":5,\"lightZ\":6")
+                .Replace("\"populated\":false", "\"populated\":false,\"everlightPerPlayer\":true");
+            var loaded = UnityEngine.JsonUtility.FromJson<NpcSave>(json);
+            Assert.That(loaded.TryValidate(bounds, out var why), Is.True, why);
+            Assert.That(loaded.players.Single().AwardPending, Is.True);
+        }
+
+        [Test]
+        public void DroppedEverlightCannotExpire()
         {
             var ground = new GroundItemStore();
             Assert.That(ground.TrySpawn(new ItemStack(ItemId.EverlightLantern, 1), 1, 3, 4, 0, "owner", out _), Is.True);

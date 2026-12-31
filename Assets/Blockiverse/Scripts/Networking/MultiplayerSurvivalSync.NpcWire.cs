@@ -82,7 +82,7 @@ namespace Blockiverse.Networking
             w.WriteByteSafe((byte)p.gardenProgress);
             w.WriteByteSafe((byte)(p.bodySlot + 1));
             w.WriteByteSafe((byte)p.trailProgress);
-            w.WriteByteSafe((byte)(((int)p.award << 1) | (p.stayingAtInn ? 1 : 0)));
+            w.WriteByteSafe((byte)((p.everlightClaimed ? 2 : 0) | (p.stayingAtInn ? 1 : 0)));
             foreach (var state in p.relationships)
             {
                 w.WriteByteSafe((byte)state.trust);
@@ -140,14 +140,12 @@ namespace Blockiverse.Networking
             r.ReadByteSafe(out byte garden);
             r.ReadByteSafe(out byte body);
             r.ReadByteSafe(out byte trail);
-            r.ReadByteSafe(out byte room);
-            var award = (StoryAward)(room >> 1);
-            room &= 1;
+            r.ReadByteSafe(out byte perks);
+            bool room = (perks & 1) != 0, claimed = (perks & 2) != 0;
             if (!world.Bounds.WithinLimit(survey) || !NpcCatalog.ValidDiscovery(seen) ||
                 ((accepted | objectives) & ~NpcCatalog.QuestMask) != 0 || (completed & ~accepted) != 0 ||
-                award > StoryAward.LumenClaimed ||
-                (award != StoryAward.None && (completed & NpcProfile.StoryMask) != NpcProfile.StoryMask) ||
-                (room != 0 && (completed & (1 << (int)NpcQuest.Windows)) == 0) ||
+                perks > 3 || (claimed && (completed & NpcProfile.StoryMask) != NpcProfile.StoryMask) ||
+                (room && (completed & (1 << (int)NpcQuest.Windows)) == 0) ||
                 garden > 7 || body > Survival.Inventory.DefaultSlotCount || trail > 3)
             {
                 RejectNpcSnapshot("journal header");
@@ -161,11 +159,11 @@ namespace Blockiverse.Networking
             p.gardenProgress = garden;
             p.bodySlot = body - 1;
             p.trailProgress = trail;
-            p.stayingAtInn = room != 0;
-            p.award = award;
+            p.stayingAtInn = room;
+            p.everlightClaimed = claimed;
             bool dirty = journal == null || journal.seen != seen || journal.accepted != accepted || journal.completed != completed ||
                 journal.objectives != objectives || journal.gardenProgress != garden ||
-                journal.award != award || journal.bodySlot != p.bodySlot || journal.trailProgress != trail || journal.stayingAtInn != p.stayingAtInn;
+                journal.everlightClaimed != claimed || journal.bodySlot != p.bodySlot || journal.trailProgress != trail || journal.stayingAtInn != p.stayingAtInn;
             for (int i = 0; i < p.relationships.Length; i++)
             {
                 r.ReadByteSafe(out byte trust);

@@ -250,7 +250,6 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 // Reuse the connected pair and tracked hands. The host restores an
                 // eligible guest, sends only that guest the offer and awards it once.
                 var finish = server.ExportPopulation();
-                finish.everlightPerPlayer = true;
                 var recipient = finish.players.Single(p => p.key == visitor.key);
                 recipient.accepted = recipient.completed = recipient.objectives = NpcProfile.StoryMask;
                 finish.actors = new[]
@@ -270,7 +269,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(() =>
                 {
                     Step();
-                    return client.Journal?.award == StoryAward.Issued &&
+                    return client.Journal?.everlightClaimed == true && !client.Journal.AwardPending &&
                         client.LocalInventory.CountOf(ItemId.EverlightLantern) == 1;
                 }, "The guest did not receive the lantern and updated journal.");
                 Assert.That(client.TryInteractNpc(1, NpcRequest.Everlight), Is.True);
@@ -278,6 +277,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(answers.Last().Accepted, Is.False);
                 Assert.That(server.GetInventory(id).CountOf(ItemId.EverlightLantern), Is.EqualTo(1));
                 Assert.That(server.LocalInventory.CountOf(ItemId.EverlightLantern), Is.Zero);
+
+                // Once collected it is an ordinary item. The guest mounts it and the host takes it.
+                var mount = new BlockPosition(24, 4, 22);
+                Assert.That(world.World.GetBlock(mount), Is.EqualTo(BlockRegistry.Air), "Setup: the mount must be clear.");
+                int lampSlot = client.LocalInventory.FindFirstSlot(ItemId.EverlightLantern);
+                client.TrySubmitPlace(mount, out bool sent, lampSlot);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => { Step(); return replica.World.GetBlock(mount) == BlockRegistry.EverlightLantern; },
+                    "The guest could not mount the lantern: " + client.LastCommandResult.FailureReason);
+                Assert.That(server.GetInventory(id).CountOf(ItemId.EverlightLantern), Is.Zero);
+                var taken = server.TrySubmitHarvest(mount, out _);
+                Assert.That(taken.Accepted, Is.True, taken.FailureReason.ToString());
+                Assert.That(server.LocalInventory.CountOf(ItemId.EverlightLantern), Is.EqualTo(1));
             }
             finally
             {

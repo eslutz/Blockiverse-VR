@@ -81,7 +81,7 @@ DESCRIPTIONS = {
     "spring_stew": "A hot meal made with clipped Anchor Cress.",
 }
 SEED = {
-    "everlight_lantern": "Finish all eleven stories and visit Nell Alder. Carry or mount this permanent waterproof light. The first finisher earns it unless the host chose one per player. Later finishers in a shared world earn a Lumen Lantern. Ask Nell about lost lanterns. Creative use is unlimited.",
+    "everlight_lantern": "Finish all eleven stories and visit Nell Alder. Carry or mount this permanent waterproof light. Every player who finishes earns one. It can be traded, stored or taken down by anyone. Nell does not replace a lost lantern. Creative use is unlimited.",
     "freshwater_bucket": "Fill an Empty Bucket from a freshwater source.",
     "brine_bucket": "Fill an Empty Bucket from a brine source.",
     "raw_morsel": "Trade Berry Clusters for two Raw Morsels with Owen Brook at the Copper Kettle Inn.",

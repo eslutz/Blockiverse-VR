@@ -1650,32 +1650,6 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator EverlightToggleUpdatesFreshLanWorldChoiceAndSurvivesReopening()
-        {
-            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
-            yield return null;
-            var menu = Find<BlockiverseMenuController>();
-            menu.ShowTitleScreen();
-            menu.DispatchAction(MenuActions.TitleMultiplayer);
-            yield return null;
-            var lan = Find<LanMultiplayerScreenController>();
-            var persistence = lan.Session.GetComponent<MultiplayerWorldPersistence>();
-            var toggle = lan.Root.Q<Toggle>("bv-lan-everlight");
-            Assert.That(toggle, Is.Not.Null);
-            Assert.That(toggle.value, Is.False, "Fresh LAN worlds default to a shared reward.");
-            toggle.value = true;
-            Assert.That(persistence.NewWorldPersonalEverlight, Is.True);
-            menu.ShowTitleScreen();
-            menu.DispatchAction(MenuActions.TitleMultiplayer);
-            yield return null;
-            toggle = lan.Root.Q<Toggle>("bv-lan-everlight");
-            Assert.That(toggle.value, Is.True);
-            toggle.value = false;
-            Assert.That(persistence.NewWorldPersonalEverlight, Is.False);
-            menu.ShowTitleScreen();
-        }
-
-        [UnityTest]
         public IEnumerator RoomPasswordSettingConfirmsRemovalAndPersistsAcrossBoots()
         {
             Assert.That(BlockiversePlayerStorage.Root, Is.Not.EqualTo(Application.persistentDataPath));

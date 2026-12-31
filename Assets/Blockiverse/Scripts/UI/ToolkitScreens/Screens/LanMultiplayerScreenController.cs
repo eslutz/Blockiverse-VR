@@ -120,7 +120,7 @@ namespace Blockiverse.UI
         TextField secretField;
         Toggle encryptionToggle;
         Toggle rememberPasswordsToggle;
-        Toggle personalEverlight, storyToggle, needsToggle;
+        Toggle storyToggle, needsToggle;
         Button biomeButton, timeButton;
         WorldCreationOptions creation;
         void CycleBiome()
@@ -163,8 +163,6 @@ namespace Blockiverse.UI
             creation = new WorldCreationOptions(creation.Biome, creation.Time, creation.HungerAndThirstEnabled, evt.newValue);
             RememberCreationOptions();
             PlayFeedback(BlockiverseAudioCue.UiSetting);
-            if (personalEverlight != null)
-                personalEverlight.style.display = evt.newValue ? DisplayStyle.Flex : DisplayStyle.None;
         }
         Button hostButton;
         Button inviteButton;
@@ -294,7 +292,6 @@ namespace Blockiverse.UI
             timeButton = Require<Button>(root, "bv-lan-time", ref allFound);
             needsToggle?.SetValueWithoutNotify(true);
             storyToggle?.SetValueWithoutNotify(true);
-            personalEverlight = Require<Toggle>(root, "bv-lan-everlight", ref allFound);
             rememberPasswordsToggle = Require<Toggle>(root, "bv-lan-remember-passwords", ref allFound);
             rememberPasswordsToggle?.SetValueWithoutNotify(BlockiverseServerBookmarkStore.RememberPasswords);
             hostButton = Require<Button>(root, "bv-lan-host", ref allFound);
@@ -352,7 +349,6 @@ namespace Blockiverse.UI
             if (timeButton != null) timeButton.clicked += CycleTime;
             needsToggle?.RegisterValueChangedCallback(NeedsChanged);
             storyToggle?.RegisterValueChangedCallback(StoryChanged);
-            personalEverlight?.RegisterValueChangedCallback(PersonalEverlightChanged);
             rememberPasswordsToggle?.RegisterValueChangedCallback(RememberPasswordsChanged);
             discoveryActions = UiBoundAction<(BlockiverseDiscoveredSession, string, bool)>
                 .Wire(discoveryButtons, JoinDisplayedSession);
@@ -392,7 +388,6 @@ namespace Blockiverse.UI
             if (timeButton != null) timeButton.clicked -= CycleTime;
             needsToggle?.UnregisterValueChangedCallback(NeedsChanged);
             storyToggle?.UnregisterValueChangedCallback(StoryChanged);
-            personalEverlight?.UnregisterValueChangedCallback(PersonalEverlightChanged);
             rememberPasswordsToggle?.UnregisterValueChangedCallback(RememberPasswordsChanged);
             if (discoveryActions != null)
                 foreach (var action in discoveryActions) action?.Unbind();
@@ -411,7 +406,6 @@ namespace Blockiverse.UI
             secretField = null;
             encryptionToggle = null;
             rememberPasswordsToggle = null;
-            personalEverlight = null;
             hostButton = null;
             joinButton = null;
             reconnectButton = null;
@@ -436,8 +430,6 @@ namespace Blockiverse.UI
                 creation = persistence.NewWorldOptions;
                 needsToggle?.SetValueWithoutNotify(creation.HungerAndThirstEnabled);
                 storyToggle?.SetValueWithoutNotify(creation.StoryEnabled);
-                personalEverlight?.SetValueWithoutNotify(persistence.NewWorldPersonalEverlight);
-                if (personalEverlight != null) personalEverlight.style.display = creation.StoryEnabled ? DisplayStyle.Flex : DisplayStyle.None;
                 RefreshCreationLabels();
             }
             // The store may have gained entries since the screen last showed, and it exists
@@ -613,7 +605,6 @@ namespace Blockiverse.UI
             {
                 persistence.NewWorldOptions = new WorldCreationOptions(creation.Biome, creation.Time,
                     needsToggle?.value != false, storyToggle?.value != false);
-                persistence.NewWorldPersonalEverlight = personalEverlight?.value == true && storyToggle?.value != false;
             }
             BeginPreparation(null);
         }
@@ -814,14 +805,6 @@ namespace Blockiverse.UI
         }
 
         void AddressChanged(ChangeEvent<string> evt) => ResetSecurityFields(evt.newValue);
-
-        void PersonalEverlightChanged(ChangeEvent<bool> evt)
-        {
-            // A new-host preference only. Continuing a save restores its own rule.
-            if (session != null && session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence))
-                persistence.NewWorldPersonalEverlight = evt.newValue;
-            PlayFeedback(BlockiverseAudioCue.UiSetting);
-        }
 
         void RememberPasswordsChanged(ChangeEvent<bool> evt)
         {
@@ -1415,7 +1398,6 @@ namespace Blockiverse.UI
             secretField?.SetEnabled(canStart);
             encryptionToggle?.SetEnabled(canStart);
             rememberPasswordsToggle?.SetEnabled(canStart);
-            personalEverlight?.SetEnabled(canStart);
             biomeButton?.SetEnabled(canStart);
             timeButton?.SetEnabled(canStart);
             needsToggle?.SetEnabled(canStart);
@@ -1584,8 +1566,6 @@ namespace Blockiverse.UI
                 encryptionToggle.label = UiText.Get(Keys.EncryptionToggle);
 
             RefreshCreationLabels();
-            if (personalEverlight != null)
-                personalEverlight.label = UiText.Get("ui.lantern.personal");
             if (rememberPasswordsToggle != null)
                 rememberPasswordsToggle.label = UiText.Get(Keys.RememberPasswords);
 

@@ -115,7 +115,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void LanCreationControlsReflectTheHostsChoiceAndSuppressStoryOnlyRewards()
+        public void LanCreationControlsReflectTheHostsChoice()
         {
             var session = CreateSession();
             var persistence = session.gameObject.AddComponent<MultiplayerWorldPersistence>();
@@ -126,7 +126,6 @@ namespace Blockiverse.Tests.EditMode
             {
                 Assert.That(root.Q<Toggle>("bv-lan-story").value, Is.False);
                 Assert.That(root.Q<Toggle>("bv-lan-needs").value, Is.False);
-                Assert.That(root.Q<Toggle>("bv-lan-everlight").style.display.value, Is.EqualTo(DisplayStyle.None));
                 var biome = root.Q<Button>("bv-lan-biome");
                 var time = root.Q<Button>("bv-lan-time");
                 var oldBiome = biome.text;

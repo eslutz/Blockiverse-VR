@@ -38,7 +38,6 @@ namespace Blockiverse.Networking
             ItemStack held = GetHotbarSlotOrEmpty(inventory, equippedSlotIndex);
 
             if (held.IsEmpty ||
-                (held.ItemId == ItemId.EverlightLantern && population?.CanMountEverlight(PopulationKey(clientId)) != true) ||
                 !itemRegistry.TryGet(held.ItemId, out ItemDefinition def) ||
                 !def.HasBlockMapping)
             {
@@ -116,8 +115,6 @@ namespace Blockiverse.Networking
 
             inventory.SetSlot(equippedSlotIndex, held.Count > 1 ? held.WithCount(held.Count - 1) : ItemStack.Empty);
 
-            if (held.ItemId == ItemId.EverlightLantern)
-                population.RecordEverlightMount(PopulationKey(clientId), position, installed: true);
             AcceptedPlaceCount++;
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(
                 SurvivalCommandKind.PlaceBlock,
