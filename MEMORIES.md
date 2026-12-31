@@ -1,10 +1,12 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-30 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-31 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
 ## Quest interaction and Alpha 56 walkthrough
 
 The [December 30 remediation](docs/testing/alpha56-remediation.md) requires fresh worlds (schema 2 and approval protocol 16). Use the candidate register for pending gates. The older device receipts below cover earlier binaries only.
+
+The combined fireplace and Grove candidate `40a0f9d5` passed 3,416 EditMode and 565 PlayMode tests. Preserve the full-block brick joint where hoods meet the stack. Standard Lanterns light interiors independently of cooking. Keep the Grove plant material on the same distance fade as the terrain. Repack edited OBJs with `python3 -B scripts/art/flora/build.py --pack` and verify with `--check` before building.
 
 Review `4d7f2aef` is the pre-lantern baseline. The [Quest results](docs/testing/walkthrough-offline.md#review-candidate-4d7f2aef)
 cover all 12 integrated scenarios and a separate completed graphics trace.

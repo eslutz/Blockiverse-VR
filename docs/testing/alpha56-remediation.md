@@ -28,10 +28,21 @@ This register follows the December 30 walkthrough and its combined implementatio
 
 ### Validated on desktop
 
+Unity 6000.7.0f1 ran the same eight EditMode and two PlayMode assemblies on both candidates. See the locally retained XML files under `TestResults/Unity`.
+
+| Source | EditMode | PlayMode | Report prefix |
+|---|---:|---:|---|
+| Before the plant merge, `5f4bf856` | 3,404 passed | 564 passed | `A56BeforePlants` |
+| Integrated, `40a0f9d5` | 3,416 passed | 565 passed | `A56Grove` |
+
+The integration updates three plant tests for authored geometry, adds twelve more EditMode cases and adds a PlayMode case for a changing world during a join. No assemblies were lost. The first integrated run caught a missing distance fade on the plant material. After applying the same horizon parameters as terrain, 33 focused checks and both full suites passed. The gameplay inputs matched before and after the full run.
+
+The 126-model bundle and palette passed the asset check. Both levels of detail contain zero through five separate fruit shapes on berry stages S0 through S5. The field guide check covered 358 entries and 149 recipes, and the link audit reached all 92 field guide pages and 34 resident guide pages.
+
 - The dedicated Linux player initially packaged the Android renderer, which depends on a UI script excluded from Linux. The server build suspends the default pipeline and every quality-level override for that build only. The restore tests exercise success and cancellation. The rebuilt server passed scene and network checks, a Docker save, shutdown and restart, and the Boot client test including disconnect and rejoin. Use a new output directory for this build. The Meta postprocessor refuses to overwrite an existing `RuntimeActionBindings.json`.
-- The server and loopback receipts predate the final client door shading correction. Protocol, gameplay illumination, collision, save data and network messages are unchanged by that correction. The local container used `blockiverse-server:a56-headless-w56`.
+- The merged `40a0f9d5` server passed scene and configuration checks, Docker save and restart, and a separate Unity Boot client join, disconnect and rejoin check. The local container used `blockiverse-server:a56-hearth-w56`. See the local logs `TestResults/A56HearthServer.log`, `TestResults/A56HearthDockerSmoke.log` and `TestResults/A56HearthLoopback.log`.
 - Six focused EditMode cases and a 64-image PlayMode comparison covered the door correction. Both direct reach and rendered pixels are checked. On an inward-mounted closed door seen from inside, the exterior Lumen changed 29,923 of 43,776 sampled pixels in the left eye before the correction and 1,209 afterward. The right eye went from 30,075 to 1,204. With the door open, the outside source still lights the entrance. See `DoorsBeforeFaceCorrection/DoorLighting.csv` and `Doors/DoorLighting.csv` below the local `TestResults/Unity` directory.
-- The desktop neutral-surface measurements for all eleven emitters were within one percentage point of the target brightness. Campfire and lit Fireplace each measured 65.4% of the clear midday reference, with level 12 and a 10-block range. See `A56Studio/Photometry/comparison.csv`. The rain comparison covers 48 views across fresh water and brine. Review the per-eye PNGs with `Water/Effects.csv`.
+- The desktop neutral-surface measurements for all eleven emitters were within 0.92 percentage points of the target brightness. Campfire and lit Fireplace each measured 65.4% of the clear midday reference, with level 12 and a 10-block range. See `A56Studio/Photometry/comparison.csv`. The rain comparison recorded no shelter intrusions in 48 views across fresh water and brine. The sky comparison covers 45 views. Review the per-eye PNGs with `Water/Effects.csv`.
 
 ### Partially validated
 
@@ -39,11 +50,11 @@ The desktop views exercise sky clarity, rain, the sleeping and refueling poses, 
 
 ### Implemented and awaiting verification
 
-The Review build contains the interactions, world creation, town generation, survival, resident and lighting changes in the table. The local server checks cover one client. Multiplayer on two physical headsets and testing against a real controller remain separate checks.
+The merged source contains the changes in the table. The Review APK build, installation and related testing were deferred at the owner’s request. The local server checks cover one client. Multiplayer on two physical headsets and testing against a real controller remain separate checks.
 
 ### Remaining work
 
-A fresh approved desk comparison is required before a worn walkthrough. No performance result from an earlier APK transfers to this one.
+When device work resumes, build a matching Review APK and run a fresh approved desk comparison before a worn walkthrough. No performance result from an earlier APK transfers to this one.
 
 ## Grove model review
 
@@ -53,7 +64,7 @@ A fresh approved desk comparison is required before a worn walkthrough. No perfo
 
 ## Rendering investigation
 
-In the controlled desktop motion study, Unity’s additional directional-light data must be set explicitly for the chosen shadow quality to take effect. Across 32 moving-sun comparisons, the sum of sampled pixels changing by more than eight green-channel units fell from 958 at low filtering to 80 at medium. Peak change fell from 32 to 16. Static samples were unchanged. The mean changed from 0.0334 to 0.0338, so this result describes reduced high-contrast shimmer. Head motion remained similar. The selected configuration preserves the original view distance and solar clock. Confirm on Quest before claiming a device gain.
+In the controlled desktop motion study, Unity’s additional directional-light data must be set explicitly for the chosen shadow quality to take effect. Across 32 moving-sun comparisons, the sum of sampled pixels changing by more than eight green-channel units fell from 1,033 at low filtering to 87 at medium. Peak change fell from 35 to 16. Static samples were unchanged. The mean changed from 0.0334 to 0.0337, so this result describes reduced high-contrast shimmer. Head motion remained similar. The selected configuration preserves the original view distance and solar clock. Confirm on Quest before claiming a device gain.
 
 A single light sample at the center of a door cell shaded both faces from the same side. The mesh now traces one additional sample between the leaf and the near cell boundary and applies it only to the corresponding face. This reuses the same emitter list and ray cache and adds no real-time lights. The existing ray tests still govern gameplay.
 
