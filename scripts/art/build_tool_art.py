@@ -38,7 +38,7 @@ def check_or_write(source: Path, target: Path, write: bool):
 
 
 def rebuild(write):
-    catalog = ROOT / "docs/art-direction/rollout-catalog.json"
+    catalog = ROOT / "docs/content/art/rollout-catalog.json"
     rows = json.loads(catalog.read_text(encoding="utf-8"))
     ids = {tier + "_" + family for tier in FINISHES for family in ("pickaxe", *HEAD_PROFILES)}
     selected = {(row["id"], row["category"]): row for row in rows if row["id"] in ids}

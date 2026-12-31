@@ -26,7 +26,7 @@ NEW_BLOCK_ICONS = {
 
 class RolloutCatalogTests(unittest.TestCase):
     def test_catalog_hashes_sprite_bindings_and_protections(self):
-        source = json.loads((ROOT / "docs/art-direction/rollout-catalog.json").read_text())
+        source = json.loads((ROOT / "docs/content/art/rollout-catalog.json").read_text())
         catalog = {(r["category"], r["id"]): r for r in build_catalog(ROOT)["assets"]}
         recipes = generated_icon_recipes(catalog.values())
         self.assertEqual(Counter(r["category"] for r in source),

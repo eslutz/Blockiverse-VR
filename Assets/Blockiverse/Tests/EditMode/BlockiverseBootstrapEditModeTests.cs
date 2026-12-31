@@ -646,7 +646,7 @@ namespace Blockiverse.Tests.EditMode
             StringAssert.Contains(epochSeconds, File.ReadAllText(workflow),
                 $"{workflow} must derive Android versionCode from the 2020-01-01T00:00:00Z epoch.");
 
-            StringAssert.Contains(epochSeconds, File.ReadAllText("docs/adr/0005-release-versioning.md"),
+            StringAssert.Contains(epochSeconds, File.ReadAllText("docs/architecture/decisions/0005-release-versioning.md"),
                 "ADR 0005 must document the epoch the workflows actually use.");
         }
 

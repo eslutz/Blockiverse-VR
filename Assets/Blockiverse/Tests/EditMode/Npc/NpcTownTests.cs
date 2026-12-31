@@ -14,7 +14,7 @@ using S = Blockiverse.WorldGen.SettlementFurnishings;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // Phase 3 of docs/proposals/npc-review/plan.md: several towns.
+    // Phase 3 of docs/planning/proposals/settlements.md: several towns.
     public sealed class NpcTownTests
     {
         sealed class Daylight : INpcEnvironment

@@ -278,7 +278,7 @@ def main():
     ]:
         dest = OUTPUT / Path(guide).name
         dest.parent.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(ROOT / "docs" / guide, dest)
+        shutil.copyfile(ROOT / "docs" / "player-guides" / guide, dest)
     library = journal()
     build("journal", "Journal", library)
     print(len(library["entries"]), "entries,", len(library["field"]), "field sounds")

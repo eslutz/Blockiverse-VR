@@ -1,6 +1,6 @@
 {
   "source": "scripts/audio/village-calls-sources.json",
-  "rights": "CC0 recordings and original game assets, see docs/audio/ambient-calls.md",
+  "rights": "CC0 recordings and original game assets, see docs/content/audio/ambient-calls.md",
   "rate": 24000,
   "rows": [
     {

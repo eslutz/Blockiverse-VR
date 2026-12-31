@@ -9,7 +9,7 @@ it would happily pass while the shipped audio was something else entirely. This 
 both project originals and edited recordings, without requiring the source packs
 or the offline synthesizer.
 
-Enforces, per `docs/rulesets/voxel_audio_vfx_ruleset.md` §7:
+Enforces, per `docs/game-design/rulesets/voxel_audio_vfx_ruleset.md` §7:
   - every manifest cue exists on disk, and every committed cue is accounted for
   - 44.1 kHz effects or 24 kHz village calls, 16-bit PCM
   - mono one-shots (so they spatialize), stereo beds where declared

@@ -36,7 +36,7 @@ from field_print import (
 )
 from reportlab.pdfbase import pdfmetrics
 
-OUTPUT = ROOT / "docs/field-guide/Blockiverse-Field-Guide.pdf"
+OUTPUT = ROOT / "docs/player-guides/field-guide/Blockiverse-Field-Guide.pdf"
 ICONS = ROOT / "Assets/Blockiverse/Art/Textures/Items"
 ENTRIES = json.loads((SOURCE / "reference.json").read_text("utf-8"))["entries"]
 # Use two long-form profiles per page for crops and water gardens.

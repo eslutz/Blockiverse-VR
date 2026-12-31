@@ -11,7 +11,7 @@ using static Blockiverse.Npc.NpcNavigation;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // Regression tests for the Phase 1 fixes from docs/proposals/npc-review/report.md.
+    // Regression tests for the Phase 1 fixes from docs/planning/proposals/settlements.md.
     public sealed class NpcReviewFixesTests
     {
         sealed class Daylight : INpcEnvironment

@@ -35,10 +35,10 @@ jobs:
       - name: Check release workflow conventions
         run: |
           grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ProjectSettings/BlockiverseVersion.txt
-          grep -q '0.1.0-alpha.run318.4.663f074' docs/adr/0005-release-versioning.md
-          grep -q 'alpha -> beta' docs/architecture/branching-and-release.md
-          grep -q 'beta -> rc' docs/architecture/branching-and-release.md
-          grep -q 'rc -> store' docs/architecture/branching-and-release.md
+          grep -q '0.1.0-alpha.run318.4.663f074' docs/architecture/decisions/0005-release-versioning.md
+          grep -q 'alpha -> beta' docs/engineering/build-and-release.md
+          grep -q 'beta -> rc' docs/engineering/build-and-release.md
+          grep -q 'rc -> store' docs/engineering/build-and-release.md
           test -f .github/workflows/quest-ci.yml
           test -f .github/workflows/quest-alpha.yml
           bash scripts/check-alpha-protocol.sh
@@ -50,9 +50,9 @@ jobs:
           test -f scripts/server/install.sh
           test -f scripts/server/blockiverse-server.service
           test -f scripts/server/blockiverse-server-admin.sh
-          test -f docs/server/README.md
-          test -f docs/server/configuration.md
-          test -f docs/server/security-posture.md
+          test -f docs/engineering/server/README.md
+          test -f docs/engineering/server/configuration.md
+          test -f docs/engineering/server/security-posture.md
           test -f SERVER-EULA.md
           # MemoryDenyWriteExecute breaks the Mono JIT the server runs on; the unit says so.
           grep -q 'DELIBERATELY ABSENT: MemoryDenyWriteExecute' scripts/server/blockiverse-server.service

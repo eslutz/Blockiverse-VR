@@ -9,7 +9,7 @@ each need four footstep variants, and so on. Writing that by hand invites the
 kind of copy-paste drift that only shows up as one silent cue in the headset.
 
 Source in-points come from measured onsets, not guesses — see
-`docs/audio/audio-asset-manifest.md` for the provenance table this feeds.
+`docs/content/audio/audio-asset-manifest.md` for the provenance table this feeds.
 """
 import json
 import os

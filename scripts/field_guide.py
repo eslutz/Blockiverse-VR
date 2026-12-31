@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC = ROOT / "docs/field-guide"
+DOC = ROOT / "docs/player-guides/field-guide"
 UI = ROOT / "Assets/Blockiverse/UI/Resources"
 OUTPUT = UI / "People/reference.json"
 MARK = "<!-- Game registry -->"

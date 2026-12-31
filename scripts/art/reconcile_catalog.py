@@ -23,7 +23,7 @@ PATH_ICON_DIGESTS = {
 # The standalone receipt for the original Paletin Bar applies only to its old
 # sprite. Keep its replacement tied to the documented correction.
 PALETIN_CORRECTION = {
-    "source": "docs/art-direction/prompt-log.md#2026-12-13--paletin-bar-inventory-correction",
+    "source": "docs/content/art/prompt-log.md#2026-12-13--paletin-bar-inventory-correction",
     "previous_output_sha256": "5ffed1e043c4b6d4c3e5ea492393494059ffd6026cf70e8ea5cabe6244999732",
 }
 PALETIN_DIGEST = "c6328d4d6f07dfc59981d542cfecf04ad920260a6eaba1a4786138287e0e0f6e"

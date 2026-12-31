@@ -12,7 +12,7 @@ using static Blockiverse.Npc.NpcNavigation;
 namespace Blockiverse.Tests.EditMode
 {
     // NPC review items 61 (hostile profile table), 40 (wildlife cap) and 17
-    // (profile eviction). See docs/proposals/npc-review/report.md.
+    // (profile eviction). See docs/planning/proposals/settlements.md.
     public sealed class NpcReviewCapsTests
     {
         sealed class Dark : INpcEnvironment

@@ -23,7 +23,7 @@ namespace Blockiverse.Networking
         readonly Dictionary<ulong, Vector3> previousHead = new();
         readonly HashSet<(ulong player, bool left)> wetWicks = new();
         readonly List<ulong> unobservedClients = new();
-        // Profiler markers for the Quest frame-time budget in docs/testing/living-settlements.md.
+        // Profiler markers for the Quest frame-time budget in docs/validation/residents.md.
         static readonly Unity.Profiling.ProfilerMarker AdvanceMarker = new("Blockiverse.Npc.Advance");
         static readonly Unity.Profiling.ProfilerMarker PublishMarker = new("Blockiverse.Npc.Publish");
 #if ENABLE_PROFILER

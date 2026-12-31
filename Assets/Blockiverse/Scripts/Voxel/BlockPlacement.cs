@@ -7,7 +7,7 @@ namespace Blockiverse.Voxel
     // builder -- you could only stack blocks on top of the water surface, never build a pier
     // footing, dam a channel, or fill in a pool. That is a straight divergence from the canonical
     // creative ruleset, which specifies replace-placement over fluids
-    // (docs/rulesets/voxel_creative_ruleset.md section 8.3: "Allow replace fluid with block | True").
+    // (docs/game-design/rulesets/voxel_creative_ruleset.md section 8.3: "Allow replace fluid with block | True").
     //
     // Lives in Voxel rather than beside either caller because BOTH the local creative path
     // (Gameplay) and the host-authoritative survival path (Networking) have to agree; two copies of

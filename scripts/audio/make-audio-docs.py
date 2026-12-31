@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render `docs/audio/audio-asset-manifest.md` from the build manifest.
+"""Render `docs/content/audio/audio-asset-manifest.md` from the build manifest.
 
     python3 scripts/audio/make-audio-docs.py
 
@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 MANIFEST = os.path.join(HERE, "audio-manifest.json")
 AUDIO_DIR = os.path.join(ROOT, "Assets/Blockiverse/Audio")
-OUT = os.path.join(ROOT, "docs/audio/audio-asset-manifest.md")
+OUT = os.path.join(ROOT, "docs/content/audio/audio-asset-manifest.md")
 
 # Cues the generators own independently of the third-party build.
 GENERATED_ROWS = [

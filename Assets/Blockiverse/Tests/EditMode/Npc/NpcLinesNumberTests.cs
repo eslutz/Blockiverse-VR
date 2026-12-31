@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // Review items #45 and #46 (docs/proposals/npc-review/report.md): every quest
+    // Review items #45 and #46 (docs/planning/proposals/settlements.md): every quest
     // has an explicit arm in each quest switch, and every number a recorded line
     // says aloud is pinned to the constant the simulation uses.
     public sealed class NpcLinesNumberTests

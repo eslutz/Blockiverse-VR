@@ -34,7 +34,7 @@ from field_print import (
     title_fit,
 )
 
-OUT = ROOT / "docs/living-settlements/People-of-Blockiverse.pdf"
+OUT = ROOT / "docs/player-guides/living-settlements/People-of-Blockiverse.pdf"
 GUIDE = json.loads((SOURCE / "guide.json").read_text(encoding="utf-8"))
 PEOPLE = GUIDE["people"]
 BONDS = GUIDE["links"]
@@ -207,7 +207,7 @@ def friendships():
     entry = next(r for r in NOTES if r["slug"] == "people/friendship")
     # Journal sections can have several paragraphs. Keep every paragraph
     # under its source heading and fit both columns at one readable size.
-    markdown = (ROOT / "docs/field-guide/relationships.md").read_text("utf-8")
+    markdown = (ROOT / "docs/player-guides/field-guide/relationships.md").read_text("utf-8")
     headings = [s[3:] for s in markdown.splitlines() if s.startswith("## ")]
     assert len(headings) == 6
     sections = {}

@@ -161,7 +161,7 @@ def main():
             with wave.open(io.BytesIO(wav)) as reader:
                 takes.append(reader.readframes(reader.getnframes()))
     doc = dict(source="scripts/audio/village-calls-sources.json",
-               rights="CC0 recordings and original game assets, see docs/audio/ambient-calls.md", rate=RATE, rows=output)
+               rights="CC0 recordings and original game assets, see docs/content/audio/ambient-calls.md", rate=RATE, rows=output)
     if mode.bake:
         save(CUES,(json.dumps(doc,indent=2)+"\n").encode())
     assert doc == json.loads(CUES.read_bytes())

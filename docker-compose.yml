@@ -1,6 +1,6 @@
 # Example deployment for a self-hosted Blockiverse server.
 #
-#   First create .blockiverse-server.conf and ./world as described in docs/server/README.md.
+#   First create .blockiverse-server.conf and ./world as described in docs/engineering/server/README.md.
 #   docker compose up -d          start
 #   docker compose logs -f        watch
 #   docker compose exec server blockiverse-server-admin stop                      stop cleanly

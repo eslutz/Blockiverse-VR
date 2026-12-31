@@ -10,8 +10,8 @@ using static Blockiverse.Npc.NpcNavigation;
 namespace Blockiverse.Tests.EditMode
 {
     // NPC review item 18: specified reactions that had no tests, in the order the
-    // report lists them. See docs/proposals/npc-review/report.md and
-    // docs/rulesets/voxel_living_settlements_ruleset.md.
+    // report lists them. See docs/planning/proposals/settlements.md and
+    // docs/game-design/rulesets/voxel_living_settlements_ruleset.md.
     public sealed class NpcReactionTests
     {
         sealed class Dark : INpcEnvironment

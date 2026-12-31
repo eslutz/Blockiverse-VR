@@ -39,7 +39,7 @@ def main():
         if ex.name != "numpy":
             raise
         parser.error(
-            "NumPy is needed only to render the Field Journal mix. See docs/audio/audio-asset-manifest.md."
+            "NumPy is needed only to render the Field Journal mix. See docs/content/audio/audio-asset-manifest.md."
         )
 
     output = {}

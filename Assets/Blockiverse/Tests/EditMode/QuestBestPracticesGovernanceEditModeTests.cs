@@ -64,10 +64,10 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void QuestRenderingAndAssetPoliciesAreDocumented()
         {
-            string menuRules = File.ReadAllText("docs/rulesets/voxel_survival_menus.md");
-            string testingReadme = File.ReadAllText("docs/testing/README.md");
-            string adr = File.ReadAllText("docs/adr/0006-quest-openxr-rendering-and-asset-policy.md");
-            string standards = File.ReadAllText("docs/architecture/quest-runtime-engineering-standards.md");
+            string menuRules = File.ReadAllText("docs/game-design/rulesets/voxel_survival_menus.md");
+            string testingReadme = File.ReadAllText("docs/validation/README.md");
+            string adr = File.ReadAllText("docs/architecture/decisions/0006-quest-openxr-rendering-and-asset-policy.md");
+            string standards = File.ReadAllText("docs/architecture/standards/quest-runtime.md");
 
             // These two previously pinned the shared-Quad composition-menu model -- which ADR 0006's
             // own 2026-08-13 amendment reversed after on-headset failures, and which ADR 0010

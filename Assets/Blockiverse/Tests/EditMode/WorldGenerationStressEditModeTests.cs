@@ -11,7 +11,7 @@ namespace Blockiverse.Tests.EditMode
     /// Stress coverage for the largest world the game ships (default survival terrain preset):
     /// generation and a full chunk-mesh pass must complete deterministically and stay bounded.
     /// This is the CPU-side proxy for the Quest performance budget; headset captures are recorded
-    /// separately under docs/testing/performance.
+    /// separately under docs/validation.
     /// </summary>
     public sealed class WorldGenerationStressEditModeTests
     {

@@ -131,7 +131,7 @@ def page_turns(page, total):
 
 def water_preview(source):
     """Print the player-facing excerpt from the design rules, separate from live data."""
-    content = (ROOT / "docs/rulesets" / source).read_text(encoding="utf-8")
+    content = (ROOT / "docs/game-design/rulesets" / source).read_text(encoding="utf-8")
     _, excerpt = content.split("<!-- water-preview -->")
     excerpt, _ = excerpt.split("<!-- /water-preview -->")
     sections = excerpt.strip().split("#### ")

@@ -2,7 +2,7 @@
 
 Run in a separate checkout, after booting through the editor-only recorder.
 No hardware discovery. The local XR Operator proxy only receives the port
-in that editor's own simulator log. See docs/testing/environment-effects.md.
+in that editor's own simulator log. See docs/validation/environment.md.
 """
 import argparse
 import base64

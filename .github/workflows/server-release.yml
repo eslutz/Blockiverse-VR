@@ -124,7 +124,7 @@ jobs:
                 Builds/LinuxServer/BlockiverseServer_Data \
                 staging/blockiverse-server/
           chmod +x staging/blockiverse-server/BlockiverseServer
-          cp docs/server/README.md docs/server/configuration.md docs/server/security-posture.md \
+          cp docs/engineering/server/README.md docs/engineering/server/configuration.md docs/engineering/server/security-posture.md \
              SERVER-EULA.md staging/blockiverse-server/
           # The systemd install path. Without these the archive is "untar it and remember to run it
           # yourself", which is not a server install -- nothing restarts it after a reboot.
@@ -249,6 +249,6 @@ jobs:
 
                 docker pull ${{ env.IMAGE_NAME }}:${{ needs.build.outputs.version }}
 
-            Read `docs/server/security-posture.md` before exposing a port to the internet.
+            Read `docs/engineering/server/security-posture.md` before exposing a port to the internet.
 
             Distributed under the grant in `LICENSE.md` and the terms in `SERVER-EULA.md`.

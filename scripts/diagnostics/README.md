@@ -74,7 +74,7 @@ python -B scripts/diagnostics/quest_stage_frames.py <folder>/<label>.frames.csv 
 
 Use the timing run for acceptance and a separate instrumented run for attribution. Check build, seed,
 presence mode, power source, performance levels and starting temperature before comparing runs.
-Apply the [72 Hz standards](../../docs/testing/README.md#quest-72-hz-performance-standards).
+Apply the [72 Hz standards](../../docs/validation/README.md#quest-72-hz-performance-standards).
 For an integrated capture without graphics tracing, `quest-measure.sh` automatically writes
 `<label>.performance.md` after device cleanup. Set `QUEST_PYTHON` to a Python 3 executable if
 `python` is unavailable. Launcher exit 7 means investigate, incomplete evidence or scoring error.
