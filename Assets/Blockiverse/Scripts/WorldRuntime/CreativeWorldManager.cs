@@ -641,7 +641,7 @@ namespace Blockiverse.Gameplay
                     TryLootContainerInto(change.Position, lootDestination);
                 containerStore.Remove(change.Position);
             }
-            if (b == BlockRegistry.Air && !suppressContainerAutoLoot && !FluidBlocks.IsFluid(change.PreviousBlock))
+            if (b == BlockRegistry.Air && !ReplayingRecordedChanges && !FluidBlocks.IsFluid(change.PreviousBlock))
                 SettleFinds(change.Position);
         }
 
@@ -744,6 +744,12 @@ namespace Blockiverse.Gameplay
             set => suppressContainerAutoLoot = value;
         }
 
+        // Set while a save or join snapshot writes its recorded cells. Those cells already hold
+        // both ends of every fall, so settling again would drop a find that was since collected.
+        // Kept apart from auto-loot: a host suppresses loot for a live container harvest too, and
+        // the find above that container must still fall as it does on every guest.
+        public bool ReplayingRecordedChanges { get; set; }
+
         // Moves all contents from the container at a position into the target inventory. Returns true
         // when the container was fully emptied. Safe to call on a position with no container. Used by
         // the break-to-loot path. Open storage views use the host's ContainerStore.
@@ -820,7 +826,7 @@ namespace Blockiverse.Gameplay
                     vegetationService?.TickSapling(World, ticks);
                     vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
                     using (CropGrowthMarker.Auto())
-                        farmingService?.TickGrowth(World, CurrentWorldTick, cropLightReader ??= ResolveCropLight);
+                        farmingService?.TickGrowth(World, CurrentWorldTick, cropLightReader ??= CropLightAt);
                     fluidFlowService?.Tick(World, CurrentWorldTick);
                 }
                 finally { Presentation?.SetSimulating(false); }
@@ -828,12 +834,14 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        int ResolveCropLight(BlockPosition cropPosition)
+        // Sunlight alone grows crops. Every peer runs growth in lockstep, but only the host burns
+        // lanterns and hearths, so a lamp's lit state reaches guests late and must never feed this.
+        public int CropLightAt(BlockPosition cropPosition)
         {
             BlockRegistry registry = Registry ?? BlockRegistry.Default;
             float sky = VoxelLightSampler.SampleSkyExposure(World, registry, cropPosition,
                 skyLight: SkyLight, simulation: true);
-            return WithLocalLight(cropPosition, Mathf.RoundToInt(Mathf.Clamp01(sky) * LightSources.GameplayMax), true);
+            return Mathf.RoundToInt(Mathf.Clamp01(sky) * LightSources.GameplayMax);
         }
 
         void OnDestroy()

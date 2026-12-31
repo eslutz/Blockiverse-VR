@@ -17,7 +17,9 @@ namespace Blockiverse.Tests.EditMode
         sealed class Sky : INpcEnvironment
         {
             public int Level = 15;
+            public int? Sun;
             public int LightAt(BlockPosition feet) => Level;
+            public int SunlightAt(BlockPosition feet) => Sun ?? Level;
         }
 
         static IEnumerable<K> Species => All.Where(d => d.Plant).Select(d => d.Kind);
@@ -270,6 +272,23 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Tend(player, p).Accepted, Is.False);
             Assert.That(inventory.CountOf(ItemId.LakePearl), Is.EqualTo(1));
             Assert.That(sim.Save().gardens, Is.Empty);
+        }
+
+        [TestCase(K.Loomflax, false)]
+        [TestCase(K.Pearlwort, true)]
+        public void LampsGrowWaterPlantsButNotSoilCrops(K species, bool grows)
+        {
+            var d = Get(species);
+            Ready(d);
+            sky.Sun = 0;
+            Assert.That(sim.Tend(player, p).Accepted, Is.EqualTo(grows));
+            sky.Sun = null;
+            if (!grows) Assert.That(sim.Tend(player, p).Accepted, Is.True, "Control: the same level of sunlight suits it.");
+            inventory.SetSlot(0, new ItemStack(ItemId.GardenCompost, 1));
+            Assert.That(sim.Tend(player, p).Accepted, Is.True);
+            sky.Sun = 0;
+            sim.Advance(world.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
+            Assert.That(sim.Gardens.Single().stage, Is.EqualTo(grows ? 1 : 0));
         }
 
         [Test]

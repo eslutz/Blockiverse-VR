@@ -1141,15 +1141,23 @@ namespace Blockiverse.Networking
 
             // Batch the renderer rebuild: applying the snapshot block-by-block would otherwise
             // rebuild every dirty chunk mesh once per block (O(blocks × rebuild)).
-            foreach ((BlockPosition position, int blockId, int blockState) in snapshot.Blocks)
+            worldManager.ReplayingRecordedChanges = true;
+            try
             {
-                if (blockId < 0)
-                    continue;
+                foreach ((BlockPosition position, int blockId, int blockState) in snapshot.Blocks)
+                {
+                    if (blockId < 0)
+                        continue;
 
-                ApplyAuthoritativeBlock(
-                    position, new BlockId(blockId), trackChange: false, rebuildRenderer: false,
-                    blockState: blockState);
-                AppliedSnapshotBlockCount++;
+                    ApplyAuthoritativeBlock(
+                        position, new BlockId(blockId), trackChange: false, rebuildRenderer: false,
+                        blockState: blockState);
+                    AppliedSnapshotBlockCount++;
+                }
+            }
+            finally
+            {
+                worldManager.ReplayingRecordedChanges = false;
             }
 
             // Replaying blocks raises ordinary harvest and placement events. Replace those

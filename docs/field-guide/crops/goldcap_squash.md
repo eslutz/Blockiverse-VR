@@ -10,7 +10,7 @@ Sunny Meadow banks and protected Wetland margins.
 
 ## How to collect or grow it
 
-Plant Goldcap Seed in moist Tended Soil at light 10+. Give each plant a clear adjacent ground cell for the fruit.
+Plant Goldcap Seed in moist Tended Soil at sunlight 10+. Give each plant a clear adjacent ground cell for the fruit.
 
 ## Uses and field notes
 
@@ -26,7 +26,7 @@ Ground · Tended Soil
 
 Moisture · Nearby freshwater required
 
-Light · 10–15
+Sunlight · 10–15
 
 Growth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.
 

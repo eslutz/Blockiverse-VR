@@ -2,7 +2,7 @@
 
 [Field guide](../README.md)
 
-Find planting stock in the wild. A Tiller prepares soil, and nearby freshwater helps a garden thrive. Mushroom beds and saplings need different ground. Check the individual page before planting.
+Find planting stock in the wild. A Tiller prepares soil, and nearby freshwater helps a garden thrive. Soil crops grow by sunlight. Lamps and fires do not help them. Mushroom beds and saplings need different ground. Check the individual page before planting.
 
 - [Berrybush](berrybush.md)
 - [Brushbean](brushbean.md)

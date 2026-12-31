@@ -374,11 +374,11 @@ namespace Blockiverse.Tests.EditMode
             // The host has loaded solid ground on the far side of the seam; the client has nothing there.
             host.SetBlock(new BlockPosition(-1, 10, 8), BlockRegistry.MeadowTurf, trackChange: false);
 
-            float hostLight = VoxelLightSampler.SampleAirLight(host, BlockRegistry.Default, nook, simulation: true);
-            float clientLight = VoxelLightSampler.SampleAirLight(client, BlockRegistry.Default, nook, simulation: true);
+            float hostLight = VoxelLightSampler.SampleSkyExposure(host, BlockRegistry.Default, nook, simulation: true);
+            float clientLight = VoxelLightSampler.SampleSkyExposure(client, BlockRegistry.Default, nook, simulation: true);
             Assert.That(hostLight, Is.EqualTo(clientLight));
-            Assert.That(VoxelLightSampler.SampleAirLight(host, BlockRegistry.Default, nook),
-                Is.Not.EqualTo(VoxelLightSampler.SampleAirLight(client, BlockRegistry.Default, nook)),
+            Assert.That(VoxelLightSampler.SampleSkyExposure(host, BlockRegistry.Default, nook),
+                Is.Not.EqualTo(VoxelLightSampler.SampleSkyExposure(client, BlockRegistry.Default, nook)),
                 "presentation light still sees what is loaded; only the simulation is seam-stable");
         }
 

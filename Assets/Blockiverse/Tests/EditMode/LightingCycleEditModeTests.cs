@@ -1182,12 +1182,10 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void CaveCrystalsLightCropsEnoughForReedsAndBerriesButNotGrain()
+        public void CaveCrystalsReachTheirCanonicalLevelInAnAdjacentCell()
         {
-            // Adopting the canonical 7/5 is a deliberate GAMEPLAY change: ResolveCropLight
-            // feeds SampleAirLight to FarmingService.TickGrowth, which gates on
-            // MinLight (grain 8, berry 7, reed 5). This pins how far that reaches so it cannot drift
-            // into "grain grows underground" unnoticed.
+            // Air light only. Crops grow by sunlight alone, which is pinned by
+            // CreativeWorldManagerCropTrackingEditModeTests.OnlySunlightReachesCrops.
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var world = new VoxelWorld(new WorldBounds(8, 8, 8), chunkSize: 8, seed: 44);
 
@@ -1209,9 +1207,6 @@ namespace Blockiverse.Tests.EditMode
             int staropalLight = Mathf.RoundToInt(
                 Mathf.Clamp01(VoxelLightSampler.SampleAirLight(world, registry, air)) * 15.0f);
             Assert.That(staropalLight, Is.EqualTo(5));
-
-            // Berry MinLight 7 and reed MinLight 5 are reachable; grain MinLight 8 is not.
-            Assert.That(quartzLight, Is.LessThan(8));
         }
 
         [Test]

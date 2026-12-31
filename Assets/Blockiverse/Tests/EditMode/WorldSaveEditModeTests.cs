@@ -50,6 +50,34 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void StarterLedgerStaysSmallEnoughToSaveAfterEndlessNewIdentities()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                const int extra = 10;
+                string Identity(int i) => i.ToString("x8").PadRight(92, 'f');
+                var world = CreateDefaultWorld();
+                for (int i = 0; i < VoxelWorld.MaxStarterRecipients + extra; i++) world.AddStarterRecipient(Identity(i));
+                Assert.That(world.StarterRecipients.Count, Is.EqualTo(VoxelWorld.MaxStarterRecipients));
+                Assert.That(world.HasStarterRecipient(Identity(extra - 1)), Is.False);
+                Assert.That(world.HasStarterRecipient(Identity(extra)), Is.True);
+
+                var service = new WorldSaveService();
+                service.Save(path, "Busy server", world, gameMode: "creative", worldPreset: WorldPresetIds.FlatBuilder);
+                var loaded = service.Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                var restored = CreateDefaultWorld();
+                restored.RestoreStarterRecipients(loaded.Data.StarterRecipients);
+                Assert.That(restored.StarterRecipients, Is.EqualTo(world.StarterRecipients));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
         public void LanternPostFacingAndDormantFuelSurviveReload()
         {
             string path = CreateTempSavePath();

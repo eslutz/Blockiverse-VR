@@ -78,7 +78,10 @@ namespace Blockiverse.Voxel
             if (after == before) return;
             // Only publish meaningful transitions. Sending a mesh rebuild and
             // world delta for every simulation tick would swamp large villages.
-            if (IsLow(before) != IsLow(after) || Lit(before) != Lit(after))
+            // A guest offers a refill from its mirrored state, so it also needs the moment that a
+            // plank or coal first fits. Oil fits only once empty, which already changes Lit.
+            bool Fits(int charge) => PortableState(before) < charge && PortableState(after) >= charge;
+            if (IsLow(before) != IsLow(after) || Lit(before) != Lit(after) || Fits(Wood) || Fits(Coal))
                 world.SetBlock(lamp, BlockRegistry.Lantern, true, after);
             else
                 world.SetBlockState(lamp, after);

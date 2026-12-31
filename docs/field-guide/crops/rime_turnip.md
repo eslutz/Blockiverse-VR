@@ -10,7 +10,7 @@ Tundra edges and cold Highlands gullies.
 
 ## How to collect or grow it
 
-Plant Rime Turnip Seed in moist Tended Soil at light 7+. Keep the crown clear of snow cover. Dig and replant after harvest.
+Plant Rime Turnip Seed in moist Tended Soil at sunlight 7+. Keep the crown clear of snow cover. Dig and replant after harvest.
 
 ## Uses and field notes
 
@@ -26,7 +26,7 @@ Ground · Tended Soil
 
 Moisture · Nearby freshwater required
 
-Light · 7–15
+Sunlight · 7–15
 
 Growth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.
 

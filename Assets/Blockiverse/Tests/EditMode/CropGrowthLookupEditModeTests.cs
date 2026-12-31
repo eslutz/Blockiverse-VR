@@ -56,7 +56,7 @@ namespace Blockiverse.Tests.EditMode
                 if (BushSamples != null && FarmingService.IsBerrybushStage(World.GetBlock(at)))
                     Assert.That(BushSamples.Add(at), Is.True, $"Repeated berry light sample at {at}");
                 else LightAsked++;
-                return Mathf.RoundToInt(Mathf.Clamp01(VoxelLightSampler.SampleAirLight(World, BlockRegistry.Default, at,
+                return Mathf.RoundToInt(Mathf.Clamp01(VoxelLightSampler.SampleSkyExposure(World, BlockRegistry.Default, at,
                     skyLight: sky, simulation: true)) * 15);
             }
 

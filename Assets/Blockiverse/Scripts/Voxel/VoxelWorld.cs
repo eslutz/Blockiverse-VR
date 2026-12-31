@@ -241,7 +241,32 @@ namespace Blockiverse.Voxel
         public WorldCalendar Calendar { get; set; } = WorldCalendar.Dawn;
         public WorldCreationOptions CreationOptions { get; set; }
         // The server owns the grant ledger. It survives empty inventories and stash eviction.
-        public HashSet<string> StarterRecipients { get; } = new();
+        // Clients choose their identities and the manifest that stores these is capped at 1 MiB,
+        // so the oldest entry leaves first. That player can only ever receive a second kit.
+        public const int MaxStarterRecipients = 4096;
+        readonly List<string> starterRecipients = new();
+        public IReadOnlyList<string> StarterRecipients => starterRecipients;
+        public bool HasStarterRecipient(string identity) => starterRecipients.Contains(identity);
+
+        public void AddStarterRecipient(string identity)
+        {
+            if (string.IsNullOrEmpty(identity) || starterRecipients.Contains(identity)) return;
+            if (starterRecipients.Count >= MaxStarterRecipients) starterRecipients.RemoveAt(0);
+            starterRecipients.Add(identity);
+        }
+
+        public void ForgetStarterRecipient(string identity) => starterRecipients.Remove(identity);
+
+        public void RestoreStarterRecipients(IEnumerable<string> saved)
+        {
+            starterRecipients.Clear();
+            if (saved == null) return;
+            var seen = new HashSet<string>();
+            foreach (string identity in saved)
+                if (!string.IsNullOrEmpty(identity) && seen.Add(identity)) starterRecipients.Add(identity);
+            int excess = starterRecipients.Count - MaxStarterRecipients;
+            if (excess > 0) starterRecipients.RemoveRange(0, excess);
+        }
         public WorldDifficulty Difficulty { get; set; }
         public int DayTicks => SimulationTime.DayTicks(Calendar);
         public int GrowthIntervalTicks => DayTicks / SimulationTime.GrowthPeriodsPerDay;

@@ -149,7 +149,7 @@ namespace Blockiverse.Networking
             WorldGenerationSettings settings = WorldGenerationSettings.CreateSurvivalTerrain(
                 data.Width, data.Height, data.Depth, data.ChunkSize, data.Seed, spawnPosition, data.CreationOptions);
             var generated = GenerateSurvival(registry, settings, newWorld: false, data.TerrainRevision);
-            if (data.StarterRecipients != null) generated.World.StarterRecipients.UnionWith(data.StarterRecipients);
+            generated.World.RestoreStarterRecipients(data.StarterRecipients);
             return generated;
         }
 

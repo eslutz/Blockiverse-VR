@@ -47,7 +47,9 @@ namespace Blockiverse.Npc
 
         bool SuitableAt(GardenDefinition d, BlockPosition floor, bool wild)
         {
-            int light = d.Plant ? LightAt(Up(floor)) : 0;
+            // Water plants also live in flooded caves, where glowing blocks are their only light.
+            int light = d.Group == GardenGroup.Soil ? environment.SunlightAt(Up(floor)) :
+                d.Plant ? LightAt(Up(floor)) : 0;
             return Suitable(world, floor, d, light, wild) &&
                 (d.Kind != K.GoldcapSquash || RoomForFruit(floor));
         }
@@ -165,6 +167,7 @@ namespace Blockiverse.Npc
             var def = Get(kind);
             if (!SuitableAt(def, floor, false))
                 return NpcResult.No(def.Decoration ? "Choose a clear anchor." :
+                    def.Group == GardenGroup.Soil ? "Check the soil, moisture, sunlight and growing space in the Field Journal." :
                     "Check the ground, water depth, light and growing space in the Field Journal.");
             var fresh = new GardenPlot
             {

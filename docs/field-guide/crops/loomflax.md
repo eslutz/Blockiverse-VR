@@ -10,7 +10,7 @@ Meadows and Pinewild clearings.
 
 ## How to collect or grow it
 
-Sow Loomflax Seed in moist Tended Soil at light 8+. Cut mature stems and replant.
+Sow Loomflax Seed in moist Tended Soil at sunlight 8+. Cut mature stems and replant.
 
 ## Uses and field notes
 
@@ -28,7 +28,7 @@ Ground · Tended Soil
 
 Moisture · Nearby freshwater required
 
-Light · 8–15
+Sunlight · 8–15
 
 Growth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.
 

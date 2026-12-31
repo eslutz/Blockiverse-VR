@@ -74,31 +74,31 @@ namespace Blockiverse.Gameplay
             return ambientLevel = WorldConstants.IsDay(time) ? Math.Max(level, NpcCatalog.Repel) : level;
         }
 
-        // Unlike the crop sampler, encounters take the clock and weather into
-        // account. No dependence on render distance, camera or the visible light cap.
-        public int LightAt(BlockPosition feet)
+        public int SunlightAt(BlockPosition feet)
         {
             if (World == null || !World.Contains(feet)) return 15;
             int ambient = AmbientForNpcs();
             float sky = VoxelLightSampler.SampleSkyExposure(World, Registry, feet, skyLight: SkyLight);
-            int max = (int)Math.Round(ambient * sky);
-            return WithLocalLight(feet, max);
+            return (int)Math.Round(ambient * sky);
         }
 
-        int WithLocalLight(BlockPosition feet, int max, bool simulation = false)
+        // Unlike the crop sampler, encounters take the clock and weather into
+        // account. No dependence on render distance, camera or the visible light cap.
+        public int LightAt(BlockPosition feet)
         {
+            int max = SunlightAt(feet);
             if (max >= LightSources.GameplayMax) return LightSources.GameplayMax;
 
             npcLightRays ??= new NpcNavigation(World, Registry);
             npcLightSources.Clear();
-            int r = LightSources.Everlight.Level - (simulation ? 0 : 1);
+            int r = LightSources.Everlight.Level - 1;
             Emitters.CollectInRange(Offset(feet, -r, -r, -r), Offset(feet, r, r, r), npcLightSources);
             foreach (var p in npcLightSources)
             {
                 float distance = (float)Math.Sqrt(Distance2(p, feet));
                 var id = World.GetBlock(p);
-                int level = simulation ? LightSources.CropLight(id, distance) : LightSources.Gameplay(id, distance);
-                if (level > max && (!simulation || World.SimSees(feet, p)) && npcLightRays.Clear(p, feet, true)) max = level;
+                int level = LightSources.Gameplay(id, distance);
+                if (level > max && npcLightRays.Clear(p, feet, true)) max = level;
             }
             return max;
         }

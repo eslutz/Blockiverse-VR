@@ -91,6 +91,7 @@ namespace Blockiverse.Networking
         void SetGameMode(WorldGameMode mode);
         ContainerInventoryStore ContainerStore { get; }
         bool SuppressContainerAutoLoot { get; set; }
+        bool ReplayingRecordedChanges { get; set; }
         string CurrentWeatherState { get; }
         CreativeWorldGenerationPreset GenerationPreset { get; }
         void ConfigureAuthoritySync(MultiplayerChunkAuthoritySync sync);

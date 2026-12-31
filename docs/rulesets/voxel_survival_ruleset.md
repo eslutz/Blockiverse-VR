@@ -1219,7 +1219,7 @@ growthTickInterval = 60 seconds;
 At each growth tick:
 
 ```ts
-if lightLevel >= crop.minLight and soilIsMoist:
+if sunlight >= crop.minLight and soilIsMoist:
     growthChance = crop.baseGrowthChance * biomeModifier
 else:
     growthChance = crop.baseGrowthChance * 0.25
@@ -1228,12 +1228,18 @@ if random() < growthChance:
     crop.stage += 1
 ```
 
+`sunlight` is the 0–15 sky exposure of the crop's cell. Lanterns, fires, glowing
+blocks and other artificial light never grow a crop. Every peer advances these crops
+independently, and only the host tracks fuel, so a lamp could otherwise grow a crop on
+one peer and not another. Garden beds in soil follow the same rule against current
+daylight. Water plants and cave fungi use the total light at their bed.
+
 | Crop | Seed Item | Stages | Base Growth Chance | Harvest |
 |---|---|---:|---:|---|
 | Meadow Grain | `meadow_seed` | 5 | 0.35 | `grain_bundle ×1–3` |
 | Drygrass Grain | `drygrass_seed` | 5 | 0.28 | `grain_bundle ×1–2`, 20% `brightsalt ×1` in Dunes |
 | Reedgrass | `reed_cutting` | 4 | 0.40 near water | `reed_fiber ×2–5` |
-| Berrybush | `berry_seed` | 6 | One stage per day of light 7+ | `berry_cluster ×1–5`, matching S1–S5 |
+| Berrybush | `berry_seed` | 6 | One stage per day of sunlight 7+ | `berry_cluster ×1–5`, matching S1–S5 |
 
 ---
 
@@ -1256,7 +1262,7 @@ if random() < growthChance:
 
 Artificial source levels range from 0 to 30, with 21–30 reserved. Compare rendered
 brightness on a neutral surface one block from the source against that same
-surface at clear midday. Effective light for crops, weather and encounters
+surface at clear midday. Effective light for weather and encounters
 remains on the 0–15 scale after distance and obstruction. Maintained entrances
 and settlement paths aim for effective light 6 or higher. Wilderness routes vary.
 

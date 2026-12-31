@@ -159,7 +159,8 @@ namespace Blockiverse.Networking
                 bool usesSlots = kind is SurvivalCommandKind.DropItem or SurvivalCommandKind.SwapSlots;
                 if (state == SelectionState.Invalid || usesSlots && state != SelectionState.Current)
                 {
-                    SendInventorySnapshot(clientId);
+                    // CheckEquipment already sent the current bag for a stale selection.
+                    if (state != SelectionState.Stale) SendInventorySnapshot(clientId);
                     return Reject(SurvivalCommandFailureReason.InvalidTransfer);
                 }
                 applySelection = state == SelectionState.Current;

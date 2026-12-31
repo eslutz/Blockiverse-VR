@@ -9,6 +9,9 @@ namespace Blockiverse.Npc
     {
         // 0..15 independent of the renderer's dynamic light budget.
         int LightAt(BlockPosition feet);
+
+        // The same scale without lamps, fires or glowing blocks. Soil crops grow by this alone.
+        int SunlightAt(BlockPosition feet) => LightAt(feet);
     }
 
     public readonly struct NpcPlayer

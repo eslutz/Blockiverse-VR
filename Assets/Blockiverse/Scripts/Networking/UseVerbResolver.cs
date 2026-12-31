@@ -158,7 +158,8 @@ namespace Blockiverse.Networking
                 if (Furniture.IsDoor(block))
                     return Furniture.IsOpen(block) ? UseVerb.CloseDoor : UseVerb.OpenDoor;
                 if (c.Creative) return Placement(c, ref hint);
-                if ((block == BlockRegistry.Lantern && LanternSupplies.Charge(id) > 0) ||
+                if ((block == BlockRegistry.Lantern &&
+                        LanternFuel.TryAdd(c.GroundState, LanternSupplies.Charge(id), out _)) ||
                     (block == BlockRegistry.Fireplace &&
                         FireplaceFuel.TryAdd(c.GroundState, LanternSupplies.FireplaceCharge(id), out _)))
                     return UseVerb.Refuel;

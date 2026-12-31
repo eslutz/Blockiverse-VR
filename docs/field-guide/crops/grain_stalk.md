@@ -10,7 +10,7 @@ Meadows and suitable Wetland edges. Look for Meadow Seed or Drygrass Seed.
 
 ## How to collect or grow it
 
-Plant either seed in Tended Soil with air above. Provide nearby freshwater and light 8+ for favorable growth. Five stages. Replant after harvest.
+Plant either seed in Tended Soil with air above. Provide nearby freshwater and sunlight 8+ for favorable growth. Five stages. Replant after harvest.
 
 ## Uses and field notes
 

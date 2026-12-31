@@ -52,7 +52,7 @@ namespace Blockiverse.Editor.Diagnostics
             {
                 calls++;
                 light.Start();
-                int level = Mathf.RoundToInt(Mathf.Clamp01(VoxelLightSampler.SampleAirLight(world, registry, p, skyLight: sky, simulation: true)) * 15);
+                int level = Mathf.RoundToInt(Mathf.Clamp01(VoxelLightSampler.SampleSkyExposure(world, registry, p, skyLight: sky, simulation: true)) * 15);
                 light.Stop(); water.Start();
                 bool moist = FarmingService.HasFreshwaterNearby(world, new BlockPosition(p.X, p.Y - 1, p.Z));
                 water.Stop();

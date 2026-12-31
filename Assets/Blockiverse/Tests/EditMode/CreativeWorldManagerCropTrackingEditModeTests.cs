@@ -209,6 +209,71 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void OnlySunlightReachesCrops()
+        {
+            var root = new GameObject("Sunlit crops");
+            root.SetActive(false);
+            try
+            {
+                var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16,
+                    chunkSize: 16, seed: 77, groundHeight: 4);
+                var manager = root.AddComponent<CreativeWorldManager>();
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    new FlatBuilderPreset(BlockRegistry.Default, settings).Generate(),
+                    CreativeWorldGenerationPreset.SurvivalLite));
+                var world = manager.World;
+                var crop = new BlockPosition(8, 10, 8);
+                var lamp = new BlockPosition(9, 10, 8);
+                for (int x = 6; x <= 11; x++)
+                for (int y = 8; y <= 12; y++)
+                for (int z = 6; z <= 10; z++)
+                    world.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone);
+                world.SetBlock(crop, BlockRegistry.Air);
+                foreach (var source in new[] { BlockRegistry.Lantern, BlockRegistry.Campfire, BlockRegistry.Glowwick,
+                    BlockRegistry.EverlightLantern, BlockRegistry.LumenQuartzCluster })
+                {
+                    world.SetBlock(lamp, source);
+                    Assert.That(manager.LightAt(crop), Is.GreaterThanOrEqualTo(6), "Control: the source must light the room.");
+                    Assert.That(manager.CropLightAt(crop), Is.Zero);
+                    Assert.That(manager.SunlightAt(crop), Is.Zero);
+                }
+
+                for (int y = 11; y <= 12; y++) world.SetBlock(new BlockPosition(8, y, 8), BlockRegistry.Air);
+                Assert.That(manager.CropLightAt(crop), Is.EqualTo(15), "The open shaft admits full sunlight.");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        // Breaking a container suppresses loot, not physics. Replaying saved cells suppresses the fall.
+        [TestCase(true, false, true)]
+        [TestCase(false, true, false)]
+        public void FindsFallForLiveEditsButNotForReplayedOnes(bool suppressLoot, bool replaying, bool falls)
+        {
+            var root = new GameObject("Ground finds");
+            root.SetActive(false);
+            try
+            {
+                var settings = new WorldGenerationSettings(width: 16, height: 32, depth: 16,
+                    chunkSize: 16, seed: 78, groundHeight: 4);
+                var manager = root.AddComponent<CreativeWorldManager>();
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    new FlatBuilderPreset(BlockRegistry.Default, settings).Generate(),
+                    CreativeWorldGenerationPreset.SurvivalLite));
+                var hole = new BlockPosition(6, 10, 6);
+                var top = new BlockPosition(6, 11, 6);
+                manager.World.SetBlock(new BlockPosition(6, 9, 6), BlockRegistry.Graystone);
+                manager.World.SetBlock(hole, BlockRegistry.Graystone);
+                manager.World.SetBlock(top, BlockRegistry.SurfacePebbles);
+                manager.SuppressContainerAutoLoot = suppressLoot;
+                manager.ReplayingRecordedChanges = replaying;
+                manager.World.SetBlock(hole, BlockRegistry.Air);
+                Assert.That(manager.World.GetBlock(hole), Is.EqualTo(falls ? BlockRegistry.SurfacePebbles : BlockRegistry.Air));
+                Assert.That(manager.World.GetBlock(top), Is.EqualTo(falls ? BlockRegistry.Air : BlockRegistry.SurfacePebbles));
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void CropGrowthUsesWorldMoistureConditionsInsteadOfAlwaysFavorableFallback()
         {
             // Pick a seed whose first grain roll would pass under favorable conditions (0.35) but

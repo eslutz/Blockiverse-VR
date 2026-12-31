@@ -302,7 +302,7 @@ Minimums:
 Use the ambient probe, the outdoor floor and the directional light at
 current world time. Sample sky exposure and the strongest visible local
 lamp separately. A lamp can illuminate a receiver under a roof after sunset.
-The clock-independent crop light value and the encounter darkness thresholds
+The clock-independent crop sunlight value and the encounter darkness thresholds
 stay in the simulation. Preserve intentionally luminous plant and animal
 details. Garden beds share one mesh with per-bed lighting, refreshed in
 bounded groups. Held models sample each grip. A continuous Meta avatar mesh
@@ -311,8 +311,8 @@ per avatar. Precipitation scales the original particle tint at its own column.
 
 ### 5.5 Rendered shadow occlusion (presentation, not simulation)
 
-The 0–15 sky/block light model above is the simulation's light level — what crop growth reads
-(`SampleAirLight`, an axis-probe max of sky and emissive, unchanged by anything below) and what
+The 0–15 sky/block light model above is the simulation's light level. Crop growth reads its sky part alone
+(`SampleSkyExposure`, unchanged by anything below), and the whole of it is what
 this section otherwise governs. The renderer bakes per-face RGBA data independently of the
 simulation. Changes to that data never feed back into gameplay light levels.
 
@@ -382,7 +382,7 @@ not create a splash.
 
 Each placed fixture occupies one cell. A fluid cell directly over a
 Glowwick puts it out until that cell clears. The wick darkens, its flame
-and sound stop, and the room and crop light samples lose its contribution.
+and sound stop, and the room light samples lose its contribution.
 The same rule applies when loading a world or joining a session. Water
 beside the torch, rain and snow leave it lit. Lanterns, Lumen Lanterns and Everlights remain lit underwater while powered.
 
@@ -1420,7 +1420,7 @@ if precipitationType == "RAIN" and isRainedOn(cropPos):
     cropGrowthChance *= 1.15;
 if precipitationType == "SNOW" and snowCovers(cropPos):
     cropGrowthChance = 0;
-if ambientLightLevel < crop.minLight:
+if sunlight < crop.minLight:
     cropGrowthChance *= 0.25;
 ```
 
@@ -1895,4 +1895,4 @@ Client-side particle optimization
 
 ## Electricity and automation — Addendum M
 
-A lit Campfire consumes no fuel and may still extinguish under existing weather rules. A boiler alone does not shelter its fire. Powered switched-on fixtures contribute to authoritative light; update affected cells when state changes. Local rendering limits never alter crop or creature light. Preserve ordinary lamps and early quests. Steam is a visual effect, not rainfall or returned freshwater.
+A lit Campfire consumes no fuel and may still extinguish under existing weather rules. A boiler alone does not shelter its fire. Powered switched-on fixtures contribute to authoritative light; update affected cells when state changes. They do not grow crops, which need sunlight. Local rendering limits never alter creature light. Preserve ordinary lamps and early quests. Steam is a visual effect, not rainfall or returned freshwater.

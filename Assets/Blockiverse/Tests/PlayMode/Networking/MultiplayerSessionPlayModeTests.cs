@@ -238,6 +238,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(sent, Is.True);
                 yield return WaitFor(() => Answered(stale) && client.Diagnostics.ReceivedInventorySnapshotCount > received,
                     "Host did not refresh the stale revision.");
+                // Give a duplicate time to arrive before counting.
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(client.Diagnostics.ReceivedInventorySnapshotCount, Is.EqualTo(received + 1),
+                    "One stale command needs one correction.");
                 Assert.That(client.LastCommandResult.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InvalidTransfer));
                 Assert.That(inventory.GetSlot(0), Is.EqualTo(logs));
                 Assert.That(server.GroundItems.Count, Is.Zero);

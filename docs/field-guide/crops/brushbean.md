@@ -10,7 +10,7 @@ Drybrush grass breaks and sunny edges.
 
 ## How to collect or grow it
 
-Plant Brushbean Seed in Tended Soil at light 10+. Nearby freshwater improves growth. Pick ripe pods and leave the stem to regrow.
+Plant Brushbean Seed in Tended Soil at sunlight 10+. Nearby freshwater improves growth. Pick ripe pods and leave the stem to regrow.
 
 ## Uses and field notes
 
@@ -26,7 +26,7 @@ Ground · Tended Soil
 
 Moisture · Nearby freshwater speeds growth
 
-Light · 10–15
+Sunlight · 10–15
 
 Growth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.
 

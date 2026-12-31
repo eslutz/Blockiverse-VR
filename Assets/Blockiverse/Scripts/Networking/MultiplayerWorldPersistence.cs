@@ -266,6 +266,7 @@ namespace Blockiverse.Networking
             // crates must not dump their (generated) loot into the player. The authoritative container
             // contents are restored explicitly below.
             worldManager.SuppressContainerAutoLoot = true;
+            worldManager.ReplayingRecordedChanges = true;
             try
             {
                 result.ApplyTo(worldManager.World, preserveLoadedBlockChanges: true);
@@ -307,6 +308,7 @@ namespace Blockiverse.Networking
             finally
             {
                 worldManager.SuppressContainerAutoLoot = false;
+                worldManager.ReplayingRecordedChanges = false;
             }
             worldDifficulty = result.Data.Difficulty ?? string.Empty;
             vitalsRuntime?.ConfigureDifficulty(worldDifficulty);

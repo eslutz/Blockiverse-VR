@@ -99,7 +99,7 @@ namespace Blockiverse.Tests.EditMode
             LanternFuel.Advance(world, Cell, left - 1);
             Assert.That(index.Count, Is.EqualTo(1));
             LanternFuel.Advance(world, Cell, 1);
-            Assert.That(changes, Is.EqualTo(2), "Only low and empty transitions should publish.");
+            Assert.That(changes, Is.EqualTo(2), "A long step publishes its warning once, then the empty transition.");
             Assert.That(index.Count, Is.Zero);
             Assert.That(world.GetBlockState(Cell), Is.EqualTo(LightSources.Generated | LanternFuel.Capacity));
             Assert.That(LanternFuel.TopOff(world, Cell), Is.True);
@@ -193,6 +193,28 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(UseVerbResolver.Resolve(context).Trigger, Is.EqualTo(UseVerb.Refuel));
             context.OutsideReach = true;
             Assert.That(UseVerbResolver.Resolve(context).Trigger, Is.Not.EqualTo(UseVerb.Refuel));
+        }
+
+        [Test]
+        public void RefuelIsOfferedOnlyWhenTheChargeFitsAndGuestsLearnThatMoment()
+        {
+            foreach (var (item, charge) in new[] { (ItemId.WorkPlank, LanternFuel.Wood),
+                (ItemId.Embercoal, LanternFuel.Coal), (ItemId.LanternOil, LanternFuel.Oil) })
+            {
+                var context = new UseContext { Block = BlockRegistry.Lantern, Solid = BlockRegistry.Lantern,
+                    Held = new ItemStack(item, 1), GroundState = charge - 2 };
+                Assert.That(UseVerbResolver.Resolve(context).Trigger, Is.Not.EqualTo(UseVerb.Refuel), item.Value);
+                context.GroundState = charge;
+                Assert.That(UseVerbResolver.Resolve(context).Trigger, Is.EqualTo(UseVerb.Refuel), item.Value);
+
+                var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 8);
+                world.SetBlock(Cell, BlockRegistry.Lantern, false, charge - 2);
+                int published = 0;
+                world.BlockChanged += _ => published++;
+                LanternFuel.Advance(world, Cell, 1);
+                Assert.That(world.GetBlockState(Cell), Is.GreaterThanOrEqualTo(charge));
+                Assert.That(published, Is.EqualTo(1), item.Value);
+            }
         }
     }
 }

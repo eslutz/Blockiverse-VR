@@ -1069,6 +1069,7 @@ namespace Blockiverse.UI
             // weather + simulation queues, world time, game mode, container contents,
             // station contents, then the inventory.
             worldManager.SuppressContainerAutoLoot = true;
+            worldManager.ReplayingRecordedChanges = true;
             try
             {
                 result.ApplyTo(worldManager.World, preserveLoadedBlockChanges: true);
@@ -1087,6 +1088,7 @@ namespace Blockiverse.UI
             finally
             {
                 worldManager.SuppressContainerAutoLoot = false;
+                worldManager.ReplayingRecordedChanges = false;
             }
 
             if (!deferRendererRebuild)

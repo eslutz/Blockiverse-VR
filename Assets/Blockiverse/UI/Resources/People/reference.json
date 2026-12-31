@@ -273,7 +273,7 @@
       "title": "Berrybush",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "A low fruiting shrub that yields Berry Clusters.\n\nWhere to find it\n\nMeadow and Pinewild, with sparse plants in cold regions. Look near the roots on a freshwater pond bank.\n\nHow to collect or grow it\n\nPlant Berry Seed in Tended Soil with air above. Keep the bush at light 7 or higher. Each full game day of suitable light adds one stage. An unripe shoot has no fruit. Pick one cluster at S1, two at S2, three at S3, four at S4 or five at S5. Picking fruit leaves the bush to grow again.\n\nUses and field notes\n\nUse the fruit for Berry Mash and Trail Rations or to feed Sailbills.\n\nSee also Sailbill.\n\nHarvest data at S5\n\nTool · Hand or Sickle (faster)\n\nDrops · Berry Cluster ×5, Berry Seed ×1",
+      "body": "A low fruiting shrub that yields Berry Clusters.\n\nWhere to find it\n\nMeadow and Pinewild, with sparse plants in cold regions. Look near the roots on a freshwater pond bank.\n\nHow to collect or grow it\n\nPlant Berry Seed in Tended Soil with air above. Keep the bush at sunlight 7 or higher. Each full game day of suitable sunlight adds one stage. An unripe shoot has no fruit. Pick one cluster at S1, two at S2, three at S3, four at S4 or five at S5. Picking fruit leaves the bush to grow again.\n\nUses and field notes\n\nUse the fruit for Berry Mash and Trail Rations or to feed Sailbills.\n\nSee also Sailbill.\n\nHarvest data at S5\n\nTool · Hand or Sickle (faster)\n\nDrops · Berry Cluster ×5, Berry Seed ×1",
       "icon": "berry_cluster",
       "actor": "",
       "related": [
@@ -424,7 +424,7 @@
       "title": "Brushbean",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "A tough green bean on an upright dryland stem.\n\nWhere to find it\n\nDrybrush grass breaks and sunny edges.\n\nHow to collect or grow it\n\nPlant Brushbean Seed in Tended Soil at light 10+. Nearby freshwater improves growth. Pick ripe pods and leave the stem to regrow.\n\nUses and field notes\n\nCook pods with grain at a Campfire. Use spare seed to extend a plot.\n\nGrowing conditions\n\nPlanting stock · Brushbean Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater speeds growth\n\nLight · 10–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · By hand\n\nYield · Brushbean and one piece of planting stock. Leave the base in place for regrowth.\n\nUsed to make\n\nRaw Morsel, Brushbean Porridge.",
+      "body": "A tough green bean on an upright dryland stem.\n\nWhere to find it\n\nDrybrush grass breaks and sunny edges.\n\nHow to collect or grow it\n\nPlant Brushbean Seed in Tended Soil at sunlight 10+. Nearby freshwater improves growth. Pick ripe pods and leave the stem to regrow.\n\nUses and field notes\n\nCook pods with grain at a Campfire. Use spare seed to extend a plot.\n\nGrowing conditions\n\nPlanting stock · Brushbean Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater speeds growth\n\nSunlight · 10–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · By hand\n\nYield · Brushbean and one piece of planting stock. Leave the base in place for regrowth.\n\nUsed to make\n\nRaw Morsel, Brushbean Porridge.",
       "icon": "brushbean_seed",
       "actor": "",
       "related": [
@@ -570,7 +570,7 @@
       "title": "Copperroot",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "A copper-colored edible root with broad green tops.\n\nWhere to find it\n\nLoose Loam on Meadow slopes near freshwater.\n\nHow to collect or grow it\n\nPlant Copperroot Seed in moist Tended Soil at light 8+. Dig the mature root with a spade and replant a seed.\n\nUses and field notes\n\nRoast at a Campfire. An alternative staple for players growing a small garden.\n\nGrowing conditions\n\nPlanting stock · Copperroot Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater required\n\nLight · 8–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · Any Spade\n\nYield · Copperroot and two pieces of planting stock. Replant one for the next crop.\n\nUsed to make\n\nRaw Morsel, Roasted Copperroot.",
+      "body": "A copper-colored edible root with broad green tops.\n\nWhere to find it\n\nLoose Loam on Meadow slopes near freshwater.\n\nHow to collect or grow it\n\nPlant Copperroot Seed in moist Tended Soil at sunlight 8+. Dig the mature root with a spade and replant a seed.\n\nUses and field notes\n\nRoast at a Campfire. An alternative staple for players growing a small garden.\n\nGrowing conditions\n\nPlanting stock · Copperroot Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater required\n\nSunlight · 8–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · Any Spade\n\nYield · Copperroot and two pieces of planting stock. Replant one for the next crop.\n\nUsed to make\n\nRaw Morsel, Roasted Copperroot.",
       "icon": "copperroot_seed",
       "actor": "",
       "related": [
@@ -1042,7 +1042,7 @@
       "title": "Goldcap Squash",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "A sprawling plant with a gold-rinded fruit.\n\nWhere to find it\n\nSunny Meadow banks and protected Wetland margins.\n\nHow to collect or grow it\n\nPlant Goldcap Seed in moist Tended Soil at light 10+. Give each plant a clear adjacent ground cell for the fruit.\n\nUses and field notes\n\nHarvest the fruit, keeping any returned seed for next planting. Roast at a Campfire.\n\nGrowing conditions\n\nPlanting stock · Goldcap Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater required\n\nLight · 10–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · By hand\n\nYield · Goldcap Squash and two pieces of planting stock. Replant one for the next crop.\n\nLeave an open patch of soil beside the vine for fruit.\n\nUsed to make\n\nRoasted Squash.",
+      "body": "A sprawling plant with a gold-rinded fruit.\n\nWhere to find it\n\nSunny Meadow banks and protected Wetland margins.\n\nHow to collect or grow it\n\nPlant Goldcap Seed in moist Tended Soil at sunlight 10+. Give each plant a clear adjacent ground cell for the fruit.\n\nUses and field notes\n\nHarvest the fruit, keeping any returned seed for next planting. Roast at a Campfire.\n\nGrowing conditions\n\nPlanting stock · Goldcap Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater required\n\nSunlight · 10–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · By hand\n\nYield · Goldcap Squash and two pieces of planting stock. Replant one for the next crop.\n\nLeave an open patch of soil beside the vine for fruit.\n\nUsed to make\n\nRoasted Squash.",
       "icon": "goldcap_seed",
       "actor": "",
       "related": [
@@ -1056,7 +1056,7 @@
       "title": "Grain Stalk",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "A staple grain harvested for Grain Bundles.\n\nWhere to find it\n\nMeadows and suitable Wetland edges. Look for Meadow Seed or Drygrass Seed.\n\nHow to collect or grow it\n\nPlant either seed in Tended Soil with air above. Provide nearby freshwater and light 8+ for favorable growth. Five stages. Replant after harvest.\n\nUses and field notes\n\nCut mature stalks with a sickle. Grain is used for Flatbread and Trail Rations and feeds Tuftbacks.\n\nSee also Tuftback.\n\nHarvest data\n\nTool · Hand or Sickle (faster)\n\nDrops · Grain Bundle ×1–2",
+      "body": "A staple grain harvested for Grain Bundles.\n\nWhere to find it\n\nMeadows and suitable Wetland edges. Look for Meadow Seed or Drygrass Seed.\n\nHow to collect or grow it\n\nPlant either seed in Tended Soil with air above. Provide nearby freshwater and sunlight 8+ for favorable growth. Five stages. Replant after harvest.\n\nUses and field notes\n\nCut mature stalks with a sickle. Grain is used for Flatbread and Trail Rations and feeds Tuftbacks.\n\nSee also Tuftback.\n\nHarvest data\n\nTool · Hand or Sickle (faster)\n\nDrops · Grain Bundle ×1–2",
       "icon": "grain_bundle",
       "actor": "",
       "related": [
@@ -1214,7 +1214,7 @@
       "title": "Loomflax",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "A tall blue-flowered fiber crop.\n\nWhere to find it\n\nMeadows and Pinewild clearings.\n\nHow to collect or grow it\n\nSow Loomflax Seed in moist Tended Soil at light 8+. Cut mature stems and replant.\n\nUses and field notes\n\nDry the stems at the Prep Board to make Reed Fiber. It shares the existing fiber economy.\n\nSee also Reed Fiber.\n\nGrowing conditions\n\nPlanting stock · Loomflax Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater required\n\nLight · 8–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · Any Sickle\n\nYield · Loomflax and two pieces of planting stock. Replant one for the next crop.\n\nUsed to make\n\nReed Fiber.",
+      "body": "A tall blue-flowered fiber crop.\n\nWhere to find it\n\nMeadows and Pinewild clearings.\n\nHow to collect or grow it\n\nSow Loomflax Seed in moist Tended Soil at sunlight 8+. Cut mature stems and replant.\n\nUses and field notes\n\nDry the stems at the Prep Board to make Reed Fiber. It shares the existing fiber economy.\n\nSee also Reed Fiber.\n\nGrowing conditions\n\nPlanting stock · Loomflax Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater required\n\nSunlight · 8–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · Any Sickle\n\nYield · Loomflax and two pieces of planting stock. Replant one for the next crop.\n\nUsed to make\n\nReed Fiber.",
       "icon": "loomflax_seed",
       "actor": "",
       "related": [
@@ -1559,7 +1559,7 @@
       "title": "Reedgrass",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "Tall freshwater bank vegetation with useful fiber.\n\nWhere to find it\n\nWetlands and other freshwater edges.\n\nHow to collect or grow it\n\nPlant a Reed Cutting in Tended Soil with air above. Favor nearby freshwater and light 5+. Four stages.\n\nUses and field notes\n\nCut with a sickle for Reed Fiber. Read the underwater pages for plants that actually grow below the surface.\n\nSee also Reed Fiber.\n\nHarvest data\n\nTool · Hand or Sickle (faster)\n\nDrops · Reed Fiber ×1–3, Reed Cutting ×1",
+      "body": "Tall freshwater bank vegetation with useful fiber.\n\nWhere to find it\n\nWetlands and other freshwater edges.\n\nHow to collect or grow it\n\nPlant a Reed Cutting in Tended Soil with air above. Favor nearby freshwater and sunlight 5+. Four stages.\n\nUses and field notes\n\nCut with a sickle for Reed Fiber. Read the underwater pages for plants that actually grow below the surface.\n\nSee also Reed Fiber.\n\nHarvest data\n\nTool · Hand or Sickle (faster)\n\nDrops · Reed Fiber ×1–3, Reed Cutting ×1",
       "icon": "reed_fiber",
       "actor": "",
       "related": [
@@ -1649,7 +1649,7 @@
       "title": "Rime Turnip",
       "category": "Crops",
       "subtitle": "Crops",
-      "body": "A frost-tolerant white root with purple leaves.\n\nWhere to find it\n\nTundra edges and cold Highlands gullies.\n\nHow to collect or grow it\n\nPlant Rime Turnip Seed in moist Tended Soil at light 7+. Keep the crown clear of snow cover. Dig and replant after harvest.\n\nUses and field notes\n\nRoast for a cold-region food option. Edibility stays independent of new temperature buffs.\n\nGrowing conditions\n\nPlanting stock · Rime Turnip Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater required\n\nLight · 7–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · Any Spade\n\nYield · Rime Turnip and two pieces of planting stock. Replant one for the next crop.\n\nUsed to make\n\nRoasted Turnip.",
+      "body": "A frost-tolerant white root with purple leaves.\n\nWhere to find it\n\nTundra edges and cold Highlands gullies.\n\nHow to collect or grow it\n\nPlant Rime Turnip Seed in moist Tended Soil at sunlight 7+. Keep the crown clear of snow cover. Dig and replant after harvest.\n\nUses and field notes\n\nRoast for a cold-region food option. Edibility stays independent of new temperature buffs.\n\nGrowing conditions\n\nPlanting stock · Rime Turnip Seed\n\nGround · Tended Soil\n\nMoisture · Nearby freshwater required\n\nSunlight · 7–15\n\nGrowth · 3 stages. In suitable conditions, growth is checked every 96 seconds in new worlds or 60 seconds on the original calendar.\n\nHarvest · Any Spade\n\nYield · Rime Turnip and two pieces of planting stock. Replant one for the next crop.\n\nUsed to make\n\nRoasted Turnip.",
       "icon": "rime_turnip_seed",
       "actor": "",
       "related": [

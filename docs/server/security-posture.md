@@ -43,7 +43,9 @@ disconnect rather than being silently counted.
 
 **Reconnect state is bounded.** The store of inventories kept for disconnected players is capped and
 aged out, so a client cannot grow the server's memory or its save files without limit by
-reconnecting repeatedly.
+reconnecting repeatedly. A visitor who leaves with an untouched starter kit takes no place in it and
+receives the kit again on return. The record of who has received a kit keeps the latest 4,096
+identities.
 
 **The join secret gates joining.** With `server.secret` set, every connection must answer a
 challenge: the server sends a random nonce and the client proves knowledge of the secret with an

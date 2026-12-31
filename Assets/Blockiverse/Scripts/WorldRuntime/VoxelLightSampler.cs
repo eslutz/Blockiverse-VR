@@ -638,7 +638,7 @@ namespace Blockiverse.Gameplay
                     if (definition.EmissiveLight > 0 &&
                         VoxelEmitterIndex.Active(world, probe, definition.Id, world.GetBlockState(probe)))
                     {
-                        int value = LightSources.CropLight(definition.Id, step);
+                        int value = LightSources.ProbeLight(definition.Id, step);
                         strongest = Mathf.Max(strongest, value / (float)LightSources.GameplayMax);
                         if (value == LightSources.GameplayMax) return 1f;
                     }

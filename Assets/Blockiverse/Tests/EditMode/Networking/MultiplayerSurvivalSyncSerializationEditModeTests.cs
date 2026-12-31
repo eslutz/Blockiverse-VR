@@ -961,6 +961,52 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
+        public void UntouchedStarterKitsNeverEvictAnOfflinePlayersInventory()
+        {
+            var root = new GameObject("Visitor churn");
+            root.SetActive(false);
+            try
+            {
+                var settings = new WorldGenerationSettings(width: 6, height: 4, depth: 6,
+                    chunkSize: 2, seed: 47, groundHeight: 1);
+                var manager = root.AddComponent<CreativeWorldManager>();
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed),
+                    CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var world = manager.World;
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                MethodInfo stash = typeof(MultiplayerSurvivalSync).GetMethod(
+                    "StashInventory", BindingFlags.Instance | BindingFlags.NonPublic);
+                void Leave(string identity, Inventory bag) => stash.Invoke(sync, new object[] { identity, bag });
+                Inventory Visitor(string identity)
+                {
+                    var bag = new Inventory(ItemRegistry.Default);
+                    Assert.That(MultiplayerSurvivalSync.GrantStarterKit(world, bag, identity), Is.True, identity);
+                    return bag;
+                }
+
+                var regular = new Inventory(ItemRegistry.Default);
+                regular.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 7));
+                Leave("regular", regular);
+                for (int i = 0; i <= MultiplayerSurvivalSync.DefaultMaxStashedPlayers; i++)
+                    Leave("visitor" + i, Visitor("visitor" + i));
+                Assert.That(sync.StashedPlayerCount, Is.EqualTo(1));
+                Assert.That(sync.BuildPersistedPlayerInventories()[0].PlayerId, Is.EqualTo("regular"));
+                Assert.That(world.StarterRecipients, Is.Empty);
+
+                // A returning visitor gets the kit again. Using any of it makes the bag worth keeping.
+                var used = Visitor("visitor0");
+                used.SetSlot(1, ItemStack.Empty);
+                Leave("visitor0", used);
+                Assert.That(sync.StashedPlayerCount, Is.EqualTo(2));
+                Assert.That(world.HasStarterRecipient("visitor0"), Is.True);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        [Test]
         public void PlayerIdentityKeyRequiresValidGuidAndSecret()
         {
             MethodInfo buildIdentity = typeof(MultiplayerSurvivalSync).GetMethod(

@@ -10,7 +10,7 @@ Wetlands and other freshwater edges.
 
 ## How to collect or grow it
 
-Plant a Reed Cutting in Tended Soil with air above. Favor nearby freshwater and light 5+. Four stages.
+Plant a Reed Cutting in Tended Soil with air above. Favor nearby freshwater and sunlight 5+. Four stages.
 
 ## Uses and field notes
 

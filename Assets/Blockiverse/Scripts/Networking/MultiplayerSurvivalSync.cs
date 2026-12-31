@@ -350,8 +350,9 @@ namespace Blockiverse.Networking
         public int StashedPlayerCount => stashedInventoriesByIdentityKey.Count;
 
         // Least-recently-stashed eviction. An inventory with nothing in it is not worth a slot at
-        // all, so those are dropped rather than stored -- which is also what a churn attack
-        // produces, since a fresh identity has an empty inventory.
+        // all, so those are dropped rather than stored. An untouched starter kit is treated the
+        // same way and granted again on return, because it is what every fresh identity leaves with:
+        // storing it would let connection churn evict the bags of real offline players.
         void StashInventory(string identityKey, Inventory inventory)
         {
             if (string.IsNullOrEmpty(identityKey) || inventory == null)
@@ -360,6 +361,14 @@ namespace Blockiverse.Networking
             if (IsInventoryEmpty(inventory))
             {
                 ForgetStashedInventory(identityKey);
+                return;
+            }
+
+            VoxelWorld world = ResolveWorldOrNull();
+            if (world != null && worldManager.GameMode == WorldGameMode.Survival && IsUntouchedStarterKit(inventory))
+            {
+                ForgetStashedInventory(identityKey);
+                world.ForgetStarterRecipient(identityKey);
                 return;
             }
 
@@ -1040,18 +1049,35 @@ namespace Blockiverse.Networking
         public static bool GrantStarterKit(VoxelWorld world, Inventory bag, string identity)
         {
             if (world == null || bag == null || string.IsNullOrEmpty(identity) ||
-                world.StarterRecipients.Contains(identity)) return false;
+                world.HasStarterRecipient(identity)) return false;
             int first = -1;
             for (int slot = 0; slot < bag.HotbarSlotCount; slot++)
             {
                 if (!bag.GetSlot(slot).IsEmpty) continue;
                 if (first < 0) { first = slot; continue; }
-                world.StarterRecipients.Add(identity);
+                world.AddStarterRecipient(identity);
                 bag.SetSlot(first, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade));
                 bag.SetSlot(slot, new ItemStack(ItemId.Glowwick, 1));
                 return true;
             }
             return false;
+        }
+
+        // Moving the two stacks around still leaves the kit exactly as it was granted.
+        public static bool IsUntouchedStarterKit(Inventory bag)
+        {
+            ItemStack spade = ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodSpade);
+            var wick = new ItemStack(ItemId.Glowwick, 1);
+            bool hasSpade = false, hasWick = false;
+            for (int slot = 0; slot < bag.SlotCount; slot++)
+            {
+                ItemStack stack = bag.GetSlot(slot);
+                if (stack.IsEmpty) continue;
+                if (!hasSpade && stack.Equals(spade)) hasSpade = true;
+                else if (!hasWick && stack.Equals(wick)) hasWick = true;
+                else return false;
+            }
+            return hasSpade && hasWick;
         }
 
         public void RestoreLocalInventory(Inventory loaded, int selectedHotbarSlot)

@@ -254,7 +254,7 @@ namespace Blockiverse.Persistence
                 throw new InvalidOperationException("World terrain revision differs from the saved edits.");
 
             world.CreationOptions = Data.CreationOptions;
-            if (Data.StarterRecipients != null) world.StarterRecipients.UnionWith(Data.StarterRecipients);
+            world.RestoreStarterRecipients(Data.StarterRecipients);
             blockRegistry ??= BlockRegistry.Default;
             List<(BlockPosition, BlockId, int)> pendingFrontier = null;
 
@@ -320,7 +320,8 @@ namespace Blockiverse.Persistence
         readonly ItemRegistry itemRegistry;
         readonly Action<string, string> moveRegionDirectory = Directory.Move;
 
-        // FROZEN AT 1 FOR THE WHOLE OF ALPHA. Do not bump this when the save format changes.
+        // FROZEN AT 2 FOR THE REST OF ALPHA. Do not bump this when the save format changes.
+        // The approved Alpha 56 fresh-world reset moved it from 1 to 2, once.
         //
         // The reflex on a format change is to bump, and pre-beta that reflex is wrong: there is
         // nobody whose worlds need preserving, no migration path exists, and Load refuses any
@@ -328,7 +329,7 @@ namespace Blockiverse.Persistence
         // number a record of churn â€” this constant reached 5 that way, across a project that has
         // never shipped and has never migrated a save.
         //
-        // So during alpha, format changes land INSIDE v1: dev saves that no longer parse are
+        // So during alpha, format changes land INSIDE v2: dev saves that no longer parse are
         // recreated, not migrated. Versioning starts moving at beta, when real players have worlds
         // worth keeping and the first migration becomes a requirement rather than a hypothetical.
         //

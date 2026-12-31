@@ -88,7 +88,7 @@ SEED = {
 }
 INTRO = {
     "underwater-vegetation": "Count water blocks above the floor of the bed. Match the water, light and anchor listed on the plant page. Start at a mature wild patch, then plant the stock you gather. Water stays in the planted cells. A drained or frozen bed waits until conditions recover. A Planting Peg marks a bed. Use a mallet to lift it.",
-    "crops": "Find planting stock in the wild. A Tiller prepares soil, and nearby freshwater helps a garden thrive. Mushroom beds and saplings need different ground. Check the individual page before planting.",
+    "crops": "Find planting stock in the wild. A Tiller prepares soil, and nearby freshwater helps a garden thrive. Soil crops grow by sunlight. Lamps and fires do not help them. Mushroom beds and saplings need different ground. Check the individual page before planting.",
     "hostiles": "At light 0–4 night creatures can appear and hunt. Light 5 interrupts attacks. At 6–15 they seek reachable darkness, or cower if cornered. Light never burns them.",
     "people": "Look for residents at their usual places and check your journal for their daily route. Adjust Captions and Voices in Settings. The English voices in this development build are generated locally. Friendship and personal quests work offline.",
     "villagers": "Follow the workers to find workshops and useful places around settlements. They keep their own schedules and leave exposed workstations when weather makes them unsafe.",
@@ -304,7 +304,7 @@ class Guide:
                 + ("speeds growth" if g["kind"] == "Brushbean" else "required")
             )
         info += [
-            "Light · " + bounds(g["light"], g["maxLight"]),
+            ("Sunlight · " if g["group"] == "Soil" else "Light · ") + bounds(g["light"], g["maxLight"]),
             f"Growth · {self.data['stages']} stages. In suitable conditions, growth is checked every "
             f"{self.data['interval']} seconds in new worlds or {self.data['legacyInterval']} seconds on the original calendar.",
             "Harvest · " + self.tool(g, True),

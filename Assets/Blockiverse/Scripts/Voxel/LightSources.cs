@@ -170,9 +170,9 @@ namespace Blockiverse.Voxel
             id == BlockRegistry.Glowwick ? Torch.Height * .72f : -Get(id).Height * 10f / 16f;
 
         public static bool IsFixture(BlockId id) => Get(id).Height > 0;
-        // Crops sample the nearest illuminated side of a cell. A touching
-        // crystal continues to provide the full 7 or 5 required by berries or reeds.
-        public static int CropLight(BlockId id, float distance) =>
+        // Axis probes sample the nearest illuminated side of a cell, so a touching
+        // crystal still reads as its full 7 or 5. Crops never use this: they need sunlight.
+        public static int ProbeLight(BlockId id, float distance) =>
             distance >= Get(id).Radius ? 0 : Gameplay(id, Math.Max(0, distance - 1));
 
         public static int Gameplay(BlockId id, float distance) => Get(id).Gameplay(distance);
