@@ -868,3 +868,7 @@ A capped spring leaves the downstream tail audible until its final transfer.
 A partial bucket transfer produces one accepted result, including after a network correction.
 Reload, resync and changing graphics settings never replay water impacts or alter stored fill.
 ```
+
+## Electricity and automation — Addendum M
+
+Use bounded spatial generator loops, flywheel animation and steam only for actual running state. Provide distinct accepted switching, trip, dry and restored cues with visual equivalents. Stop loops on outage or unload, resume without replaying old events. Prioritize warnings and resident dialogue; no effect creates water or changes power.

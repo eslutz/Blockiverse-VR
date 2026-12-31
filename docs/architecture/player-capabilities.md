@@ -83,3 +83,7 @@ for the current interaction decision and historical designs.
    Verify OpenAI Realtime, MiniCPM-o with Kokoro and PersonaPlex configuration
    without invoking a provider. Packaging and installation must leave the
    ordinary app, microphone grant and user data unchanged.
+
+## Electrical interactions
+
+Solo, LAN host and authorized guests use the same electrical actions under existing mode, reach and edit permissions. Creative palette and bulk editing retain existing role restrictions. Inspecting coverage grants no edit permission. Refills, wiring, switching, pairing and resets commit through the world authority. No microphone or platform service is needed.

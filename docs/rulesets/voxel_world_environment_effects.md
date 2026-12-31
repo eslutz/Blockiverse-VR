@@ -1399,7 +1399,7 @@ resynchronization. Rendering or replaying the visual change has no effect.
 | `brine` | Rain ripple particles | Conducts shock | Adds low coastal fog | Freezes only in extreme cold |
 | `emberflow` | Steam particles if rain-exposed | No special effect | Heat haze | Melts nearby snow |
 | `glowwick` | No effect unless waterlogged | No special effect | Visible through fog at shorter distance | Snow does not extinguish |
-| `campfire` | May extinguish if exposed | Can relight if fuel exists | Smoke blends with fog | Melts nearby snow |
+| `campfire` | May extinguish if exposed | Can relight without fuel | Smoke blends with fog | Melts nearby snow |
 | `lumen_lamp` | No effect | Small overload chance | Light scatters in fog | Melts nearby snow radius 1 |
 | `spark_flare` | Shorter visibility in heavy rain | Strong visibility during flashes | Reduced range | Reduced duration in blizzard |
 
@@ -1892,3 +1892,7 @@ Player wet/chilled exposure hooks
 Region-based weather smoothing
 Client-side particle optimization
 ```
+
+## Electricity and automation — Addendum M
+
+A lit Campfire consumes no fuel and may still extinguish under existing weather rules. A boiler alone does not shelter its fire. Powered switched-on fixtures contribute to authoritative light; update affected cells when state changes. Local rendering limits never alter crop or creature light. Preserve ordinary lamps and early quests. Steam is a visual effect, not rainfall or returned freshwater.

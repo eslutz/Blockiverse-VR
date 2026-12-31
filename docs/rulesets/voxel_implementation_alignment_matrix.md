@@ -136,3 +136,7 @@ The implementation's assembly layout is aligned and ratified as follows (see
 
 Networking snapshots and world metadata (matrix rows above) are emitted from
 `Blockiverse.Networking` after the A1 extraction; no behavior changed in the move.
+
+## Electricity and automation — Addendum M
+
+Use canonical electrical IDs from [voxel_electricity_automation_ruleset.md](voxel_electricity_automation_ruleset.md) when adopted. Do not treat provisional recipes or balance values as legacy mappings. Campfire fuel consumption and fuel UI are not part of the intended rules.

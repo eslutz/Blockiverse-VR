@@ -82,3 +82,7 @@ Keep a world’s terrain edits, clock, weather, containers, player state, reside
 Repeat the Survival and Creative sessions on **both Quest models**, including a warm device, a restart and a deliberate input interruption. Automate checks for inventory conservation, one-time rewards, world isolation, save recovery and permission changes. Have a person judge depth, comfort, reach, legibility, spatial audio, pacing and whether the next action is understandable.
 
 Prioritize faults that lose progress, leave the player stuck, cause unintended motion or repeatedly interrupt comfortable play. Preserve a known-good Quest build while fixing them. Record which paths were actually exercised and which remain unverified. The next comparison adds one guest to a separate hosted world under Addenda B and F. Wider multiplayer work can wait.
+
+## Electricity integration — Addendum M
+
+Add a workshop route after basic crafting: assemble a boiler over a lit fuel-free campfire, refill from a bucket, wire a distribution block, inspect coverage and switch on a lamp. Add a garden branch, observe shorter runtime, isolate it, run dry, refill and save/reopen. Repeat in Creative with the same operating rules. Preserve early quests and ordinary lighting.

@@ -49,6 +49,7 @@ The canonical target is defined by the Blockiverse ruleset documents. Existing c
 - [voxel_save_versioning_schema.md](../rulesets/voxel_save_versioning_schema.md)
 - [voxel_multiplayer_networking_ruleset.md](../rulesets/voxel_multiplayer_networking_ruleset.md)
 - [voxel_audio_vfx_ruleset.md](../rulesets/voxel_audio_vfx_ruleset.md)
+- [voxel_electricity_automation_ruleset.md](../rulesets/voxel_electricity_automation_ruleset.md)
 - [voxel_implementation_alignment_matrix.md](../rulesets/voxel_implementation_alignment_matrix.md)
 
 ### Implementation policy
@@ -74,7 +75,7 @@ and [Creative](../rulesets/voxel_creative_ruleset.md) water contracts and the
 
 | Work | Completion evidence |
 | --- | --- |
-| 1. Establish a repeatable baseline | Build a hand-authored spring valley and a village pool with a low bank and higher sill. Record the old eight-block limit and inspect geometry before changing flow. |
+| 1. Establish a repeatable baseline | Build a hand-authored spring valley and a village pool with a low bank and higher sill. Record the ten-block freshwater limit in the Alpha 56 baseline and inspect geometry before changing flow. |
 | 2. Validate the shared simulation | Trial integer fill on the synchronized tick. Compare one and two bores, narrow and wide openings, a blocked outlet, partial fills, thin sheets, closed boundaries and a long channel. Balance every unit. Keep bore output and transfer limits adjustable during testing. |
 | 3. Give players control | Test the reusable Well Auger, two preliminary cuts and third-block drilling on natural and built terrain. Test all three bucket capacities, partial pours, caps and separate Creative Water and Spring entries. Verify safe displacement and undo. |
 | 4. Preserve the result | Check changed dry cells, frozen reserves, excavation state, caps, pending work, inventory and fill through save, unload, rejoin and replay. Reject incompatible versions without changing the original. Test conversion only on a copy. |
@@ -84,6 +85,10 @@ Run simulation, serialization and authority tests automatically. Retain
 manual checks for VR interaction and comfort. Confirm all four Addendum L
 scenarios before expanding scope. Do not treat the proposed precision or
 outlet rates as release settings until the measurements support them.
+
+### Electricity and automation direction
+
+Follow [Addendum M](../architecture/Blockiverse_Architecture_Addendum_M_Electricity_and_Automation.md) and the [electricity ruleset](../rulesets/voxel_electricity_automation_ruleset.md) for planned work. First deliver fuel-free campfire steam generation, measured freshwater refills, wiring, area distribution and lights on Quest. Then expand capacity, breakers and grouped controls; later evaluate sensors, machines, alternative generation and settlement integration. Preserve existing quests, solo recovery and two-headset LAN priorities. Tune coverage and consumption on hardware before locking values.
 
 ## 2. Product target
 
@@ -2276,7 +2281,7 @@ residents in plain C# and validates actions against the live world. Gameplay wor
 Start with [Nell's workday](../testing/resident-workday.md) and use the same
 [three scenarios and scorecard](../testing/resident-benchmark.md) throughout.
 
-1. **Offline Alpha.** Ship protocol 14 together on clients and servers.
+1. **Offline Alpha.** Ship protocol 16 together on clients and servers.
    Verify authored interactions, recordings, timing and packaged keys for
    all ten residents. Require review before a merge can trigger distribution.
 2. **Verify the source.** Match the signed Alpha's commit, signer, artifact

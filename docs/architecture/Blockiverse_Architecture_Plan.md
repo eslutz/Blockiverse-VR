@@ -260,3 +260,7 @@ Keep the following product decisions separate from the architecture work.
 - Whether to add host migration, live transfer between VR modes, in-game voice, or external avatar imports in the future.
 
 None of these decisions needs to be resolved to establish the shared architecture. Changes to cross-play, world authority, player privacy, or the availability of the native avatar should return to the project owner for review.
+
+## Electricity integration — Addendum M
+
+Electricity is a shared world simulation responsibility under [Addendum M](Blockiverse_Architecture_Addendum_M_Electricity_and_Automation.md) and the [electricity ruleset](../rulesets/voxel_electricity_automation_ruleset.md). WorldRuntime owns generation, connectivity, capacity and device state; the local world or multiplayer authority commits water transfers and edits. Presentation owns previews, lights, steam and sound. No platform SDK or renderer determines electrical outcomes. Campfires consume no fuel. Preserve the Quest-first sequence; electricity does not require a new client or service.

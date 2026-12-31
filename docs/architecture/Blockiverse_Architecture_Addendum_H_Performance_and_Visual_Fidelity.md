@@ -106,3 +106,7 @@ When the authority itself cannot sustain the load, treat supported world size an
 Keep simulation in the world modules, shared state delivery in Networking, and local quality decisions in the client and presentation layers. Use Unity’s shared rendering and profiling facilities first. Isolate hardware-specific optimizations in adapters. Keep useful local diagnostics available without adding a hosted analytics service.
 
 Retain the [environment rules](https://github.com/eslutz/Blockiverse-VR/blob/main/docs/rulesets/voxel_world_environment_effects.md) and [audio and effects rules](https://github.com/eslutz/Blockiverse-VR/blob/main/docs/rulesets/voxel_audio_vfx_ruleset.md) when scaling presentation. Apply Addendum K to the new player voice category and revise the older external-only audio guidance before implementation. The implementation agent owns budgets, presets, profiling scenarios, rendering techniques, and validation.
+
+## Electricity integration — Addendum M
+
+Profile electrical topology edits, network splits, dusk switching and many fixtures on warm Quest 3 and 3S. Update connectivity on changes, not per wire per frame; bound dirty work and preserve authoritative timing. Separate logical light from local dynamic lights, shadows, steam and audio. Quality and camera distance cannot alter power, water consumption or crop light. Test solo first, then two-headset hosting.

@@ -8,7 +8,7 @@ Design direction for the freshwater system. This addendum extends Sections 6 and
 
 Break one block in the pool wall. The upper water runs out through the opening, follows the bank and collects downhill. Watch the waterline inside the pool drop. If the breach starts halfway up the wall, water below that edge stays in the pool. Repairing the wall stops the leak. The player still has to bring the lost water back or feed the pool from a spring.
 
-**The pool stores water. A spring supplies it.** Once emitted, spring water behaves exactly like water tipped from a bucket. The old eight-block freshwater limit no longer decides where a stream ends. Terrain, available volume, the space downstream and the rate of supply do. This applies in Survival and Creative, including on player-built terraces.
+**The pool stores water. A spring supplies it.** Once emitted, spring water behaves exactly like water tipped from a bucket. The old ten-block freshwater limit no longer decides where a stream ends. Terrain, available volume, the space downstream and the rate of supply do. This applies in Survival and Creative, including on player-built terraces.
 
 ## The shared rule
 
@@ -79,7 +79,7 @@ Show different previews for stored water and a persistent supply. Removing or ca
 
 A one-unit rounding difference must not become a permanent dam. Test long flat channels with a continuing feed. If local neighbor updates stall, propagate available downstream capacity along the connected level or redistribute a bounded section of that level deterministically. A transfer budget limits work per tick, never total distance. Avoid endless exchanges of the last unit between equal neighbors.
 
-**Conservation check.** Sum finite freshwater in loaded and dormant cells, water-bearing plant cells, frozen reserves and carried or stored buckets, including dropped items. Count each unit once. Changes must equal measured supply and withdrawals.
+**Conservation check.** Sum finite freshwater in loaded and dormant cells, water-bearing plant cells, frozen reserves and carried or stored buckets, including dropped items. Under [Addendum M](Blockiverse_Architecture_Addendum_M_Electricity_and_Automation.md), include the water in installed, carried, stored and dropped boilers. Count each unit once. Record water used for steam as explicit consumption. Changes must equal measured supply and withdrawals.
 
 ```text
 ending volume = starting volume
@@ -133,7 +133,7 @@ One old full freshwater bucket represented one block. Preserve that amount. On E
 
 ## Acceptance before rollout
 
-Start with the **village pool** and a **hand-authored spring valley** containing a high terrace, a channel longer than eight blocks, a low catch basin and an adjustable dam. Use identical starting states for each comparison. Record starting and ending amounts, admitted supply, outlet discharge and any explicit withdrawals. An unexplained difference of one unit fails the check.
+Start with the **village pool** and a **hand-authored spring valley** containing a high terrace, a channel longer than ten blocks, a low catch basin and an adjustable dam. Use identical starting states for each comparison. Record starting and ending amounts, admitted supply, outlet discharge and any explicit withdrawals. An unexplained difference of one unit fails the check.
 
 | Scenario | Evidence to collect |
 | --- | --- |
@@ -143,3 +143,7 @@ Start with the **village pool** and a **hand-authored spring valley** containing
 | Creative waterfall | Place Water and Spring separately at the same height. The finite pour ends. The spring sustains the fall beyond the old reach, then subsides when capped. Verify equal behavior on a player-built Survival terrace. |
 
 Repeat the tests through a normal chunk edge, at a closed simulation boundary, after unload and reload, and with a late join or conflicting guest action. Vary frame rate and visual quality while comparing equal simulation ticks. Profile the busiest breach and the settled basin on Quest 3 and 3S under Addendum H. Keep its existing swimming test hold until the recorded stall is understood. Record the chosen precision, bore output, transfer budget and observed limitations before locking the rules for release.
+
+## Electricity integration — Addendum M
+
+Extend the conservation ledger to installed, carried, dropped and stored boilers. Bucket-to-tank transfers are atomic and preserve actual quantity; reject non-freshwater. Steam is an explicit measured withdrawal, never a source of liquid. Preserve fractional consumption across rate changes, saves and dismantling; copied boilers are empty. No pumps or waterwheels are required for the first water or electricity release.

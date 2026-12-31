@@ -1562,3 +1562,7 @@ Simulator latency tests
 Simulator packet loss tests
 Quest LAN smoke test plan
 ```
+
+## Electricity and automation — Addendum M
+
+The authority validates wire edits, refills, breaker changes, switches and pairing against permissions, reach and current state. Commit resources once and replicate authoritative topology and state, including late joins. No client-side prediction grants water or power. Required electrical rules and registry changes participate in compatibility checks. No new networking service is required.

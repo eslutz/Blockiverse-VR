@@ -1297,6 +1297,8 @@ exposure. Shelter restores the normal rate. Saves retain the fuel already spent.
 
 ### 12.2 Campfires and Fireplaces
 
+A Campfire has no fuel slot and consumes no fuel. Rain can extinguish an exposed fire. Relighting it costs no fuel.
+
 A lit Fireplace supports every Campfire recipe, including boiling water
 and brine. Cooking is immediate. A cold Fireplace provides neither cooking
 nor light. Ordinary indoor lighting comes from standard Lanterns.
@@ -1501,3 +1503,7 @@ Knife
 Tiller
 Well Auger (special progression tool)
 ```
+
+## Electricity and automation — Addendum M
+
+Craft a boiler assembly, wire, distribution blocks and electric fixtures using existing non-electric stations. Initial material direction: bronze, Rosycopper and glass; exact recipes remain tuning decisions. Mount above a campfire, fill with measured freshwater, light and connect. Campfires consume no fuel, including when cooking or generating. Kiln and forge fuel rules remain unchanged. Dismantling preserves tank contents and fractional consumption once; no refunds of spent water. See the [electricity ruleset](voxel_electricity_automation_ruleset.md).

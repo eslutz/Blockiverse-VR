@@ -366,6 +366,7 @@ visit when access ends and leave the host in charge of transfers.
 ### 6.12 Campfire and Fireplace
 
 Open Craft for Campfire recipes at either a Campfire or a lit Fireplace.
+A Campfire has no fuel controls or burn timer.
 Show the remaining fuel percentage when aiming at a lit Fireplace. Show
 the fuel requirement when it is cold. With a Work Plank or Embercoal in
 hand, use the placed Fireplace to add one item if the full charge fits.
@@ -811,3 +812,7 @@ from automated tests.
   that receives the action on both hands. Verify misses and passive areas as well.
 - Recheck offline and network authority, save handling, accessibility and the
   separate public and private packaging boundaries.
+
+## Electricity and automation — Addendum M
+
+Provide boiler inspection (water, enabled distribution count, runtime and cause of outage), wire route and material preview, coverage outline, capacity, branch breaker, fixture switch and pairing controls. No Campfire fuel slot or fuel countdown; timed kiln and forge controls remain unchanged. Use shared actions, accessible indicators and authoritative results.

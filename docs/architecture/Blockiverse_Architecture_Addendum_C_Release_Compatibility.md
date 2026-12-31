@@ -30,7 +30,7 @@ Keep the Quest release path independent of unpublished Windows or SteamOS target
 
 The current [multiplayer rules](https://github.com/eslutz/Blockiverse-VR/blob/main/docs/rulesets/voxel_multiplayer_networking_ruleset.md) reject mismatched game versions, network protocols, world-save schemas, and block, item, or recipe registries. Preserve those checks. One matching value never establishes full compatibility. Apply the same decision to LAN, dedicated servers, direct connections, invitations, and reconnects.
 
-A local development build can reuse a version string across revisions. During alpha the [save rules](https://github.com/eslutz/Blockiverse-VR/blob/main/docs/rulesets/voxel_save_versioning_schema.md) also keep the schema at version 1 while the format evolves. Neither a matching development label nor a shared alpha schema proves that different revisions can safely play together. Keep the existing alpha policy on incompatible saves. Do not imply a migration guarantee before the project adopts one.
+A local development build can reuse a version string across revisions. The [Alpha 56 save rules](../rulesets/voxel_save_versioning_schema.md#20-alpha-56-compatibility) keep the schema at version 2 after the approved fresh-world reset. Neither a matching development label nor a shared alpha schema proves that different revisions can safely play together. Keep the existing alpha policy on incompatible saves. Do not imply a migration guarantee before the project adopts one.
 
 Allow visual quality, controller mappings, optional Meta rendering, and facial animation to differ within a compatible release. Missing optional capabilities can fall back independently. A client that cannot interpret required world state must decline the session.
 
@@ -76,3 +76,7 @@ Before a change that might affect saved data, preserve a recoverable copy of the
 | Client and UI | Explain whether to update the client, contact the operator, wait for another store, or select a compatible session. |
 
 If coordinated releases become too restrictive, review a separate multiplayer compatibility identifier for proven equivalent builds. That would change the existing exact-version policy and requires an explicit architectural decision. A shared major or minor version alone is insufficient. The implementation agent owns build mechanics, diagnostics, release automation, and validation.
+
+## Electricity integration — Addendum M
+
+Treat electrical component IDs, required state fields, coverage, capacity and consumption rules as required gameplay compatibility. Version them with water precision and registries; coordinate protocol changes where required. Preserve incompatible saves and do not infer compatibility from the alpha schema alone.

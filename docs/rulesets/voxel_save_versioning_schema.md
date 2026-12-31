@@ -698,6 +698,8 @@ type ContainerBlockEntityData = {
 
 Station data:
 
+Only the Clay Kiln and Bellows Forge use the station fuel fields below. Omit both fields for a Campfire, including one beneath a boiler. Store the Campfire’s lit state separately from the boiler’s water balance. A Fireplace keeps its own charge in the placed block.
+
 ```ts
 type StationBlockEntityData = {
   stationId: "campfire" | "clay_kiln" | "bellows_forge" | "prep_board" | "mend_bench";
@@ -706,7 +708,7 @@ type StationBlockEntityData = {
   outputSlots: InventorySlot[];
   activeRecipeId?: string;
   progressTicks: number;
-  fuelTicksRemaining: number;
+  fuelTicksRemaining?: number;
   totalCraftTicks?: number;
 };
 ```
@@ -1404,3 +1406,7 @@ World diff/export format
 Cloud sync conflict resolution
 Multiplayer authority snapshots
 ```
+
+## Electricity and automation — Addendum M
+
+Persist electrical topology, stable component IDs, fire lit state, tank quantity and fractional consumption, breaker state/order, switch state, device assignments and control pairings in one coherent generation with inventory and clock. Rebuild derived connectivity before actions. Campfires have no fuel account; retain fuel fields only for stations that use fuel. Reject unsupported electrical revisions without overwriting saves.

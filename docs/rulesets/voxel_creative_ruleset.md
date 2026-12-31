@@ -982,3 +982,7 @@ Permission-gated multiplayer Creative roles
 Water and Spring placement, cap, displacement and undo safeguards
 Container copy permissions
 ```
+
+## Electricity and automation — Addendum M
+
+Expose electrical components in the palette. Use the same power, water, coverage and trip rules as Survival. Copy/paste creates fresh identities and empty resource stores, remaps only links internal to the copied selection and never preserves external links. Undo/redo validates current state and rejects stale reversals that duplicate consumed water or materials. Creative Water can fill an empty one-block tank; partial top-ups use measured bucket transfers.
