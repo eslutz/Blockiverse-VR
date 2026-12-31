@@ -250,8 +250,8 @@ namespace Blockiverse.Gameplay
             if ((fireTop.HasValue || torchTop.HasValue) && now >= nextFlame)
             {
                 nextFlame = now + (reduced ? .115f : .05f);
-                if (fireTop.HasValue)
-                    HearthFlames(fireTop.Value, !fireplace && now >= nextEmber);
+                if (fireTop.HasValue && !fireplace)
+                    HearthFlames(fireTop.Value, now >= nextEmber);
                 if (torchTop.HasValue && signal)
                 {
                     Emit(torch, torchTop.Value, Vector3.up * .83f, new Color(1f, .24f, .08f), .18f, .47f);
@@ -346,10 +346,16 @@ namespace Blockiverse.Gameplay
 
         void Flame(ParticleSystem system, Vector3 basePoint, float size, bool sparks)
         {
-            bool hearth = system == campfire;
+            EmitFire(system, basePoint, size, sparks, system == campfire, reduced, breeze, random);
+        }
+
+        internal static void EmitFire(ParticleSystem system, Vector3 basePoint, float size, bool sparks,
+            bool hearth, bool reduced, float breeze, System.Random rng, float spreadScale = 1f)
+        {
+            float Range(float min, float max) => Mathf.Lerp(min, max, (float)rng.NextDouble());
             Vector3 lift = Vector3.up * size;
-            Vector3 wind = Vector3.right * (.04f + .31f * breeze);
-            float spread = hearth ? .165f : .060f;
+            Vector3 wind = Vector3.right * ((.04f + .31f * breeze) * Mathf.Min(1f, spreadScale));
+            float spread = hearth ? .165f * spreadScale : .060f;
             var offset = new Vector3(Range(-spread, spread), 0, Range(-spread, spread));
             // Retain the chunky hearth silhouette. The wick uses a narrower
             // tapered mask. Stagger the roots so a gust cannot lift the whole fire.
@@ -399,6 +405,17 @@ namespace Blockiverse.Gameplay
         {
             var host = new GameObject(label);
             host.transform.SetParent(transform, false);
+            return CreateParticles(host, material, capacity, mist, ref mistMask);
+        }
+
+        internal static ParticleSystem CreateFireParticles(GameObject host, Material material, int capacity)
+        {
+            Texture2D unused = null;
+            return CreateParticles(host, material, capacity, false, ref unused);
+        }
+
+        static ParticleSystem CreateParticles(GameObject host, Material material, int capacity, bool mist, ref Texture2D mistMask)
+        {
             var system = host.AddComponent<ParticleSystem>();
             Clear(system);
             var main = system.main;

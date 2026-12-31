@@ -341,7 +341,7 @@ namespace Blockiverse.Gameplay
             new Vector3(flame.x, Mathf.Floor(flame.y) + ChunkMeshBuilder.CampfireTop + .06f, flame.z);
 
         public void FindHeatSources(Vector3 listener, out Vector3? campfire, out Vector3? torch, out Vector3? molten,
-            List<BlockPosition> smokeSources = null)
+            List<BlockPosition> smokeSources = null, FixtureFlames sprites = null)
         {
             campfire = torch = molten = null;
             smokeSources?.Clear();
@@ -371,6 +371,8 @@ namespace Blockiverse.Gameplay
                     BlockId block = world.GetBlock(cell);
                     float distance = (point - listener).sqrMagnitude;
                     bool fireplace = block == BlockRegistry.Fireplace;
+                    if (block == BlockRegistry.Lantern && sprites != null && distance < 144f)
+                        sprites.AddLantern(world, cell, listener);
                     bool camp = fireplace || block == BlockRegistry.Campfire;
                     if (camp && smokeSources != null && distance <= 400f &&
                         !(cell.Y + 1 < world.Bounds.Height &&

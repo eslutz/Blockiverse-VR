@@ -841,7 +841,7 @@
     "destination": "Assets/Blockiverse/Art/Textures/Items/campfire.png",
     "sprite_guid": "a706569ea706569ea706569ea706569e",
     "validation": "file verified",
-    "output_sha256": "fbdbf8a2b99bfb6e63ef4999949dca0e90118667cc0cb4cb861161f65801c2b4"
+    "output_sha256": "1c59fe3a2411af7dc31539284980f8f938add8a40dc2825d87379933a5afe277"
   },
   {
     "category": "icons",
@@ -1898,7 +1898,7 @@
     "destination": "Assets/Blockiverse/Art/Textures/Items/lantern.png",
     "sprite_guid": "3a6680e73a6680e73a6680e73a6680e7",
     "validation": "file verified",
-    "output_sha256": "b1fd96e7bd4f92ef08af5b7e373071c8bf8fd2de8347fcde69ad010a1b89ad8c"
+    "output_sha256": "35619f7556a3b57a6385c5a0986fb43bec2ca3f400b9ac707795b0d3c78e1a0a"
   },
   {
     "category": "icons",

@@ -38,6 +38,13 @@ namespace Blockiverse.Gameplay
         public Transform MovingWick => CarriedBlock == BlockRegistry.Glowwick &&
             CarriedLight != null && CarriedLight.isActiveAndEnabled ? CarriedLight.transform : null;
 
+        internal void AddHeldLanterns(FixtureFlames flames)
+        {
+            foreach (var carrier in carriers)
+                if (carrier.Id == BlockRegistry.Lantern && carrier.Model != null && carrier.Model.gameObject.activeInHierarchy)
+                    flames.AddHeld(carrier.Model);
+        }
+
         public void Carry(Transform model, BlockId id, bool local, bool primary = true)
         {
             if (!bound || model == null || !LightSources.Get(id).Portable)

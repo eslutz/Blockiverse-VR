@@ -175,6 +175,56 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator FixtureSpritesFollowFuelAndReuseOneBatch()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 8, 6401);
+            var lamp = new BlockPosition(4, 1, 4);
+            world.SetBlock(lamp, BlockRegistry.Lantern);
+            var manager = host.AddComponent<GlowwickLightManager>();
+            manager.Configure(world, BlockRegistry.Default);
+            var fx = host.AddComponent<FixtureFlames>();
+            var eye = viewer.transform.position = new Vector3(4.5f, 1, 3);
+            void Refresh(bool reduced)
+            {
+                fx.Configure(viewer.transform, material, reduced, manager);
+                manager.FindHeatSources(eye, out _, out _, out _, sprites: fx);
+                fx.Sample(.2f);
+            }
+            Refresh(false);
+            var batch = host.GetComponent<ParticleSystem>();
+            Assert.That(batch.particleCount, Is.EqualTo(3));
+            LanternFuel.Advance(world, lamp, 1, daylight: 15);
+            Refresh(false);
+            Assert.That(batch.particleCount, Is.Zero);
+            LanternFuel.Advance(world, lamp, 6 * world.DayTicks, daylight: 0);
+            Assert.That(LanternFuel.IsEmpty(world.GetBlockState(lamp)), Is.True);
+            Refresh(false);
+            Assert.That(batch.particleCount, Is.Zero);
+            Assert.That(LanternFuel.TopOff(world, lamp), Is.True);
+            Refresh(true);
+            Assert.That(batch.particleCount, Is.EqualTo(2));
+            batch.Clear();
+            Refresh(false);
+            fx.AddHearth(new BlockPosition(5, 1, 4), HearthLayout.East, 1);
+            fx.AddHearth(new BlockPosition(6, 1, 4), HearthLayout.West, 1);
+            for (int tick = 1; tick <= 7; tick++)
+            {
+                fx.Sample(.2f + tick * .06f);
+                batch.Simulate(.06f, false, false, false);
+            }
+            var particles = new ParticleSystem.Particle[128];
+            int count = batch.GetParticles(particles);
+            Assert.That(count, Is.GreaterThan(20));
+            Assert.That(particles.Take(count).Any(p => p.position.y > 1.5f && p.velocity.y > 0), Is.True);
+            Assert.That(batch.sizeOverLifetime.enabled && batch.colorOverLifetime.enabled, Is.True);
+            yield return null;
+            Assert.That(host.GetComponents<ParticleSystem>().Length, Is.EqualTo(1));
+            fx.ResetSources();
+            yield return null;
+            Assert.That(batch.particleCount, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator FireplaceSmokeTracksFuelAlongsideOutdoorCampfires()
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), 8, 6401);

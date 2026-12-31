@@ -337,6 +337,26 @@ namespace Blockiverse.Gameplay
 
             // A four-sided hearth needs no facing state. The raised grate leaves a
             // clear view through the piers and the full-width collar seats a flue.
+            void Firewood(bool across, float offset, float cut, int joins, float emission)
+            {
+                int start = joins & (across ? West : South);
+                int end = joins & (across ? East : North);
+                if (start != 0 && end != 0)
+                {
+                    Billet(across, offset, 1, cut - 1.35f, start, emission);
+                    Billet(across, offset, cut + .35f, 14.65f - cut, end, emission);
+                }
+                else Billet(across, offset, 4.125f, 7.75f, start | end, emission);
+            }
+
+            void Billet(bool across, float offset, float at, float length, int join, float emission)
+            {
+                if (across)
+                    Box(BlockRegistry.BranchwoodLog, at, 3.625f, offset, length, 1.625f, 2, emission * .25f, join);
+                else
+                    Box(BlockRegistry.CharredLog, offset, 2.5f, at, 1.75f, 1.125f, length, emission * .18f, join);
+            }
+
             void Hearth(float emission, int joins, bool raised)
             {
                 var stone = BlockRegistry.CutstoneBlock;
@@ -364,11 +384,23 @@ namespace Blockiverse.Gameplay
                 // grate and logs pick up a little firelight while burning.
                 if (raised) HearthCourse(BlockRegistry.Fireplace, 4, 2, .5f, joins, true, emission * .25f);
                 else Box(BlockRegistry.Fireplace, 4, 2, 4, 8, .5f, 8, emission * .25f, joins);
-                for (int i = 0; i < 2; ++i)
+                if (joins == 0)
                 {
-                    float offset = 5.5f + 3.75f * i;
-                    Box(BlockRegistry.CharredLog, 4.25f, 2.5f, offset, 7.5f, 1, 1.25f, emission * .2f, joins & (West | East));
-                    Box(BlockRegistry.BranchwoodLog, offset, 3.5f, 4.5f, 1.25f, 1.125f, 7, emission * .2f, joins & (South | North));
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        float offset = 5.5f + 3.75f * i;
+                        Box(BlockRegistry.CharredLog, 4.25f, 2.5f, offset, 7.5f, 1, 1.25f, emission * .2f);
+                        Box(BlockRegistry.BranchwoodLog, offset, 3.5f, 4.5f, 1.25f, 1.125f, 7, emission * .2f);
+                    }
+                }
+                else
+                {
+                    // Break joints inside cells so each length bridges the seam.
+                    // Keep the two axes on different courses even at a corner.
+                    Firewood(false, 4.75f, 6, joins, emission);
+                    Firewood(false, 9.5f, 10, joins, emission);
+                    Firewood(true, 4.125f, 9.75f, joins, emission);
+                    Firewood(true, 9.875f, 6.25f, joins, emission);
                 }
 
                 if (raised) return;
@@ -545,111 +577,25 @@ namespace Blockiverse.Gameplay
             }
 
             // A persistent core below the particle tips survives VFX culling.
-            public int DrawFlame(float emission, List<Vector3> normals = null, bool hearth = false, int joins = 0, int rise = 0)
+            public int DrawFlame(float emission, List<Vector3> normals = null, bool hearth = false, int joins = 0)
             {
                 int first = positions.Count;
-                var fire = BlockRegistry.SparkFlare;
-                if (joins != 0 || rise > 0)
-                {
-                    float bottom = hearth ? 4.625f : 2;
-                    float ledge = hearth ? 6.5f : 6;
-                    float scale = HearthLayout.Scale(joins);
-                    Box(fire, 4.75f, bottom, 4.75f, 6.5f, ledge - bottom, 6.5f, emission, joins);
-                    float peak = hearth ? Mathf.Min(10.65f, ledge + 2.8f * scale) : bottom + 8 * scale;
-                    // The first full chimney course opens the cavity. Further
-                    // courses allow longer tongues without filling the whole shaft.
-                    float extra = Mathf.Clamp(rise - 1, 0, 2) * 4;
-                    if (rise > 0) peak = 13.25f + scale * 1.75f + extra;
-                    FlameCrown(ledge, peak, -1);
-                    // Two cells own complementary halves of one taller flame at
-                    // the seam. Use a common height even at a T or a run end.
-                    float crest = rise > 0 ? 16.75f + extra : hearth ? 10.7f : 13.5f;
-                    if ((joins & West) != 0) FlameCrown(ledge, crest, 1);
-                    if ((joins & East) != 0) FlameCrown(ledge, crest, 0);
-                    if ((joins & South) != 0) FlameCrown(ledge, crest, 5);
-                    if ((joins & North) != 0) FlameCrown(ledge, crest, 4);
-                }
-                else if (hearth)
-                {
-                    // Keep the tips clear of the mantel even at full fuel.
-                    Box(fire, 5.5f, 4.625f, 5.5f, 5, 1.875f, 5, emission);
-                    Box(fire, 6, 6.5f, 6.5f, 2.75f, 2, 3, emission);
-                    Box(fire, 7, 8.5f, 7, 1.5f, 1.5f, 1.5f, emission * .8f);
-                    Box(fire, 9, 6.5f, 5.75f, 1, 1.5f, 2, emission * .8f);
-                }
-                else
-                {
-                    Box(fire, 5, 2, 5, 6, 4, 6, emission);
-                    Box(fire, 6, 6, 6.5f, 3, 2, 3, emission);
-                    Box(fire, 7, 8, 7, 2, 2, 2, emission * .8f);
-                    Box(fire, 9, 6, 5.5f, 1.5f, 1.5f, 2, emission * .8f);
-                }
+                // Keep a shallow bed visible between the logs when particles are culled.
+                Box(BlockRegistry.Emberflow, 5, hearth ? 4.625f : 3.5f, 5, 6, hearth ? .36f : .5f, 6,
+                    emission * (hearth ? .38f : 1f), joins);
                 int faces = (positions.Count - first) / 4;
-                // Passable geometry supplies explicit normals. Joined fires
-                // have sloped sides and omit internal faces.
+                // Passable geometry supplies explicit normals. Joined beds omit internal faces.
                 if (normals != null)
                     for (int i = 0; i < faces; i++)
                     {
                         int start = first + 4 * i;
                         var side = NeighborOffsets[i % 6];
-                        var normal = joins == 0 && rise == 0 ? new Vector3(side.X, side.Y, side.Z) :
+                        var normal = joins == 0 ? new Vector3(side.X, side.Y, side.Z) :
                             Vector3.Cross(positions[start + 1] - positions[start],
                                 positions[start + 2] - positions[start]).normalized;
                         for (int k = 0; k < 4; k++) normals.Add(normal);
                     }
                 return faces;
-            }
-
-            // Anchor the two halves of a seam to the same grid coordinate.
-            // Bend tips along the seam only so adjoining chunks stay watertight.
-            void FlameCrown(float bottom, float top, int seam)
-            {
-                var axis = seam < 0 ? default : NeighborOffsets[seam];
-                int seed = (((int)origin.x * 2 + axis.X) * 3 + 2 * (int)origin.z + axis.Z) & 7;
-                float lean = (seed & 2) == 0 ? 1 : -1;
-                float reach = (top - bottom) * (seam >= 0 ? 1f : .64f + .06f * seed);
-                var heat = BlockVisualAtlas.GetTileRect(BlockRegistry.Glowwick);
-                var tint = light;
-                tint.b = .988f;
-                // The wider, brighter tongue runs into a narrow wind-bent tip.
-                // Short orange tongues break up the spaces between high flames.
-                int tongues = seam < 0 ? 3 : 1;
-                for (int t = 0; t < tongues; ++t)
-                {
-                    bool core = t == 0;
-                    float offset = t == 1 ? -2.25f : 2.25f;
-                    float cx = 8 + axis.X * 8 + (core ? 0 : offset);
-                    float cz = 8 + axis.Z * 8 + (core ? 0 : -offset * lean * .65f);
-                    float height = core ? reach : reach * (offset * lean < 0 ? .6f : .9f);
-                    float radius = core ? 2.35f : .97f;
-                    float arc = core ? lean : -lean * .56f;
-                    for (int band = 0; band < 2; ++band)
-                    for (int side = 0; side < 6; ++side)
-                    {
-                        if (side == seam || side == BottomFaceIndex || (band == 0 && side == TopFaceIndex)) continue;
-                        int start = positions.Count;
-                        for (int k = 0; k < 4; ++k)
-                        {
-                            var corner = FaceVertices[side, k];
-                            float step = band + corner.y;
-                            float level = step == 0 ? 0 : step == 1 ? .46f : 1;
-                            float width = step == 0 ? radius : step == 1 ? radius * .71f : .15f;
-                            float bend = step == 0 ? 0 : step == 1 ? -.82f : 1.68f;
-                            float x = cx + (2 * corner.x - 1) * width + (axis.X == 0 ? arc * bend : 0);
-                            float z = cz + (2 * corner.z - 1) * width + (axis.Z == 0 ? arc * bend * .7f : 0);
-                            var point = new Vector3(Mathf.Clamp(x, 0, 16), bottom + level * height, Mathf.Clamp(z, 0, 16));
-                            positions.Add(origin + point / 16);
-                            // Sample from the hot centre at the base toward the amber rim.
-                            float u = core ? .47f + (corner.x - corner.z) * .014f : .413f;
-                            float rim = .018f * (corner.z + corner.x - 1);
-                            float v = Mathf.Lerp(.81f, core ? .93f : .956f, level) + rim;
-                            texCoords.Add(new Vector2(heat.xMin + heat.width * u, heat.yMin + heat.height * v));
-                            tint.a = level;
-                            colors.Add(tint);
-                        }
-                        Quad(start);
-                    }
-                }
             }
 
             // All packs share the portable fittings. Only Grove replaces the two legacy models.
@@ -704,12 +650,8 @@ namespace Blockiverse.Gameplay
                         Box(iron, 6.5f, 2.15f, 6.5f, 3, 1.1f, 3);
                         if (emission > 0)
                         {
-                            // The same four-sided taper as a wick crown, bending at the tip.
-                            // Sample just the hot part of the tile, never a miniature torch image.
-                            var fire = BlockVisualAtlas.GetTileRect(BlockRegistry.Glowwick);
-                            Rim(.64f, 3.25f, 1.23f, 4.45f, Window(fire, .31f, .66f, .38f, .27f), .988f);
-                            Rim(1.23f, 4.45f, .68f, 6.1f, Window(fire, .37f, .77f, .25f, .16f), .988f);
-                            Rim(.68f, 6.1f, .04f, 8.23f, Window(fire, .33f, .61f, .31f, .14f), .988f, .52f);
+                            // A glowing wick remains legible outside the particle radius.
+                            Box(BlockRegistry.Glowwick, 7.48f, 3.25f, 7.48f, 1.04f, .56f, 1.04f, .99f);
                         }
                     }
                     Box(id, 4, 9.5f, 4, 8, 1, 8);

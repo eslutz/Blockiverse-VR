@@ -117,7 +117,7 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(true, 2)]
         [TestCase(false, 0)]
         [TestCase(false, 2)]
-        public void CoursesAndFlameCrestsMeetAcrossChunkEdges(bool fireplace, int axis)
+        public void CoursesAndEmberBedsMeetAcrossChunkEdges(bool fireplace, int axis)
         {
             var world = new VoxelWorld(new WorldBounds(32, 16, 32), 16, 6401);
             var p = axis == 0 ? new BlockPosition(15, 4, 7) : new BlockPosition(7, 4, 15);
@@ -146,8 +146,8 @@ namespace Blockiverse.Tests.EditMode
                             "The joint must not have an internal cap.");
                     Assert.That(fire.Normals.All(n => n.sqrMagnitude > .99f), Is.True);
                     var edge = fire.Vertices.Where(v => v[axis] == 16).Distinct().ToArray();
-                    Assert.That(edge.Max(v => v.y), Is.GreaterThan(p.Y + 10f / 16));
-                    Assert.That(edge.Max(v => v.y), Is.LessThan(p.Y + (fireplace ? 11f / 16 : 1f)));
+                    Assert.That(edge.Max(v => v.y), Is.GreaterThan(p.Y + (fireplace ? 4.625f : 3.5f) / 16));
+                    Assert.That(edge.Max(v => v.y), Is.LessThan(p.Y + (fireplace ? 11f / 16 : 6f / 16)));
                     if (seam != null) CollectionAssert.AreEquivalent(seam, edge);
                     seam = edge;
                 }
@@ -246,8 +246,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(cap.x, Is.InRange((float)sx, sx + 1f));
             Assert.That(cap.z, Is.InRange((float)sz, sz + 1f));
             Assert.That(cap.y, Is.EqualTo(p.Y + rise + (stackX < 0 ? 1 : 2)));
-            Assert.That(flames.Vertices.Max(v => v.y), Is.InRange(p.Y + .7f, p.Y + rise + .3f));
-            if (width * depth > 1) Assert.That(flames.Vertices.Max(v => v.y), Is.GreaterThan(p.Y + 1f));
+            Assert.That(flames.Vertices.Max(v => v.y), Is.InRange(p.Y + .30f, p.Y + .33f),
+                "Only the ember bed should remain in the static mesh.");
             Assert.That(flames.Normals.All(n => n.sqrMagnitude > .99f), Is.True);
             Assert.That(body.Uvs.Count, Is.EqualTo(body.Vertices.Count));
             Assert.That(body.Colors.Count, Is.EqualTo(body.Vertices.Count));
@@ -306,6 +306,10 @@ namespace Blockiverse.Tests.EditMode
                 var body = ChunkMeshBuilder.Build(world, B.Default, chunk);
                 Assert.That(body.Vertices.All(v => v[axis] >= 16 * (axis == 0 ? chunk.X : chunk.Z) &&
                     v[axis] <= 16 * (1 + (axis == 0 ? chunk.X : chunk.Z))), Is.True);
+                // Both courses bridge the chunk seam and stay below the opening.
+                float logTop = 2 + (axis == 0 ? 5.25f : 3.625f) / 16;
+                Assert.That(body.Vertices.Where(v => v[axis] == 16 && v.y == logTop)
+                    .Select(v => v[2 - axis]).Distinct().Count(), Is.GreaterThanOrEqualTo(4));
                 return body.Vertices.Where(v => v[axis] == 16 && v.y >= 3 + 7.25f / 16 &&
                     v.y < 3 + 14.25f / 16).Distinct().ToArray();
             }
@@ -427,8 +431,35 @@ namespace Blockiverse.Tests.EditMode
                 scene.lights[0].intensity = 1;
                 scene.lights[1].intensity = .22f;
                 scene.ambientColor = Color.gray;
+                var particles = AssetDatabase.LoadAssetAtPath<Material>("Assets/Blockiverse/Materials/BlockiverseVfxParticle.mat");
+                Assert.That(particles, Is.Not.Null);
+                var fx = new GameObject("Fixture flames");
+                fx.transform.SetParent(root.transform, false);
+                var sprites = fx.AddComponent<FixtureFlames>();
+                void Setup(VoxelWorld sourceWorld, BlockPosition start, int w, int d, int rise)
+                {
+                    sprites.Configure(scene.camera.transform, particles, false);
+                    for (int x = 0; x < w; x++)
+                    for (int z = 0; z < d; z++)
+                    {
+                        var pos = start + new BlockPosition(x, 0, z);
+                        if (sourceWorld.GetBlock(pos) == B.Fireplace && FireplaceFuel.Lit(sourceWorld.GetBlockState(pos)))
+                            sprites.AddHearth(pos, HearthLayout.Connections(sourceWorld, pos, B.Fireplace, true), rise);
+                    }
+                }
                 byte[] SaveStill(string name, Texture2D target = null)
                 {
+                    if ((name == "installed_common_room" || name == "lantern_detail") &&
+                        System.Environment.GetEnvironmentVariable("BLOCKIVERSE_FLAME_VIDEO") == "1")
+                    {
+                        for (int frame = 0; frame < 180; frame++)
+                            Frame(name + frame.ToString("D3"), target, 1.72f + frame / 30f);
+                    }
+                    return Frame(name, target, 1.72f);
+                }
+                byte[] Frame(string name, Texture2D target, float seconds)
+                {
+                    sprites.Sample(seconds);
                     target ??= capture;
                     var rect = new Rect(0, 0, target.width, target.height);
                     scene.BeginPreview(rect, GUIStyle.none);
@@ -463,12 +494,14 @@ namespace Blockiverse.Tests.EditMode
                     ("fireplace_chimney", B.Fireplace, true, true, false, false),
                     ("fireplace_cold_extension", B.Fireplace, true, false, true, false),
                     ("fireplace_pair", B.Fireplace, true, false, true, true),
+                    ("campfire_single", B.Campfire, true, false, false, false),
                     ("campfire_pair", B.Campfire, true, false, true, true)
                 })
                 {
                     world.SetBlock(new BlockPosition(p.X, p.Y + 1, p.Z), chimney ? B.Chimney : B.Air, false);
                     world.SetBlock(p, id, false, id == B.Campfire ? 0 :
                         lit ? FireplaceFuel.FullState : FireplaceFuel.EmptyState);
+                    if (!join) world.SetBlock(east, B.Air, false);
                     if (join)
                         world.SetBlock(east, id, false, id == B.Campfire ? 0 :
                             secondLit ? FireplaceFuel.FullState : FireplaceFuel.EmptyState);
@@ -482,6 +515,30 @@ namespace Blockiverse.Tests.EditMode
                     scene.camera.orthographicSize = chimney || join ? 1.36f : .91f;
                     scene.camera.transform.position = point.transform.position + Vector3.right * (join ? .5f : 0) +
                         Vector3.up * (chimney ? .5f : 0) - scene.camera.transform.forward * 10;
+                    Setup(world, p, join ? 2 : 1, 1, 0);
+                    if (name == "campfire_single" && System.Environment.GetEnvironmentVariable("BLOCKIVERSE_CAMP_VIDEO") == "1")
+                    {
+                        var atm = root.AddComponent<BlockiverseLocalAtmosphere>();
+                        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                        var type = atm.GetType();
+                        var plume = (ParticleSystem)type.GetMethod("CreateSystem", flags).Invoke(atm,
+                            new object[] { "Campfire plume", particles, 48, false });
+                        type.GetField("campfire", flags).SetValue(atm, plume);
+                        var emit = type.GetMethod("HearthFlames", flags);
+                        var tip = new Vector3(p.X + .5f, p.Y + .17f, p.Z + .5f);
+                        scene.camera.transform.position = tip + Vector3.up * .32f - scene.camera.transform.forward * 10;
+                        for (int tick = 0; tick < 420; tick++)
+                        {
+                            if (tick % 3 == 0) emit.Invoke(atm, new object[] { tip, tick % 15 == 0 });
+                            plume.Simulate(1f / 60f, false, false, false);
+                            if (tick >= 60 && tick % 2 == 0)
+                            {
+                                Assert.That(plume.particleCount, Is.GreaterThan(5));
+                                Frame("camp" + ((tick - 60) / 2).ToString("D3"), capture, tick / 60f);
+                            }
+                        }
+                        plume.gameObject.SetActive(false);
+                    }
                     var png = SaveStill(name);
                     if (!lit) unlit = png;
                     else if (!chimney) Assert.That(png.SequenceEqual(unlit), Is.False);
@@ -526,6 +583,7 @@ namespace Blockiverse.Tests.EditMode
                     scene.camera.transform.rotation = Quaternion.Euler(16, -24, 0);
                     var focus = new Vector3(anchor.X + width * .5f, anchor.Y + height * .46f, anchor.Z + depth * .5f);
                     scene.camera.transform.position = focus - scene.camera.transform.forward * 10;
+                    Setup(room, anchor, width, depth, rise);
                     SaveStill(name);
                 }
 
@@ -670,7 +728,19 @@ namespace Blockiverse.Tests.EditMode
                     var eye = new Vector3(aim.x + eyeX, floor + (hall ? 1.92f : 1.6f), aim.z - range);
                     scene.camera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(aim - eye));
                     scene.camera.fieldOfView = 2 * Mathf.Rad2Deg * Mathf.Atan(halfHeight / Vector3.Distance(eye, aim));
+                    Setup(room, baseCell, width, 1, rise);
+                    for (int i = 0; i < 2; i++)
+                        sprites.AddLantern(room, new BlockPosition(i == 0 ? west : eastWall, hall ? 4 : 3,
+                            cottage ? grate : grate - 1), eye);
                     SaveStill("installed_" + name, interior);
+                    if (name == "common_room")
+                    {
+                        var focus = sconces[0].transform.position;
+                        var near = focus + new Vector3(.29f, .05f, -.63f);
+                        scene.camera.transform.SetPositionAndRotation(near, Quaternion.LookRotation(focus - near));
+                        scene.camera.fieldOfView = 42;
+                        SaveStill("lantern_detail", interior);
+                    }
                 }
             }
             finally

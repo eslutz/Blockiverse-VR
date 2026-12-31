@@ -14,7 +14,7 @@ namespace Blockiverse.Gameplay
         void SetHearth(HearthSmokeVolume volume)
         {
             bedCount = 0;
-            if (!fireTop.HasValue) return;
+            if (fireplace || !fireTop.HasValue) return;
             var tip = fireTop.Value;
             var fire = new BlockPosition(Mathf.FloorToInt(tip.x), Mathf.FloorToInt(tip.y), Mathf.FloorToInt(tip.z));
             for (int i = 0; i < volume.FireCount; ++i)
@@ -25,20 +25,17 @@ namespace Blockiverse.Gameplay
                     if (!volume.SameHearth(i, j)) continue;
                     var p = volume.Fire(j);
                     bed[bedCount] = new Vector3(p.X + .5f, tip.y, p.Z + .5f);
-                    float scale = volume.FireScale(j);
-                    height[bedCount++] = fireplace
-                        ? (volume.FireRise(j) > 0 ? 1.55f * scale : Mathf.Min(1.15f, scale))
-                        : scale;
+                    height[bedCount++] = volume.FireScale(j);
                 }
                 return;
             }
         }
 
         // Spread the pooled animated tongues over every burning section of
-        // the nearest fire. The static flame mesh continues across each seam.
+        // the nearest fire. The low ember bed continues across each seam.
         void HearthFlames(Vector3 tip, bool sparks)
         {
-            float size = fireplace ? .48f : 1.55f;
+            const float size = 1.55f;
             if (bedCount < 2)
             {
                 Flame(campfire, tip, size * (bedCount == 1 ? height[0] : 1f), sparks);

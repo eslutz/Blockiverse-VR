@@ -100,6 +100,7 @@ namespace Blockiverse.Gameplay
         LightningBoltView boltView;
         BlockiverseWeatherVolume weatherVolume;
         BlockiverseLocalAtmosphere atmosphere;
+        FixtureFlames sprites;
         readonly List<BlockPosition> smokeSources = new(HearthSmokeVolume.MaxSources);
         readonly HearthSmokeVolume smoke = new();
         readonly CascadeFeedback cascades = new();
@@ -150,6 +151,7 @@ namespace Blockiverse.Gameplay
 
         void OnDestroy()
         {
+            DestroyRuntimeChild(sprites != null ? sprites.gameObject : null);
             DestroyRuntimeChild(atmosphere != null ? atmosphere.gameObject : null);
             DestroyRuntimeChild(weatherVolume != null ? weatherVolume.gameObject : null);
             DestroyRuntimeChild(boltView != null ? boltView.gameObject : null);
@@ -440,11 +442,20 @@ namespace Blockiverse.Gameplay
             Vector3? torch = null;
             Vector3? molten = null;
             Transform movingWick = null;
-            if (!exposure.IsSubmerged && worldManager.Presentation is BlockiverseWorldPresentation presentation &&
+            if (sprites != null) sprites.ResetSources();
+            if (worldManager.Presentation is BlockiverseWorldPresentation presentation &&
                 presentation.Lights != null)
             {
-                presentation.Lights.FindHeatSources(viewer.position, out fire, out torch, out molten, HasVisuals ? smokeSources : null);
-                movingWick = presentation.Lights.MovingWick;
+                if (HasVisuals && vfxCuePlayer.Pool != null)
+                {
+                    if (sprites == null) sprites = new GameObject("Fixture flames").AddComponent<FixtureFlames>();
+                    sprites.Configure(viewer, vfxCuePlayer.Pool.ParticleMaterial, reduced, presentation.Lights);
+                }
+                if (!exposure.IsSubmerged || (HasVisuals && sprites != null))
+                    presentation.Lights.FindHeatSources(viewer.position, out fire, out torch, out molten,
+                        HasVisuals && !exposure.IsSubmerged ? smokeSources : null, HasVisuals ? sprites : null);
+                if (exposure.IsSubmerged) fire = torch = molten = null;
+                else movingWick = presentation.Lights.MovingWick;
             }
 
             if (HasAudio)
@@ -474,6 +485,11 @@ namespace Blockiverse.Gameplay
 
             if (HasVisuals && (smokeSources.Count != 0 || smoke.Count != 0))
                 smoke.Step(activeWorld, worldManager.SkyLight, smokeSources);
+            if (sprites != null && HasVisuals && !exposure.IsSubmerged)
+                for (int i = 0; i < smoke.FireCount; i++)
+                    if (activeWorld.GetBlock(smoke.Fire(i)) == BlockRegistry.Fireplace)
+                        sprites.AddHearth(smoke.Fire(i), HearthLayout.Connections(activeWorld, smoke.Fire(i),
+                            BlockRegistry.Fireplace, true), smoke.FireRise(i));
             bool spray = !reduced && cascades.Impacts.Any;
             if (!HasVisuals || vfxCuePlayer.Pool == null || exposure.IsSubmerged ||
                 (smoke.Count == 0 && !fire.HasValue && !torch.HasValue && movingWick == null && !steam.HasValue && !spray &&
@@ -704,6 +720,7 @@ namespace Blockiverse.Gameplay
                 weatherVolume.StopImmediately();
                 weatherVolume.BindColumns(null);
             }
+            if (sprites != null) sprites.ResetSources();
             if (atmosphere != null)
                 atmosphere.StopImmediately();
             if (lightingCycle != null)

@@ -481,6 +481,8 @@ enum BlockiverseVfxCue {
 | `lightning_flash` | Lightning strike. | 0–1 | 0.04 s attack | Distance-scaled ambient pulse with a decaying tail, as defined in [environment §10.5](voxel_world_environment_effects.md#105-bolt-flash-and-thunder). | Suppress with Reduced Flash. |
 | `torch_spark` | Torch/campfire active. | 1–3/sec/source | 0.40s | Tiny ember. | Only nearest sources. |
 | `campfire_ember` | Campfire active. | 3–8/sec | 0.60s | Rising embers. | Distance culled. |
+| Fireplace flames | Lit Fireplace sections | Continuous while visible | Stops when cold | Up to eight nearby sections share the campfire emission code and a single fixture particle batch. Joined fires use the connected log bed. | Keep a smaller flame set and omit floating embers. |
+| Lantern wick | Lit standard Lantern, held or mounted | Continuous while visible | Stops on standby or empty | Keep the flame inside the glass and follow hand rotation. Limit placed flames to the nearest 16 within 12 blocks. | Reduce emission frequency and omit the third particle per burst. |
 | Hearth smoke | Campfire or lit Fireplace. | 5 Hz volume updates | Clears gradually | [Local smoke and ventilation](voxel_world_environment_effects.md#22-audio-and-vfx-presentation-hooks) | Reduced Particles retains a lighter plume. |
 
 ---

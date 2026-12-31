@@ -520,11 +520,11 @@ namespace Blockiverse.Gameplay
                                 // depth-tested passable mesh, with no ray or teleport target. Held
                                 // models and inventory art use a single render mesh without physics.
                                 if (combineFixtureVisuals)
-                                    faceCount += fixture.DrawFlame(selfEmission, hearth: hearth, joins: burning, rise: section.Rise);
+                                    faceCount += fixture.DrawFlame(selfEmission, hearth: hearth, joins: burning);
                                 else
                                     foliageFaceCount += new FixtureMesh(foliageVertices, foliageTriangles,
                                         foliageUvs, foliageColors, position, sky, reach, fixturePool)
-                                        .DrawFlame(selfEmission, foliageNormals, hearth, burning, section.Rise);
+                                        .DrawFlame(selfEmission, foliageNormals, hearth, burning);
                             }
                             continue;
                         }

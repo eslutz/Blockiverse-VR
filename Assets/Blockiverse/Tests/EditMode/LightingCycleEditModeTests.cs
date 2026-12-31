@@ -739,7 +739,7 @@ namespace Blockiverse.Tests.EditMode
                     emitters: new VoxelEmitterIndex(world, registry));
                 bool core = false, pool = false;
                 for (int i = 0; i < passable.Vertices.Count; i++)
-                    core |= passable.Vertices[i].y >= 1.5f && passable.Colors[i].b >= .6f;
+                    core |= passable.Vertices[i].y == 1f + 4f / 16 && passable.Colors[i].b >= .6f;
                 for (int i = 0; i < mesh.Vertices.Count; i++)
                 {
                     Vector3 v = mesh.Vertices[i];
