@@ -347,7 +347,7 @@ namespace Blockiverse.Server
                 return false;
             }
 
-            authGate.ConfigurePlayerAccess(adminConsole.AccessControl.IsAllowed);
+            authGate.ConfigurePlayerAccess(adminConsole.AccessControl.IsAllowed, adminConsole.AccessControl.HasAllowlist);
             authGate.ConfigureServer(options.Secret, options.RequireSecret || !string.IsNullOrWhiteSpace(options.Secret));
             if (options.RequiresMetaIdentity && !ConfigureMetaIdentity(authGate))
                 return false;

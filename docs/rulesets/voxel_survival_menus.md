@@ -196,10 +196,10 @@ damage. Eating, drinking, stamina, exposure and other difficulty effects still w
 With story off, named characters, quests and the Survival Everlight reward are absent.
 Workers, Lamptenders, wildlife and hostiles remain. Creative keeps its catalog.
 
-Each new Survival player receives a full-durability Reedwood Spade and one
+Each eligible new Survival player receives a full-durability Reedwood Spade and one
 Glowwick Torch in the first two free belt slots. The world records each grant once,
 including on a guest's first join. Emptying an inventory, dying or reconnecting
-cannot grant a replacement.
+cannot grant a replacement. Dedicated servers require a verified Meta account or an explicitly allowlisted GUID for the grant. See [server enrollment](../server/security-posture.md).
 
 
 Reject blank names and the Creative-only Flat Builder preset in Survival.

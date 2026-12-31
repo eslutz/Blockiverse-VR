@@ -365,7 +365,11 @@ namespace Blockiverse.Networking
             }
 
             VoxelWorld world = ResolveWorldOrNull();
-            if (world != null && worldManager.GameMode == WorldGameMode.Survival && IsUntouchedStarterKit(inventory))
+            // Enrolled grants are permanent and independent of the reconnect
+            // key. Keep those bags like any other nonempty inventory.
+            var gate = survivalAuthGate != null ? survivalAuthGate : GetComponent<BlockiverseServerAuthGate>();
+            if ((gate == null || !gate.RequiresStarterEnrollment) && world != null &&
+                worldManager.GameMode == WorldGameMode.Survival && IsUntouchedStarterKit(inventory))
             {
                 ForgetStashedInventory(identityKey);
                 world.ForgetStarterRecipient(identityKey);
@@ -1047,6 +1051,7 @@ namespace Blockiverse.Networking
         public static bool GrantStarterKit(VoxelWorld world, Inventory bag, string identity)
         {
             if (world == null || bag == null || string.IsNullOrEmpty(identity) ||
+                world.StarterRecipients.Count >= VoxelWorld.MaxStarterRecipients ||
                 world.HasStarterRecipient(identity)) return false;
             int first = -1;
             for (int slot = 0; slot < bag.HotbarSlotCount; slot++)
@@ -2754,7 +2759,11 @@ namespace Blockiverse.Networking
                 if (stashedInventoriesByIdentityKey.Remove(identityKey, out Inventory stashed))
                     inventoriesByClientId[senderClientId] = stashed;
                 if (worldManager != null && worldManager.GameMode == WorldGameMode.Survival)
-                    GrantStarterKit(ResolveWorldOrNull(), GetInventory(senderClientId), identityKey);
+                {
+                    string recipient = survivalAuthGate != null && survivalAuthGate.RequiresStarterEnrollment
+                        ? survivalAuthGate.StarterPrincipal(senderClientId, guid) : identityKey;
+                    GrantStarterKit(ResolveWorldOrNull(), GetInventory(senderClientId), recipient);
+                }
             }
 
             inventoryReadyClients.Add(senderClientId);

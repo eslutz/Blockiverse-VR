@@ -26,7 +26,7 @@ Make two Chimneys from two Cutstone Blocks. Complete a full row over a wide fire
 
 ### Survival and saves
 
-Fresh Survival worlds use a 20-minute day and a 12-minute night. Start a fresh world. Choose a starting biome and time, and enable or disable Hunger & Thirst and Named Characters & Quests. Each Survival player gets a Reedwood Spade and a Glowwick Torch on first join. Underwater, watch your air, expect a gentle descent and hold Sprint to swim faster.
+Fresh Survival worlds use a 20-minute day and a 12-minute night. Start a fresh world. Choose a starting biome and time, and enable or disable Hunger & Thirst and Named Characters & Quests. Survival starts with a Reedwood Spade and a Glowwick Torch. On dedicated servers, automatic kits require a verified Meta account or server allowlist enrollment. Underwater, watch your air, expect a gentle descent and hold Sprint to swim faster.
 
 For multiplayer, use matching versions. This candidate uses save schema 2. Older worlds are incompatible.
 

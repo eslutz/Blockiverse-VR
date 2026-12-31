@@ -43,9 +43,16 @@ disconnect rather than being silently counted.
 
 **Reconnect state is bounded.** The store of inventories kept for disconnected players is capped and
 aged out, so a client cannot grow the server's memory or its save files without limit by
-reconnecting repeatedly. A visitor who leaves with an untouched starter kit takes no place in it and
-receives the kit again on return. The record of who has received a kit keeps the latest 4,096
-identities.
+reconnecting repeatedly. Dedicated servers retain an untouched starter kit under the same
+inventory limits as other belongings. Reclaiming inventory still requires the original reconnect credentials.
+
+**Starter grants.** Survival grants one spade and one torch per verified Meta account per world.
+Without Meta verification, only a GUID explicitly enrolled on the server allowlist qualifies.
+An allowlisted GUID is an enrollment slot, not proof of personal identity. A shared join secret
+or ban check alone permits no automatic kit. The world stores the verified account ID or normalized
+enrollment GUID in its grant ledger. Treat saves and backups as private. At 4,096 recipients,
+additional grants stop so earlier claims cannot be evicted. Existing reconnect-key records cannot
+be reliably attributed to verified accounts. Use a fresh Alpha 56 world for this rule.
 
 **The join secret gates joining.** With `server.secret` set, every connection must answer a
 challenge: the server sends a random nonce and the client proves knowledge of the secret with an

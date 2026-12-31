@@ -98,9 +98,13 @@ namespace Blockiverse.Networking
         internal event Action<ulong> PlayerHelloReady;
         internal bool RequiresPlayerAccess => playerAccessCheck != null;
 
-        public void ConfigurePlayerAccess(Func<string, bool> isAllowed)
+        bool guidEnrollment;
+        internal bool RequiresStarterEnrollment => GateActive;
+
+        public void ConfigurePlayerAccess(Func<string, bool> isAllowed, bool hasAllowlist = false)
         {
             playerAccessCheck = isAllowed ?? throw new ArgumentNullException(nameof(isAllowed));
+            guidEnrollment = hasAllowlist;
         }
 
         /// <summary>Operator-side configuration. A required check must be usable.</summary>
@@ -166,6 +170,19 @@ namespace Blockiverse.Networking
             }
             Authorize(clientId);
             return true;
+        }
+
+        // Called after AdmitPlayer. A shared join secret or a ban check alone
+        // does not enroll a player for world-persistent starter items.
+        internal string StarterPrincipal(ulong clientId, string guid)
+        {
+            if (!IsClientAuthorized(clientId)) return null;
+            if (TryGetMetaUserId(clientId, out ulong verified) && verified != 0)
+                return $"meta:{verified}";
+            if (serverRequiresIdentity || !guidEnrollment ||
+                !Guid.TryParseExact(guid, "N", out var player) || player == Guid.Empty ||
+                !playerAccessCheck(guid)) return null;
+            return $"enrolled:{player:N}";
         }
 
         /// <summary>Verified Meta user id for an authorized client, when identity is required.</summary>
