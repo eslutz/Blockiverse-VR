@@ -25,6 +25,8 @@ namespace Blockiverse.UI
             "bv-needs",
             "bv-story",
         };
+        // Texture packs show their own name, not a localized canonical ID.
+        static readonly int TextureSelector = Array.IndexOf(SelectorElementPrefixes, "bv-texture-set");
 
         static readonly Action<NewWorldConfig, bool>[] CycleActions =
         {
@@ -323,7 +325,7 @@ namespace Blockiverse.UI
 
             Label label = valueLabels[selectorIndex];
             if (label != null)
-                label.text = selectorIndex == 3 ? config.TextureName :
+                label.text = selectorIndex == TextureSelector ? config.TextureName :
                     UiText.Get(CanonicalValueKeyPrefix + ValueGetters[selectorIndex](config));
         }
 

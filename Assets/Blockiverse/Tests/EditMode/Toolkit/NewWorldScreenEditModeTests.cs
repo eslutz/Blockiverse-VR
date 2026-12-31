@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using Blockiverse.Core;
 using Blockiverse.UI;
 using Blockiverse.Voxel;
@@ -161,6 +162,58 @@ namespace Blockiverse.Tests.EditMode
             controller.CycleSelector(3, forward: true);
             Assert.That(controller.Config.TextureSet, Is.EqualTo("enhanced"));
             Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Enhanced"));
+        }
+
+        [Test]
+        public void AnInstalledTexturePackShowsItsOwnNameOnlyOnTheTextureRow()
+        {
+            string packs = Path.Combine(Path.GetTempPath(), "blockiverse-new-world-packs-" + System.Guid.NewGuid().ToString("N"));
+            string pack = Path.Combine(packs, "mossy_stones");
+            Directory.CreateDirectory(pack);
+            File.WriteAllText(Path.Combine(pack, BlockiverseTexturePackLibrary.ManifestFileName),
+                "{\"formatVersion\":1,\"packId\":\"mossy_stones\",\"displayName\":\"Mossy Stones\",\"tilePixels\":32}");
+            BlockiverseTexturePackLibrary.SetPackRootForTesting(packs);
+            try
+            {
+                var controller = CreateAttachedController(out VisualElement root);
+                controller.ResetForNewWorld();
+                for (int i = 0; i < 16 && !BlockiverseTextureSelection.IsPackToken(controller.Config.TextureSet); i++)
+                    controller.CycleSelector(3, forward: true);
+                Assert.That(BlockiverseTextureSelection.IsPackToken(controller.Config.TextureSet), Is.True, "Setup: the pack is not listed.");
+                Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Mossy Stones"));
+                Assert.That(root.Q<Label>("bv-story-value").text, Is.EqualTo(UiText.Get("ui.value.canonical.on")));
+            }
+            finally
+            {
+                BlockiverseTexturePackLibrary.ResetPackRootForTesting();
+                Directory.Delete(packs, recursive: true);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void BiomeAndTimeSelectorsReachEveryOptionOnceBeforeWrapping(bool forward)
+        {
+            var controller = CreateAttachedController(out _);
+            controller.ResetForNewWorld();
+            var biomes = (StartingBiome[])System.Enum.GetValues(typeof(StartingBiome));
+            var times = (StartingTime[])System.Enum.GetValues(typeof(StartingTime));
+            var seenBiomes = new HashSet<StartingBiome>();
+            var seenTimes = new HashSet<StartingTime>();
+            for (int i = 0; i < biomes.Length; i++)
+            {
+                seenBiomes.Add(controller.Config.Biome);
+                controller.CycleSelector(4, forward);
+            }
+            for (int i = 0; i < times.Length; i++)
+            {
+                seenTimes.Add(controller.Config.Time);
+                controller.CycleSelector(5, forward);
+            }
+            Assert.That(seenBiomes, Is.EquivalentTo(biomes));
+            Assert.That(seenTimes, Is.EquivalentTo(times));
+            Assert.That(controller.Config.Biome, Is.EqualTo(biomes[0]));
+            Assert.That(controller.Config.Time, Is.EqualTo(times[0]));
         }
 
         [Test]

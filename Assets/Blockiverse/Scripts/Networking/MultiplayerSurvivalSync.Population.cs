@@ -98,10 +98,10 @@ namespace Blockiverse.Networking
             population.IsConnected = IsProfileConnected;
             population.Damage += OnHostEncounterDamage;
             population.ProfileChanged += OnHostJournalChanged;
-            // Every one of the 128 profiles belongs to someone connected right now, so this player
-            // gets no journal until someone leaves. Rare enough to be worth a line in the host log.
+            // Every one of the 128 profiles is connected or holds an Everlight, so this player
+            // gets no journal until another player leaves. Rare enough to be worth a line in the host log.
             population.ProfileRefused += key => Core.BlockiverseLog.Warning(Core.BlockiverseLogCategory.Networking,
-                $"Resident profiles are full ({NpcSimulation.MaxProfiles}, all connected); {key} has no journal until a player leaves.");
+                $"Resident profiles are full ({NpcSimulation.MaxProfiles}, all connected or holding an Everlight); {key} has no journal until another player leaves.");
             population.Drop += OnHostEncounterDrop;
             population.SharedEverlightExists = SharedEverlightExists;
             population.RestoreKiln = RestoreKiln;

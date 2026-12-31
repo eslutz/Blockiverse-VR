@@ -248,7 +248,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void MissingRevisionRebuildsTheOriginalSeedAndUnknownRevisionDoesNotOpen()
+        public void MissingRevisionNeedsAFreshWorldAndUnknownRevisionDoesNotOpen()
         {
             var root = Path.Combine(Path.GetTempPath(), $"blockiverse-revision-{Guid.NewGuid():N}");
             var path = Path.Combine(root, "old.vxlworld");
@@ -265,10 +265,8 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(missing, Does.Not.Contain("TerrainRevision"));
                 File.WriteAllText(manifest, missing);
                 var legacy = service.Load(path);
-                Assert.That(legacy.Success, Is.True, legacy.Error);
-                var restored = WorldSaveGeneration.Regenerate(legacy.Data);
-                Assert.That(restored.GenerationPreset, Is.EqualTo(CreativeWorldGenerationPreset.SurvivalLite));
-                AssertIdenticalBlocks(original, restored.World);
+                Assert.That(legacy.Error, Is.EqualTo(WorldSaveService.IncompatibleMap));
+                Assert.That(File.ReadAllText(manifest), Is.EqualTo(missing));
 
                 var unknown = UnityEngine.JsonUtility.FromJson<VxlwManifest>(json);
                 unknown.TerrainRevision = (TerrainRevision)129;

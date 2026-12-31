@@ -160,11 +160,25 @@ namespace Blockiverse.UI
                 }
                 return;
             }
-            if (pointer < 0 || editing == Edit.Equip) return;
+            if (pointer < 0) return;
             if (!CurrentPress(out bool held)) { CancelGesture(); return; }
-            if (held) FollowPointer();
+            if (held)
+            {
+                if (editing != Edit.Equip) FollowPointer();
+            }
             else if (releasedFrame < 0) releasedFrame = Time.frameCount;
-            else if (Time.frameCount > releasedFrame) CancelGesture(); // no PointerUp arrived
+            else if (Time.frameCount > releasedFrame) LoseRelease(); // no PointerUp arrived
+        }
+
+        // Equip stays open for the other hand, so drop only the lost press. The slot
+        // may still hold Toolkit's capture and would swallow the next press.
+        void LoseRelease()
+        {
+            if (editing != Edit.Equip) { CancelGesture(); return; }
+            int id = pointer;
+            ignoredClicks |= 1u << id;
+            ClearPress();
+            Root.panel?.ReleasePointer(id);
         }
 
         void FollowPointer()

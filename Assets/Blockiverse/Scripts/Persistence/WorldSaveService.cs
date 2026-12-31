@@ -2165,8 +2165,11 @@ namespace Blockiverse.Persistence
             !WorldCreationOptions.TryDecode(manifest.CreationRules, out _) ||
             (manifest.Population != "active" && manifest.Population != "empty") ||
             !WorldPresetIds.Supports(manifest.WorldPreset, string.IsNullOrEmpty(manifest.GameMode) ? "survival" : manifest.GameMode) ||
+            // Regions hold only edits, and the current generation rules no longer
+            // reproduce the terrain that revisions 0 and 1 were edited against.
             (WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder &&
-             (manifest.FrontierLimit != WorldBounds.FrontierLimit || manifest.PathLayoutVersion != CurrentPathLayout)) ||
+             (manifest.TerrainRevision != TerrainRevision.GradedSettlements ||
+              manifest.FrontierLimit != WorldBounds.FrontierLimit || manifest.PathLayoutVersion != CurrentPathLayout)) ||
             (manifest.Population == "active" && manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint);
 
         // Existing worlds have no random scope. Use the stable creation instant

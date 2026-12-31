@@ -170,8 +170,8 @@ namespace Blockiverse.Npc
         public const int MaxProfiles = 128;
         bool profileCapReported;
 
-        // Raised once when a new player cannot get a profile because every one of
-        // the MaxProfiles records belongs to a connected player. The argument is
+        // Raised once when a new player cannot get a profile because every one of the
+        // MaxProfiles records is connected or holds an Everlight. The argument is
         // the refused key. The simulation is engine-free, so the host logs it.
         // It is raised again only after a slot has been freed in between.
         public event Action<string> ProfileRefused;
@@ -202,14 +202,14 @@ namespace Blockiverse.Npc
         }
 
         // At the cap, drop the profile seen least recently among players who are
-        // neither observed nor connected. Ties go to the ordinally smallest key,
+        // neither observed nor connected and hold no Everlight. Ties go to the ordinally smallest key,
         // so the choice never depends on dictionary order.
         bool EvictStaleProfile()
         {
             NpcProfile oldest = null;
             foreach (var p in profiles.Values)
             {
-                if (p.award != StoryAward.None || FindPlayer(p.key, out _) || IsConnected?.Invoke(p.key) == true) continue;
+                if (HoldsEverlight(p) || FindPlayer(p.key, out _) || IsConnected?.Invoke(p.key) == true) continue;
                 if (oldest == null || p.lastSeenTick < oldest.lastSeenTick ||
                     p.lastSeenTick == oldest.lastSeenTick && string.CompareOrdinal(p.key, oldest.key) < 0)
                     oldest = p;
@@ -224,7 +224,7 @@ namespace Blockiverse.Npc
         // growing with no planter on record.
         public bool Forget(string key)
         {
-            if (key == null || !profiles.TryGetValue(key, out var profile) || profile.award != StoryAward.None) return false;
+            if (key == null || !profiles.TryGetValue(key, out var profile) || HoldsEverlight(profile)) return false;
             CancelVisit(profile);
             if (visitor == key) visitor = null;
             profiles.Remove(key);

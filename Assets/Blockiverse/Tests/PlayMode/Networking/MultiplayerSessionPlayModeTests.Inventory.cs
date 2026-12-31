@@ -726,6 +726,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             string path = CreateTempSavePath();
             saves.Save(new WorldSaveRequest(path, "Ground support", hostWorld)
             {
+                GameMode = "creative",
+                WorldPreset = Blockiverse.Core.WorldPresetIds.FlatBuilder,
                 Extras = new WorldSaveExtras { GroundItems = server.ExportGroundItems() }
             });
             var loaded = saves.Load(path);

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
@@ -379,6 +380,71 @@ namespace Blockiverse.Tests.PlayMode
             yield return Until(() => rig.CanPoint(Role.Right) && rig.CanUseHand(Role.Left), () => "rearmed after release");
             Assert.That(rig.CanPoint(Role.Left), Is.False);
             Assert.That(Hands(), Is.EqualTo((0, 3)));
+            yield return PointAndClick(right, bag, "bv-close");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator PackEquipRecoversWhenAReleaseNeverArrives() =>
+            WithTrackedHands(false, Role.Right, true, LostEquipRelease, platform: true);
+
+        IEnumerator LostEquipRelease(CardVisit right, XRController other)
+        {
+            var left = OtherHand(right, other);
+            var bag = Find<InventoryScreenController>();
+            var supplies = new Inventory(ItemRegistry.Default);
+            for (int i = 0; i < 4; ++i) supplies.SetSlot(i, new ItemStack(ItemId.WorkPlank, i + 1));
+            supplies.Equip(true, 0);
+            supplies.Equip(false, 1);
+            right.Sync.RestoreLocalInventory(supplies, 1);
+            right.Menu.OpenInventoryScreen();
+            yield return Until(() => bag.AcceptsInput, () => "Pack ready");
+            (int, int) Hands() => (right.Sync.HandSlot(true), right.Sync.HandSlot(false));
+            IEnumerator Tap(string target)
+            {
+                yield return PointAt(right, bag, bag.Root.Q(target), dualEquip: true);
+                Press(right.Trigger);
+                yield return null;
+                yield return null;
+                Release(right.Trigger);
+                for (int i = 0; i < 4; ++i) yield return null;
+            }
+            yield return PointAndClick(right, bag, "bv-equip");
+            var choices = bag.Root.Q("bv-hand-choices");
+            Assert.That(choices.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            // Equip draws both pointers. Keep the spare on the panel, away from every target.
+            yield return PointAt(left, bag, bag.Root.Q("bv-slot-1"), dualEquip: true);
+
+            // Lose the release for the screen and for Toolkit's own button, which keeps
+            // its capture. The physical trigger still reads as released. The panel saw the
+            // event, so also drop the click it derives. A truly lost release has none.
+            // A captured slot gets both without the tree seeing them, so filter there and rebind behind.
+            var slot = bag.Root.Q<Button>("bv-slot-3");
+            var tree = bag.Root.panel.visualTree;
+            int lost = 0;
+            EventCallback<PointerUpEvent> lose = e => { lost++; e.StopImmediatePropagation(); };
+            EventCallback<ClickEvent> drop = e => e.StopImmediatePropagation();
+            void Call(string method) => typeof(InventoryScreenController)
+                .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(bag, null);
+            Call("UnbindDirectInput");
+            slot.RegisterCallback(lose, TrickleDown.TrickleDown);
+            tree.RegisterCallback(lose, TrickleDown.TrickleDown);
+            slot.RegisterCallback(drop, TrickleDown.TrickleDown);
+            Call("BindDirectInput");
+            try { yield return Tap("bv-slot-3"); }
+            finally
+            {
+                slot.UnregisterCallback(lose, TrickleDown.TrickleDown);
+                tree.UnregisterCallback(lose, TrickleDown.TrickleDown);
+                slot.UnregisterCallback(drop, TrickleDown.TrickleDown);
+            }
+            Assert.That(lost, Is.EqualTo(1), "Setup: the panel must see one release that goes no further.");
+            Assert.That(Hands(), Is.EqualTo((0, 1)), "A lost release must not choose a slot.");
+            Assert.That(choices.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), "Equip stays open.");
+
+            yield return Tap("bv-slot-4");
+            Assert.That(Hands(), Is.EqualTo((0, 3)), "The next press must reach its own slot.");
+            yield return Tap("bv-confirm-transfer");
+            Assert.That(choices.resolvedStyle.display, Is.EqualTo(DisplayStyle.None), "Done must still work.");
             yield return PointAndClick(right, bag, "bv-close");
         }
 

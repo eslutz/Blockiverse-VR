@@ -14,11 +14,16 @@ namespace Blockiverse.Npc
         // from a single player's bag, or from a frontier column being unloaded.
         public Func<bool> SharedEverlightExists { get; set; }
 
+        // Dropping this record would orphan the lantern or let it be issued twice. The
+        // consolation Lumen Lantern has no custody to track, so its owner can be evicted.
+        static bool HoldsEverlight(NpcProfile profile) =>
+            profile.award is StoryAward.Everlight or StoryAward.Issued or StoryAward.Mounted;
+
         NpcProfile Entitlement(string key)
         {
             if (EverlightPerPlayer) return ExistingProfile(key);
             foreach (var other in profiles.Values)
-                if (other.award is StoryAward.Everlight or StoryAward.Issued or StoryAward.Mounted)
+                if (HoldsEverlight(other))
                     return other;
             return null;
         }

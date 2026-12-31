@@ -48,7 +48,7 @@ The engine defines one supported schema version, `CurrentSchemaVersion` (current
 
 Alpha 56 supersedes the earlier schema 1 freeze. Start a fresh world with schema 2. Reject older saves without modifying or migrating them. All clients and the host must use matching builds with approval protocol 16.
 
-A matching schema number alone does not establish compatibility. Keep the population, terrain and registry checks. When hybrid water ships, also verify the freshwater rules and encoding before loading.
+A matching schema number alone does not establish compatibility. Keep the population, terrain and registry checks. A Survival Terrain save needs terrain revision 2. Its regions hold only edits, and the current generator no longer reproduces the ground that revisions 0 and 1 were edited against. List such a save as incompatible and leave it untouched. Flat Builder worlds stay at revision 0. When hybrid water ships, also verify the freshwater rules and encoding before loading.
 
 ### 2.1 Single-schema load policy
 
@@ -232,7 +232,7 @@ type SaveManifest = {
   gameMode: "survival" | "creative";
   worldSeed: string;
   worldPreset: "survival_terrain" | "flat_builder";
-  terrainRevision?: 0 | 1 | 2;     // 2 for newly generated Survival terrain
+  terrainRevision?: 0 | 1 | 2;     // Survival terrain requires 2; Flat Builder uses 0
   population: "empty" | "active";  // required in this build
   environmentPreset: "normal" | "clear_builder" | "storm_test" | "winter_test";
   textureSet: string;               // texture TOKEN -- see 5.1. Local only, never on the wire.

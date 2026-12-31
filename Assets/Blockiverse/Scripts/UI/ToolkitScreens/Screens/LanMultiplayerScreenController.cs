@@ -125,14 +125,14 @@ namespace Blockiverse.UI
         WorldCreationOptions creation;
         void CycleBiome()
         {
-            creation = new WorldCreationOptions((StartingBiome)(((int)creation.Biome + 1) % 8), creation.Time,
+            creation = new WorldCreationOptions(WorldCreationOptions.Next(creation.Biome), creation.Time,
                 needsToggle.value, storyToggle.value);
             RememberCreationOptions();
             RefreshCreationLabels();
         }
         void CycleTime()
         {
-            creation = new WorldCreationOptions(creation.Biome, (StartingTime)(((int)creation.Time + 1) % 5),
+            creation = new WorldCreationOptions(creation.Biome, WorldCreationOptions.Next(creation.Time),
                 needsToggle.value, storyToggle.value);
             RememberCreationOptions();
             RefreshCreationLabels();

@@ -25,6 +25,13 @@ namespace Blockiverse.Voxel
             disableStory = !storyEnabled;
         }
 
+        // One wrapping order for every menu. Keep the last members in step with the constructor.
+        public static StartingBiome Next(StartingBiome biome, bool forward = true) =>
+            (StartingBiome)Step((int)biome, (int)StartingBiome.Highlands + 1, forward);
+        public static StartingTime Next(StartingTime time, bool forward = true) =>
+            (StartingTime)Step((int)time, (int)StartingTime.Sunrise + 1, forward);
+        static int Step(int index, int count, bool forward) => (index + (forward ? 1 : count - 1)) % count;
+
         // Solar phase zero is 06:00. Convert displayed minutes, never elapsed simulation ticks.
         public float InitialPhase => Time switch
         {

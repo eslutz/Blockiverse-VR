@@ -16,7 +16,8 @@ namespace Blockiverse.Tests.EditMode
     {
         const int Seed = 6401;
 
-        static VoxelWorld CoreWorld() => new VoxelWorld(new WorldBounds(64, 128, 64), 16, Seed);
+        static VoxelWorld CoreWorld() => new VoxelWorld(new WorldBounds(64, 128, 64), 16, Seed,
+            TerrainRevision.GradedSettlements);
 
         // Exercise the production generator, but choose the exact frame when
         // the worker starts, including late jobs from a world just retired.

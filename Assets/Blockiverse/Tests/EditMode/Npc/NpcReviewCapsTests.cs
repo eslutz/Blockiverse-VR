@@ -217,6 +217,32 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ATableOfFinishersEvictsLumenOwnersButNeverTheEverlightHolder()
+        {
+            var save = FullSave();
+            foreach (var p in save.players)
+            {
+                p.accepted = p.objectives = p.completed = NpcProfile.StoryMask;
+                p.award = p.key == Key(1) ? StoryAward.LumenClaimed : StoryAward.Lumen;
+            }
+            save.players[0].award = StoryAward.Issued;
+            Assert.That(save.TryValidate(world.Bounds, out var why), Is.True, why);
+            var sim = new NpcSimulation(world, BlockRegistry.Default, sites, new BlockPosition(2, 1, 2), new Dark(), save)
+            {
+                IsConnected = key => key == "newcomer"
+            };
+
+            Assert.That(sim.Profile("newcomer"), Is.Not.Null, "Finishing the story must not lock the table for good.");
+            Assert.That(sim.ExistingProfile(Key(1)), Is.Null, "A claimed Lumen Lantern needs no record.");
+            Assert.That(sim.Profile("another"), Is.Not.Null);
+            Assert.That(sim.ExistingProfile(Key(2)), Is.Null, "An unclaimed Lumen Lantern cannot pin the table.");
+            Assert.That(sim.ExistingProfile(PetOwner)?.award, Is.EqualTo(StoryAward.Issued),
+                "The oldest record holds the only Everlight.");
+            Assert.That(sim.Forget(PetOwner), Is.False);
+            Assert.That(sim.Save().TryValidate(world.Bounds, out why), Is.True, why);
+        }
+
+        [Test]
         public void AnOlderSaveWithoutLastSeenTicksStillLoads()
         {
             var save = FullSave();

@@ -61,8 +61,8 @@ namespace Blockiverse.UI
         public WorldCreationOptions Options => new(WorldPreset == WorldPresetIds.FlatBuilder ? StartingBiome.Automatic : Biome,
             Time, IsCreativeMode || HungerAndThirstEnabled, IsCreativeMode || StoryEnabled);
 
-        public void CycleBiome(bool forward = true) => Biome = (StartingBiome)Step((int)Biome, 8, forward);
-        public void CycleTime(bool forward = true) => Time = (StartingTime)Step((int)Time, 5, forward);
+        public void CycleBiome(bool forward = true) => Biome = WorldCreationOptions.Next(Biome, forward);
+        public void CycleTime(bool forward = true) => Time = WorldCreationOptions.Next(Time, forward);
         public void ToggleNeeds() => HungerAndThirstEnabled = !HungerAndThirstEnabled;
         public void ToggleStory() => StoryEnabled = !StoryEnabled;
 
