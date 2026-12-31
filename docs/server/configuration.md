@@ -78,8 +78,8 @@ manifest on subsequent starts. All guests use the host's settings.
 | `world.story` | `true` | Controls named characters and quests together. Town services continue with story disabled. |
 
 Changing `world.preset` or `world.seed` leaves an existing world intact. New Survival Terrain
-worlds have a 384 × 384 core. Alpha 56 uses save schema 2, Survival path layout 2
-and multiplayer protocol 16. Older worlds need a fresh slot and clients must match
+worlds have a 384 × 384 core. Alpha 56 uses save schema 2 and Survival path
+layout 2. Older worlds need a fresh slot and clients must match
 the server build. Stop the server, keep the original
 directory and point `world.dir` at a new location. For a container, mount a fresh volume
 at `/data`. The old world stays available for use with its original server build.

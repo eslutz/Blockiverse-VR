@@ -6,7 +6,7 @@
 **Engine/runtime target:** Unity 6, C#, URP, OpenXR, Meta XR SDK, Netcode for GameObjects, Unity Transport
 **Primary multiplayer scope:** Local LAN co-op and self-hosted dedicated servers; paid hosted worlds later
 
-> **Addendum L · Proposed hybrid freshwater amendment.** The current wire sizes and protocol 16 describe the baseline. Hybrid water requires coordinated changes to admission, world snapshots, simulation and inventories. Use the same water rules for solo authority, LAN hosts and private dedicated servers.
+> **Addendum L · Proposed hybrid freshwater amendment.** The current wire sizes and approval handshake describe the baseline. Hybrid water requires coordinated changes to admission, world snapshots, simulation and inventories. Use the same water rules for solo authority, LAN hosts and private dedicated servers.
 
 > **Amendment 2026-08-21 — dedicated server mode.** This ruleset originally described two session
 > modes (host and client) on a LAN. It now also covers a **self-hosted dedicated server**: a headless
@@ -376,7 +376,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 16. Hosts validate packed world creation options before applying a snapshot. Version 14 added surfaced paths and the new settlement layout. Version 13 added stair facing. Version 12 added two independent belt references, inventory revisions and confirmed seat exits. Retain body height, stateful edits and simulation markers. Reject peers with any other protocol before joining. New worlds require save schema 2. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` stays at 1 until the first official release. Wire changes before then do not raise it, so build every peer from the same commit. Start counting at release. Hosts validate packed world creation options before applying a snapshot. Retain surfaced paths, stair facing, two independent belt references, inventory revisions, confirmed seat exits, body height, stateful edits and simulation markers. Reject peers with any other protocol before joining. New worlds require save schema 2. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
 | `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
@@ -481,7 +481,7 @@ Only the accepted generation sets the guest's mode, so a cancelled or stale gene
 cannot change permissions. Reject unsupported modes and headers of the wrong length.
 The host captures the effective tick, normalized day phase, scale (zero freezes), weather, time in weather, weather random
 generator state and simulation marker count with the same block sequence. The save
-format is schema 2. In protocol 16 a packed 32-bit world options word follows the marker count and precedes the environment. Reject invalid values before changing local state. The protocol 12 environment payload occupies 44 bytes.
+format is schema 2. A packed 32-bit world options word follows the marker count and precedes the environment. Reject invalid values before changing local state. The environment payload occupies 44 bytes.
 It adds a 32-bit calendar (0 legacy, 1 dawn), a double-precision fractional tick in
 `[0, 1)` and a 32-bit difficulty (0 normal, 1 easy, 2 hard). Reject unknown values.
 Host clock edits send these fields on the next update. Loading a world restores
@@ -586,7 +586,7 @@ and never waits for this step.
 }
 ```
 
-The transport supplies the sender client ID. Protocol 12 includes two signed 32-bit state
+The transport supplies the sender client ID. The message includes two signed 32-bit state
 fields. Ordinary placement uses `expectedState = -1` and the host derives the resulting
 placement state. History replay requires both the expected ID and matching state. The
 host validates the proposed replacement and its occupancy.
@@ -785,7 +785,7 @@ arrives. Speculative predicted edits are deferred — see §7.5.
 
 ## 9. Survival command protocol
 
-For protocol 13, append one signed 32-bit placement state to the `PlaceBlock`
+Append one signed 32-bit placement state to the `PlaceBlock`
 request after the crouch flag. Bits 1 and 2 hold the number of clockwise
 quarter turns uphill from +Z. Wooden and cutstone stairs accept 0, 2, 4 or 6.
 Every other item requires zero. The host checks the held slot before applying
@@ -793,7 +793,7 @@ the edit and owns leaf persistence and flare fuel. Creative uses the existing
 expected and requested state fields. A new save keeps stair state in the
 schema 2 per-cell state array. There is no conversion of old stair layouts.
 
-Protocol 14 uses a separate `SurfacePath` request. Validate the selected
+Path surfacing uses a separate `SurfacePath` request. Validate the selected
 stack and inventory revision, target, reach, surface exposure and expected
 block state before committing the inventory transaction. Bits 3 and 4 of
 eligible ground cells store dirt, gravel or stone. Bit 5 records explicit
@@ -965,7 +965,7 @@ Pickups name a ground item, not a slot. If the bag changed while the request was
 flight, the host still adds the item and keeps its committed hands. Moves, drops,
 storage transfers and consumables that refer to an older bag are refused.
 
-Protocol 12 includes the observed inventory revision, selection generation and
+Include the observed inventory revision, selection generation and
 both Belt slot references on pickups, automatic collection, slot moves, drops,
 placed and shared storage transfers, consumable use and bucket actions. This lets the host validate the selection even if the
 avatar update arrives later in the same frame. Only successful actions commit the

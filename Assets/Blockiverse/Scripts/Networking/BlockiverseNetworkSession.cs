@@ -19,8 +19,9 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Protocol 15 adds light IDs, refueling and empty-lantern hand flags.
-        public const int ApprovalPayloadProtocolVersion = 16;
+        // Stays at 1 until the first official release. Before then every peer uses the same
+        // build, and the game version, save schema and registry checks refuse the others.
+        public const int ApprovalPayloadProtocolVersion = 1;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";

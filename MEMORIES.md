@@ -4,7 +4,7 @@ Updated 2026-12-31 UTC. Keep durable decisions here and detailed checks in [test
 
 ## Quest interaction and Alpha 56 walkthrough
 
-The [December 30 remediation](docs/testing/alpha56-remediation.md) requires fresh worlds (schema 2 and approval protocol 16). Use the candidate register for pending gates. The older device receipts below cover earlier binaries only.
+The [December 30 remediation](docs/testing/alpha56-remediation.md) requires fresh worlds (schema 2). The approval protocol stays at 1 until the first official release, so build every peer from the same commit. Use the candidate register for pending gates. The older device receipts below cover earlier binaries only.
 
 The combined fireplace and Grove candidate `40a0f9d5` passed 3,416 EditMode and 565 PlayMode tests. Preserve the full-block brick joint where hoods meet the stack. Standard Lanterns light interiors independently of cooking. Keep the Grove plant material on the same distance fade as the terrain. Repack edited OBJs with `python3 -B scripts/art/flora/build.py --pack` and verify with `--check` before building.
 
@@ -51,10 +51,9 @@ charge underwater. Keep the Keeper Lumen installations fixed. Creative has
 unlimited Everlights independent of the story reward.
 
 The [walkthrough register](docs/alpha56-walkthrough.md) starts at Alpha 56
-(`554f11a3`, protocol 11). Protocol 12 introduced two distinct,
-authority-validated belt references. Protocol 13 introduced directional stairs.
-Protocol 14 added surfaced paths and connected settlements. Protocol 15 carries
-lantern fuel and the story reward state. Use a fresh
+(`554f11a3`). Later candidates added two distinct, authority-validated belt
+references, directional stairs, surfaced paths, connected settlements, lantern
+fuel and the story reward state. Use a fresh
 world and keep incompatible worlds untouched. See the [final walkthrough register](docs/testing/walkthrough-final.md)
 for Grove, wildlife, sound and controls. A glance reveals a wrist button. Only
 selection opens the anchored menu. The stick shortcut remains. The [December
@@ -145,7 +144,7 @@ for defects found before the gate. Physical acceptance stays open for all ranks.
 Reserve one integration PR for all priorities. Obtain final approval of the
 reviewed changes before merging or publishing.
 
-Protocol 12 also carries inventory revisions, rest decisions, terrain and
+The wire also carries inventory revisions, rest decisions, terrain and
 calendar identity. Preserve compatible older terrain and linear-clock
 worlds on their original bases. Fresh Survival uses the new jambs and
 headers, a 20-minute day and 12-minute night. Keep recipe pins private
@@ -180,7 +179,7 @@ and sends private journal progress. Darkness enables encounters. Bright light fo
 Clara and Della are partners. Kate is a warrior with no rank. See the [guide](docs/living-settlements/README.md)
 and [validation notes](docs/testing/living-settlements.md). Physical Quest checks remain open.
 
-Protocol 12 retains a private 64-bit discovery mask, 16-bit story masks and host-owned
+The journal retains a private 64-bit discovery mask, 16-bit story masks and host-owned
 social state. Use catalog families, profile indices and personal story ownership.
 Ten residents have 45 permanent bonds. Each perspective uses a reviewed local
 recording shared by Connections and the optional relay. Romance requires current entitled adult solo
@@ -190,7 +189,7 @@ Keep the in-game data, both printable guides and the review site in step.
 
 The [workday](docs/testing/resident-workday.md) begins at Wickkeeper Lodge.
 Use a fresh schema 2 Survival world with seed 6401 and the 384-block core.
-Clients and servers need matching builds with protocol 16. Use host voxel routing for residents.
+Clients and servers need matching builds. Use host voxel routing for residents.
 
 Ordinary Alpha uses recorded conversations. No microphone, learned notes or
 enrollment. The [recording workflow](scripts/npc_dialogue/README.md) tracks

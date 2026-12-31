@@ -1,7 +1,7 @@
-# Player capabilities for protocol 16
+# Player capabilities
 
 This table describes the Alpha 56 remediation candidate. It requires
-matching protocol 16 builds and fresh worlds using save schema 2. Update every participant together. Release and
+matching builds and fresh worlds using save schema 2. Update every participant together. Release and
 device acceptance require independent evidence from the candidate's own build.
 
 ## World authority

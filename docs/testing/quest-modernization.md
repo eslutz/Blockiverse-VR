@@ -488,7 +488,7 @@ the floor. Report unexpected offset changes in metres.
 **BV-03.** The shared `PlayerCapsule` tests each unit cell against a
 vertical segment with a 0.3 m radius. A tangent support face is legal.
 The host protects the last accepted body while the player is connected.
-Protocol 12 sends body height with the owner pose. A crouch request cannot
+The client sends body height with the owner pose. A crouch request cannot
 clear space while the accepted pose still has its head there.
 
 Run `CapsuleProtectsPartialCellsWithoutBlockingClearCornersOrSupportingFloor`
@@ -924,7 +924,7 @@ specific boundaries exercised in this checkout.
   store access lock. Revisit that product decision against the
   [recommended ownership check](https://developers.meta.com/vr/resources/vrc-quest-security-1/)
   before distribution.
-- Use matching protocol 16 builds for the client and server. The host checks
+- Use the same build for the client and server. The host checks
   admission, reach, slots, stacks, operation limits and world state. The save
   reader bounds input before restoring it. Reconnect files use derived keys
   and migrate legacy identities. Treat old saves and bookmarks as private.

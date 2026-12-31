@@ -48,7 +48,7 @@ for the paired shadow check.
 | N20 | Holding up either wrist only reveals a button. The opposite controller selects it. A first press from an inactive controller changes focus. A second press opens the anchored menu. The stick shortcut still works with one controller. | Button placement, intentional activation and stereo comfort. |
 
 The earlier review used protocol 14. For the current candidate, start a fresh
-schema 2 world and use matching protocol 16 builds. Keep old saves untouched.
+schema 2 world and use matching builds. Keep old saves untouched.
 Creative permutations stay automated. Combat, death, respawn,
 threatened sleep and directional threat audio remain a separate walkthrough.
 

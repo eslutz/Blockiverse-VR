@@ -1,6 +1,6 @@
 # Voxel Unified Save and Versioning Schema
 
-The Alpha 56 remediation candidate uses schema 2 and protocol 16. Create a fresh world. Preserve incompatible slots untouched. There is no conversion of the removed stake lamp. Persist the world options, first-join starter grants, berry growth progress and pending resident door closures across reloads.
+The Alpha 56 remediation candidate uses schema 2. Create a fresh world. Preserve incompatible slots untouched. There is no conversion of the removed stake lamp. Persist the world options, first-join starter grants, berry growth progress and pending resident door closures across reloads.
 
 Version: 2.0
 
@@ -46,7 +46,7 @@ The engine defines one supported schema version, `CurrentSchemaVersion` (current
 
 ### 2.0 Alpha 56 compatibility
 
-Alpha 56 supersedes the earlier schema 1 freeze. Start a fresh world with schema 2. Reject older saves without modifying or migrating them. All clients and the host must use matching builds with approval protocol 16.
+Alpha 56 supersedes the earlier schema 1 freeze. Start a fresh world with schema 2. Reject older saves without modifying or migrating them. All clients and the host must use the same build.
 
 A matching schema number alone does not establish compatibility. Keep the population, terrain and registry checks. A Survival Terrain save needs terrain revision 2. Its regions hold only edits, and the current generator no longer reproduces the ground that revisions 0 and 1 were edited against. List such a save as incompatible and leave it untouched. Flat Builder worlds stay at revision 0. When hybrid water ships, also verify the freshwater rules and encoding before loading.
 

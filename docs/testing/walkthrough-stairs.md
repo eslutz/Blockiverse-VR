@@ -40,7 +40,7 @@ fresh generation. Leave player edits intact on reload.
   harvest, replay conflicts, clipboard, worker snapshots, internal face
   removal and a new save with a missing middle stair. Retain the same
   block and facing after reconnecting a guest. Use a fresh schema 2 world
-  and matching protocol 16 builds on the host and guest.
+  and matching builds on the host and guest.
 - On a separately approved device pass, compare the same room and route
   with the same lighting and resolution settings. Record mesh size,
   collision preparation, NPC time, delivered frames and repeated frames.

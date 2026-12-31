@@ -3,7 +3,7 @@
 Version: 1.0
 Companion documents: `voxel_survival_ruleset.md`, `voxel_survival_menus.md`, `voxel_save_versioning_schema.md`, `voxel_multiplayer_networking_ruleset.md`, and `voxel_audio_vfx_ruleset.md`
 
-The [protocol 16 capability table](../architecture/player-capabilities.md)
+The [player capability table](../architecture/player-capabilities.md)
 and sections 0, 2 and 17–20 identify supported Quest behavior. Other design
 examples describe possible extensions. They grant no additional permissions.
 Creative and Survival share world, content and feedback registries.
