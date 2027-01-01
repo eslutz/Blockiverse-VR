@@ -17,6 +17,7 @@ Read the [architecture plan](architecture-plan.md) first. Decisions record ratio
 - [K private server voice](addenda/K-private-server-voice.md)
 - [L hybrid water](addenda/L-hybrid-water.md)
 - [M electricity automation](addenda/M-electricity-automation.md)
+- [N structure templates and terrain-adaptive settlement generation](addenda/N-structure-templates.md)
 
 ## Decisions
 

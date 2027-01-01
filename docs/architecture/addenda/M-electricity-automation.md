@@ -1,6 +1,6 @@
 # Blockiverse architecture plan — Addendum M
 
-**Electricity and automation · Steam generation and area distribution** · December 30, 2026
+**Electricity and automation · Steam generation and area distribution** · Revised January 1, 2027
 
 Design direction for the first electrical system. This addendum extends Sections 4, 6 and 7 of the [architecture plan](../architecture-plan.md). It uses the freshwater rules in [Addendum L](L-hybrid-water.md), the solo progression in J, the interaction and performance requirements in G and H, and the recovery and compatibility rules in B and C.
 
@@ -122,3 +122,11 @@ Record refill trips, unattended runtime, coverage errors and the time a new play
 ## Canonical integration
 
 The dedicated [electricity and automation ruleset](../../game-design/rulesets/voxel_electricity_automation_ruleset.md) defines the shared rules. Campfires consume no fuel; water is the recurring steam-generation resource. The provisional values above remain playtest parameters. Creative copies preserve configuration, not stored resources or external links. Reconcile the companion documents before implementation.
+
+## Electrical fittings in a building design · Addendum N
+
+A [structure template](N-structure-templates.md) can reserve wall mounts, fixture positions, terminals and complete internal wire routes. Rotate the attachments and endpoints together. Validate backing, access, wire continuity and boiler clearance after grading. Assign fresh identities on a manual placement. Rebuild connectivity and coverage from the final world. Moving a wall or changing the lot boundary never extends power.
+
+A copied boiler starts empty and a Campfire consumes no fuel. Never copy stored water, live output, elapsed consumption, ownership or a link to an external circuit. Preserve committed device state when restoring an existing world. Mandatory settlement lighting and quests remain usable without steam power. Electrical fittings can be introduced after the basic building pilot.
+
+Place two copies of a workshop. Connect and fill just one. Check that no copied link spans the two workshops, that any shared coverage comes only from real distribution blocks and that undo removes the new installation without changing the original.

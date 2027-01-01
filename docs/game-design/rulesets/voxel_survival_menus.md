@@ -707,6 +707,17 @@ Show the intended target, bounds or refusal before an edit. Menu cancels an arme
 operation. Creative edits share the undo history. Apply permissions and protect
 players during every edit, including undo. See [Creative](voxel_creative_ruleset.md).
 
+**Structure tools · [Addendum N](../../architecture/addenda/N-structure-templates.md).** The proposed tools appear in offline solo Creative only. In Survival keep the ordinary block actions. Follow [Creative §12.6](voxel_creative_ruleset.md#126-save-as-structure) for the full action and permission rules.
+
+| Screen | Required feedback |
+| --- | --- |
+| Tools → Select region → Save as Structure | Show bounds, clipped pairs, ground reference, required space, marker roles, stripped state, local name and revision. Saving a design leaves the world unchanged. |
+| Tools → Structures → Preview | Show orientation, footprint, planned cuts, fills, supports, access, occupied cells and full edit count. Explain the first blocking conflict in words and highlight it on demand. |
+| Place or cancel | Disable confirmation for invalid, stale or unloaded sites. Confirm once after revalidation. Cancel without edits on focus loss. Offer one undo for an accepted edit. |
+| Open a saved world | On a generation mismatch keep the original slot and offer a compatible build or a separate new world. Never use a local file to repair a missing packaged design. |
+
+Use localized labels, symbols and patterns for maintain, clear, build and conflict states. Support either hand. A nearby player, occupied doorway or protected spring must produce a useful refusal even when the design itself is valid.
+
 ## 7. Menu Actions Reference
 
 Use the action constants and lists in `MenuActions` for navigation. The router owns

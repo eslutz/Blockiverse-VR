@@ -874,3 +874,9 @@ Reload, resync and changing graphics settings never replay water impacts or alte
 ## Electricity and automation — Addendum M
 
 Use bounded spatial generator loops, flywheel animation and steam only for actual running state. Provide distinct accepted switching, trip, dry and restored cues with visual equivalents. Stop loops on outage or unload, resume without replaying old events. Prioritize warnings and resident dialogue; no effect creates water or changes power.
+
+## Structure feedback · Addendum N
+
+For the [offline Creative workflow](voxel_creative_ruleset.md#126-save-as-structure), give an accepted placement one localized confirmation and an undo one reversal cue. Use the shared `structure_place_vfx` hook defined in the [structure rules](voxel_structure_generation_ruleset.md#20-structure-audiovfx-hooks). Keep the highlighted bounds, error text and affected count usable without audio. An invalid turn can identify the blocking cell once. Holding the pointer still must not repeat an error sound.
+
+Suppress individual mining, placement, loot, quest and achievement effects for template preview, initial generation and save or network replay. A canceled preview creates no success cue. After commit, attach real station, flame and electrical loops once to their resolved positions. Remove them with their devices. Test a large placement, repeated rotation, undo, redo and reload for bursts, doubled loops and stale sounds at the source location.

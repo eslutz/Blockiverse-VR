@@ -8,6 +8,8 @@
 
 > **Addendum L · Proposed hybrid freshwater amendment.** The current wire sizes and approval handshake describe the baseline. Hybrid water requires coordinated changes to admission, world snapshots, simulation and inventories. Use the same water rules for solo authority, LAN hosts and private dedicated servers.
 
+> **[Addendum N](../../architecture/addenda/N-structure-templates.md) · Planned structure templates.** Sections 4–8 describe the coordinated changes needed before hosting template worlds. The existing approval payload and header sizes remain the baseline for comparison.
+
 > **Amendment 2026-08-21 — dedicated server mode.** This ruleset originally described two session
 > modes (host and client) on a LAN. It now also covers a **self-hosted dedicated server**: a headless
 > process that owns the authoritative world with no local player. See
@@ -349,6 +351,12 @@ The host owns bucket transfers, spring creation, cap changes, persisted excavati
 
 Local rendering distance, wave motion and frame rate have no authority over stored volume. Read wading, eye level, breath, targeting and underwater effects from the same committed partial-cell surface. Retain the established local comfort and profile rules for locomotion and needs.
 
+### Structure authority
+
+Use the same [placement rules](voxel_structure_generation_ruleset.md) and packaged catalog on a LAN host, a headless private server and every guest. The host owns accepted sites, instance IDs, resident and furniture claims, loot and world edits. Guests reconstruct the original core from the agreed inputs. No guest can propose a replacement site, trigger a furnishing pass or claim rewards through a marker.
+
+Keep generated lots, supports and entrance work inside the core under [ADR 0013](../../architecture/decisions/0013-streamed-worlds.md). A core building may span several chunks. Its layout cannot depend on which frontier columns a peer has loaded.
+
 ### Single-player rule
 
 Single-player should use the same validation path as the host path:
@@ -393,6 +401,12 @@ to report one from.
 
 When adopting Addendum L, revise the required protocol on client and server together. Include `waterRulesId` and `unitsPerCell` in the validated approval data. Match the [save contract](voxel_save_versioning_schema.md) and shared rules for integer precision, ocean tagging, bore output, transfer order, step budgets and boundary behavior. Reject older protocol layouts or mismatched rules before world transfer, even if both advertise the same save schema. Do not silently fall back to source blocks. Keep normal registry and version checks.
 
+### Template admission
+
+Before advertising a world, verify that the host can reconstruct its saved baseline under [the save rules](voxel_save_versioning_schema.md#15-structure-save-schema). Approval is one-way. The guest includes supported generation profiles in its signed payload. Each template profile supplies `terrainRevision`, `structureVersion`, `structureCatalogId` and the locally computed `structureCatalogDigest`. Bound the count, field lengths and total bytes. The host requires an exact match for the saved profile before transfer. After the usual authorization checks, include the selected profile in the snapshot and have the guest verify it before generation.
+
+Upgrade writers and readers together under the existing version policy. Require the exact approved layout even when pre-release protocol numbers match. Never infer compatibility from a matching seed, block registry or game version alone. A Flat Builder world with ordinary player edits requires no personal template library.
+
 ### Handshake validation
 
 Rejection reasons are the names of `BlockiverseJoinRejectionReason`. The host returns the name as
@@ -402,7 +416,7 @@ multiplayer session menu maps it to player-facing text.
 | Condition | Result |
 |---|---|
 | Session already full | Reject with `SessionFull`. |
-| Protocol version or required hybrid water rules mismatch | Reject with `ProtocolMismatch`. |
+| Protocol version, required hybrid water rules or verified generation profile mismatch | Reject with `ProtocolMismatch`. |
 | Malformed, over-long, or wrongly-signed payload | Reject with `InvalidJoinPayload`. |
 | Game version mismatch | Reject with `GameVersionMismatch`. |
 | World save schema mismatch | Reject with `UnsupportedWorldVersion`. |
@@ -475,7 +489,7 @@ Canonical world presets:
 
 ### Host world metadata (wire header)
 
-The fixed 112-byte header includes the world's `spawnPosition`, a `snapshotId`, the
+The baseline fixed 112-byte header includes the world's `spawnPosition`, a `snapshotId`, the
 `batchCount` and a separate `gameMode` (0 Creative, 1 Survival). A preset supplies terrain.
 Only the accepted generation sets the guest's mode, so a cancelled or stale generation
 cannot change permissions. Reject unsupported modes and headers of the wrong length.
@@ -507,6 +521,16 @@ Include these records with the block baseline and simulation markers.
 
 Stage all required records under the same snapshot ID and verify counts, bounds, uniqueness and complete batch coverage. Never apply a partial water checkpoint or start a spring while waiting for missing data. Apply later changes once in order at their effective ticks. If a guest has advanced past a required edit and cannot reproduce the committed order, suspend dependent actions and request §7.5 resynchronization. Do the same on a sequence gap or confirmed divergence. Never replay old player commands during recovery.
 
+### Template checkpoint and ordered changes
+
+Capture the public structure state at the same completed tick and sequence as the blocks and simulation records. Follow the [publication rules](../../architecture/decisions/0014-world-publication.md). Extend the template snapshot with the agreed profile, an expected digest of the accepted baseline and counts for additional public records. Recalculate message sizes and limits before enabling the new layout.
+
+1. Reconstruct the original instance set in staging. Compare a canonical digest over stable instance IDs, template IDs and revisions, anchors, rotations, chosen variants and palettes, terrain strategies and grades, resolved cells and functional marker bindings. Exclude private or mutable state. A mismatch blocks adoption. Report incompatible generation and never substitute a local design.
+2. Apply host edits including explicit air and state-only changes. Preserve the transformed facing and paired cells of beds and doors across batch and chunk boundaries. Resolve each public fixture update by `(instanceId, markerId)` against the accepted instance. Keep removed fixtures unavailable. Apply public population and occupancy state against the edited cells before exposing the world.
+3. Verify complete, unique batch coverage and all required references. Ignore stale snapshots and identical retransmitted batches. Request §7.5 recovery for conflicting duplicates, gaps or incomplete groups. Replay newer committed changes exactly once in sequence before enabling interaction.
+
+Only send the public fields a guest needs. Existing permission-checked channels carry inventories, journals and relationships. Never transfer a save directory, template file, catalog archive, creator path or executable content.
+
 ### Late-join snapshot
 
 The changed-block set is **batched**. A single message carrying every changed block exceeds Unity
@@ -520,6 +544,7 @@ not an optimization.
 | Blocks per batch | 200 × 20 bytes |
 | Simulation records per batch | 125 × 32 bytes for saplings, wild plants or harvested berries |
 | Hybrid water records | Batch by actual encoded size under the existing 4,000-byte record payload budget. Include water batches in the common frame budget. |
+| Public structure records | Bound each encoded batch to 4,000 bytes of record payload. Count it against the shared snapshot and frame budgets. |
 | Delivery | Reliable fragmented sequenced, so the header always precedes its batches |
 | Superseded snapshots | Batches whose `snapshotId` does not match the pending snapshot are discarded |
 | Warning threshold | Log when the changed-block set exceeds 10,000 |
@@ -527,10 +552,10 @@ not an optimization.
 When a client connects after the host already has changed blocks:
 
 1. Host freezes each changed cell and each cell carrying non-default state exactly once. A replanted leaf that matches the original block still needs its persistent flag. Host allocates a `snapshotId` and sends the world snapshot header with the resulting `batchCount`.
-2. The host sends batches of block IDs and state, simulation markers and any required water records. Their combined total is `batchCount`. All share the same snapshot ID, contiguous indices and eight-batch frame budget. Each marker gives its kind, position, elapsed ticks or deadline, validated registry ID and remaining attempts. The host sends no player data on this channel.
+2. The host sends batches of block IDs and state, simulation markers and any required water and public structure records. Their combined total is `batchCount`. All share the same snapshot ID, contiguous indices and eight-batch frame budget. Each marker gives its kind, position, elapsed ticks or deadline, validated registry ID and remaining attempts. The host sends no player data on this channel.
 3. Client starts regenerating the world from the header on a background task, and accumulates
    batches as they arrive — generation and transfer overlap.
-4. Client applies changed blocks after generation finishes and every batch arrives.
+4. Client verifies the reconstructed baseline and applies changed blocks and dependent public structure state after generation finishes and every batch arrives.
    Each frontier cell must be tracked for regeneration. This includes both cells of a bed
    independently, even when the edit began in the core. Core edits can be applied untracked.
 5. Replace all growth and regrowth queues with captured progress, including empty queues. Restore weather and the clock. Cell state carries spent flare fuel. Restore all water state and the correct next work before resuming from the captured tick. A frozen clock adds no missed spring output.
@@ -621,6 +646,12 @@ function SubmitMutation(position, newBlock): MutationResult {
 | Client runs host-only validation locally | `HostOnlyAuthorityOperation` |
 | Block is outside the requesting player's reach | `OutOfReach` |
 | Client already has the maximum unanswered requests in flight | `PendingRequestLimitReached` (rejected locally, never sent) |
+
+### Edits to generated buildings
+
+Apply ordinary gameplay permissions and reach checks. If removing one bed half affects another chunk, validate both halves, the current claim and any occupant before committing. Publish all affected blocks, state, released claims and related public updates under one sequence and effective tick. Update navigation after the complete change. A removed door also invalidates a pending closure for that door. Keep a missing work post unavailable until a valid replacement can be used.
+
+Stage bounded fragments before applying the group. A rejected or repeated request cannot duplicate drops, credit or a resident. Recover gaps through §7.5. Rejoining never restores a broken wall, refills a chest or reruns settlement generation over an edited site.
 
 ### Water-affecting edits
 
@@ -762,6 +793,7 @@ inventory, consumption and vitals. The world mode applies to everyone. See the [
 | Undo or redo | Check current block, permissions and occupied cells. | Submit a validated single-block request and advance history only on acceptance. |
 | Panel input | Keep local UI controls from also issuing world requests. | Apply the same local gate. The host still validates any command it receives. |
 | Region editing | Offline operations only. | Unavailable in network play. |
+| Save as Structure, template import or bulk placement | Offline Creative only. Refuse even for the owner while hosting. | No upload, download or placement command. |
 | Creative catalog selection | Local UI state only. | Local UI state only. |
 
 ### Placement validation
@@ -1120,6 +1152,8 @@ depth
 chunkSize
 seed
 waterRulesId, unitsPerCell and persisted world difficulty for hybrid worlds
+terrainRevision and the applicable structureVersion, structureCatalogId and structureCatalogDigest
+resolved instance and marker agreement for template worlds
 ```
 
 Recommended future additions:
@@ -1428,7 +1462,7 @@ server-side inventory stack validation
 | Survivor | Harvest, craft, use containers, limited block edits. |
 | Visitor | Move, view, use non-mutating interactions. |
 
-Region edits and structure placement require offline play. Only the owner controls weather.
+Region edits and manual template operations require offline Creative play. A previously saved build joins as ordinary world edits. Only the owner controls weather.
 
 ---
 
@@ -1479,7 +1513,9 @@ this change. Activation requires the roadmap, privacy and two-device gates in th
 | Block mutation authority | Host accepts valid edits, rejects invalid/stale edits, clients cannot commit directly. |
 | Chunk delta log | Sequence IDs are nonzero, increasing, replayable, and wrap safely. |
 | Join handshake | Payload carries the compatibility fields; each mismatch yields its own rejection reason; an unsigned payload never yields a specific one. |
-| Snapshot batching | Header round-trips `snapshotId`/`batchCount`; a batch stays under the transport payload ceiling; reject counts inconsistent with the complete set of block, marker and water records. |
+| Snapshot batching | Round-trip `snapshotId` and `batchCount`. Keep each batch under the payload ceiling. Reject counts inconsistent with the full set of block, marker, water and public structure records. |
+| Template admission | Match seed and registry but change one palette or marker. Reject the verified digest mismatch. Reject missing fields, invalid lengths and unexpected layouts. Local library changes do not change admission. |
+| Structure snapshot | Reproduce the same baseline under different chunk orders. Reject duplicate markers within one instance and accept identical local marker IDs in separate homes. Abort adoption on a divergent baseline. |
 | Avatar pose wire format | Compressed pose round-trips within visual tolerance; stale sequences are dropped; comparison survives the counter wrap. |
 | LAN discovery beacon | Round-trips session details; rejects wrong join code, tampered payload, oversized payload, and missing source address; host names are sanitized. |
 | Survival commands | Harvest/craft/crate commands are validated and do not duplicate on repeated request ID. |
@@ -1491,6 +1527,8 @@ this change. Activation requires the roadmap, privacy and two-device gates in th
 
 | Test Area | Required Assertions |
 |---|---|
+| Late join at a multi-chunk home | Break a bed across a core chunk boundary and open a chest while a guest joins. Delay and duplicate batches, reconnect, then compare both cells, the released claim, chest contents and resident count on LAN and a headless private server. |
+| Creative library isolation | Refuse network authoring and bulk placement. Delete the local design after an offline placement and host the save. Guests see the same build without receiving its file. |
 | Village pool and spring valley | Breach and cap during late join. Compare total fill, per-cell state and the next discharge tick, including a dry override, an ordinary chunk edge and a closed core/frontier seam. |
 | Competing transfers | Two clients scoop the last units. Duplicate, delay and reorder requests. Account for every unit in the world and buckets after rejoin at each difficulty. |
 | Creative waterfall | Distinguish a one-block Water placement from a permanent Spring. Reconnect during draining and confirm no replicated source appears. |
@@ -1546,6 +1584,7 @@ Host chunk delta broadcaster
 Client ordered delta applier
 Late-join snapshot sender/applier (batched)
 Required hybrid rules verification and complete water checkpoint
+Generation profile agreement, baseline validation and atomic structure updates
 Atomic bucket changes and authoritative bore validation
 Client resync request/serve path
 LAN discovery beacon + session list

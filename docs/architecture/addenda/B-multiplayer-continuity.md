@@ -1,6 +1,6 @@
 # Blockiverse architecture plan — Addendum B
 
-**Multiplayer continuity, suspension, and recovery** · Revised December 29, 2026
+**Multiplayer continuity, suspension, and recovery** · Revised January 1, 2027
 
 Companion to Sections 3, 4, 6 and 7 of the *Blockiverse architecture plan*. Addendum J defines solo recovery. This addendum covers the next step, a local session between two Quest headsets. F covers finding and joining the game. D covers recovery of an individual player’s record.
 
@@ -88,3 +88,9 @@ Carry this direction into the [multiplayer rules](../../game-design/rulesets/vox
 ## Electricity integration — Addendum M
 
 Restore boiler contents, fractional consumption, fire state, wiring, breaker order, assignments and control settings in the same committed world revision. A reconnect never repeats a refill, wire placement or breaker action. A running authority advances the network while a guest is absent; a paused or dormant simulation does not accrue consumption.
+
+## Returning to an edited settlement · Addendum N
+
+For a [template world](N-structure-templates.md), restore the accepted building placements and their current changes at the same simulation boundary as residents, inventory and terrain. Reconstruct the pinned baseline, then apply the authoritative snapshot and subsequent ordered changes. A reconnect cannot re-run furnishing, award loot or silently replace a missing door. Hold interaction with an incomplete site until every affected loaded chunk and dependent record agrees.
+
+Use a house crossing a chunk boundary. Let the guest disconnect, remove the lower door panel on the host, empty a crate and move a work fixture. Rejoin, then close and reopen the world. Both headsets must agree on the complete opening, storage, fixture and current route availability. An incompatible generation catalog follows [Addendum C](C-release-compatibility.md) before the guest can change the world.

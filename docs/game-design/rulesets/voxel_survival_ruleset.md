@@ -301,6 +301,10 @@ for each attempt:
 
 ## 5. World Generation Rules
 
+**Settlements · [Addendum N](../../architecture/addenda/N-structure-templates.md).** In the next generation revision, build permanent homes and workplaces from complete [voxel designs](voxel_structure_generation_ruleset.md). Fit individual lots to their terrain, preserve drainage, resources and paths, and verify every permanent sleeping place indoors before admitting a town. Keep temporary field shelters and deliberate ruins separate. A player can still use ordinary outdoor camping equipment.
+
+A generated house remains harvestable under normal tool, drop, ownership and container rules. Removing a wall, bed, stair or station updates the affected room and its uses. [Residents](voxel_living_settlements_ruleset.md) respond to the actual room. Returning to the settlement never replaces the missing blocks, reassigns a reserved guest place to another role or refills supplies. Rebuilding with ordinary blocks can make the room usable again. Survival grants no template capture or placement tools.
+
 ### 5.1 Chunk and Height Generation
 
 The following constants and height formula illustrate an older terrain profile.
@@ -905,9 +909,12 @@ quarter-block treads. Keep both landings and overhead space clear. Harvest
 returns the stair itself.
 
 Place a Doorleaf at the bottom of a two-cell opening. Both panels follow the jambs
-beside the lower cell. Place a Wooden Bed at its pillow. The foot occupies the
-next cell along +Z. The second cell must be empty. Removing either half removes
-both cells and yields one item. Use a mallet for faster dismantling.
+beside the lower cell. Place a Wooden Bed at its pillow. Ordinary manual placement defaults to
+a foot one cell along +Z. In a rotated template use the transformed head-to-foot
+direction for both halves and the sleeping pose. Store and restore that direction
+even across a chunk seam. Require the second cell to be empty and both halves
+supported. Removing either half removes the pair and yields one item. Use a
+mallet for faster dismantling.
 
 In Survival, use either panel or a Trap Hatch with an empty hand or a tool to
 open or close it. A held placeable item lets you build beside it instead.

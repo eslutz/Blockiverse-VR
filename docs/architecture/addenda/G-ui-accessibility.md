@@ -1,6 +1,6 @@
 # Blockiverse architecture plan — Addendum G
 
-**Quest interaction, accessibility and shared UI** · Revised December 29, 2026
+**Quest interaction, accessibility and shared UI** · Revised January 1, 2027
 
 Companion to Sections 2–5 and 7 of the *Blockiverse architecture plan*. Use a solo Quest session as the reference for comfort and clarity. Preserve the same actions when another headset joins. Windows desktop and Steam Deck are the next input environments under Addendum E.
 
@@ -103,3 +103,11 @@ Retain the shared framework and routing decisions in [ADR 0010](../decisions/001
 ## Electricity integration — Addendum M
 
 Use a nonblocking coverage outline on placement and selection, with exact shared cell bounds, text and patterns for status, wire cost previews and explicit confirmation. Show water quantity, active areas, runtime, capacity, breaker state and outage cause. Campfires have no fuel control. Pairing, reassignment and reset must work seated and with one controller; cancel interrupted gestures without spending resources.
+
+## Inspect a structure in Creative · Addendum N
+
+The proposed [structure tools](N-structure-templates.md) use the existing selection and confirmation actions in offline solo Creative. A builder can mark a doorway, walk around a preview, rotate the design in quarter turns and inspect an invalid cell without holding a control continuously. Leave the player in control of the camera. Make the full flow usable with either controller.
+
+Give the outline separate patterns, labels and symbols for the footprint, terrain to remove, new supports and obstructions. Allow a simplified outline and a detail view for a crowded interior. A short message such as “The bed needs a clear space on its left” should identify a reachable correction. Selecting the message highlights that spot. Preserve the selection while the author fixes it.
+
+Follow [Creative §12.6](../../game-design/rulesets/voxel_creative_ruleset.md#126-save-as-structure) for the preview and one-step undo. A stale target requires a new preview. Cancel, lost focus and denied permission leave the world unchanged. Make outcomes readable with sound, haptics or color individually disabled.
