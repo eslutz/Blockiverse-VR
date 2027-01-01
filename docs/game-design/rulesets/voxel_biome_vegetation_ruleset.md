@@ -406,7 +406,7 @@ Vegetation generation is split into large and detail passes so structures can re
 
 ```txt
 1. Receive biome map, heightmap, surface blocks, base fluids, and structure reservation masks.
-2. Generate large trees and major shrubs outside `no_large_tree` masks.
+2. Test complete trees and major shrubs against the reserved volume and exclusions in §19.
 3. Place major structures if they were only reserved earlier.
 4. Generate small shrubs, wild crops, and plant patches.
 5. Generate groundcover such as Moss Carpet, Fallen Leaves, Snow Lichen, and Drygrass Tuft.
@@ -415,7 +415,7 @@ Vegetation generation is split into large and detail passes so structures can re
 8. Build vegetation growth queues for saplings, wild regrowth, and berrybush timers.
 ```
 
-If structures are placed before vegetation, steps 2 and 3 may be swapped, but vegetation must still respect structure masks and protected interiors.
+In [Addendum N](../../architecture/addenda/N-structure-templates.md) worlds, stage the complete settlement and roads before decoration. Independent vegetation work may run earlier only against complete reservations with identical results. Finish all geometry changes before the final site validation.
 
 ---
 
@@ -1161,20 +1161,29 @@ if fogDensity >= 0.5 and moistureBias != "dry":
 
 ## 19. Structure integration
 
-Vegetation must respect structure masks from the Generated Structures ruleset.
+Use the transformed [structure masks](voxel_structure_generation_ruleset.md#11-structure-mask-rules) across every affected chunk. The trunk check in a tree candidate loop is only an early rejection. Before a write, check roots, branches, leaves, attached resources and possible fruit against all protected cells. Skip or deterministically retry the entire plant on conflict. Never carve a roof, fill an opening or cut away a stair to make room for a canopy.
 
 | Mask Flag | Vegetation Behavior |
 |---|---|
-| `no_large_tree` | No trees or Windroot Shrub inside this cell |
+| `no_large_tree` | Exclude trees and Windroot Shrub from this cell |
+| `no_tree` | Exclude trees of all sizes, including roots and crowns |
+| `no_tall_plant` | Keep tall plants away from windows, paths and doors |
+| `entrance_clearance`, `foundation`, `loot_protected` | Keep landing, structure support and access cells intact |
+| `water_corridor`, `no_snow` | Preserve required water openings and snow clearances |
+| `allow_overgrowth` | Decorative growth only on marked ruin edges outside stronger exclusions |
 | `no_groundcover` | No small vegetation or fallen leaves |
 | `allow_groundcover` | Groundcover may be placed using structure-specific biome weighting |
 | `path_clear` | Only low grass-like plants allowed; no Thornbrush |
 | `protected_interior` | No vegetation unless template placed it explicitly |
 
+Apply the strongest restriction where masks overlap. Check late groundcover and snow as well as the first tree pass. After publication use the live voxel growth checks for regrowth and saplings. Never overwrite constructed blocks, operating space or required routes, and never restore the original building from a mask. A player can still garden or alter the site under normal edit rules.
+
+Exercise a tree rooted just outside a lot whose canopy would cross a wall, a sapling by the inn entrance and a permitted moss patch on a ruined wall. Repeat across a chunk boundary.
+
 Overgrown structure rule:
 
 ```ts
-if structure.tags contains "vegetation_integrated":
+if structure.tags contains "vegetation_integrated" and cell.allows("allow_overgrowth") and !cell.isProtected:
     allow Moss Carpet, Fallen Leaves, Berrybush, and Thornbrush in defined outer mask cells;
 ```
 

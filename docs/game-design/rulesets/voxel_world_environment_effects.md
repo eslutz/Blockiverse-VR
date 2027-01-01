@@ -1896,3 +1896,11 @@ Client-side particle optimization
 ## Electricity and automation — Addendum M
 
 A lit Campfire consumes no fuel and may still extinguish under existing weather rules. A boiler alone does not shelter its fire. Powered switched-on fixtures contribute to authoritative light; update affected cells when state changes. They do not grow crops, which need sunlight. Local rendering limits never alter creature light. Preserve ordinary lamps and early quests. Steam is a visual effect, not rainfall or returned freshwater.
+
+## Weather and light in authored buildings · Addendum N
+
+During [site validation](voxel_structure_generation_ruleset.md#7-candidate-validation), test the finished walls, doors, panes, roof, vents and floor above the fitted terrain. Test dry rooms in the closed-door state. A roof over a porch can intercept rain while leaving the porch open on three sides. That is inadequate for indoor lodging.
+
+Use current block state for precipitation, exposure, sky and local light, sound occlusion and heat. A template classification never grants permanent shelter. Keep an outdoor Campfire exposed to the ordinary weather test even under its boiler. Preserve the continuous chimney above an indoor Fireplace through the roof to the sky. Check every involved vertical slice after rotation. Keep snow and decorative growth from obstructing protected flues, door operations, exits and stair landings.
+
+Invalidate the affected columns, rooms and adjacent chunk lighting after relevant live edits. Keep simulation independent of rendering distance. In a rain test, open the door, remove a roof block, replace it and reload. Check the changed exposure, restored protection, chimney outlet and light across a seam. Do not regenerate the room to repair a weather or rendering defect.

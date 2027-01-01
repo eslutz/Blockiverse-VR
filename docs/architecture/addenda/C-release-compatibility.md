@@ -1,6 +1,6 @@
 # Blockiverse architecture plan — Addendum C
 
-**Release coordination, cross-play, and world compatibility** · Revised December 29, 2026
+**Release coordination, cross-play, and world compatibility** · Revised January 1, 2027
 
 Companion to Sections 6–9 of the *Blockiverse architecture plan*. Protect existing worlds through rapid Quest iteration. Keep the two headsets in a household compatible. Add coordinated storefront distribution as additional clients actually ship.
 
@@ -80,3 +80,11 @@ If coordinated releases become too restrictive, review a separate multiplayer co
 ## Electricity integration — Addendum M
 
 Treat electrical component IDs, required state fields, coverage, capacity and consumption rules as required gameplay compatibility. Version them with water precision and registries; coordinate protocol changes where required. Preserve incompatible saves and do not infer compatibility from the alpha schema alone.
+
+## Version the generated settlement · Addendum N
+
+Under [Addendum N](N-structure-templates.md), a shared seed is insufficient to establish that two builds create the same world. Include the terrain revision, structure generation version, packaged catalog ID and gameplay content digest in the release compatibility record. A changed footprint, rotated state, weight, palette outcome, grade rule or marker binding can move the blocks beneath a saved edit. Version that change and preserve the old generation identity. Keep display translations, thumbnails and the player's local design library out of this comparison.
+
+Validate local load and admission separately. Before replay, select the exact compatible profile and catalog. If unavailable, leave the save untouched and explain how to use a compatible build or create a separate world. A joining peer with a different required digest must receive a clear incompatibility result before state transfer. No silent download or substitute design. Changes to required wire data need the coordinated protocol review in the [network rules](../../game-design/rulesets/voxel_multiplayer_networking_ruleset.md).
+
+Exercise a changed catalog with an unchanged seed, a changed gameplay marker under the same file name and a purely local library edit. The first two must be detected. The third must leave admission and generation unchanged.

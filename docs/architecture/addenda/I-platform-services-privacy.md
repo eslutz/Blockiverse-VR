@@ -1,6 +1,6 @@
 # Blockiverse architecture plan — Addendum I
 
-**Platform services, privacy, and account restrictions** · Revised December 29, 2026
+**Platform services, privacy, and account restrictions** · Revised January 1, 2027
 
 Companion to Sections 2, 5–7, and 9 of the *Blockiverse architecture plan* and Addenda A, D, F and K. This addendum defines how the game decides which platform features a player can use, what information those features may share, and what happens when access changes.
 
@@ -96,3 +96,9 @@ Native Steam invitations remain part of the planned Steam integration. They do n
 Keep the [Meta access review](../../release/compliance/meta-access-review.md), [data inventory](../../release/privacy/data-and-safety.md), [privacy disclosures](../../release/privacy/privacy-policy.md), and [server documentation](../../engineering/server/security-posture.md) aligned with the features each build actually ships.
 
 Update the local microphone disclosure when animation ships. Before voice ships, also disclose the relay, potential recipients, account checks, mute and block effects, reporting and data handling. Verify each feature independently on the release artifact. Record future Steam data flows separately. Changes to data collection, account linking, or eligibility rules return to the project owner for review. The implementation agent owns SDK integration, storage mechanisms, and validation within these boundaries.
+
+## Local structure designs · Addendum N
+
+Treat the local [Creative design library](N-structure-templates.md) as private content under the active local profile. Scope listing, thumbnails, editing and deletion to that profile. On a shared headset, clear the prior profile's previews and selection when the active user changes. Deleting a design leaves its previously placed blocks in their worlds.
+
+Export only approved block data, local relationships and authoring metadata. Exclude account identifiers, world coordinates, inventories, people, quest state and external references. Keep user-entered names, file paths and previews out of routine diagnostics. Version 1 has no publishing, automatic sharing or cloud synchronization. A future community catalog requires its own review of permissions, moderation and content distribution.

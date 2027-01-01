@@ -44,6 +44,14 @@ Use event-driven connectivity and demand updates, with deterministic elapsed-tim
 
 Powered lights contribute to shared logical light. Local dynamic light, shadow, steam, animation and audio budgets are presentation only. Provide accessible status, route preview, coverage, low-water warning, capacity and outage explanations. Use accepted results for final effects; canceled gestures spend nothing. Creative copies have fresh IDs and empty stores, remap internal links only, and reject stale undo that duplicates resources.
 
+### 7.1 Fittings in structure templates
+
+[Addendum N](../../architecture/addenda/N-structure-templates.md) defines optional design slots for fittings. A template may store compatible blocks, mounting faces, local terminal keys and complete internal routes. Rotate each attachment, endpoint and wire segment in the same coordinate system as the building. Check backing, terminal existence, route legality, boiler position and weather exposure in the final placement. Reject dangling internal references. Report and omit external links on capture.
+
+Allocate fresh device identities for a manual copy. Remap internal links within that copy, then resolve real terminal connections and area coverage using §4. Never clone a network identity, paired external switch, volume, fractional progress, breaker history or live power state. A copied tank is empty. A restored original retains its saved contents and consumption progress. A distribution block can reach an eligible fixture across a property line even if the two designs have different owners, subject to existing permissions.
+
+Commit remapped devices with the same edit as their supports and wiring. If the operation cannot safely restore all affected state on undo, refuse it. Preserve ordinary settlement lamps and independent quest targets. A structure marker supplies neither electricity nor water.
+
 ## 8. Validation
 
 - Build and light a workshop, then add a garden branch. Switching off garden lights does not reduce water use; isolating its distribution block does.
@@ -55,3 +63,5 @@ Powered lights contribute to shared logical light. Local dynamic light, shadow, 
 - Profile busy village dusk, wire splits and sustained steam on warm Quest 3/3S; compare logical outcomes across graphics settings. Preserve 72 FPS target and essential feedback.
 
 All numerical balance values are candidates until playtesting; implementation agents choose internal APIs and data structures within these rules.
+
+For template placements, turn a wired workshop through all allowed rotations. Place two copies far enough apart to separate coverage. Fill and start one, then save and return. Verify one active installation, no duplicated water and no remote links to the source. Repeat with overlapping coverage and remove one copy through a valid undo before operating it.

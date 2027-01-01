@@ -1,6 +1,6 @@
 # Blockiverse architecture plan — Addendum L
 
-**Hybrid water · Finite freshwater and buildable springs** · December 29, 2026
+**Hybrid water · Finite freshwater and buildable springs** · Revised January 1, 2027
 
 Design direction for the freshwater system. This addendum extends Sections 6 and 7 of the architecture plan and Addenda B, C, G, H and J. Start with two controlled test sites. Existing builds still use the earlier source-and-flow model.
 
@@ -147,3 +147,11 @@ Repeat the tests through a normal chunk edge, at a closed simulation boundary, a
 ## Electricity integration — Addendum M
 
 Extend the conservation ledger to installed, carried, dropped and stored boilers. Bucket-to-tank transfers are atomic and preserve actual quantity; reject non-freshwater. Steam is an explicit measured withdrawal, never a source of liquid. Preserve fractional consumption across rate changes, saves and dismantling; copied boilers are empty. No pumps or waterwheels are required for the first water or electricity release.
+
+## Fit buildings around water · Addendum N
+
+For [template sites](N-structure-templates.md), reserve the pool bed, bank, outlet, spillway, downhill route and catchment before grading adjacent lots. A road crossing needs a real open section under its deck. A stilt design needs a supported bed for each post and sufficient flow space between posts. Reject a fit that buries a bore, creates an unintended dam, floods a required room or relies on water as structural support.
+
+Initialize approved inland fill once after the final geometry is known. A water marker describes a location. Only the world plan may assign initial volume or an explicit bore and cap. A copied basin starts dry. Manual placement must refuse an unsafe change to live water or a bore. Keep saved drains and caps through reload, even if the catalog later changes.
+
+Repeat the village breach with a walkway, then with a solid obstruction. Compare water reaching the lower basin, total stored volume and remaining dry access. A road or decoration pass cannot refill the pool or disguise an obstructed channel.

@@ -1,6 +1,6 @@
 # Blockiverse architecture plan — Addendum H
 
-**Performance scalability and visual fidelity** · Revised December 29, 2026
+**Performance scalability and visual fidelity** · Revised January 1, 2027
 
 Companion to Sections 2–7 of the *Blockiverse architecture plan* and Addenda B, E, G and J. Establish sustained comfort in solo play on Quest 3 and 3S. Then measure what changes when one of those headsets hosts the other over a LAN.
 
@@ -110,3 +110,17 @@ Retain the [environment rules](../../game-design/rulesets/voxel_world_environmen
 ## Electricity integration — Addendum M
 
 Profile electrical topology edits, network splits, dusk switching and many fixtures on warm Quest 3 and 3S. Update connectivity on changes, not per wire per frame; bound dirty work and preserve authoritative timing. Separate logical light from local dynamic lights, shadows, steam and audio. Quality and camera distance cannot alter power, water consumption or crop light. Test solo first, then two-headset hosting.
+
+## Measure template generation and preview · Addendum N
+
+[Authored buildings](N-structure-templates.md) move geometry work into a catalog. Terrain scoring, path searches, final enclosure checks and mesh rebuilds still cost time. Compare identical seed sets, population options and device conditions on Quest 3 and 3S. Track the amount of content placed, including usable beds and occupied lots, so skipped buildings cannot masquerade as an improvement.
+
+| Workload | Measure and inspect |
+| --- | --- |
+| Cold creation and warm load | Catalog bytes, parse and compile time, candidate attempts, rejection reasons, path and enclosure work, peak temporary memory and time until safe movement |
+| Dense town at dusk | CPU and GPU frame times, lighting and mesh rebuilds, visible seams, solid walls, complete roofs and readable doorways at every supported detail level |
+| Steep or impossible site | Maximum retries, worst planning time and scratch space, orderly fallback and absence of partial writes |
+| Creative turn, placement and undo | Input latency, stale preview rejection, allocations, affected chunks and frame spikes during remeshing |
+| LAN rejoin | Host frame delivery, snapshot bytes and time until the guest can interact with a complete site |
+
+Prevalidate packaged variants. Reuse compact block runs, footprints and rotation data within measured memory limits. Reject impossible terrain before expensive path checks. Keep preparation on bounded worker jobs with stable ordering. Batch mesh and lighting invalidations by affected chunk. Local detail settings may simplify the preview and distant decoration. Preserve actual openings, collision, shelter and authoritative light. Compare results against the existing comfort gates before claiming savings.

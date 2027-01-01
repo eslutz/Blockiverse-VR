@@ -12,6 +12,10 @@ Creative and Survival share world, content and feedback registries.
 palette actions. An earlier build's fluid placement rules cannot stand in for
 these two distinct actions.
 
+**Structure templates · [Addendum N](../../architecture/addenda/N-structure-templates.md).**
+Section 12.6 describes proposed offline Creative tools. The current Quest
+menu and permissions remain unchanged.
+
 The Creative rules do not preserve temporary reduced worlds as a separate target. Builder worlds should use canonical presets such as `survival_terrain` and `flat_builder`. Existing working VR interaction behavior should be retained while the underlying world content migrates to the canonical rules.
 
 ---
@@ -649,6 +653,10 @@ function creativeReplace(player, region, fromBlockId, toBlockId) {
 
 ### 12.4 Copy and paste
 
+A clipboard holds a temporary region for direct edits. Pasting it never
+registers a structure or creates gameplay markers. Clipboard options apply
+only to this operation. A reusable design goes through §12.6 separately.
+
 ```ts
 type ClipboardRegion = {
   size: Vec3i;
@@ -669,9 +677,9 @@ Default paste behavior:
 |---|---|
 | Paste air blocks | False |
 | Paste fluids | False. Exclude water fill, bores, caps and excavation records from clipboard data. |
-| Paste containers with contents | Permission required |
-| Rotate pasted structure | Optional, 90-degree increments |
-| Mirror pasted structure | Optional |
+| Paste containers with contents | Never. Copy the empty shell only, even with special Pick permissions. |
+| Rotate clipboard region | Optional, 90-degree increments |
+| Mirror clipboard region | Optional for the clipboard only |
 
 ### 12.5 Undo/redo
 
@@ -691,6 +699,86 @@ Undo rule:
 undo restores beforeBlocks, including metadata, only after the expected-state check in §15
 redo restores afterBlocks, including metadata, under the same check
 ```
+
+### 12.6 Save as Structure
+
+This proposed workflow lets a builder design a house in Flat Builder,
+test it on a slope in Survival Terrain and revise it without editing code.
+Both worlds must be offline solo Creative. Follow the same
+[placement and validation rules](voxel_structure_generation_ruleset.md)
+as the world generator. Generated lots stay in the core. Each capture or
+manual placement, including supports, clearance and access, must fit in
+one fully loaded simulation domain. Never span the core and frontier.
+
+**Capture and annotate**
+
+1. Choose **Tools → Select region → Save as Structure**. Include the entire
+   building, including overhangs and both halves of linked blocks. Show the
+   bounds and flag any clipped assembly. Normalize the minimum corner to
+   local `(0,0,0)`. The source world stays untouched.
+2. Mark the footprint, ground reference, permitted foundation and terrain
+   adjustments, approach and required clearance. Default unselected space
+   and captured air to `KEEP` within the bounds. Use `CLEAR` deliberately
+   for rooms and openings. A clearance check alone never authorizes a cut.
+3. Add named anchors using a role and a stable local slot, such as
+   `door.public.01`, `bed.resident.01`, `bed.guest.owen` or `work.baker`.
+   Attach each to the intended feature and show its approach. Keep names
+   stable across revisions. No marker assigns an actual resident.
+4. Validate the design and every allowed quarter turn. Reject duplicate
+   slots, dangling markers and incomplete assemblies. Rotate coordinates,
+   facings, stairs, doors, bed pairs, internal links, markers and clearance
+   together. Version 1 excludes mirroring. Identify the failed cell, facing
+   or anchor and allow correction before saving.
+
+| Cell | Meaning |
+| --- | --- |
+| `KEEP` | Leave the existing cell untouched. Reject an obstruction where clearance is required. |
+| `CLEAR` | Require air here. Preview and authorize any removal explicitly. |
+| `PLACE` | Write the approved block and its allowed design properties after validating the destination. |
+
+**What the library stores**
+
+Save a versioned, data-only `.bvstructure` v1 file under a local name that
+cannot replace an official catalog entry. Allow catalog keys, approved
+design properties, local geometry, constraints and validated markers.
+Apply the same size, format and catalog checks on load. Reject unknown
+operations, scripts, external references and invalid or oversized data.
+
+Strip player and world identifiers, ownership, inventories, stored resources,
+loot, quest and resident state, live fluids, bores, caps and excavation history.
+Show omissions before saving. A pool retains its basin. A boiler starts empty.
+Keep only valid internal wiring relationships expressed in local coordinates
+or slots. Allocate fresh object identities and remap those links at placement.
+Never link back to a source device or copy its water, power or materials.
+Saving grants no world-generation eligibility. Version 1 has no automatic
+sync, server upload, public sharing or distribution to other players.
+
+**Preview, place and reverse**
+
+Choose **Tools → Structures**, select a design and choose **Preview**.
+Aim and rotate to compare sites without changing the world. Show the
+final footprint, cut and fill, supports, entrance route, clearance conflicts
+and affected cell count before **Place**. Either controller can confirm.
+Menu or loss of focus cancels. Reject unsupported terrain, damaged room
+enclosures, inaccessible required anchors and unsafe edits. Never move a
+bed outdoors to make a house fit. For example, highlight an exposed bed
+and the unmarked wall gap that exposes it, then let the author repair the room.
+
+Recheck offline Creative access, bounds, loaded cells, occupancy, protection
+and the expected state of every affected cell at confirmation. Apply §12.1
+copy and paste limits to capture and placement respectively, including
+terrain work in the edit budget. Refuse changes to live fluid or bore state and
+any edit whose dependent effects cannot be reversed safely. Apply the whole
+plan once as ordinary editable blocks. Manual placement cannot activate
+settlement, loot, quest or water markers. The built result survives a
+library rename, revision or deletion.
+
+Record one undo action for the accepted result, including terrain, block
+state and remapped links. Undo and redo use the recorded change independent
+of the library. Check the entire affected set first, including resource
+stores and links. If someone filled the new boiler, for example, refuse
+the undo. Stale or failed operations leave both world and history unchanged.
+Never replay offline placements or their history in LAN or server play.
 
 ---
 
@@ -743,7 +831,7 @@ Creative players can create, fill, copy, and delete containers.
 | Fill container | Optional action to populate with selected catalog item |
 | Clear container | Optional action to remove all contents |
 
-Container content copy should be logged in multiplayer.
+The content permission applies only to an explicit Pick of a single container. Log that use in multiplayer. Region paste and Save as Structure always use empty containers, even when the player has this permission.
 
 ```ts
 if container.hasContents and player.copyMode == "WITH_CONTENTS":
@@ -857,6 +945,7 @@ offline only. A dedicated guest receives no administrative controls.
 | Fill and Replace | Use the selected block. Identify both materials before confirming replacement. |
 | Copy and Paste | Keep a local clipboard. Preview destination bounds and reject collisions or unavailable cells. |
 | Spawn | Choose tree or ruin and point to the destination. Validate the complete change before applying it. |
+| Save as Structure and Structures | Planned for offline solo Creative under §12.6. Validate the selected design, preview the complete site and confirm a single reversible edit. |
 | Undo and Redo | Use one ordered history of individual blocks and regions. Clear redo on a new edit. |
 | Menu while targeting | Cancel the operation and its previews without editing the world. |
 

@@ -52,6 +52,29 @@ shared edits. None of these actions grants guests region tools, administrative
 controls or authority over the simulation. Losing focus or reconnecting
 cannot resubmit an accepted action.
 
+## Proposed structure authoring · Addendum N
+
+[Save as Structure](rulesets/voxel_creative_ruleset.md#126-save-as-structure)
+extends region editing in a future build. The current capability table
+remains in force until these tools ship.
+
+| Context | Proposed access |
+| --- | --- |
+| Offline solo Creative, either preset | Select a complete region, save a local design, validate, preview and place it. Undo or redo a placement as one action. |
+| Survival | Play in generated structures and edit blocks under ordinary Survival rules. No structure editor or template placement. |
+| Headset host, LAN guest or dedicated guest | Ordinary authorized block edits only. No template capture, placement, file transfer or replay of offline region history. |
+| Dedicated server | Generate approved lots under world authority. Accept no player template or placement requests. |
+
+Apply the same restrictions to the private comparison app. Check mode,
+role and session again at confirmation. Cancel a pending preview on focus
+loss or session change. Opening a solo world to LAN revokes the structure
+tools and leaves completed builds in place. The local design library stays
+on the author’s device.
+
+[Addendum N](../architecture/addenda/N-structure-templates.md) separates
+approved world generation from user designs. Placing a house in Creative
+grants no resident assignment, quest progress or settlement privileges.
+
 ## Quest controls
 
 Either Trigger uses or places, either Grip takes or mines. One XRI ray and

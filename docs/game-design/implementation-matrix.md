@@ -10,6 +10,7 @@
 | Frontier edits and starter grants | Host settlement and dedicated enrollment checks implemented | Repeat with [network peers](../validation/multiplayer.md) and a fresh world. |
 | Residents and wildlife | Offline behavior and model updates implemented | [Physical checks](../validation/residents.md) remain open. Human voice reactions remain on hold. |
 | Hybrid water and electricity | [Water](../architecture/addenda/L-hybrid-water.md) and [electricity](../architecture/addenda/M-electricity-automation.md) are design targets | Track individual delivery in GitHub. Existing water effects do not establish full addendum coverage. |
+| Structure templates and settlement fit | [Addendum N](../architecture/addenda/N-structure-templates.md) is a design target. The baseline uses C# layout, shell and furnishing routines. | Validate [placement](rulesets/voxel_structure_generation_ruleset.md#23-implementation-and-verification), indoor lodging, story access, local Creative authoring, pinned saves and two-Quest recovery before claiming delivery. |
 
 Record a release decision against the exact build using [release acceptance](../validation/release-acceptance.md). The table covers the candidate and does not certify the published Alpha.
 

@@ -6,6 +6,8 @@ Version: 2.0
 
 > **Addendum L · Proposed hybrid freshwater amendment.** The current writer uses schema 2. The proposed water records and compatibility checks below apply when hybrid water ships. The examples describe logical fields without fixing a future format or version.
 
+> **[Addendum N](../../architecture/addenda/N-structure-templates.md) · Planned structure templates.** The contract in §15 applies to worlds generated with the packaged catalog. Alpha 56 has no such requirement. Its schema and terrain revisions remain unchanged here.
+
 Companion documents: `voxel_survival_ruleset.md`, `voxel_creative_ruleset.md`, `voxel_survival_menus.md`, `voxel_world_environment_effects.md`, `voxel_structure_generation_ruleset.md`, `voxel_biome_vegetation_ruleset.md`, `voxel_multiplayer_networking_ruleset.md`, and `voxel_audio_vfx_ruleset.md`
 
 This document defines the unified save format, the single-canonical-schema versioning policy, registry compatibility rules, chunk serialization, player data, inventory data, environment state, structure state, vegetation state, and validation behavior for the voxel game rulesets.
@@ -24,7 +26,7 @@ The save system should:
 4. Use a single canonical on-disk schema version with fail-fast loading: a save must match the current schema exactly or it is refused.
 5. Use stable string IDs for blocks, items, recipes, structures, biomes, and menus.
 6. Never reuse removed IDs for different content.
-7. Tolerate registry drift and missing content at load time through warnings and placeholders rather than rewriting saved data.
+7. Use warnings and placeholders only for missing content unrelated to the generation baseline and required gameplay state.
 8. Fail safely with a clear, controlled error when a save schema does not match, or when a save is corrupted.
 
 A world has a generated core of fixed size (384 × 384 blocks for new worlds; the manifest's `width` and `depth`) and, for survival terrain, a frontier that streams in beyond it up to 8,192 blocks from the core's centre on each axis ([ADR 0013](../../architecture/decisions/0013-streamed-worlds.md)). World height is 128 blocks (Y 0..127) with sea level at Y 64. Saved edits may lie anywhere inside that limit; regions use floor division, so their file coordinates can be negative (`r.-1.0.vxlr`).
@@ -39,6 +41,8 @@ The save uses a single canonical integer schema version, required gameplay marke
 |---|---|---|
 | `schemaVersion` | `2` | The single canonical on-disk save schema version. Must match the engine's `CurrentSchemaVersion` exactly. |
 | `waterRulesId` and `unitsPerCell` | Exact water rules and integer resolution | Required in the hybrid format even when the world is dry. |
+| `terrainRevision` and `structureVersion` | Terrain and structure generation rules | Together identify the algorithms used to generate the original world. |
+| `structureCatalogId` and `structureCatalogDigest` | Versioned catalog identity and content digest | Both must match for template worlds, even if a given seed produces no buildings. |
 | `engineVersion` | `0.1.0` | Game executable or engine build version (informational only). |
 | `contentPackVersion` | `pack-id@1.0.0` | Optional external content pack version (informational only). |
 
@@ -57,6 +61,7 @@ schemaVersion is a single integer.
 Load requires manifest.schemaVersion == CurrentSchemaVersion exactly.
 Any other value (older or newer) refuses the load with a controlled error.
 Hybrid water also requires a matching waterRulesId and unitsPerCell.
+Template generation requires the exact generation rules and packaged catalog in §15.
 Never convert in place, upgrade on load or substitute a degraded recovery mode.
 ```
 
@@ -67,6 +72,9 @@ if manifest.schemaVersion != engine.CurrentSchemaVersion:
     refuse to load with: "World save schema {manifest.schemaVersion} is unsupported (expected {engine.CurrentSchemaVersion}).";
 
 if !matchesRequiredWaterRulesAndEncoding(manifest, engine):
+    refuse load and preserve the original slot
+
+if !matchesRequiredGenerationAndCatalog(manifest, engine):
     refuse load and preserve the original slot
 
 // Only unrelated, recoverable registry drift can continue (see Section 7).
@@ -217,6 +225,9 @@ type SaveManifest = {
   schemaVersion: number;            // single canonical integer; must equal CurrentSchemaVersion (2)
   waterRulesId: string;             // required for hybrid worlds
   unitsPerCell: number;             // exact positive integer Q divisible by four
+  structureVersion?: string;       // these three fields are required together for template worlds
+  structureCatalogId?: string;
+  structureCatalogDigest?: string;
   engineVersion: string;            // informational only
 
   blockRegistryHash: string;        // content hash of the block registry at save time
@@ -232,7 +243,7 @@ type SaveManifest = {
   gameMode: "survival" | "creative";
   worldSeed: string;
   worldPreset: "survival_terrain" | "flat_builder";
-  terrainRevision?: 0 | 1 | 2;     // Survival terrain requires 2; Flat Builder uses 0
+  terrainRevision?: number;        // Alpha 56 accepts only 2 for Survival Terrain and 0 for Flat Builder
   population: "empty" | "active";  // required in this build
   environmentPreset: "normal" | "clear_builder" | "storm_test" | "winter_test";
   textureSet: string;               // texture TOKEN -- see 5.1. Local only, never on the wire.
@@ -385,7 +396,7 @@ The save does not need to store full registries if the base game registry is bun
 
 ### 7.2 Registry compatibility tolerance
 
-First refuse a missing or incompatible definition necessary to interpret water, springs, caps, frozen stores or bucket contents. For unrelated content, registry compatibility is tolerant. Stored IDs are never rewritten or converted. When the registry has changed since a save was created, loading continues and unresolved content resolves to engine-reserved placeholders.
+First refuse missing or incompatible inputs required for generation, structure bindings, electrical state, water, springs, caps, frozen stores or bucket contents. For unrelated content, registry compatibility is tolerant. Stored IDs are never rewritten or converted. When the registry has changed since a save was created, loading continues and unresolved content resolves to engine-reserved placeholders.
 
 Block registry hash mismatch (non-fatal):
 
@@ -907,7 +918,15 @@ Snowpack, ice, stormglass, and charred logs are saved as normal chunk blocks or 
 
 ## 15. Structure save schema
 
-Structure data belongs in `dimensions/main/structures.json`.
+### 15.1 Generation identity
+
+For [template generation](voxel_structure_generation_ruleset.md), read the preset, seed, population option, terrain revision and structure generation version together. Pin the catalog by ID and digest. Compute the digest over canonical gameplay content, including template IDs and revisions, blocks and state, variants, palettes, markers, placement constraints and selection tables. Exclude authoring paths, texture choices and file ordering. A local Creative library cannot participate in seed generation.
+
+Use a distinct generation revision when a change can move a building, alter the blocks beneath an edit or change a functional binding. Never reuse Alpha 56 Survival Terrain revision 2 for the new layout. Validate the generation profile before loading edits or opening a host. A compatible earlier world continues only with its original generator under the supported schema. Never infer a missing catalog from the installed default. If exact reconstruction is unavailable, leave the slot untouched and offer a new world. Flat Builder stays independent of the generation catalog when it contains only ordinary builds or materialized Creative copies.
+
+### 15.2 Instance records
+
+The proposed `dimensions/main/structures.json` represents the logical records below. The manifest, generator and structure records must agree on `structureVersion`. Store one accepted instance for all affected core chunks. A rejected or provisional claim cannot create an instance, resident or loot grant.
 
 ```ts
 type StructureSaveFile = {
@@ -921,6 +940,15 @@ type StructureInstanceState = {
   defId: string;
   defVersion: number;
   structureSeed: string;
+  template?: {                     // required for every template-generated instance
+    templateId: string;
+    templateRevision: number;
+    variantId?: string;
+    paletteId?: string;
+    terrainStrategy: string;
+    gradeY: number;
+    markers: { markerId: string; position: Vec3i }[];
+  };
   anchor: Vec3i;
   rotation: 0 | 90 | 180 | 270;
   boundingBox: AABB;
@@ -943,7 +971,19 @@ type StructureRegionClaim = {
 
 Loot containers are stored as block entities in chunks and referenced by `lootContainerIds`.
 
-Do not rebuild already-placed structures automatically when structure definitions change. Saved structure instances keep their stored state; if a structure definition no longer exists, the instance is left as-is and its blocks resolve through the normal missing-content placeholder behavior.
+Record the accepted world anchor, rotation, bounds and affected chunks, including supports and access works. Preserve resolved variant and palette choices where applicable. Store any additional grading, foundation or material choices the pinned generator cannot reproduce exactly. Keep generated settlements and their complete write footprints inside the core under [ADR 0013](../../architecture/decisions/0013-streamed-worlds.md).
+
+Use `(instanceId, markerId)` for stable functional bindings. Two homes can each have `bed.resident.01`. Resolve each marker to its transformed world cell and preserve its association with the relevant resident, guest, work post, doorway or story record. Never reassign a bed by scanning for the nearest block on load.
+
+Retain each directional block state needed to interpret an edited or manually placed design without a template file. A bed with its foot facing east must still occupy the same two cells after reload. Check head and foot membership, stair direction and both door panels across chunk boundaries. Preserve deliberate removals without recreating missing halves.
+
+### 15.3 Restore order
+
+1. Verify the pinned inputs and reconstruct the original baseline in empty staging storage. Match accepted instances, transforms, grades, claims and marker locations. Duplicate identities or a mismatch in the original layout fail validation before adoption.
+2. Overlay changes in committed order, including explicit air, state-only edits, emptied water cells, opened containers and removed fixtures. Restore population, assignments, door closures, inventories and simulation state from the same checkpoint.
+3. Rebuild navigation and check fixture usability against the edited world before scheduling residents. A removed bed or wall is a valid edit. Preserve the binding and suspend any use that now fails. Never stamp over edits, repeat furnishing or grant loot, story progress or residents again.
+
+A template saved by an author lives outside the world slot. A successful offline Creative placement becomes ordinary block and state edits with fresh identities and sanitized contents under the [Creative rules](voxel_creative_ruleset.md). It grants no settlement claims. Each capture or placement must fit inside one fully loaded simulation domain, including all supports, clearance and access. Allow ordinary chunk crossings inside that domain. Reject a crossing between the generated core and streamed frontier. A saved build must reopen even after the author deletes the source file.
 
 ---
 
@@ -1073,13 +1113,14 @@ Required metadata match before restoring a host save:
 ```txt
 schemaVersion
 worldPreset
-worldSizePreset (small or medium)
+core dimensions and applicable frontier limit
 bounds / dimension limits
 chunkSize
 seed
 waterRulesId, unitsPerCell and saved world difficulty for hybrid worlds
 blockRegistryHash, itemRegistryHash (unrelated local drift may warn, network admission still requires exact matches)
 environmentStateHash, when environment state is deterministic
+terrainRevision and the required generation and catalog identity from §15
 structureStateHash, when structures are generated
 vegetationStateHash, when vegetation is generated
 ```
@@ -1127,6 +1168,8 @@ recovery keeps the new generation and removes staging.
 
 **Hybrid transaction requirement.** A scoop or pour can change several regions and one inventory. Capture them together with pending water work and the same world tick. Stage all participants as one recoverable generation. Publish the generation only after validation and retain the previous complete one until success. A region swap by itself is insufficient. After an interrupted save, restore the previous complete generation or the complete new one. Never recover half a transfer.
 
+**Structure transaction requirement.** Capture affected regions, instance records, marker bindings, population and dependent gameplay state at one simulation boundary. Include them in the same journaled generation under [ADR 0014](../../architecture/decisions/0014-world-publication.md). Recovery must restore either the whole prior generation or the whole committed one. Keep the current schema policy in §2.
+
 Crash safety rule:
 
 ```ts
@@ -1134,7 +1177,7 @@ if .tmp files exist on load:
     ignore incomplete tmp files unless a transaction journal says commit was complete;
 ```
 
-Optional transaction journal:
+**Illustrative transaction journal fields**
 
 ```ts
 type SaveTransactionJournal = {
@@ -1159,7 +1202,7 @@ Dirty flags should be granular enough to avoid full-world saves.
 | `block_entities` | Container/station data changed | Region file chunk entry |
 | `player_state` | Player moved, inventory changed, mode changed | Player file |
 | `environment_state` | Time/weather transition changed | Environment file |
-| `structure_state` | Discovery/loot/structure state changed | Structures file and affected chunks |
+| `structure_state` | Instance, claim, binding, discovery or loot changed | Structure state, affected chunks and dependent population or gameplay records |
 | `vegetation_state` | Growth marker, sapling, decay queue changed | Vegetation file and affected chunks |
 | `rules_state` | World settings changed | rules.json and manifest if needed |
 
@@ -1178,6 +1221,8 @@ worldSeed exists
 main dimension exists
 player file exists for selected player
 water compatibility and all records in §9.4 pass before play
+required generation inputs and the unedited structure baseline match §15
+instance and marker keys are unique in scope and all saved references resolve
 registry hashes match, or only unrelated drift is logged as a non-fatal warning
 region files have valid chunk indexes
 chunk coordinates match region coordinates
@@ -1193,11 +1238,11 @@ container slot counts match container definitions
 |---|---|
 | Missing optional UI file | Recreate with defaults |
 | Missing thumbnail | Regenerate when world loads |
-| Missing non-loaded region | Regenerate only if proven untouched. Preserve the save and refuse recovery if required water changes are missing. |
-| Corrupt generated-only chunk with no player edits | Regenerate from seed |
-| Corrupt player-modified chunk | Load backup or quarantine chunk file |
-| Unknown block ID | Use `missing_block` placeholder |
-| Unknown item ID | Use `missing_item` placeholder |
+| Missing non-loaded region | Regenerate only from the pinned baseline if proven untouched. Refuse recovery when required changes are missing. |
+| Corrupt generated-only chunk with no player edits | Rebuild from the pinned baseline only if no required changes are missing. |
+| Corrupt player-modified chunk | Recover a complete verified generation or refuse load and preserve the slot. |
+| Unknown unrelated block ID | Use `missing_block` placeholder |
+| Unknown unrelated item ID | Use `missing_item` placeholder |
 | Invalid player position | Move player to world spawn or last safe position |
 | Invalid environment value | Clamp to valid range and mark save repaired |
 
@@ -1230,10 +1275,11 @@ if player is standing on solid block
 | Save schema does not match current schema | Refuse load with: "World save schema {n} is unsupported (expected {m})." |
 | Hybrid marker, required content or water checkpoint missing or incompatible | Refuse load, preserve the original and offer a separate new world. |
 | Unrelated registry hash mismatch | Log a non-fatal warning and continue loading. |
-| Missing/unknown block or item content | Resolve to `missing_block` / `missing_item` placeholders and warn. |
+| Required catalog, generation revision or instance binding incompatible | Preserve the slot. Refuse loading and hosting. Never substitute a newer design. |
+| Missing unrelated block or item content | Resolve to `missing_block` / `missing_item` placeholders and warn. |
 | Missing optional content pack | Load with placeholders if content is not required. |
-| Corrupt generated-only chunk with no player edits | Regenerate from seed. |
-| Corrupt player-modified chunk | Load backup or quarantine the chunk file. |
+| Corrupt generated-only chunk with no player edits | Apply §22.2 only with the original baseline and proof that no changes are missing. |
+| Corrupt player-modified chunk | Recover a complete verified generation or refuse load and preserve the slot. |
 | Experimental rules enabled | Show warning in World Details menu. |
 
 ### 23.1 Older freshwater worlds
@@ -1247,6 +1293,8 @@ Normal play, hosting and join never migrate a save. An optional offline converte
 ### 23.2 Acceptance
 
 Save mid-breach, with a capped neighbor beside an open bore, halfway through excavation and after partial transfers on all difficulties. Repeat across chunk edges, frontier unload and reload, freeze and thaw, and a simulated interrupted write. Compare the restored state and next steps with uninterrupted play. Verify that legacy and incompatible hybrid saves remain untouched.
+
+For a template home spanning core chunks, remove a wall and a bed, empty a chest and save during a pending door closure. Interrupt publication before and after commit and run recovery twice. Check the same household, unavailable bed, doorway state, edits and inventory against the matching complete checkpoint. Repeat with a changed catalog digest and with a missing instance record. Both failures must leave the slot intact. Reopen a separate Creative build after deleting its source template.
 
 ---
 
@@ -1275,11 +1323,11 @@ Use a stable canonical JSON serialization for JSON files, or a binary checksum f
 
 | Data Type | Save Strategy |
 |---|---|
-| Deterministic untouched terrain | Regenerate from seed if chunk not saved |
+| Deterministic untouched terrain | Regenerate from seed and pinned generation inputs only when no edits are missing |
 | Player-modified blocks | Save full changed chunk section or chunk |
 | Lighting | Save cache only if useful; otherwise rebuild on load |
 | Weather derived values | Recalculate from environment state |
-| Structure templates | Do not save templates inside world unless custom player templates exist |
+| Structure templates | Store catalog identity, resolved instances and deltas. Save Creative placements as edits. Keep source files outside world saves. |
 | Loot state | Save generated container contents and opened state |
 | Vegetation growth | Save only saplings, regrowth markers, and decay queues |
 | Creative undo history | Save only if configured; otherwise session-only |
@@ -1384,7 +1432,7 @@ Inventory and item stack schema
 Chunk schema with section palette storage
 Block entity schema for containers and stations
 Environment save file
-Structure instance save file
+Structure instances, pinned catalog, scoped marker references and recovery checks
 Vegetation save file for saplings/regrowth/decay
 Stable registry ID policy
 Missing block/item placeholder policy

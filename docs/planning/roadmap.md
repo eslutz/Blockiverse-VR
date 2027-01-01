@@ -62,6 +62,8 @@ Environment, vegetation, and structure state save/load.
 Audio/VFX hooks exist.
 ```
 
+[Addendum N](../architecture/addenda/N-structure-templates.md) adds a prospective structure milestone. First compare a cottage, workshop, Wickkeeper lodge and Copper Kettle Inn against the existing generation path. Verify indoor capacity, complete envelopes and working public routes after terrain and decoration. Gate adoption on deterministic core generation, save compatibility, LAN rejoin and measured Quest costs. Keep this separate from Alpha 56 release acceptance.
+
 ## M5 — Creative mode
 
 ```text
@@ -72,6 +74,8 @@ Environment/structure/vegetation creative tools exist.
 Creative saves use canonical schema.
 kg checkpoint exists.
 ```
+
+For the [planned Creative structure tools](../game-design/rulesets/voxel_creative_ruleset.md#126-save-as-structure), demonstrate a local save, rotation, terrain preview, placement and one-step undo in offline Creative. Confirm that local designs cannot change a generated world baseline or duplicate gameplay state.
 
 ## M6 — Survival systems
 

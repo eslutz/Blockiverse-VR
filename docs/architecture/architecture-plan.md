@@ -2,7 +2,7 @@
 
 **Platform strategy, player interaction, avatars, and cross-platform multiplayer**
 
-Revised December 29, 2026 · Architectural direction for implementation agents
+Revised January 1, 2027 · Architectural direction for implementation agents
 
 ## 1. Product direction
 
@@ -180,6 +180,12 @@ A portable profile makes continuity possible. Automatic synchronization between 
 - **A Frame stream drops.** The game on the source PC may still be connected. Handle loss of tracking and input independently of multiplayer connection state. Never spawn a second player just because the display reconnects.
 
 These cases explain why the streaming computer, the player’s device, and the world authority need separate roles.
+
+### Authored buildings and world generation
+
+[Addendum N](addenda/N-structure-templates.md) assigns the complete building, its usable spaces and named interaction points to versioned voxel designs. World generation picks suitable designs, joins them to the terrain and paths, validates the finished settlement and commits a single coherent result. [Living settlements](../game-design/rulesets/voxel_living_settlements_ruleset.md) assigns people, work and story roles using stable markers. The [structure rules](../game-design/rulesets/voxel_structure_generation_ruleset.md) govern fitting and rejection.
+
+Treat the packaged catalog and the generation revision as part of the world baseline. Keep compiled designs and deterministic planning in the shared world generation code. The authority owns accepted placements, simulation and edits. Clients may preview the same plan and rebuild compatible baselines. Rendering quality has no effect on a building's geometry or behavior. Offline Creative uses the shared validation path for local designs. Its library cannot change seed results or multiplayer eligibility.
 
 ## 7. Project structure and dependencies
 
