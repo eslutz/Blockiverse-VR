@@ -29,6 +29,10 @@ Release channels use SemVer-derived Android `versionName` values.
 | `quest-alpha.yml` | Pushes to `main` and manual trusted dispatch | Build a release-signed Quest APK and upload it to Meta `alpha` | Yes, `meta-alpha` |
 | `quest-promote.yml` | Manual dispatch only | Promote a selected Meta build ID through `alpha -> beta`, `beta -> rc`, or `rc -> store` | Yes, destination environment |
 | `server-release.yml` | `server-v*` tags and manual trusted dispatch | Build the Linux dedicated server, publish the archive to a GitHub Release, and push the container image to `ghcr.io` | No |
+| [`steam-private.yml`](../../.github/workflows/steam-private.yml) | Manual dispatch on protected `main` | Validate a Windows client ZIP or upload it unassigned for private Steam testing | No |
+
+Use the [private Steam checklist and runbook](steam-private.md) for the Windows
+client. Steam branch assignment is manual. The offline checks need no Steam account.
 
 `server-release.yml` is a separate distribution lane for self-hosted servers. It must not
 publish to Meta or receive Meta secrets, it needs `packages: write` permission for `ghcr.io`,

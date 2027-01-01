@@ -509,6 +509,11 @@ worktrees/
 .utmp/
 .ci-artifacts/
 /.ci-secrets/
+# Local SteamCMD authorization and generated SteamPipe scripts. Keep templates (*.vdf.in).
+config.vdf
+ssfn[0-9]*
+app_build.vdf
+depot_windows.vdf
 coverage/
 TestResults/
 

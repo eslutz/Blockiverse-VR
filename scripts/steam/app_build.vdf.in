@@ -1,0 +1,12 @@
+"AppBuild"
+{
+    "AppID"       "$app"
+    "Desc"        "$description"
+    "Preview"     "$preview"
+    "ContentRoot" "content"
+    "BuildOutput" "output"
+    "Depots"
+    {
+        "$windows" "depot_windows.vdf"
+    }
+}

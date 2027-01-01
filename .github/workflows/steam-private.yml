@@ -1,0 +1,102 @@
+name: Steam private Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Upload creates an unassigned build only
+        type: choice
+        options: [dry-run, upload]
+        default: dry-run
+        required: true
+      branch:
+        description: Intended private branch for review (manual assignment in Steamworks)
+        type: choice
+        options: [alpha, beta, rc]
+        default: alpha
+        required: true
+      zip_sha256:
+        description: Tested Windows ZIP SHA-256 (leave blank for offline checks only)
+        type: string
+        required: false
+      payload_sha256:
+        description: Reviewed unpacked payload SHA-256 (required for upload)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steam-private-windows
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'eslutz/Blockiverse-VR' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/steam
+            ProjectSettings/BlockiverseVersion.txt
+            .github/workflows/steam-private.yml
+          sparse-checkout-cone-mode: false
+      - name: Validate request and run offline tests
+        env:
+          MODE: ${{ inputs.mode }}
+          BRANCH: ${{ inputs.branch }}
+          ZIP_SHA256: ${{ inputs.zip_sha256 }}
+          PAYLOAD_SHA256: ${{ inputs.payload_sha256 }}
+        run: |
+          [[ "$MODE" == dry-run || "$MODE" == upload ]]
+          [[ "$BRANCH" =~ ^(alpha|beta|rc)$ ]]
+          [[ "$ZIP_SHA256" =~ ^[0-9a-f]{64}$ || ( "$MODE" == dry-run && -z "$ZIP_SHA256" ) ]]
+          [[ ( -n "$ZIP_SHA256" && "$PAYLOAD_SHA256" =~ ^[0-9a-f]{64}$ ) || ( "$MODE" == dry-run && -z "$PAYLOAD_SHA256" ) ]]
+          python3 -B scripts/steam/test_steampipe.py
+
+  candidate:
+    needs: check
+    if: inputs.zip_sha256 != ''
+    environment: steam-private
+    # Public repository. Start a clean one-job VM without any private data.
+    runs-on: [self-hosted, Windows, X64, blockiverse-steam-ephemeral]
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/steam
+            ProjectSettings/BlockiverseVersion.txt
+            Assets/Blockiverse/Scripts/Editor/BlockiverseBuildSmoke.cs
+          sparse-checkout-cone-mode: false
+      - name: Wait for the operator to verify this job and attach the private input
+        shell: pwsh
+        env:
+          ZIP_SHA256: ${{ inputs.zip_sha256 }}
+        run: |
+          if ($env:ZIP_SHA256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid digest' }
+          if (-not [IO.Path]::IsPathFullyQualified($env:STEAM_WINDOWS_INBOX)) { throw 'Set a private inbox path' }
+          $archive = Join-Path $env:STEAM_WINDOWS_INBOX "$env:ZIP_SHA256.zip"
+          if (Test-Path -LiteralPath $archive) { throw 'Start with an empty runner' }
+          Write-Output "Verify job, runner and trusted commit $env:GITHUB_SHA before attaching inputs."
+          $deadline = [DateTime]::UtcNow.AddMinutes(10)
+          while (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'No approved Windows ZIP attached' }
+            Start-Sleep -Seconds 5
+          }
+      - name: Stage the approved ZIP and optionally upload without setting live
+        shell: pwsh
+        env:
+          MODE: ${{ inputs.mode }}
+          BRANCH: ${{ inputs.branch }}
+          ZIP_SHA256: ${{ inputs.zip_sha256 }}
+          PAYLOAD_SHA256: ${{ inputs.payload_sha256 }}
+          STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
+          STEAM_WINDOWS_DEPOT_ID: ${{ vars.STEAM_WINDOWS_DEPOT_ID }}
+          STEAM_BUILD_ACCOUNT: ${{ inputs.mode == 'upload' && secrets.STEAM_BUILD_ACCOUNT || '' }}
+        run: python -B scripts/steam/runner.py
