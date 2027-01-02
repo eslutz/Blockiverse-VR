@@ -4,7 +4,7 @@
 
 This document defines the format for user-supplied texture packs: the directory layout, the manifest schema, the canonical texture names, and what happens when a pack is partial, absent, or broken. It is the document a pack author reads.
 
-Related: [ADR 0012](../../architecture/decisions/0012-user-supplied-texture-packs.md) for why the format is shaped this way, and [voxel_save_versioning_schema.md §5.1](voxel_save_versioning_schema.md) for how a selection is stored in a world save.
+Related: [ADR 006](../../architecture/decisions/006-user-supplied-texture-packs.md) for why the format is shaped this way, and [voxel_save_versioning_schema.md §5.1](voxel_save_versioning_schema.md) for how a selection is stored in a world save.
 
 ---
 

@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // Rules for the world-space UI Toolkit scene configuration (ADR 0010 §2).
+    // Rules for the world-space UI Toolkit scene configuration (ADR 004 §2).
     //
     // Every setting these cover is silent when wrong — a mis-configured panel renders correctly and
     // ignores the controller — so the validator is the only thing standing between a bad setting
@@ -291,7 +291,7 @@ namespace Blockiverse.Tests.EditMode
                 Does.Not.Contains(XrUiToolkitIssue.DocumentColliderNotRaycastable));
         }
 
-        // ADR 0010 §1: the Toolkit assembly is the one place uGUI must never reach. Asserted against
+        // ADR 004 §1: the Toolkit assembly is the one place uGUI must never reach. Asserted against
         // the asmdef rather than by grepping sources, because a reference added for one screen would
         // let every later screen quietly use TMP and the migration would end with two UI frameworks.
         [Test]

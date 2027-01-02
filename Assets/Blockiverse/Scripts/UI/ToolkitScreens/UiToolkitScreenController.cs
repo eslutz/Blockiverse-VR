@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // Base class for every UI Toolkit screen controller (ADR 0010 §5: one UXML document and
+    // Base class for every UI Toolkit screen controller (ADR 004 §5: one UXML document and
     // one dedicated controller per screen; no generic shell). Encodes the lifecycle
     // discipline the Phase 1 proof panel established, which every production screen must
     // follow because each of its failure modes is silent:

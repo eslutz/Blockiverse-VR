@@ -78,7 +78,7 @@ namespace Blockiverse.Survival
             if (world == null || radius < 0)
                 return found;
 
-            // ADR 0013: a station out in the frontier counts, so the box is not clamped to the
+            // ADR 007: a station out in the frontier counts, so the box is not clamped to the
             // core; any cell that is not loaded is simply skipped. This is a player's reach, not a
             // lockstep simulation, so it may look across the core/frontier seam.
             WorldBounds bounds = world.Bounds;

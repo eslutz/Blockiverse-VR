@@ -83,7 +83,7 @@ An unexpected disconnect is harder. Two separated devices could each believe the
 - **WorldRuntime, Persistence, and Server** keep simulation, save ownership, and shutdown behavior consistent across hosting modes.
 - **UI** explains who is affected and which action is available. It never promotes a guest or selects a replacement save.
 
-Carry this direction into the [multiplayer rules](../../game-design/rulesets/voxel_multiplayer_networking_ruleset.md), the [save rules](../../game-design/rulesets/voxel_save_versioning_schema.md), and [ADR 0007 on dedicated servers](../decisions/0007-self-hosted-dedicated-server.md). Recovery timing, checkpoint mechanics, user interface details, and validation remain with the implementation agent.
+Carry this direction into the [multiplayer rules](../../game-design/rulesets/voxel_multiplayer_networking_ruleset.md), the [save rules](../../game-design/rulesets/voxel_save_versioning_schema.md), and [ADR 003 on dedicated servers](../decisions/003-self-hosted-dedicated-server.md). Recovery timing, checkpoint mechanics, user interface details, and validation remain with the implementation agent.
 
 ## Electricity integration — Addendum M
 

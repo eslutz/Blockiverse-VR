@@ -84,7 +84,7 @@ if [ "${UNITY_REVIEW_FIXED_VIEWPORT:-0}" = 1 ]; then
   unity_args+=(-blockiverseReviewFixedViewport)
 fi
 
-# A local development build does NOT stamp a version (ADR 0005). It keeps whatever
+# A local development build does NOT stamp a version (ADR 001). It keeps whatever
 # ProjectSettings.asset already carries, and the version arguments are passed ONLY when the
 # caller sets them explicitly.
 #

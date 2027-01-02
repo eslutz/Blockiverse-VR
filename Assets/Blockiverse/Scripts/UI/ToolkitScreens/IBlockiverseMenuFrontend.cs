@@ -15,7 +15,7 @@ namespace Blockiverse.UI
         bool IsContainerOpenAt(BlockPosition position);
     }
 
-    // The seam between BlockiverseMenuController and the menu presentation layer (ADR 0010:
+    // The seam between BlockiverseMenuController and the menu presentation layer (ADR 004:
     // the UI Toolkit host). The controller keeps owning the router, action handling, first-run
     // flows and domain commands; every outward state push goes through this interface and every
     // pending-state read is answered through it.

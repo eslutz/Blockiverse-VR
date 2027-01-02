@@ -667,7 +667,7 @@ namespace Blockiverse.Editor
                 ?? Environment.GetEnvironmentVariable("UNITY_ANDROID_VERSION_CODE");
 
             // A local development build with no explicit version writes NOTHING. It keeps whatever
-            // ProjectSettings already carries (ADR 0005's local-development row).
+            // ProjectSettings already carries (ADR 001's local-development row).
             //
             // Stamping a timestamp here was wrong twice over. It rewrote ProjectSettings.asset on
             // every build, so a tracked file churned constantly and real churn -- the URP

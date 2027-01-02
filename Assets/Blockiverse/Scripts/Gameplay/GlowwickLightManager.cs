@@ -185,7 +185,7 @@ namespace Blockiverse.Gameplay
             columnScratch.Clear();
         }
 
-        /// <summary>ADR 0013: indexes a frontier column's emitters when it loads. Its blocks and
+        /// <summary>ADR 007: indexes a frontier column's emitters when it loads. Its blocks and
         /// saved edits arrive without BlockChanged, so lamps and campfires restored out there would
         /// otherwise get no realtime light or fire audio. Slots refill at the next reselect.</summary>
         public void LoadColumn(int chunkX, int chunkZ)

@@ -49,7 +49,7 @@ namespace Blockiverse.UI
             PlacementProfile = placementProfile;
         }
 
-        // A MenuActions screen-id constant, verbatim (ADR 0010 §4).
+        // A MenuActions screen-id constant, verbatim (ADR 004 §4).
         public string ScreenId { get; }
 
         // Project-relative UXML path, e.g. "Assets/Blockiverse/UI/Documents/TitleScreen.uxml".

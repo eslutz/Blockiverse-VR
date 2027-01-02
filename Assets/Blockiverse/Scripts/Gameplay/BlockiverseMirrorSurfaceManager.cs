@@ -76,7 +76,7 @@ namespace Blockiverse.Gameplay
             scanScratch.Clear();
         }
 
-        /// <summary>ADR 0013: registers a frontier column's panes when it loads. Its saved edits
+        /// <summary>ADR 007: registers a frontier column's panes when it loads. Its saved edits
         /// reapply without BlockChanged, so a restored pane would otherwise never reflect.</summary>
         public void LoadColumn(int chunkX, int chunkZ)
         {

@@ -166,7 +166,7 @@ namespace Blockiverse.Networking
 
             foreach (KeyValuePair<BlockPosition, SmeltingStationModel> pair in stationModels)
             {
-                // ADR 0013: a station in an unloaded frontier column is paused, not destroyed.
+                // ADR 007: a station in an unloaded frontier column is paused, not destroyed.
                 // Its block cannot be inspected until the column loads again.
                 if (world != null && !world.Contains(pair.Key) && world.Bounds.WithinLimit(pair.Key))
                     continue;

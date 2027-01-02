@@ -250,9 +250,9 @@ When adopting this plan in the repository, reconcile the following sources with 
 
 | Existing guidance | Direction to carry forward |
 | --- | --- |
-| `CLAUDE.md` and the execution roadmap | Replace the blanket Unity-first preference with the capability policy. Distinguish Quest release priority from long-term platform support. |
-| [ADR 0010 on runtime UI](decisions/0010-ui-toolkit-runtime-ui.md) and the menu rules | Preserve UI Toolkit, interaction ownership, and consistent targeting while allowing the input provider to change. |
-| [ADR 0007 on dedicated servers](decisions/0007-self-hosted-dedicated-server.md) | Preserve headless simulation and compatible player creation while separating Linux client and server builds. |
+| `CLAUDE.md` and the execution roadmap | Follow the capability policy for provider choices. Distinguish Quest release priority from long-term platform support. |
+| [ADR 004 on runtime UI](decisions/004-ui-toolkit-runtime-ui.md) and the menu rules | Preserve UI Toolkit, interaction ownership, and consistent targeting while allowing the input provider to change. |
+| [ADR 003 on dedicated servers](decisions/003-self-hosted-dedicated-server.md) | Preserve headless simulation and compatible player creation while separating Linux client and server builds. |
 | [Player capabilities](../game-design/player-capabilities.md) and the [multiplayer rules](../game-design/rulesets/voxel_multiplayer_networking_ruleset.md) | Preserve session permissions and account restrictions. Replace Meta-first representation with the native default and optional per-viewer Meta appearance. |
 
 ## 9. Decisions left open

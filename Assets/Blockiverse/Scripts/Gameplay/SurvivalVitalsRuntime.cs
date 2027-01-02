@@ -828,7 +828,7 @@ namespace Blockiverse.Gameplay
 
             bedrollPositions.Clear();
             world.CollectBlockPositions(BlockRegistry.Bedroll, bedrollPositions);
-            // ADR 0013: that scan covers only the core. Loaded frontier bedrolls are in the
+            // ADR 007: that scan covers only the core. Loaded frontier bedrolls are in the
             // rest-place index, which follows streamed columns in and out.
             var rest = world.RestPlaces();
             while (rest.MoveNext())

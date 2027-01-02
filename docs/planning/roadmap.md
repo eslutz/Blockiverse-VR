@@ -173,7 +173,7 @@ This is the canonical home for later expansion feature definitions. When a futur
 |---|---|---|
 | Seasons | Future feature | Promote after Phase 5 weather/day-night systems are stable and seasonal variation is needed for survival or world feel. |
 | Full survival expansion | Future feature | Promote after the Store / Early Access candidate is stable and deeper survival is the next product goal. |
-| Self-hosted dedicated server | **Promoted 2026-08-21** | Active scope. Tracked as EPIC-11 and M11; see [ADR 0007](../architecture/decisions/0007-self-hosted-dedicated-server.md). |
+| Self-hosted dedicated server | **Promoted 2026-08-21** | Active scope. Tracked as EPIC-11 and M11; see [ADR 003](../architecture/decisions/003-self-hosted-dedicated-server.md). |
 | Managed hosted private worlds | Future feature | Promote after the self-hosted server is stable in the field and entitlement, privacy, billing, and cost guardrails are proven enough for a paid service. |
 | [Quest social sessions](active/quest-social-sessions.md) | Feature gated in #317 | Promote after portal access, age and privacy review, and a two-headset validation plan. Keep direct LAN access. |
 | Hand tracking and hand motion control | Future feature (V2 target) | Promote after the first Store / Early Access candidate ships and controller-based interaction is stable enough to add a second input mode. |

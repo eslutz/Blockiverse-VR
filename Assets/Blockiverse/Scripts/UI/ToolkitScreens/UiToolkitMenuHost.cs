@@ -11,7 +11,7 @@ using Unity.XR.CoreUtils;
 
 namespace Blockiverse.UI
 {
-    // The UI Toolkit menu backend (ADR 0010: UiToolkitMenuHost). Owns screen lifecycle and
+    // The UI Toolkit menu backend (ADR 004: UiToolkitMenuHost). Owns screen lifecycle and
     // nothing else: BlockiverseMenuController keeps the router, action handling, first-run
     // flows and domain commands; this host renders its state through per-screen controllers
     // and answers its pending-state reads. It is now the only menu frontend — with no host

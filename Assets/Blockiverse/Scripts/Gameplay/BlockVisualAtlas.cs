@@ -608,7 +608,7 @@ namespace Blockiverse.Gameplay
                 dstBlend: BlendMode.Zero,
                 zWrite: 1.0f,
                 // MUST match the shading material. If only that one un-culled, the prime would
-                // write no depth at the underside and the double-blend ADR 0007 section 4 exists
+                // write no depth at the underside and the double-blend ADR 003 section 4 exists
                 // to eliminate would come straight back for anyone looking up through water.
                 cull: CullMode.Off);
             material.EnableKeyword(WaterShaderKeyword);

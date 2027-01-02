@@ -1,6 +1,6 @@
 # Settlement design decisions and open proposals
 
-Use the [living settlements rules](../../game-design/rulesets/voxel_living_settlements_ruleset.md) and [streaming decision](../../architecture/decisions/0013-streamed-worlds.md) for the approved design. The alternatives and validation ideas below are planning inputs. Track remaining implementation in GitHub.
+Use the [living settlements rules](../../game-design/rulesets/voxel_living_settlements_ruleset.md) and [streaming decision](../../architecture/decisions/007-streamed-worlds.md) for the approved design. The alternatives and validation ideas below are planning inputs. Track remaining implementation in GitHub.
 
 ## Why not keep the Behavior graph for richer behaviour
 

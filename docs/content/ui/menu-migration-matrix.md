@@ -2,11 +2,11 @@
 
 **Historical migration record.** The table and tests below describe the move
 from uGUI to UI Toolkit. The [current interaction rules](../../game-design/rulesets/voxel_survival_menus.md)
-and [December amendment](../../architecture/decisions/0010-ui-toolkit-runtime-ui.md#amendment-2026-12-22-one-pointer-per-controller)
+and [current input and rendering decision](../../architecture/decisions/004-ui-toolkit-runtime-ui.md#input-and-rendering)
 replace the old HUD, placement and single-hand assumptions. Keep historical
 counts with their original revision.
 
-Companion to [ADR 0010](../../architecture/decisions/0010-ui-toolkit-runtime-ui.md). This is the per-screen migration
+Companion to [ADR 004](../../architecture/decisions/004-ui-toolkit-runtime-ui.md). This is the per-screen migration
 checklist: what exists, where it goes, and what must not be lost on the way.
 
 **Status: cut over (2026-08-23). UI Toolkit is the only menu frontend; device validation still
@@ -18,8 +18,7 @@ bookmark rows (previously a dead API — see §2 note on row 14).
 The uGUI menus are **gone**: 20 routed panels and the Survival HUD removed from the rig prefab
 (96,949 → 6,760 lines), their bootstrapper generators deleted, 17 panel classes deleted, and the
 dual-backend mirroring taken out of `BlockiverseMenuController`. Eric directed this ahead of
-device validation; [ADR 0010](../../architecture/decisions/0010-ui-toolkit-runtime-ui.md) records the overridden
-ordering and what it costs.
+device validation.
 
 Two consequences that change how to read the rest of this document:
 
@@ -52,10 +51,7 @@ view.
 That is worth stating because "the HUD is done" and "the HUD follows the FPV research report" are
 different claims, and only the first is true. The report Eric supplied on 2026-08-24 asks for a
 persistent hotbar strip, vitals as meters rather than a sentence, prioritised transient messages,
-and a small view-referenced comfort cue. None of those shipped in #344. The gap is enumerated in
-[ADR 0010's 2026-08-25 amendment](../../architecture/decisions/0010-ui-toolkit-runtime-ui.md#amendment-2026-08-25-the-hud-against-the-fpv-research-report),
-along with three findings that hold regardless — chief among them that this game aims with the
-**controller**, so a centre-of-view reticle would be actively misleading and must not be added.
+and a small view-referenced comfort cue. None of those shipped in #344. The [current pointer decision](../../architecture/decisions/004-ui-toolkit-runtime-ui.md#input-and-rendering) keeps aim with the controller.
 
 ### A per-screen stylesheet is reachable only by document name
 
@@ -80,7 +76,7 @@ addresses.
 
 `Assets/Blockiverse/Scripts/UI/MenuActions.cs` defines **22 screen IDs** and **39 action IDs**.
 `Assets/Blockiverse/Scripts/UI/UiScreenRouter.cs` is 138 lines of plain C# with no UI-framework
-dependency. Both are retained verbatim (ADR 0010 §4).
+dependency. Both are retained verbatim (ADR 004).
 
 ### Screen IDs
 
@@ -113,7 +109,7 @@ dependency. Both are retained verbatim (ADR 0010 §4).
 ### Action ID inconsistencies that must be preserved
 
 Three action IDs do not follow their neighbours' convention. They are load-bearing strings, so
-ADR 0010 §4 forbids renaming them for tidiness — but someone will want to, so they are recorded
+ADR 004 forbids renaming them for tidiness — but someone will want to, so they are recorded
 here as deliberate:
 
 | Constant | Value | Why it looks wrong |
@@ -445,4 +441,4 @@ does not occur for UI Toolkit — not assume it.
 
 ## Migration acceptance
 
-Check each screen in both eyes, with both pointers, keyboard focus, cancel and close. Test localization, long labels, scroll limits and saved preferences. Verify that passive panels do not intercept rays. Compare the [UI decision](../../architecture/decisions/0010-ui-toolkit-runtime-ui.md) and the [Quest study](study/README.md). Keep per-build screenshots and timing reports with the candidate.
+Check each screen in both eyes, with both pointers, keyboard focus, cancel and close. Test localization, long labels, scroll limits and saved preferences. Verify that passive panels do not intercept rays. Compare the [UI decision](../../architecture/decisions/004-ui-toolkit-runtime-ui.md) and the [Quest study](study/README.md). Keep per-build screenshots and timing reports with the candidate.

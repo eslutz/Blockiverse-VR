@@ -466,7 +466,7 @@ This result covers the configured mix on the desktop.
 - Saved room passwords use local plaintext storage by default. Turning
   off **Remember room passwords** and confirming clears all saved passwords
   while retaining addresses, nicknames and transport preferences. See
-  [ADR 0007](../architecture/decisions/0007-self-hosted-dedicated-server.md) before using a shared profile.
+  [ADR 003](../architecture/decisions/003-self-hosted-dedicated-server.md) before using a shared profile.
 
 ### Two Boot instances
 

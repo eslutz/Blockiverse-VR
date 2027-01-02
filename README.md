@@ -44,7 +44,7 @@ network address. Use a trusted network or encrypted transport for remote play.
 - [Configuration reference](docs/engineering/server/configuration.md) — every setting, and the ones that deliberately do not exist
 - [Security posture](docs/engineering/server/security-posture.md) — read this before forwarding a port
 
-**The server and its clients must be the same version**, or every join is refused. Four players is the supported ceiling; higher is honoured but unmeasured. Design rationale is in [ADR 0007](docs/architecture/decisions/0007-self-hosted-dedicated-server.md).
+**The server and its clients must be the same version**, or every join is refused. Four players is the supported ceiling; higher is honoured but unmeasured. Design rationale is in [ADR 003](docs/architecture/decisions/003-self-hosted-dedicated-server.md).
 
 ## Development Model
 

@@ -6,7 +6,7 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Blockiverse.Editor
 {
-    // UI Toolkit scene infrastructure (ADR 0010): folders, the PanelSettings asset,
+    // UI Toolkit scene infrastructure (ADR 004): folders, the PanelSettings asset,
     // XRUIToolkitManager and PanelInputConfiguration, the stylesheet loader and the panel-geometry
     // constants. EnsureUiToolkitMenus (the menus partial) calls into it, and that runs from Run()
     // via EnsureBootScene.

@@ -364,7 +364,7 @@ namespace Blockiverse.Npc
             {
                 var a = actors[i];
                 if (!a.kind.Hostile()) continue;
-                // ADR 0013: an actor in an unloaded frontier column waits there until it loads.
+                // ADR 007: an actor in an unloaded frontier column waits there until it loads.
                 if (!world.Contains(a.Feet) && NearAny(a.Feet, 56)) continue;
                 if (!NearAny(a.Feet, 56) || (!nav.Passable(a.Feet, a.kind.Motion()) &&
                     (a.kind.Motion() != NpcMotion.Walk || !Relocate(a, a.Feet, 2))))
@@ -399,7 +399,7 @@ namespace Blockiverse.Npc
                 // before publishing it. Unobserved workers retain their slow cadence.
                 bool refueling = a.kind == NpcKind.Lamptender && a.workVisual != 0;
                 if (now < a.nextDecision && !(refueling && NearAny(a.Feet, NpcCatalog.UnseenRadius))) continue;
-                // ADR 0013: frozen while its frontier column is not loaded; nothing to stand on.
+                // ADR 007: frozen while its frontier column is not loaded; nothing to stand on.
                 if (!world.Contains(a.Feet))
                 {
                     if (refueling) StopRefueling(a);

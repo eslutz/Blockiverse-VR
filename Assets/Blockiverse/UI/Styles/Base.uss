@@ -146,7 +146,7 @@
 /* Focus on every control, not just buttons.
    .hs-button:focus alone left toggles, sliders and text fields falling through to Unity's
    default theme, which paints focus in its own blue — a colour outside this palette
-   entirely, and the one thing ADR 0010 §8 is most explicit about: focus is bone, it
+   entirely, and the one thing ADR 004 §8 is most explicit about: focus is bone, it
    outlines all four borders, and it changes nothing else. Seen leaking on the comfort
    screen's toggle labels in the simulator. :focus alone would miss the toggles, whose
    focus lands on an inner element, so the -within variant carries them. */
@@ -251,7 +251,7 @@
    Fill rather than a tick glyph, deliberately: a thin checkmark is the first
    thing to disappear at 0.95 m, and a filled ember square survives both distance
    and the off-axis viewing a VR panel always gets. The label is the word that
-   carries the state alongside it (ADR 0010 §8: a signal is never colour alone).
+   carries the state alongside it (ADR 004 §8: a signal is never colour alone).
 
    The input is pushed to the trailing edge so every checkbox in a column lines
    up on one axis instead of hanging off the end of ragged labels. */
@@ -361,7 +361,7 @@
 .hs-status--refused   { border-left-color: var(--hs-ochre); color: var(--hs-ochre-text); }
 .hs-status--rejected  { border-left-color: var(--hs-oxide); color: var(--hs-oxide-text); }
 
-/* ── Type families (ADR 0010 §8) ────────────────────────────────────────────
+/* ── Type families (ADR 004 §8) ────────────────────────────────────────────
    Barlow for everything, Zilla Slab for anything WITH A NAME (titles, headings,
    item/world names). Exactly two families — a third is a third thing to embed
    in the font atlas. The .ttf files live beside their OFL licenses in

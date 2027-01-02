@@ -10,7 +10,7 @@ using UnityEngine.Localization.Tables;
 
 namespace Blockiverse.Editor
 {
-    // The UI Toolkit screens' localization backfill (ADR 0010 Phases 2–5).
+    // The UI Toolkit screens' localization backfill (ADR 004 Phases 2–5).
     //
     // The uGUI menus reached the table through the bootstrapper's reverse English lookup, so
     // strings the bootstrapper hard-coded (comfort rows, LAN buttons, the controller-mapping
@@ -18,7 +18,7 @@ namespace Blockiverse.Editor
     // UiText against the keys below; until an entry exists UiText falls back to the raw key,
     // which is exactly what this backfill exists to prevent shipping.
     //
-    // The ui.value.canonical.* block deliberately populates part of a namespace ADR 0011 left
+    // The ui.value.canonical.* block deliberately populates part of a namespace ADR 005 left
     // to the humanize fallback: every English value is byte-identical to the fallback's
     // output, so uGUI behaviour (table-first, then humanize) is unchanged and the strings
     // become genuinely translatable. This is the ADR's deferred "registry display names"
@@ -769,7 +769,7 @@ namespace Blockiverse.Editor
 
             // Gameplay vitals readout. The uGUI HUD wrote these words into one concatenated
             // sentence, so they never existed as entries of their own; the metered rows need each
-            // as a standalone label (ADR 0010 amendment 2026-08-25).
+            // as a standalone label (ADR 004 amendment 2026-08-25).
             ("ui.screen.vitals.health", "Health",
                 "Gameplay HUD vital label, beside a meter and a number. Noun, not a verb. The label column is about 110 px wide, so a long translation clips rather than wraps."),
             ("ui.screen.vitals.hunger", "Hunger",

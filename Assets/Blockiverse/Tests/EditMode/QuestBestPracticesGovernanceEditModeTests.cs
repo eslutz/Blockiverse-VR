@@ -66,11 +66,12 @@ namespace Blockiverse.Tests.EditMode
         {
             string menuRules = File.ReadAllText("docs/game-design/rulesets/voxel_survival_menus.md");
             string testingReadme = File.ReadAllText("docs/validation/README.md");
-            string adr = File.ReadAllText("docs/architecture/decisions/0006-quest-openxr-rendering-and-asset-policy.md");
-            string standards = File.ReadAllText("docs/architecture/standards/quest-runtime.md");
+            string adr = File.ReadAllText("docs/architecture/decisions/002-quest-openxr-rendering-and-asset-policy.md");
+            string engineering = File.ReadAllText("CLAUDE.md");
+            string multiplayer = File.ReadAllText("docs/game-design/rulesets/voxel_multiplayer_networking_ruleset.md");
 
-            // These two previously pinned the shared-Quad composition-menu model -- which ADR 0006's
-            // own 2026-08-13 amendment reversed after on-headset failures, and which ADR 0010
+            // These two previously pinned the shared-Quad composition-menu model -- which ADR 002's
+            // own 2026-08-13 amendment reversed after on-headset failures, and which ADR 004
             // supersedes entirely. The suite was defending doctrine the architecture had already
             // abandoned, and the device-validation checklist was sending testers to look for a
             // cursor that no longer exists. They now pin the current policy, and forbid the old one
@@ -80,9 +81,9 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menuRules, Does.Not.Contain("composition menu cursor"));
             StringAssert.Contains("no shared composition Quad", testingReadme);
             StringAssert.Contains("com.unity.addressables", adr);
-            StringAssert.Contains("No recurring managed allocations", standards);
-            StringAssert.Contains("Addressables", standards);
-            StringAssert.Contains("Meta Avatars", standards);
+            StringAssert.Contains("No recurring managed allocations", engineering);
+            StringAssert.Contains("Release each handle through its owning runtime system", adr);
+            StringAssert.Contains("Keep the fallback proxy supported", multiplayer);
             Assert.That(menuRules, Does.Not.Contain("Projection Eye Rig"));
         }
     }

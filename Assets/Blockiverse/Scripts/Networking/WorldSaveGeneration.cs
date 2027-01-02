@@ -165,7 +165,7 @@ namespace Blockiverse.Networking
                 (int)Math.Floor(player.PositionX),
                 (int)Math.Floor(player.PositionY),
                 (int)Math.Floor(player.PositionZ));
-            // ADR 0013: the player may have saved out in the frontier; the caller loads it first.
+            // ADR 007: the player may have saved out in the frontier; the caller loads it first.
             return settings.Bounds.WithinLimit(feet) ? feet : settings.SpawnPosition;
         }
 

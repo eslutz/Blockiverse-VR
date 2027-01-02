@@ -10,7 +10,7 @@ namespace Blockiverse.Gameplay
     //
     // On a dedicated server there is no implementation in the process at all: the presentation
     // assembly is excluded from the server platform, CreativeWorldManager resolves null, and the
-    // code that would need a texture atlas is never reached. See ADR 0007.
+    // code that would need a texture atlas is never reached. See ADR 003.
     //
     // IMPORTANT: implementations are MonoBehaviours, so a reference of this interface type does NOT
     // participate in Unity's lifetime-aware `==` overload — a destroyed implementation compares
@@ -54,10 +54,10 @@ namespace Blockiverse.Gameplay
         // Teleports the player rig to the world spawn. No-ops when no rig exists.
         void PositionRigAtSpawn(BlockPosition spawnPosition);
 
-        // ADR 0013: the local viewer's position, which the frontier streams around.
+        // ADR 007: the local viewer's position, which the frontier streams around.
         bool TryGetViewerPosition(out UnityEngine.Vector3 position);
 
-        // ADR 0013: a frontier column appeared or went away. Light and emitters are already current.
+        // ADR 007: a frontier column appeared or went away. Light and emitters are already current.
         void FrontierColumnLoaded(int chunkX, int chunkZ);
         void FrontierColumnUnloaded(int chunkX, int chunkZ);
     }

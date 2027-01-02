@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Blockiverse.Tests.EditMode
 {
     // The [UiToolkitScreen] declaration table is the whole registration mechanism for the
-    // UI Toolkit menus (ADR 0010): the bootstrapper generates one panel per declaration and
+    // UI Toolkit menus (ADR 004): the bootstrapper generates one panel per declaration and
     // the host indexes controllers by screen id. These tests catch the cross-screen
     // integration failures no single screen's own tests can see â€” a missing document file, a
     // typo'd screen id, two screens claiming one document.
@@ -71,7 +71,7 @@ namespace Blockiverse.Tests.EditMode
                 .ToList();
 
             Assert.That(unknown, Is.Empty,
-                "Screen ids must be MenuActions constants, verbatim (ADR 0010 Â§4):\n" +
+                "Screen ids must be MenuActions constants, verbatim (ADR 004 Â§4):\n" +
                 string.Join("\n", unknown));
         }
 

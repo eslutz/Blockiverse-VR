@@ -14,7 +14,7 @@ namespace Blockiverse.Editor
     // This lives in the Editor assembly, not beside the validator in Blockiverse.UI.Toolkit, for a
     // concrete reason: it reads XRUIInputModule.bypassUIToolkitEvents, and XRUIInputModule's base
     // chain runs through UnityEngine.EventSystems, which ships in the UnityEngine.UI assembly
-    // (com.unity.ugui). Referencing it would drag uGUI into the one assembly ADR 0010 keeps free of
+    // (com.unity.ugui). Referencing it would drag uGUI into the one assembly ADR 004 keeps free of
     // it — and the asmdef test would fail, correctly. Diagnostics do not need to ship, so the
     // Editor assembly is where this belongs.
     //

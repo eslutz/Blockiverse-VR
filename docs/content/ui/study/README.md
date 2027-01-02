@@ -9,7 +9,7 @@ Open [index.html](index.html) locally in a desktop browser. No build, server or 
 The browser study preserves the December 12 design for comparison. Its palette
 and typography carry forward. The always-visible HUD arrangement is historical.
 See the [interaction rules](../../../game-design/rulesets/voxel_survival_menus.md) and
-[ADR 0010](../../../architecture/decisions/0010-ui-toolkit-runtime-ui.md) for the Unity implementation.
+[ADR 004](../../../architecture/decisions/004-ui-toolkit-runtime-ui.md) for the Unity implementation.
 
 Select the button on a turned wrist or press Menu. The menu holds still after
 opening. Read time, vitals and the recipe pin in the passive band. Select a Belt

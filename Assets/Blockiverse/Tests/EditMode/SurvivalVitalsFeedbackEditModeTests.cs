@@ -178,7 +178,7 @@ namespace Blockiverse.Tests.EditMode
         {
             SurvivalVitalsRuntime runtime = CreateVitalsRuntime();
             CreativeWorldManager worldManager = CreateWorldManagerWithFlatWorld();
-            // ADR 0013: the core scan cannot see it; the rest-place index can.
+            // ADR 007: the core scan cannot see it; the rest-place index can.
             worldManager.World.LoadFrontierColumn(-1, 0);
             worldManager.World.SetBlock(new BlockPosition(-3, 1, 2), BlockRegistry.Bedroll, trackChange: false);
             runtime.Configure(null, worldManager);

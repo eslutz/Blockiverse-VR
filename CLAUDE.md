@@ -5,10 +5,11 @@ This file is the single source of truth for agent instructions in this repositor
 
 Canonical game design lives in [docs/game-design/rulesets/](docs/game-design/rulesets) and the roadmap in
 [docs/planning/roadmap.md](docs/planning/roadmap.md).
-Architecture decisions go in [docs/architecture/decisions/](docs/architecture/decisions) â€” reserved for cross-cutting
-architecture; feature-level design decisions belong in the ruleset that owns the system,
-which is also why ADR numbers are permanent (gaps from retired ADRs are never reused) â€”
-and the testing contract is
+The [architecture plan](docs/architecture/architecture-plan.md) and [addenda](docs/architecture/addenda)
+own product-wide direction. Keep standalone, cross-cutting engineering decisions in
+[ADRs](docs/architecture/decisions), numbered sequentially from 001. Update repository
+references when renumbering. Feature-level decisions belong in their owning rulesets.
+The testing contract is
 [docs/validation/README.md](docs/validation/README.md).
 
 Current project handoff state lives in [MEMORIES.md](MEMORIES.md).
@@ -41,7 +42,7 @@ Current project handoff state lives in [MEMORIES.md](MEMORIES.md).
 ### Release Policy
 
 - Production releases are cut from `main`.
-- Release versioning follows [ADR 0005](docs/architecture/decisions/0005-release-versioning.md), with `ProjectSettings/BlockiverseVersion.txt` as the SemVer base version source.
+- Release versioning follows [ADR 001](docs/architecture/decisions/001-release-versioning.md), with `ProjectSettings/BlockiverseVersion.txt` as the SemVer base version source.
 - Pull requests use `.github/workflows/quest-ci.yml` for validation only. PR workflows must not receive Meta credentials or publish to Meta release channels.
 - Meta channel CD is split across:
   - `.github/workflows/quest-alpha.yml`, which builds a release-signed Quest APK from `main` pushes or manual trusted refs and uploads it to Meta `alpha`;
@@ -58,11 +59,16 @@ Current project handoff state lives in [MEMORIES.md](MEMORIES.md).
 - Keystores and production signing material stay outside the repo and in GitHub Actions secrets.
 - Current licensing state is source-available / All Rights Reserved, with one carve-out: the compiled dedicated server binary and container image are distributable under the grant in `LICENSE.md` and the terms in `SERVER-EULA.md`. Source is never covered by that grant. Keep `LICENSE.md`, `NOTICE.md`, `SERVER-EULA.md`, and related docs aligned with that posture.
 
-### Unity-first platform policy
+### Platform capability policy
 
-- Keep Quest 3 and 3S as the primary performance and validation targets. Prefer Unity Input System, XR Interaction Toolkit and OpenXR where supported for shared tracking, interaction and presentation.
-- Use native Meta APIs for platform services, capabilities Unity lacks or measured Quest benefits. Keep vendor dependencies behind narrow adapters so gameplay and UI can accept other providers and input modalities. A future visionOS port can supply its own provider and gestures.
-- Reuse the active Unity interaction ray for targeting and visual feedback. Keep pointer appearance independent of interaction reach and teleportation.
+Keep Quest 3 and 3S as the primary performance and validation targets. Follow the
+[architecture plan's capability policy](docs/architecture/architecture-plan.md#2-how-to-choose-an-sdk)
+when choosing providers. Preserve the existing XRI path as a portable fallback.
+Keep platform dependencies behind narrow adapters so gameplay and UI can accept
+other providers and input modalities.
+
+Reuse the active interaction ray for targeting and visual feedback. Keep pointer
+appearance independent of interaction reach and teleportation.
 
 ### Tooling Policy
 
@@ -427,7 +433,7 @@ VR voxel sandbox for Meta Quest 3/3S. Unity 6.7 LTS, URP 17.7, OpenXR 1.19 + Met
 ### Dedicated server
 
 A headless Linux server build ships alongside the Quest client; see
-[ADR 0007](docs/architecture/decisions/0007-self-hosted-dedicated-server.md) and [docs/engineering/server/](docs/engineering/server).
+[ADR 003](docs/architecture/decisions/003-self-hosted-dedicated-server.md) and [docs/engineering/server/](docs/engineering/server).
 `NetworkSessionMode.Server` is authoritative with no local player. Two rules that are easy to
 break and expensive to debug:
 
@@ -466,7 +472,7 @@ Players can supply their own block textures. `Blockiverse.Core` owns the vocabul
 scans `persistentDataPath/TexturePacks`, and the per-device preference; `Blockiverse.Gameplay`
 owns the compositor that builds an atlas over a shipped one. Format spec:
 [docs/game-design/rulesets/voxel_texture_pack_format.md](docs/game-design/rulesets/voxel_texture_pack_format.md); rationale:
-[ADR 0012](docs/architecture/decisions/0012-user-supplied-texture-packs.md).
+[ADR 006](docs/architecture/decisions/006-user-supplied-texture-packs.md).
 
 Two rules are load-bearing and easy to undo by accident:
 
@@ -486,12 +492,40 @@ Two rules are load-bearing and easy to undo by accident:
 - **Host authority.** The host owns chunk generation, mutation validation/commit (`ChunkAuthorityBoundary` flags), delta broadcast, late-join sync, all survival economy resolution (inventories, crafting, stations, drop rolls, shared crate), and multiplayer saves. Clients only send requests and mirror snapshots. Exception: each peer simulates its own vitals locally.
 - **The world simulation is the other exception, and it is easy to get wrong.** `CreativeWorldManager.OnWorldTick` runs leaf decay, sapling growth, wild regrowth, crop growth and fluid flow on **every peer**, ungated â€” environment mutations are deliberately never broadcast (nothing in `Networking/` subscribes to `BlockChanged`; `BroadcastDelta` fires only from the two player-mutation paths). It works because those sims are pure functions of `(seed, clock, world)`, so each peer independently computes the same answer. The container-loot path a hundred lines up in the same file *does* gate on `CanCommitMutations`, which makes the ungated tick look deliberate in the wrong direction.
 
-  **Frontier columns are the exception to the exception** ([ADR 0013](docs/architecture/decisions/0013-streamed-worlds.md)). Beyond the generated core, peers load different columns at different times, so lockstep cannot hold there. The host alone simulates frontier columns and broadcasts every change in them (`MultiplayerChunkAuthoritySync.BroadcastFrontierChange`), and clients set `VoxelWorld.SimulatesFrontier` off. Sims must ask `world.Simulates(position)`, not `world.Contains(position)`, before acting on a tracked position, and `world.SimSees(from, to)` before reading or writing a neighbour: the seam between the core and the frontier is a wall for every simulation, because peers load different frontier columns and the host broadcasts only frontier changes. Use `world.Contains` to read blocks, and `world.Bounds.WithinLimit` to validate a coordinate from a save or the wire. `world.Bounds.Contains` means "inside the core" and is almost never the right check now.
+  **Frontier columns are the exception to the exception** ([ADR 007](docs/architecture/decisions/007-streamed-worlds.md)). Beyond the generated core, peers load different columns at different times, so lockstep cannot hold there. The host alone simulates frontier columns and broadcasts every change in them (`MultiplayerChunkAuthoritySync.BroadcastFrontierChange`), and clients set `VoxelWorld.SimulatesFrontier` off. Sims must ask `world.Simulates(position)`, not `world.Contains(position)`, before acting on a tracked position, and `world.SimSees(from, to)` before reading or writing a neighbour: the seam between the core and the frontier is a wall for every simulation, because peers load different frontier columns and the host broadcasts only frontier changes. Use `world.Contains` to read blocks, and `world.Bounds.WithinLimit` to validate a coordinate from a save or the wire. `world.Bounds.Contains` means "inside the core" and is almost never the right check now.
 
   **Adding a sim input that is not derivable from `(seed, clock, world)` â€” anything from player history â€” breaks lockstep silently.** It must be replicated, and there are **three** client apply paths that all need it: `TryApplyChunkDelta`, the late-join snapshot loop, and `HandleMutationResultMessage`. All three route through `VoxelWorld.SetBlock`, which **clears** per-block state at the position it writes, so state must be restored *after* it. Gating the sim to the host instead does not work: the host's own sim removals are not broadcast either, so clients would keep blocks the host destroyed. This is not hypothetical â€” a host-only `BlockState.Persistent` bit shipped exactly this desync and was caught by adversarial review, not by the suite, which has no host/client divergence test.
 - **Determinism.** Everything seed-derived goes through `DeterministicHash.Hash/UnitRoll` (distinct salts per system) or the seed-pure biome resolver; simulation advances only on `WorldTimeClock` ticks; weather RNG state and tick counts travel in sync snapshots so late-joiners stay in lockstep. Wall-clock randomness is allowed only where host-authoritative (harvest drop rolls). Never put live sim state on background threads â€” only pure generation.
 - **Canonical string IDs** (from the rulesets, e.g. `meadow_turf`) are the persistence and wire vocabulary; saves store canonical strings and registry hashes. Int `BlockId` values are in-memory only. New code, UI labels, and saves must use canonical IDs.
 - **Scenes and prefabs are generated, not hand-edited.** `BlockiverseProjectBootstrapper.Run()` (menu: Blockiverse â†’ Bootstrap Unity Quest Project, 4K lines, idempotent) produces the Boot scene, XR rig prefab, network prefabs, player settings, materials, and input actions. To change scene/prefab wiring, change the bootstrapper and rerun it.
+
+### Quest runtime engineering
+
+- No recurring managed allocations in `Update`, `LateUpdate`, `FixedUpdate`, XR input polling, ray interaction, menu routing, chunk meshing, or network tick paths. Reuse collections, pre-size buffers, and keep temporary data owned by the system that performs the work.
+- Avoid LINQ, closure captures, string interpolation, boxing, `foreach` over allocation-prone enumerables, and repeated `GetComponent`/`Find` calls in hot paths. Cache references during bootstrap, `Awake`, `Start`, or explicit configure methods.
+- Logging in hot paths must be sampled, state-change based, or gated behind diagnostics flags such as `BlockiverseTrace`; do not format high-volume log strings every frame.
+- Prefer small pure-C# methods for voxel, inventory, save, rules, and networking logic so EditMode tests can exercise behavior without headset hardware.
+
+- Unity object access stays on the main thread. Background work may prepare pure data only; it must marshal results back to the main thread before touching Unity APIs.
+- Every coroutine, `Task`, or async load that can outlive its owner must have an owner-tied cancellation or release path in `OnDisable`/`OnDestroy`. No fire-and-forget gameplay async.
+- Do not block gameplay with task `.Result` or `.Wait()` before completion, `Thread.Sleep`, synchronous scene loads, or Addressables `WaitForCompletion()`. Loading flows must surface progress through the startup/loading presenter or an explicit in-world loading state; reading a task result is acceptable only after an explicit completion gate.
+
+Keep presentation responders decoupled from gameplay edits. Use events such as `BlockMutationApplied` for audio, haptics, and VFX.
+
+### Deterministic input wiring
+
+- The Unity Input System catalog is generated deterministically by the bootstrapper: map, action, and binding IDs derive from stable project-owned names, never Unity-generated random IDs. New input actions are added to the bootstrapper catalog, not hand-added in the editor.
+- One generated `InputActionReference` asset per project-owned action lives under `Assets/Blockiverse/Settings/InputActionReferences/`. Generated scenes and prefabs reference those asset-owned references for XRI pose drivers, ray interactors, UI input modules, and locomotion readers — never scene-local `InputActionReference` objects or serialized inline `InputAction` instances. (Unity rewrites inline input serialization during import/build/batchmode, producing large phantom diffs.)
+- Runtime repair code may create transient fallback references only when repairing live objects; persisted generated assets always use tracked generated references. EditMode tests guard deterministic IDs, reference-asset coverage, and the absence of scene-local references in generated scenes.
+
+### XRI locomotion and gravity
+
+Engine-level traps from the swim work (gameplay rules live in the [survival ruleset](docs/game-design/rulesets/voxel_survival_ruleset.md) §5.6). Each one failed silently before it was pinned by a test; do not relearn them.
+
+- Suppressing gravity needs `TryLockGravity(GravityOverride.ForcedOff)` **and** `gravityProvider.gravityControllers.Add(this)`. The controller list auto-populates exactly once from components already present, so a provider added later is never consulted; `gravityPaused` alone is ignored while no forced lock is held. Every path that stops the suppression must release the lock — leaving the water, locomotion suppression, creative flight, world teardown, `OnDisable` — or the player hangs in mid-air on dry land.
+- `TryStartLocomotionImmediately()` returns false once the provider is already Moving. Gating motion on its return value queues motion on the entry frame only, which reads as the player drifting a few millimetres and stopping.
+- Mode-gated inputs must be read as **actions**, not through their providers: `jumpProvider` is disabled in Teleport mode, so code reading the provider instead of the jump action can strand a Teleport-mode player (able to descend underwater but not ascend).
+- Fluid queries are engine-free voxel reads (`FluidSubmersion`, `FluidLedge`), never physics casts: casts contend with the throttled collider recook queue and disagree with the GPU wave, which is presentation-only. A null world reads as dry and releases every lock — the title screen and world swaps are real states.
 
 ### Runtime flow
 

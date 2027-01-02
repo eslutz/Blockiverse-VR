@@ -440,7 +440,7 @@ isolated checkout after the test suites.
 scripts/unity/build-development-apk.sh /tmp/blockiverse-vr-development.apk
 ```
 
-`scripts/unity/build-development-apk.sh` does **not** stamp a version (ADR 0005).
+`scripts/unity/build-development-apk.sh` does **not** stamp a version (ADR 001).
 A development APK keeps whatever `ProjectSettings.asset` already carries, so
 every local build reports the same version and the file stops churning. Set
 `UNITY_ANDROID_VERSION_NAME` and `UNITY_ANDROID_VERSION_CODE` when a test

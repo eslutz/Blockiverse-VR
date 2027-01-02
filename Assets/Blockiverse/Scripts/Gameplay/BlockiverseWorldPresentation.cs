@@ -14,7 +14,7 @@ namespace Blockiverse.Gameplay
     // simulation never names a type that depends on XRI, TextMeshPro, uGUI, or Meta Avatars.
     //
     // Lives on the same GameObject as CreativeWorldManager. Absent by construction on a dedicated
-    // server, where this whole assembly is excluded from the build (ADR 0007) — the mirror (issue
+    // server, where this whole assembly is excluded from the build (ADR 003) — the mirror (issue
     // #340) is presentation-only for the same reason the void floor and glowwick lights are: none
     // of them mean anything with no renderer or local player.
     [DisallowMultipleComponent]
@@ -225,7 +225,7 @@ namespace Blockiverse.Gameplay
             // (WorldSaveGeneration.BuilderWorldHeight) against a sea level of 64, so a plane at sea
             // level would float above the entire world rather than meeting anything — and a void
             // builder is deliberately a void, which a floor to the horizon would quietly undo.
-            // ADR 0013: a streamed world has real land past its core, so no sea plane rings it.
+            // ADR 007: a streamed world has real land past its core, so no sea plane rings it.
             var manager = GetComponent<CreativeWorldManager>();
             bool streamed = manager != null && manager.World == world && manager.Frontier != null && manager.StreamFrontier;
             if (streamed || !BlockiverseHorizonSkirt.SuitsWorld(world.Bounds))

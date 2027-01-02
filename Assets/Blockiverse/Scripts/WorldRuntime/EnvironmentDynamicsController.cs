@@ -289,7 +289,7 @@ namespace Blockiverse.Gameplay
             spent.Clear();
             foreach (var cell in flares)
             {
-                // ADR 0013: a flare in an unloaded frontier column is paused with its column.
+                // ADR 007: a flare in an unloaded frontier column is paused with its column.
                 if (!world.Contains(cell)) continue;
                 bool exposed = weather == WeatherState.Blizzard &&
                     worldManager.SkyLight != null && worldManager.SkyLight.HasSkyAccess(cell);

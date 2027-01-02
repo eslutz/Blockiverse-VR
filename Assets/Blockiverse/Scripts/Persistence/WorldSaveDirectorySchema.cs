@@ -19,7 +19,7 @@ namespace Blockiverse.Persistence
         public int Height;
         public int Depth;
         public int ChunkSize;
-        // ADR 0013: the world streams past its Width x Depth core to this distance from the
+        // ADR 007: the world streams past its Width x Depth core to this distance from the
         // core's centre. Edits out there are saved like any other. 0 in saves written before.
         public int FrontierLimit;
         public int PathLayoutVersion;

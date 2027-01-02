@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace Blockiverse.Tests.EditMode
 {
     // The world simulation must run with NO presentation component in the process at all. That is
-    // the dedicated-server case (ADR 0007): Blockiverse.Gameplay is excluded from the server
+    // the dedicated-server case (ADR 003): Blockiverse.Gameplay is excluded from the server
     // platform, so there is no renderer, no scene lighting, no interaction rig, and nothing that
     // needs a texture atlas.
     //

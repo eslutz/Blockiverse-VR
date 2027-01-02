@@ -17,6 +17,8 @@ Implemented in-repo on 2026-06-13 for the Mixed Ages path:
 
 ## Release checks
 
+Keep Meta profile and avatar lookups gated on current eligibility. Child or unknown age results retain fallback identity and visuals. See [avatar identity and sync](../../game-design/rulesets/voxel_multiplayer_networking_ruleset.md#meta-avatar-stream-sync).
+
 Validate child, teen, adult, unknown and unavailable responses, cached fallback, avatar access, social features, LAN disclosure and first launch on release-channel accounts. Record the dashboard declaration and Data Use Checkup status. Review [Meta access](meta-access-review.md) and [privacy disclosures](../privacy/privacy-policy.md) before approval.
 
 ## Source References

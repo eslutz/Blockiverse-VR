@@ -8,7 +8,7 @@ using Blockiverse.WorldGen;
 
 namespace Blockiverse.Gameplay
 {
-    // ADR 0013 step 3: keeps the frontier loaded around a focus point. Columns
+    // ADR 007 step 3: keeps the frontier loaded around a focus point. Columns
     // generate one at a time on a worker into a scratch world (generation is pure,
     // so it never touches live state) and are adopted on the main thread, where
     // recorded edits are written back and listeners refresh light and meshes.

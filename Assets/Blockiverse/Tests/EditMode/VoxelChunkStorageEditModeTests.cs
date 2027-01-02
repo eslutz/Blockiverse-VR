@@ -6,7 +6,7 @@ using NUnit.Framework;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // ADR 0013 step 1: chunked palette storage must behave exactly like the
+    // ADR 007 step 1: chunked palette storage must behave exactly like the
     // dense array it replaced, including the order of CollectBlockPositions.
     public sealed class VoxelChunkStorageEditModeTests
     {

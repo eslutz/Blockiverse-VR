@@ -24,7 +24,7 @@ Prioritize sustained comfort, responsive controls, readable information and cons
 
 This applies equally when one headset runs both the local world and its renderer. The solo game owns the rules. A change of graphics preset must never change how much food a crop produces or erase an edit beyond the visible horizon. A display refresh rate, a server process frame rate and a networking tick rate serve different purposes.
 
-The [streamed worlds decision](../decisions/0013-streamed-worlds.md) illustrates two cases. Survival Terrain has a generated core and a streamed frontier, including when played in Creative. Flat Builder has no streamed frontier. Use the active preset and save rules when deciding how an area behaves on departure and return. Keep radii, scheduling budgets, catch-up rules and terrain dimensions in the relevant implementation and world documents. A different loading strategy should still satisfy this addendum.
+The [streamed worlds decision](../decisions/007-streamed-worlds.md) illustrates two cases. Survival Terrain has a generated core and a streamed frontier, including when played in Creative. Flat Builder has no streamed frontier. Use the active preset and save rules when deciding how an area behaves on departure and return. Keep radii, scheduling budgets, catch-up rules and terrain dimensions in the relevant implementation and world documents. A different loading strategy should still satisfy this addendum.
 
 ## Measure the solo experience first
 

@@ -594,7 +594,7 @@ namespace Blockiverse.Gameplay
             if (SkyLight != null && Presentation == null)
                 SkyLight.ApplyChange(change, out _, out _);
 
-            // ADR 0013: frontier columns are simulated by the host alone and replicated.
+            // ADR 007: frontier columns are simulated by the host alone and replicated.
             // Unity's != null, not ?.: a sync destroyed with its session must not be called.
             if (!World.Bounds.Contains(change.Position) && authoritySync != null)
                 authoritySync.BroadcastFrontierChange(change);
@@ -789,7 +789,7 @@ namespace Blockiverse.Gameplay
                 // a death cache even if the old writer omitted its empty slots.
                 var slots = items as IReadOnlyList<ItemStack> ??
                     (items != null ? new List<ItemStack>(items) : Array.Empty<ItemStack>());
-                // ADR 0013: a frontier container's column is not loaded yet, but every frontier
+                // ADR 007: a frontier container's column is not loaded yet, but every frontier
                 // container was placed by a player, so its block is in the recorded edits.
                 BlockId block = World != null && World.TryGetKnownBlock(position, out BlockId known) ? known : BlockRegistry.Air;
                 int capacity = ContainerInventoryStore.SlotCountFor(block);
@@ -817,7 +817,7 @@ namespace Blockiverse.Gameplay
             weatherService?.Tick(ticks);
             if (World != null)
             {
-                // A client mirrors the host's frontier instead of simulating it (ADR 0013).
+                // A client mirrors the host's frontier instead of simulating it (ADR 007).
                 World.SimulatesFrontier = authoritySync == null || authoritySync.CurrentBoundary.CanCommitMutations;
                 Presentation?.SetSimulating(true);
                 try

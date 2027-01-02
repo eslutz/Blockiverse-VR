@@ -665,7 +665,7 @@ dayAmount    = smoothstep over the twilight band around elevation 0
 
 ### 7.4 The aerial colour, and the edge of the world
 
-Survival worlds stream ([ADR 0013](../../architecture/decisions/0013-streamed-worlds.md)): real land loads about ten chunks
+Survival worlds stream ([ADR 007](../../architecture/decisions/007-streamed-worlds.md)): real land loads about ten chunks
 (160 m) around each player and continues to 8,192 blocks from the core's centre, so they have no
 horizon skirt. A subtitle tells the player when they come within 48 blocks of that edge. What
 follows describes the skirt that still rings any world that does not stream.
