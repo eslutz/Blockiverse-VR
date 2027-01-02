@@ -94,6 +94,8 @@ namespace Blockiverse.Gameplay
         public event Action WorldDrinkTaken;
 
         public bool HasBedrollSpawn => TryResolveBedrollSpawnPosition(out _);
+        public bool HasInnGuestSpawn => worldManager != null && worldManager.Sites is { } sites &&
+            sites.TryInnBed(out var bed) && sites.PilotGuestBed(bed) && TryResolveInnSpawnPosition(out _);
         public bool HasDeathDropPosition => hasLastDeathDropPosition;
         public BlockPosition LastDeathDropPosition => lastDeathDropPosition;
         public SurvivalDifficultyProfile Difficulty => difficulty;
@@ -817,6 +819,14 @@ namespace Blockiverse.Gameplay
             return ResolveSpawnPosition();
         }
 
+        bool TryResolveInnSpawnPosition(out BlockPosition spawnPosition)
+        {
+            spawnPosition = default;
+            return survivalSync != null && survivalSync.Journal?.stayingAtInn == true &&
+                worldManager != null && worldManager.World is { } world &&
+                worldManager.Sites != null && worldManager.Sites.TryInnSpawn(world, out spawnPosition);
+        }
+
         bool TryResolveBedrollSpawnPosition(out BlockPosition spawnPosition)
         {
             VoxelWorld world = worldManager != null ? worldManager.World : null;
@@ -825,6 +835,8 @@ namespace Blockiverse.Gameplay
                 spawnPosition = default;
                 return false;
             }
+
+            if (TryResolveInnSpawnPosition(out spawnPosition)) return true;
 
             bedrollPositions.Clear();
             world.CollectBlockPositions(BlockRegistry.Bedroll, bedrollPositions);
@@ -851,16 +863,9 @@ namespace Blockiverse.Gameplay
             bool hasInn = worldManager.Sites != null && worldManager.Sites.TryInnBed(out innBed);
             foreach (BlockPosition bedroll in bedrollPositions)
             {
-                if (!WorldSites.UsableBed(world, bedroll)) continue;
+                // The public inn is never a portable spawn fallback.
+                if (hasInn && bedroll == innBed || !WorldSites.UsableBed(world, bedroll)) continue;
                 var candidate = new BlockPosition(bedroll.X, bedroll.Y + 1, bedroll.Z);
-                if (hasInn && bedroll.Equals(innBed))
-                {
-                    // The room is a private choice. Never offer the public inn as a
-                    // shortcut before check-in or override another player's bedroll.
-                    if (survivalSync == null || survivalSync.Journal?.stayingAtInn != true) continue;
-                    spawnPosition = candidate;
-                    return true;
-                }
 
                 int dx = bedroll.X - reference.X;
                 int dy = bedroll.Y - reference.Y;

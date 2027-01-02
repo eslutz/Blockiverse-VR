@@ -164,7 +164,7 @@ namespace Blockiverse.Npc
             var post = job.Job.Post;
             if (!post.Locate(sites, out var target) || !world.Contains(target)) return false;
             if (a.kind == K.Lamptender && job.District.Id != null)
-                target = WorldGen.WorldSites.KeeperPost(job.District);
+                target = sites.KeeperPostFor(job.District);
             if (now < job.RetryWork)
             {
                 if (a.kind.Worker()) return false;
@@ -196,13 +196,14 @@ namespace Blockiverse.Npc
             var best = int.MaxValue;
             var goal = a.Feet;
             int approach = 0;
+            bool hasAuthoredApproach = post.TryApproach(sites, out var authoredApproach);
             for (int side = 1; side <= 4; side++)
             {
                 var p = RestPlace.At(baseCell, side);
                 if (!nav.Walkable(p) || p != a.Feet && occupied.Contains(p) ||
                     reservations.TryGetValue(p, out int owner) && owner != a.id ||
                     !nav.Clear(p, baseCell)) continue;
-                int score = Distance2(a.Feet, p);
+                int score = hasAuthoredApproach && p == authoredApproach ? -1 : Distance2(a.Feet, p);
                 // A walkable floor behind a partition may be unreachable. Try
                 // another side on the next round before circling back here.
                 if (side == job.FailedSide && p != a.Feet) score = int.MaxValue - 1;

@@ -60,10 +60,15 @@ namespace Blockiverse.WorldGen
         // Saves and late joiners rebuild the original seed, then replay the host's changes.
         // Only a genuinely new world gets a supply pass, recorded as ordinary block edits.
         public VoxelWorld Generate() => Generate(TerrainRevision.Original);
-        public VoxelWorld Generate(TerrainRevision revision) => GenerateCore(revision, newWorld: false);
+        public VoxelWorld Generate(TerrainRevision revision) => revision != TerrainRevision.StructurePilot
+            ? GenerateCore(revision, newWorld: false)
+            : throw new ArgumentException("The structure pilot needs its authored catalog.", nameof(revision));
         public VoxelWorld GenerateNewWorld() => GenerateCore(TerrainRevision.GradedSettlements, newWorld: true);
 
-        VoxelWorld GenerateCore(TerrainRevision revision, bool newWorld)
+        public VoxelWorld GenerateStructurePilot(IReadOnlyList<StructureTemplate> catalog) =>
+            GenerateCore(TerrainRevision.StructurePilot, newWorld: true, new SettlementTemplatePilot(registry, catalog));
+
+        VoxelWorld GenerateCore(TerrainRevision revision, bool newWorld, SettlementTemplatePilot pilot = null)
         {
             ValidateSettings();
             ValidateRegistry();
@@ -140,7 +145,7 @@ namespace Blockiverse.WorldGen
             {
                 // Finish before the new-world-only supply pass. Settlements must be
                 // present on regeneration, including headless hosts and late joins.
-                SettlementLayout.Place(world, settings, Sites, biomeMap);
+                SettlementLayout.Place(world, settings, Sites, biomeMap, pilot);
                 PondLayout.Place(world, settings, Sites, biomeMap, bankVeins);
                 ApplySpawnSafety(world, biomeMap);
                 // Grade construction and finish ponds first. Shoreline crops require actual water.
@@ -149,7 +154,7 @@ namespace Blockiverse.WorldGen
                 {
                     int i = SurfaceIndex(x, z);
                     if (biomeMap[i] is not (TerrainBiome.Wetland or TerrainBiome.Dunes) ||
-                        IsInsideSpawnProtectedColumn(x, z) || Sites.OnTrail(x, z)) continue;
+                        IsInsideSpawnProtectedColumn(x, z) || Sites.OnTrail(x, z) || Sites.TemplateReserves(x, z)) continue;
                     ShorelineHabitat.Populate(world, biomeMap[i], new BlockPosition(x, surfaceHeights[i], z), streamed: false);
                 }
             }
@@ -167,6 +172,7 @@ namespace Blockiverse.WorldGen
                 RefreshEditedBanks(world, surfaceHeights, biomeMap);
             }
 
+            pilot?.ValidateFinal(world, Sites);
             return world;
         }
 
@@ -187,7 +193,7 @@ namespace Blockiverse.WorldGen
                     int i = SurfaceIndex(x, z);
                     if (biomes[i] is not (TerrainBiome.Wetland or TerrainBiome.Dunes) ||
                         Math.Abs(heights[i] - p.Y) > 1 || IsInsideSpawnProtectedColumn(x, z) ||
-                        Sites.OnTrail(x, z)) continue;
+                        Sites.OnTrail(x, z) || Sites.TemplateReserves(x, z)) continue;
                     banks.Add(i);
                 }
             }

@@ -13,6 +13,9 @@ namespace Blockiverse.Npc
         public static BlockPosition Marker(BlockPosition center, NpcQuest quest, int index) =>
             WorldSites.LightMarker(center, HasLightPath(quest) ? Destination(quest) : WorldSites.Shelter, index);
 
+        public static BlockPosition Marker(WorldSites sites, BlockPosition center, NpcQuest quest, int index) =>
+            sites.LightMarkerFor(center, HasLightPath(quest) ? Destination(quest) : WorldSites.Shelter, index);
+
         public static string Destination(NpcQuest quest) => quest switch
         {
             NpcQuest.EmptyTable => WorldSites.LostPack,

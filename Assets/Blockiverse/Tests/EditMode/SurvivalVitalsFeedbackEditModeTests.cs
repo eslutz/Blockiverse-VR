@@ -261,6 +261,56 @@ namespace Blockiverse.Tests.EditMode
             CheckRespawn(other);
         }
 
+        [Test]
+        public void PilotGuestSpawnsBesideTheFullBedAndFallsBackWhenTheRoomIsBlocked()
+        {
+            var manager = CreateWorldManagerWithFlatWorld();
+            var path = System.IO.Path.Combine(Application.dataPath, "Blockiverse", "Content", "Structures");
+            var catalog = StructurePilotCatalog.Load(path, BlockRegistry.Default);
+            manager.InitializeGeneratedWorld(WorldSaveGeneration.GenerateStructurePilot(6401, "small", default, catalog));
+            manager.SetGameMode(WorldGameMode.Survival);
+            var sync = CreateSurvivalSync(manager);
+            sync.RestorePopulation(null);
+            InvokePrivate(sync, "ClearPopulationSession");
+            var runtime = CreateVitalsRuntime();
+            runtime.Configure(sync, manager);
+            var rig = CreateRig();
+            var world = manager.World;
+            var sites = manager.Sites;
+            var up = new BlockPosition(0, 1, 0);
+            Assert.That(sites.TryInnBed(out var guest), Is.True);
+            Assert.That(Furniture.TryUsableWoodenBed(world, guest, out var foot), Is.True);
+            Assert.That(sites.TryInnSpawn(world, out var bedside), Is.True);
+            Assert.That(runtime.HasInnGuestSpawn, Is.False);
+
+            var rolls = new List<BlockPosition>();
+            world.CollectBlockPositions(BlockRegistry.Bedroll, rolls);
+            foreach (var roll in rolls) world.SetBlock(roll, BlockRegistry.Air);
+            Assert.That(runtime.HasBedrollSpawn, Is.False);
+            var camp = manager.Settings.SpawnPosition;
+            world.SetBlock(camp, BlockRegistry.Bedroll);
+            Assert.That(WorldSites.UsableBed(world, camp), Is.True);
+            void CheckRespawn(BlockPosition expected)
+            {
+                runtime.RespawnAtBedroll();
+                Assert.That(rig.transform.position,
+                    Is.EqualTo(new Vector3(expected.X + .5f, expected.Y, expected.Z + .5f)));
+            }
+            CheckRespawn(camp + up);
+            sync.Journal.completed = sync.Journal.accepted = 1 << (int)NpcQuest.Windows;
+            sync.Journal.stayingAtInn = true;
+            Assert.That(runtime.HasInnGuestSpawn, Is.True);
+            CheckRespawn(bedside);
+
+            world.SetBlock(bedside + up, BlockRegistry.Graystone);
+            Assert.That(runtime.HasInnGuestSpawn, Is.False);
+            CheckRespawn(camp + up);
+            world.SetBlock(bedside + up, BlockRegistry.Air);
+            world.SetBlock(foot, BlockRegistry.Air);
+            Assert.That(runtime.HasInnGuestSpawn, Is.False);
+            CheckRespawn(camp + up);
+        }
+
         [TestCase(FluidFamily.Freshwater)]
         [TestCase(FluidFamily.Brine)]
         public void AirDependsOnAValidHeadAndWorldTimeAndRecoversAtTheSurface(FluidFamily family)

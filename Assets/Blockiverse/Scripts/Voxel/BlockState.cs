@@ -47,7 +47,8 @@ namespace Blockiverse.Voxel
 
         // Clockwise quarter turns from +Z. Keep bit zero exclusive to leaf persistence.
         public const int StairMask = 3 << 1;
-        public static bool Directional(BlockId block) => IsStair(block) || block == BlockRegistry.LanternPost;
+        public static bool Directional(BlockId block) =>
+            IsStair(block) || block == BlockRegistry.LanternPost || Furniture.IsBed(block);
         public static bool IsStair(BlockId block) =>
             block == BlockRegistry.WoodenStairs || block == BlockRegistry.CutstoneStairs;
 

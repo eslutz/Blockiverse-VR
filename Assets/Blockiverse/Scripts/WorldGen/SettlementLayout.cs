@@ -9,7 +9,8 @@ namespace Blockiverse.WorldGen
     // destinations, so every doorway opens onto a level, two-high walking route.
     static class SettlementLayout
     {
-        public static void Place(VoxelWorld world, WorldGenerationSettings settings, WorldSites sites, TerrainBiome[] biomes)
+        public static void Place(VoxelWorld world, WorldGenerationSettings settings, WorldSites sites, TerrainBiome[] biomes,
+            SettlementTemplatePilot pilot = null)
         {
             // The small developer fixtures have no room outside the spawn supply circle.
             if (Math.Min(world.Bounds.Width, world.Bounds.Depth) < 128 || world.Bounds.Height < WorldConstants.SeaLevel + 10)
@@ -20,9 +21,9 @@ namespace Blockiverse.WorldGen
             int size = Math.Min(world.Bounds.Width, world.Bounds.Depth);
             int spread = size >= 384 ? 2 : 1;
             bool harbour = size >= 256;
-            PlaceSite(WorldSites.Shelter, 4, settings.SpawnPosition, 23);
-            var village = PlaceSite(WorldSites.Village, 10, settings.SpawnPosition, 41 * spread);
-            var market = PlaceSite(WorldSites.Market, 15, village, 39 * spread);
+            PlaceSite(WorldSites.Shelter, pilot == null ? 4 : 8, settings.SpawnPosition, 23);
+            var village = PlaceSite(WorldSites.Village, pilot == null ? 10 : 11, settings.SpawnPosition, 41 * spread);
+            var market = PlaceSite(WorldSites.Market, pilot == null ? 15 : 19, village, 39 * spread);
             PlaceSite(WorldSites.Kiln, 7, market, 46 * spread);
             if (harbour) PlaceSite(WorldSites.Reedwater, 10, village, 44 * spread);
             // Without a harbour town the pier stays on Mossroot's east side.
@@ -112,7 +113,7 @@ namespace Blockiverse.WorldGen
                 var floor = new BlockPosition(feet.X, feet.Y - 1, feet.Z);
                 // Approaches to the offset market walks and the kiln can end
                 // on plain turf outside the central stone cross.
-                if (!BlockState.CanSurface(world.GetBlock(floor))) continue;
+                if (sites.TemplateReserves(floor.X, floor.Z) || !BlockState.CanSurface(world.GetBlock(floor))) continue;
                 world.SetBlock(floor, Stair(step.Value.finish), false, step.Value.facing);
             }
 
@@ -188,15 +189,20 @@ namespace Blockiverse.WorldGen
                 int edge = radius + 4;
                 // The two-storey inn needs its roof, a projecting chimney and
                 // clear air above its outlet. Other hearths have one storey.
-                int headroom = name == WorldSites.Market ? 12 : 8;
+                int headroom = pilot == null ? name == WorldSites.Market ? 12 : 8 : name == WorldSites.Market ? 16 : 12;
                 // On compact maps, old ruins can leave a buildable strip narrower
                 // than the sample spacing. Check every cell before giving up. Both
                 // two-block grading rims and the spawn supply circle stay clear.
                 Search(radius == 4 ? 2 : 4, 19, 5);
                 if (best == int.MaxValue) Search(1, 19, 5);
                 if (best == int.MaxValue) Search(1, 17, 2);
+                // Use the inherited pad fallback only after checking natural grades.
+                // Four blocks are enough to clear the authored cellar depth.
+                if (pilot != null && name == WorldSites.Market)
+                    for (int lift = 1; lift <= 4 && best == int.MaxValue; lift++)
+                        Search(1, 17, 2, lift);
 
-                void Search(int stride, int clearance, int margin)
+                void Search(int stride, int clearance, int margin, int lift = 0)
                 {
                     for (int x = edge; x < world.Bounds.Width - edge; x += stride)
                     for (int z = edge; z < world.Bounds.Depth - edge; z += stride)
@@ -204,7 +210,7 @@ namespace Blockiverse.WorldGen
                         int distance = Math.Max(Math.Abs(x - near.X), Math.Abs(z - near.Z));
                         if (Math.Max(Math.Abs(x - start.X), Math.Abs(z - start.Z)) < radius + clearance ||
                             distance > preferred + 55 || name == WorldSites.Shelter && distance > 28) continue;
-                        int y = Math.Max(WorldConstants.SeaLevel, sites.SurfaceY(x, z));
+                        int y = Math.Max(WorldConstants.SeaLevel, sites.SurfaceY(x, z)) + lift;
                         if (y + headroom >= world.Bounds.Height || !Fits(sites, x, y + 1, z, radius, margin)) continue;
 
                         // Prefer a short walk across dry, even ground. A low island is still
@@ -218,8 +224,11 @@ namespace Blockiverse.WorldGen
                         for (int dz = -radius; dz <= radius; dz += radius)
                             score += 2 * Math.Abs(y - sites.SurfaceY(x + dx, z + dz));
                         if (score >= best) continue;
+                        var candidate = new BlockPosition(x, y + 1, z);
+                        if (pilot != null && name == WorldSites.Market && !pilot.CanExcavateMarket(world, sites, candidate))
+                            continue;
                         best = score;
-                        feet = new BlockPosition(x, y + 1, z);
+                        feet = candidate;
                     }
                 }
                 if (best == int.MaxValue) return near;
@@ -229,6 +238,11 @@ namespace Blockiverse.WorldGen
                 foreach (var plan in SettlementBuilding.All)
                 {
                     if (plan.Site != name) continue;
+                    if (pilot != null && SettlementTemplatePilot.DesignFor(plan) is { } design)
+                    {
+                        pilot.Place(design, world, sites, name, feet);
+                        continue;
+                    }
                     plan.Register(sites, feet, radius, world);
                     if (plan.IsHouse) stamp.House(plan);
                     if (plan.Kind == SettlementBuilding.Structure.Inn) stamp.Inn();
@@ -252,8 +266,11 @@ namespace Blockiverse.WorldGen
                 }
                 else if (name == WorldSites.Shelter)
                 {
-                    stamp.Awning(0, 2, B.WorkPlank);
-                    stamp.Put(2, 0, 2, B.BuildTable);
+                    if (pilot == null)
+                    {
+                        stamp.Awning(0, 2, B.WorkPlank);
+                        stamp.Put(2, 0, 2, B.BuildTable);
+                    }
                 }
                 else if (name == WorldSites.Reedwater)
                 {
@@ -301,7 +318,9 @@ namespace Blockiverse.WorldGen
         }
 
         static bool GradeLanding(VoxelWorld world, string site) =>
-            site == WorldSites.Shelter && world.TerrainRevision == TerrainRevision.GradedSettlements;
+            site == WorldSites.Shelter && world.TerrainRevision is TerrainRevision.GradedSettlements or TerrainRevision.StructurePilot;
+
+        internal static int FoundationY(int naturalSurfaceY, int padTopY) => Math.Min(naturalSurfaceY, padTopY - 2);
 
         // A bounded, deterministic surface search. Keep existing structures, the spawn
         // supply area and riverbeds intact. A plank footbridge carries a path over water.
@@ -536,7 +555,7 @@ namespace Blockiverse.WorldGen
                     int rim = Math.Max(0, Math.Max(Math.Abs(x), Math.Abs(z)) - radius - (levelLanding ? 1 : 0));
                     int top = Math.Max(-1 - rim, Math.Min(-1 + rim, natural));
                     if (rim > 0 && natural == top) continue;
-                    for (int y = Math.Min(natural, top - 2); y < top; y++) Put(x, y, z, B.CutstoneBlock);
+                    for (int y = FoundationY(natural, top); y < top; y++) Put(x, y, z, B.CutstoneBlock);
                     // Preserve the sea above a graded, submerged bank. Clearing
                     // from top + 1 carved a dry moat around the outer ring.
                     int clearFrom = top + 1;

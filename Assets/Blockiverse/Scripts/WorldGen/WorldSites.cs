@@ -140,6 +140,25 @@ namespace Blockiverse.WorldGen
         }
 
         readonly List<Site> landmarks = new();
+        readonly Dictionary<string, SettlementTemplatePlacement> templates = new(StringComparer.Ordinal);
+        public IReadOnlyCollection<SettlementTemplatePlacement> Templates => templates.Values;
+        public bool TryTemplate(string id, out SettlementTemplatePlacement placement) => templates.TryGetValue(id, out placement);
+        internal void AddTemplate(SettlementTemplatePlacement placement) => templates.Add(placement.TemplateId, placement);
+
+        internal bool TemplateReserves(int x, int z)
+        {
+            foreach (var placement in templates.Values)
+                if (placement.ContainsColumn(x, z)) return true;
+            return false;
+        }
+
+        internal void ReserveTemplateColumns(HashSet<(int x, int z)> reserved)
+        {
+            foreach (var placement in templates.Values)
+                for (int z = placement.Anchor.Z; z < placement.Anchor.Z + placement.Design.Size.Z; z++)
+                for (int x = placement.Anchor.X; x < placement.Anchor.X + placement.Design.Size.X; x++)
+                    reserved.Add((x, z));
+        }
         // The seed determines which entrances belong to public buildings.
         // Rebuilding this index never writes doors over a player's edits.
         readonly HashSet<BlockPosition> entrances = new();
@@ -185,8 +204,39 @@ namespace Blockiverse.WorldGen
         public int SurfaceY(int x, int z) => heights[x + z * width];
 
         public bool TryInnBed(out BlockPosition bed) => SettlementBuilding.GuestBed.Locate(this, out bed);
+        public bool PilotGuestBed(BlockPosition bed) => templates.ContainsKey(SettlementTemplatePilot.Inn) &&
+            TryInnBed(out var guest) && guest == bed;
 
-        // Use the same clearance test when renting the room and when respawning.
+        // Check-in and respawn agree on the room and stand beside a framed bed.
+        public bool TryInnSpawn(VoxelWorld world, out BlockPosition spawn)
+        {
+            spawn = default;
+            var guest = SettlementBuilding.GuestBed;
+            if (!guest.Locate(this, out var bed)) return false;
+            var up = new BlockPosition(0, 1, 0);
+            if (!templates.ContainsKey(SettlementTemplatePilot.Inn))
+            {
+                if (!UsableBed(world, bed)) return false;
+                spawn = bed + up;
+                return true;
+            }
+
+            if (!Furniture.TryUsableWoodenBed(world, bed, out var foot) ||
+                !guest.TryApproach(this, out var beside) || !HasFloor(bed) || !HasFloor(foot) || !HasFloor(beside) ||
+                !world.Contains(beside + up) || world.GetBlock(beside) != BlockRegistry.Air ||
+                world.GetBlock(beside + up) != BlockRegistry.Air)
+                return false;
+            spawn = beside;
+            return true;
+
+            bool HasFloor(BlockPosition cell)
+            {
+                var floor = new BlockPosition(cell.X, cell.Y - 1, cell.Z);
+                return world.Contains(floor) && Furniture.CanStandOn(BlockRegistry.Default.Get(world.GetBlock(floor)));
+            }
+        }
+
+        // Portable bedrolls still use the space over the mat and the leg clearance.
         public static bool UsableBed(VoxelWorld world, BlockPosition bed)
         {
             var feet = new BlockPosition(bed.X, bed.Y + 1, bed.Z);

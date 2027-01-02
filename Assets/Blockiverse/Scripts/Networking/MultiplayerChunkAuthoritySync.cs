@@ -2194,7 +2194,7 @@ namespace Blockiverse.Networking
             if (playerOccupancy == null) playerOccupancy = GetComponent<MultiplayerSurvivalSync>();
             if (playerOccupancy != null && request.NewBlock != BlockRegistry.Air && !Furniture.IsOpen(request.NewBlock) &&
                 (playerOccupancy.AnyPlayerOccupies(request.Position, request.NewBlock, request.NewState) ||
-                 Furniture.TryPartner(request.Position, request.NewBlock, out var partner, out _) &&
+                 Furniture.TryPartner(request.Position, request.NewBlock, out var partner, out _, request.NewState) &&
                  playerOccupancy.AnyPlayerOccupies(partner)))
             {
                 command = null;

@@ -164,53 +164,55 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
             yield return WaitFor(() => receiver.HasHostGenerationSnapshotForSession, "Bed guest did not join.");
 
-            // A synthetic 16-block core exercises the same paired edit at both edges.
-            // The guest sees the north column now and visits the south column later.
-            var north = new BlockPosition(8, 4, 15);
-            var south = new BlockPosition(8, 4, -1);
-            var forward = new BlockPosition(0, 0, 1);
-            home.World.LoadFrontierColumn(0, 1);
+            // The guest sees the rotated bed at the east seam now and visits the south column later.
+            var east = (head: new BlockPosition(15, 4, 8), foot: new BlockPosition(16, 4, 8), state: 2);
+            var south = (head: new BlockPosition(8, 4, -1), foot: new BlockPosition(8, 4, 0), state: 0);
+            home.World.LoadFrontierColumn(1, 0);
             home.World.LoadFrontierColumn(0, -1);
-            away.World.LoadFrontierColumn(0, 1);
-            void Commit(BlockPosition p, BlockId block)
+            away.World.LoadFrontierColumn(1, 0);
+            void Commit(BlockPosition p, BlockId block, int state = 0)
             {
-                var result = authority.TrySubmitMutation(p, block, out _, out _, BlockMutationSubmissionKind.WorldSimulation);
-                Assert.That(result.Accepted, Is.True);
+                var edit = new BlockChange(p, home.World.GetBlock(p), block, home.World.GetBlockState(p), state);
+                var request = new BlockMutationRequest(host.NetworkManager.LocalClientId, edit);
+                var result = authority.TrySubmitMutation(request, out _, out _, BlockMutationSubmissionKind.WorldSimulation);
+                Assert.That(result.Accepted, Is.True, result.Message);
             }
-            void Return(VoxelWorld world, int z)
+            void Return(VoxelWorld world, int x, int z)
             {
-                world.UnloadFrontierColumn(0, z);
-                world.LoadFrontierColumn(0, z);
-                world.ReapplyChanges(0, z);
+                world.UnloadFrontierColumn(x, z);
+                world.LoadFrontierColumn(x, z);
+                world.ReapplyChanges(x, z);
             }
             void Check(VoxelWorld world, bool placed)
             {
-                Return(world, 1);
-                Return(world, -1);
-                foreach (var head in new[] { north, south })
+                Return(world, 1, 0);
+                Return(world, 0, -1);
+                foreach (var bed in new[] { east, south })
                 {
-                    Assert.That(world.GetBlock(head), Is.EqualTo(placed ? BlockRegistry.WoodenBed : BlockRegistry.Air));
-                    Assert.That(world.GetBlock(head + forward), Is.EqualTo(placed ? BlockRegistry.WoodenBedFoot : BlockRegistry.Air));
+                    Assert.That(world.GetBlock(bed.head), Is.EqualTo(placed ? BlockRegistry.WoodenBed : BlockRegistry.Air));
+                    Assert.That(world.GetBlock(bed.foot), Is.EqualTo(placed ? BlockRegistry.WoodenBedFoot : BlockRegistry.Air));
+                    Assert.That(world.GetBlockState(bed.head), Is.EqualTo(placed ? bed.state : 0));
+                    Assert.That(world.GetBlockState(bed.foot), Is.EqualTo(placed ? bed.state : 0));
                 }
             }
-            Commit(north, BlockRegistry.WoodenBed);
-            Commit(south, BlockRegistry.WoodenBed);
-            yield return WaitFor(() => away.World.GetBlock(north) == BlockRegistry.WoodenBed &&
-                away.World.GetBlock(south + forward) == BlockRegistry.WoodenBedFoot, "Guest missed a live bed.");
+            Commit(east.head, BlockRegistry.WoodenBed, east.state);
+            Commit(south.head, BlockRegistry.WoodenBed, south.state);
+            yield return WaitFor(() => away.World.GetBlock(east.head) == BlockRegistry.WoodenBed &&
+                away.World.GetBlock(south.foot) == BlockRegistry.WoodenBedFoot, "Guest missed a live bed.");
             Check(away.World, true);
             Assert.That(late.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
             yield return WaitFor(() => joining.HasHostGenerationSnapshotForSession &&
-                arriving.World.GetBlock(north) == BlockRegistry.WoodenBed &&
-                arriving.World.GetBlock(south + forward) == BlockRegistry.WoodenBedFoot, "Late joiner missed a bed.");
+                arriving.World.GetBlock(east.head) == BlockRegistry.WoodenBed &&
+                arriving.World.GetBlock(south.foot) == BlockRegistry.WoodenBedFoot, "Late joiner missed a bed.");
             Check(arriving.World, true);
-            arriving.World.UnloadFrontierColumn(0, 1);
+            arriving.World.UnloadFrontierColumn(1, 0);
             away.World.UnloadFrontierColumn(0, -1);
-            Commit(north, BlockRegistry.Air);
-            Commit(south, BlockRegistry.Air);
+            Commit(east.head, BlockRegistry.Air);
+            Commit(south.head, BlockRegistry.Air);
             foreach (var world in new[] { home.World, away.World, arriving.World })
             {
-                yield return WaitFor(() => world.GetBlock(north) == BlockRegistry.Air &&
-                    world.GetBlock(south + forward) == BlockRegistry.Air, "A bed was not removed.");
+                yield return WaitFor(() => world.GetBlock(east.head) == BlockRegistry.Air &&
+                    world.GetBlock(south.foot) == BlockRegistry.Air, "A bed was not removed.");
                 Check(world, false);
             }
             late.StopSession();

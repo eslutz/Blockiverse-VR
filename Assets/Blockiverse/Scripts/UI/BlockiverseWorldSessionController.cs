@@ -98,7 +98,9 @@ namespace Blockiverse.UI
         Transform LocalRig => serializedInputRig != null ? serializedInputRig.transform : null;
         public string CurrentSavePath => currentSavePath;
         public string CurrentWorldName => currentWorldName;
-        public bool HasActiveSession => !string.IsNullOrEmpty(currentSavePath);
+        public bool IsStructurePilot => worldManager != null &&
+            worldManager.World?.TerrainRevision == TerrainRevision.StructurePilot;
+        public bool HasActiveSession => !string.IsNullOrEmpty(currentSavePath) || IsStructurePilot;
 
         static string savesRoot = null;
 
@@ -223,7 +225,7 @@ namespace Blockiverse.UI
         {
             CompleteAutoSaveIfReady();
 
-            if (!ShouldStartAutoSave(HasActiveSession, Time.unscaledTime, lastSaveTime))
+            if (!ShouldStartAutoSave(HasActiveSession && !IsStructurePilot, Time.unscaledTime, lastSaveTime))
                 return;
 
             StartAutoSave();
@@ -332,6 +334,11 @@ namespace Blockiverse.UI
         public bool TrySuspendActiveSessionForMultiplayer(out string failureReason)
         {
             failureReason = string.Empty;
+            if (IsStructurePilot)
+            {
+                failureReason = "Leave the local structure pilot before joining multiplayer.";
+                return false;
+            }
 
             if (!HasActiveSession)
                 return true;
@@ -589,10 +596,10 @@ namespace Blockiverse.UI
         {
             try
             {
-                GeneratedCreativeWorld generated = WorldSaveGeneration.GenerateNewWorld(
+                GeneratedCreativeWorld generated = GenerateNewWorld(
                     config.WorldPreset,
                     config.Seed,
-                    config.WorldSize, config.Options);
+                    config.WorldSize, config.Options, PilotDirectory(config));
 
                 EnterGeneratedNewWorld(config, generated, deferRendererRebuild);
             }
@@ -618,13 +625,15 @@ namespace Blockiverse.UI
             string size = config.WorldSize;
             ulong seed = config.Seed;
             var options = config.Options;
+            string pilot = PilotDirectory(config);
             string root = SavesRoot;
             bool entered = false;
             yield return transition.Run(autoSaveTask, token =>
             {
-                var generated = WorldSaveGeneration.GenerateNewWorld(preset, seed, size, options);
+                var generated = GenerateNewWorld(preset, seed, size, options, pilot);
                 token.ThrowIfCancellationRequested();
-                return (generated, slot: WorldSaveSlotService.AllocateSavePath(root, name));
+                (string path, string worldName)? slot = pilot == null ? WorldSaveSlotService.AllocateSavePath(root, name) : null;
+                return (generated, slot);
             }, prepared =>
             {
                 EnterGeneratedNewWorld(name, gameMode, difficulty, preset, textures, prepared.generated,
@@ -634,6 +643,22 @@ namespace Blockiverse.UI
 
             yield return FinishWorldTransition(entered, isNew: true);
         }
+
+        static string PilotDirectory(NewWorldConfig config)
+        {
+#if UNITY_EDITOR
+            if (config.GameMode == "survival" && config.WorldPreset == WorldPresetIds.SurvivalTerrain &&
+                Environment.GetEnvironmentVariable(WorldSaveGeneration.StructurePilotEnvironment) == "1")
+                return Path.Combine(Application.dataPath, "Blockiverse", "Content", "Structures");
+#endif
+            return null;
+        }
+
+        static GeneratedCreativeWorld GenerateNewWorld(string preset, ulong seed, string size,
+            WorldCreationOptions options, string pilot) => pilot == null
+                ? WorldSaveGeneration.GenerateNewWorld(preset, seed, size, options)
+                : WorldSaveGeneration.GenerateStructurePilot(seed, size, options,
+                    StructurePilotCatalog.Load(pilot, BlockRegistry.Default));
 
         void EnterGeneratedNewWorld(NewWorldConfig config, GeneratedCreativeWorld generated, bool deferRendererRebuild)
         {
@@ -677,6 +702,12 @@ namespace Blockiverse.UI
             if (vitalsRuntime != null)
                 vitalsRuntime.ConfigureDifficulty(currentDifficulty);
             currentWorldPreset = worldPreset;
+            if (IsStructurePilot)
+            {
+                BindSaveTarget(null, worldName);
+                if (!deferRendererRebuild) FinishWorldEntry(isNew: true, saved: true);
+                return;
+            }
             // The allocated slot may suffix the name ("Camp (2)") — the manifest world name
             // follows it so Load World rows stay unique and selectable.
             (string path, string displayName) = preparedSlot ?? WorldSaveSlotService.AllocateSavePath(SavesRoot, worldName);
@@ -882,12 +913,14 @@ namespace Blockiverse.UI
 
         void FailTransition(Exception error, string key)
         {
+            bool pilotRejection = error is InvalidOperationException &&
+                error.Message.StartsWith("Structure pilot ", StringComparison.Ordinal);
             BlockiverseLog.Error(BlockiverseLogCategory.Persistence,
-                $"World transition failed exception={error.GetType().Name}", context: this);
+                pilotRejection ? error.Message : $"World transition failed exception={error.GetType().Name}", context: this);
             BindSaveTarget(null, null);
             if (menuController != null)
                 menuController.ShowTitleScreen();
-            ReportLoadStatus(BlockiverseLocalization.Text(key), true);
+            ReportLoadStatus(pilotRejection ? error.Message : BlockiverseLocalization.Text(key), true);
         }
 
         IEnumerator LoadSaveRoutine(Func<string> resolve)
@@ -932,6 +965,11 @@ namespace Blockiverse.UI
                         (transition != null && transition.IsTransitioning)))
                     yield return null;
 
+                if (IsStructurePilot)
+                {
+                    FinishWorldEntry(isNew, saved: true);
+                    yield break;
+                }
                 if (worldManager == null || !OwnsSaveTarget())
                     yield break;
                 if (isNew)

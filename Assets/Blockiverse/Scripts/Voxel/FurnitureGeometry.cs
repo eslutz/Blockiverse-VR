@@ -34,7 +34,7 @@ namespace Blockiverse.Voxel
         static readonly BlockPosition[] directions = { new(1, 0, 0), new(-1, 0, 0), new(0, 0, 1), new(0, 0, -1) };
         static readonly Dictionary<BlockId, Part[]> parts = new();
         static readonly Dictionary<BlockPosition, Part[]> benches = new();
-        static readonly Dictionary<(BlockId, BlockPosition), Part[]> stairs = new();
+        static readonly Dictionary<(BlockId, BlockPosition), Part[]> directional = new();
 
         static FurnitureGeometry()
         {
@@ -43,9 +43,9 @@ namespace Blockiverse.Voxel
                 parts.Add(id, Build(id, default));
             foreach (var direction in directions)
                 benches.Add(direction, Build(B.Bench, direction));
-            foreach (var id in new[] { B.WoodenStairs, B.CutstoneStairs })
+            foreach (var id in new[] { B.WoodenStairs, B.CutstoneStairs, B.WoodenBed, B.WoodenBedFoot, B.Bedroll })
                 foreach (var direction in directions)
-                    stairs.Add((id, direction), Build(id, direction));
+                    directional.Add((id, direction), Build(id, direction));
         }
 
         // Composite furniture borrows the active pack's wood or bedding.
@@ -59,7 +59,8 @@ namespace Blockiverse.Voxel
         public static bool HasParts(BlockId id) => BlockState.IsStair(id) || parts.ContainsKey(id);
 
         public static ReadOnlySpan<Part> Parts(BlockId id, BlockPosition support) =>
-            BlockState.IsStair(id) ? stairs[(id, support == default ? BlockState.StairDirection(0) : support)] :
+            (BlockState.IsStair(id) || Furniture.IsBed(id))
+                ? directional[(id, support == default ? BlockState.StairDirection(0) : support)] :
             id == B.Bench && benches.TryGetValue(support, out var bench) ? bench : parts[id];
 
         public static BlockPosition BenchFacing(VoxelWorld world, BlockPosition cell,
@@ -76,7 +77,7 @@ namespace Blockiverse.Voxel
 
         public static ReadOnlySpan<Part> At(VoxelWorld world, BlockPosition cell, BlockId id,
             BlockPosition? removed = null, BlockPosition? companion = null) =>
-            Parts(id, BlockState.IsStair(id) ? BlockState.StairDirection(world.GetBlockState(cell)) :
+            Parts(id, BlockState.IsStair(id) || Furniture.IsBed(id) ? BlockState.StairDirection(world.GetBlockState(cell)) :
                 id == B.Bench ? BenchFacing(world, cell, removed, companion) : default);
 
         static Part[] Build(BlockId id, BlockPosition support)
@@ -97,7 +98,13 @@ namespace Blockiverse.Voxel
             // Default front is -Z. Rotate every plank, including the collider.
             void Box(BlockId tile, float x, float y, float z, float w, float h, float d, float emission = 0f)
             {
-                if (id == B.Bench && support.X > 0)
+                if (Furniture.IsBed(id) && support.X > 0)
+                    boxes.Add(new Part(tile, z, y, 16 - x - w, d, h, w, emission));
+                else if (Furniture.IsBed(id) && support.X < 0)
+                    boxes.Add(new Part(tile, 16 - z - d, y, x, d, h, w, emission));
+                else if (Furniture.IsBed(id) && support.Z < 0)
+                    boxes.Add(new Part(tile, 16 - x - w, y, 16 - z - d, w, h, d, emission));
+                else if (id == B.Bench && support.X > 0)
                     boxes.Add(new Part(tile, 16 - z - d, y, x, d, h, w, emission));
                 else if (id == B.Bench && support.X < 0)
                     boxes.Add(new Part(tile, z, y, 16 - x - w, d, h, w, emission));

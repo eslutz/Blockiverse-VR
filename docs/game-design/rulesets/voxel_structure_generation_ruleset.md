@@ -170,7 +170,7 @@ Use the transformed footprint, approach, excavation, support columns and full 3D
 | Envelope | Any required wall, floor, pane, jamb, lintel, chimney or roof component differs from its allowed transformed state. Examine corners, seams and both sides of shared walls. |
 | Enclosure | A required indoor zone reaches exterior air in a bounded six-neighbor flood from a padded exterior with valid doors closed. Test the authored envelope independently of surrounding terrain and furniture. Respect actual sealing block properties, including glazed openings and enclosed flues. |
 | Circulation | An allowed resident cannot walk from the road through an operable entrance to each required approach and return. Use resident clearance, turn space and real stair direction. A sealed room with no working door fails. |
-| Occupancy | A bed half, dry usable space, headroom, exit or assigned indoor slot is missing. Validate guest mats according to their actual one-cell geometry and reserved leg space. Never use a porch as permanent lodging. |
+| Occupancy | A bed half, dry usable space, headroom, exit or assigned indoor slot is missing. A template guest berth requires a supported two-block bed and a free standing cell beside it. Never use a porch as permanent lodging. |
 | Interaction | A workstation, door, storage, light, story destination or other required marker resolves to the wrong block, a duplicate binding or an unusable side. |
 | Final fit | Decoration, road grading, late fixtures, water, snow or vegetation violate support, clearance, reservations, dry rooms, stream openings or protected terrain. |
 
@@ -230,7 +230,7 @@ Transform door pairs and jambs, bed head and foot, stairs, wall mounts, marker a
 | --- | --- |
 | `door.public.01` | Working threshold, landing, exterior approach and road connection |
 | `bed.resident.01` | Indoor bed, companion half, access and standing cell |
-| `bed.guest.owen` | Reserved guest mat at the inn window with leg and exit space |
+| `bed.guest.owen` | Reserved two-block bed in the inn guest room with a clear bedside approach and exit |
 | `work.baker` | Station type, operating side and supporting equipment |
 | `loot.pantry.01` | Authorized container role and catalog loot policy, never inventory contents |
 | `quest.window.01` | Stable story destination with a reachable interaction position |

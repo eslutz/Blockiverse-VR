@@ -89,7 +89,7 @@ namespace Blockiverse.Networking
                 placementState = LanternFuel.OperatingState(held.Durability, worldManager.LanternDaylight(position));
             else if (block == BlockRegistry.Fireplace)
                 placementState = FireplaceFuel.EmptyState;
-            if (Furniture.TryPartner(position, block, out var second, out _) &&
+            if (Furniture.TryPartner(position, block, out var second, out _, placementState) &&
                 TryRejectPlacementOverlappingPlayer(clientId, requestId, second, requesterCrouching, sendResponse, out overlapFailure))
                 return overlapFailure;
             BlockMutationResult mutation = ResolveChunkAuthoritySync().TrySubmitMutation(

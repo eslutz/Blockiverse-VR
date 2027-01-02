@@ -86,8 +86,11 @@ namespace Blockiverse.Gameplay
                 float height = NpcCatalog.Get(actor.Kind).Height;
                 float crown = .5f * (height - rig.Pivots[(int)Joint.Head].y);
                 float center = (roll ? FurnitureGeometry.RollPillowCenter : FurnitureGeometry.PillowCenter) / 16f;
-                point.z = p.Z + center + (roll ? -1 : 1) * (height - crown) * (actor.Young ? .62f : 1);
-                rotation = Quaternion.Euler(0, roll ? 180 : 0, 0) * Quaternion.Euler(-90, 0, 0);
+                float offset = center - .5f + (roll ? -1 : 1) * (height - crown) * (actor.Young ? .62f : 1);
+                int facing = world.GetBlockState(p) & BlockState.StairMask;
+                var axis = BlockState.StairDirection(facing);
+                point += new Vector3(axis.X * offset, 0, axis.Z * offset);
+                rotation = Quaternion.Euler(0, facing * 45 + (roll ? 180 : 0), 0) * Quaternion.Euler(-90, 0, 0);
             }
             int side = actor.Furniture >> 4;
             var desk = RestPlace.At(actor.Feet, side);

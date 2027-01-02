@@ -89,6 +89,6 @@ Add a workshop route after basic crafting: assemble a boiler over a lit fuel-fre
 
 ## Spend a night in a hillside town · Addendum N
 
-Visit a new [template settlement](N-structure-templates.md) on Quest 3 and 3S. Walk from the road into a cottage at dusk. Check the uphill windows and downhill supports, close the door in rain and watch a resident reach a dry bed. Follow both public routes through the Wickkeeper lodge and the Copper Kettle Inn. Use the inn’s guest bedroll and leave space for the other sleepers. Verify that the upstairs route works after dark.
+Visit a new [template settlement](N-structure-templates.md) on Quest 3 and 3S. Walk from the road into a cottage at dusk. Check the uphill windows and downhill supports, close the door in rain and watch a resident reach a dry bed. Follow both public routes through the Wickkeeper lodge and the Copper Kettle Inn. Use the inn’s upstairs guest bed and check that respawn lands beside the full frame. Verify that the upstairs route works after dark.
 
 Remove a wall block, return after an overnight save and inspect the same opening. Shelter and resident behavior should reflect the damage. Repair it with ordinary blocks and confirm the room can be used again. Repeat without a network connection. In a separate solo Creative world, save a design in Flat Builder, try it on uneven ground in Creative Survival Terrain, cancel one preview and undo one accepted placement. These checks apply to the proposed generation revision.

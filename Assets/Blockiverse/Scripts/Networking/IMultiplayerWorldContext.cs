@@ -19,7 +19,9 @@ namespace Blockiverse.Networking
         SurvivalLite = 0,
         FlatCreative = 1,
         SurvivalSpacedVegetation = 2,
-        SurvivalGradedSettlements = 3
+        SurvivalGradedSettlements = 3,
+        // Local development worlds have no save or join protocol yet.
+        SurvivalStructurePilot = 4
     }
 
     public readonly struct WeatherSyncState

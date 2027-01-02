@@ -1,3 +1,4 @@
+using System;
 using Blockiverse.Voxel;
 using B = Blockiverse.Voxel.BlockRegistry;
 using Plan = Blockiverse.WorldGen.SettlementBuilding;
@@ -13,23 +14,57 @@ namespace Blockiverse.WorldGen
             public readonly string Site;
             public readonly BlockId Block;
             readonly int x, z, y;
+            readonly string templateId, markerId;
+            readonly BlockId? templateBlock;
 
-            public Post(string site, int x, int z, BlockId block, int y = 0)
+            public Post(string site, int x, int z, BlockId block, int y = 0,
+                string templateId = null, string markerId = null, BlockId? templateBlock = null)
             {
                 Site = site;
                 this.x = x;
                 this.z = z;
                 this.y = y;
                 Block = block;
+                this.templateId = templateId;
+                this.markerId = markerId;
+                this.templateBlock = templateBlock;
             }
 
             internal BlockPosition At(BlockPosition origin) => origin + new BlockPosition(x, y, z);
+            internal Post WithMarker(string template, string marker, BlockId? fixture = null) =>
+                new(Site, x, z, Block, y, template, marker, fixture);
 
             public bool Locate(WorldSites sites, out BlockPosition position)
             {
+                if (templateId != null && sites.TryTemplate(templateId, out var placement))
+                {
+                    if (!placement.TryMarker(markerId, out var marker)) { position = default; return false; }
+                    position = marker.Position;
+                    return true;
+                }
                 if (!sites.TryFind(Site, out var origin)) { position = default; return false; }
                 position = At(origin);
                 return true;
+            }
+
+            public bool TryApproach(WorldSites sites, out BlockPosition position)
+            {
+                if (templateId != null && sites.TryTemplate(templateId, out var placement) &&
+                    placement.TryMarker(markerId, out var marker) && marker.Approach is { } approach)
+                {
+                    position = approach;
+                    return true;
+                }
+                position = default;
+                return false;
+            }
+
+            internal void ValidatePilotBinding(VoxelWorld world, WorldSites sites, BlockRegistry registry)
+            {
+                var fixture = templateBlock ?? Block;
+                if (!TryApproach(sites, out _) || !Locate(sites, out var cell) || world.GetBlock(cell) != fixture)
+                    throw new InvalidOperationException($"Structure pilot {templateId}: marker {markerId} " +
+                        $"needs a {registry.Get(fixture).CanonicalId} with an approach.");
             }
         }
 
@@ -38,18 +73,18 @@ namespace Blockiverse.WorldGen
 
         // Some stations are part of the original settlement baseline. Keep
         // them in this list so a trade never depends on a second phantom one.
-        public static readonly Post LodgeFire = Plan.Lodge.Post('F');
-        public static readonly Post WickTable = Plan.Lodge.Post('W');
-        public static readonly Post CampLamp = new(Camp, 2, -3, B.LumenLamp, 2);
-        public static readonly Post WickRack = Plan.Lodge.Post('R');
+        public static readonly Post LodgeFire = Plan.Lodge.Post('F').WithMarker(SettlementTemplatePilot.Lodge, "hearth.lodge");
+        public static readonly Post WickTable = Plan.Lodge.Post('W').WithMarker(SettlementTemplatePilot.Lodge, "work.nell");
+        public static readonly Post CampLamp = new(Camp, 2, -3, B.LumenLamp, 2, SettlementTemplatePilot.Lodge, "light.path.01");
+        public static readonly Post WickRack = Plan.Lodge.Post('R').WithMarker(SettlementTemplatePilot.Lodge, "storage.nell.tool_rack");
         public static readonly Post Workshop = Plan.Repair.Post('M');
         public static readonly Post Repairs = Plan.Repair.Post('R');
         public static readonly Post Furnace = Plan.Glass.Post('K');
         public static readonly Post CoolingShelf = Plan.Glass.Post('S');
         public static readonly Post Checkpoint = new(Market, 2, 5, B.LumenLamp, 2);
-        public static readonly Post Kitchen = Plan.Inn.Post('w');
-        public static readonly Post Hearth = Plan.Inn.Post('F');
-        public static readonly Post Pantry = Plan.Inn.Post('J');
+        public static readonly Post Kitchen = Plan.Inn.Post('w').WithMarker(SettlementTemplatePilot.Inn, "work.mara");
+        public static readonly Post Hearth = Plan.Inn.Post('F').WithMarker(SettlementTemplatePilot.Inn, "work.owen");
+        public static readonly Post Pantry = Plan.Inn.Post('J').WithMarker(SettlementTemplatePilot.Inn, "storage.pantry.01");
         public static readonly Post DockTable = new(Market, 9, -4, B.BuildTable);
         public static readonly Post Nets = new(Market, 9, -6, B.PrepBoard);
         public static readonly Post Joinery = Plan.Joinery.Post('W');
@@ -57,8 +92,8 @@ namespace Blockiverse.WorldGen
         public static readonly Post LoadingTable = new(Market, 7, 1, B.Table);
         public static readonly Post Gardens = Plan.Garden.Post('w');
         public static readonly Post Nursery = Plan.Nursery.Post('w');
-        public static readonly Post Oven = Plan.Bakery.Post('F');
-        public static readonly Post Mill = Plan.Bakery.Post('w');
+        public static readonly Post Oven = Plan.Bakery.Post('F').WithMarker(SettlementTemplatePilot.Bakery, "hearth.baker");
+        public static readonly Post Mill = Plan.Bakery.Post('w').WithMarker(SettlementTemplatePilot.Bakery, "work.baker");
         // Measured from the pier, which sits beside Mossroot or in Reedwater Landing.
         public static readonly Post Landing = new(WorldSites.Landing, -2, -1, B.PrepBoard);
         public static readonly Post Fishery = new(WorldSites.Landing, 3, -1, B.BuildTable);
@@ -66,6 +101,16 @@ namespace Blockiverse.WorldGen
         public static readonly Post Quarry = new(Yard, -2, -2, B.BuildTable);
         public static readonly Post SortingTable = new(Yard, 2, -2, B.Table);
         public static readonly Post Archive = new(Yard, 3, 2, B.BuildTable);
+
+        static readonly Post[] PilotBindings =
+        {
+            LodgeFire, WickTable, CampLamp, WickRack, Kitchen, Hearth, Pantry, Oven, Mill, Plan.GuestBed
+        };
+
+        internal static void ValidatePilotBindings(VoxelWorld world, WorldSites sites, BlockRegistry registry)
+        {
+            foreach (var post in PilotBindings) post.ValidatePilotBinding(world, sites, registry);
+        }
 
         static readonly Post[] OutdoorFixtures =
         {
@@ -85,7 +130,7 @@ namespace Blockiverse.WorldGen
 
         internal static void Place(VoxelWorld world, WorldSites sites)
         {
-            if (sites.TryFind(Camp, out var camp))
+            if (!sites.TryTemplate(SettlementTemplatePilot.Lodge, out _) && sites.TryFind(Camp, out var camp))
             {
                 // Grade the outside landings without lowering a through road.
                 for (int i = -1; i <= 1; i++)
@@ -113,12 +158,13 @@ namespace Blockiverse.WorldGen
                 int index = 0;
                 if (plan.IsHouse)
                     index = plan.Site == Village ? villageHouses++ : plan.Site == WorldSites.Reedwater ? harbourHouses++ : marketHouses++;
+                if (Converted(plan)) continue;
                 variants[i] = plan.Variant(world, origin, index);
                 plan.Furnish(world, origin, variants[i]);
             }
 
             foreach (var item in OutdoorFixtures)
-                if (item.Locate(sites, out var pos) && Free(pos))
+                if (item.Locate(sites, out var pos) && !sites.TemplateReserves(pos.X, pos.Z) && Free(pos))
                     world.SetBlock(pos, item.Block);
 
             if (sites.TryFind(Village, out var village))
@@ -149,17 +195,22 @@ namespace Blockiverse.WorldGen
             for (int i = 0; i < Plan.All.Length; i++)
             {
                 var plan = Plan.All[i];
-                if (sites.TryFind(plan.Site, out var origin))
+                if (!Converted(plan) && sites.TryFind(plan.Site, out var origin))
                     plan.CheckRoom(world, origin, variants[i]);
             }
 
-            void Put(BlockPosition origin, int x, int y, int z, BlockId block) =>
-                world.SetBlock(origin + new BlockPosition(x, y, z), block);
+            bool Converted(Plan plan) => SettlementTemplatePilot.DesignFor(plan) is { } id && sites.TryTemplate(id, out _);
+
+            void Put(BlockPosition origin, int x, int y, int z, BlockId block)
+            {
+                var p = origin + new BlockPosition(x, y, z);
+                if (!sites.TemplateReserves(p.X, p.Z)) world.SetBlock(p, block);
+            }
 
             bool Free(BlockPosition p)
             {
                 var above = p + new BlockPosition(0, 1, 0);
-                return p.Y > 0 && world.Contains(above) && world.GetBlock(p) == B.Air &&
+                return !sites.TemplateReserves(p.X, p.Z) && p.Y > 0 && world.Contains(above) && world.GetBlock(p) == B.Air &&
                     world.GetBlock(above) == B.Air &&
                     B.Default.Get(world.GetBlock(p + new BlockPosition(0, -1, 0))).HasGroundCollider;
             }
@@ -201,14 +252,14 @@ namespace Blockiverse.WorldGen
                     int bx = x + 2 * bed;
                     Bed(site, bx, z);
                     var head = site + new BlockPosition(bx, 0, z);
-                    if (!world.Contains(head) || world.GetBlock(head) != B.WoodenBed) continue;
+                    if (!world.Contains(head) || world.GetBlock(head) != B.WoodenBed || sites.TemplateReserves(head.X, head.Z)) continue;
                     for (int dz = 0; dz <= 1; dz++)
                         world.SetBlock(head + new BlockPosition(0, -1, dz), B.WorkPlank);
                     if (sites.OnTrail(head.X, head.Z - 1)) continue;
                     for (int dy = 0; dy <= 3; dy++)
                     {
                         var back = head + new BlockPosition(0, dy, -1);
-                        if (world.Contains(back) && world.GetBlock(back) == B.Air)
+                        if (!sites.TemplateReserves(back.X, back.Z) && world.Contains(back) && world.GetBlock(back) == B.Air)
                             world.SetBlock(back, dy == 1 ? B.ClearpaneGlass : timber);
                     }
                 }
@@ -219,7 +270,7 @@ namespace Blockiverse.WorldGen
                     for (int h = post ? 0 : 3; h <= 3; h++)
                     {
                         var p = site + new BlockPosition(x + i, h, z + j);
-                        if (world.Contains(p) && world.GetBlock(p) == B.Air)
+                        if (!sites.TemplateReserves(p.X, p.Z) && world.Contains(p) && world.GetBlock(p) == B.Air)
                             world.SetBlock(p, h < 3 ? timber : j == 1 ? rim : B.WorkPlank);
                     }
                 }

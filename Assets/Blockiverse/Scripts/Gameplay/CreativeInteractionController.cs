@@ -220,7 +220,7 @@ namespace Blockiverse.Gameplay
 
             // Fluids and passable vegetation are replaceable, not solid. Requiring Air here is what
             // stopped the player building into a lake at all -- see BlockPlacement.
-            if (!LightSources.ValidPostEdit(world, registry, position, block)) return false;
+            if (!LightSources.ValidPostEdit(world, registry, position, block, placementState)) return false;
             if (!BlockPlacement.Supported(world, registry, position, block) ||
                 !BlockPlacement.IsReplaceable(world.GetBlock(position), registry))
                 return false;
@@ -228,7 +228,7 @@ namespace Blockiverse.Gameplay
             if (Edits.History.IsOccupied(position, block, placementState))
                 return false;
 
-            if (Furniture.TryPartner(position, block, out var partner, out _) &&
+            if (Furniture.TryPartner(position, block, out var partner, out _, placementState) &&
                 (!world.Contains(partner) || world.GetBlock(partner) != BlockRegistry.Air ||
                  playerOccupancyPredicate != null && playerOccupancyPredicate(partner)))
                 return false;
