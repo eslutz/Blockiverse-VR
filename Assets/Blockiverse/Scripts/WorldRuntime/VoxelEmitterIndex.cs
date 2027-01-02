@@ -41,7 +41,7 @@ namespace Blockiverse.Gameplay
         public IReadOnlyList<(BlockPosition position, int radius)> InChunk(ChunkCoordinate chunk) =>
             buckets.TryGetValue(chunk, out var bucket) ? bucket : Array.Empty<(BlockPosition, int)>();
 
-        /// <summary>ADR 0013: indexes the emitters of a newly loaded frontier column.</summary>
+        /// <summary>ADR 007: indexes the emitters of a newly loaded frontier column.</summary>
         public void LoadColumn(int chunkX, int chunkZ)
         {
             UnloadColumn(chunkX, chunkZ);
@@ -55,7 +55,7 @@ namespace Blockiverse.Gameplay
             IndexCollected();
         }
 
-        /// <summary>ADR 0013: forgets the emitters of a frontier column that was dropped.</summary>
+        /// <summary>ADR 007: forgets the emitters of a frontier column that was dropped.</summary>
         public void UnloadColumn(int chunkX, int chunkZ)
         {
             // Visit only the buckets the column covers, and drop emptied ones, so the index

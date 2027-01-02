@@ -360,7 +360,7 @@ namespace Blockiverse.Gameplay
             int maxChunkY = ChunkCount(world.Bounds.Height) - 1;
             int maxChunkZ = ChunkCount(world.Bounds.Depth) - 1;
 
-            // A frontier landing (ADR 0013) has loaded chunks outside the core, so only clamp
+            // A frontier landing (ADR 007) has loaded chunks outside the core, so only clamp
             // the core when there is no frontier; otherwise skip whatever is not loaded.
             bool frontier = world.HasFrontier;
             int minX = frontier ? center.X - radiusChunks : Mathf.Clamp(center.X - radiusChunks, 0, maxChunkX);
@@ -994,7 +994,7 @@ namespace Blockiverse.Gameplay
             return fluidObject;
         }
 
-        /// <summary>ADR 0013: a frontier column was loaded; mesh it and refresh its borders.</summary>
+        /// <summary>ADR 007: a frontier column was loaded; mesh it and refresh its borders.</summary>
         public void FrontierColumnLoaded(int chunkX, int chunkZ)
         {
             EnsureConfigured();
@@ -1002,7 +1002,7 @@ namespace Blockiverse.Gameplay
             RefreshStats();
         }
 
-        /// <summary>ADR 0013: a frontier column was dropped; release its chunk objects.</summary>
+        /// <summary>ADR 007: a frontier column was dropped; release its chunk objects.</summary>
         public void FrontierColumnUnloaded(int chunkX, int chunkZ)
         {
             if (world == null) return;

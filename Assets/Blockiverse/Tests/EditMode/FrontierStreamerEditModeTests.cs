@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // ADR 0013 step 3: the frontier streams around a focus point, and edits survive
+    // ADR 007 step 3: the frontier streams around a focus point, and edits survive
     // a column being dropped and generated again.
     public sealed class FrontierStreamerEditModeTests
     {

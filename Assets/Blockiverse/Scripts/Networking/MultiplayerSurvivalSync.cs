@@ -3047,7 +3047,7 @@ namespace Blockiverse.Networking
             return found;
         }
 
-        /// <summary>ADR 0013: on a host or server, every connected player's head position, so the
+        /// <summary>ADR 007: on a host or server, every connected player's head position, so the
         /// frontier stays loaded wherever any of them can edit. Empty on a client.</summary>
         public void CollectPlayerHeads(List<Vector3> heads)
         {

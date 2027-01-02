@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    // ADR 0013 step 3: the world past the generated core streams in around the
+    // ADR 007 step 3: the world past the generated core streams in around the
     // local viewer, generated from the seed. Every peer streams its own frontier;
     // generation is pure, so all of them see the same land.
     public sealed partial class CreativeWorldManager
@@ -129,7 +129,7 @@ namespace Blockiverse.Gameplay
             if (frontierHeads.Count > 0) WatchEdge(frontierFoci[0]);
         }
 
-        /// <summary>Raised when the local viewer comes near the world's edge (ADR 0013), at most
+        /// <summary>Raised when the local viewer comes near the world's edge (ADR 007), at most
         /// once a minute.</summary>
         public event System.Action EdgeApproached;
         public const int EdgeWarningBlocks = 48;

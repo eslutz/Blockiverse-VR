@@ -54,7 +54,7 @@ For a release that includes voice, pair a matching client and server with voice 
 
 Suppose Steam approves a release on Tuesday and Quest is still under review. Approval alone does not split a group. If the Steam build reaches players while their Quest partners still have the older release, the group may be unable to play together. Plan around availability and automatic updates.
 
-**Prepare together.** Build the intended cross-play clients and corresponding server from an identified release baseline. Coordinate the game-version value across the group using [ADR 0005](../decisions/0005-release-versioning.md). Independent platform jobs may have different run numbers and package revisions. Prevent those incidental differences from splitting the game version that peers compare.
+**Prepare together.** Build the intended cross-play clients and corresponding server from an identified release baseline. Coordinate the game-version value across the group using [ADR 001](../decisions/001-release-versioning.md). Independent platform jobs may have different run numbers and package revisions. Prevent those incidental differences from splitting the game version that peers compare.
 
 **Publish deliberately.** Distinguish a build submitted for review, one approved by a store, and one players can actually install. Where distribution channels allow it, hold a planned incompatible promotion until the participating platforms and the corresponding server are ready. Keep experimental builds in a clearly separate group. This policy does not require delaying every Quest alpha change for platforms that have yet to launch.
 

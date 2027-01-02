@@ -29,7 +29,7 @@ The save system should:
 7. Use warnings and placeholders only for missing content unrelated to the generation baseline and required gameplay state.
 8. Fail safely with a clear, controlled error when a save schema does not match, or when a save is corrupted.
 
-A world has a generated core of fixed size (384 × 384 blocks for new worlds; the manifest's `width` and `depth`) and, for survival terrain, a frontier that streams in beyond it up to 8,192 blocks from the core's centre on each axis ([ADR 0013](../../architecture/decisions/0013-streamed-worlds.md)). World height is 128 blocks (Y 0..127) with sea level at Y 64. Saved edits may lie anywhere inside that limit; regions use floor division, so their file coordinates can be negative (`r.-1.0.vxlr`).
+A world has a generated core of fixed size (384 × 384 blocks for new worlds; the manifest's `width` and `depth`) and, for survival terrain, a frontier that streams in beyond it up to 8,192 blocks from the core's centre on each axis ([ADR 007](../../architecture/decisions/007-streamed-worlds.md)). World height is 128 blocks (Y 0..127) with sea level at Y 64. Saved edits may lie anywhere inside that limit; regions use floor division, so their file coordinates can be negative (`r.-1.0.vxlr`).
 
 ---
 
@@ -251,7 +251,7 @@ type SaveManifest = {
   spawn: Vec3i;
   spawnBiomePreference: string;
   width, depth: int;                // the generated core (384 x 384 for new worlds)
-  frontierLimit: int;               // 8192: the world streams this far from the core's centre (ADR 0013)
+  frontierLimit: int;               // 8192: the world streams this far from the core's centre (ADR 007)
 
   dimensions: DimensionManifest[];
   playerIndex: PlayerIndexEntry[];
@@ -971,7 +971,7 @@ type StructureRegionClaim = {
 
 Loot containers are stored as block entities in chunks and referenced by `lootContainerIds`.
 
-Record the accepted world anchor, rotation, bounds and affected chunks, including supports and access works. Preserve resolved variant and palette choices where applicable. Store any additional grading, foundation or material choices the pinned generator cannot reproduce exactly. Keep generated settlements and their complete write footprints inside the core under [ADR 0013](../../architecture/decisions/0013-streamed-worlds.md).
+Record the accepted world anchor, rotation, bounds and affected chunks, including supports and access works. Preserve resolved variant and palette choices where applicable. Store any additional grading, foundation or material choices the pinned generator cannot reproduce exactly. Keep generated settlements and their complete write footprints inside the core under [ADR 007](../../architecture/decisions/007-streamed-worlds.md).
 
 Use `(instanceId, markerId)` for stable functional bindings. Two homes can each have `bed.resident.01`. Resolve each marker to its transformed world cell and preserve its association with the relevant resident, guest, work post, doorway or story record. Never reassign a bed by scanning for the nearest block on load.
 
@@ -1168,7 +1168,7 @@ recovery keeps the new generation and removes staging.
 
 **Hybrid transaction requirement.** A scoop or pour can change several regions and one inventory. Capture them together with pending water work and the same world tick. Stage all participants as one recoverable generation. Publish the generation only after validation and retain the previous complete one until success. A region swap by itself is insufficient. After an interrupted save, restore the previous complete generation or the complete new one. Never recover half a transfer.
 
-**Structure transaction requirement.** Capture affected regions, instance records, marker bindings, population and dependent gameplay state at one simulation boundary. Include them in the same journaled generation under [ADR 0014](../../architecture/decisions/0014-world-publication.md). Recovery must restore either the whole prior generation or the whole committed one. Keep the current schema policy in §2.
+**Structure transaction requirement.** Capture affected regions, instance records, marker bindings, population and dependent gameplay state at one simulation boundary. Include them in the same journaled generation under [ADR 008](../../architecture/decisions/008-world-publication.md). Recovery must restore either the whole prior generation or the whole committed one. Keep the current schema policy in §2.
 
 Crash safety rule:
 

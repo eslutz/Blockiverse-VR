@@ -4,7 +4,7 @@ Start with the [project README](../README.md) for setup. The separate project wi
 
 | Question | Source |
 | --- | --- |
-| What governs the design? | [Architecture](architecture/README.md), [decisions](architecture/decisions/) and [standards](architecture/standards/quest-runtime.md) |
+| What governs the design? | [Architecture](architecture/README.md), [decisions](architecture/decisions/) and [engineering standards](../CLAUDE.md#quest-runtime-engineering) |
 | What should the game do? | [Game design](game-design/README.md) and [implementation matrix](game-design/implementation-matrix.md) |
 | How do I produce content? | [Art](content/art/), [models](content/models/grove-models.md), [audio](content/audio/), [UI](content/ui/menu-migration-matrix.md) |
 | Where are player references? | [Field Guide](player-guides/field-guide/README.md) and [settlements](player-guides/living-settlements/README.md) |

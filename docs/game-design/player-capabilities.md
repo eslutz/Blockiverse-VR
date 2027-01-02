@@ -84,7 +84,7 @@ Passive text and decorations leave the ray available. Select the button on a tur
 press Menu to access the Belt, vitals, clock and recipe pin.
 The diagnostic overlay requires the Editor or a development build.
 [Controls and recovery](rulesets/voxel_survival_menus.md) also cover the
-single-controller layout. See [ADR 0010](../architecture/decisions/0010-ui-toolkit-runtime-ui.md)
+single-controller layout. See [ADR 004](../architecture/decisions/004-ui-toolkit-runtime-ui.md)
 for the current interaction decision and historical designs.
 
 ## Verification before promotion

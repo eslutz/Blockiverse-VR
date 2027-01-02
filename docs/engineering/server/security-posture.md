@@ -4,7 +4,7 @@
 
 This page states plainly what the server does and does not protect against. It is deliberately
 specific about the gaps, because a server operator cannot make a sensible risk decision from
-reassurance. Architecture rationale lives in [ADR 0007](../../architecture/decisions/0007-self-hosted-dedicated-server.md).
+reassurance. Architecture rationale lives in [ADR 003](../../architecture/decisions/003-self-hosted-dedicated-server.md).
 
 ## Summary
 

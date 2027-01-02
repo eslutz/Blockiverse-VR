@@ -1281,7 +1281,7 @@ namespace Blockiverse.Networking
             }
         }
 
-        /// <summary>ADR 0013: on a host, sends any change in a frontier column that a player edit
+        /// <summary>ADR 007: on a host, sends any change in a frontier column that a player edit
         /// did not already send, so clients (which do not simulate the frontier) mirror the host's
         /// growth, decay and flow there. A redundant delta for a block a client already holds is a
         /// no-op on that client.</summary>
@@ -1953,7 +1953,7 @@ namespace Blockiverse.Networking
 
             if (!world.Contains(position))
             {
-                // ADR 0013: an edit in a frontier column this peer has not loaded waits in the
+                // ADR 007: an edit in a frontier column this peer has not loaded waits in the
                 // change log, with its state, and lands when the column generates here.
                 if (!world.Bounds.WithinLimit(position))
                     return;

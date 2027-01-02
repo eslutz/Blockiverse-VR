@@ -71,7 +71,7 @@ namespace Blockiverse.UI
         MultiplayerChunkAuthoritySync pendingMultiplayerView;
         string pendingExitAction;
 
-        // The UI Toolkit host (ADR 0010). This controller keeps the router, action handling,
+        // The UI Toolkit host (ADR 004). This controller keeps the router, action handling,
         // first-run flows and domain commands; every outward state push goes to the host and
         // every pending-state read is answered by it. Null before the host registers in
         // OnEnable, and in EditMode fixtures that never run lifecycle callbacks at all, so the

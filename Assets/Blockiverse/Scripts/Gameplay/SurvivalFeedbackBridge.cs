@@ -58,7 +58,7 @@ namespace Blockiverse.Gameplay
             edgeSource = null;
         }
 
-        // ADR 0013: the streamed world ends 8,192 blocks from its centre.
+        // ADR 007: the streamed world ends 8,192 blocks from its centre.
         void OnEdgeApproached() => ShowToast(SubtitleKeys.EdgeNear);
 
         void DiscoverDependencies()

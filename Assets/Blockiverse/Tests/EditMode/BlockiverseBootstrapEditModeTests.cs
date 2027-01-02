@@ -611,7 +611,7 @@ namespace Blockiverse.Tests.EditMode
         {
             string buildScript = File.ReadAllText("scripts/unity/build-development-apk.sh");
 
-            // ADR 0005: a local development build keeps whatever ProjectSettings.asset already
+            // ADR 001: a local development build keeps whatever ProjectSettings.asset already
             // carries. The script used to synthesise "${base_version}-dev.local.$(date)" on every
             // run, which rewrote a tracked file each build AND -- because
             // BlockiverseNetworkSession refuses a join when the peer's Application.version differs
@@ -636,7 +636,7 @@ namespace Blockiverse.Tests.EditMode
         {
             // The epoch used to be pinned through a C# helper that only the local development path
             // called. That helper is gone with the local stamp, so the convention now lives in the
-            // Alpha workflow and ADR 0005. Quest CI stopped building a player in #369, so the Alpha
+            // Alpha workflow and ADR 001. Quest CI stopped building a player in #369, so the Alpha
             // workflow is the only one that stamps a versionCode. A versionCode that moved would
             // break Android upgrade ordering for every future upload.
             const string epochSeconds = "1577836800";
@@ -646,8 +646,8 @@ namespace Blockiverse.Tests.EditMode
             StringAssert.Contains(epochSeconds, File.ReadAllText(workflow),
                 $"{workflow} must derive Android versionCode from the 2020-01-01T00:00:00Z epoch.");
 
-            StringAssert.Contains(epochSeconds, File.ReadAllText("docs/architecture/decisions/0005-release-versioning.md"),
-                "ADR 0005 must document the epoch the workflows actually use.");
+            StringAssert.Contains(epochSeconds, File.ReadAllText("docs/architecture/decisions/001-release-versioning.md"),
+                "ADR 001 must document the epoch the workflows actually use.");
         }
 
         [Test]

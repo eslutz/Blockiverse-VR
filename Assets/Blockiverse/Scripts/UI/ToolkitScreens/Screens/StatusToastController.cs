@@ -27,7 +27,7 @@ namespace Blockiverse.UI
         // concept deliberately: two would let a caller ask for a low-priority error, which has no
         // coherent meaning and would only ever be a bug.
         //
-        // The four non-info values are the visual language's four signals (ADR 0010 §8) and carry
+        // The four non-info values are the visual language's four signals (ADR 004 §8) and carry
         // the same meanings here — moss confirmed, ochre refused-try-differently, oxide
         // rejected-this-will-not-work. Base.uss already defines a stripe for each, so the styling
         // costs no new rules.

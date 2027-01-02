@@ -7,7 +7,7 @@ namespace Blockiverse.UI.Toolkit
     // with the wrong input redirection, a missing XRUIToolkitManager, or a collider on a layer the
     // ray does not raycast renders perfectly and ignores the controller. There is no exception and
     // no warning — the panel just does nothing, which reads as "UI Toolkit does not work in VR".
-    // ADR 0010 §2 makes this validator non-optional for exactly that reason.
+    // ADR 004 §2 makes this validator non-optional for exactly that reason.
     public enum XrUiToolkitIssue
     {
         // Scene infrastructure (XRI: ui-world-space-ui-toolkit-support.md, "Scene Configuration").

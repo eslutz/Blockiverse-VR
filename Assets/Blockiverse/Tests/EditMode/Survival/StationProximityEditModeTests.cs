@@ -115,7 +115,7 @@ namespace Blockiverse.Tests.Survival.EditMode
         [Test]
         public void ScanNearbyFindsAStationOutInTheFrontier()
         {
-            // ADR 0013: a frontier base's Build Table counts; an unloaded neighbour is skipped.
+            // ADR 007: a frontier base's Build Table counts; an unloaded neighbour is skipped.
             var streamed = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 7);
             streamed.LoadFrontierColumn(-1, 0);
             streamed.SetBlock(new BlockPosition(-3, 8, 4), BlockRegistry.BuildTable, trackChange: false);

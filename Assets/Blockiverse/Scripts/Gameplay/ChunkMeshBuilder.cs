@@ -353,7 +353,7 @@ namespace Blockiverse.Gameplay
             return solid;
         }
 
-        // A frontier chunk (ADR 0013) lies wholly outside the core and is never clipped.
+        // A frontier chunk (ADR 007) lies wholly outside the core and is never clipped.
         static int End(int start, int chunkSize, int limit) =>
             start >= 0 && start < limit ? Math.Min(start + chunkSize, limit) : start + chunkSize;
 

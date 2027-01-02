@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.Editor
 {
-    // Production UI Toolkit menu generation (ADR 0010 Phases 2–5).
+    // Production UI Toolkit menu generation (ADR 004 Phases 2–5).
     //
     // Table-driven from [UiToolkitScreen] attributes: every screen controller declares its
     // screen id, document path, panel size and placement profile, and this partial generates

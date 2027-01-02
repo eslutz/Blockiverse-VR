@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Blockiverse.UI
 {
-    // World-space placement for a UI Toolkit panel (ADR 0010 / migration matrix Phase 2:
+    // World-space placement for a UI Toolkit panel (ADR 004 / migration matrix Phase 2:
     // the presenter's placement half, re-hosted on a UIDocument transform). All pose math
     // is BlockiversePanelPlacement, reused unchanged; this component only decides when to
     // apply it. Visibility is NOT handled here — the screen controller collapses the

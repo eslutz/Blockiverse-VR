@@ -13,7 +13,7 @@
 > **Amendment 2026-08-21 — dedicated server mode.** This ruleset originally described two session
 > modes (host and client) on a LAN. It now also covers a **self-hosted dedicated server**: a headless
 > process that owns the authoritative world with no local player. See
-> [ADR 0007](../../architecture/decisions/0007-self-hosted-dedicated-server.md). Sections marked *(amended 2026-08-21)*
+> [ADR 003](../../architecture/decisions/003-self-hosted-dedicated-server.md). Sections marked *(amended 2026-08-21)*
 > carry the change; everything else is unchanged and still binding.
 
 This document defines the multiplayer/networking rules for the canonical Blockiverse VR world. The runtime should reuse proven Unity/C# patterns such as host-authoritative mutation validation, compact custom messages, and Meta avatar integration while replacing temporary world data with the registries and schemas defined in the ruleset documents.
@@ -34,7 +34,7 @@ This document defines the multiplayer/networking rules for the canonical Blockiv
 | Comfort without prediction | LAN round trips are short enough that host-authoritative edits already feel immediate. Speculative prediction is deferred rather than shipped (§7.5). |
 | Bounded in-flight work | A client never accumulates unbounded unanswered commands, and recovers by resync when its view may have drifted (§7.5). |
 | Deterministic correction | Rejected or stale client commands must produce explicit rejection/correction messages and client reconciliation. |
-| Streamed frontier *(amended 2026-12-20, ADR 0013)* | Every peer generates the core and the frontier from the seed. Player edits travel as before, anywhere inside the 8,192-block limit; a peer that has not loaded the column keeps the edit until it does. The host alone simulates frontier columns and broadcasts what changes there, and it keeps every player's area loaded. |
+| Streamed frontier *(amended 2026-12-20, ADR 007)* | Every peer generates the core and the frontier from the seed. Player edits travel as before, anywhere inside the 8,192-block limit; a peer that has not loaded the column keeps the edit until it does. The host alone simulates frontier columns and broadcasts what changes there, and it keeps every player's area loaded. |
 | Meta identity for players | Local and remote players should use Meta Horizon avatars when available, with a simple fallback proxy for development or unavailable avatar data. |
 | No in-app voice in initial release | Voice communication is handled by Meta Quest party chat, not by Blockiverse-owned voice capture or transmission. |
 
@@ -343,7 +343,7 @@ enum ChunkAuthorityRole {
 
 ### Hybrid freshwater authority
 
-The host owns bucket transfers, spring creation, cap changes, persisted excavation and world edits affecting water. Keep the synced world tick and the simulation split in [ADR 0013](https://github.com/eslutz/Blockiverse-VR/blob/e9bc4b76da85b8edde80b194a2f31b5c8251ee71/docs/adr/0013-streamed-worlds.md#L49).
+The host owns bucket transfers, spring creation, cap changes, persisted excavation and world edits affecting water. Keep the synced world tick and the simulation split in [ADR 007](../../architecture/decisions/007-streamed-worlds.md#decision).
 
 - **Core.** Peers advance the same integer updates from the same committed inputs, tick and work order. Stamp accepted changes with the effective simulation step and sequence. Apply them once at that boundary. Corrections replace the affected state and pending work. Never add a second spring discharge to a step already simulated.
 - **Frontier.** Only the host advances water there. Replicate authoritative results, including changes to fill with unchanged block IDs. Cache unloaded column changes for adoption before use. The host retains suspended work without catch-up flow.
@@ -355,7 +355,7 @@ Local rendering distance, wave motion and frame rate have no authority over stor
 
 Use the same [placement rules](voxel_structure_generation_ruleset.md) and packaged catalog on a LAN host, a headless private server and every guest. The host owns accepted sites, instance IDs, resident and furniture claims, loot and world edits. Guests reconstruct the original core from the agreed inputs. No guest can propose a replacement site, trigger a furnishing pass or claim rewards through a marker.
 
-Keep generated lots, supports and entrance work inside the core under [ADR 0013](../../architecture/decisions/0013-streamed-worlds.md). A core building may span several chunks. Its layout cannot depend on which frontier columns a peer has loaded.
+Keep generated lots, supports and entrance work inside the core under [ADR 007](../../architecture/decisions/007-streamed-worlds.md). A core building may span several chunks. Its layout cannot depend on which frontier columns a peer has loaded.
 
 ### Single-player rule
 
@@ -484,7 +484,7 @@ Canonical world presets:
 
 | Preset | Width | Height | Depth | Chunk Size | Default Seed | Ground Height | Purpose |
 |---|---:|---:|---:|---:|---:|---:|---|
-| `survival_terrain` | 384 | 128 | 384 | 16 | 6401 on LAN | 64 (sea level) | New worlds stream beyond this core. A compatible save retains its dimensions. Earlier Survival Terrain saves require a fresh world (ADR 0013). |
+| `survival_terrain` | 384 | 128 | 384 | 16 | 6401 on LAN | 64 (sea level) | New worlds stream beyond this core. A compatible save retains its dimensions. Earlier Survival Terrain saves require a fresh world (ADR 007). |
 | `flat_builder` | 256 on server | 64 | 256 on server | 16 | Operator or random | 8 | A flat world has no streamed frontier. |
 
 ### Host world metadata (wire header)
@@ -523,7 +523,7 @@ Stage all required records under the same snapshot ID and verify counts, bounds,
 
 ### Template checkpoint and ordered changes
 
-Capture the public structure state at the same completed tick and sequence as the blocks and simulation records. Follow the [publication rules](../../architecture/decisions/0014-world-publication.md). Extend the template snapshot with the agreed profile, an expected digest of the accepted baseline and counts for additional public records. Recalculate message sizes and limits before enabling the new layout.
+Capture the public structure state at the same completed tick and sequence as the blocks and simulation records. Follow the [publication rules](../../architecture/decisions/008-world-publication.md). Extend the template snapshot with the agreed profile, an expected digest of the accepted baseline and counts for additional public records. Recalculate message sizes and limits before enabling the new layout.
 
 1. Reconstruct the original instance set in staging. Compare a canonical digest over stable instance IDs, template IDs and revisions, anchors, rotations, chosen variants and palettes, terrain strategies and grades, resolved cells and functional marker bindings. Exclude private or mutable state. A mismatch blocks adoption. Report incompatible generation and never substitute a local design.
 2. Apply host edits including explicit air and state-only changes. Preserve the transformed facing and paired cells of beds and doors across batch and chunk boundaries. Resolve each public fixture update by `(instanceId, markerId)` against the accepted instance. Keep removed fixtures unavailable. Apply public population and occupancy state against the edited cells before exposing the world.
@@ -1074,6 +1074,11 @@ rig root (local) or the network player object (remote); it must never be moved t
 | Wire size | ~50 bytes. Root position is full precision (world coordinates); head/hand offsets are 16-bit fixed point over ±4 m; rotations use a 32-bit smallest-three packing (~0.16°). |
 | Source | HMD/camera, left controller, right controller. |
 | Remote smoothing | Interpolate remote pose over `50–100 ms`; do not delay local owner tracking. |
+
+Meta Avatars are preferred when available. Keep the fallback proxy supported
+for editor, offline, restricted-account and unavailable-SDK paths. Enable Meta
+sample preset avatars or package sample preset assets only when the release
+intentionally ships and discloses them.
 
 ### Meta avatar stream sync
 

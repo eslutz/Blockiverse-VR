@@ -15,7 +15,7 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // What the UI Toolkit bootstrapper generates (ADR 0010 §6).
+    // What the UI Toolkit bootstrapper generates (ADR 004 §6).
     //
     // The panel settings and the scene infrastructure build into a throwaway GameObject. The
     // screen panels are read from the committed Boot scene instead: EnsureUiToolkitMenus writes

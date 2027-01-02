@@ -2,7 +2,7 @@
 
 This is the Quest interaction contract for Survival and Creative. It replaces the
 earlier always-visible HUD layout. The [Field Journal study](../../content/ui/study/README.md)
-records the original visual choices. [ADR 0010](../../architecture/decisions/0010-ui-toolkit-runtime-ui.md)
+records the original visual choices. [ADR 004](../../architecture/decisions/004-ui-toolkit-runtime-ui.md)
 covers Unity UI Toolkit, XR Interaction Toolkit (XRI) and the generated Boot scene.
 
 ## 1. UI Design Principles
@@ -787,8 +787,8 @@ In water and flight the same button controls descent.
 Menus, dialogs, wrist controls, target labels and captions are direct world-space surfaces.
 Composition layers are retained **only** for the startup splash.
 Use world-space `UIDocument` panels, XRI and the main camera. Never add a second
-UI camera or per-panel pointer projection. See [ADR 0006](../../architecture/decisions/0006-quest-openxr-rendering-and-asset-policy.md)
-and [ADR 0010](../../architecture/decisions/0010-ui-toolkit-runtime-ui.md).
+UI camera or per-panel pointer projection. See [ADR 002](../../architecture/decisions/002-quest-openxr-rendering-and-asset-policy.md)
+and [ADR 004](../../architecture/decisions/004-ui-toolkit-runtime-ui.md).
 
 Keep Title fixed. Let Menu and loading follow only outside their comfort zone.
 Place live player panels once, in front and below the sight line. Leave enough

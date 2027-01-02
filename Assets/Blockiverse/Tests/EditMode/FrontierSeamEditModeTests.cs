@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // ADR 0013 review fixes: fixtures deferred into unloaded columns keep both cells, a loaded
+    // ADR 007 review fixes: fixtures deferred into unloaded columns keep both cells, a loaded
     // column's crops and saplings are tracked, and no simulation crosses the core/frontier seam.
     public sealed class FrontierSeamEditModeTests
     {

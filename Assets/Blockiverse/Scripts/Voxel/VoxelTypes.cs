@@ -791,7 +791,7 @@ namespace Blockiverse.Voxel
         public int Height { get; }
         public int Depth { get; }
 
-        /// <summary>ADR 0013: the world extends this far from the core's centre on each axis.</summary>
+        /// <summary>ADR 007: the world extends this far from the core's centre on each axis.</summary>
         public const int FrontierLimit = 8192;
 
         /// <summary>Whether a position is inside the streamed world's limit: the core plus the

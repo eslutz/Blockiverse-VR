@@ -151,7 +151,7 @@ namespace Blockiverse.Voxel
                 {
                     var test = from + new BlockPosition( (sub & 1) != 0 ? sx : 0, (sub & 2) != 0 ? sy : 0, (sub & 4) != 0 ? sz : 0);
                     if (test == to) continue;
-                    // ADR 0013: a ray can pass through a column that is not loaded; it sees nothing.
+                    // ADR 007: a ray can pass through a column that is not loaded; it sees nothing.
                     if (!world.Contains(test)) return false;
                     var block = registry.Get(world.GetBlock(test));
                     if (light ? block.BlocksLight && block.LightTransmission <= 0 &&

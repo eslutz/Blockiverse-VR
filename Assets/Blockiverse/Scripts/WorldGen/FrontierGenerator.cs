@@ -3,7 +3,7 @@ using Blockiverse.Voxel;
 
 namespace Blockiverse.WorldGen
 {
-    // ADR 0013 step 2: the land beyond a world's generated core, one 16×16 chunk
+    // ADR 007 step 2: the land beyond a world's generated core, one 16×16 chunk
     // column at a time, as a pure function of (seed, column). It writes only the
     // column it is asked for, so columns can generate in any order or on any peer.
     //

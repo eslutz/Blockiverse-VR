@@ -1254,7 +1254,7 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void AFrontierColumnsRestoredEmittersGetRuntimeLights()
         {
-            // ADR 0013: saved edits reapply without BlockChanged, so the column hook indexes them.
+            // ADR 007: saved edits reapply without BlockChanged, so the column hook indexes them.
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var world = new VoxelWorld(new WorldBounds(32, 32, 32), chunkSize: 16, seed: 7);
             var host = new GameObject("Frontier Glowwick Light Manager");

@@ -1771,7 +1771,7 @@ namespace Blockiverse.Tests.Networking.EditMode
         {
             var worldObject = new GameObject("Paused Station World");
             var syncObject = new GameObject("Paused Station Survival Sync");
-            // ADR 0013: a frontier station out of range is paused, not destroyed.
+            // ADR 007: a frontier station out of range is paused, not destroyed.
             var stationPosition = new BlockPosition(-5, 1, 2);
 
             try

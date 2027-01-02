@@ -35,7 +35,7 @@ namespace Blockiverse.Voxel
 
     public sealed partial class VoxelWorld
     {
-        // ADR 0013 step 1: 16³ storage chunks, each a ushort palette index per
+        // ADR 007 step 1: 16³ storage chunks, each a ushort palette index per
         // cell. A missing chunk is air and a chunk holding one block keeps no
         // cell array, so open sky and solid rock cost almost nothing. Storage
         // chunks are independent of ChunkSize, which callers use for meshing.
@@ -90,7 +90,7 @@ namespace Blockiverse.Voxel
         readonly Chunk[] chunks;
         readonly int chunksX, chunksY, chunksZ;
 
-        // ADR 0013 step 3: chunk columns beyond the generated core, keyed by chunk
+        // ADR 007 step 3: chunk columns beyond the generated core, keyed by chunk
         // column. Only loaded columns exist; everything else is outside the world.
         readonly Dictionary<long, Chunk[]> frontier = new();
         long lastKey = long.MinValue;
@@ -379,7 +379,7 @@ namespace Blockiverse.Voxel
 
         public bool HasFrontier => frontier.Count > 0;
 
-        /// <summary>ADR 0013: whether this peer runs the environment simulation in frontier columns.
+        /// <summary>ADR 007: whether this peer runs the environment simulation in frontier columns.
         /// A client does not; the host simulates them and broadcasts what changed, because peers
         /// load different columns at different times and could not stay in lockstep there.</summary>
         public bool SimulatesFrontier { get; set; } = true;
@@ -668,7 +668,7 @@ namespace Blockiverse.Voxel
             bool paired = Furniture.TryPartner(edit.Position, edit.NewBlock, out var other, out var next);
             if (!paired)
                 paired = Furniture.TryPartner(edit.Position, edit.PreviousBlock, out other, out _);
-            // ADR 0013: a bed can straddle two frontier columns, and a peer may have loaded only
+            // ADR 007: a bed can straddle two frontier columns, and a peer may have loaded only
             // the primary's. The companion then waits in the change log for its column, exactly
             // as RecordUnloadedPlayerEdit does for the reverse arrangement.
             if (paired && !Contains(other) && Bounds.WithinLimit(other))
@@ -953,7 +953,7 @@ namespace Blockiverse.Voxel
 
         /// <summary>The block a position holds as far as this world knows without loading it: the
         /// live block when loaded, otherwise its recorded edit. False for an unloaded cell nobody
-        /// edited (ADR 0013), whose block only regeneration can tell.</summary>
+        /// edited (ADR 007), whose block only regeneration can tell.</summary>
         public bool TryGetKnownBlock(BlockPosition position, out BlockId block)
         {
             if (Contains(position))

@@ -5,7 +5,7 @@ world, so it stays up when nobody is wearing a headset and people outside your L
 
 It runs the same simulation the in-headset host runs, with no local player, no renderer, and no XR.
 
-Architecture and rationale: [ADR 0007](../../architecture/decisions/0007-self-hosted-dedicated-server.md).
+Architecture and rationale: [ADR 003](../../architecture/decisions/003-self-hosted-dedicated-server.md).
 
 ## Before you start
 

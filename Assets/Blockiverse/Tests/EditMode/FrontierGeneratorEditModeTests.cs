@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // ADR 0013 step 2: the frontier generator.
+    // ADR 007 step 2: the frontier generator.
     public sealed class FrontierGeneratorEditModeTests
     {
         const int Edge = WorldConstants.ChunkSize;

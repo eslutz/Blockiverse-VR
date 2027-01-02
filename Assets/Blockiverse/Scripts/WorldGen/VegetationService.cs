@@ -443,7 +443,7 @@ namespace Blockiverse.WorldGen
 
             foreach (var kv in saplingTicks)
             {
-                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                // ADR 007: an unloaded frontier column pauses; its state waits for it.
                 if (!world.Simulates(kv.Key)) continue;
                 BlockId block = world.GetBlock(kv.Key);
                 if (block != BlockRegistry.Sapling && block != BlockRegistry.Sapling_S1 && block != BlockRegistry.Sapling_S2)
@@ -548,7 +548,7 @@ namespace Blockiverse.WorldGen
             {
                 WildRegrowthMarker marker = wildRegrowthQueue[i];
                 if (currentTick < marker.RegrowAfterTick) continue;
-                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                // ADR 007: an unloaded frontier column pauses; its state waits for it.
                 if (!world.Simulates(marker.Position)) continue;
 
                 BlockId current = world.GetBlock(marker.Position);
@@ -645,7 +645,7 @@ namespace Blockiverse.WorldGen
         // may have just lost their last supporting log.
         public void MarkLeafDecayCandidates(VoxelWorld world, BlockPosition removedLogPosition)
         {
-            // ADR 0013: the box is not clamped to the core, so a felled frontier tree marks its
+            // ADR 007: the box is not clamped to the core, so a felled frontier tree marks its
             // canopy too; SimSees keeps the search on the log's own side of the seam.
             int x0 = removedLogPosition.X - LeafDecayMaxDistance;
             int x1 = removedLogPosition.X + LeafDecayMaxDistance;
@@ -697,7 +697,7 @@ namespace Blockiverse.WorldGen
 
             foreach (BlockPosition pos in leafDecayScratch)
             {
-                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                // ADR 007: an unloaded frontier column pauses; its state waits for it.
                 if (!world.Simulates(pos))
                 {
                     if (!world.Contains(pos)) leafDecayCandidates.Add(pos);
@@ -848,7 +848,7 @@ namespace Blockiverse.WorldGen
             return true;
         }
 
-        // ADR 0013: a growing tree never writes across the seam between the core and the frontier.
+        // ADR 007: a growing tree never writes across the seam between the core and the frontier.
         // The core grows in lockstep on every peer and the frontier only on the host, which
         // broadcasts frontier changes alone, so a crossing canopy would diverge between peers.
         static void TrySetBlock(VoxelWorld world, BlockPosition origin, BlockPosition pos, BlockId block, bool trackChange)

@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // The coexistence seam (ADR 0010): while a frontend is registered,
+    // The coexistence seam (ADR 004): while a frontend is registered,
     // BlockiverseMenuController must mirror every outward push to it, answer pending-state
     // reads from it, and keep the router/action semantics identical. These tests drive the
     // controller with a recording fake — the real UiToolkitMenuHost is covered by its own

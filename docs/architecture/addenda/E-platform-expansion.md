@@ -56,4 +56,4 @@ Choose checks according to what changed. Automate rule, save, build, dependency 
 
 Keep the two-seat LAN scope, including the host. Four is the current dedicated-server support limit even when operators configure more. Use measured evidence before expanding either. The project owner reviews changes to cross-play, world authority, privacy or native avatar availability. Implementation agents own the detailed design and validation within those decisions.
 
-Follow [ADR 0007](../decisions/0007-self-hosted-dedicated-server.md) for server separation and [ADR 0010](../decisions/0010-ui-toolkit-runtime-ui.md) for UI Toolkit. Apply Addendum G when reconciling older pointing rules. Addendum C governs compatible releases for the platforms actually in use.
+Follow [ADR 003](../decisions/003-self-hosted-dedicated-server.md) for server separation and [ADR 004](../decisions/004-ui-toolkit-runtime-ui.md) for UI Toolkit. Apply Addendum G when reconciling older pointing rules. Addendum C governs compatible releases for the platforms actually in use.

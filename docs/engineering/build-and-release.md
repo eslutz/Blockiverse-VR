@@ -21,7 +21,7 @@ its application ID and signer.
 
 Release channels use SemVer-derived Android `versionName` values.
 `ProjectSettings/BlockiverseVersion.txt` is the SemVer base version source; see
-[ADR 0005](../architecture/decisions/0005-release-versioning.md).
+[ADR 001](../architecture/decisions/001-release-versioning.md).
 
 | Workflow | Trigger | Purpose | Meta credentials |
 |---|---|---|---|
@@ -34,7 +34,7 @@ Release channels use SemVer-derived Android `versionName` values.
 publish to Meta or receive Meta secrets, it needs `packages: write` permission for `ghcr.io`,
 and it must build the server exactly once — the release archive and the container image are cut
 from the same build artifact so the two can never drift. See
-[ADR 0007](../architecture/decisions/0007-self-hosted-dedicated-server.md); the compiled server is distributed under
+[ADR 003](../architecture/decisions/003-self-hosted-dedicated-server.md); the compiled server is distributed under
 the grant in [LICENSE.md](../../LICENSE.md) and [SERVER-EULA.md](../../SERVER-EULA.md).
 
 `quest-ci.yml` must not publish to Meta or receive Meta secrets. `quest-alpha.yml`

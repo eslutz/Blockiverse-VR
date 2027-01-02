@@ -74,6 +74,11 @@ Minimum internal target:
   canonical `survival_terrain` world or the largest currently shipped canonical preset and
   asserts the work is deterministic and bounded. Run it before each headset capture.
 
+Keep the performance overlay and other debug-only UI out of release builds.
+Record headset evidence using the [performance report template](performance-report-template.md).
+Use editor stress tests as a CPU proxy and collect headset captures for acceptance.
+The Quest best-practices governance test checks the CPU marker watch list.
+
 ## GPU counters from the device (`ovrgpuprofiler`)
 
 Fill-rate questions cannot be answered from the editor: the Quest GPU is a tiler and

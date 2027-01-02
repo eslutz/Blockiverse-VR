@@ -25,7 +25,7 @@ namespace Blockiverse.Gameplay
         // the O(1) answer for the forest FLOOR, which is most of the calls.
         float[] canopyTransmittance;
 
-        // ADR 0013: frontier chunk columns keep their own 16x16 profile, built when the
+        // ADR 007: frontier chunk columns keep their own 16x16 profile, built when the
         // column loads and dropped when it unloads. The core arrays above are unchanged.
         sealed class Profile
         {

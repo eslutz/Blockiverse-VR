@@ -271,7 +271,7 @@ namespace Blockiverse.Persistence
                 var position = new BlockPosition(delta.X, delta.Y, delta.Z);
                 if (!world.Contains(position))
                 {
-                    // ADR 0013: an edit in a frontier column that is not loaded waits in the change
+                    // ADR 007: an edit in a frontier column that is not loaded waits in the change
                     // log; the column applies it (and corrects the previous block) when it loads.
                     pendingFrontier ??= new List<(BlockPosition, BlockId, int)>();
                     pendingFrontier.Add((position, def.Id, delta.State));
@@ -978,7 +978,7 @@ namespace Blockiverse.Persistence
             foreach (FrozenBlock block in snapshot.Blocks.Span)
             {
                 BlockPosition delta = block.Position;
-                // Floor division: frontier edits (ADR 0013) can sit at negative coordinates.
+                // Floor division: frontier edits (ADR 007) can sit at negative coordinates.
                 int chunkX = FloorDiv(delta.X, snapshot.ChunkSize);
                 int chunkZ = FloorDiv(delta.Z, snapshot.ChunkSize);
                 int regionX = FloorDiv(chunkX, RegionSizeChunks);

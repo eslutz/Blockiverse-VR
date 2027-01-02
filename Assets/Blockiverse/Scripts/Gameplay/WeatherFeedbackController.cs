@@ -297,7 +297,7 @@ namespace Blockiverse.Gameplay
         BlockPosition HeadCell(Vector3 position) => HeadCell(worldManager.World, position);
 
         /// <summary>The cell weather is sampled at. Height is clamped to the world; X and Z are
-        /// kept when that cell is loaded, so a player out in the frontier (ADR 0013) is sampled
+        /// kept when that cell is loaded, so a player out in the frontier (ADR 007) is sampled
         /// under their own roof, not at the nearest core edge. Otherwise they clamp to the core.</summary>
         public static BlockPosition HeadCell(VoxelWorld world, Vector3 position)
         {

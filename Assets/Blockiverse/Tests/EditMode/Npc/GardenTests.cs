@@ -95,7 +95,7 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void ABedInAnUnloadedFrontierColumnIsPausedNotUprooted()
         {
-            // ADR 0013: a frontier bed whose column unloads reads as air until it returns.
+            // ADR 007: a frontier bed whose column unloads reads as air until it returns.
             var d = Get(K.BrookRibbon);
             Ready(d);
             Assert.That(sim.Tend(player, p).Accepted, Is.True);

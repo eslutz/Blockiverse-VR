@@ -129,7 +129,7 @@ namespace Blockiverse.Gameplay
         // Combined gameplay light on the 0..1 scale: max(sky, emissive), the ruleset's visibleLight.
         //
         // simulation: the caller feeds a lockstep sim (crop growth), so the probes stop at the
-        // core/frontier seam exactly as an unloaded cell would (ADR 0013). Without it a core cell
+        // core/frontier seam exactly as an unloaded cell would (ADR 007). Without it a core cell
         // beside the seam reads different light on a peer that has loaded the next column.
         public static float SampleAirLight(
             VoxelWorld world,

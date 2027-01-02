@@ -258,7 +258,7 @@ namespace Blockiverse.Gameplay
             return false;
         }
 
-        // ADR 0013: history can outlive a frontier column. Refuse to replay until every edited
+        // ADR 007: history can outlive a frontier column. Refuse to replay until every edited
         // cell is loaded again, and keep the entry so the player can try once they return.
         static bool AllLoaded(VoxelWorld world, BlockChange[] changes)
         {
@@ -304,7 +304,7 @@ namespace Blockiverse.Gameplay
             return (int)(width * height * depth);
         }
 
-        // ADR 0013: in a streamed world two loaded corners say nothing about the columns between
+        // ADR 007: in a streamed world two loaded corners say nothing about the columns between
         // them, so check one cell in every column the region crosses. Columns are 16 blocks wide.
         static bool ContainedInWorld(VoxelWorld world, BlockPosition min, BlockPosition max)
         {

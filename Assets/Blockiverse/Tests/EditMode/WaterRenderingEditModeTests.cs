@@ -597,7 +597,7 @@ namespace Blockiverse.Tests.EditMode
             // swimming under a lake and looking up showed a hole in the world.
             //
             // Both fluid materials must agree. If only the shading material un-culled, the prime
-            // would write no depth at the underside and the double-blend that ADR 0007 section 4
+            // would write no depth at the underside and the double-blend that ADR 003 section 4
             // exists to eliminate would come straight back for anyone looking up through water.
             Texture2D atlasTexture = null;
             Material sourceMaterial = null;

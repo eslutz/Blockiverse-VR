@@ -345,7 +345,7 @@ namespace Blockiverse.Survival
 
             foreach (BlockPosition pos in SnapshotKeys(trackedCrops))
             {
-                // ADR 0013: a crop in an unloaded frontier column keeps its anchor and, being a
+                // ADR 007: a crop in an unloaded frontier column keeps its anchor and, being a
                 // pure function of (seed, position, interval), catches up when the column loads.
                 if (!world.Simulates(pos)) continue;
                 BlockId current = world.GetBlock(pos);

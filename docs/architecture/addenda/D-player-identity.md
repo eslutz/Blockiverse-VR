@@ -86,4 +86,4 @@ Keep cloud sync and account linking optional. They need separate decisions on el
 - **Networking, Server, and Persistence** control membership, record recovery, and world-owned progress. A reconnect follows Addendum B and the compatibility decision in Addendum C.
 - **UI** distinguishes changing appearance, transferring a profile, and recovering progress. Follow Addendum A for Automatic, microphone denial, and Disabled on each device.
 
-This guidance builds on [player capabilities](../../game-design/player-capabilities.md) and [ADR 0007](../decisions/0007-self-hosted-dedicated-server.md). The implementation agent owns the profile format, interface, and persistence design. Cross-device claims to existing records and online identity services remain separate product decisions.
+This guidance builds on [player capabilities](../../game-design/player-capabilities.md) and [ADR 003](../decisions/003-self-hosted-dedicated-server.md). The implementation agent owns the profile format, interface, and persistence design. Cross-device claims to existing records and online identity services remain separate product decisions.

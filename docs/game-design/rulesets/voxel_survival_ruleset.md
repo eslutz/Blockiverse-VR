@@ -585,7 +585,7 @@ In Teleport, aim for a valid landing on shore.
 
 Validate the two-block lift on a physical headset, including the motion
 shading, diagonal approaches, low overhead blocks, support changes and the
-point where downward gravity resumes. See the [Quest standards](../../architecture/standards/quest-runtime.md)
+point where downward gravity resumes. See the [XRI locomotion and gravity](../../../CLAUDE.md#xri-locomotion-and-gravity)
 and [movement and settings](voxel_survival_menus.md#2-global-ui-input-rules).
 
 Falling into freshwater or brine cancels impact damage; emberflow does not (§12).

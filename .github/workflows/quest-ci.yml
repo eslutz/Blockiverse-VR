@@ -35,7 +35,7 @@ jobs:
       - name: Check release workflow conventions
         run: |
           grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ProjectSettings/BlockiverseVersion.txt
-          grep -q '0.1.0-alpha.run318.4.663f074' docs/architecture/decisions/0005-release-versioning.md
+          grep -q '0.1.0-alpha.run318.4.663f074' docs/architecture/decisions/001-release-versioning.md
           grep -q 'alpha -> beta' docs/engineering/build-and-release.md
           grep -q 'beta -> rc' docs/engineering/build-and-release.md
           grep -q 'rc -> store' docs/engineering/build-and-release.md

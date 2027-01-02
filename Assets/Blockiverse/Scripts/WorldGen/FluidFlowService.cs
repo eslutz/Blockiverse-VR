@@ -167,7 +167,7 @@ namespace Blockiverse.WorldGen
         ColumnScan spareScan;
 
         /// <summary>
-        /// ADR 0013: rebuilds flow levels and active cells for a frontier column that just loaded.
+        /// ADR 007: rebuilds flow levels and active cells for a frontier column that just loaded.
         /// Configure scans only the core and a loaded column's saved edits arrive without change
         /// events, so without this a restored stream sits frozen until something nearby is edited.
         /// </summary>
@@ -791,7 +791,7 @@ namespace Blockiverse.WorldGen
                 familyActive.Remove(cell);
         }
 
-        // ADR 0013: the seam between the core and the frontier is a wall for fluids. Every peer
+        // ADR 007: the seam between the core and the frontier is a wall for fluids. Every peer
         // simulates the core in lockstep, but each loads different frontier columns, so a core
         // cell that read frontier neighbours would decide differently per peer with no delta to
         // repair it. The host alone simulates the frontier and broadcasts only frontier changes,

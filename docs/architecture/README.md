@@ -21,17 +21,16 @@ Read the [architecture plan](architecture-plan.md) first. Decisions record ratio
 
 ## Decisions
 
-- [0001 engine platform stack](decisions/0001-engine-platform-stack.md)
-- [0002 runtime diagnostics logging](decisions/0002-runtime-diagnostics-logging.md)
-- [0005 release versioning](decisions/0005-release-versioning.md)
-- [0006 quest openxr rendering and asset policy](decisions/0006-quest-openxr-rendering-and-asset-policy.md)
-- [0007 self hosted dedicated server](decisions/0007-self-hosted-dedicated-server.md)
-- [0010 ui toolkit runtime ui](decisions/0010-ui-toolkit-runtime-ui.md)
-- [0011 unity localization adoption](decisions/0011-unity-localization-adoption.md)
-- [0012 user supplied texture packs](decisions/0012-user-supplied-texture-packs.md)
-- [0013 streamed worlds](decisions/0013-streamed-worlds.md)
-- [0014 world publication](decisions/0014-world-publication.md)
+- [001 Release versioning](decisions/001-release-versioning.md)
+- [002 Quest rendering and asset ownership](decisions/002-quest-openxr-rendering-and-asset-policy.md)
+- [003 Self-hosted dedicated server](decisions/003-self-hosted-dedicated-server.md)
+- [004 UI Toolkit runtime UI](decisions/004-ui-toolkit-runtime-ui.md)
+- [005 Unity Localization](decisions/005-unity-localization-adoption.md)
+- [006 User-supplied texture packs](decisions/006-user-supplied-texture-packs.md)
+- [007 Streamed worlds](decisions/007-streamed-worlds.md)
+- [008 Coherent world publication](decisions/008-world-publication.md)
 
 ## Standards
 
-- [quest runtime](standards/quest-runtime.md)
+- [Quest runtime engineering](../../CLAUDE.md#quest-runtime-engineering)
+- [Quest performance validation](../validation/performance.md)

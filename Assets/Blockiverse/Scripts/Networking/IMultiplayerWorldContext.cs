@@ -105,7 +105,7 @@ namespace Blockiverse.Networking
         void RestoreWeatherSyncState(WeatherSyncState sync, bool preserveForNextWorldInitialization = false);
         WeatherSyncState GetWeatherSyncState();
         IVoxelWorldRenderer Renderer { get; }
-        /// <summary>Loads streamed frontier columns around a landing point now (ADR 0013), so a
+        /// <summary>Loads streamed frontier columns around a landing point now (ADR 007), so a
         /// save resumed out in the frontier has ground before the spawn bake.</summary>
         void LoadFrontierAround(BlockPosition landing);
         ContainerInventoryStore GetOrCreateContainerStore();
