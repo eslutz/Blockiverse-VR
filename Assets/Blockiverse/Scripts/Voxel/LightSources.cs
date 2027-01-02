@@ -77,7 +77,7 @@ namespace Blockiverse.Voxel
             // An empty hook occupies an air cell. Check the unseen half of beds
             // and doors here so the placement preview and host reject the same edit.
             if (!ValidPostCell(world, registry, p, next, nextState)) return false;
-            return !Furniture.TryPartner(p, next, out var partner, out var other) ||
+            return !Furniture.TryPartner(p, next, out var partner, out var other, nextState) ||
                 world.Contains(partner) && ValidPostCell(world, registry, partner, other, BlockState.Default);
         }
 

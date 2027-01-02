@@ -269,29 +269,37 @@ namespace Blockiverse.Gameplay
 
         static bool PreservesPairs(VoxelWorld world, IReadOnlyList<BlockChange> changes, bool undo)
         {
-            Dictionary<BlockPosition, BlockId> pieces = null;
+            Dictionary<BlockPosition, (BlockId block, int state)> pieces = null;
             for (int i = 0; i < changes.Count; i++)
             {
                 var edit = changes[i];
                 var next = undo ? edit.PreviousBlock : edit.NewBlock;
-                if (Furniture.TryPartner(edit.Position, next, out _, out _) ||
-                    Furniture.TryPartner(edit.Position, world.GetBlock(edit.Position), out _, out _))
-                    (pieces ??= new())[edit.Position] = next;
+                int state = undo ? edit.PreviousState : edit.NewState;
+                if (Furniture.TryPartner(edit.Position, next, out _, out _, state) ||
+                    Furniture.TryPartner(edit.Position, world.GetBlock(edit.Position), out _, out _, world.GetBlockState(edit.Position)))
+                    (pieces ??= new())[edit.Position] = (next, state);
             }
             if (pieces == null) return true;
             foreach (var edit in pieces)
             {
                 var pos = edit.Key;
                 BlockId previous = world.GetBlock(pos);
-                if (previous == edit.Value) continue;
-                if (Furniture.TryPartner(pos, previous, out var oldCell, out var oldHalf) &&
-                    world.Contains(oldCell) && After(oldCell) == oldHalf) return false;
-                if (Furniture.TryPartner(pos, edit.Value, out var cell, out var half) &&
-                    (!world.Contains(cell) || After(cell) != half)) return false;
+                int previousState = world.GetBlockState(pos);
+                var (next, state) = edit.Value;
+                if (previous == next && previousState == state) continue;
+                if (Furniture.TryPartner(pos, previous, out var oldCell, out var oldHalf, previousState) &&
+                    (!Furniture.TryPartner(pos, next, out var newCell, out _, state) || oldCell != newCell) &&
+                    world.Contains(oldCell) && Matches(oldCell, oldHalf, previousState)) return false;
+                if (Furniture.TryPartner(pos, next, out var cell, out var half, state) &&
+                    (!world.Contains(cell) || !Matches(cell, half, state))) return false;
             }
             return true;
 
-            BlockId After(BlockPosition p) => pieces.TryGetValue(p, out var next) ? next : world.GetBlock(p);
+            bool Matches(BlockPosition p, BlockId expected, int state)
+            {
+                var candidate = pieces.TryGetValue(p, out var next) ? next : (world.GetBlock(p), world.GetBlockState(p));
+                return candidate.Item1 == expected && (!Furniture.IsBed(expected) || candidate.Item2 == state);
+            }
         }
 
         static int ComputeVolume(BlockPosition min, BlockPosition max)

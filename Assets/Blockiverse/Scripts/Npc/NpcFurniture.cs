@@ -68,9 +68,8 @@ namespace Blockiverse.Npc
             if (!world.Contains(p) || !Vacant(p)) return false;
             var b = world.GetBlock(p);
             if (!sleep) return Furniture.IsSeat(b) && Vacant(Offset(p, 0, 1, 0));
-            var end = Furniture.SleepFoot(p, b);
             return b == B.Bedroll ? Furniture.BedrollLegsClear(world, p) :
-                b == B.WoodenBed && Vacant(end) && world.GetBlock(end) == B.WoodenBedFoot;
+                Furniture.TryUsableWoodenBed(world, p, out _);
 
             bool Vacant(BlockPosition cell)
             {
@@ -92,7 +91,7 @@ namespace Blockiverse.Npc
             if (!world.Contains(head)) return false;
             var id = world.GetBlock(head);
             if (id != B.Bedroll && id != B.WoodenBed) return false;
-            foot = Furniture.SleepFoot(head, id);
+            foot = Furniture.SleepFoot(head, id, world.GetBlockState(head));
             return true;
         }
 
@@ -134,7 +133,7 @@ namespace Blockiverse.Npc
         }
 
         bool Available(BlockPosition p, bool bed) => PlayerUsing?.Invoke(p) != true &&
-            RestPlace.Usable(world, p, bed) && (!bed || !ReservedInnBed(p));
+            RestPlace.Usable(world, p, bed) && (!bed || !sites.PilotGuestBed(p) && !ReservedInnBed(p));
 
         // Choose a free side, then physically walk there. Never claim a seat
         // across a wall. Every route step is checked against the live world.
@@ -169,7 +168,7 @@ namespace Blockiverse.Npc
                 if (p == a.failedPlace && now < a.retryPlace || !Available(p, rest) || ResidentUsing(p)) continue;
                 if (rest)
                 {
-                    var foot = Furniture.SleepFoot(p, world.GetBlock(p));
+                    var foot = Furniture.SleepFoot(p, world.GetBlock(p), world.GetBlockState(p));
                     if (reservedBodies.Contains(foot) || foot != a.Feet && occupied.Contains(foot)) continue;
                 }
                 for (int i = 1; i <= 4; i++)
@@ -195,7 +194,7 @@ namespace Blockiverse.Npc
             }
 
             a.action = rest ? NpcAction.Sleep : NpcAction.Sit;
-            if (rest) occupied.Add(Furniture.SleepFoot(choice, world.GetBlock(choice)));
+            if (rest) occupied.Add(Furniture.SleepFoot(choice, world.GetBlock(choice), world.GetBlockState(choice)));
             a.facing = (byte)Facing(choice, approach);
             int surface = 0;
             int nearest = int.MaxValue;

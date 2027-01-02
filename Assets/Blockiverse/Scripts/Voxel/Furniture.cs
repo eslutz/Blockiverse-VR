@@ -12,17 +12,32 @@ namespace Blockiverse.Voxel
 
         // Bedrolls face the opposite direction to the two-block wooden bed.
         // Use the same footprint for clearance, lighting and occupancy.
-        public static BlockPosition SleepFoot(BlockPosition head, BlockId id) =>
-            head + new BlockPosition(0, 0, id == B.Bedroll ? -1 : 1);
+        public static BlockPosition SleepFoot(BlockPosition head, BlockId id, int state = BlockState.Default)
+        {
+            var axis = BlockState.StairDirection(state);
+            return id == B.Bedroll ? head + new BlockPosition(-axis.X, 0, -axis.Z) : head + axis;
+        }
 
         // A rolled mat occupies one block, but a sleeper extends past its
         // short edge opposite the pillow. Edits can obstruct either cell.
         public static bool BedrollLegsClear(VoxelWorld world, BlockPosition mat)
         {
-            var leg = SleepFoot(mat, B.Bedroll);
+            var leg = SleepFoot(mat, B.Bedroll, world.GetBlockState(mat));
             var above = leg + new BlockPosition(0, 1, 0);
             return world.Contains(leg) && world.Contains(above) &&
                 world.GetBlock(leg) == B.Air && world.GetBlock(above) == B.Air;
+        }
+
+        public static bool TryUsableWoodenBed(VoxelWorld world, BlockPosition head, out BlockPosition foot)
+        {
+            foot = default;
+            if (!world.Contains(head) || world.GetBlock(head) != B.WoodenBed) return false;
+            var up = new BlockPosition(0, 1, 0);
+            int state = world.GetBlockState(head);
+            foot = SleepFoot(head, B.WoodenBed, state);
+            return world.Contains(head + up) && world.Contains(foot + up) &&
+                world.GetBlock(foot) == B.WoodenBedFoot && world.GetBlockState(foot) == state &&
+                world.GetBlock(head + up) == B.Air && world.GetBlock(foot + up) == B.Air;
         }
 
         public static bool IsSurface(BlockId id) => id == B.Table || id == B.Shelf;
@@ -108,16 +123,18 @@ namespace Blockiverse.Voxel
             return id == B.DoorleafOpen ? B.Doorleaf : id;
         }
 
-        public static BlockPosition Anchor(BlockPosition position, BlockId id) =>
-            id == B.WoodenBedFoot ? position + new BlockPosition(0, 0, -1) :
-            IsUpper(id) ? position + new BlockPosition(0, -1, 0) : position;
+        public static BlockPosition Anchor(BlockPosition position, BlockId id, int state = BlockState.Default) =>
+            (id == B.WoodenBedFoot || IsUpper(id)) && TryPartner(position, id, out var anchor, out _, state)
+                ? anchor : position;
 
-        public static bool TryPartner(BlockPosition cell, BlockId id, out BlockPosition partner, out BlockId block)
+        public static bool TryPartner(BlockPosition cell, BlockId id, out BlockPosition partner, out BlockId block,
+            int state = BlockState.Default)
         {
             if (id == B.WoodenBed || id == B.WoodenBedFoot)
             {
                 bool head = id == B.WoodenBed;
-                partner = cell + new BlockPosition(0, 0, head ? 1 : -1);
+                var axis = BlockState.StairDirection(state);
+                partner = head ? cell + axis : cell + new BlockPosition(-axis.X, 0, -axis.Z);
                 block = head ? B.WoodenBedFoot : B.WoodenBed;
                 return true;
             }
@@ -136,14 +153,15 @@ namespace Blockiverse.Voxel
 
         internal static bool ValidFootprint(VoxelWorld world, BlockChange edit)
         {
-            bool oldPair = TryPartner(edit.Position, edit.PreviousBlock, out var oldCell, out var before);
-            bool newPair = TryPartner(edit.Position, edit.NewBlock, out var newCell, out _);
+            bool oldPair = TryPartner(edit.Position, edit.PreviousBlock, out var oldCell, out var before, edit.PreviousState);
+            bool newPair = TryPartner(edit.Position, edit.NewBlock, out var newCell, out _, edit.NewState);
             if (!oldPair && !newPair) return true;
             if (oldPair && newPair && oldCell != newCell) return false;
             var cell = newPair ? newCell : oldCell;
             // Never displace another block in the unseen second cell. A single inventory
             // slot and one undo record represent the whole placement.
-            return world.Contains(cell) && world.GetBlock(cell) == before;
+            return world.Contains(cell) && world.GetBlock(cell) == before &&
+                (!oldPair || !IsBed(before) || world.GetBlockState(cell) == edit.PreviousState);
         }
     }
 }

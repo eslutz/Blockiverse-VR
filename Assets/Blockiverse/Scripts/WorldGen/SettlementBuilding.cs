@@ -103,7 +103,8 @@ namespace Blockiverse.WorldGen
             NetLoft, PondHouse, ReedCottage
         };
 
-        public static readonly SettlementFurnishings.Post GuestBed = Inn.Post('G');
+        public static readonly SettlementFurnishings.Post GuestBed =
+            Inn.Post('G').WithMarker(SettlementTemplatePilot.Inn, "bed.guest.owen", B.WoodenBed);
 
         SettlementBuilding(string site, int x, int z, Structure kind, BlockId wall, BlockId original, params string[][] plans)
         {

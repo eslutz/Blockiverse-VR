@@ -123,11 +123,12 @@ namespace Blockiverse.UI
             return actions;
         }
 
-        // Death respawn options; the bedroll option is offered only when a bedroll spawn is set.
-        public static IReadOnlyList<MenuAction> Death(bool hasBedrollSpawn)
+        public static IReadOnlyList<MenuAction> Death(bool hasBedrollSpawn, bool hasInnGuestSpawn = false)
         {
             var actions = new List<MenuAction>(3);
-            if (hasBedrollSpawn)
+            if (hasInnGuestSpawn)
+                actions.Add(new MenuAction(DeathRespawnBedroll, "Respawn at Inn"));
+            else if (hasBedrollSpawn)
                 actions.Add(Localized(DeathRespawnBedroll, BlockiverseLocalization.Keys.DeathRespawnBedroll, "Respawn at Bedroll"));
             actions.Add(Localized(DeathRespawnWorldSpawn, BlockiverseLocalization.Keys.DeathRespawnWorldSpawn, "Respawn at World Spawn"));
             actions.Add(Localized(DeathReturnToTitle, BlockiverseLocalization.Keys.DeathReturnToTitle, "Return to Title"));

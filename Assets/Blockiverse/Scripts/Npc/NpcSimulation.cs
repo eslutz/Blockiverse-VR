@@ -551,7 +551,7 @@ namespace Blockiverse.Npc
 
             foreach (var town in sites.Towns)
                 if (town.Id != WorldSites.Shelter)
-                    Add(NpcKind.Lamptender, Offset(WorldSites.KeeperPost(town), 1, -2, 0));
+                    Add(NpcKind.Lamptender, Offset(sites.KeeperPostFor(town), 1, -2, 0));
 
             Add(NpcKind.Tuftback, Offset(village, -5, 0, 0), pasture: true);
             Add(NpcKind.Tuftback, Offset(village, -7, 0, 0), pasture: true);

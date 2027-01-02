@@ -833,7 +833,7 @@ namespace Blockiverse.UI
                         text += "\nPlace a light below each gold diamond.";
                         for (int i = 0; i < NpcSimulation.LightPathCount; i++)
                         {
-                            var marker = NpcQuestMarkers.Marker(center, quest, i);
+                            var marker = NpcQuestMarkers.Marker(world.Sites, center, quest, i);
                             text += "\nLight " + (i + 1) + "  ·  " + (NpcQuestMarkers.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1) ? "Lit" :
                                 Direction(marker));
                         }

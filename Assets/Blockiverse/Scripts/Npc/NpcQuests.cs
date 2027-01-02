@@ -41,7 +41,7 @@ namespace Blockiverse.Npc
             int radius = quest == NpcQuest.Windows ? 0 : 1;
             for (int i = 0; i < LightPathCount; i++)
             {
-                var at = Marker(center, quest, i);
+                var at = NpcQuestMarkers.Marker(sites, center, quest, i);
                 if (!MarkerLit(world, at, radius)) return false;
             }
             return true;
@@ -245,13 +245,22 @@ namespace Blockiverse.Npc
             if (a.kind == NpcKind.Owen && request == NpcRequest.RestAtInn)
             {
                 if (!p.Done(NpcQuest.Windows)) return NpcResult.No("Help me light the inn first.");
-                if (!sites.TryInnBed(out var bed) || !WorldSites.UsableBed(world, bed))
-                    return NpcResult.No("Check the bed by the back window. It needs a bedroll and room to stand.");
+                if (!sites.TryInnBed(out var bed))
+                    return NpcResult.No(NpcLines.Unavailable(a.kind), detail: "There’s no room ready at the inn.");
+                bool upstairs = sites.PilotGuestBed(bed);
+                if (!sites.TryInnSpawn(world, out _))
+                    return upstairs
+                        ? NpcResult.No(NpcLines.Unavailable(a.kind),
+                            detail: "The upstairs guest bed needs both halves and room to stand beside it.")
+                        : NpcResult.No("Check the bed by the back window. It needs a bedroll and room to stand.");
                 if (ReservedInnBed(bed, p.key) || ResidentUsing(bed) || PlayerUsing?.Invoke(bed) == true)
                     return NpcResult.No(NpcLines.Unavailable(a.kind), detail: "The room is taken. Try again when the bed is free.");
                 p.stayingAtInn = true;
-                return NpcResult.Yes("The room by the back window is yours. I’ll keep the lamp on.",
-                    detail: "Respawn at Bedroll now favors the inn. Check out with Owen to change back.");
+                return upstairs
+                    ? NpcResult.Yes(NpcLines.Musing(a.kind),
+                        detail: "The upstairs guest room is yours. Respawn at Inn brings you back there while you’re checked in.")
+                    : NpcResult.Yes("The room by the back window is yours. I’ll keep the lamp on.",
+                        detail: "Respawn at Bedroll now favors the inn. Check out with Owen to change back.");
             }
             if (request == NpcRequest.Trade)
             {

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Blockiverse.Core;
+using Blockiverse.Npc;
 using Blockiverse.Persistence;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
@@ -10,6 +12,7 @@ namespace Blockiverse.Networking
     {
         public const int BuilderWorldHeight = 64;
         public const int FlatBuilderGroundHeight = 8;
+        public const string StructurePilotEnvironment = "BLOCKIVERSE_STRUCTURE_PILOT";
         // Survival worlds always generate at the canonical full height; derived from
         // WorldConstants.WorldMaxY because WorldConstants has no height constant of its own.
         public const int SurvivalWorldHeight = WorldConstants.WorldMaxY + 1;
@@ -29,6 +32,20 @@ namespace Blockiverse.Networking
             int seed = FoldSeed(menuSeed);
             (int width, int depth) = SizeFor(worldSize);
             return GenerateNewWorld(worldPreset, seed, width, depth, options);
+        }
+
+        public static GeneratedCreativeWorld GenerateStructurePilot(ulong menuSeed, string worldSize,
+            WorldCreationOptions options, IReadOnlyList<StructureTemplate> catalog)
+        {
+            var registry = BlockRegistry.Default;
+            var (width, depth) = SizeFor(worldSize);
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(width, SurvivalWorldHeight, depth,
+                WorldConstants.ChunkSize, FoldSeed(menuSeed), options: options);
+            var terrain = new SurvivalTerrainPreset(registry, settings);
+            var world = terrain.GenerateStructurePilot(catalog);
+            StructurePilotAccess.Validate(world, registry, terrain.Sites);
+            return new GeneratedCreativeWorld(registry, settings, world, CreativeWorldGenerationPreset.SurvivalStructurePilot,
+                terrain.ContainerLoot, terrain.Sites);
         }
 
         public static GeneratedCreativeWorld GenerateNewWorld(

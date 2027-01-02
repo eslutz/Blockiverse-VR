@@ -236,7 +236,7 @@ namespace Blockiverse.Gameplay
                 !RestPlace.Usable(world.World, actor.InteractionCell, true))
                 return world.PresentationLight(actor.Feet);
             var head = actor.InteractionCell;
-            var foot = Furniture.SleepFoot(head, world.World.GetBlock(head));
+            var foot = Furniture.SleepFoot(head, world.World.GetBlock(head), world.World.GetBlockState(head));
             var light = world.PresentationLight(head);
             Include(head + new BlockPosition(0, 1, 0));
             Include(foot);

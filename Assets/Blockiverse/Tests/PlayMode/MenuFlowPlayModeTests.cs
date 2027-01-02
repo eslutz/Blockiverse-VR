@@ -261,6 +261,39 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator StructurePilotEntersTheLiveBootWorldFromNewSurvival()
+        {
+            const string key = WorldSaveGeneration.StructurePilotEnvironment;
+            string previous = Environment.GetEnvironmentVariable(key);
+            try
+            {
+                Environment.SetEnvironmentVariable(key, "1");
+                InvokeHandleAction(MenuActions.TitleNewWorld);
+                yield return null;
+                var config = menu.PendingNewWorldConfig;
+                config.SetName("Structure Pilot PlayMode");
+                config.SetSeed("6401");
+                InvokeHandleAction(MenuActions.NewWorldCreate);
+
+                float deadline = Time.realtimeSinceStartup + 45f;
+                while (!menu.IsActiveScreen(MenuActions.GameplayHudScreen) && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+
+                Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
+                Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
+                Assert.That(session.IsStructurePilot, Is.True);
+                Assert.That(session.CurrentSavePath, Is.Null);
+                var manager = UnityEngine.Object.FindAnyObjectByType<Blockiverse.Gameplay.CreativeWorldManager>();
+                Assert.That(manager.Sites.Templates.Count, Is.EqualTo(4));
+                Assert.That(manager.Sites.TryInnBed(out var guest) && manager.Sites.PilotGuestBed(guest), Is.True);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(key, previous);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Flow_Pause_Settings_Return()
         {
             // Start a world first

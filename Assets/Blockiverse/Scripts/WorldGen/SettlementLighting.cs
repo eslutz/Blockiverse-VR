@@ -21,6 +21,10 @@ namespace Blockiverse.WorldGen
             _ => town.Feet + new BlockPosition(-2, 2, -2)
         };
 
+        public BlockPosition KeeperPostFor(Site town) =>
+            town.Id == Shelter && SettlementFurnishings.CampLamp.Locate(this, out var lamp)
+                ? lamp : KeeperPost(town);
+
         // One source of truth for both placement exclusion and quest markers.
         public static BlockPosition LightMarker(BlockPosition center, string siteId, int index) => center + (siteId switch
         {
@@ -30,6 +34,18 @@ namespace Blockiverse.WorldGen
             Kiln => new BlockPosition(-4 + index * 4, 0, 4),
             _ => new BlockPosition(-4 + index * 4, 0, -3)
         });
+
+        public BlockPosition LightMarkerFor(BlockPosition center, string siteId, int index)
+        {
+            string template = siteId == Shelter ? SettlementTemplatePilot.Lodge :
+                siteId == Inn ? SettlementTemplatePilot.Inn : null;
+            if (template != null && index is >= 0 and < 3 && TryTemplate(template, out var placement))
+            {
+                string prefix = siteId == Inn ? "quest.window.0" : "quest.light.0";
+                if (placement.TryMarker(prefix + (index + 1), out var marker)) return marker.Position;
+            }
+            return LightMarker(center, siteId, index);
+        }
 
         static int DistanceXZ(BlockPosition a, BlockPosition b) =>
             (a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z);
@@ -93,18 +109,19 @@ namespace Blockiverse.WorldGen
                 group.Add((at, light));
             }
             var reserved = new HashSet<(int, int)>();
+            ReserveTemplateColumns(reserved);
             var shade = ShadedBeds.Collect(this, world, reserved);
             foreach (var id in new[] { Shelter, Inn, Dock, Village, Kiln })
                 if (TryFind(id, out var center))
                     for (int i = 0; i < 3; i++)
                     {
-                        var m = LightMarker(center, id, i);
+                        var m = LightMarkerFor(center, id, i);
                         reserved.Add((m.X, m.Z));
                     }
 
             foreach (var site in Towns)
             {
-                var p = KeeperPost(site);
+                var p = KeeperPostFor(site);
                 // The four compact civic frames fit on the old reserved foundation.
                 // The camp uses a wall arch, keeping its entrance clear.
                 if (site.Id != Shelter)
@@ -231,7 +248,8 @@ namespace Blockiverse.WorldGen
                 {
                     if (Math.Max(Math.Abs(x), Math.Abs(z)) != radius) continue;
                     var at = p + new BlockPosition(x, 2, z);
-                    if (CrowdsRestPlace(at) || overhead.TryGetValue((at.X, at.Z), out int minimum) && at.Y < minimum) continue;
+                    if (TemplateReserves(at.X, at.Z) || CrowdsRestPlace(at) ||
+                        overhead.TryGetValue((at.X, at.Z), out int minimum) && at.Y < minimum) continue;
                     if (!world.Contains(at) || world.GetBlock(at) != B.Air || ServiceTown(at) == null ||
                         !Reaches(p, at, LightSources.Lantern) || !PreservesShade(at, LightSources.Lantern)) continue;
                     if (!Anchor(at + new BlockPosition(0, 1, 0)) && !Anchor(at + new BlockPosition(1, 0, 0)) &&

@@ -348,9 +348,9 @@ namespace Blockiverse.Gameplay
 
         // Two dyed variants share the selected pack's original bedding weave.
         internal const int BeddingTile = 0x4C, FirstDyedTile = 0x64;
-        public static Rect BedFabric(int seed, BlockPosition cell, BlockId half)
+        public static Rect BedFabric(int seed, BlockPosition cell, BlockId half, int state = BlockState.Default)
         {
-            var p = Furniture.Anchor(cell, half);
+            var p = Furniture.Anchor(cell, half, state);
             int style = (int)(DeterministicHash.Hash(seed, p.X, p.Y, p.Z, 0x426564) % 3);
             return BuildTileRect(style == 0 ? BeddingTile : FirstDyedTile + style - 1);
         }

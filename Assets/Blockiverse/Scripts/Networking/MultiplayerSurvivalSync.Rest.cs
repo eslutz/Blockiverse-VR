@@ -330,7 +330,7 @@ namespace Blockiverse.Networking
             var block = world.GetBlock(p);
             bool bed = Furniture.IsBed(block);
             if (!bed && !Furniture.IsSeat(block)) return RestOutcome.Obstructed;
-            var place = Furniture.Anchor(p, block);
+            var place = Furniture.Anchor(p, block, world.GetBlockState(p));
             if (PlayerUsing(place) || population?.ResidentUsing(place) == true ||
                 bed && population?.ReservedInnBed(place, PopulationKey(id)) == true)
                 return RestOutcome.Occupied;

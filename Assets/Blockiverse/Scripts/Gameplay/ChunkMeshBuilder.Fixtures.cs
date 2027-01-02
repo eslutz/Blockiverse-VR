@@ -78,7 +78,8 @@ namespace Blockiverse.Gameplay
                 if (id == BlockRegistry.StorageCrate)
                     for (int face = 0; face < 6; ++face) fixture.DrawCrateFace(face, preview: true);
                 else fixture.Draw(id, 0f, support, grove: grove);
-                if (Furniture.TryPartner(default, id, out var offset, out var partner))
+                if (Furniture.TryPartner(default, id, out var offset, out var partner,
+                    BlockState.StairFacing(support.X, support.Z, 0)))
                     new FixtureMesh(vertices, triangles, uvs, colors, offset, 1f, 0f).Draw(partner, 0f, support);
                 for (int i = 0; i < vertices.Count; i++)
                     vertices[i] -= Vector3.one * .5f;
@@ -183,12 +184,15 @@ namespace Blockiverse.Gameplay
                     return (positions.Count - first) / 4;
                 }
                 if (BlockState.IsStair(id)) return DrawStairs(id, support, world);
-                if (support != default && !Furniture.IsWoodwork(id)) Mount(id, support, dark);
+                if (support != default && !Furniture.IsWoodwork(id) && !Furniture.IsBed(id)) Mount(id, support, dark);
                 if (Furniture.IsDoor(id)) DrawPanel(id, support);
                 else if (SurfaceFind(id)) DrawFind(id);
                 else if (FurnitureGeometry.HasParts(id))
                 {
-                    foreach (var box in FurnitureGeometry.Parts(id, support))
+                    // Rotate the finished bed so the rounded pillow and fabric UVs
+                    // follow the same axis as the collision parts.
+                    bool bed = Furniture.IsBed(id);
+                    foreach (var box in FurnitureGeometry.Parts(id, bed ? default : support))
                     {
                         if (id == BlockRegistry.WoodenBed && box.Tile == BlockRegistry.PaleSand)
                             Pillow(box);
@@ -196,6 +200,13 @@ namespace Blockiverse.Gameplay
                             Mattress(id, box, world);
                         else Box(box.Tile, box.X, box.Y, box.Z, box.Width, box.Height, box.Depth, box.Emission);
                     }
+                    if (bed && support != default && support.Z != 1)
+                        for (int i = first; i < positions.Count; i++)
+                        {
+                            var p = positions[i] - origin - new Vector3(.5f, 0, .5f);
+                            positions[i] = origin + new Vector3(.5f + p.x * support.Z + p.z * support.X,
+                                p.y, .5f + p.z * support.Z - p.x * support.X);
+                        }
                 }
                 else if (id == BlockRegistry.Campfire)
                 {
@@ -848,7 +859,7 @@ namespace Blockiverse.Gameplay
             {
                 var cell = new BlockPosition((int)origin.x, (int)origin.y, (int)origin.z);
                 var uv = world == null ? BlockVisualAtlas.GetTileRect(part.Tile)
-                    : BlockVisualAtlas.BedFabric(world.Seed, cell, id);
+                    : BlockVisualAtlas.BedFabric(world.Seed, cell, id, world.GetBlockState(cell));
                 var offset = new Vector3(part.X, part.Y, part.Z);
                 var size = new Vector3(part.Width, part.Height, part.Depth);
                 for (int side = 0; side < 6; side++)

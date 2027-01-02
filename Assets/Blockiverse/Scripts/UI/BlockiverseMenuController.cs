@@ -553,7 +553,9 @@ namespace Blockiverse.UI
         void OnPlayerDeath()
         {
             string deathTitle = BlockiverseLocalization.Text(BlockiverseLocalization.Keys.TitleDeath);
-            IReadOnlyList<MenuAction> actions = MenuActions.Death(vitalsRuntime != null && vitalsRuntime.HasBedrollSpawn);
+            bool hasInnGuestSpawn = vitalsRuntime != null && vitalsRuntime.HasInnGuestSpawn;
+            IReadOnlyList<MenuAction> actions = MenuActions.Death(
+                !hasInnGuestSpawn && vitalsRuntime != null && vitalsRuntime.HasBedrollSpawn, hasInnGuestSpawn);
             frontend?.SetActionMenu(MenuActions.DeathScreen, deathTitle, actions);
 
             router.ClearToRoot(new ScreenRoute(MenuActions.DeathScreen, pauseGame: true));
@@ -603,6 +605,11 @@ namespace Blockiverse.UI
                 }
                 if (networkSession.TryGetComponent(out MultiplayerWorldPersistence persistence))
                     menuSave = persistence.RequestMenuSave();
+            }
+            else if (sessionController != null && sessionController.IsStructurePilot)
+            {
+                SetPauseStatus("Structure pilot · Local preview");
+                return;
             }
             else if (sessionController != null && sessionController.HasActiveSession)
                 menuSave = sessionController.RequestMenuSave();
@@ -1050,7 +1057,7 @@ namespace Blockiverse.UI
                 return;
             }
 
-            if (sessionController != null && sessionController.HasActiveSession &&
+            if (sessionController != null && sessionController.HasActiveSession && !sessionController.IsStructurePilot &&
                 !sessionController.SaveCurrentWorld(respawnDeadPlayer: action == MenuActions.DeathReturnToTitle))
             {
                 ReportExitFailure(action);

@@ -620,6 +620,8 @@ namespace Blockiverse.Persistence
 
             if (world == null)
                 throw new ArgumentNullException(nameof(world));
+            if (world.TerrainRevision == TerrainRevision.StructurePilot)
+                throw new InvalidOperationException("Structure pilot worlds are local previews.");
             if (inventory == null)
                 throw new ArgumentNullException(nameof(inventory));
             if (string.IsNullOrWhiteSpace(path))

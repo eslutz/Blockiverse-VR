@@ -39,7 +39,7 @@ namespace Blockiverse.Gameplay
                 (!BlockState.IsStair(next) || change.PreviousState == change.NewState)) return false;
             if (next == BlockRegistry.Air || BlockRegistry.Default.Get(next).IsPassable) return false;
             return IsOccupied(change.Position, next, change.NewState) ||
-                Furniture.TryPartner(change.Position, next, out var partner, out _) && Occupied?.Invoke(partner) == true;
+                Furniture.TryPartner(change.Position, next, out var partner, out _, change.NewState) && Occupied?.Invoke(partner) == true;
         }
 
         public void Clear()

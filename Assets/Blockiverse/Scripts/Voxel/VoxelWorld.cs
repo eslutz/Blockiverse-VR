@@ -30,7 +30,8 @@ namespace Blockiverse.Voxel
     {
         Original = 0,
         SpacedVegetation = 1,
-        GradedSettlements = 2
+        GradedSettlements = 2,
+        StructurePilot = 3
     }
 
     public sealed partial class VoxelWorld
@@ -223,7 +224,8 @@ namespace Blockiverse.Voxel
             if (chunkSize <= 0)
                 throw new ArgumentOutOfRangeException(nameof(chunkSize));
 
-            if (terrainRevision is not (TerrainRevision.Original or TerrainRevision.SpacedVegetation or TerrainRevision.GradedSettlements))
+            if (terrainRevision is not (TerrainRevision.Original or TerrainRevision.SpacedVegetation or
+                TerrainRevision.GradedSettlements or TerrainRevision.StructurePilot))
                 throw new ArgumentOutOfRangeException(nameof(terrainRevision));
 
             TerrainRevision = terrainRevision;
@@ -532,7 +534,7 @@ namespace Blockiverse.Voxel
 
         /// <summary>Records an edit for a frontier position whose column is not loaded (a saved or
         /// replicated edit). It is applied when the column loads.</summary>
-        public void RecordUnloadedChange(BlockPosition position, BlockId block)
+        public void RecordUnloadedChange(BlockPosition position, BlockId block, int state = BlockState.Default)
         {
             if (Contains(position) || !Bounds.WithinLimit(position))
                 throw new ArgumentOutOfRangeException(nameof(position), "Only for unloaded frontier positions.");
@@ -542,7 +544,7 @@ namespace Blockiverse.Voxel
                 changedBlocks[position] = new BlockChange(position, existing.PreviousBlock, block);
             else
                 StoreChange(new BlockChange(position, UnknownBlock, block));
-            SetBlockState(position, BlockState.Default);
+            SetBlockState(position, state);
         }
 
         /// <summary>
@@ -553,15 +555,24 @@ namespace Blockiverse.Voxel
         /// </summary>
         public void RecordUnloadedPlayerEdit(BlockChange edit)
         {
-            bool paired = Furniture.TryPartner(edit.Position, edit.NewBlock, out var other, out var next);
-            if (!paired)
-                paired = Furniture.TryPartner(edit.Position, edit.PreviousBlock, out other, out _);
-            RecordUnloadedChange(edit.Position, edit.NewBlock);
+            bool paired = TryCompanion(edit, out var other, out var next, out int state);
+            RecordUnloadedChange(edit.Position, edit.NewBlock, edit.NewState);
             if (!paired || !Bounds.WithinLimit(other)) return;
             if (!Contains(other))
-                RecordUnloadedChange(other, next);
-            else if (WriteCell(other, next, true, out var companion))
+                RecordUnloadedChange(other, next, state);
+            else if (WriteCell(other, next, true, out var companion, state))
                 BlockChanged?.Invoke(companion);
+        }
+
+        static bool TryCompanion(BlockChange edit, out BlockPosition cell, out BlockId block, out int state)
+        {
+            state = BlockState.Default;
+            if (Furniture.TryPartner(edit.Position, edit.NewBlock, out cell, out block, edit.NewState))
+            {
+                if (Furniture.IsBed(block)) state = edit.NewState;
+                return true;
+            }
+            return Furniture.TryPartner(edit.Position, edit.PreviousBlock, out cell, out _, edit.PreviousState);
         }
 
         /// <summary>
@@ -665,16 +676,14 @@ namespace Blockiverse.Voxel
         // Do not use this for snapshot loading or world generation (already per cell).
         public void ApplyPlayerEdit(BlockChange edit, bool trackChange)
         {
-            bool paired = Furniture.TryPartner(edit.Position, edit.NewBlock, out var other, out var next);
-            if (!paired)
-                paired = Furniture.TryPartner(edit.Position, edit.PreviousBlock, out other, out _);
+            bool paired = TryCompanion(edit, out var other, out var next, out int state);
             // ADR 0013: a bed can straddle two frontier columns, and a peer may have loaded only
             // the primary's. The companion then waits in the change log for its column, exactly
             // as RecordUnloadedPlayerEdit does for the reverse arrangement.
             if (paired && !Contains(other) && Bounds.WithinLimit(other))
             {
                 bool written = WriteCell(edit.Position, edit.NewBlock, true, out var only, edit.NewState);
-                RecordUnloadedChange(other, next);
+                RecordUnloadedChange(other, next, state);
                 if (written) BlockChanged?.Invoke(only);
                 return;
             }
@@ -683,7 +692,7 @@ namespace Blockiverse.Voxel
             // needs its own record to survive regeneration, even across the seam.
             bool primary = WriteCell(edit.Position, edit.NewBlock, trackChange || !Bounds.Contains(edit.Position), out var change, edit.NewState);
             BlockChange companion = default;
-            bool secondary = paired && WriteCell(other, next, trackChange || !Bounds.Contains(other), out companion);
+            bool secondary = paired && WriteCell(other, next, trackChange || !Bounds.Contains(other), out companion, state);
             if (primary) BlockChanged?.Invoke(change);
             if (secondary) BlockChanged?.Invoke(companion);
         }
