@@ -1,6 +1,14 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-31 UTC. Keep durable decisions here and detailed checks in [testing](docs/validation/README.md).
+Updated 2027-01-01 UTC. Keep durable decisions here and detailed checks in [testing](docs/validation/README.md).
+
+## Private Windows distribution
+
+The [Steam runbook](docs/engineering/steam-private.md) uses one app and a Windows-only
+depot. Uploads are unassigned. Check manifests and passwords before manually
+assigning alpha, beta or rc. Use the existing app credit after approval.
+Require a clean ZIP from the committed Windows packager
+and compare both archive and unpacked payload hashes. Keep this separate from Quest releases.
 
 ## Quest interaction and Alpha 56 walkthrough
 

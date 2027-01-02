@@ -1,0 +1,13 @@
+"DepotBuild"
+{
+    "DepotID" "$windows"
+    "FileMapping"
+    {
+        "LocalPath" "*"
+        "DepotPath" "."
+        "Recursive" "1"
+    }
+    "FileExclusion" "*.pdb"
+    "FileExclusion" "BuildInfo.txt"
+    "FileExclusion" "steam_appid.txt"
+}
